@@ -470,7 +470,7 @@ test("every type string is spec §6's; its typehash is keccak256 of it; encodeTy
   assert.deepEqual(Object.keys(tr.TREE_TYPE_STRINGS).sort(), Object.keys(SPEC).sort());
 });
 
-/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-25). */
+/** A tree session: PqChatSession with `groupMode` 1 (CTR-CHAT-0025). */
 const session = {
   creator: id("ua/A"),
   nonce: 3,

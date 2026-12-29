@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""setAuditor plan A2 / A4 (spec 2026-11-17-set-auditor.md §5.5, §8; CTR-GOV-31): bit 32's setter and two views on each
+"""setAuditor plan A2 / A4 (spec 2026-11-17-set-auditor.md §5.5, §8; CTR-GOV-0031): bit 32's setter and two views on each
 confidential kind in `entries.json` (Zether: the module Z; PQZ: Q, which `gen_faces.py` moves to S on the split kinds), and their
 events and errors in each face's ABI-only interface (`face_abi.json`), sorted as the generator writes them. Idempotent.
 usage (from smartcontracts/evm): python3 script/modules/add_auditor.py zether|pqz; then gen_faces.py."""

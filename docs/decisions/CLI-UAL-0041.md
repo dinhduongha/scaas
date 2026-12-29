@@ -1,0 +1,7 @@
+### CLI-UAL-0041 — Decoys: `pickDecoys`, uniform by default, an optional activity filter, shuffled `legs`
+- old: — · status: current · owner: yes · date: 2026-11-07 · normative: clients/ua-libraries.md#CLI-UAL-0041 · superseded-by: —
+
+**Why.** CTR-UA-0029, Change of 2026-11-07 (owner, `ua-mtx-merge` `66ce4beb`): decoys are drawn uniformly up to the wallet's last sync point; the activity filter is an option, off by default, with the sybil trade-off stated to the holder. Owner 2026-11-07 approved T15n. Controller: one command in both facades (the pick comes before the chosen keys are read, so it cannot be a field of `proveTransferMulti`), sequential sampling without replacement by the OS CSPRNG, recency weight 2 / 1 kept as a documented choice. T15n2: an optional `recipient` makes the answer `{decoys, legs}`, the full order shuffled by Fisher–Yates, because a fixed position names the real recipient.
+**Cost if wrong.** Registration is permissionless, so with the default an observer can recognise its own decoys; the filter raises that only to gas-level cost and shrinks the set. A caller that omits `recipient` owns the order.
+**Status.** BUILT: T15n `b08b8a0d`, T15n2 `352e9386`; chi-square at fixed seeds, `anvil` tests. The registry slots stay hand-copied until the registry layout pin reaches this branch. UNAUDITED.
+**Source.** [plan](../superpowers/plans/2026-11-05-ua-rs-sign.md) T15n; `docs/contracts/accounts.md` CTR-UA-0029 on `ua-mtx-merge`.

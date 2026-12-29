@@ -101,7 +101,7 @@ fn bad_digits() -> [u8; 16] {
     d
 }
 
-/// ||e2||^2 = 5 * 32^2 = 5,120: over the per-vector bound 64^2 = 4,096 (CTR-PQZ-03, owner 2026-10-15) but under the
+/// ||e2||^2 = 5 * 32^2 = 5,120: over the per-vector bound 64^2 = 4,096 (CTR-PQZ-0003, owner 2026-10-15) but under the
 /// block bound 64^2 * M = 8,192 for M >= 2 (the plan's earlier 64 sqrt(M)), so only the per-vector rule rejects it
 fn e2_spread() -> Vec<i64> {
     (0..16).map(|k| if k < 5 { 32 } else { 0 }).collect()

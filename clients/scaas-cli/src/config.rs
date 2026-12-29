@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Chain profiles and the profile root (CLI-SDK-17, R17; CLI-UPR-16). A release build takes the chain profiles compiled into it
+//! Chain profiles and the profile root (CLI-SDK-0017, R17; CLI-UPR-0016). A release build takes the chain profiles compiled into it
 //! and no other; a `dev-chain-profiles` build may take `--chain-profiles <file>` and says so on every run. The overlay is
 //! withdrawn: its credentials and lowered caps are the profile's settings (`profile set-settings`), which the SDK applies
 //! (review E-7). The root is `--data-dir`, else the platform's (spec §5); today's data directory is migrated into "default"
@@ -13,7 +13,7 @@ use scaas_sdk::{
 use serde::Deserialize;
 use std::sync::Arc;
 
-/// The release's chain profiles, compiled in (CLI-TUI-11's first form): `chain-profiles/release.json`.
+/// The release's chain profiles, compiled in (CLI-TUI-0011's first form): `chain-profiles/release.json`.
 pub const RELEASE_CHAIN_PROFILES: &str = include_str!("../chain-profiles/release.json");
 /// The largest chain profile or settings file (64 KiB).
 const FILE_MAX: u64 = 64 * 1024;
@@ -105,7 +105,7 @@ struct ChainProfileRow {
     /// the kinds the chain cannot carry, disabled by the owner (2026-11-22): UA kind names and `pqz`
     #[serde(default)]
     disabled_kinds: Vec<String>,
-    /// whether a read pinned by block hash is trusted (decisions ARCH-POS-20 (2)): false on Moonbeam and Moonbase; absent: true
+    /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
 }
@@ -315,7 +315,7 @@ fn root(g: &Globals) -> Option<String> {
 }
 
 /// The profiles of the root (spec §10 "start"): the root checked, the legacy store and its overlay migrated into "default"
-/// once; an open never writes `last` (the CLI never follows it, CLI-UPR-16).
+/// once; an open never writes `last` (the CLI never follows it, CLI-UPR-0016).
 pub async fn profiles(g: &Globals) -> Result<Arc<UserProfiles>, Fail> {
     let root = root(g).ok_or_else(|| Fail::cli("DataDirMissing", "--data-dir"))?;
     let mut c = ProfilesConfig::new(root);
@@ -358,7 +358,7 @@ mod tests {
     const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3"}}"#;
     const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority"}}"#;
 
-    /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-32: no chain without
+    /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-0032: no chain without
     /// one): none, or a depth without its number, is `ChainProfilesRefused` (fail closed). Control: the tag and a depth load.
     #[test]
     fn a_profile_without_a_finality_depth_is_refused() {

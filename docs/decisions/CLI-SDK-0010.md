@@ -1,0 +1,8 @@
+### CLI-SDK-0010 — The SDK is a reading layer under the seven requirements; a decryption failure never reaches a source; a verdict comes before a send
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-sdk.md#CLI-SDK-0010 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-sdk.md](../clients/scaas-sdk.md#CLI-SDK-0010).) Proofs in the `ua-rs` facades; decryption reads marked for CLI-RPC-0006 and meeting CLI-UAL-0031 to CLI-UAL-0037 (chain profile sources, pinned chain pair, one final block by number and hash, storage and code hashes never views, the catalogued token, the leg's key); a fixed word set fetched before any secret-dependent parsing; no failover after a decryption failure; fixed watch schedule; the proof against the same block; the PQZ verdict through `scaas-rpc`'s verifier client, checked, else `VerdictRefused`; `PqzSetMismatch`; no operation that drops a ciphertext.
+**Status.** BUILT (plan T15, T16; commits 342b1c773, 9172eb6dd, aba354bcc, be0d622ee); PLANNED: an `OFFCHAIN` holder's debits and `PqzRollOver` (P-T16-7). UNAUDITED.
+**Why.** ARCH-POS-0013 (no decryption oracle) and ARCH-POS-0015 (a discovered node never feeds a decryption alone), as stated by the owner; never lose ciphertext. A layer breaking the seven requirements exposes the full key-recovery oracle (CLI-UAL-0030); Fable F9 found a decryption failure that would fail over and tell the next source the outcome.
+**Cost if wrong.** A node chooses the ciphertext a holder decrypts and learns from the answer, and recovers the key.
+**Source.** ARCH-POS-0013, ARCH-POS-0015, CLI-UAL-0030, CTR-PQZ-0029; [spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §9.

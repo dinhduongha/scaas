@@ -4,7 +4,7 @@
 //! `smartcontracts/vectors/pqchat/tree-secrets.json`'s scenarios (the trees by `ua-rs`'s public tree, the records, pieces,
 //! signatures and KEM records as the vectors give them). Recovery from state for every scenario's every device (codex-11,
 //! codex-r3-1: the late joiner, the removed and the retired keys), the hostile reads refused before anything opens and with
-//! nothing sent, the trace of a failed open equal to its control's (ARCH-POS-13), R13's majority read, one snapshot per
+//! nothing sent, the trace of a failed open equal to its control's (ARCH-POS-0013), R13's majority read, one snapshot per
 //! state (fable-r3-9). UNAUDITED.
 #![allow(
     clippy::unwrap_used,
@@ -534,7 +534,7 @@ fn unknown(item: &str) -> PqChatError {
 }
 
 /// [`unknown`] behind a first endpoint that is down: every other endpoint reverted, the pool's failover keeps the revert
-/// (`EndpointAllFailed`, a failover endpoint's revert is no verdict alone, CLI-RPC-04).
+/// (`EndpointAllFailed`, a failover endpoint's revert is no verdict alone, CLI-RPC-0004).
 fn failed_over(item: &str) -> PqChatError {
     if item == "IPqChatTreeViews.commitOf" {
         let sel = scaas_ua::keccak256(b"PqChatUnknown()")[..4].to_vec();
@@ -566,7 +566,7 @@ struct HomeNet {
     /// the list's first endpoint is down: a record the home does not hold reverts on every other endpoint, which the pool
     /// answers as a failover over endpoints that all failed, the revert kept (R2-C-4)
     failover: bool,
-    /// CLI-SDK-36: every signing call the crate made through the port
+    /// CLI-SDK-0036: every signing call the crate made through the port
     signs: std::sync::atomic::AtomicU64,
 }
 
@@ -962,7 +962,7 @@ async fn hostile_reads_are_refused() {
     }
 }
 
-/// ARCH-POS-13 (the trace test, codex-3, fable-8): a device whose opening of an epoch failed (a validly signed bad
+/// ARCH-POS-0013 (the trace test, codex-3, fable-8): a device whose opening of an epoch failed (a validly signed bad
 /// ciphertext: `gap`'s E at epoch 1) reads what the same device reads where it opens (`gap-control`): the same views in
 /// the same order, a later poll (from the pin) the same again, and sends nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1022,7 +1022,7 @@ async fn a_failed_open_reads_as_a_followed_one() {
 
 /// R13 binds the publisher, not the reader (the review's D-5): a member whose replay meets an admin's changed info gets the
 /// state whatever the majority (with 2 named endpoints, or a majority on another head); a device with a pin moves it to the
-/// verified head the same way, so neither the reads nor the pin depend on whether `sealedInfo` opened (ARCH-POS-13).
+/// verified head the same way, so neither the reads nor the pin depend on whether `sealedInfo` opened (ARCH-POS-0013).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_changed_info_is_taken_whatever_the_majority() {
     let _one = common::sdk::ONE.lock().await;
@@ -1393,7 +1393,7 @@ async fn a_commit_on_a_state_behind_the_head_is_refused() {
     );
 }
 
-/// C26, CLI-PQC-17 (the review's D-2): a device with no verified tree writes its first pin only from a strict-majority read
+/// C26, CLI-PQC-0017 (the review's D-2): a device with no verified tree writes its first pin only from a strict-majority read
 /// over at least 3 named endpoints; with 2 the replay is returned, nothing pinned; with 3 that agree the pin is written.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_first_pin_needs_the_majority() {
@@ -1735,7 +1735,7 @@ async fn the_add_warnings_lookup() {
     );
 }
 
-/// C35, CLI-PQC-17 (the review's C-3): a send under a tree epoch whose child is complete at home asks for a replay
+/// C35, CLI-PQC-0017 (the review's C-3): a send under a tree epoch whose child is complete at home asks for a replay
 /// (`EpochTaken`), never a send under the old epoch; C9, D2-4 (C-10): a tree leave naming an epoch more than 16 below the
 /// head is `ExitLag` before anything is signed, one naming the head is signed and prepared.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -1803,7 +1803,7 @@ async fn a_tree_send_meets_its_child_and_an_exit_its_lag() {
         .unwrap();
     assert_eq!(e.code(), "ExitLag");
     assert!(net.prepared.lock().unwrap().is_empty(), "nothing prepared");
-    // CLI-SDK-36: built for the review, nothing signed; the confirm signs once, the dispatch prepares the call
+    // CLI-SDK-0036: built for the review, nothing signed; the confirm signs once, the dispatch prepares the call
     let p = r.pq.tree_leave(&s, &me, &head, 1, &payer).await.unwrap();
     assert!(
         p.review().iter().any(|f| f.value.contains("cannot")),
@@ -2277,7 +2277,7 @@ async fn a_tree_removal_is_bounded_and_prepared() {
         assert_eq!(e.code(), want);
     }
     assert!(net.prepared.lock().unwrap().is_empty(), "nothing prepared");
-    // CLI-SDK-36: built for the review, nothing signed; the confirm signs once
+    // CLI-SDK-0036: built for the review, nothing signed; the confirm signs once
     let p =
         r.pq.tree_remove(&s, &me, &head, vec![ua("C"), ua("B"), ua("C")], 1, &payer)
             .await
@@ -2452,7 +2452,7 @@ async fn the_pathless_form_from_the_state() {
     );
 }
 
-/// ARCH-POS-13, the path-less delta's read / write trace (§13): every faulty row of `pathless-faults` (the bad tags at 3
+/// ARCH-POS-0013, the path-less delta's read / write trace (§13): every faulty row of `pathless-faults` (the bad tags at 3
 /// and 6: C45 at the other members, the compromise warning at their authors B and A (F-1, owner 2026-11-28), B's epochs 4
 /// to 6 then "parent not followed"; the joiner's bad tag at 3 (B2), "followed, info not taken" at 5, not followed through a run (D), "Welcome may not
 /// match" (C2, F), the path commit's bad tag at 8) reads, device by device, the same contract views in the same order as in

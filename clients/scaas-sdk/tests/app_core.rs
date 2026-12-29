@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T21 (spec §12; CLI-SDK-19, CLI-SDK-20): the `app_core` surface. A scope's label prefixes (`AppLabelRefused` for an
+//! Plan T21 (spec §12; CLI-SDK-0019, CLI-SDK-0020): the `app_core` surface. A scope's label prefixes (`AppLabelRefused` for an
 //! overlap, either order), handles of one usage that never leave `scaas-ua` (`AppHandleForeign`, `AppKeyUsage`, revoked at the
 //! seed's lock), plaintexts as `SecretBytes` only, the KEM wrap to the account's own key and back, the app root key, and app
 //! record signing on both paths with the review and each refusal by name beside its control. Local only (no chain is read: a
@@ -421,7 +421,7 @@ async fn code_hash_app_is_a_trusted_code_read() {
         hash(a.clone(), APP_CONTRACT, false).await.unwrap(),
         keccak_hex(&vec![0x60; 1 << 20])
     );
-    // the chain profile's pair, the one its endpoints are checked against (CLI-RPC-03); no such chain profile: `ChainUnknown`
+    // the chain profile's pair, the one its endpoints are checked against (CLI-RPC-0003); no such chain profile: `ChainUnknown`
     let uid = chain.lock().unwrap().genesis.clone();
     assert_eq!(a.chain_pair("local").unwrap(), (CHAIN_ID, uid));
     assert_eq!(code(a.chain_pair("nowhere")), "ChainUnknown");
@@ -784,7 +784,7 @@ async fn kem_wrap_to_a_ua_reads_its_key_at_the_final_block() {
         "AppLabelRefused"
     );
     assert!(wrap(1, label.clone()).await.is_ok());
-    // a list of discovered nodes only: never asked for a read that feeds a decryption (ARCH-POS-15)
+    // a list of discovered nodes only: never asked for a read that feeds a decryption (ARCH-POS-0015)
     let (s2, seed2, chain2) = on_fake(None, scaas_rpc::Class::Discovered).await;
     kem_answer(&chain2, &id, 1, 1, ek, x);
     let a2 = AppCore::new(s2, desc(Some(APP_ID), &["scaas/kwub/v1/"])).unwrap();
@@ -1005,7 +1005,7 @@ async fn verify_app_record_reads_the_registry() {
         !verify(ms, AppPath::Portable, pa.clone(), app_sig(&ma)).await,
         "a slot not accepted"
     );
-    // CTR-UA-74: at version 0 every slot is enabled (the registration's structure), whatever the enabled word says; a slot
+    // CTR-UA-0074: at version 0 every slot is enabled (the registration's structure), whatever the enabled word says; a slot
     // disabled at a later version is refused there (below)
     state_answer(&chain, &ms, 1 << i1, 0b11);
     assert!(
@@ -1073,7 +1073,7 @@ async fn verify_app_record_reads_the_registry() {
         "below the threshold"
     );
 
-    // CTR-UA-74 (F-1b): ms updated twice on its registry, version 1 the same slots at threshold 1, version 2 (current) the native
+    // CTR-UA-0074 (F-1b): ms updated twice on its registry, version 1 the same slots at threshold 1, version 2 (current) the native
     // slot disabled. A record kept at version 0 (no tag, both slots) verifies by the first structure; one at version 1 (k1 alone,
     // its tag) by `msigAt(ms, 1)`, read beside the records; a tag naming version 3 is refused
     let structure = |t: u64| {
@@ -1120,7 +1120,7 @@ async fn verify_app_record_reads_the_registry() {
         verify(ms, AppPath::Portable, pa.clone(), app_sig(&m1)).await,
         "kept at version 1: msigAt(ms, 1)"
     );
-    // C-3, R-2 (CTR-UA-74 step 6): along one chain the record at version 0 after the one at version 1 is refused, though each
+    // C-3, R-2 (CTR-UA-0074 step 6): along one chain the record at version 0 after the one at version 1 is refused, though each
     // verifies alone; the versions as the tags name them, the order kept by `msig_versions_up` (pqchat-core's walk, pqvault-core)
     let named = |s: &scaas_ua::ua_portable::UASig| {
         vec![scaas_sdk::app_core::MsigVersion {
@@ -1352,7 +1352,7 @@ async fn prepare_app_call_builds_named_calldata() {
     assert!(call(APP_CONTRACT, args).await.is_ok());
 }
 
-/// CLI-SDK-36: `quote_app_call` quotes a call of the app's contract before its record is signed, from the gas rows alone: the
+/// CLI-SDK-0036: `quote_app_call` quotes a call of the app's contract before its record is signed, from the gas rows alone: the
 /// rows `(entry, "app", signer kind, not fresh)` and the transaction row of the chain profile give the figure (no simulation:
 /// the fake chain's estimate is never asked, so a call that would revert still quotes); without the entry's row the call is
 /// unquoted (`quote` none), its review still built; the contract checks of `prepare_app_call` hold (a listed token refused).
@@ -1497,7 +1497,7 @@ async fn quote_app_call_reads_the_gas_rows_before_the_signature() {
     }
 }
 
-/// Controller call 2026-11-22 (CLI-SDK-33): one handle given twice in one call is `Argument`, before any lock is taken (it
+/// Controller call 2026-11-22 (CLI-SDK-0033): one handle given twice in one call is `Argument`, before any lock is taken (it
 /// waited on itself before: each handle's lock is taken in turn); every call over handles goes through that one path. Each
 /// refusal beside its twin (two distinct handles), and each call run on its own thread under a 20 s bound, so a hang is a
 /// failure, not a stuck suite.
@@ -1631,7 +1631,7 @@ async fn the_app_root_never_leaves_by_a_kem_wrap() {
     );
 }
 
-/// CLI-PQC-18 F3 (NODE-GW-09): `relay_app_call` posts the signed record's call to the chain profile's gateways as the job API's
+/// CLI-PQC-0018 F3 (NODE-GW-0009): `relay_app_call` posts the signed record's call to the chain profile's gateways as the job API's
 /// `{chain, op: {entry, contract, token, args, validUntil}}`, an `int8` as a JSON number, nothing simulated; `true` when a
 /// gateway queued it, `false` when every gateway refused; a kind no app factory class names and an entry or arguments that do
 /// not parse are `Argument`, nothing posted; a SCaaS contract of the chain profile is `AppDomainRefused`.

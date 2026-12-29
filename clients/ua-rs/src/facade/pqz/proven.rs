@@ -109,7 +109,7 @@ pub(super) struct Credit {
     proof: Option<Vec<u8>>,
     header: Option<[Word; 20]>,
     call: Option<Call>,
-    /// The entry's auditor (CTR-PQZ-43), resolved from the record's `auditor` words by [`entry_auditor`]; none: the open's
+    /// The entry's auditor (CTR-PQZ-0043), resolved from the record's `auditor` words by [`entry_auditor`]; none: the open's
     /// `auditorUA` (the current epoch's).
     auditor: Option<Word>,
 }
@@ -259,7 +259,7 @@ fn open_words(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Open> {
         }
         _ => return Err(Error::Argument),
     };
-    // `p` as path (A) chooses it (CTR-PQZ-06); the parts: the own `v_f` and every entry of `[p_last, p)`, with `Trivial(shieldIn)`
+    // `p` as path (A) chooses it (CTR-PQZ-0006); the parts: the own `v_f` and every entry of `[p_last, p)`, with `Trivial(shieldIn)`
     // at most `K_MAX` units
     let room = (K_MAX as u64)
         .checked_sub(a.units + 1)
@@ -748,7 +748,7 @@ impl PqzKey {
         h.ok()?.0.with(|s| Zeroizing::new(s.to_vec())).ok()
     }
 
-    /// A migration credit by re-encryption: CTR-PQZ-19's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
+    /// A migration credit by re-encryption: CTR-PQZ-0019's `seed_enc` of the debit `(ua, k)` from `seed32` of the debited version,
     /// then `u == Aᵀr + e1` and `v − pkᵀr − e2 ∈ Δ·[0, 16)^16` in constant time, `pk` the handle's (op 1 to its own UA).
     fn reencrypted(
         &self,

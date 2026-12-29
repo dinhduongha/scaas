@@ -7,7 +7,7 @@ import {PqChatCore} from "./PqChatCore.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title `PqChatTree`: the body module of `PqChat`'s TreeKEM mode (`groupMode = 1`, CTR-CHAT-26, owner 2026-11-23: a new
+/// @title `PqChatTree`: the body module of `PqChat`'s TreeKEM mode (`groupMode = 1`, CTR-CHAT-0026, owner 2026-11-23: a new
 ///        DELEGATECALL body module), PqChat's entries over the shared tree of `PqGroupTree` (reached through `PqChatCore`).
 /// @notice `PqChat` runs the mode-0 part of `createSession` (lists, keys, creator, signature, nonce, the record) and then
 ///         `treeCreate` here with its calldata; it forwards `addWraps` of a tree session. In the clone's context, so it reads

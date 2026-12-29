@@ -2478,7 +2478,7 @@ bool inNativeSpace(Uint8List id) {
   return true;
 }
 
-/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-03).
+/// Validate, derive, refuse an id whose top 96 bits are zero (CTR-UA-0003).
 Uint8List deriveUA(int kind, Object? keyData, {bool hederaNative = false}) {
   validateKeyData(kind, keyData, hederaNative: hederaNative);
   final ua = uaOf(kind, keyData);
@@ -2540,7 +2540,7 @@ Uint8List _addressWord(Uint8List a) {
   return w;
 }
 
-/// pop_digest (CTR-UA-07).
+/// pop_digest (CTR-UA-0007).
 Uint8List popDigest(int chainId, Uint8List chainUid, Uint8List registry, Uint8List ua, Uint8List authRef) => _k([
       purposeTag('pop'),
       chainKeyHash(chainId),
@@ -2578,7 +2578,7 @@ Uint8List memberDigest(Uint8List structureUa, Uint8List uaMsg) =>
 
 final _idPattern = RegExp(r'^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$');
 
-/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-03).
+/// Lower-case hex; a 32-byte id with the top 96 bits zero is written as its 20-byte native id (CTR-UA-0003).
 String canonicalId(String text) {
   // `$` in Dart matches only at the end (not before a trailing \n) unless multiLine is set.
   final m = _idPattern.firstMatch(text);

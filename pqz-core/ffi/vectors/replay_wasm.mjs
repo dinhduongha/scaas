@@ -1,7 +1,7 @@
 // wasm32 replay of the vectors (P6e Task 11): every proof of proof_pqzl.json, proof_pqzh.json and
 // worstcase_noise.json proved again in wasm32 (pqz-ffi's prove feature, ../wasm: the C core freestanding, Ligero)
 // from the same statement, witness and rnd32 must give the same bytes and be valid through pqz_ffi::precompile.
-// Op 7 rows (P6-ANON S4, statement_transfer_multi.json): the same. proof_pqzl_split.json (three-key spec K3-4,
+// Op 7 rows (P6-ANON S4, statement_transfer_multi.json): the same. proof_pqzl_split.json (three-key spec K3-0004,
 // PQZL_SPLIT_ID's op 1, statement and witness in the row): the same bytes, refused by the precompile (it never serves
 // the split id) and valid through pqz_ffi::verify_offchain (the off-chain verifier's entry). The C backend (opt-in) does not prove PQZL M above
 // its per-set limit in wasm32 (pqzl::WASM_PQZL_MAX_LEGS = C_WASM_MAX_LEGS, 1 or 2; one 512 MiB arena): there the native
@@ -60,7 +60,7 @@ for (const id of IDS)
       pqzlM: m && id === "pqzl" ? m.M : 0,
     });
   }
-// the split transfer (K3-4): its own statement under its own id
+// the split transfer (K3-0004): its own statement under its own id
 const SPLIT = existsSync(`${dir}/proof_pqzl_split.json`) ? J("proof_pqzl_split.json").rows : [];
 for (const r of SPLIT)
   cases.push({

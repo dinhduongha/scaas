@@ -178,7 +178,7 @@ const sigJson = (x) => ({
 const sigOfJson = (j, depth) => {
   if (!Number.isInteger(j?.index) || j.index < 0 || j.index > 0xffff || !Array.isArray(j.members ?? []))
     throw new Error("member");
-  if (depth === 2 && j.members?.length) throw new Error("a third level"); // two levels (CTR-UA-38)
+  if (depth === 2 && j.members?.length) throw new Error("a third level"); // two levels (CTR-UA-0038)
   return { index: j.index, members: (j.members ?? []).map((x) => sigOfJson(x, depth + 1)), sig: fromB64url(j.sig) };
 };
 
@@ -232,7 +232,7 @@ const leafOk = (m, key, md, s) =>
   s.members.length === 0 &&
   kindVerify(m.kind, key, ua.uaMessage(m.kind, MEMBER, md), s.sig, false);
 
-/** Member acceptance at one level (CTR-UA-37, owner 2026-11-05): the weight of the signing slots of `msig` `id` (hex) whose
+/** Member acceptance at one level (CTR-UA-0037, owner 2026-11-05): the weight of the signing slots of `msig` `id` (hex) whose
  *  `accepted(id, index)` is `true` must reach the threshold, else `ContainerSender`; any other answer counts as not accepted. The
  *  set is minimal (every slot necessary), so this holds only when every signing member is accepted, and then the `msig`'s accepted
  *  weight reaches its threshold. */
@@ -242,7 +242,7 @@ function acceptedOk(id, d, slots, accepted) {
   if (w < threshold) fail("ContainerSender", `msig ${id}: the accepted weight of its signers is below the threshold`);
 }
 
-/** CTR-UA-44 (T26 A2-1): `msigCurrent(id)` (hex id) → `{ msig, enabled }` of the target registry: `msig` the `msigOf` bytes (every slot),
+/** CTR-UA-0044 (T26 A2-1): `msigCurrent(id)` (hex id) → `{ msig, enabled }` of the target registry: `msig` the `msigOf` bytes (every slot),
  *  `enabled` the `msigStateOf` bitmap; null for an `msig` never updated. What authorizes is the current structure, never the first. */
 const nowOf = (cur, id, first) => {
   const c = cur(id);
@@ -253,7 +253,7 @@ const enabledAt = (cur, id, i) => {
   return !c || ((BigInt(c.enabled) >> BigInt(i)) & 1n) === 1n;
 };
 
-/** An `msig` sender's `members` over its `ua_msg` `m0` (owner 2026-11-05), judged on the current structures (`msigCurrent`, CTR-UA-44)
+/** An `msig` sender's `members` over its `ua_msg` `m0` (owner 2026-11-05), judged on the current structures (`msigCurrent`, CTR-UA-0044)
  *  at both levels: the minimal set (`msigSigMinimal`), each level's signers accepted and enabled (`acceptedOk`); a derived member over
  *  `memberDigest(senderUa, m0)`; an `msig` member with no `sig` of its own and its own non-empty list one level down over
  *  `innerDigest(member, memberDigest(senderUa, m0))`. Member key data from `members(id)`, never trusted (`memberKeys`). */
@@ -296,9 +296,9 @@ const decode = (f) => {
  *  `signature`, no members; an `msig`: no `signature`, `msigOk`), then the seal. A mismatch: `ContainerSender`; a bad
  *  signature, member set or tag: `SealOpen`. `members(id)` → `{ kind, keyData }`: an `msig` sender's member keys (re-derived;
  *  an unknown member: `ContainerSender`). `accepted(id, index)` → `memberAccepted(id, index)` of the chain's registry or an
- *  indexer (CTR-UA-37): an `msig` sender needs it (missing: `ContainerSender`) and opens only with its signers accepted at both
+ *  indexer (CTR-UA-0037): an `msig` sender needs it (missing: `ContainerSender`) and opens only with its signers accepted at both
  *  levels (`acceptedOk`); a single key needs none. `msigCurrent(id)` → `{ msig, enabled }`: an updated `msig`'s current structure
- *  (CTR-UA-44, `nowOf`), null = never updated. `shortCode`: a link container's. No replay protection here (openLink,
+ *  (CTR-UA-0044, `nowOf`), null = never updated. `shortCode`: a link container's. No replay protection here (openLink,
  *  restoreBackup). */
 export async function openContainer(kemKey, c, expect, members, accepted, { shortCode, msigCurrent } = {}) {
   if (c?.v !== 1) fail("SealVersion", "container v 1 only");
@@ -364,7 +364,7 @@ export async function openContainer(kemKey, c, expect, members, accepted, { shor
 
 /** A link session on the new device: an ephemeral KEM key, the short code both screens show, the window [start, start + 10 min]
  *  on this device's clock; one use (`openLink` consumes it). The short code binds the container to the session's screens; it does
- *  not protect the payload against a swapped `kemPk` (CLI-UAL-12): the key must reach the existing device over an authenticated
+ *  not protect the payload against a swapped `kemPk` (CLI-UAL-0012): the key must reach the existing device over an authenticated
  *  channel (a direct QR scan). */
 export function linkSession(now = Math.floor(Date.now() / 1000)) {
   const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000;
@@ -478,7 +478,7 @@ export function decodeBackup(pt) {
   const entropy = fromB64url(j.entropy);
   if (!ENTROPY.includes(entropy.length)) fail("Argument", "backup entropy: 16, 20, 24, 28 or 32 bytes");
   const secrets = (j.secrets ?? []).map((s) => ({ label: s.label, bytes: fromB64url(s.bytes) }));
-  // the payload has no key-locked form (user-profiles spec §7.4, CLI-UPR-24), as ua-rs reads it
+  // the payload has no key-locked form (user-profiles spec §7.4, CLI-UPR-0024), as ua-rs reads it
   if (secrets.some((s) => String(s.label).startsWith("native-import-locked:")))
     fail("Argument", "backup secret: a key-locked label");
   checkImportedUas(j.manifest, secrets);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chat view over the Matrix client (plan T14 part B1; spec §5.10; CLI-TUI-31, CLI-TUI-05, CLI-TUI-16; owner rulings
+//! The chat view over the Matrix client (plan T14 part B1; spec §5.10; CLI-TUI-0031, CLI-TUI-0005, CLI-TUI-0016; owner rulings
 //! 2026-11-27 G1-G7): the App with fixed data (the crate's rows, pages and verification steps as `Msg`s, no server), and the
 //! Runner over a real `scaas-matrix` client opened offline from a sealed session (`testing::seed_session` through the test
 //! hook, feature `test-hooks`). What needs a homeserver (a login, a room's real timeline, a SAS with another device) is plan
@@ -328,7 +328,7 @@ fn open_asks_the_stored_session() {
         .contains("PqChat rooms bound to sessions: 3"));
 }
 
-/// CLI-TUI-16: the login's password is a secret field: the frame is the same after one character and after forty, the
+/// CLI-TUI-0016: the login's password is a secret field: the frame is the same after one character and after forty, the
 /// password in no frame and in no `--log` line (the commands' and results' `Debug`); one login per Enter.
 #[test]
 fn login_password_never_drawn() {
@@ -376,7 +376,7 @@ fn login_password_never_drawn() {
     assert!(s.contains("MatrixLogin") && !s.contains("canary"), "{s}");
 }
 
-/// CLI-TUI-16: the recovery key is typed into a secret field, never drawn and in no log line; its command carries it as a
+/// CLI-TUI-0016: the recovery key is typed into a secret field, never drawn and in no log line; its command carries it as a
 /// secret (`Sec`).
 #[test]
 fn recovery_key_never_drawn() {
@@ -476,7 +476,7 @@ fn row_kinds_never_mixed() {
     assert!(line("no pending PqChat session") < line("Matrix invites"));
 }
 
-/// CLI-TUI-05: a room's name, a sender and a body holding ESC sequences, U+202E, an OSC 52 sequence, HTML, Markdown and a link
+/// CLI-TUI-0005: a room's name, a sender and a body holding ESC sequences, U+202E, an OSC 52 sequence, HTML, Markdown and a link
 /// are drawn escaped (no control byte, no `://`, the escapes drawn, the markup as its text); the frame's bytes hold no OSC.
 #[test]
 fn room_body_inert() {
@@ -634,7 +634,7 @@ fn sas_screens() {
     assert!(a.frame(100, 30).contains("verified"));
 }
 
-/// G7, CLI-TUI-16: the Matrix client opened with a seed's store key is closed at that seed's lock and at every lock; another
+/// G7, CLI-TUI-0016: the Matrix client opened with a seed's store key is closed at that seed's lock and at every lock; another
 /// seed's lock leaves it.
 #[test]
 fn client_closed_at_lock() {
@@ -657,7 +657,7 @@ fn client_closed_at_lock() {
     assert!(names(&c).contains(&"matrix close"), "{:?}", names(&c));
 }
 
-/// The chat screens' goldens (CLI-TUI-07, spec §14): the login form (a password typed: the placeholder), the rooms list
+/// The chat screens' goldens (CLI-TUI-0007, spec §14): the login form (a password typed: the placeholder), the rooms list
 /// (a pending session, an invite, a room), a room's timeline, a verification with its emoji; each also in mono ASCII.
 #[test]
 fn chat_goldens() {

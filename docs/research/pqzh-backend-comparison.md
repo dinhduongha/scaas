@@ -74,7 +74,7 @@ domain sizes reachable in F_q, so it gives nothing over the proven analysis in t
 2. **Ligero: radix-431 FFT stage and the modified ZK construction** (blinding rows at full degree inside the proximity
    test, in F_q⁴). Status: done, merged `9e7cd20`.
 3. **Verify limit raised from 50 ms to 60 ms p99** (chain host, also bounding wasm32), so Ligero passes. Status: done,
-   CTR-PQZ-09 and `decisions.md` (`896e16e`); after the 21-bit multiply Ligero's wasm32 p99 is 13.3–19.9 ms.
+   CTR-PQZ-0009 and `decisions.md` (`896e16e`); after the 21-bit multiply Ligero's wasm32 p99 is 13.3–19.9 ms.
 4. **PQZH soundness regime = proven** (unique decoding); conjectured not used; Johnson-bound preset measured and
    documented as reference only. Status: done (`00b600f`, `pqzh-ligero.md` §9).
 5. **PQZH without the precompile:** first (2026-10-14) "if it fits the limits, use it" (withdrawing the 2026-10-13
@@ -99,7 +99,7 @@ WHIR), `pqzh-zk-whir.md` (ZK WHIR), `pqzh-ligero.md` (Ligero, EVM verifier, P6e 
 
 | | Classical Zether | PQZ (PQZL / PQZH) |
 |---|---|---|
-| Verifier | Solidity on existing precompiles (bn254 `0x06`/`0x07`, BLS12-381 EIP-2537) | native precompile (`pqz-ffi`, one address for both proof systems, CTR-PQZ-10) |
+| Verifier | Solidity on existing precompiles (bn254 `0x06`/`0x07`, BLS12-381 EIP-2537) | native precompile (`pqz-ffi`, one address for both proof systems, CTR-PQZ-0010) |
 | Gas per transfer | ≈ 3.6 M (bn254) / ≈ 4.3 M (BLS12-381) minimum gas limit, single recipient (`docs/contracts/zether.md`, node gas cap row) | precompile priced per id in P6f; without the precompile: PQZL has no Solidity verifier, PQZH Ligero 534.6 M (§2), StarkEx-style split FRI + ZK ≈ 21.4 M over 4 txs not built (owner) |
 | Ethereum mainnet / public L2 | possible once the token contracts fit (31,162 / 40,706 B runtime > EIP-170 24,576 B; owner: size waits for Glamsterdam) and after an audit; today `ZetherSafety` allows dev chains only (31337 / 1337) | no, unless that chain adds the PQZ precompile |
 | Private chains SCaaS testnet / 22776 (64 KiB code limit) | yes | yes, once P6f deploys the precompile (owner: live on the SCaaS testnet) |

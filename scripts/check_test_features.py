@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""No test feature in a production artifact (ARCH-POS-13; spec no-decryption-oracle §4.8, Codex C1 and C7; ua-rs-sign T15c2).
+"""No test feature in a production artifact (ARCH-POS-0013; spec no-decryption-oracle §4.8, Codex C1 and C7; ua-rs-sign T15c2).
 
 Cargo unifies features: any crate that turns on `vectors` or `hazmat` of `scaas-ua`, `zether-prover` or `pqz-ffi` hands every
 build beside it the raw decrypt commands; `scaas-ct`'s `vectors` records every ladder's secret scalar (T15l, Fable P3-4). Two checks, each with its positive control (a check that cannot fail proves
@@ -34,7 +34,7 @@ def is_test(f):
 
 
 # test-only crates, each named with its reason: the fuzz harness of ua-rs (its targets reach the facades through `vectors`);
-# the wasm32 Falcon gate's runner (CLI-UAL-66, tests/fndsa/wasm/run.sh: publish = false, its own workspace and lockfile, a
+# the wasm32 Falcon gate's runner (CLI-UAL-0066, tests/fndsa/wasm/run.sh: publish = false, its own workspace and lockfile, a
 # cdylib loaded only by run.cjs; tests/fndsa/sign.rs signs through the `vectors` hooks `vectors_with_secret` and
 # `vectors_sign_ua_msg`, so the feature is what it tests, never a build beside a shipped artifact); the Nethermind plugin's
 # fault library (P6f Task 2: pqz-ffi's `test-hooks` for the fault child process only, publish = false, its own workspace,
@@ -77,7 +77,7 @@ ARTIFACTS = [
     ("clients/pqvault-core", "shipped"),
     # the profile store (owner 2026-11-27): every feature it ships, its own test feature `test-hooks` excepted
     ("clients/scaas-profile", "shipped"),
-    # the Matrix client crate and its trait crate (CLI-MTX-01): no guarded crate in their graphs at all
+    # the Matrix client crate and its trait crate (CLI-MTX-0001): no guarded crate in their graphs at all
     ("clients/scaas-matrix", []),
     ("clients/pqchat-transport", []),
 ]

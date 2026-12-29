@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
  */
 public class PayMeta {
     /**

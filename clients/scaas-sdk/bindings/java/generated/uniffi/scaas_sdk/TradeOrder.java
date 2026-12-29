@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+ * A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
  * `receive_token`, each settlement at least `min_fill` unless it closes the order.
  */
 public class TradeOrder {
@@ -9,7 +9,7 @@ public class TradeOrder {
     private java.lang.String chain;
     private java.lang.String sellToken;
     /**
-     * a DEX of the chain profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-0035)
      */
     private java.lang.String dex;
     private java.lang.String receiveToken;

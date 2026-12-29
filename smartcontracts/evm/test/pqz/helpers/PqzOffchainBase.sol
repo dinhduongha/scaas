@@ -51,7 +51,7 @@ abstract contract PqzOffchainBase is PqzFixture {
     }
 
     /// An `OFFCHAIN` `NORMAL_PQZ` token of the fixture's factory with verifier `v`: class `offchain-token` without the
-    ///         opening (CTR-PQZ-37; the old registry-key form cannot be created), its four holders' records registered.
+    ///         opening (CTR-PQZ-0037; the old registry-key form cannot be created), its four holders' records registered.
     function _offToken(bytes32 s, bytes32 v, bool fixed_) internal returns (NormalPqzToken t) {
         (vMode, vUA, vFixed, vOwnKey) = (PqzCore.OFFCHAIN, v, fixed_, true);
         t = _newToken(s);

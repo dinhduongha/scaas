@@ -23,7 +23,7 @@ pub const GATEWAY_NAMESPACE: &str = "~gateway";
 /// Plan T28: a family chain's own queue, the `~gateway` rows of the node store, read and moved by the same lane calls as the
 /// pull path (`relay_poll_ref`, `relay_claim`, `relay_report`, `node_config_ref`'s `inflight`). A row's job id on the lane is
 /// `-uid`: the pull path's ids are positive, so one id names one source. ponytail: one id space split by sign; the node's
-/// queue alone (NODE-JOB-21) drops the split when the pull path goes.
+/// queue alone (NODE-JOB-0021) drops the split when the pull path goes.
 pub struct OwnQueue {
     pub store: crate::store::Store,
     pub chain_key: String,
@@ -225,11 +225,11 @@ pub struct Job {
     /// relayed as a plain transfer that drops the payee's fee authorization (review T2 m5).
     #[serde(default)]
     pub payee_fee: Option<Value>,
-    /// The name of `payee_fee` before the payee-fee rename (owner 2026-11-12, CTR-MTX-86), read only to refuse it by name
+    /// The name of `payee_fee` before the payee-fee rename (owner 2026-11-12, CTR-MTX-0086), read only to refuse it by name
     /// (`RECEIVER_FEE_REFUSED`), never relayed and never silently `dead`.
     #[serde(default)]
     pub receiver_fee: Option<Value>,
-    /// A pay-meta `metatx` job (CTR-MTX-26, `struct = transfer`): `salt` (bytes32) and `meta` (hex) the payment id
+    /// A pay-meta `metatx` job (CTR-MTX-0026, `struct = transfer`): `salt` (bytes32) and `meta` (hex) the payment id
     /// commits to; relayed as `mtxPayMeta`, or as the plain `mtxExecuteTransfer` with `meta_offchain = true`.
     #[serde(default)]
     pub salt: Option<String>,
@@ -650,7 +650,7 @@ pub(crate) mod tests {
         assert_eq!(w.valid_until, 1_800_000_300);
     }
 
-    /// CTR-UA-37: a member's acceptance as a job, the member's own signature in named fields: a relayer carries it, the member
+    /// CTR-UA-0037: a member's acceptance as a job, the member's own signature in named fields: a relayer carries it, the member
     /// holds no gas.
     #[test]
     fn accept_membership_job_decodes() {

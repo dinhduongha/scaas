@@ -18,7 +18,7 @@ import {SdkGasMeter} from "./SdkGasMeter.sol";
 
 /// The registry writes' base rows (scaas-sdk spec §13.3; controller call, owner auto-run 2026-11-19: every registry write form
 /// the SDK builds has a row): real calls on the registry as a deploy configures it (G4, `SdkGasDeploy`), plus ML-DSA-87 on its
-/// precompile stand-in (CTR-UA-39: enabled only where its precompile answers) and `pqz-mlwe` (0x0142) on a `PqzKeyVerifier`.
+/// precompile stand-in (CTR-UA-0039: enabled only where its precompile answers) and `pqz-mlwe` (0x0142) on a `PqzKeyVerifier`.
 /// Stand-ins for what forge cannot execute (`stand_in` in the input list): the ML-DSA-87 precompile a `GasBurner` at the
 /// calibrated 135,000 + 6 a message word, the `PQZ` precompile a `GasBurner` at the set's calibrated `REGISTER` row
 /// (`test/vectors/pqz-gas/<set>.json`: row + 3 a word of its input), each less 2,900 (a cold stand-in against a warm

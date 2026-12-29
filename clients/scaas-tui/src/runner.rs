@@ -35,10 +35,10 @@ enum Kept {
     /// a trade order (plan T9): signed and placed by `dex place`, never quoted or submitted
     #[cfg(feature = "dex")]
     Order(Arc<scaas_sdk::dex::PreparedOrder>),
-    /// a vault write (plan T14 part A, CLI-SDK-36): its unsigned record, signed by `pqvault confirm`, never `op submit`
+    /// a vault write (plan T14 part A, CLI-SDK-0036): its unsigned record, signed by `pqvault confirm`, never `op submit`
     #[cfg(feature = "pqvault")]
     Vault(Arc<VaultKept>),
-    /// a topic write (plan T14 part C, CLI-PQC-21): its unsigned record, signed by `pqchat confirm`, never `op submit`
+    /// a topic write (plan T14 part C, CLI-PQC-0021): its unsigned record, signed by `pqchat confirm`, never `op submit`
     #[cfg(feature = "pqchat")]
     Topic(Arc<TopicKept>),
 }
@@ -57,7 +57,7 @@ struct TopicKept {
 /// A topic write's review id starts with this (the App's gate reads it: `Review::app`).
 pub const TOPIC_ID: &str = "topic-";
 
-/// A relayed topic write's review row: what the confirm does (CLI-PQC-21).
+/// A relayed topic write's review row: what the confirm does (CLI-PQC-0021).
 #[cfg(feature = "pqchat")]
 pub const SIGN_THEN_RELAY: &str =
     "Ctrl-Y signs this record and hands it to the chain's gateways on that confirm: fee 0, \
@@ -93,7 +93,7 @@ struct VaultKept {
 /// A vault write's review id starts with this (the App's gate reads it: `Review::app`).
 pub const VAULT_ID: &str = "vault-";
 
-/// An app write's review row: what the confirm does (CLI-SDK-36, CLI-PQV-18, CLI-PQC-21).
+/// An app write's review row: what the confirm does (CLI-SDK-0036, CLI-PQV-0018, CLI-PQC-0021).
 #[cfg(any(feature = "pqvault", feature = "pqchat"))]
 pub const SIGN_THEN_SEND: &str = "Ctrl-Y signs this record; it is sent on that confirm only when the fresh quote is within \
 the one below (the same payer, a max cost no higher), else after a second review of the fresh quote";
@@ -293,7 +293,7 @@ fn app_row(name: &str, value: &str, source: Source) -> ReviewField {
 }
 
 #[cfg(any(feature = "pqvault", feature = "pqchat"))]
-/// The second review's rows (CLI-PQV-18): why it is asked and what the first review showed.
+/// The second review's rows (CLI-PQV-0018): why it is asked and what the first review showed.
 pub fn second_rows(reviewed: &scaas_sdk::app_core::AppQuote) -> Vec<ReviewField> {
     let mut v = vec![app_row(
         "second review",
@@ -1039,7 +1039,7 @@ impl Runner {
                     },
                     seed,
                 },
-                // CLI-SDK-36, CLI-PQV-18: signed now; sent on this confirm only within the reviewed quote, else a second review
+                // CLI-SDK-0036, CLI-PQV-0018: signed now; sent on this confirm only within the reviewed quote, else a second review
                 #[cfg(feature = "pqvault")]
                 Cmd::VaultConfirm { id } => {
                     let k = match held(&prepared, &id) {
@@ -1377,7 +1377,7 @@ impl Runner {
                     }
                     Msg::MatrixClosed
                 }
-                // CLI-PQC-21: signed now; relayed on this confirm, or the payer's call sent within the reviewed quote, else a
+                // CLI-PQC-0021: signed now; relayed on this confirm, or the payer's call sent within the reviewed quote, else a
                 // second review
                 #[cfg(feature = "pqchat")]
                 Cmd::TopicConfirm { id } => {

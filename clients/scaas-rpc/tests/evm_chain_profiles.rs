@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! SDK plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet
-//! and testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-32, its chain id 61 kept here as the
+//! and testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032, its chain id 61 kept here as the
 //! other chain of Ethereum's block 0), and the chains-arweave plan's T2 and T11 (Avalanche C-Chain and Fuji, which share block
 //! 0; the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22); Moonbeam and Moonbase Alpha), each with the values its row and its `src/chains/<key>/chain-profile.json` pin, against
-//! in-process fake nodes: the chain pair check drops an endpoint of the other chain (NET-ALL-25: Ethereum and ETC share block 0,
+//! in-process fake nodes: the chain pair check drops an endpoint of the other chain (NET-ALL-0025: Ethereum and ETC share block 0,
 //! the chain id separates them; an endpoint naming the chain id over another block 0 is dropped too), and a `finalized` read is
 //! pinned by the hash of the finalized block (EIP-1898, `requireCanonical`) where the chain profile's finality is the tag.
 use alloy::primitives::{Address, B256, U256};
@@ -188,7 +188,7 @@ async fn balance(
 async fn each_profile_drops_an_endpoint_of_the_other_chain() {
     let ps = chain_profiles();
     for p in &ps {
-        // the real pairs of one block 0: Ethereum and ETC, C-Chain and Fuji (NET-ALL-25)
+        // the real pairs of one block 0: Ethereum and ETC, C-Chain and Fuji (NET-ALL-0025)
         let other_id = match p.id {
             1 => 61,
             61 => 1,
@@ -229,7 +229,7 @@ async fn each_profile_drops_an_endpoint_of_the_other_chain() {
             p.key
         );
     }
-    // Ethereum and ETC (61): one block 0 (NET-ALL-25, chain-uids.json), told apart by the chain id only
+    // Ethereum and ETC (61): one block 0 (NET-ALL-0025, chain-uids.json), told apart by the chain id only
     let rows = std::fs::read_to_string(format!("{EVM}/chain-uids.json")).unwrap();
     let uid = |id: u64| {
         let v: Value = serde_json::from_str(&rows).unwrap();
@@ -305,7 +305,7 @@ async fn a_log_read_above_finalized_is_not_final_and_gas_is_the_receipts() {
     }
 }
 
-/// Owner 2026-11-22 (decisions ARCH-POS-20 (2)): on a chain profile whose `pinnedReads` is false (Moonbeam, Moonbase: a read pinned
+/// Owner 2026-11-22 (decisions ARCH-POS-0020 (2)): on a chain profile whose `pinnedReads` is false (Moonbeam, Moonbase: a read pinned
 /// by a made-up block hash is answered), every pinned read is refused by name before any request, a read feeding a
 /// decryption included; a plain read still works. Twin: the same pool on a chain profile with pinned reads answers.
 #[tokio::test]

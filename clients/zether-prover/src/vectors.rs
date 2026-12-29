@@ -29,7 +29,7 @@ use crate::zether::{
 pub const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
 abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
 const CHAIN: u64 = 31337;
-/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-36).
+/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-0036).
 const CHAIN_UID: &str = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464";
 const TOKEN: &str = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
 /// > 2^44 and a transfer > 2^32 (limits D1/D5): the Solidity side checks both through these files.
@@ -411,7 +411,7 @@ pub fn generate() -> Vec<(String, Value)> {
     files
 }
 
-/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-34): its binding and digest through the JSON API, for the forge KAT.
+/// A relayed `mtxConfidentialTransfer` envelope (CTR-ZTH-0034): its binding and digest through the JSON API, for the forge KAT.
 fn envelope_vector() -> Value {
     let mut req = json!({
         "chainId": CHAIN, "chainUid": CHAIN_UID, "token": TOKEN,
@@ -427,7 +427,7 @@ fn envelope_vector() -> Value {
     req
 }
 
-/// Set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
+/// Set-auditor A3 (CTR-ZTH-0095, spec §5.2): the auditor's proof of possession, `smartcontracts/vectors/zether/auditor_pop.json`
 /// (`zether-cli auditor-pop <path>`; never by hand). Each row: the key `x` (zether-prover `r33_keys.json`'s `m/12381/60/0/8`
 /// and `m/12381/60/1/8`), its `Y`, a digest `d`, the nonce `k` (explicit, vectors only), `R`, `c`, `z` and `pop = R ‖ be32(z)`;
 /// `refused`: the same rows' proofs broken one way each (`z + r`, `R` off the curve, another `d`, a byte too many), every one

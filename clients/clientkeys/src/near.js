@@ -68,7 +68,7 @@ export function nativeId(accountId) {
 }
 
 /**
- * Open-mode relay-fee payment (CTR-MTX-27): the payer pays the router (or the wrapper token) and one prompt shows the call
+ * Open-mode relay-fee payment (CTR-MTX-0027): the payer pays the router (or the wrapper token) and one prompt shows the call
  * AND the fee payment. `entry` = `{route:'router', router, target, method, args, salt}` or `{route:'wrapper', entry, args, salt}`;
  * `payOp` = the payment's fields without pay_ref / lane / extra / to / relayer (these are derived).
  */
@@ -111,7 +111,7 @@ export function buildPayMeta(op, salt, meta) {
   return { op, entry: "mtx_pay_meta", salt, meta, digest: digest(op), text: signText(digest(op)) };
 }
 
-/** A native NEAR transfer cannot target a UA id (NET-ALL-21: UA holders exist only inside the SCaaS token). */
+/** A native NEAR transfer cannot target a UA id (NET-ALL-0021: UA holders exist only inside the SCaaS token). */
 export function send(op, { native = false } = {}) {
   if (native && "Ua" in op.to)
     throw new NativeToUa("a native send cannot go to a UA id (NET-ALL-21): pay the token instead");

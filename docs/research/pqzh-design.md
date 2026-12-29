@@ -23,7 +23,7 @@ products in the challenge-free design (D1), or ≈ 17 k extension MACs when the 
 random point (D2) [estimate]. That is small for a STARK: prove time is expected well under the 6 s limit and verify
 in single-digit milliseconds. **The proof is the problem: ≈ 105–125 KB in the conjectured FRI regime and ≈ 195–225 KB
 in the provable (Johnson-bound) regime at 128 bits with FRI folding arity 8–16 (167–336 KB with arity 2), against
-the 96 KB kill line of CTR-PQZ-09 [estimate].** A WHIR
+the 96 KB kill line of CTR-PQZ-0009 [estimate].** A WHIR
 commitment may bring it near or under 96 KB [inference]; Ligero over F_q is natural for the arithmetic but its
 verifier is ≈ 40–130 ms for `R_TX` [estimate].
 
@@ -40,14 +40,14 @@ verifier is ≈ 40–130 ms for `R_TX` [estimate].
 
 | Limit | Value | PQZH (Plonky3, Goldilocks) |
 |---|---|---|
-| CTR-PQZ-09 proof | ≤ 96 KB | **likely missed** with FRI (105–225 KB); maybe met with WHIR |
-| CTR-PQZ-09 verify | ≤ 50 ms p99 adversarial | met with a wide margin (2–6 ms) |
-| CTR-PQZ-09 prove | ≤ 6 s desktop native | met (≤ 1 s) |
-| CTR-PQZ-18 desktop browser prove | ≤ 5 s p95 | likely met (≤ 1.3 s D2, ≤ 3.9 s D1) |
-| CTR-PQZ-18 WASM memory | ≤ 128 MiB budget, 256 MiB hard | **at risk** for D1 (≈ 200 MB at blowup 8 in the model); D2 with small tables and blowup ≤ 8 fits [estimate] |
-| CTR-PQZ-18 module size | ≤ 1.0 MB gzip | unknown; Plonky3 prover + verifier in Rust, to measure |
+| CTR-PQZ-0009 proof | ≤ 96 KB | **likely missed** with FRI (105–225 KB); maybe met with WHIR |
+| CTR-PQZ-0009 verify | ≤ 50 ms p99 adversarial | met with a wide margin (2–6 ms) |
+| CTR-PQZ-0009 prove | ≤ 6 s desktop native | met (≤ 1 s) |
+| CTR-PQZ-0018 desktop browser prove | ≤ 5 s p95 | likely met (≤ 1.3 s D2, ≤ 3.9 s D1) |
+| CTR-PQZ-0018 WASM memory | ≤ 128 MiB budget, 256 MiB hard | **at risk** for D1 (≈ 200 MB at blowup 8 in the model); D2 with small tables and blowup ≤ 8 fits [estimate] |
+| CTR-PQZ-0018 module size | ≤ 1.0 MB gzip | unknown; Plonky3 prover + verifier in Rust, to measure |
 | Precompile `MAX_INPUT` (§9.1) | 262,144 B | `R_TX` proof ≤ 179,067 B (statement 83,072 B + 5) |
-| EIP-7825 with +16 inline credits (CTR-PQZ-11) | ≤ 16,777,216 gas | proof ≤ ≈ 175 KB at the calldata floor [estimate] |
+| EIP-7825 with +16 inline credits (CTR-PQZ-0011) | ≤ 16,777,216 gas | proof ≤ ≈ 175 KB at the calldata floor [estimate] |
 
 Alternative limits the owner could set for a PQZH kind (§5.6): proof ≤ 160 KB (fits the precompile input and the
 +16 inline case without other changes), or ≤ 128 KB to keep a margin; verify and prove limits unchanged.
@@ -297,7 +297,7 @@ multiplications. Excluded [inference].
 
 ### 5.6 The limits for a PQZH kind
 
-CTR-PQZ-09's 96 KB was set for a lattice proof of ≈ 30–50 KB. For PQZH the binding limits are elsewhere:
+CTR-PQZ-0009's 96 KB was set for a lattice proof of ≈ 30–50 KB. For PQZH the binding limits are elsewhere:
 
 | Proof | Transfer calldata floor | With +16 inline credits | `R_TX` precompile input |
 |---|---|---|---|
@@ -317,7 +317,7 @@ tokens per proof byte]. So:
 - Above that, the precompile `MAX_INPUT` must rise (e.g. 512 KiB) and `INLINE_MAX` fall (8 inline credits leave room
   for a ≈ 280 KB proof), and the tx-pool size limit (≥ 1 MiB already recommended) still holds.
 - The contract's `MAX_PROOF = 98,304` becomes a per-kind constant (immutable with `proofSystemId`).
-- Upload per transfer grows from ≈ 77 KB to ≈ 140–200 KB (CTR-PQZ-18 lists it as information, not a budget).
+- Upload per transfer grows from ≈ 77 KB to ≈ 140–200 KB (CTR-PQZ-0018 lists it as information, not a budget).
 
 ## 6. Integration
 
@@ -326,11 +326,11 @@ tokens per proof byte]. So:
 `pqz_verify`, PQZH ids to `pqzh_verify`. Proposed id form: `keccak256("scaas/pqz/pqzh-p3fri-gl-keccak/mlwe-d64k32-q42l4/v1")`,
 bumped by any change of the AIR, the FRI parameters, the field or the hash. `OP_SELFTEST` keeps its input and folds the
 PQZH KATs and one valid / one invalid PQZH `R_REG` proof into its hash, so a node without PQZH fails the contracts'
-self-test. Gas per CTR-PQZ-11 with `G_op` measured per (op, id).
+self-test. Gas per CTR-PQZ-0011 with `G_op` measured per (op, id).
 
 **Verifier in the node.** Plonky3 is Rust; the spec already puts a Rust decoder (`pqz-ffi`) in front of the C core.
 The PQZH verifier is a Rust crate behind the same C ABI shape (`pqzh_verify(op, stmt, stmt_len, proof, proof_len)`,
-1 valid / 0 anything else), called from `Nethermind.Pqz` by P/Invoke like `pqz_verify`. Requirements from CTR-PQZ-10
+1 valid / 0 anything else), called from `Nethermind.Pqz` by P/Invoke like `pqz_verify`. Requirements from CTR-PQZ-0010
 carried over [inference]: no threads (Plonky3's `parallel` feature off), `panic = "unwind"` with `catch_unwind` → 0,
 the proof length bounded before parsing and every vector length checked against the fixed configuration before any
 allocation sized from the proof, integer-only (it is), libFuzzer + sanitizers in CI. The prover and verifier share no
@@ -344,8 +344,8 @@ shortness of that key (which the noise budget and the uniqueness argument need) 
 
 **Clients.** `zether-prover` is Rust with wasm-bindgen already; a `pqzh` feature adds the Plonky3 prover natively and
 for `wasm32-unknown-unknown` without a C toolchain (unlike PQZL's C-in-WASM). `pqz-cli` gains `--proof-system
-pqzl|pqzh`; the witness (keys, randomness re-derived from the seed and salt, CTR-PQZ-19) and the statement builder are
-shared. Single-threaded in the browser as CTR-PQZ-18; memory is the budget to watch (§5.1).
+pqzl|pqzh`; the witness (keys, randomness re-derived from the seed and salt, CTR-PQZ-0019) and the statement builder are
+shared. Single-threaded in the browser as CTR-PQZ-0018; memory is the budget to watch (§5.1).
 
 ## 7. Recommendation and prototype plan
 

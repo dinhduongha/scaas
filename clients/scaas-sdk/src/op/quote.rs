@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Submission paths and the quote (spec §13.3, CLI-SDK-09): the user reviews the payer, gas limit, maximum fee per gas and
+//! Submission paths and the quote (spec §13.3, CLI-SDK-0009): the user reviews the payer, gas limit, maximum fee per gas and
 //! maximum cost beside the operation's own fee; above the chain profile's caps (from the SDK's configuration, never the answering
 //! endpoint) `FeeAboveCap`; a gas limit above the chain's per-transaction cap or block limit `GasAboveTxCap`; a payer that is an
 //! EIP-7702 designator `PayerDelegated`.
@@ -71,8 +71,8 @@ pub struct SubmitQuote {
     pub tx_type: u8,
 }
 
-/// A gateway takes it (NODE-GW-03 door A: a registered token's `mtx*` entries on `POST /v1/op`; a PQZ debit fits the job
-/// submission's body cap, NODE-GW-08, P-T16-8).
+/// A gateway takes it (NODE-GW-0003 door A: a registered token's `mtx*` entries on `POST /v1/op`; a PQZ debit fits the job
+/// submission's body cap, NODE-GW-0008, P-T16-8).
 pub(crate) fn door_a(p: &Prepared) -> bool {
     matches!(p.t.kind, "token" | "zether" | "pqz")
 }
@@ -234,7 +234,7 @@ pub(crate) fn delegated(code: &[u8]) -> bool {
 }
 
 /// The native EVM payer's address: an `evm` key, or Hedera's `hedera_ecdsa` (its EVM side, the JSON-RPC Relay: T41.evm,
-/// controller call CLI-SDK-33 (49)); `Argument` for any other key (`hedera_ed25519` included: HAPI is T41.hedera's).
+/// controller call CLI-SDK-0033 (49)); `Argument` for any other key (`hedera_ed25519` included: HAPI is T41.hedera's).
 pub(crate) fn payer_address(sdk: &Sdk, payer: &KeyRef) -> Result<Address, SdkError> {
     let KeyRef::Native { network, .. } = payer else {
         return Err(SdkError::Argument);
@@ -403,7 +403,7 @@ pub(crate) fn figure(
         attached: super::gas::attached_kind(extra, message),
         // PR A review, finding 4: a third party's derived holder debited
         holder: super::gas::holder_derived(key.0, message),
-        // CTR-UA-65: the verify rows of the registry the operation's contract binds (the chain profile's)
+        // CTR-UA-0065: the verify rows of the registry the operation's contract binds (the chain profile's)
         registry: chain_profile.registry.as_deref(),
     };
     super::gas::quoted(

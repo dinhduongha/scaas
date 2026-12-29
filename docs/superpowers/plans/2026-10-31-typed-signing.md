@@ -3,7 +3,7 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status (2026-10-31):** Parts P and R built on branch `typed-signing` (P1–P8, P1b, X0, R1, R1b, R2) and documented (PD); PG / PRV next, then the owner's merge go; Part C after that. Owner ruling after R1b: `register` also takes `webauthn-p256` and the MuSig2 / FROST kinds beside their typed entries; only `msig` is refused there (decisions.md CTR-UA-36).
+**Status (2026-10-31):** Parts P and R built on branch `typed-signing` (P1–P8, P1b, X0, R1, R1b, R2) and documented (PD); PG / PRV next, then the owner's merge go; Part C after that. Owner ruling after R1b: `register` also takes `webauthn-p256` and the MuSig2 / FROST kinds beside their typed entries; only `msig` is refused there (decisions.md CTR-UA-0036).
 
 **Goal:** every operation a user signs is a typed, readable EIP-712 struct whose fields are the operation's own
 explicit parameters — (P) the chain-free UA records (`register` PoP, `R_REG` message, KEM record, PQZ key record, `msig`
@@ -29,10 +29,10 @@ vector generator; .NET / Python / Go / C / C++ / Dart reproducers; Soroban `soro
 **Inputs:** private note `scratchpad/eip712-inventory.md` (inventory + "Owner decisions 2026-10-31" items 1–8);
 TODO.md item 2d; owner rulings relayed 2026-10-31 by the controller: `kindName` view; **option B** (named entry point per
 operation, replaces decision 5); **explicit parameters** (general rule). UA-8 plan
-`docs/superpowers/plans/2026-10-30-ua8-portable-registrations.md` (UA8-D1, UA8-D2, ruling C7) and decisions.md CTR-UA-07
+`docs/superpowers/plans/2026-10-30-ua8-portable-registrations.md` (UA8-D1, UA8-D2, ruling C7) and decisions.md CTR-UA-0007
 "Change (2026-10-25 / 2026-10-30)"; `git show ua8-soroban:docs/superpowers/plans/2026-10-31-ua8-soroban.md` (M1 done at
-`bb27d77b` on that branch; M2/M3/B1–B3/B5/B7 wait for this round); docs/clients/signers-clientkeys.md CLI-SGN-27,
-docs/clients/app.md CLI-APP-09, docs/networks/README.md NET-ALL-23 / NET-ALL-84; docs/contracts/pq-zero-knowledge.md
+`bb27d77b` on that branch; M2/M3/B1–B3/B5/B7 wait for this round); docs/clients/signers-clientkeys.md CLI-SGN-0027,
+docs/clients/app.md CLI-APP-0009, docs/networks/README.md NET-ALL-0023 / NET-ALL-0084; docs/contracts/pq-zero-knowledge.md
 "Findings for the owner" (3) (PQZH headroom).
 
 ## Global Constraints
@@ -64,8 +64,8 @@ Owner rules (quoted or restated without change):
 - Every state-changing write relayable (owner 2026-10-20): every named `mtx*` / `ua*` entry is submitted by a relayer,
   fee may be 0; the relay-fee router keeps working with the new entries.
 - One rule everywhere (owner 2026-10-25): never split a rule by chain kind. The typed EIP-712 form is the EVM family's
-  wallet-readable form; other families keep their own readable form (NET-ALL-23) and hash the portable records
-  byte-identically; explicit parameters apply to every family (later rounds: NET-ALL-84 row).
+  wallet-readable form; other families keep their own readable form (NET-ALL-0023) and hash the portable records
+  byte-identically; explicit parameters apply to every family (later rounds: NET-ALL-0084 row).
 - Code size (owner 2026-10-21): the only ceiling is 65,536 B runtime (EIP-7954); no micro-optimisation; the size gate
   ratchet (`scripts/size_gate.py` + `smartcontracts/evm/size-baseline.json`) records new numbers; the library / module
   split pattern (metatx split variant A: `MtxPipelineLib`, `WrappedLib`) is the tool. Never mention the 24 K limit.
@@ -142,7 +142,7 @@ House rules for every task:
   behaviour of `UAKinds.name`, no new code path; an app treats a revert as "unknown"). In `IUARegistry`. Every kind id of
   the table answers, enabled or not (it is a name table, not an enablement view). Soroban `ua-registry` gets the same
   view `kind_name(kind: u32) -> String` (`KindUnknown` panic for an unknown id) in `ua8-soroban` (U8S item, TS-D9);
-  NEAR / Algorand: written into NET-ALL-84 for their UA rounds.
+  NEAR / Algorand: written into NET-ALL-0084 for their UA rounds.
 - **TS-D6 Registry digest views.** The five raw views are replaced (same names where the meaning maps, new argument
   lists): `portableRecordDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash) → typed(UAPortableRecord)`,
   `kemRecordHash(bytes32 ua, uint64 version, KemKey kem) → hashStruct(UAKemRecord)` (zero record for version 0 + empty key),
@@ -180,7 +180,7 @@ House rules for every task:
 - **TS-D10 `msig` structure as typed members.** `struct MsigMember { uint16 kind; bytes32 id; uint16 weight; }`,
   `struct MsigStructure { uint16 threshold; MsigMember[] members; }`. `registerMsig(MsigStructure s, UAAttrs attrs,
   MemberSig[] pop, bytes pqzPop)` replaces `register(0x0120, keyData, …)`; the id stays `keccak256(TAG(msig) ‖ packed)`
-  with the packed CTR-UA-09 layout **assembled by the registry** (ids and every digest byte-identical); `registrationOf`
+  with the packed CTR-UA-0009 layout **assembled by the registry** (ids and every digest byte-identical); `registrationOf`
   / `keyOf` keep returning the packed key data **and** a typed view `msigOf(bytes32 ua) → MsigStructure` is added.
 - **TS-D11 KEM key explicit.** `struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }` (scheme-1: 1,568-byte
   ek); `UAAttrs { bytes pqzKey; bytes32 pqzPopHash; uint64 kemVersion; KemKey kem; }`; `setKemKey(bytes32 ua, uint64
@@ -191,7 +191,7 @@ House rules for every task:
 - **TS-D12 Signatures explicit.** `struct MemberSig { uint16 index; bytes keyData; bytes sig; }` (exists) is passed as
   `MemberSig[]`, never `abi.encode`d into `bytes`. `struct UASig { bytes keyData; bytes signature; MemberSig[] members; }`
   replaces the `bytes auth` = `abi.encode(keyData, sig)` blob of `requireAuthorized` and every `ua*` entry (native: only
-  `signature`; derived single key: `keyData` (empty for stored kinds, CTR-UA-17/33) + `signature`; `msig`: only
+  `signature`; derived single key: `keyData` (empty for stored kinds, CTR-UA-0017/0033) + `signature`; `msig`: only
   `members`). Kind-specific signature encodings that are one cryptographic object (a WebAuthn assertion, a BLS / Schnorr
   / MuSig2 / FROST signature, an ML-DSA / FN-DSA / SLH-DSA signature, a HIP-632 signature) stay one `bytes signature`
   (open question 3). External standards keep their ABI: ERC-1271 `isValidSignature(bytes32, bytes)`, Uniswap callbacks.
@@ -210,7 +210,7 @@ House rules for every task:
   UA twin `UA<Op>(bytes32 from,…)` (same canonical-zero rule for `relayer` / `feeRecipient` as today, `MetaTxLib.canon`).
   **Kept as they are (owner):** the four generic entries `mtxExecute`, `mtxBatch`, `uaExecute`, `uaBatch` with the
   `MetaTransaction` / `UAMetaTransaction` structs, typehashes, `mtxDigest` / `uaDigest`, `mtxSelectors`, `_mtxRule` and
-  `_uaAllowed` (the generic path still serves every allowlisted op and atomic mixed batches, CTR-MTX-11). Clients and the
+  `_uaAllowed` (the generic path still serves every allowlisted op and atomic mixed batches, CTR-MTX-0011). Clients and the
   node build the named typed entry by default and use the generic path only for a mixed batch or an op with no named
   entry. Controller call, owner may override: `mtxExecuteWithFee` is removed (→ legacy), it duplicates `mtxExecute`.
   `executeMetaTransaction` stays in `MetaTxBase` (owner ruling 2026-11-01). The direct (non-meta) functions stay as they are. Mechanism: the
@@ -268,7 +268,7 @@ House rules for every task:
    digest (MetaMask v4 rules: `bytes` / `string` hashed, nested structs hashed, arrays of structs hashed elementwise).
 3. **No field left opaque that the owner wanted visible:** amounts / addresses / ids / `kind` / validity in their own
    fields; hashes only for cryptographic blobs; explicit parameters never re-pack several fields.
-4. **Replay:** portable records replay on every chain by design (CTR-UA-07), bound by domain + struct type + `ua` +
+4. **Replay:** portable records replay on every chain by design (CTR-UA-0007), bound by domain + struct type + `ua` +
    KEM `version` + content hashes; chain-bound structs keep chain id / verifying contract / salt in the domain and the
    lane nonce; cancels bind the full order; one accepted form per operation (no second digest accepted for the same op).
 5. **Byte-identical statements:** a statement / payload assembled from explicit params equals the packed one byte for
@@ -504,7 +504,7 @@ included — and adds what is missing):
 | 7 | PQZ burn / unshield / unshield-unwrap | `p ‖ validUntilBlock ‖ shieldIn ‖ fromUA ‖ beneficiaryUA ‖ u' ‖ v_f` | `PqzBurnArgs { uint64 p; uint64 validUntilBlock; uint256 shieldIn; bytes32 fromUA; bytes32 beneficiaryUA; bytes u; bytes vFrom; }` | byte-identical |
 | 8 | PQZ `accHint` | packed hint | typed struct of its fields (X0 decodes `PqzLayer` / `PqzStateLib`) | — |
 | 9 | every `ua*` / `requireAuthorized` `bytes auth` | `abi.encode(bytes keyData, bytes sig)` / `abi.encode(MemberSig[])` / raw native sig | `UASig` (TS-D12) | digests unchanged |
-| 10 | `register(kind, keyData, attrs, pop, pqzPop)` for `msig`; `pop` of a PQ-eligible msig | packed CTR-UA-09 structure; `abi.encode(MemberSig[])` | `registerMsig(MsigStructure, UAAttrs, MemberSig[], bytes pqzPop)` (TS-D10) | id + digests byte-identical |
+| 10 | `register(kind, keyData, attrs, pop, pqzPop)` for `msig`; `pop` of a PQ-eligible msig | packed CTR-UA-0009 structure; `abi.encode(MemberSig[])` | `registerMsig(MsigStructure, UAAttrs, MemberSig[], bytes pqzPop)` (TS-D10) | id + digests byte-identical |
 | 11 | `UAAttrs.kemPk`, `setKemKey(…, kemPk, sig)` | `scheme ‖ ek ‖ x25519` | `KemKey` (TS-D11) | byte-identical |
 | 12 | single-key `keyData` with several fields | e.g. `webauthn-p256` (x ‖ y ‖ rpIdHash ‖ originHash?), MuSig2 / FROST prefix bytes | typed per kind (TS-D13), X0 lists | ids byte-identical |
 | 13 | SmartKeyAccount signature for its own entries (`accountSignature(keyIndex, proof, inner)`) | packed / encoded | `AccountSig { uint256 keyIndex; bytes32[] proof; bytes signature; }` on `mtx*` entries; ERC-1271 `isValidSignature(bytes32, bytes)` keeps `bytes` (standard) | — |
@@ -529,7 +529,7 @@ included — and adds what is missing):
   (`bytes[]` per leg adds ≈ 64–96 B per element). For a flagged form, X0 proposes a static-size encoding (fixed-length
   arrays, `bytesN` words) before any packed fallback; a packed fallback is the **owner's** call.
 - [ ] **Step 3: Soroban inventory** (read-only): list every `Bytes` argument of the Soroban contracts that bundles
-  fields (TS-D9 hand-over list for `ua8-soroban`; NEAR / Algorand: a NET-ALL-84 note, no code).
+  fields (TS-D9 hand-over list for `ua8-soroban`; NEAR / Algorand: a NET-ALL-0084 note, no code).
 - [ ] **Step 4: controller sign-off** of Appendix X (the controller may ask the owner on any flagged row); commit
   `typed-signing X0: explicit-parameter inventory and calldata measurement`.
 
@@ -586,19 +586,19 @@ read the EVM argument form (`registration.args`), `smartcontracts/evm/script/pqz
 
 ### Task PD: docs of Parts P + R
 
-**Files:** `docs/contracts/accounts.md` (§1.4, §1.8, CTR-UA-07, -09, -16, -17, -24, -32, -33 text; new **CTR-UA-35**
-`kindName` and **CTR-UA-36** registry explicit ABI — CTR-UA-34 is reserved by `ua8-soroban` B8; re-check the next free
-ids at the time), `docs/clients/signers-clientkeys.md` (CLI-SGN-27 text: the portable typed data; new **CLI-SGN-41**
-portable typed-data builders), `docs/clients/app.md` (CLI-APP-09: the review renders the typed record and the kind name),
-`docs/networks/README.md` (NET-ALL-84 row: typed portable digests byte-identical, `kind_name` view, explicit registry
+**Files:** `docs/contracts/accounts.md` (§1.4, §1.8, CTR-UA-0007, -0009, -0016, -0017, -0024, -0032, -0033 text; new **CTR-UA-0035**
+`kindName` and **CTR-UA-0036** registry explicit ABI — CTR-UA-0034 is reserved by `ua8-soroban` B8; re-check the next free
+ids at the time), `docs/clients/signers-clientkeys.md` (CLI-SGN-0027 text: the portable typed data; new **CLI-SGN-0041**
+portable typed-data builders), `docs/clients/app.md` (CLI-APP-0009: the review renders the typed record and the kind name),
+`docs/networks/README.md` (NET-ALL-0084 row: typed portable digests byte-identical, `kind_name` view, explicit registry
 arguments — every family's UA round), `docs/decisions.md` (Change entries below + TS-D1–D13 in the alias index),
 TODO.md (2d progress; `ua8-soroban` hand-over items), this plan's status line.
 
 Change entries (in full, "Change (2026-10-31, owner …/controller call …): …. Status: built in typed-signing <task>"):
-CTR-UA-07 (portable PoP digests typed: TS-D1–D3; supersedes the UA8-D1 encoding and ruling C7's `personal_sign`),
-CTR-UA-16 (PQZ key record typed), CTR-UA-32 (KEM record typed + `KemKey`), CTR-UA-33 (msig members: native typed / 1271
-over the typed digest; `MemberSig[]` explicit), CTR-UA-24 (unchanged chain-bound native rule, cross-reference),
-CTR-UA-35 (kindName), CTR-UA-36 (explicit registry ABI), CLI-SGN-27 / CLI-SGN-41, CLI-APP-09, NET-ALL-84.
+CTR-UA-0007 (portable PoP digests typed: TS-D1–D3; supersedes the UA8-D1 encoding and ruling C7's `personal_sign`),
+CTR-UA-0016 (PQZ key record typed), CTR-UA-0032 (KEM record typed + `KemKey`), CTR-UA-0033 (msig members: native typed / 1271
+over the typed digest; `MemberSig[]` explicit), CTR-UA-0024 (unchanged chain-bound native rule, cross-reference),
+CTR-UA-0035 (kindName), CTR-UA-0036 (explicit registry ABI), CLI-SGN-0027 / CLI-SGN-0041, CLI-APP-0009, NET-ALL-0084.
 
 - [ ] `python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check` — PASS; commit `typed-signing PD: docs and decisions (Parts P, R)`.
 
@@ -717,7 +717,7 @@ with every envelope word ABI-encoded — never `encodePacked` on `uint32 mode`),
 ### Task C1: clientkeys typed builders + `typed_ops.json`
 
 **Files:** `clients/clientkeys/src/evm.js` (one `<op>TypedData({domain…, message})` + `<op>Calldata(td, sig)` per named
-entry, built from one table of type strings; `checkCall` → `checkOp(td, expectations)` per struct family (CLI-SGN-27:
+entry, built from one table of type strings; `checkCall` → `checkOp(td, expectations)` per struct family (CLI-SGN-0027:
 check then sign exactly what was checked); `receiverFeeTypedData` nested; `cancelOrderTypedData` nested;
 `buildRelayFee` → `RelayFee`; `ownerCallTypedData` → the SmartKeyAccount structs; the `MetaTransaction` builders
 stay, TS-D14), `clients/clientkeys/src/zether.js` (`ZetherRollOver` / `ZetherSetRollOverMode` digests, confidential
@@ -733,7 +733,7 @@ message, `structHash`, `digest`, the entry's calldata, a native ECDSA signature)
 - **C1 result (2026-11-01):** 74 structs (59 with `E`), every plan typehash as printed, every row equal to `cast` (`scripts/typed-ops-cast-check.mjs`); the C0
   entries run `typed_ops.json` rows (`NamedEntry.t.sol`). The generic builders stay in `src/evm.js` (owner ruling above). `metatx3.json` / `uatrade_kat.json`
   are not regenerated: C6 does, and drops the `legacy/typed-signing/evm-pre-named.js` imports. Calls for C2–C6 (router `relay`, `mtxWrapOrder` with
-  `underlying`, wrap-order cancels, `Payout`, `AccountSig`): decisions.md CLI-SGN-27, change of 2026-11-01. Independent review: `checkWrapOrder` /
+  `underlying`, wrap-order cancels, `Payout`, `AccountSig`): decisions.md CLI-SGN-0027, change of 2026-11-01. Independent review: `checkWrapOrder` /
   `checkUAWrapOrder` added and `checkOp` refuses a wrap order; `checkOp` takes only whole expectations and keeps a named relayer / fee recipient; strict
   bools and uints; `cast-check` compares calldata with the message and runs in `vectors-check`. No vector moved.
 
@@ -791,7 +791,7 @@ rows regenerated by their generator (zether-prover `vectors.rs`) — statement r
   `sizes`; gas pins. Stop rule: a calibrated row or `debit_min_gas` moves ⇒ report.
 - [ ] Step 5: commit `typed-signing C4: PQZ named entries, explicit op parameters, typed PqzAuth`.
 
-- **C4 result (2026-11-01):** every PQZ row of `typed_ops.json` runs on `NormalPqzToken` and `WrappedPqzToken`: its calldata is the struct's and the signature passes under the token's own domain (`PqzTypedRowsTest`). Statement, op blob and memo bytes unchanged against the packed code kept live as `PqzPackedRef`; `pqz-vectors` moved only `auth_digest` (and the statement files' `description`) at the four sets; every PQZH `n2048-kmax1024` form of X.6 fits as a named entry on both paths, the tightest 23,656 gas (369 B) under 2^24 as X.6 said. Lever 1 is on `WrappedPqzToken` in `PqzWrappedLib`: 62,000 B. Controller calls: decisions.md, CTR-PQZ-21, the two C4 entries of 2026-11-01. `debit_min_gas` stays pinned to CG (owner ruling 2026-11-01); the task report has the figures per set. e2e.py is on the new ABI but has not run on a chain. C4 review: `test_splitOverhead_dataSizeBound` now takes the direct op off both sides and fails on PQZH op 7 M = 4 (up to 9,807 against 8,000) at `n2304-kmax4096` and `n2048-kmax1024`: the pipeline's cost per envelope byte on the bigger typed calldata, open for the owner (decisions.md, CTR-PQZ-21).
+- **C4 result (2026-11-01):** every PQZ row of `typed_ops.json` runs on `NormalPqzToken` and `WrappedPqzToken`: its calldata is the struct's and the signature passes under the token's own domain (`PqzTypedRowsTest`). Statement, op blob and memo bytes unchanged against the packed code kept live as `PqzPackedRef`; `pqz-vectors` moved only `auth_digest` (and the statement files' `description`) at the four sets; every PQZH `n2048-kmax1024` form of X.6 fits as a named entry on both paths, the tightest 23,656 gas (369 B) under 2^24 as X.6 said. Lever 1 is on `WrappedPqzToken` in `PqzWrappedLib`: 62,000 B. Controller calls: decisions.md, CTR-PQZ-0021, the two C4 entries of 2026-11-01. `debit_min_gas` stays pinned to CG (owner ruling 2026-11-01); the task report has the figures per set. e2e.py is on the new ABI but has not run on a chain. C4 review: `test_splitOverhead_dataSizeBound` now takes the direct op off both sides and fails on PQZH op 7 M = 4 (up to 9,807 against 8,000) at `n2304-kmax4096` and `n2048-kmax1024`: the pipeline's cost per envelope byte on the bigger typed calldata, open for the owner (decisions.md, CTR-PQZ-0021).
 
 ### Task C5: MandateWallet + SmartKeyAccount
 
@@ -800,7 +800,7 @@ rows regenerated by their generator (zether-prover `vectors.rs`) — statement r
 `test/v2/*Mandate*`, `test/v2/*SmartKey*`, `test/account/*`.
 
 - [ ] Step 1: failing tests per struct (`SetMandate` … `CancelRecovery`, `Execute` on both wallets), `test_mandateEpochBound`
-  (delegate signatures still bound to `epoch`, CTR-ACC-07), `test_skaMerkleBatchLeafIsTypedDigest`, `test_skaPasskeyChallengeTypedDigest`.
+  (delegate signatures still bound to `epoch`, CTR-ACC-0007), `test_skaMerkleBatchLeafIsTypedDigest`, `test_skaPasskeyChallengeTypedDigest`.
 - [ ] Steps 2–4 → PASS; `sizes`; commit `typed-signing C5: MandateWallet and SmartKeyAccount named typed entries, Execute`.
 
 ### Task C6: trade / DEX / receiver fee / relay fee / UA cancel
@@ -891,16 +891,16 @@ reset (work order item 6) deploys the new contracts (controller call).
 
 ### Task CD: docs
 
-Change entries (in full) in `docs/decisions.md` and the text of: **CTR-MTX-09** (named functions: every op), **-11**
+Change entries (in full) in `docs/decisions.md` and the text of: **CTR-MTX-0009** (named functions: every op), **-11**
 (generic batch dropped, TS-D15), **-15 / -16 / -17 / -19 / -20 / -22** (the generic `MetaTransaction` path and allowlist
 replaced by named typed entries, TS-D14), **-05 / -06** (`ReceiverFee` nested), **-27** (`RelayFee` token path), new
-**CTR-MTX-28** (named-entry typed-struct rule: struct = `from` + explicit params + envelope) and **CTR-MTX-29**
-(explicit-parameter rule, the owner's text); **CTR-TOK-20** (`WrapOrder`, `mtxWrapOrder`) and the wrap / unwrap /
-burn / reserve entries; **CTR-DEX-02 / -15 / -18 / -25** (nested cancels); **CTR-ACC-05 / -07 / -10** and the mandate
-entries (wallet named entries, `Execute`); **CTR-ZTH-16 / -17** (typed owner ops), **-34** (envelope binding of named
-entries), **-35 / -37 / -38 / -51** (explicit parameters); **CTR-PQZ-21** (batching), the PQZ auth entry (`PqzAuth`) and
-the op parameter entries; **CLI-SGN-27** (checks per struct), **CLI-SGN-35 / -36** (a wrap is a `WrapOrder`, `checkWrapOrder`, `mtxWrapOrder`; `checkTradeOrder` no longer takes one), **CLI-SGN-42** (typed op builders), **CLI-APP-09**;
-**NET-ALL-23** (EVM: typed EIP-712 is the readable form), **NET-ALL-84** (explicit parameters every family);
+**CTR-MTX-0028** (named-entry typed-struct rule: struct = `from` + explicit params + envelope) and **CTR-MTX-0029**
+(explicit-parameter rule, the owner's text); **CTR-TOK-0020** (`WrapOrder`, `mtxWrapOrder`) and the wrap / unwrap /
+burn / reserve entries; **CTR-DEX-0002 / -0015 / -0018 / -0025** (nested cancels); **CTR-ACC-0005 / -0007 / -0010** and the mandate
+entries (wallet named entries, `Execute`); **CTR-ZTH-0016 / -0017** (typed owner ops), **-34** (envelope binding of named
+entries), **-35 / -37 / -38 / -51** (explicit parameters); **CTR-PQZ-0021** (batching), the PQZ auth entry (`PqzAuth`) and
+the op parameter entries; **CLI-SGN-0027** (checks per struct), **CLI-SGN-0035 / -0036** (a wrap is a `WrapOrder`, `checkWrapOrder`, `mtxWrapOrder`; `checkTradeOrder` no longer takes one), **CLI-SGN-0042** (typed op builders), **CLI-APP-0009**;
+**NET-ALL-0023** (EVM: typed EIP-712 is the readable form), **NET-ALL-0084** (explicit parameters every family);
 **NODE-JOB-*** (job API explicit JSON; ids re-checked). TS-D14–D21 in the alias index. Re-check every id is free.
 
 - [ ] docs step PASS; commit `typed-signing CD: docs and decisions (Parts C, N)`.
@@ -968,7 +968,7 @@ the op parameter entries; **CLI-SGN-27** (checks per struct), **CLI-SGN-35 / -36
   DELEGATECALL count raised for that library, and the library in the release's link closure). Mock: `WrappedPqzToken`
   61,378 B, `WrappedZetherToken` 61,704 B, least margin 3,832 B; the mock does not run, so C3 / C4 re-check real sizes.
   `optimizer_runs` stays 200, `via_ir` off. Above about 64.5 KB on real code: stop and ask; lever 3 or B′ is the reserve.
-- **C2–C6 follow C1's table (controller calls, owner may override; CLI-SGN-27 change of 2026-11-01):** `uaShield` keeps
+- **C2–C6 follow C1's table (controller calls, owner may override; CLI-SGN-0027 change of 2026-11-01):** `uaShield` keeps
   `bytes auth` as the C0 spike; `Payout` (`amount`, `recipient` in one calldata struct) is PQZ only, Zether's `mtxUnshield`
   is flat; `mtxWrapOrder(address underlying, WrapOrder, sig)` keeps the leg; wrap-order cancels use `mtxCancelOrder` /
   `uaCancelOrder`; the router is `relay(target, callData, token, from, payee, value, validUntil, sig)`; `AccountSig` on the
@@ -1008,7 +1008,7 @@ the op parameter entries; **CLI-SGN-27** (checks per struct), **CLI-SGN-35 / -36
   compiled ABI. T5: `transferMemo` is `17 + 40·M`. Mutations: both owner typehashes and a statement word order, all caught.
 - **`UARegistry` deploy gate (owner ruling 2026-11-01):** the registry gets a gate like the releases:
   `_requireReleaseGas("UARegistry")` in `DeployBase` and `require_release_gas("UARegistry")` in `e2e.py`, need 88.3 M
-  (46,716 B × 1,530 + 2^24), test `test_registryDeployGate`, NET-EVM-06.
+  (46,716 B × 1,530 + 2^24), test `test_registryDeployGate`, NET-EVM-0006.
 - **KEM key at `register` (owner rulings 2026-10-31, for Part R / R1 and Part P's struct values):**
   1. The KEM key given at `register` **always has version (index) 0** — the first record; `register` takes no
      `kemVersion` argument any more. `setKemKey` adds later versions ≥ 1 (write-once per version, as today). "No KEM

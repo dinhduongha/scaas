@@ -7,7 +7,7 @@ import {GovernanceLib} from "./GovernanceLib.sol";
 import {IGovernanceRouter} from "./IGovernanceRouter.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 
-/// @title The one check of a power (CTR-GOV-02, spec §1.3, B-26), inlined into its caller: the flag is set and `account`
+/// @title The one check of a power (CTR-GOV-0002, spec §1.3, B-26), inlined into its caller: the flag is set and `account`
 ///        holds it. A whole-shape holder returns 0 here, with no call; a limited holder's grant binds `scalar`, which must
 ///        be the number the contract acts on, by one DELEGATECALL to `GovernanceLib.useLimited`, which returns the grant's
 ///        `scope`. solc refuses a qualified call from `GovernanceLib` into itself, so the fast path lives here.
@@ -22,10 +22,10 @@ library GovernanceUse {
     }
 }
 
-/// @title One layer for admin, features and roles (owner 2026-11-02, CTR-GOV-01), for any contract: one-line wrappers
+/// @title One layer for admin, features and roles (owner 2026-11-02, CTR-GOV-0001), for any contract: one-line wrappers
 ///        over `GovernanceLib`, the masks of compile-time constants, nothing of its own in storage. Every power runs
 ///        through `GovernanceUse.use`; `hasRole` is a view (listed, not able to act). Every identity is a UA id
-///        (`bytes32`, CTR-GOV-01 Change, owner 2026-11-04), and `_govSubject()` names the caller.
+///        (`bytes32`, CTR-GOV-0001 Change, owner 2026-11-04), and `_govSubject()` names the caller.
 abstract contract GovernanceBaseCore {
     /// @dev This chain's router, a constructor immutable; 0 on a factory-made contract, which reads its clone's code.
     address private immutable _GOV_ROUTER;
@@ -36,7 +36,7 @@ abstract contract GovernanceBaseCore {
 
     /// @notice This chain's `GovernanceRouter` (0 = none on this chain): a call from it acts for the UA it authenticated
     ///         (spec `2026-11-04-governance-ua-identity.md` §2). Factory-made: the instance's `ChainEnv.govRouter`, from its
-    ///         clone's code (CTR-TOK-29; the name of the immutable it was).
+    ///         clone's code (CTR-TOK-0029; the name of the immutable it was).
     function _GOV_ROUTERBody() internal view returns (address) {
         return _govRouter();
     }
@@ -67,7 +67,7 @@ abstract contract GovernanceBaseCore {
         return MetaTxLib.pad(_caller());
     }
 
-    /// @dev Bits this contract implements, in both bands: SCaaS's 0-127 and the application's 128-255 (CTR-GOV-10). A bit
+    /// @dev Bits this contract implements, in both bands: SCaaS's 0-127 and the application's 128-255 (CTR-GOV-0010). A bit
     ///      outside it is refused by `init` (`FeatureInvalidForKind`), so the mask is the only band check.
     function _validBits() internal pure virtual returns (uint256);
     /// @dev Subset with a holder; a valid bit outside it is a capability.
@@ -79,7 +79,7 @@ abstract contract GovernanceBaseCore {
     /// @dev Subset whose power reads `use`'s returned scope (B-10).
     function _scopeBits() internal pure virtual returns (uint256);
 
-    /// @dev Subset whose relaxation (revoke, renounce, disable, a `validUntil` cut) waits `grantDelay` (CTR-GOV-09,
+    /// @dev Subset whose relaxation (revoke, renounce, disable, a `validUntil` cut) waits `grantDelay` (CTR-GOV-0009,
     ///      regulated-kinds spec §3.6): 5, 6, 7 on the regulated kinds 8-13; none elsewhere.
     function _delayedRelaxBits() internal pure virtual returns (uint256) {
         return 0;
@@ -140,12 +140,12 @@ abstract contract GovernanceBaseCore {
         return GovernanceLib.$().grants[bit][holder];
     }
 
-    /// @notice Bits 128-255 only (CTR-GOV-10); a contract with no application bit answers with a refusal.
+    /// @notice Bits 128-255 only (CTR-GOV-0010); a contract with no application bit answers with a refusal.
     function _bitLabelBody(uint8 bit) internal view virtual returns (IGovernance.BitType, bytes4, string memory) {
         revert IGovernance.FeatureInvalidForKind(bit);
     }
 
-    /// @dev CTR-GOV-28 (owner 2026-11-13): every direct admin entry carries the chain word. An admin-only entry checks the
+    /// @dev CTR-GOV-0028 (owner 2026-11-13): every direct admin entry carries the chain word. An admin-only entry checks the
     ///      admin, then the word (`_adminOnChain`), before any write. An entry a holder, a grantor or a proposer may call too
     ///      (`setGrant`, `revokeRole`, `cancelGrant`; `_subjectWord`): the admin's call checks the word before any write; any
     ///      other caller is checked by `GovernanceLib` first (a stranger `NotAdmin`), then the word, the call reverting whole.
@@ -187,14 +187,14 @@ abstract contract GovernanceBaseCore {
         if (!admin) _govChainWord(chainUid_);
     }
 
-    /// @dev CTR-GOV-28 (owner 2026-11-13): a holder's word before any write; a caller without the bit stays `MissingRole`.
+    /// @dev CTR-GOV-0028 (owner 2026-11-13): a holder's word before any write; a caller without the bit stays `MissingRole`.
     function _renounceRoleBody(uint8 bit, bytes32 chainUid_) internal {
         bytes32 c = _govSubject();
         if (GovernanceLib.$().roles[bit][c] != 0) _govChainWord(chainUid_);
         GovernanceLib.renounceRole(bit, c, _delayedRelaxBits());
     }
 
-    /// @dev The entry's body: the admin, then the word (CTR-GOV-28), then the kind's disable (`_disableFeatureBody(bit)`).
+    /// @dev The entry's body: the admin, then the word (CTR-GOV-0028), then the kind's disable (`_disableFeatureBody(bit)`).
     function _disableFeatureBody(uint8 bit, bytes32 chainUid_) internal {
         _adminOnChain(chainUid_);
         _disableFeatureBody(bit);
@@ -212,10 +212,10 @@ abstract contract GovernanceBaseCore {
         GovernanceLib.acceptAdmin(_govSubject());
     }
     /// @dev The contract's chain word (`ChainEnvCode.chainUid()` on a factory-made token or DEX): the check of
-    ///      every direct admin entry (CTR-GOV-27, CTR-GOV-28).
+    ///      every direct admin entry (CTR-GOV-0027, CTR-GOV-0028).
     function _govChainUid() internal view virtual returns (bytes32);
 
-    /// @dev Fable recheck-2 P3-1, CTR-GOV-27, CTR-GOV-28: the admin (`NotAdmin`, as every admin entry refuses a stranger
+    /// @dev Fable recheck-2 P3-1, CTR-GOV-0027, CTR-GOV-0028: the admin (`NotAdmin`, as every admin entry refuses a stranger
     ///      first), then `chainUid_` this contract's word (`IAdmin.ChainUidMismatch`), before any write: a native admin's
     ///      direct admin entry made for a sibling with the same chain id is void here. Returns the admin.
     function _adminOnChain(bytes32 chainUid_) internal view returns (bytes32 c) {
@@ -224,7 +224,7 @@ abstract contract GovernanceBaseCore {
         _govChainWord(chainUid_);
     }
 
-    /// @dev CTR-GOV-28, an entry the admin and others may call: the subject, and whether it is the admin; the admin's
+    /// @dev CTR-GOV-0028, an entry the admin and others may call: the subject, and whether it is the admin; the admin's
     ///      word is checked here, before any write; another caller's after its own checks (the caller's body).
     function _subjectWord(bytes32 chainUid_) internal view returns (bytes32 c, bool admin) {
         c = _govSubject();
@@ -232,7 +232,7 @@ abstract contract GovernanceBaseCore {
         if (admin) _govChainWord(chainUid_);
     }
 
-    /// @dev CTR-GOV-28 Change (owner 2026-11-13, option (2), merged into round 3zb + 3zc): every direct entry a role holder calls.
+    /// @dev CTR-GOV-0028 Change (owner 2026-11-13, option (2), merged into round 3zb + 3zc): every direct entry a role holder calls.
     ///      The subject; if it holds `bit`, its word before any write and before a grant is debited. A caller without the bit
     ///      is refused by the body, by the name it has today (`MissingRole`, `NotGuardian`, `NotRateAdmin`, …): no existing
     ///      refusal changes.
@@ -241,7 +241,7 @@ abstract contract GovernanceBaseCore {
         if (GovernanceLib.$().roles[bit][c] != 0) _govChainWord(chainUid_);
     }
 
-    /// @dev CTR-GOV-28: `chainUid_` this contract's word (`IAdmin.ChainUidMismatch`), the whole check.
+    /// @dev CTR-GOV-0028: `chainUid_` this contract's word (`IAdmin.ChainUidMismatch`), the whole check.
     function _govChainWord(bytes32 chainUid_) internal view {
         bytes32 u = _govChainUid();
         if (chainUid_ != u) revert IAdmin.ChainUidMismatch(u, chainUid_);

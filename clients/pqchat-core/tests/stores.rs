@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T7 on the SDK's fake chain (CLI-PQC-06; UA-7 P27, P29, P49, §6.5): one send to every listed store its type may use
+//! Plan T7 on the SDK's fake chain (CLI-PQC-0006; UA-7 P27, P29, P49, §6.5): one send to every listed store its type may use
 //! with the same bytes, `typing` to the room only, `storedRange` paged 16 at a time with a stranger's and an empty envelope
 //! dropped and paged past, the spend consent, receipts off with a chain store, `postMessage` on the user's choice and its
 //! bucket, an unimplemented kind refused before anything is signed, the list rules, a store brought by a non-admin's rekey
@@ -337,9 +337,9 @@ async fn alice_sends_on(w: &World, pq: &PqChat, stores: Vec<Value>) -> (Built, S
         .await
         .unwrap();
     pq.confirm_stores(&ep).await.unwrap();
-    // accepted with the spend consent (CLI-PQC-08)
+    // accepted with the spend consent (CLI-PQC-0008)
     pq.accept(&s, true).await.unwrap();
-    // its room (if listed) joined through the session and bound (CLI-PQC-05), then the client detached again
+    // its room (if listed) joined through the session and bound (CLI-PQC-0005), then the client detached again
     pq.attach_matrix(Arc::new(Room::default()));
     pq.join_room(&ep).await.unwrap();
     pq.detach_matrix();
@@ -1067,7 +1067,7 @@ async fn bob_reads(
     (bob, ep)
 }
 
-/// The owner's ruling of 2026-11-28: a `chainstore` entry (a `PqChatStore`, CTR-CHAT-22) is a message store this build serves.
+/// The owner's ruling of 2026-11-28: a `chainstore` entry (a `PqChatStore`, CTR-CHAT-0022) is a message store this build serves.
 /// One send writes the same bytes to the room, the `PqChat` chain store and the `PqChatStore` (`storeMessage` at the store's own
 /// address, after its trusted `supportsInterface(IPqChatStore)` read); bob pages the store by `storedRange` at its address; the
 /// largest text's envelope fits the store's 24,416 B.
@@ -1947,7 +1947,7 @@ async fn chain_entries_by_identity() {
     }
 }
 
-/// Review C-3 = F-2 (d) (CLI-PQC-07, CLI-PQC-09): a store fault while a chain store's payload is checked (the user profile locked
+/// Review C-3 = F-2 (d) (CLI-PQC-0007, CLI-PQC-0009): a store fault while a chain store's payload is checked (the user profile locked
 /// part-way: its `seen/` items refused) stops the read there by name (`ProfileLocked`): the kept position stays at that
 /// payload, nothing is counted as a drop (no `counter`) and no try is spent (past `CHECK_TRIES` reads it is still not dropped
 /// as `signature`). Control: the next read, the store answering, shows both from offset 0.

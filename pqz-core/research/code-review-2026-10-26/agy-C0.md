@@ -63,21 +63,21 @@ No P0 (loss of funds, unauthorized forgery, or complete privacy break) vulnerabi
 ### [C0-3] P2: Contradictory NatSpec and Specification Drift Regarding Relaying of `mtxRollOver` and `mtxPrepareAcc`
 
 - **Location:** [`smartcontracts/evm/src/pqz/PqzLayer.sol:30-31`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31), [`smartcontracts/evm/src/pqz/NoUnderlyingPqzToken.sol:78-79`](smartcontracts/evm/src/pqz/NoUnderlyingPqzToken.sol#L78-L79), [`smartcontracts/evm/src/pqz/UnderlyingPqzToken.sol:144-150`](smartcontracts/evm/src/pqz/UnderlyingPqzToken.sol#L144-L150)
-- **Claim:** Code comments in [`PqzLayer.sol:30-31`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31) state that `mtxRollOver` and `mtxPrepareAcc` are not relayable (citing CTR-ZTH-34), directly contradicting Owner Rule 2 ("every state-changing `mtx*` call is relayable") and the actual implementation in `UnderlyingPqzToken.sol` and `NoUnderlyingPqzToken.sol`.
+- **Claim:** Code comments in [`PqzLayer.sol:30-31`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31) state that `mtxRollOver` and `mtxPrepareAcc` are not relayable (citing CTR-ZTH-0034), directly contradicting Owner Rule 2 ("every state-changing `mtx*` call is relayable") and the actual implementation in `UnderlyingPqzToken.sol` and `NoUnderlyingPqzToken.sol`.
 - **Evidence:**
   In [`PqzLayer.sol:30-31`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31):
   ```solidity
   /// the shared entry points are IConfidentialToken's (plan 5h D20), allowlisted on both relaying paths (fee
-  /// class ABSOLUTE) and never batched (CTR-PQZ-21); the rollover and mtxPrepareAcc are not (CTR-ZTH-34).
+  /// class ABSOLUTE) and never batched (CTR-PQZ-0021); the rollover and mtxPrepareAcc are not (CTR-ZTH-0034).
   ```
   However, in [`UnderlyingPqzToken.sol:144-150`](smartcontracts/evm/src/pqz/UnderlyingPqzToken.sol#L144-L150) and [`NoUnderlyingPqzToken.sol:78-79`](smartcontracts/evm/src/pqz/NoUnderlyingPqzToken.sol#L78-L79):
   ```solidity
   s[16] = IPqzState.mtxRollOver.selector;
   s[17] = IPqzState.mtxPrepareAcc.selector;
   ```
-  The implementation conforms to the 2026-10-20 owner ruling (Task R / CTR-PQZ-07 Change), but the conflicting NatSpec in `PqzLayer.sol` creates integration risks for relayer developers who rely on contract documentation to configure allowlisted entry points.
+  The implementation conforms to the 2026-10-20 owner ruling (Task R / CTR-PQZ-0007 Change), but the conflicting NatSpec in `PqzLayer.sol` creates integration risks for relayer developers who rely on contract documentation to configure allowlisted entry points.
 - **Suggested Fix:**
-  Update the header comment in [`PqzLayer.sol`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31) to reflect that `mtxRollOver` and `mtxPrepareAcc` are fully allowlisted and relayable in accordance with Owner Rule 2, deprecating the obsolete CTR-ZTH-34 note.
+  Update the header comment in [`PqzLayer.sol`](smartcontracts/evm/src/pqz/PqzLayer.sol#L30-L31) to reflect that `mtxRollOver` and `mtxPrepareAcc` are fully allowlisted and relayable in accordance with Owner Rule 2, deprecating the obsolete CTR-ZTH-0034 note.
 
 ---
 

@@ -38,7 +38,7 @@ Query 129.43 bits (t = 122 × 0.9298 + 16 grinding), field terms 176.6 / 186.0 /
 All 24 honest proofs verify (native and wasm32 identical, 144 / 144 mutations rejected); constant-time check (valgrind
 memcheck, 12 relations): 0 secret-dependent reports.
 
-## Limits (owner 2026-10-23, decisions CTR-PQZ-10)
+## Limits (owner 2026-10-23, decisions CTR-PQZ-0010)
 
 - **`MAX_PROOF_PQZH` = 327,680 B (320 KiB)** (per-set limit raise, option C of `../README.md` "three options"; for
   this set only on 2026-10-23, since 2026-10-25 also `n2048-kmax1024` / `n2304-kmax4096`'s, for the R0-1 audited R_TXM

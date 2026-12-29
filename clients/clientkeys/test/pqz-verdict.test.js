@@ -266,7 +266,7 @@ test("the six signed PQZ entries take PqzSignedVerdict last, after auth; the row
   }
   // the selectors of the contract's own signatures (IPqzToken / PqzLayer / WrappedPqzToken, spec §5.3)
   // group 3h (T59): `bytes32 ownTag` after `salt` (op 1, op 7) and after `beneficiaryUA` (the burn forms)
-  // three keys (CTR-PQZ-40): `bytes uFrom` after vAuditor, the two PqzOpening (bytes mlkemCt, bytes32 x25519Eph, bytes sealedSeed) last
+  // three keys (CTR-PQZ-0040): `bytes uFrom` after vAuditor, the two PqzOpening (bytes mlkemCt, bytes32 x25519Eph, bytes sealedSeed) last
   const PA =
     "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes,bytes," +
     "(bytes,bytes32,bytes),(bytes,bytes32,bytes))";
@@ -394,7 +394,7 @@ test("the verdict is required on every signed PQZ entry; a half verdict is refus
 
 // --- the router's three verifier ops (spec §4.2, §4.3)
 
-// CTR-GOV-28: each signs the token's chain word last (`chainUid`)
+// CTR-GOV-0028: each signs the token's chain word last (`chainUid`)
 const ROUTER_OPS = {
   UAPqzSetVerifier: ["UA_PQZ_SET_VERIFIER", ["next", "chainUid"], "mtxPqzSetVerifier", `address,bytes32,bytes32`],
   UAPqzCancelVerifier: ["UA_PQZ_CANCEL_VERIFIER", ["chainUid"], "mtxPqzCancelVerifier", "address,bytes32"],

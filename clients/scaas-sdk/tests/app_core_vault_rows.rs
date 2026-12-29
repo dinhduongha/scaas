@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqVault plan V9 (spec §6, §7; CLI-PQV-12): the rows of `smartcontracts/vectors/pqvault/{keys,items,pass}.json` reproduced
+//! PqVault plan V9 (spec §6, §7; CLI-PQV-0012): the rows of `smartcontracts/vectors/pqvault/{keys,items,pass}.json` reproduced
 //! through the SDK's generic app-core surface only (no `scaas-ua` call, no PqVault name below the test): the KEM wraps and
 //! their unwrap, `K_v` from `K_e` and the passphrase's Argon2id (RFC 8265 OpaqueString, then NFC), `sealedInfo`, `prev`'s
 //! key wrap (`seal_key` / `open_key`), item versions (HKDF key and nonce from one output, AES-256-GCM-SIV), a `file` item's
@@ -574,7 +574,7 @@ async fn item_versions() {
     let (a, seed) = core().await;
     let it = doc("items");
     let items = it["items"].as_array().unwrap();
-    // 15 + the item layer's 4 rows (CLI-PQV-16 H1-H3: card, identity, a hidden note, custom fields with history)
+    // 15 + the item layer's 4 rows (CLI-PQV-0016 H1-H3: card, identity, a hidden note, custom fields with history)
     // + the Arweave `file` row (C14, owner 2026-11-28)
     assert_eq!(items.len(), 20);
     let ids = |x: &Value| {
@@ -762,7 +762,7 @@ fn sdk_code(e: &str) -> &str {
     }
 }
 
-/// The object of `file` under `key` (CLI-UAL-65): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
+/// The object of `file` under `key` (CLI-UAL-0065): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
 fn object_of(key: &[u8; 32], file: &[u8]) -> Vec<u8> {
     let b = scaas_ua::file::bucket(file.len() as u64, scaas_ua::file::CAP).unwrap() as usize;
     let mut frame = vec![0u8; b];

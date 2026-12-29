@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The wallet's handle of one PQZ key with the opening (feature `pqz`; T21 O5 (b), owner 2026-11-16; design
-//! docs/superpowers/specs/2026-11-16-pqz3k-handle-store.md; CLI-SGN-51, spec 2026-11-13-pqz-three-keys §6, §14.1, §14.18):
+//! docs/superpowers/specs/2026-11-16-pqz3k-handle-store.md; CLI-SGN-0051, spec 2026-11-13-pqz-three-keys §6, §14.1, §14.18):
 //! `offchain-shared` (class 2) or `offchain-token` of a token with the opening, at one key version. [`Wallet::pqz_scoped_key`]
 //! derives its PQZ seed and its opening KEM seed inside the wallet's `SecretStore` (one arena slot, `seed32 ‖ openKemSeed`):
 //! `lock()` revokes the handle for good. Every entry that needs a secret holds a read lease of the store (T21 L82) for the copy's
 //! whole use, so `lock()` waits for it. No method of a release build returns either secret or hands it to caller code (the
-//! review of the branch, owner decision (a)): [`PqzKeyHandle::check`] runs K3-7 through pqz-ffi `opening::check_recipient`
+//! review of the branch, owner decision (a)): [`PqzKeyHandle::check`] runs K3-0007 through pqz-ffi `opening::check_recipient`
 //! itself; [`PqzKeyHandle::open_debit`] builds the debit's `T` from its gated parts only and decrypts it inside;
 //! [`PqzKeyHandle::prove_reg`] runs the `R_REG` proof of the handle's own scoped record. The closures that take the seed are
 //! `vectors` only. UNAUDITED.
@@ -35,7 +35,7 @@ const OPEN_KEM: core::ops::Range<usize> = 32..128;
 const U_OFF: usize = 16;
 const V_OFF: usize = 16 + LAYOUT.pkp;
 
-/// A PQZ key class with the opening (CTR-PQZ-37): `offchain-shared` (class 2) or `offchain-token` on a token with the opening.
+/// A PQZ key class with the opening (CTR-PQZ-0037): `offchain-shared` (class 2) or `offchain-token` on a token with the opening.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyClass {
     OffchainShared,
@@ -79,7 +79,7 @@ pub enum Refused {
     KeyRevoked,
 }
 
-/// How the wallet read the state a check used (ARCH-POS-15).
+/// How the wallet read the state a check used (ARCH-POS-0015).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Reads {
     pub block: u64,
@@ -163,7 +163,7 @@ pub struct Own<'a> {
     pub own_tag: [u8; 32],
 }
 
-/// A debit's parts (CTR-PQZ-33: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`): the token, the account's
+/// A debit's parts (CTR-PQZ-0033: `T = own (u_f, v_f) + Σ pending[p_last, p) + Trivial(shieldIn)`): the token, the account's
 /// `lastDebit`, the own part (exactly when `lastDebit > 0`), the window and the public `shieldIn` amount.
 #[derive(Clone, Copy, Debug)]
 pub struct Debit<'a> {
@@ -239,7 +239,7 @@ pub struct PqzKeyHandle {
     keygens: AtomicU32,
 }
 
-/// `seed32 ‖ openKemSeed` of `s` from the BIP-39 seed (K3-2, K3-6b).
+/// `seed32 ‖ openKemSeed` of `s` from the BIP-39 seed (K3-0002, K3-0006b).
 fn secrets(seed: &[u8; 64], s: &Scope) -> Zeroizing<Vec<u8>> {
     let t = s.token.as_ref();
     let p = scoped_key_seed(seed, s.account, s.index, &s.chain_uid, t, s.version);
@@ -361,7 +361,7 @@ impl PqzKeyHandle {
     pub fn pk(&self) -> Vec<u8> {
         self.pk.to_vec()
     }
-    /// This record's opening KEM key `0x01 ‖ ek ‖ X25519 pk` (CTR-UA-32 scheme 1).
+    /// This record's opening KEM key `0x01 ‖ ek ‖ X25519 pk` (CTR-UA-0032 scheme 1).
     pub fn open_kem_pk(&self) -> Vec<u8> {
         self.kem_pk.clone()
     }
@@ -408,7 +408,7 @@ impl PqzKeyHandle {
         self.class == KeyClass::OffchainShared || *token == self.scope
     }
 
-    /// K3-7 for `c`: the handle parses the blob, refuses a credit that is not this handle's (token, recipient, the recipient's
+    /// K3-0007 for `c`: the handle parses the blob, refuses a credit that is not this handle's (token, recipient, the recipient's
     /// key version `kv[0]`), a slot whose offsets are not an op 1 credit's (`uOff = 16`, `vOff = 16 + P(u)`, the review's F1:
     /// the acceptance vouches for exactly the bytes checked) or incomplete inputs, then runs pqz-ffi
     /// `opening::check_recipient` with its opening KEM seed on the blob's own bytes, its own `pk` and `kemPk` and the auditor's

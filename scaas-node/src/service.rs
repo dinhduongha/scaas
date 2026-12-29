@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The contract kind `service` (proposed NODE-JOB-25; spec docs/superpowers/specs/2026-11-09-service-pull.md §3, §8, owner
+//! The contract kind `service` (proposed NODE-JOB-0025; spec docs/superpowers/specs/2026-11-09-service-pull.md §3, §8, owner
 //! Q1 B): a third-party contract whose entries take a payer's signed pull (`UAMetaTransfer`, `to` = `relayer` = the service,
 //! `MODE_RESTRICT_RELAYER`, fee `NONE`, `entryRef` = the EIP-712 digest of the operation in the service's domain). Its entries
 //! come from config (`[[chains.services]]`) and must equal the contract's `servicePullEntries()`, both directions, at
@@ -244,7 +244,7 @@ pub fn check_entries(
 
 /// The service's domain separator from its ERC-5267 `eip712Domain()`: `verifyingContract` the service, `chainId` the
 /// chain's, no extensions, fields `0x0f` (name, version, chainId, verifyingContract) or `0x1f` (and a salt: a SCaaS-built
-/// service, CTR-GEN-05); anything else is `SERVICE_ENTRIES_MISMATCH`.
+/// service, CTR-GEN-0005); anything else is `SERVICE_ENTRIES_MISMATCH`.
 #[allow(clippy::too_many_arguments)]
 pub fn domain_of(
     s: Address,

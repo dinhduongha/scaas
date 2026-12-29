@@ -1,0 +1,9 @@
+### CTR-GOV-0016 — Regulated kinds are real enum members before the factory freezes
+- old: governance:enum-ids · status: current · owner: yes · date: 2026-11-02 · normative: decisions/CTR-GOV-0016.md#CTR-GOV-0016 · superseded-by: —
+
+**Rule.** The factory's kind enum gets real members before it freezes: placeholders 6 and 7 (a Solidity enum has no gaps), 8 `NORMAL_REGULATED`, 9 `WRAPPED_REGULATED`, and four ids for the regulated confidential kinds: one each for `NORMAL_ZETHER`, `WRAPPED_ZETHER`, `NORMAL_PQZ`, `WRAPPED_PQZ`. Every one is off until its implementation is published. It amends CTR-GOV-0003's "reserved in the enum comment".
+**Status.** BUILT on branch `governance` (plan T4 `60406d42`): `TokenKind` members 0–13, `RETIRED_6` and `RETIRED_7` refused by `deployTokenImplementation`, 8–13 (`NORMAL_REGULATED`, `WRAPPED_REGULATED`, `NORMAL_ZETHER_REGULATED`, `WRAPPED_ZETHER_REGULATED`, `NORMAL_PQZ_REGULATED`, `WRAPPED_PQZ_REGULATED`) off until an implementation is published; `test_regulatedKindPublishesOnTheSameFactory`. The four confidential ids reserve a number only; their rules are CTR-GOV-0017.
+**Why.** A kind named in a comment does not decode: `createToken` with kind 8 reverts. After a freeze a regulated kind could only come from a second factory, whose token is an outside leg to [CTR-GOV-0005](CTR-GOV-0005.md) and `KIND_OUTSIDE` to the DEX (attack B-03).
+**Cost if wrong.** A few unused enum values.
+**Source.** Owner 2026-11-02; `research/governance/permission-model-v2-attack.md` B-03.
+Change (2026-11-10, ua-mtx-merge T19; status: BUILT on branch `ua-mtx-merge`, UNAUDITED): the kinds 8–13 have their implementations and releases (T33 `63aa8696`: the regulated releases and the `ComplianceRegistry` deploy in `DeployBase`); `TokenStore.KIND_*_REGULATED` 8–13 and `kind()` per kind (T25 `23eb0f37`).

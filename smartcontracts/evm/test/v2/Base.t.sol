@@ -115,7 +115,7 @@ contract BaseTest is V2Fixture {
         assertEq(t.mtxNonce(MetaTxLib.pad(alice), 9), 1);
     }
 
-    // ------------------------------------------------------------------ R26, CTR-TOK-01
+    // ------------------------------------------------------------------ R26, CTR-TOK-0001
 
     /// Caller and spender must both be contracts (the holder here is this test contract).
     function test_allowanceOnlyBetweenContracts() public {

@@ -410,7 +410,7 @@ async fn b3_register() {
 
 /// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config
 /// `name`, `features`, `admin` the UA id and its minter, every other field zero: its address. The router's `UACreateToken` through the TUI
-/// waits for the gas rows (decisions CLI-TUI-32, the controller's Change (j)).
+/// waits for the gas rows (decisions CLI-TUI-0032, the controller's Change (j)).
 #[cfg(feature = "admin")]
 fn create_normal(w: &World, name: &str, features: u64, admin: &str) -> String {
     let z32 = format!("0x{}", "0".repeat(64));
@@ -493,7 +493,7 @@ fn envelope(rpc: &str, chain_word: bool) -> Vec<String> {
 /// (`UARevokeRole`); `N` mints to its address (`UAMint`), burns (`UABurn`) and sends to `ua1` (a transfer on ids); last, `ua1`'s own mint
 /// is refused (no minter role: the simulation from the payer refuses it, nothing sent, the balance unchanged). Each write
 /// reviewed and confirmed with the picker's payer, each step read back on the chain. The stream scanned. Waiting for the SDK's gas rows
-/// (decisions CLI-TUI-32 Change (j)): the router's `UACreateToken` from the TUI and every write a `0x0131` UA signs as admin
+/// (decisions CLI-TUI-0032 Change (j)): the router's `UACreateToken` from the TUI and every write a `0x0131` UA signs as admin
 /// or holder (its payer's simulation needs more gas than the reference row quotes).
 #[cfg(feature = "admin")]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -600,7 +600,7 @@ async fn b3_tokens() {
     a.sent("mtxExecuteTransfer", "landed");
     until("sent 50", &|| bal(&n) == "150" && bal(&ua1) == "1050");
     // a holder without the minter role: refused before anything is sent (the last write: the SDK keeps the refused
-    // transaction's payer nonce, so a later self-relay of that payer would wait behind it, decisions CLI-TUI-32 Change (l))
+    // transaction's payer nonce, so a later self-relay of that payer would wait behind it, decisions CLI-TUI-0032 Change (l))
     go(
         &mut a,
         "ua1",

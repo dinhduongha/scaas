@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// UNAUDITED. UA keys from the BIP-39 seed and their signers (ua-rs-sign spec §3–§5, signers-clientkeys §9, CLI-SGN-29/30): the
+// UNAUDITED. UA keys from the BIP-39 seed and their signers (ua-rs-sign spec §3–§5, signers-clientkeys §9, CLI-SGN-0029/0030): the
 // UA tree m/22776'/0'/<account>'/<kindNo>'/<i>' (BIP-32 secp256k1, SLIP-10 nist256p1 and ed25519, all hardened), the EIP-2333 UA
 // paths m/254/0/<account>/<kindNo> (salt SCAAS-UA-BN254-v1) and m/12381/0/<account>/<kindNo> (index 0 only), the PQ HKDF seeds
 // (pq.js). A `UAKey` signs only `ua_msg` it builds itself (`signUA(purposeTag, digest)`, `signMember`): no raw digest, no key
@@ -50,7 +50,7 @@ const TREE = {
 };
 const BN = { curve: "bn254", r: bn254.fields.Fr.ORDER, salt: "SCAAS-UA-BN254-v1", root: 254 };
 const BLS = { curve: "bls12381", r: bls12_381.fields.Fr.ORDER, salt: "BLS-SIG-KEYGEN-SALT-", root: 12381 };
-// 0x0121: a bls12381-multi member key, 0x0106-format, on its own path m/12381/0/<account>/0x0121 (CTR-UA-10 layer 1)
+// 0x0121: a bls12381-multi member key, 0x0106-format, on its own path m/12381/0/<account>/0x0121 (CTR-UA-0010 layer 1)
 const EIP2333 = { 0x0104: BN, 0x0107: BN, 0x0112: BN, 0x0105: BLS, 0x0106: BLS, 0x0121: BLS };
 const NOT_DERIVED = {
   0x0100: "a webauthn-p256 key is a platform credential",
@@ -221,7 +221,7 @@ export function deriveUAKey(seed, { kind, account = 0, index = 0 } = {}) {
   return uaKey(k, secret, keyData, { account, index, derivation, path }, prk);
 }
 
-/** The UA of an imported native key (ua-rs-sign T20c, owner 2026-11-08, the CLI-SGN-29 Change): `secp256k1` (0x0108) for the
+/** The UA of an imported native key (ua-rs-sign T20c, owner 2026-11-08, the CLI-SGN-0029 Change): `secp256k1` (0x0108) for the
  *  secret of a secp256k1 network (`evm`, `cosmos`, `hedera_ecdsa`), `ed25519` (0x0102) for the seed of an ed25519 network; no
  *  other kind (`Argument`), no KEM key (not a holder), no raw-digest call. Its id is keccak256(TAG(kind) ‖ key_data), a separate
  *  account from the native id. `account` and `index` are null (no UA-tree position). The caller wipes `secret`. */
@@ -372,10 +372,10 @@ export function webauthnAssertion({ keyData, expectedChallenge, authData: ad, cl
 /** `abi.encode(MemberSig[])` of an `msig` UA `ua` (key data `keyData`) over `(purposeTag, digest)`: `slots` are
  *  `[{index, key}]` for a derived member and `[{index, members: [{index, key}]}]` for an `msig` member (`inner(id)` gives its key
  *  data). A set that is not minimal at both levels (or not strictly increasing) is `UAPoP`, the registry's verdict. An updated
- *  `msig` (CTR-UA-44, T21 L01, as ua-rs `msig_sig_current`): `ua` stays the id (the first structure's), `keyData` and `inner(id)`
+ *  `msig` (CTR-UA-0044, T21 L01, as ua-rs `msig_sig_current`): `ua` stays the id (the first structure's), `keyData` and `inner(id)`
  *  give the structures that authorize now (`msigOf`), `enabledOf(id)` the `msigStateOf` `enabled` word of the record or of an
  *  `msig` member (a bigint or a decimal / `0x` string; undefined: never updated, every slot); a disabled slot, at either level, is
- *  `Argument` before anything is signed. CTR-UA-74: `versionOf(id)` the `msigStateOf` `version` of an `msig` member (undefined: 0), whose
+ *  `Argument` before anything is signed. CTR-UA-0074: `versionOf(id)` the `msigStateOf` `version` of an `msig` member (undefined: 0), whose
  *  slot's `sig` is then that version's tag (`ua.versionTag`); the record's own tag goes in `UASig.signature` (`ua.versionTag(version)`). */
 export const msigMemberSigs = ({ ua: id, keyData, purposeTag, digest, slots, inner, enabledOf, versionOf }) =>
   encodeMemberSigs(

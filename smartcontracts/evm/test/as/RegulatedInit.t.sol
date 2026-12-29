@@ -121,7 +121,7 @@ contract RegulatedInitTest is RegFixture {
         }
     }
 
-    /// The holders (spec §2.4, RK-1, CTR-AS-03): `roles.issuer` / `roles.compliance` contracts (an EOA `RoleNotContract`),
+    /// The holders (spec §2.4, RK-1, CTR-AS-0003): `roles.issuer` / `roles.compliance` contracts (an EOA `RoleNotContract`),
     /// never one id for `FORCE` and `RECORD` (`RoleConflict`); with no owner and the role bits unlocked, `AdminHasHolders`.
     function test_holderRules() public {
         for (uint256 i; i < 2; ++i) {

@@ -26,7 +26,7 @@ public class MsigState {
      */
     private int activeWeight;
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     private boolean active;
 

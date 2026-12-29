@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T5: EVM transactions of types 0-3 (spec §5.5; CLI-SGN-40: no type 4, never chain id 0) against
+//! ua-rs-sign T5: EVM transactions of types 0-3 (spec §5.5; CLI-SGN-0040: no type 4, never chain id 0) against
 //! smartcontracts/vectors/ua/sign.json (written by clientkeys `evmTransaction` / `signTransaction`): the unsigned bytes, the
 //! sighash, `(yParity, r, s)` and the signed envelope byte for byte (RFC 6979, low-s); the EIP-155 published example; the
 //! refusals; chain separation. UNAUDITED.

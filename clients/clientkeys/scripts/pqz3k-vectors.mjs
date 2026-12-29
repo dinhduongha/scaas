@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/ua/pqz3k_kat.json: the client rows of the PQZ three-key model a wallet needs besides
-// pq_kat.json's seeds (Fable review of the round, P2-2; spec 2026-11-13 pqz-three-keys K3-2, K3-3, CTR-PQZ-40, CTR-PQZ-41):
+// pq_kat.json's seeds (Fable review of the round, P2-2; spec 2026-11-13 pqz-three-keys K3-0002, K3-0003, CTR-PQZ-0040, CTR-PQZ-0041):
 //   handles          the key handle's seed commitment keccak256(seed32) and opening KEM key hash per class and version;
 //   ownTagOpening    ownTag over P(u_f) ‖ P(v_f) of an opening token's op 1, class 2 and class 3;
 //   entries          h(i) of a credit, a skip-marked credit and a TRIVIAL entry, and one entriesHash;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The generic file seal of app cores (CLI-UAL-65; decisions CLI-SDK-33 (35): in the core, whatever the store; feature
+//! The generic file seal of app cores (CLI-UAL-0065; decisions CLI-SDK-0033 (35): in the core, whatever the store; feature
 //! `app-core`): [`AppKeys::seal_file`] draws a fresh file key (a [`KeyUsage::File`] handle), frames the file as
 //! `size (8 B big-endian) ‖ file ‖ 0x00…` up to its power-of-two bucket ([`crate::file::bucket`]) and encrypts the frame with
 //! AES-256-GCM under that key and the nonce `0^96` (safe: the key is never used again to seal), so the object is exactly

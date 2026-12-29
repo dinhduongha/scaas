@@ -42,7 +42,7 @@ pub struct Config {
     pub chains: Vec<ChainCfg>,
 }
 
-/// `[pqz_verifier]` (group 3f, NODE-JOB-22 draft): where the node asks for a `PqzVerdict` signature an `OFFCHAIN` PQZ job does not
+/// `[pqz_verifier]` (group 3f, NODE-JOB-0022 draft): where the node asks for a `PqzVerdict` signature an `OFFCHAIN` PQZ job does not
 /// carry (`POST {endpoint}/v1/pqz-verdict`, in order), the bounds of that answer, and the opt-in refusal of shields into a token
 /// nobody serves. The node holds no verifier key and signs nothing.
 #[derive(Debug, Clone, Deserialize, PartialEq, Eq)]
@@ -317,17 +317,17 @@ pub struct ChainCfg {
     #[serde(default)]
     pub dex: Option<Address>,
     /// `chain_uid` (genesis hash, `smartcontracts/evm/chain-uids.json`): the salt of every SCaaS domain on this chain
-    /// (NODE-GW-07). Set ⇒ the RPC's block 0 hash must equal it (a pruned RPC that has no block 0 trusts it); unset ⇒
+    /// (NODE-GW-0007). Set ⇒ the RPC's block 0 hash must equal it (a pruned RPC that has no block 0 trusts it); unset ⇒
     /// the RPC's block 0 hash.
     #[serde(default)]
     pub chain_uid: Option<B256>,
-    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-19).
+    /// The chain's `SmartKeyAccountFactory`: the target of the call-table row `deploy` (NODE-JOB-0019).
     #[serde(default)]
     pub account_factory: Option<Address>,
-    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-01).
+    /// The token factory (`OpenFactory`): never a `call` target (NODE-JOB-0001).
     #[serde(default)]
     pub token_factory: Option<Address>,
-    /// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line, every generation of `UARegistry`
+    /// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line, every generation of `UARegistry`
     /// (generation 1 and each later one), in any order: the targets of the call-table rows `register*` / `setKemKey` /
     /// `storePqzPop` / `setPqzKey` / … (UA-8, ruling R-node; empty: refused). Checked on chain at start ([`read_ua_line`]), which
     /// puts them in generation order.
@@ -342,13 +342,13 @@ pub struct ChainCfg {
     pub ua_pqz_registries: Vec<Address>,
     #[serde(skip)]
     pub ua_tx_gas_cap: Option<u64>,
-    /// The chain's `GovernanceRouter`s (NODE-JOB-19; spec 2026-11-02-governance §12.7): the only targets of a `gov_router` row, on
+    /// The chain's `GovernanceRouter`s (NODE-JOB-0019; spec 2026-11-02-governance §12.7): the only targets of a `gov_router` row, on
     /// the direct path and as the inner target of a relay fee. A list: a second router (another child of `GovernanceRouterBase`) is a
     /// config row. Empty: every router job is refused.
     #[serde(default)]
     pub governance_routers: Vec<Address>,
     /// The chain's canonical `ComplianceRegistry` (regulated-kinds spec §5, §7; the deployments JSON's `compliance_registry`): the
-    /// registry the venue's pre-check reads for a regulated leg (NODE-DEX-11). An address, no secret. Set with
+    /// registry the venue's pre-check reads for a regulated leg (NODE-DEX-0011). An address, no secret. Set with
     /// `compliance_registry_codehash`, or neither.
     #[serde(default)]
     pub compliance_registry: Option<Address>,
@@ -356,7 +356,7 @@ pub struct ChainCfg {
     /// checked against the chain's `eth_getCode` when the venue loads; another code or none stops it (fail closed).
     #[serde(default)]
     pub compliance_registry_codehash: Option<B256>,
-    /// Proposed NODE-JOB-25 (spec 2026-11-09-service-pull §8): the chain's services, `[[chains.services]] address, entries =
+    /// Proposed NODE-JOB-0025 (spec 2026-11-09-service-pull §8): the chain's services, `[[chains.services]] address, entries =
     /// [{entry, op_type}]`, at most 32 entries each and 1,024 bytes per `op_type`; equal to the contract's
     /// `servicePullEntries()` both directions at startup; one kind per address. EVM only.
     #[serde(default)]
@@ -369,7 +369,7 @@ pub struct ChainCfg {
     pub poll_ms: u64,
     #[serde(default = "default_stuck")]
     pub stuck_after_secs: u64,
-    /// NODE-LANE-24: the transactions one lane keeps in flight at most (default 16, an execution client's per-sender pool
+    /// NODE-LANE-0024: the transactions one lane keeps in flight at most (default 16, an execution client's per-sender pool
     /// slots; Avalanche's pool keeps 16 executable per account); a job beyond it stays queued. At least 1.
     #[serde(default = "default_max_inflight")]
     pub max_inflight: usize,
@@ -461,7 +461,7 @@ pub struct BreakerCfg {
     pub min_relayer_balance: Option<u128>,
     /// Soroban: `call` jobs stop at this share (%) of `gas_budget_per_hour`, every other kind runs to 100 %, so free registry
     /// writes cannot spend the whole hour's budget and stop payments. EVM: the ML-DSA cache parts the lane sends for a `register`
-    /// (NODE-JOB-29, owner O7 2026-11-16) stop at it.
+    /// (NODE-JOB-0029, owner O7 2026-11-16) stop at it.
     #[serde(default = "default_call_pct")]
     pub call_budget_pct: u8,
 }
@@ -784,7 +784,7 @@ impl Config {
             if !(1..=100).contains(&c.breaker.call_budget_pct) {
                 bail!("chain {key}: breaker.call_budget_pct is a share of the budget, 1 to 100");
             }
-            // NET-SOR-14: a Soroban job is free to the client and its fee is the lane's, so the limits are the operator's to name.
+            // NET-SOR-0014: a Soroban job is free to the client and its fee is the lane's, so the limits are the operator's to name.
             let set = |v: Option<u128>| v.is_some_and(|v| v > 0);
             if c.family == "soroban"
                 && self.modules.submit
@@ -1094,7 +1094,7 @@ fn same_port(a: &str, b: &str) -> bool {
     }
 }
 
-/// CTR-MTX-26 / -27 node keys, one set for every family (T17, controller ruling 2026-10-28, owner may override):
+/// CTR-MTX-0026 / -0027 node keys, one set for every family (T17, controller ruling 2026-10-28, owner may override):
 /// `params.relay_fee = { router, min_amount, relay_bound_payee, … }` and `params.max_pay_meta_bytes`. A key that is set
 /// but invalid is a startup error (`Config::validate`), never a silent default. Each family parses `router` in its own
 /// address form (unparsable = startup error there) and its own extra price keys (`min_ton_value`,
@@ -1110,7 +1110,7 @@ pub struct RelayParams {
     pub relay_bound_payee: bool,
     /// `max_pay_meta_bytes` (default 2,048, spec §9): the cap on a pay-meta `meta`.
     pub max_pay_meta_bytes: usize,
-    /// `max_service_op_bytes` (default 2,048; proposed NODE-JOB-25): the cap on one `bytes` / `string` field of a service
+    /// `max_service_op_bytes` (default 2,048; proposed NODE-JOB-0025): the cap on one `bytes` / `string` field of a service
     /// job's `<Op>`.
     pub max_service_op_bytes: usize,
 }
@@ -1213,7 +1213,7 @@ impl ChainCfg {
         crate::addresses::canonical(&self.family, value, prefix, ton_testnet)
     }
 
-    /// Proposed NODE-JOB-25 at startup: EVM only, each service under its bounds ([`crate::service::entries_of`]), no address
+    /// Proposed NODE-JOB-0025 at startup: EVM only, each service under its bounds ([`crate::service::entries_of`]), no address
     /// twice, and one kind per address: a service is no other configured kind (the DEX, a `GovernanceRouter`, the UA registry,
     /// the account or token factory, the relay-fee router or its executor). A registered token is refused at run time (the
     /// list is the client's).
@@ -1253,7 +1253,7 @@ impl ChainCfg {
         Ok(())
     }
 
-    /// CTR-UA-65 at load: the old key refused by name; no entry twice; at most `MAX_GENERATION` entries. The rest is the chain's
+    /// CTR-UA-0065 at load: the old key refused by name; no entry twice; at most `MAX_GENERATION` entries. The rest is the chain's
     /// ([`order_ua_line`]).
     pub fn check_ua_registries(&self) -> Result<()> {
         if self.retired_ua_registry.is_some() {
@@ -1323,14 +1323,14 @@ impl ChainCfg {
     }
 }
 
-/// NET-ALL-25's refusals at start, by name: two EVM profiles of one pair (chain id, `chain_uid`); a profile with the genesis of a
+/// NET-ALL-0025's refusals at start, by name: two EVM profiles of one pair (chain id, `chain_uid`); a profile with the genesis of a
 /// private chain of `chain-uids.json` (a chain SCaaS runs) under another chain id.
 pub const CHAIN_PAIR_TAKEN: &str = "CHAIN_PAIR_TAKEN";
 pub const CHAIN_UID_PRIVATE: &str = "CHAIN_UID_PRIVATE";
-/// `smartcontracts/evm/chain-uids.json`: the listed chains, the private ones marked (NET-ALL-25), the deploy gate's table too.
+/// `smartcontracts/evm/chain-uids.json`: the listed chains, the private ones marked (NET-ALL-0025), the deploy gate's table too.
 const CHAIN_UIDS: &str = include_str!("../../smartcontracts/evm/chain-uids.json");
 
-/// NET-ALL-25 at start, over the profiles that set `chain_uid` (an unset one is the RPC's block 0, NODE-GW-07): no two EVM
+/// NET-ALL-0025 at start, over the profiles that set `chain_uid` (an unset one is the RPC's block 0, NODE-GW-0007): no two EVM
 /// profiles share the pair (chain id, `chain_uid`), and none has a private chain's genesis under another chain id.
 fn check_chain_pairs(chains: &[ChainCfg], table: &str) -> Result<()> {
     let private = private_rows(table)?;
@@ -1381,7 +1381,7 @@ static RESOLVED_PAIRS: std::sync::LazyLock<
     std::sync::Mutex<std::collections::HashMap<(u64, B256), String>>,
 > = std::sync::LazyLock::new(Default::default);
 
-/// NET-ALL-25 at lane start (review P2-4), over the pair as the RPC resolved it (block 0's hash, NODE-GW-07), so a profile
+/// NET-ALL-0025 at lane start (review P2-4), over the pair as the RPC resolved it (block 0's hash, NODE-GW-0007), so a profile
 /// without `chain_uid` is checked too: a private chain's genesis under another chain id is `CHAIN_UID_PRIVATE`; a pair another
 /// chain key resolved first is `CHAIN_PAIR_TAKEN`. Fail closed: the lane does not start.
 pub fn check_resolved_pair(key: &str, id: u64, uid: B256) -> Result<()> {
@@ -1402,7 +1402,7 @@ pub fn check_resolved_pair(key: &str, id: u64, uid: B256) -> Result<()> {
 
 /// `UARegistry.MAX_GENERATION`: the deepest generation of a line (spec 2026-11-19-registry-verify-only-kinds §11.1).
 pub const MAX_GENERATION: u8 = 16;
-/// CTR-UA-65's refusals of `ua_registries` at start, by name: an entry of another chain (`chainUid()`), not exactly one generation
+/// CTR-UA-0065's refusals of `ua_registries` at start, by name: an entry of another chain (`chainUid()`), not exactly one generation
 /// 1 with predecessor 0, an entry whose predecessor is no entry or whose generation is not its predecessor's + 1, two entries on
 /// one predecessor (or one entry twice), more than `MAX_GENERATION` entries or a generation outside 1 … 16.
 pub const UA_LINE_CHAIN_UID: &str = "UA_LINE_CHAIN_UID";
@@ -1423,7 +1423,7 @@ pub struct UaGen {
     pub tx_gas_cap: u64,
 }
 
-/// CTR-UA-65: `gens` (the config's entries, in any order) as one line in generation order, or the refusal by name. The order
+/// CTR-UA-0065: `gens` (the config's entries, in any order) as one line in generation order, or the refusal by name. The order
 /// comes from the links (`predecessor()`), never from the config.
 pub fn order_ua_line(chain_uid: B256, gens: &[UaGen]) -> Result<Vec<UaGen>> {
     if gens.len() > MAX_GENERATION as usize {
@@ -1489,7 +1489,7 @@ pub fn order_ua_line(chain_uid: B256, gens: &[UaGen]) -> Result<Vec<UaGen>> {
     Ok(line)
 }
 
-/// CTR-UA-65 at start: each entry's identity read on chain, then [`order_ua_line`] against the chain's `chain_uid`. A read that
+/// CTR-UA-0065 at start: each entry's identity read on chain, then [`order_ua_line`] against the chain's `chain_uid`. A read that
 /// fails stops the start (fail closed).
 pub async fn read_ua_line(chain: &crate::chain::Chain, regs: &[Address]) -> Result<Vec<UaGen>> {
     use crate::abi::IUARegistry as R;
@@ -1548,7 +1548,7 @@ signer_key_env = "K"
 finality = { mode = "depth", depth = 1, quorum = 1 }
 "#;
 
-    /// NET-ALL-25 at start: no two EVM profiles share the pair (chain id, `chain_uid`), and a profile with a private chain's
+    /// NET-ALL-0025 at start: no two EVM profiles share the pair (chain id, `chain_uid`), and a profile with a private chain's
     /// genesis (`chain-uids.json` `private`) under another chain id is refused; the two Avalanche profiles (one genesis, 43114
     /// and 43113) are accepted. Each refusal beside its twin.
     #[test]
@@ -1569,7 +1569,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         };
         let err = |r: Result<Config>| r.map(|_| ()).unwrap_err().to_string();
         two(("evm", 43114, AVAX), ("evm", 43113, AVAX)).unwrap();
-        // one pair in two profiles: within a family one chain key (held before NET-ALL-25), across families by the pair
+        // one pair in two profiles: within a family one chain key (held before NET-ALL-0025), across families by the pair
         assert!(err(two(("evm", 43114, AVAX), ("evm", 43114, AVAX))).contains("configured twice"));
         let e = err(two(("evm", 296, &u), ("hedera", 296, &u)));
         assert!(e.contains(CHAIN_PAIR_TAKEN), "{e}");
@@ -1609,7 +1609,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         c.validate().unwrap();
         assert!(c.modules.submit && c.modules.indexer && !c.modules.gateway);
         assert_eq!(c.chains[0].stuck_after_secs, 60);
-        // NODE-LANE-24: 16 in flight per lane unless set; 0 is refused
+        // NODE-LANE-0024: 16 in flight per lane unless set; 0 is refused
         assert_eq!(c.chains[0].max_inflight, 16);
         let mut z = c.clone();
         z.chains[0].max_inflight = 0;
@@ -1899,7 +1899,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         .is_err());
     }
 
-    /// NET-SOR-14: a Soroban lane does not start without both spend limits, a job being free to the client. One key differs per
+    /// NET-SOR-0014: a Soroban lane does not start without both spend limits, a job being free to the client. One key differs per
     /// case; an indexer-only node has no lane to limit.
     #[test]
     fn soroban_lanes_need_both_spend_limits() {
@@ -2350,7 +2350,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
             .collect()
     }
 
-    /// CTR-UA-65: the start check of `ua_registries`, one change at a time from a valid line of three (the positive control): an
+    /// CTR-UA-0065: the start check of `ua_registries`, one change at a time from a valid line of three (the positive control): an
     /// entry of another chain, two of generation 1, a gap (generation 2 missing; a generation skipped), a fork, a generation 1 with
     /// a predecessor, 17 entries (and a generation above 16): each refused by its name. The old one-registry key is refused by name.
     #[test]
@@ -2428,7 +2428,7 @@ finality = { mode = "depth", depth = 1, quorum = 1 }
         assert!(e.contains(UA_LINE_FORK), "{e}");
     }
 
-    /// CTR-UA-65: the order written in the config carries no meaning: every permutation of a line of four orders the same.
+    /// CTR-UA-0065: the order written in the config carries no meaning: every permutation of a line of four orders the same.
     #[test]
     fn config_order_free() {
         let uid = B256::repeat_byte(0x24);

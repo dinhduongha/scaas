@@ -5,8 +5,8 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {ITradeToken} from "./ITradeToken.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 
-/// @title The order checks of `UATradeOrder` (a SCaaS token's, CTR-DEX-15, CTR-DEX-25) and `TradeOrder` (the DEX's
-///        outside legs, CTR-DEX-18), CTR-DEX-02, CTR-TOK-24, in the ERC-7201 namespace `scaas.trade`.
+/// @title The order checks of `UATradeOrder` (a SCaaS token's, CTR-DEX-0015, CTR-DEX-0025) and `TradeOrder` (the DEX's
+///        outside legs, CTR-DEX-0018), CTR-DEX-0002, CTR-TOK-0024, in the ERC-7201 namespace `scaas.trade`.
 /// @notice External library: order checks and the per-order state (`pulled`, `minNonce`); the caller computes the
 ///         digest (its domain), checks the signature (the token: the UA rule, Hedera branch included; the DEX:
 ///         `SigCheck`) and moves the funds. Order of the checks is the spec's: caller and identities, relayer, shape,
@@ -34,7 +34,7 @@ library TradeLib {
         "uint256 minMinted,uint256 minFill,uint256 fee,address relayer,bytes32 destination,uint8 flags,uint256 batch,"
         "uint256 nonce,uint256 validUntil)"
     );
-    /// @dev The DEX's outside-leg invalidate (CTR-DEX-18); a token signs `UAInvalidateNonces`.
+    /// @dev The DEX's outside-leg invalidate (CTR-DEX-0018); a token signs `UAInvalidateNonces`.
     bytes32 internal constant INVALIDATE_NONCES_TYPEHASH =
         keccak256("InvalidateNonces(address from,uint256 batch,uint256 minNonce)");
     bytes32 internal constant UA_TRADE_ORDER_TYPEHASH = keccak256(
@@ -77,7 +77,7 @@ library TradeLib {
         }
     }
 
-    /// @dev EIP-712 struct hash of `o` as a `TradeOrder`: what a `DexOrder` nests, whatever its fields (CTR-DEX-18).
+    /// @dev EIP-712 struct hash of `o` as a `TradeOrder`: what a `DexOrder` nests, whatever its fields (CTR-DEX-0018).
     function hashStruct(ITradeToken.TradeOrder memory o) internal pure returns (bytes32) {
         return _tradeHash(core(o), TRADE_ORDER_TYPEHASH);
     }
@@ -214,7 +214,7 @@ library TradeLib {
             move = f.sellFill;
             if (move == 0) revert ITradeToken.ZeroFill(h);
             if (move > o.amount - p) revert ITradeToken.Overfill(h);
-            // the signer's minFill is the only per-fill minimum (CTR-DEX-14); the remainder may close below it
+            // the signer's minFill is the only per-fill minimum (CTR-DEX-0014); the remainder may close below it
             if (move != o.amount - p && move < o.minFill) revert ITradeToken.BelowMinFill(h);
             if (mulGt(move, o.receiveAmount, f.receiveFill, o.amount)) revert ITradeToken.PriceLimit(h);
             if (f.dexFee > Math.mulDiv(f.receiveFill, o.fee, PPM, Math.Rounding.Ceil)) {

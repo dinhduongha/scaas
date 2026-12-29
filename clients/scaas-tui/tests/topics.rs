@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The public topics (plan T14 part C; spec §5.10; CLI-TUI-31, CLI-TUI-05, CLI-TUI-08, CLI-TUI-16; topics spec P33-P46): the
+//! The public topics (plan T14 part C; spec §5.10; CLI-TUI-0031, CLI-TUI-0005, CLI-TUI-0008, CLI-TUI-0016; topics spec P33-P46): the
 //! view models and screens with fixed data, and the App and Runner over a real `Sdk` (a memory store, the repository seed)
 //! and `pqchat-core`'s `PqChat` over a seam of its chain port that plays the instance (the factory's listing, the topic views
 //! answered from a table, every prepared write recorded and answered with a call that is never sent). Each record is signed
@@ -130,7 +130,7 @@ struct St {
     reads: Vec<(String, Value)>,
     /// the payer's calls prepared (a dispatch on the payer's path)
     writes: Vec<(String, Value)>,
-    /// the signing calls (`Net::sign`: one per confirm, CLI-PQC-21)
+    /// the signing calls (`Net::sign`: one per confirm, CLI-PQC-0021)
     signs: usize,
     /// the records relayed to the gateways
     relays: Vec<(String, Value)>,
@@ -918,7 +918,7 @@ fn inert(s: &str) {
     );
 }
 
-/// CLI-TUI-05: a topic's name and about, and a Markdown body holding ESC sequences, U+202E, an OSC 52 sequence and a link,
+/// CLI-TUI-0005: a topic's name and about, and a Markdown body holding ESC sequences, U+202E, an OSC 52 sequence and a link,
 /// drawn escaped on the list, the thread and the entry view: no control byte, no `://`, the escapes drawn, the Markdown as
 /// its text (`**bold**` and `# head` as typed, never rendered); the frames' bytes hold no OSC. The control: the raw text
 /// holds one.
@@ -1115,7 +1115,7 @@ fn versions_scroll() {
     scrolls(&mut t, "12", "version text 12");
 }
 
-/// G1 (CTR-CHAT-29): an entry's times drawn in UTC as ISO 8601 (never localised), and an `edited` mark on an edited entry
+/// G1 (CTR-CHAT-0029): an entry's times drawn in UTC as ISO 8601 (never localised), and an `edited` mark on an edited entry
 /// (its thread row, its entry view with the latest edit's time) and on each version after the original (with that version's
 /// edit time); an entry never edited carries no mark. The formatter against known instants (a leap day, the year 9999).
 #[test]
@@ -1319,7 +1319,7 @@ async fn topics_paged_() {
 }
 
 /// Posts, replies and replies to replies drawn as the crate's tree (each reply under its parent), each with its author, its
-/// depth as the contract keeps it and its version count; a reordered page keeps the selection on the same id (CLI-TUI-08
+/// depth as the contract keeps it and its version count; a reordered page keeps the selection on the same id (CLI-TUI-0008
 /// (7)).
 async fn thread_depth_() {
     let _one = ONE.lock().await;
@@ -1468,7 +1468,7 @@ async fn score_shown_() {
     assert!(d.frame(100, 40).contains("your vote  up (record 4)"));
 }
 
-/// The crate's `resolve_ref` through the Runner (CLI-PQC-21: a pinned `contentHash` is checked against the entry's
+/// The crate's `resolve_ref` through the Runner (CLI-PQC-0021: a pinned `contentHash` is checked against the entry's
 /// versions): a pinned hash no version has is `HashMismatch` by name; the hash of version 2 is `VerifiedVersion(2)`, drawn
 /// with its number; a chain the app does not serve `ChainNotServed`; the control, an unpinned ref there, verified.
 async fn ref_resolved_by_the_crate_() {
@@ -1538,7 +1538,7 @@ impl D {
 }
 
 /// Create and update a topic, set a writer, post, reply, edit, vote up, down and withdraw: each the crate's `Prepared`
-/// (CLI-PQC-21), built on the relayed path by default and reviewed under spec §6 with every field of the record as the SDK
+/// (CLI-PQC-0021), built on the relayed path by default and reviewed under spec §6 with every field of the record as the SDK
 /// will sign it (the body as text, the no-deadline notice), never a digest, nothing signed, relayed or sent before the
 /// confirm; the relayed review draws fee 0 and no quote is asked. A record that replaces a value at `stored + 1` (the
 /// update's `seq`, the edit's `version`). An `msig` author: `MsigAuthorPlanned` by code. The control: a form without a payer
@@ -1737,7 +1737,7 @@ async fn post_hello(d: &mut D) -> Vec<Cmd> {
     d.submit(&[("body", "hello")]).await
 }
 
-/// CLI-PQC-21 through the TUI: the confirm signs once and relays the record (fee 0; a queue said as no landing, no queue
+/// CLI-PQC-0021 through the TUI: the confirm signs once and relays the record (fee 0; a queue said as no landing, no queue
 /// said too); `p` on the review builds the write again for the payer's own transaction (its quote asked, the path drawn),
 /// whose call is sent on that confirm only within the reviewed quote; a higher fresh cost opens a second review of the fresh
 /// call with what was reviewed, nothing sent before its own confirm. The payer's path is never taken unless chosen.
@@ -1890,7 +1890,7 @@ async fn compose_is_a_field_() {
     );
 }
 
-/// CLI-TUI-16: after `SeedLocked` no draft and no prepared record is held: the compose form closed, the review dropped, the
+/// CLI-TUI-0016: after `SeedLocked` no draft and no prepared record is held: the compose form closed, the review dropped, the
 /// view closed with the seed's rows.
 async fn topics_forgotten_at_lock_() {
     let _one = ONE.lock().await;
@@ -2074,7 +2074,7 @@ fn shots(d: &mut D, name: &str, sizes: &[(u16, u16)], out: &mut Vec<(String, Str
     d.app.look = LOOK;
 }
 
-/// The topics view's goldens (CLI-TUI-07, spec §14): the topic list (80 × 24 and 120 × 40), a thread with a post's replies
+/// The topics view's goldens (CLI-TUI-0007, spec §14): the topic list (80 × 24 and 120 × 40), a thread with a post's replies
 /// open, an entry's versions and score, the compose field and the review of a post (its first view, relayed by default: the
 /// record as it will be signed, its fresh nonce and the id it gives masked); each also in monochrome ASCII.
 async fn topics_goldens_() {

@@ -981,7 +981,7 @@ async fn generic_signing_refuses_pqchat() {
     assert_eq!(code(sign(AppPath::Portable, typed(mine)).await), "Ok");
 }
 
-/// CTR-CHAT-23 option d (owner 2026-11-23): `read_app_agreed` is `read_app` as an agreed read (CLI-RPC-05), the read's own
+/// CTR-CHAT-0023 option d (owner 2026-11-23): `read_app_agreed` is `read_app` as an agreed read (CLI-RPC-0005), the read's own
 /// option: on the fake chain's one-endpoint list it is refused by the agreed read's own check (`Argument`, two endpoints or
 /// more), while the same `read_app` answers (the control). The agreement itself is scaas-rpc's
 /// (`an_agreed_read_on_a_failover_list_outvotes_one_liar`).
@@ -1328,7 +1328,7 @@ async fn v1_msig_minimal_and_accepted() {
         check(sig(vec![slot(1)])).await.unwrap(),
         "its twin, accepted"
     );
-    // C-3 (CTR-UA-74 step 6): `verify_pqchat_record_versions` names the version the tag gives on a pass, none on a refusal
+    // C-3 (CTR-UA-0074 step 6): `verify_pqchat_record_versions` names the version the tag gives on a pass, none on a refusal
     let versions = |g: AppUaSig| {
         a.verify_pqchat_record_versions(
             "local".into(),
@@ -1371,7 +1371,7 @@ async fn v1_msig_minimal_and_accepted() {
     assert_eq!(versions(tagged).await.unwrap(), at(1));
 }
 
-/// TODO 8b-8 (4), CLI-PQC-15 on F2's line (CTR-UA-70): V1, the check behind a kept signature (`require_signed_records` and
+/// TODO 8b-8 (4), CLI-PQC-0015 on F2's line (CTR-UA-0070): V1, the check behind a kept signature (`require_signed_records` and
 /// every `sstore2` home), reads the signer's record where the line says: `holderOf` on the bound registry (generation 2)
 /// names generation 1, whose record verifies, though the bound registry holds none; every call of it at one block. The
 /// controls: the holder the bound registry itself (no record there: false), a holder off the line (the read fails).

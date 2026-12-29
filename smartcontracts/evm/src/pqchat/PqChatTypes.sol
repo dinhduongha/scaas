@@ -53,13 +53,13 @@ library PqChatTypes {
     bytes32 internal constant TOPIC_VOTE_TYPEHASH =
         keccak256("PqTopicVote(bytes32 entryId,bytes32 voter,int8 value,uint64 seq)");
 
-    /// @notice The TreeKEM mode's tree hash (CTR-CHAT-26, spec §4): `PqGroupTree`'s leaf and parent typehashes for PqChat,
+    /// @notice The TreeKEM mode's tree hash (CTR-CHAT-0026, spec §4): `PqGroupTree`'s leaf and parent typehashes for PqChat,
     ///         hashed, never signed.
     bytes32 internal constant TREE_LEAF_TYPEHASH =
         keccak256("TreeLeaf(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 kemHash)");
     bytes32 internal constant TREE_PARENT_TYPEHASH =
         keccak256("TreeParent(bytes32 keyHash,bytes32 left,bytes32 right)");
-    /// @dev The tree records (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-27); `TREE_GENESIS_TYPEHASH` is hashed by clients
+    /// @dev The tree records (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-0027); `TREE_GENESIS_TYPEHASH` is hashed by clients
     ///      (`genesisCtx`, C29), never signed.
     bytes32 internal constant TREE_ADD_TYPEHASH =
         keccak256("TreeAdd(uint32 leaf,bytes32 ua,uint64 keyId,bytes32 via,bytes32 kemHash)");

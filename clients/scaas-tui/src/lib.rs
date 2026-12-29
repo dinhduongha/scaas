@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `scaas-tui`: the terminal front-end over `scaas-sdk` (CLI-TUI-01, docs/clients/scaas-tui.md; spec
+//! `scaas-tui`: the terminal front-end over `scaas-sdk` (CLI-TUI-0001, docs/clients/scaas-tui.md; spec
 //! docs/superpowers/specs/2026-11-17-scaas-tui.md; plan docs/superpowers/plans/2026-11-17-scaas-tui.md). Every call goes to the
-//! SDK; the TUI holds no cryptography, transport, signer or byte format (CLI-TUI-17). UNAUDITED.
+//! SDK; the TUI holds no cryptography, transport, signer or byte format (CLI-TUI-0017). UNAUDITED.
 #![forbid(unsafe_code)]
 #![deny(
     clippy::unwrap_used,
@@ -53,7 +53,7 @@ impl Refused {
     }
 }
 
-/// The SDK features the TUI refuses to run with (CLI-TUI-17), by bit and name.
+/// The SDK features the TUI refuses to run with (CLI-TUI-0017), by bit and name.
 pub const REFUSED_FEATURES: [(u64, &str); 3] = [
     (bits::NATIVE_NETWORKS, "native-networks"),
     (bits::RAW_NATIVE, "raw-native"),
@@ -640,7 +640,7 @@ fn start() -> Result<ExitCode, Refused> {
                 .insert(p.key.clone(), (id, p.chain_uid.to_ascii_lowercase()));
         }
     }
-    // the quote's caps in force and the gateways it names by index (CLI-TUI-12, CLI-TUI-06)
+    // the quote's caps in force and the gateways it names by index (CLI-TUI-0012, CLI-TUI-0006)
     app.limits = limits.clone();
     app.gateways = vm::endpoints::gateway_labels(&chain_profiles);
     let handle = rt.handle().clone();
@@ -808,7 +808,7 @@ async fn session(
                         .and_then(|_| out.flush())
                         .map_err(io_refused)?;
                 }
-                // CLI-TUI-14: the App emits it only when the clipboard is on, and only for a public value
+                // CLI-TUI-0014: the App emits it only when the clipboard is on, and only for a public value
                 Cmd::Copy(p) => {
                     let mut out = std::io::stdout();
                     out.write_all(&term::osc52(p.text()))
@@ -858,7 +858,7 @@ async fn session(
             }
             Some(e) = ev_rx.recv() => app.event(&e),
             _ = tick.tick() => app.tick(idle::now()),
-            // CLI-TUI-09: hang-up and SIGTERM wait, bounded, for the signed rows to reach `sent`, then lock and exit
+            // CLI-TUI-0009: hang-up and SIGTERM wait, bounded, for the signed rows to reach `sent`, then lock and exit
             _ = hup.recv() => {
                 let mut c = app.quit();
                 c.extend(app.tick(idle::now()));

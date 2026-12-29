@@ -51,7 +51,7 @@ giữ `msig` của PQZ dùng phương án (A), operator. Chi tiết: [pqz-thresh
 | Falcon ngưỡng | Lấy mẫu Gauss trong MPC, CCS 2026 | [to appear] | có thể `0x0132`/`0x0135` [unverified] | theo dõi |
 | HAWK / Kettle | HAWK ngưỡng, ePrint 2026/2288 | [preprint] | không: không có kind HAWK | theo dõi |
 | SLH-DSA bằng MPC tổng quát | Hàng triệu cổng mỗi chữ ký; bất khả cho đa số ác ý | [preprint] [NIST preview] | đầu ra hợp `0x0133`, chi phí thì không | không |
-| Giải mã ngưỡng Zether | ElGamal ngưỡng, chín muồi; quy tắc chủ dự án CTR-ZTH-41 | [paper] [repo] | có, ngoài chuỗi, không đổi hợp đồng | xây cùng CTR-ZTH-29 khi được xếp lịch |
+| Giải mã ngưỡng Zether | ElGamal ngưỡng, chín muồi; quy tắc chủ dự án CTR-ZTH-0041 | [paper] [repo] | có, ngoài chuỗi, không đổi hợp đồng | xây cùng CTR-ZTH-0029 khi được xếp lịch |
 | Chi tiêu ngưỡng Zether | Prover Σ-Bullets phân tán | [paper] [inference] | nghiên cứu | không |
 | Giải mã ngưỡng PQZ, smudging | Cần `q` ≥ 2^78 … 2^138 tại `n2304-kmax4096` | [estimate] | **không** (§4.2) | không đổi tham số |
 | Giải mã ngưỡng PQZ, làm tròn MPC | Khử nhiễu bằng làm tròn trong MPC (CCS 2025) | [paper] | về nguyên tắc có, ngoài chuỗi | con đường khả thi duy nhất; nghiên cứu |
@@ -86,7 +86,7 @@ xây `Musig2Session` (nonce bí mật nằm trong arena của ví và bị xóa 
 `FrostSession` (vòng 1 / vòng 2 trên `KeyPackage` của người gọi, nonce dùng một lần); `frost.rs` chạy DKG RFC 9591 của ZF
 `frost-core` (`dkg`, `Dkg::sign`, mọi bên được mô phỏng trong một tiến trình cho fixture); `musig2.rs` được kiểm theo bộ
 vector BIP-327 chính thức [repo]. Đây là cổ điển: không phải holder PQZ và được tính là trọng số phi-PQ trong một `msig`
-([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)).
+([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)).
 
 ### 3.2 MPC-ECDSA
 
@@ -123,13 +123,13 @@ của hệ số Lagrange, phá vỡ các cận chuẩn mà verifier kiểm ([arX
 
 **Cái gì xác minh được mà không đổi hợp đồng.** Một khóa ML-DSA ngưỡng tương thích FIPS 204 là một khóa ML-DSA bình thường:
 nó đăng ký như `mldsa44` / `mldsa65` / `mldsa87`, ký `pq_msg` với ngữ cảnh rỗng, xác minh qua `UAMldsaVerifier`, và thậm chí
-có thể là holder PQZ như một UA đơn khóa [inference từ [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)]. Falcon
+có thể là holder PQZ như một UA đơn khóa [inference từ [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)]. Falcon
 ngưỡng có thể xác minh như `fndsa512` / `fndsa1024` nếu đầu ra tương thích từng byte [unverified]. SLH-DSA sẽ xác minh như
 `slhdsa128s`. Mọi thứ còn lại (Ringtail, Raccoon, Tanuki, HAWK / Kettle) cần kind mới, verifier mới và một thế hệ registry
-bật nó lên ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13): bản ghi bất biến, kind được thêm qua deploy).
+bật nó lên ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013): bản ghi bất biến, kind được thêm qua deploy).
 
 **Phương án hôm nay** là `msig` `0x0120` trên chuỗi: t-of-n các thành viên ML-DSA đã chạy và đủ điều kiện PQ
-([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)); nó tốn m lần kiểm chữ ký và lộ quorum, điều mà khóa ngưỡng sẽ
+([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)); nó tốn m lần kiểm chữ ký và lộ quorum, điều mà khóa ngưỡng sẽ
 che đi.
 
 ## 4. Mã hóa và giải mã số dư
@@ -146,8 +146,8 @@ FROST do validator chạy mỗi epoch) nhưng không phát hành trong V1
 
 SCaaS đã có quy tắc: **khóa auditor của Zether nên là khóa ngưỡng k-of-n**, chia ngoài chuỗi bằng DKG, không đổi hợp đồng,
 giao thức prover / CLI đi cùng CLI công bố
-([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41), [CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29), PLANNED) [repo].
-[CLI-SGN-32](../clients/signers-clientkeys.md#CLI-SGN-32) nêu một `y_audit` ElGamal ngưỡng 3-of-5 và một `x` chia Shamir
+([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041), [CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029), PLANNED) [repo].
+[CLI-SGN-0032](../clients/signers-clientkeys.md#CLI-SGN-0032) nêu một `y_audit` ElGamal ngưỡng 3-of-5 và một `x` chia Shamir
 2-of-3 cho Zether B2B, PLANNED [repo]. Một opening `AUDITOR` là một chứng minh Σ theo `x_a`; làm nó thành ngưỡng là mô hình
 Schnorr ngưỡng (nonce chia sẻ, mỗi bên một phản hồi) [inference].
 
@@ -155,7 +155,7 @@ Schnorr ngưỡng (nonce chia sẻ, mỗi bên một phản hồi) [inference].
 và Boneh nâng Groth16, Plonk, Marlin và Fractal lên N prover với chi phí xấp xỉ một prover khi thiểu số ác ý
 ([USENIX Security 2022](https://www.usenix.org/conference/usenixsecurity22/presentation/ozdemir),
 [ePrint 2021/1530](https://eprint.iacr.org/2021/1530)) [paper]; không cái nào bao Bulletproofs. Giao diện key oracle của
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) đã thu hẹp phần chạm tới `x` còn `zk_mul_by_x`, `zk_nonce_commit` và
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) đã thu hẹp phần chạm tới `x` còn `zk_mul_by_x`, `zk_nonce_commit` và
 `zk_response`; phiên bản ngưỡng của ba lời gọi đó là bài toán hẹp hơn một prover cộng tác tổng quát [inference, chưa xây].
 Đằng nào cũng là nghiên cứu. **Chỉ an toàn cổ điển**: kẻ tấn công lượng tử đọc ciphertext lưu trữ về sau sẽ phá được, dù
 chia khóa thế nào.
@@ -163,7 +163,7 @@ chia khóa thế nào.
 ### 4.2 PQZ (MLWE): giải mã ngưỡng và ngân sách nhiễu
 
 **Cách nó vận hành.** Một ciphertext PQZ giải mã thành `v − uᵀs = Δ·M + e` trên 16 hệ số, rồi `M_i = round(w_i / Δ)`
-([giải mã](../contracts/pq-zero-knowledge.md#CTR-PQZ-16)) [repo]. Giải mã tuyến tính theo `s`: khi `s` được chia
+([giải mã](../contracts/pq-zero-knowledge.md#CTR-PQZ-0016)) [repo]. Giải mã tuyến tính theo `s`: khi `s` được chia
 (`s = Σ λ_i s_i`), bên i trả `d_i = λ_i·uᵀs_i (+ nhiễu smudging E_i)` và bên kết hợp làm tròn `v − Σ d_i`. Không có `E_i`
 thì bên kết hợp biết chính xác nhiễu `e`, và kẻ tấn công đã dựng ciphertext (nên biết `r`, `e1`, `e2`) thu được các phương
 trình tuyến tính theo `s` — đúng kiểu thất bại IND-CPA^D mà tài liệu PQZ đã dẫn
@@ -226,7 +226,7 @@ mới, vector mới và một full gate. **Mọi thay đổi như vậy là củ
 
 Một dịch vụ xem có thể giữ `B = B_FRESH` bằng cách giải mã từng mục (credit, bản auditor, `v_f` mới sau mỗi debit) thay vì
 `acc` tích lũy [inference]; ciphertext nằm trong state hợp đồng nên luôn sẵn có
-([CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)) [repo].
+([CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)) [repo].
 
 **Giải mã diễn ra ngoài chuỗi**: nếu dùng con đường làm tròn MPC, không có thay đổi hợp đồng hay tham số nào. Hai điều kiện:
 
@@ -235,7 +235,7 @@ Một dịch vụ xem có thể giữ `B = B_FRESH` bằng cách giải mã từ
   lập thực tế là dealer: auditor sinh và đăng ký khóa, chia `s` (hoặc `seed32` của nó), rồi xóa [inference].
 - **Chỉ giải mã state trên chuỗi.** Dịch vụ phải từ chối ciphertext do người gọi đưa: một `(u, v)` dựng sẵn với nhiễu ngoài
   khoảng đã chứng minh biến phép làm tròn thành oracle khôi phục khóa. Đây là bản PQZ của quy tắc `ChainWitness` trong
-  [CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [inference].
+  [CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [inference].
 
 Một **opening** `AUDITOR` hoặc `RECEIVER_X` theo ngưỡng là một chứng minh LNP22 với `s` làm witness, nên nó cần prover phân
 tán (§4.3), không chỉ giải mã ngưỡng [repo].
@@ -252,7 +252,7 @@ flowchart LR
 ### 4.3 Chi tiêu ngưỡng PQZ
 
 Mỗi debit mang một chứng minh LNP22 (PQZL) hoặc Ligero (PQZH) có witness gồm `s_f`
-([các dòng R_TX](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)) [repo]. Chi tiêu từ khóa được chia nghĩa là tạo chứng minh
+([các dòng R_TX](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) [repo]. Chi tiêu từ khóa được chia nghĩa là tạo chứng minh
 đó trên witness được chia: rejection sampling và chứng minh chuẩn trong MPC, đúng trở ngại mà ML-DSA ngưỡng gặp, nhưng trên
 một chứng minh 30–80 KB thay vì chữ ký 3 KB. Chúng tôi không tìm thấy prover phân tán nào đã công bố cho LNP22 hay Ligero
 [unverified]; chứng minh cộng tác kiểu Ozdemir–Boneh bao SNARK pairing và IOP, không bao các hệ này. **Nghiên cứu, còn xa.**
@@ -260,7 +260,7 @@ một chứng minh 30–80 KB thay vì chữ ký 3 KB. Chúng tôi không tìm t
 ### 4.4 Khóa KEM của UA (ML-KEM-1024 + X25519)
 
 Khóa KEM của UA dùng để niêm phong và sao lưu (bộ kết hợp kiểu X-Wing, `kemPk = 0x01 ‖ ek ‖ pk`, 1.601 B,
-[CTR-UA-32](../contracts/accounts.md#CTR-UA-32)) [repo].
+[CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)) [repo].
 
 - **ML-KEM ngưỡng.** Ta, Liu, Chau và Wang (CSIRO) chạy decapsulation ML-KEM trong MPC; Scheme A giữ nguyên khóa,
   encapsulation và ciphertext của ML-KEM và cần 145 / 218 / 290 vòng ở ML-KEM-512 / -768 / -1024; Scheme B (35 vòng) không
@@ -273,27 +273,27 @@ Khóa KEM của UA dùng để niêm phong và sao lưu (bộ kết hợp kiểu
   niêm phong [inference].
 
 SCaaS không cần nó: một `msig` không có khóa KEM và niêm phong đi tới khóa riêng của từng thành viên đã chấp nhận (MD-11 trên
-`ua-rs-sign`; thay đổi CTR-UA-32 trong vòng 3c) [repo].
+`ua-rs-sign`; thay đổi CTR-UA-0032 trong vòng 3c) [repo].
 
 ## 5. Những gì SCaaS có thay thế hôm nay
 
 **Zether.** Mỗi token có `auditorMode ∈ {NONE, FULL, OPTIONAL}`, bất biến
-([CTR-ZTH-49](../contracts/zether.md#CTR-ZTH-49)); chân được kiểm toán mang `C_aud_j = [v_j]G + [t_j]Y_a` với ngẫu nhiên
+([CTR-ZTH-0049](../contracts/zether.md#CTR-ZTH-0049)); chân được kiểm toán mang `C_aud_j = [v_j]G + [t_j]Y_a` với ngẫu nhiên
 riêng từng chân; bốn loại opening `SENDER_S`, `RECEIVER_X`, `AUDITOR`, `SENDER_CP`
-([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) trong `ZetherDisclosure` không trạng thái
-([CTR-ZTH-43](../contracts/zether.md#CTR-ZTH-43)); khóa auditor nên là k-of-n ([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41)).
+([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) trong `ZetherDisclosure` không trạng thái
+([CTR-ZTH-0043](../contracts/zether.md#CTR-ZTH-0043)); khóa auditor nên là k-of-n ([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041)).
 Client dẫn xuất khóa bảo mật Zether `…/7` và đường dẫn khóa xem `…/8`
-([signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-10)) [repo].
+([signers-clientkeys.md](../clients/signers-clientkeys.md#CLI-SGN-0010)) [repo].
 
 **PQZ.** `auditorMode` như cổ điển với một `auditorUA` có khóa PQZ giải mã các bản auditor, mỗi chân ở cửa sổ hệ số riêng
-([CTR-PQZ-24](../contracts/pq-zero-knowledge.md#CTR-PQZ-24),
-[CTR-PQZ-26](../contracts/pq-zero-knowledge.md#CTR-PQZ-26)); công bố chỉ bằng chứng minh không tiết lộ, không bao giờ bằng
-cách lộ ngẫu nhiên hay nhiễu: `SENDER_S`, `RECEIVER_X`, `AUDITOR` ([CTR-PQZ-14](../contracts/pq-zero-knowledge.md#CTR-PQZ-14)).
+([CTR-PQZ-0024](../contracts/pq-zero-knowledge.md#CTR-PQZ-0024),
+[CTR-PQZ-0026](../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)); công bố chỉ bằng chứng minh không tiết lộ, không bao giờ bằng
+cách lộ ngẫu nhiên hay nhiễu: `SENDER_S`, `RECEIVER_X`, `AUDITOR` ([CTR-PQZ-0014](../contracts/pq-zero-knowledge.md#CTR-PQZ-0014)).
 Không có khóa xem PQZ riêng: khóa PQZ vừa giải mã vừa chứng minh [repo].
 
 **Ủy quyền msig trên tài khoản bảo mật.** Một `msig` thiên PQ có thể giữ khóa PQZ; "the PQZ key decrypts and proves, the
 signer's key authorizes", và với holder `msig` thì khóa PQZ là "one view / prove key held by an operator, every spend needs
-the m-of-n" ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)) [repo]. Vậy quorum kiểm soát chi tiêu; người giữ khóa
+the m-of-n" ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)) [repo]. Vậy quorum kiểm soát chi tiêu; người giữ khóa
 thấy được số dư và phải dựng mọi chứng minh. Xem là điểm đơn còn lại — và như §6 cho thấy, tính sẵn sàng cũng vậy. Khóa
 Zether là một SIGNING UA (`zether-bls12381`) và không phải thành viên `msig` ([zether.md](../contracts/zether.md)) [repo].
 
@@ -301,10 +301,10 @@ Zether là một SIGNING UA (`zether-bls12381`) và không phải thành viên `
 
 Chủ dự án nêu vấn đề này ngày 2026-11-06.
 
-**Thiết kế hiện tại** [repo]. [CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12): với holder `msig`, khóa PQZ là "one
+**Thiết kế hiện tại** [repo]. [CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012): với holder `msig`, khóa PQZ là "one
 view / prove key held by an operator, every spend needs the m-of-n". `seed32` của operator được dẫn xuất trong key worker
 của nó từ BIP-39 seed riêng và niêm phong thành một lá PQZ 32 byte
-([CTR-PQZ-13](../contracts/pq-zero-knowledge.md#CTR-PQZ-13), `signers-clientkeys.md` trên `ua-rs-sign`).
+([CTR-PQZ-0013](../contracts/pq-zero-knowledge.md#CTR-PQZ-0013), `signers-clientkeys.md` trên `ua-rs-sign`).
 
 **Rủi ro.**
 
@@ -313,11 +313,11 @@ của nó từ BIP-39 seed riêng và niêm phong thành một lá PQZ 32 byte
    `pk_f = A·s_f + e_f` và giải mã `T` bằng `s_f` (dòng 1 và 6 của R_TX), nên không có chi tiêu nào thiếu khóa. Registry giữ
    "at most one PQZ key per UA per chain, written once": `setPqzKey` lần hai revert `UAPqzKeySet`, và ngoại lệ duy nhất
    (phán quyết R-cross-set) chỉ thay một khóa **chưa chứng minh** có độ dài không thuộc bộ của chuỗi này — không bao giờ
-   một khóa đã chứng minh của bộ này ([CTR-UA-16](../contracts/accounts.md#CTR-UA-16)) [repo]. UA không có xoay khóa
-   ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)). **Điều có thể làm hôm nay:** không gì trên chuỗi; tiền chỉ cứu được
+   một khóa đã chứng minh của bộ này ([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016)) [repo]. UA không có xoay khóa
+   ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)). **Điều có thể làm hôm nay:** không gì trên chuỗi; tiền chỉ cứu được
    nếu `seed32` của operator (hoặc BIP-39 seed sinh ra nó) còn ở đâu đó, chẳng hạn bản sao lưu vault của chính operator.
 3. **Đổi operator cần operator cũ.** Xoay là "một UA mới + chuyển tiền"
-   ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)); việc chuyển là một confidential transfer hoặc một burn, mỗi cái chứng
+   ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)); việc chuyển là một confidential transfer hoặc một burn, mỗi cái chứng
    minh bằng `s_f` cũ. Một operator từ chối, hoặc chỉ đơn giản ngừng làm, sẽ đóng băng số dư: m-of-n ủy quyền được nhưng không
    ai chứng minh được.
 
@@ -343,7 +343,7 @@ của nó từ BIP-39 seed riêng và niêm phong thành một lá PQZ 32 byte
   cũng làm được như vậy; bản sao lưu không giảm rủi ro 1, nó loại bỏ rủi ro 2 và 3.
 - Mặc định gợi ý [inference]: k = ngưỡng của `msig`, n = các thành viên đã chấp nhận; client dựng bản sao lưu trước khi ký
   `register` / `setPqzKey` cho holder `msig`. Thay đổi thành viên dù sao cũng là một UA mới
-  ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), nên phần chia không bao giờ phải chia lại cho cùng một khóa.
+  ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), nên phần chia không bao giờ phải chia lại cho cùng một khóa.
 
 **(B) — phán quyết của chủ dự án 2026-11-06: bác bỏ.** Việc xoay vẫn cần khóa của operator cũ để di chuyển số dư: một
 refresh hay self-transfer dưới khóa cũ chứng minh bằng `s_f` cũ, và không đường nào trên chuỗi chuyển được số dư PQZ mà
@@ -384,8 +384,8 @@ lattice. (6) Bất kỳ prover phân tán nào cho LNP22 hoặc Ligero.
 
 | # | Phương án | Chi phí | Ở đâu | Khuyến nghị |
 |---|---|---|---|---|
-| 1 | Dịch vụ xem ngưỡng ngoài chuỗi cho PQZ (khóa auditor) | smudging thống kê không vừa (§4.2); làm tròn MPC: MPC 3 bên đa số trung thực, thiết lập khóa bằng dealer, quy tắc chỉ state trên chuỗi; vài tuần việc client / dịch vụ cộng review; không đổi hợp đồng | một dịch vụ riêng, không bao giờ trong node (quy tắc [CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31)) | chưa làm; theo hướng làm tròn MPC nếu khách hàng cần |
-| 2 | Xem ngưỡng Zether (auditor) | nhỏ: ElGamal ngưỡng + DLEQ; đã là quy tắc của chủ dự án ([CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41)) | prover / CLI ([CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)) | xây cùng CTR-ZTH-29 khi được xếp lịch |
+| 1 | Dịch vụ xem ngưỡng ngoài chuỗi cho PQZ (khóa auditor) | smudging thống kê không vừa (§4.2); làm tròn MPC: MPC 3 bên đa số trung thực, thiết lập khóa bằng dealer, quy tắc chỉ state trên chuỗi; vài tuần việc client / dịch vụ cộng review; không đổi hợp đồng | một dịch vụ riêng, không bao giờ trong node (quy tắc [CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031)) | chưa làm; theo hướng làm tròn MPC nếu khách hàng cần |
+| 2 | Xem ngưỡng Zether (auditor) | nhỏ: ElGamal ngưỡng + DLEQ; đã là quy tắc của chủ dự án ([CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041)) | prover / CLI ([CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)) | xây cùng CTR-ZTH-0029 khi được xếp lịch |
 | 3 | MPC-ECDSA qua giao diện khóa ngoài T16 | không gì trong SCaaS ngoài T16; rủi ro nhà cung cấp nằm ở ví | client (các triển khai `Signer`) | cho phép; ghi "dùng bản triển khai họ CGGMP21 với các bản sửa 2023–2025" |
 | 4 | ML-DSA ngưỡng tương thích FIPS qua T16 | không gì trên chuỗi (xác minh như `0x0130`/`0x0131`/`0x0134`); một bộ ký MPC của nhà cung cấp hoặc mã nguồn mở | client | khi có bản triển khai đã được xem xét (theo dõi các gói 2027) |
 | 5 | Kind mới cho Ringtail, Raccoon ngưỡng, Tanuki, Kettle | mỗi kind một verifier, việc gas và kích thước, một thế hệ registry, mọi họ chuỗi | hợp đồng | chỉ sau khi NIST hoặc thị trường chọn |
@@ -401,7 +401,7 @@ quy tắc client.
    cầu, dùng làm tròn MPC (không đổi tham số) sau các gói NIST năm 2027, không bao giờ dùng smudging thống kê.
 2. **Đổi tham số cho smudging.** Smudging thống kê cần `q` ≈ 2^78–2^138 và một bộ tham số mới. *Khuyến nghị:* không; giữ
    `n2304-kmax4096`. (Mọi thay đổi tham số là của chủ dự án.)
-3. **Auditor ngưỡng Zether (CTR-ZTH-41).** Khi nào giao thức prover / CLI được làm? *Khuyến nghị:* cùng CTR-ZTH-29 trong các
+3. **Auditor ngưỡng Zether (CTR-ZTH-0041).** Khi nào giao thức prover / CLI được làm? *Khuyến nghị:* cùng CTR-ZTH-0029 trong các
    vòng client sau khi đóng băng; không đổi hợp đồng.
 4. **ML-DSA ngưỡng qua T16.** Chấp nhận một bộ ký MPC tương thích FIPS 204 làm khóa ngoài giai đoạn 2 khi có bản công bố và
    đã được xem xét? *Khuyến nghị:* có; không thêm mã SCaaS ngoài T16.
@@ -421,10 +421,10 @@ quy tắc client.
 
 ## 10. Nguồn
 
-Kho mã [repo]: [accounts.md](../contracts/accounts.md) (bảng kind, CTR-UA-13, CTR-UA-16, CTR-UA-32),
-[pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (CTR-PQZ-12/13/14/16/24/26, §4.3 noise),
-[zether.md](../contracts/zether.md) (CTR-ZTH-29/40/41/43/49), [signers-clientkeys.md](../clients/signers-clientkeys.md)
-(CLI-SGN-31/32), `smartcontracts/evm/src/pqz/PqzSet.sol`, `pqz-core/params/sets/n2304-kmax4096/{set.toml,SET.md}`, nhánh
+Kho mã [repo]: [accounts.md](../contracts/accounts.md) (bảng kind, CTR-UA-0013, CTR-UA-0016, CTR-UA-0032),
+[pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md) (CTR-PQZ-0012/0013/0014/0016/0024/0026, §4.3 noise),
+[zether.md](../contracts/zether.md) (CTR-ZTH-0029/0040/0041/0043/0049), [signers-clientkeys.md](../clients/signers-clientkeys.md)
+(CLI-SGN-0031/0032), `smartcontracts/evm/src/pqz/PqzSet.sol`, `pqz-core/params/sets/n2304-kmax4096/{set.toml,SET.md}`, nhánh
 `ua-rs-sign` (`clients/ua-rs/src/{musig2,frost}.rs`, commit `b149726b`, kế hoạch
 `docs/superpowers/plans/2026-11-05-ua-rs-sign.md` MD-11, MD-13, T8, T9, T16), [pq-fhe.md](pq-fhe.md).
 

@@ -2,7 +2,7 @@
 
 # Zether token bodies into `ZetherLib` / `ZetherWrappedLib` (2026-11-03)
 
-Owner ruling 2026-11-03 ([CTR-ZTH-94](../contracts/zether.md#CTR-ZTH-94)): move the Zether token function bodies into the
+Owner ruling 2026-11-03 ([CTR-ZTH-0094](../contracts/zether.md#CTR-ZTH-0094)): move the Zether token function bodies into the
 existing libraries, shared code into `ZetherLib`, wrapped-only code into `ZetherWrappedLib`; no new library. Goal: a smaller
 deploy transaction for `NormalZetherToken` and `WrappedZetherToken` on public chains (ETH about 60 M gas per block, BSC about
 70 M) under EIP-8037 (a transaction fits only if regular + state gas fits the block), and more room under the 64 KiB ceiling

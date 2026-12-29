@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chain profiles (CLI-TUI-11, spec §10). The release's are compiled in (`chain-profiles/release.json`) with the SHA-256
+//! The chain profiles (CLI-TUI-0011, spec §10). The release's are compiled in (`chain-profiles/release.json`) with the SHA-256
 //! `build.rs` computed, and checked against it at start; `--chain-profiles <file>` exists only in a `dev-chain-profiles` build, which then
 //! draws a banner with the file's digest on every screen. The schema is the CLI's (`clients/scaas-cli/src/config.rs`
 //! `parse_chain_profiles`), an own copy: the TUI does not depend on the CLI crate. Unknown fields are refused. UNAUDITED.

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# The terminal front-end over scaas-sdk (CLI-TUI-01, docs/clients/scaas-tui.md; spec docs/superpowers/specs/2026-11-17-scaas-tui.md
+# The terminal front-end over scaas-sdk (CLI-TUI-0001, docs/clients/scaas-tui.md; spec docs/superpowers/specs/2026-11-17-scaas-tui.md
 # §3; plan docs/superpowers/plans/2026-11-17-scaas-tui.md T1). A thin layer: every call goes to the SDK. UNAUDITED.
 [package]
 name = "scaas-tui"
@@ -8,7 +8,7 @@ edition = "2021"
 rust-version = "1.97.1"
 publish = false
 license-file = "../../LICENSE"
-description = "scaas-tui: the terminal front-end over scaas-sdk (CLI-TUI-01). UNAUDITED."
+description = "scaas-tui: the terminal front-end over scaas-sdk (CLI-TUI-0001). UNAUDITED."
 build = "build.rs"
 
 [lib]
@@ -30,12 +30,12 @@ pqz-set-n2560-kmax16384 = ["scaas-sdk/pqz-set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["scaas-sdk/pqz-set-n2816-kmax65536"]
 dex = ["scaas-sdk/dex"]
 admin = ["scaas-sdk/admin"]
-# CLI-TUI-11: `--chain-profiles <file>`, only in a development build, under a banner; never in a release
+# CLI-TUI-0011: `--chain-profiles <file>`, only in a development build, under a banner; never in a release
 dev-chain-profiles = ["scaas-sdk/dev-chain-profiles"]
 # spec §5.10 (O8): the vault screens over `pqvault-core` (plan T14 part A)
 pqvault = ["dep:pqvault-core"]
 # spec §5.10 (O9): the public topics over `pqchat-core` (plan T14 part C) and the chat (part B): the one Matrix stack is
-# `scaas-matrix` (owner G6: this repository's crate, never scaas-app's), only under this feature (CLI-TUI-01,
+# `scaas-matrix` (owner G6: this repository's crate, never scaas-app's), only under this feature (CLI-TUI-0001,
 # tests/feature_tree.rs)
 pqchat = ["dep:pqchat-core", "dep:getrandom", "dep:scaas-matrix"]
 # the PTY tests' injected faults (a panic on the UI thread or a worker, a fake `Internal`, extra feature bits), read from the
@@ -44,7 +44,7 @@ pqchat = ["dep:pqchat-core", "dep:getrandom", "dep:scaas-matrix"]
 test-hooks = ["scaas-matrix?/testing"]
 
 [dependencies]
-# CLI-TUI-17: never `native-networks`, `raw-native`, `opaque-calls` or `vectors` (tests/feature_tree.rs)
+# CLI-TUI-0017: never `native-networks`, `raw-native`, `opaque-calls` or `vectors` (tests/feature_tree.rs)
 scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
   "vault",
   "account",
@@ -57,7 +57,7 @@ scaas-sdk = { path = "../scaas-sdk", default-features = false, features = [
 scaas-rpc = { path = "../scaas-rpc", default-features = false }
 pqvault-core = { path = "../pqvault-core", optional = true }
 pqchat-core = { path = "../pqchat-core", optional = true }
-# plan T14 part B1: the Matrix client (CLI-MTX-01..12); its matrix-sdk stack enters the graph only under `pqchat`
+# plan T14 part B1: the Matrix client (CLI-MTX-0001..0012); its matrix-sdk stack enters the graph only under `pqchat`
 scaas-matrix = { path = "../scaas-matrix", optional = true }
 # a topic's and an entry's nonce (P36): 8 bytes of the OS generator, the version `pqchat-core` takes (not a key)
 getrandom = { version = "0.2", optional = true }
@@ -72,12 +72,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
 sha2 = "0.11"
-# CLI-TUI-05: a label's characters by width (the version ratatui takes) and by general category (the version idna takes
+# CLI-TUI-0005: a label's characters by width (the version ratatui takes) and by general category (the version idna takes
 # through scaas-rpc's HTTP stack: no crate added to the graph)
 unicode-width = "0.2"
 icu_properties = "2"
-# the endpoints screen's host (userinfo, port, path and query dropped; an IDN as punycode), CLI-TUI-06: the version scaas-rpc
-# takes; the clipboard's OSC 52 payload (CLI-TUI-14): a version already in the graph. No crate added to the graph.
+# the endpoints screen's host (userinfo, port, path and query dropped; an IDN as punycode), CLI-TUI-0006: the version scaas-rpc
+# takes; the clipboard's OSC 52 payload (CLI-TUI-0014): a version already in the graph. No crate added to the graph.
 url = "2"
 base64 = "0.22"
 

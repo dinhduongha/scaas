@@ -34,8 +34,8 @@ abstract contract LegacyDiff is Test {
     address[] internal routing; // libraries (old and new) and modules: accesses to them are routing, not behaviour
     uint256 internal diffed;
     uint256 internal bothOk;
-    /// @dev The token under `_diff`'s chain word: its new side's `renounceAdmin(bytes32)` and `transferAdmin(bytes32,bytes32)` take it (CTR-GOV-27),
-    ///      and every other direct admin entry (CTR-GOV-28, `_f3Words`).
+    /// @dev The token under `_diff`'s chain word: its new side's `renounceAdmin(bytes32)` and `transferAdmin(bytes32,bytes32)` take it (CTR-GOV-0027),
+    ///      and every other direct admin entry (CTR-GOV-0028, `_f3Words`).
     bytes32 internal r3Uid;
 
     function _legacyLibs() internal {
@@ -217,26 +217,26 @@ abstract contract LegacyDiff is Test {
     }
 
     /// @dev The expected side: the pre-split answer (d142b57c) with the behaviour added on purpose after it, each named with
-    ///      its rule; every other byte is compared as before. Group 3l (CTR-TOK-31, docs/superpowers/specs/2026-11-10-wrap-
+    ///      its rule; every other byte is compared as before. Group 3l (CTR-TOK-0031, docs/superpowers/specs/2026-11-10-wrap-
     ///      limits.md §2, commit 7ba002dc): `validBits()` of the six wrapped kinds 1, 3, 5, 9, 11, 13 adds bits 25
     ///      `WRAP_LIMIT`, 26 `WRAP_LIST`, 27 `REDEEMER` (`GovernanceBits.WRAP_CONTROLS`) to the old answer. Bit 24 `PQZ_PROOF`
-    ///      of the PQZ kinds predates d142b57c (3h T61) and is in both answers. Round 3s (CTR-GOV-24, spec
+    ///      of the PQZ kinds predates d142b57c (3h T61) and is in both answers. Round 3s (CTR-GOV-0024, spec
     ///      2026-11-10-token-lists.md §3): `validBits()` of the regulated kinds 8-13 adds bit 28 `KYC`
-    ///      (`GovernanceBits.REGULATED`). Round 3t (CTR-PQZ-36, spec 2026-11-11-verifier-fee.md §7.3): `pqzVerifyConfig()` of
+    ///      (`GovernanceBits.REGULATED`). Round 3t (CTR-PQZ-0036, spec 2026-11-11-verifier-fee.md §7.3): `pqzVerifyConfig()` of
     ///      the PQZ kinds 4, 5, 12, 13 appends `verifierFee`, `verifierFeeMax`, `verifierFeePending`, `verifierFeeEta` to the
-    ///      seven old words; a token created without a fee reads 0 for the four. The three-key model (CTR-PQZ-37): then
-    ///      `pqzOwnKey`, `pqzOpening`, both 0 on the differential's tokens (class `registry`). Owner 2026-11-12 (CTR-MTX-86): the old
+    ///      seven old words; a token created without a fee reads 0 for the four. The three-key model (CTR-PQZ-0037): then
+    ///      `pqzOwnKey`, `pqzOpening`, both 0 on the differential's tokens (class `registry`). Owner 2026-11-12 (CTR-MTX-0086): the old
     ///      `receiverFeeDigest` answer is checked as the digest under the `UAReceiverFee` typehash, then expected under
     ///      `UAPayeeFee`'s (the same members, the same payment hash, domain and arguments).
     function _intended(address token, bytes memory data, Run memory o) internal view returns (bytes memory) {
         if (o.ok && o.ret.length == 7 * 32 && bytes4(data) == bytes4(keccak256("pqzVerifyConfig()"))) {
             return bytes.concat(o.ret, new bytes(6 * 32));
         }
-        // the three-key model (CTR-PQZ-41): `pqzAccount` appends `rollSeq` (0: no signed rollover in the differential)
+        // the three-key model (CTR-PQZ-0041): `pqzAccount` appends `rollSeq` (0: no signed rollover in the differential)
         if (o.ok && o.ret.length == 10 * 32 && bytes4(data) == bytes4(keccak256("pqzAccount(bytes32,uint64)"))) {
             return bytes.concat(o.ret, new bytes(32));
         }
-        // the three-key model (CTR-PQZ-41): the PQZ kinds' allow-list appends `mtxRollOverSigned`, `ABSOLUTE` (fee class 1)
+        // the three-key model (CTR-PQZ-0041): the PQZ kinds' allow-list appends `mtxRollOverSigned`, `ABSOLUTE` (fee class 1)
         if (o.ok && bytes4(data) == bytes4(keccak256("mtxSelectors()")) && _pqzKind(_kindOf(token))) {
             (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = abi.decode(o.ret, (bytes4[], uint8[], uint8[]));
             bytes4[] memory s2 = new bytes4[](s.length + 1);
@@ -303,19 +303,19 @@ abstract contract LegacyDiff is Test {
         uint256 b = abi.decode(o.ret, (uint256));
         if (k >= 8 && k <= 13) b |= uint256(1) << GovernanceBits.KYC;
         if (k == 1 || k == 3 || k == 5 || k == 9 || k == 11 || k == 13) b |= GovernanceBits.WRAP_CONTROLS;
-        if (k == type(uint8).max) b |= uint256(1) << GovernanceBits.CLOSED_MARKETS; // the DEX, CTR-DEX-32
-        // round 3zb + 3zc (CTR-GOV-29, CTR-GOV-30): bit 30 `BURNER` on the Normal kinds, bit 31 `SUPPLY_CAP_ADJUSTABLE` on the
+        if (k == type(uint8).max) b |= uint256(1) << GovernanceBits.CLOSED_MARKETS; // the DEX, CTR-DEX-0032
+        // round 3zb + 3zc (CTR-GOV-0029, CTR-GOV-0030): bit 30 `BURNER` on the Normal kinds, bit 31 `SUPPLY_CAP_ADJUSTABLE` on the
         // wrapped kinds
         if (k == 0 || k == 2 || k == 4 || k == 8 || k == 10 || k == 12) b |= uint256(1) << GovernanceBits.BURNER;
         if (k == 1 || k == 3 || k == 5 || k == 9 || k == 11 || k == 13) {
             b |= uint256(1) << GovernanceBits.SUPPLY_CAP_ADJUSTABLE;
         }
-        // set-auditor A1 (CTR-GOV-31): bit 32 `AUDITOR` on the confidential kinds 2-5 and 10-13
+        // set-auditor A1 (CTR-GOV-0031): bit 32 `AUDITOR` on the confidential kinds 2-5 and 10-13
         if ((k >= 2 && k <= 5) || (k >= 10 && k <= 13)) b |= GovernanceBits.AUDITOR_BITS;
         return abi.encode(b);
     }
 
-    /// @dev Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.3): every wrap and unwrap writes the counter
+    /// @dev Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.3): every wrap and unwrap writes the counter
     ///      `totalWrapped` (`scaas.underlying` + 6), a slot the pre-split release does not have; that one slot of the token
     ///      leaves the new side's writes. Every other write is compared as before.
     function _intendedWrites(address token, bytes32[] memory w) internal pure returns (bytes32[] memory out) {
@@ -330,7 +330,7 @@ abstract contract LegacyDiff is Test {
         assembly ("memory-safe") { mstore(out, n) }
     }
 
-    /// @dev CTR-DEX-32 / CTR-DEX-18 (fix2-dex, owner 2026-11-12): the DEX reads a token's kind from its factory at use
+    /// @dev CTR-DEX-0032 / CTR-DEX-0018 (fix2-dex, owner 2026-11-12): the DEX reads a token's kind from its factory at use
     ///      (`versionOf`, a STATICCALL) where it read its `setMarket` record before; those reads are the intended new calls
     ///      out of the DEX and leave the comparison, to the DEX's `factory()` only. Every other call out of either side is
     ///      compared as before.
@@ -352,11 +352,11 @@ abstract contract LegacyDiff is Test {
         assembly ("memory-safe") { mstore(out, n) }
     }
 
-    /// @dev Round 3r R3 (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §4.1-§4.3): d142b57c's ownership names are the admin
+    /// @dev Round 3r R3 (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §4.1-§4.3): d142b57c's ownership names are the admin
     ///      names now, same arguments, storage and rules. A row of an old entry runs on the new side under its new selector;
     ///      the old side's revert selector, event topic0 and the selector of each call it records (the call under test is the
     ///      first) are read under the new names. T6 (§4.1's row "Compliance registry names in the regulated code"): the
-    ///      regulated kinds' `REGISTRY_CODEHASH()` and three registry errors likewise. Owner 2026-11-12 (CTR-MTX-86): the
+    ///      regulated kinds' `REGISTRY_CODEHASH()` and three registry errors likewise. Owner 2026-11-12 (CTR-MTX-0086): the
     ///      payee-fee names, `mtxPayReceiverFee`, `receiverFeeDigest`, the three `ReceiverFee*` errors and the event
     ///      `UAReceiverFeePaid`, likewise. Nothing else is mapped.
     function _r3Sel(bytes4 s) internal pure returns (bytes4) {
@@ -391,7 +391,7 @@ abstract contract LegacyDiff is Test {
         return s;
     }
 
-    /// @dev Fix3 CTR-GOV-28 (owner 2026-11-13): d142b57c's direct admin entries whose new form takes a trailing
+    /// @dev Fix3 CTR-GOV-0028 (owner 2026-11-13): d142b57c's direct admin entries whose new form takes a trailing
     ///      `chainUid_`: the old selector, the new one and the old static words before the word (0 = not such an entry).
     function _f3Words(bytes4 s) internal pure returns (bytes4 n, uint256 words) {
         if (s == bytes4(keccak256("grantRole(uint8,bytes32)"))) {
@@ -438,7 +438,7 @@ abstract contract LegacyDiff is Test {
         if (s == bytes4(keccak256("renounceRole(uint8)"))) {
             return (bytes4(keccak256("renounceRole(uint8,bytes32)")), 1);
         }
-        // round 3zb + 3zc (CTR-GOV-28): every direct entry of a role holder carries the chain word too (the static ones of
+        // round 3zb + 3zc (CTR-GOV-0028): every direct entry of a role holder carries the chain word too (the static ones of
         // the pre-split release; its tokens had no setAllowed, setDenied, setWrapLimits or setWrapMember)
         if (s == bytes4(keccak256("mint(address,uint256)"))) {
             return (bytes4(keccak256("mint(address,uint256,bytes32)")), 2);
@@ -500,7 +500,7 @@ abstract contract LegacyDiff is Test {
     function _r3Call(bytes memory data) internal view returns (bytes memory out) {
         out = bytes.concat(data);
         if (out.length < 4) return out;
-        // CTR-GOV-28: the entry names the token's chain word after its old static words (the bytes after them follow it)
+        // CTR-GOV-0028: the entry names the token's chain word after its old static words (the bytes after them follow it)
         (bytes4 f3, uint256 w) = _f3Words(bytes4(out));
         if (f3 != 0 && out.length >= 4 + 32 * w) {
             bytes memory head = new bytes(4 + 32 * w);
@@ -517,7 +517,7 @@ abstract contract LegacyDiff is Test {
             }
             return out;
         }
-        // Fable recheck-2 P3-1 (CTR-GOV-27): the renounce names the token's chain word, `r3Uid`, its first argument (the
+        // Fable recheck-2 P3-1 (CTR-GOV-0027): the renounce names the token's chain word, `r3Uid`, its first argument (the
         // old entry took none and ignored any bytes after its selector, so they follow the word)
         if (bytes4(out) == bytes4(keccak256("renounceOwnership()"))) {
             bytes memory rest = new bytes(out.length - 4);
@@ -526,7 +526,7 @@ abstract contract LegacyDiff is Test {
             }
             out = bytes.concat(bytes4(out), r3Uid, rest);
         }
-        // CTR-GOV-27: the transfer names the token's chain word after `newAdmin` (the words after it follow the word)
+        // CTR-GOV-0027: the transfer names the token's chain word after `newAdmin` (the words after it follow the word)
         if (bytes4(out) == bytes4(keccak256("transferOwnership(bytes32)")) && out.length >= 36) {
             bytes memory head = new bytes(36);
             bytes memory rest = new bytes(out.length - 36);
@@ -603,7 +603,7 @@ abstract contract LegacyDiff is Test {
         _diff(token, oldImpl, caller, bytes.concat(bytes4(row), tail), sig);
     }
 
-    /// @dev The three-key model (CTR-PQZ-38, -40): `PqzTransferArgs` gained `uFrom` and the two openings, so d142b57c's
+    /// @dev The three-key model (CTR-PQZ-0038, -0040): `PqzTransferArgs` gained `uFrom` and the two openings, so d142b57c's
     ///      single-transfer entries (direct, commit-reveal, their signed forms, `transferSingleStatement`) have no selector
     ///      on the new side; they are not comparable and leave the differential. Their new forms are covered by
     ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites).
@@ -621,7 +621,7 @@ abstract contract LegacyDiff is Test {
         return false;
     }
 
-    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-40), old -> new; any other as is.
+    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040), old -> new; any other as is.
     function _argsMovedSel(bytes4 s) internal pure returns (bytes4) {
         if (s == 0xc92100fe) return 0x8f913be5; // mtxConfidentialTransferSingle
         if (s == 0x240ecea3) return 0xa4f6024d; // mtxConfidentialTransferSingleCompact

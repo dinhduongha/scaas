@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The admin forms (plan T10, feature `admin`; spec §5.8, Q-T4 (a); CLI-TUI-02): the TUI's entry table held to the SDK's
+//! The admin forms (plan T10, feature `admin`; spec §5.8, Q-T4 (a); CLI-TUI-0002): the TUI's entry table held to the SDK's
 //! `router_ops!` list (read from `clients/scaas-sdk/src/admin.rs` at test time), to `scaas-ua`'s `gov_router` rows and to the
 //! CLI's names, both ways; each type class of field read into the SDK's struct as typed; a creation's CREATE3 preview drawn
 //! whole, the gate shut until it came. The App is driven headless; the preview is the Runner's over a real `Sdk` with no
@@ -324,7 +324,7 @@ fn review_complete_admin_unsigned_struct() {
     complete::<scaas_sdk::admin::UaCreateToken>("UACreateToken", "xj");
 }
 
-/// Plan B3 (CLI-TUI-32 (9)): a creation's whole config fits its field. A real `TokenConfig` as named-field JSON (the vector
+/// Plan B3 (CLI-TUI-0032 (9)): a creation's whole config fits its field. A real `TokenConfig` as named-field JSON (the vector
 /// `smartcontracts/vectors/factory/create_config.json`'s token row, 1.5 KB) reaches the SDK's struct as typed, never cut at a
 /// scalar field's bound; a struct field holds at most 16 KiB, as a payer key's does.
 #[test]

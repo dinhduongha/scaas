@@ -34,7 +34,7 @@ contract SigCheckHarness {
     }
 }
 
-/// CTR-MTX-25: EOA low-s, ERC-1271 with the gas-cap rule, EIP-7702 by CTR-UA-24 (owner ruling 2026-10-30: own key only).
+/// CTR-MTX-0025: EOA low-s, ERC-1271 with the gas-cap rule, EIP-7702 by CTR-UA-0024 (owner ruling 2026-10-30: own key only).
 contract SigCheckTest is Test {
     uint256 internal constant N = 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEBAAEDCE6AF48A03BBFD25E8CD0364141;
     uint256 internal constant PK = 0xA11CE;
@@ -84,7 +84,7 @@ contract SigCheckTest is Test {
         assertTrue(h.isContract(address(wallet)));
     }
 
-    /// accounts.md CTR-UA-24, one rule on every path (owner ruling 2026-10-30, D1, superseding 2026-10-28): a
+    /// accounts.md CTR-UA-0024, one rule on every path (owner ruling 2026-10-30, D1, superseding 2026-10-28): a
     /// 7702-delegated EOA signs with its own key only; its delegate's ERC-1271 is never asked, even when it would say
     /// yes (a sweeper delegate); empty code is ECDSA only; other code is ERC-1271 only.
     function test_isValid_7702_ctrUa24() public {

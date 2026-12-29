@@ -5,7 +5,7 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// CTR-CHAT-25, CTR-CHAT-26 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; this
+/// CTR-CHAT-0025, CTR-CHAT-0026 (owner 2026-11-23): `PqChatSession.groupMode`, 0 flat wraps, 1 TreeKEM, fixed at creation; this
 /// release accepts 0 and 1 and refuses 2-255 by name before anything else is checked. No epoch, leave or removal record names
 /// a mode, so no child can change it. The tree mode's own checks: `PqChatTree.t.sol`.
 contract PqChatGroupModeTest is PqChatBase {

@@ -2,14 +2,14 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Classical Zether as two token kinds on the one meta-transaction base (MT-6, CTR-TOK-21, CTR-ZTH-44…47):
+**Goal:** Classical Zether as two token kinds on the one meta-transaction base (MT-6, CTR-TOK-0021, CTR-ZTH-0044…0047):
 `NORMAL_ZETHER` (`NormalZetherToken`) and `WRAPPED_ZETHER` (`WrappedZetherToken`), a `ZetherLayer` over the
 public ERC-20 balance with its logic in the external library `ZetherLib` (`scaas.zether`), the prover views in a
 stateless `ZetherStatements`; shield from the public balance (`zetherShield`), wrap-shield from a leg's underlying
 (`zetherWrapShield`), unshield into public units (`zetherUnshield`) or straight out to a leg (`zetherUnshieldUnwrap`);
 every confidential op relayed as an allowlisted self-call of `mtxExecute` whose statement carries the envelope binding
-through the transient ticket (CTR-ZTH-34); `chainUid` in every token-side Zether digest and in the 416-byte statement
-header (CTR-ZTH-36, MT-4); the factory's Zether gate on `OpenFactory` and kinds 2–3 registered by `DeployBase` on dev
+through the transient ticket (CTR-ZTH-0034); `chainUid` in every token-side Zether digest and in the 416-byte statement
+header (CTR-ZTH-0036, MT-4); the factory's Zether gate on `OpenFactory` and kinds 2–3 registered by `DeployBase` on dev
 chains; the built `ZetherToken` line backed up in `smartcontracts/evm/legacy/p3/` (owner: backup, not delete).
 
 **Architecture:** `ZetherLayer is MetaTokenBase, IZetherToken` holds the immutables (registry, disclosure), the views and
@@ -28,10 +28,10 @@ envelope, disclosure, new ABI names) and regenerates its vectors.
 **Tech Stack:** Solidity 0.8.37 (`osaka`), Foundry (forge 1.3.5), OpenZeppelin 5.2.0, forge-std 1.16.2; Rust
 `clients/zether-prover` (arkworks 0.5, `cargo test`, `wasm-smoke.sh`); `scaas-node` e2e (anvil) as the deploy check.
 
-**Spec:** `docs/contracts/zether.md` (CTR-ZTH-01…47; §6 lifecycle, §7 header, §11 multi-recipient, §12 relaying
-CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §20 CTR-ZTH-22, §21 interfaces),
-`docs/contracts/token-wrappers.md` (CTR-TOK-03/17/20/21/22/24/25/26), `docs/contracts/metatx.md` (CTR-MTX-02/12/15/17/18/19/20/25),
-`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-15/21/22: room only), `docs/contracts/settlement.md` (Zether row, §3.7); TODO.md
+**Spec:** `docs/contracts/zether.md` (CTR-ZTH-0001…0047; §6 lifecycle, §7 header, §11 multi-recipient, §12 relaying
+CTR-ZTH-0006/0008/0013/0021/0023/0034, §14 disclosure, §15 CTR-ZTH-0044…0047, §16 gate, §20 CTR-ZTH-0022, §21 interfaces),
+`docs/contracts/token-wrappers.md` (CTR-TOK-0003/0017/0020/0021/0022/0024/0025/0026), `docs/contracts/metatx.md` (CTR-MTX-0002/0012/0015/0017/0018/0019/0020/0025),
+`docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0015/0021/0022: room only), `docs/contracts/settlement.md` (Zether row, §3.7); TODO.md
 §00 P3 row, MT-1/MT-3/MT-4/MT-6 and the P1e follow-up (c); HANDOFF.md.
 
 **Base:** `main` at `cb5ebaf` (P2c merged as `d85fc8b`, then the disclosure review `docs/research/zether-disclosure.md`; 949 tests). Every code block below was applied task by task to a scratch worktree from `main` (`cb5ebaf`) and run green: full suite **969** (949 − 154 old Zether suites moved to `legacy/p3/` + 174), the Zether suites 248, `zether-prover` `cargo test` 52 and `wasm-smoke.sh` 16 checks, size gate 0 errors after each task, e2e 4/4 and 1/1, docs checkers 0 errors, mutation probe 80/80 killed.
@@ -71,12 +71,12 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
   `test_wrapShield_creditsShieldedUnits_mintsNothing`, `test_unshieldUnwrap_paysTheLeg_mintsNothing`,
   `test_executeRate_countsTheShieldedValue` and the invariant handler (`invariant_balancesConservationAndReserve`: every
   ghost balance `[b]G == C − [x]D`, Σ == `totalShielded` ≤ cap, `collateralValue ≥ totalSupply + totalShielded·scale`).
-- **The envelope binding (CTR-ZTH-34).** Read only under a live ticket; a proof lifted out of an envelope, moved to
+- **The envelope binding (CTR-ZTH-0034).** Read only under a live ticket; a proof lifted out of an envelope, moved to
   another lane, nonce or fee, or a direct proof put into an envelope, is refused; a direct call in the same transaction
   after a relayed one proves DIRECT. `test_proofLiftedOutOfEnvelopeRejected`, `test_proofMovedToAnotherEnvelopeRejected`,
   `test_directProofInsideAnEnvelopeRejected`, `test_relayedMultiTransfer_unshield_shield` (the trailing direct call),
   `test_envelopeBindingAndDigestKat` (Rust ↔ formula ↔ token).
-- **`chainUid` everywhere (CTR-ZTH-36).** Header word 3, `entryRef`, roll-over and mode digests, envelope binding,
+- **`chainUid` everywhere (CTR-ZTH-0036).** Header word 3, `entryRef`, roll-over and mode digests, envelope binding,
   disclosure challenge; the prover's `s` derivation too. `test_statementHeaderCarriesChainUid`,
   `test_rollOverAndModeDigestsCarryChainUid`, `test_disclosureChallengeCarriesChainUid`, the S3 vector tests (word 3
   flipped ⇒ refused), the Rust `header_binding` tamper list.
@@ -100,13 +100,13 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
 
 ## Rulings (docs vs code) and defaults taken
 
-- **K1 — `chainUid` scope (CTR-ZTH-36, MT-4).** Built for every token-side Zether digest: the statement header (416
+- **K1 — `chainUid` scope (CTR-ZTH-0036, MT-4).** Built for every token-side Zether digest: the statement header (416
   bytes, word 3; the verifier's `HEADER = 416`, `fee` at 288, `amount` at 352), `entryRef`, the roll-over and mode
   digests, the envelope binding, the disclosure challenge (`ZetherDisclosure` reads `IMetaTx(token).chainUid()`). The
   Rust prover follows (`Header.chain_uid`, `entry_ref`, `Entry.chain_uid`, `envelope_binding`) and also mixes
   `chain_uid` into `derive_s`/`derive_s_multi`: a re-created chain restarts `sendCounter` while CREATE2 keeps the token
   address, so without it two chains would reuse one `s` (leaking `v1 − v2`). The built `UniversalAccountRegistry` is not
-  changed (its PoP binds `msg.sender`; the UA registry that replaces it carries `chainUid`, CTR-UA-22).
+  changed (its PoP binds `msg.sender`; the UA registry that replaces it carries `chainUid`, CTR-UA-0022).
 - **K2 — The kinds are the public kinds plus the layer.** `ZetherLayer is MetaTokenBase, IZetherToken`;
   `NormalZetherToken is NormalToken, ZetherLayer`, `WrappedZetherToken is WrappedToken, ZetherLayer`
   (the class diagram's `MetaTokenBase <|--` holds through the parent), so mint/burn, the legs, `wrap`/`unwrap`,
@@ -114,20 +114,20 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
   `_mtxRule`, `executeRate`, `disableFeature` become `virtual` in the public kinds (no bytecode change); the second
   base forces `disableFeature` to be restated in `WrappedZetherToken` (three lines). No `isHedera` on the Zether
   kinds: no Hedera chain is a dev chain.
-- **K3 — Domain name.** CTR-MTX-02 / CTR-ZTH-08 give Zether `("SCaaS ZetherToken", "1", chainId, clone, chain_uid)`;
-  token-wrappers.md §7's interface comment says "SCaaS MetaToken" for "all kinds". Ruled for CTR-MTX-02: a
+- **K3 — Domain name.** CTR-MTX-0002 / CTR-ZTH-0008 give Zether `("SCaaS ZetherToken", "1", chainId, clone, chain_uid)`;
+  token-wrappers.md §7's interface comment says "SCaaS MetaToken" for "all kinds". Ruled for CTR-MTX-0002: a
   `_domainName()` hook in `ERC20MetaTx` (called in the base constructor's argument; Solidity resolves it to the most
-  derived override), `"SCaaS ZetherToken"` in `ZetherLayer` (room for `"SCaaS PqzToken"`, CTR-PQZ-15).
+  derived override), `"SCaaS ZetherToken"` in `ZetherLayer` (room for `"SCaaS PqzToken"`, CTR-PQZ-0015).
 - **K4 — `ConfidentialConfig` gains `maxShielded` and `confidentialFee`** (zether.md makes both per-token parameters;
-  CTR-TOK-25 listed three fields). Validation as the built `initialize` (`BadInit`): scale > 0, `0 < cap ≤ 2^54`,
+  CTR-TOK-0025 listed three fields). Validation as the built `initialize` (`BadInit`): scale > 0, `0 < cap ≤ 2^54`,
   `fee < 2^64` and `< cap`, auditor key empty or a valid point `≠ O` of the verifier's curve, `cap · scale` without
   overflow; `decimals` is `cfg.decimals` (no underlying to read).
-- **K5 — The Zether gate moves onto `OpenFactory`** (CTR-TOK-03 "OpenFactory gets it with P3"): `zetherEnabled`
+- **K5 — The Zether gate moves onto `OpenFactory`** (CTR-TOK-0003 "OpenFactory gets it with P3"): `zetherEnabled`
   (default false), `setZetherEnabled` (registrar; `true` only on a dev chain), and creation of kinds 2–3 checks the
   flag, the dev chain and the verifier exactly as `OpenFactoryV1` (`VerifierRequiredForZether`,
   `VerifierUnsupportedOnThisChain(verifier, curve)`); registration of kinds 2–3 stays open (P1e ruling); the token's
   `initialize` repeats the dev-chain check.
-- **K6 — The allowlist (CTR-ZTH-34, CTR-MTX-19).** Spec lists `zetherTransfer`, `zetherUnshield`, `zetherShield`;
+- **K6 — The allowlist (CTR-ZTH-0034, CTR-MTX-0019).** Spec lists `zetherTransfer`, `zetherUnshield`, `zetherShield`;
   ruled: every signer-authorised confidential op is allowlisted `ABSOLUTE` with `staticLen 0` — the four transfers,
   `zetherShield`, `zetherUnshield`, and on `WRAPPED_ZETHER` `zetherWrapShield` (`staticLen 100`) and
   `zetherUnshieldUnwrap`. `WRAPPED_ZETHER` keeps exactly `WrappedToken`'s six (no `unwrap(uint256,address)`:
@@ -137,32 +137,32 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
   other contracts pay one comparison) in the transient slot `scaas.mtx.binding` when it is non-zero;
   `_ticketBinding()` returns it only for `msg.sender == this` under a live ticket. The slot is not cleared: it is read
   only under a live ticket, and every self-call of a contract with a binding writes it first (a clear would be dead
-  code). A PQZ token plugs its own tag into the same hook (CTR-PQZ-21).
+  code). A PQZ token plugs its own tag into the same hook (CTR-PQZ-0021).
 - **K8 — A direct `zetherUnshieldUnwrap` binds its leg and `minOut` (spec gap).** The unshield statement binds `amount`
   and `recipient` only, so a direct-call proof copied from the mempool could be replayed with another leg, `minOut = 0`
   or as `zetherUnshield`. Direct: tag `ZTX_V1_DIRECT`, binding word `keccak256(abi.encode(keccak256("SCAAS-ZETHER-UNWRAP-V1"),
   u, minOut))`; relayed: the envelope binding (the signature covers `data`, so `u` and `minOut`). The verifier is
   unchanged (it never reads the tag); the Rust prover decodes a non-zero DIRECT word as `Binding::Unwrap` and accepts
   `unwrapBinding` in a request; `ZetherStatements.unshieldUnwrapStatement` / `unwrapBinding` serve clients.
-- **K9 — Reserve invariant by construction** (CTR-ZTH-44 "checked after every operation that moves value out"): a
+- **K9 — Reserve invariant by construction** (CTR-ZTH-0044 "checked after every operation that moves value out"): a
   wrap-shield credits exactly `minted / scale` with `minted` a multiple of the scale, an unshield-unwrap pays at most
   the value it removes, and `WrappedLib` already refuses a payout above the leg's reserve; `executeRate` passes
   `totalSupply() + totalShielded·shieldScale`. The built `_checkEscrow` is not ported: a balance check is what the
   reserve model never prices, and the check could not fail (no killable mutant); the invariant handler pins it.
-- **K10 — Events.** The names of CTR-ZTH-45 (`ZetherShielded`, `ZetherTransfer`, `ZetherTransferMulti`,
+- **K10 — Events.** The names of CTR-ZTH-0045 (`ZetherShielded`, `ZetherTransfer`, `ZetherTransferMulti`,
   `TransferBundles`, `ZetherUnshielded`, `RolledOver`, `RollOverModeChanged`). `zetherWrapShield` and
   `zetherUnshieldUnwrap` emit only `ZetherShielded` / `ZetherUnshielded`: nothing is minted or burnt, so no `Wrapped` /
   `Unwrapped` (an indexer reading those as supply moves would miscount); the leg's reserve is `legOf`.
-- **K11 — Shapes and the interface.** `zetherShield(bytes encodedY, uint256)` (selector pinned by CTR-ZTH-34) and
+- **K11 — Shapes and the interface.** `zetherShield(bytes encodedY, uint256)` (selector pinned by CTR-ZTH-0034) and
   `zetherWrapShield(address u, uint256 amountIn, UA ua)` (§21) as specified. `IZetherToken` is standalone (not
   `is IERC20MetaTx`: the shared functions would need override lists on every kind) and holds the ops both kinds have;
-  `zetherWrapShield` / `zetherUnshieldUnwrap` are on `WrappedZetherToken` (CTR-ZTH-45: "`NORMAL_ZETHER` has
+  `zetherWrapShield` / `zetherUnshieldUnwrap` are on `WrappedZetherToken` (CTR-ZTH-0045: "`NORMAL_ZETHER` has
   `zetherShield` / `zetherUnshield` only"). The built error names are kept, `EscrowInvariant`, `UnsupportedUnderlying`,
   `ZetherOpNotCanonical` go with the old token; `AmountNotScaled(minted, shieldScale)` is new.
 - **K12 — `ZetherStatements`.** Every view takes `envelopeBinding` (`transferStatement` too: §21 has none, but a
   multi-recipient transfer now relays); the views run the token's own cheap checks (registration through the token's
   registry, shapes, the proved counters) so a client gets the same error the token would raise.
-- **K13 — `FeeWouldStick` (CTR-ZTH-23).** The base's `TransferToSelf` refuses a fee to the token in step 6; no separate
+- **K13 — `FeeWouldStick` (CTR-ZTH-0023).** The base's `TransferToSelf` refuses a fee to the token in step 6; no separate
   error name (`test_feeToTheTokenRefused`).
 - **K14 — The old line to `legacy/p3/`** (owner rule over TODO's "delete ZetherToken"): `git mv` of `ZetherToken.sol`,
   `ZetherMetaTx.sol`, the old `IZetherToken.sol` and their tests (`ZetherToken.t`, `ZetherMulti.t`,
@@ -183,14 +183,14 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
 - **K17 — Size.** `size_gate.py` treats the two kinds as token implementations (20,480 B budget); the ratchet baseline
   gains `NormalZetherToken` and `WrappedZetherToken`, raises `NormalToken` / `WrappedToken` by what the
   hooks cost, drops the unbuilt `ZetherToken`.
-- **K18 — Not built in P3.** The `mtxBatch` not-batchable hook (CTR-PQZ-21): no PQZ selector exists, it comes with
-  `PqzToken`; the registry's `chainUid` (UA F1); a real-passkey envelope test (CTR-ZTH-21; a `Mock1271Wallet` signer is
+- **K18 — Not built in P3.** The `mtxBatch` not-batchable hook (CTR-PQZ-0021): no PQZ selector exists, it comes with
+  `PqzToken`; the registry's `chainUid` (UA F1); a real-passkey envelope test (CTR-ZTH-0021; a `Mock1271Wallet` signer is
   tested); the client ABI and the node's Zether support (P5).
 - **K19 — Disclosure carried over, with the disclosure review's gaps folded** (`docs/research/zether-disclosure.md`
   §7, G2–G5; controller rulings): every opening (`SENDER_S`, `RECEIVER_X`, `AUDITOR`, `SENDER_CP`), the auditor key,
   the per-transfer auditor opt-out and the three storage modes work as built, tested on both kinds. **G4:** the
-  challenge binds `chainUid` (K1, MT-4) although CTR-ZTH-44 says `ZetherDisclosure` "stays as built". **G2:** HASH stores
-  `keccak256(B_1 ‖ … ‖ B_M)` as a `bytes32` in one slot (`entryHashes`, CTR-ZTH-38 "one slot"; the built 32-byte `bytes`
+  challenge binds `chainUid` (K1, MT-4) although CTR-ZTH-0044 says `ZetherDisclosure` "stays as built". **G2:** HASH stores
+  `keccak256(B_1 ‖ … ‖ B_M)` as a `bytes32` in one slot (`entryHashes`, CTR-ZTH-0038 "one slot"; the built 32-byte `bytes`
   took two, ≈ 22 k gas more); `transferEntry` still returns the 32 bytes, so `ZetherDisclosure` is unchanged.
   **G3:** relayed transfers reach every entry point, the HASH default included (K6). **G5:** the `ITransferDisclosure`
   NatSpec no longer claims "no extra gas".
@@ -204,9 +204,9 @@ CTR-ZTH-06/08/13/21/23/34, §14 disclosure, §15 CTR-ZTH-44…47, §16 gate, §2
 - **K8:** binding a direct `zetherUnshieldUnwrap` to its leg and `minOut` (a new binding word under `ZTX_V1_DIRECT`) is a
   controller ruling over a spec gap; the alternative is accepting the front-run (another leg, `minOut = 0`, or the
   unshield into public units) on multi-leg tokens.
-- **K6:** the allowlist goes beyond the three Zether selectors CTR-ZTH-34 names (Bundle/NoBundle/Single, wrap-shield,
+- **K6:** the allowlist goes beyond the three Zether selectors CTR-ZTH-0034 names (Bundle/NoBundle/Single, wrap-shield,
   unshield-unwrap): confirm, and confirm that `unwrap(uint256,address)` stays unlisted on `WRAPPED_ZETHER`.
-- **K3:** two docs disagree on the confidential domain name; the code follows CTR-MTX-02 (`"SCaaS ZetherToken"`).
+- **K3:** two docs disagree on the confidential domain name; the code follows CTR-MTX-0002 (`"SCaaS ZetherToken"`).
 - **Gas tables:** zether.md §19 still shows the measurements of the old `ZetherToken`; the new kinds add the library's
   `DELEGATECALL` and the base's pipeline (the tests log every cell): re-measure and update with the node gas-cap advice?
 - **K16:** the deploy script now deploys `WrappedLib` and `ZetherLib` on every chain (forge links what the script can
@@ -246,7 +246,7 @@ index 13a45a1..5ccd681 100644
  
 -    /// @notice `*_ZETHER` kinds only (P3); every other kind requires it empty.
 +    /// @notice `*_ZETHER` kinds only; every other kind requires it empty. `maxShielded` (the total cap, `≤ 2^54`) and
-+    ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-04, CTR-ZTH-05).
++    ///         `confidentialFee` (the inner fee, `< 2^64` and `< maxShielded`) are per token (CTR-ZTH-0004, CTR-ZTH-0005).
      struct ConfidentialConfig {
          address verifier;
          bytes auditorKey;
@@ -255,7 +255,7 @@ index 13a45a1..5ccd681 100644
 +        uint256 confidentialFee;
      }
  
-     /// @notice CTR-TOK-25. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
+     /// @notice CTR-TOK-0025. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
 diff --git a/smartcontracts/evm/src/factory/IOpenFactory.sol b/smartcontracts/evm/src/factory/IOpenFactory.sol
 index 7b4e356..886c312 100644
 --- a/smartcontracts/evm/src/factory/IOpenFactory.sol
@@ -264,7 +264,7 @@ index 7b4e356..886c312 100644
      error DexVersionUnknown(uint64 version);
      error DexVersionAlreadyRegistered(uint64 version, address existing);
  
-+    /// @notice The Zether gate (CTR-ZTH-02, CTR-TOK-03): off by default, switched by the registrar, on only on a dev
++    /// @notice The Zether gate (CTR-ZTH-0002, CTR-TOK-0003): off by default, switched by the registrar, on only on a dev
 +    ///         chain (`ZetherSafety`); creating a `*_ZETHER` token needs it on, a dev chain, and a verifier this chain
 +    ///         can run (`isSupportedOnThisChain()`).
 +    event ZetherEnabled(bool enabled);
@@ -277,7 +277,7 @@ index 7b4e356..886c312 100644
 +    /// @notice Registrar only; `true` reverts `ZetherNotDevChain` outside chain ids 31337/1337, `false` always works.
 +    function setZetherEnabled(bool on) external;
 +
-     /// @notice DEX catalogue (CTR-DEX-24): append-only, versions from 1; the implementation must answer
+     /// @notice DEX catalogue (CTR-DEX-0024): append-only, versions from 1; the implementation must answer
      ///         `factory() == this` and `chainUid() == chainUid`.
      event DexImplementationRegistered(uint64 indexed version, address indexed implementation, address registrar);
 diff --git a/smartcontracts/evm/src/factory/OpenFactory.sol b/smartcontracts/evm/src/factory/OpenFactory.sol
@@ -291,10 +291,10 @@ index 9e78774..ce827b5 100644
 +import {IZetherVerifier} from "../zether/IZetherVerifier.sol";
 +import {ZetherSafety} from "../zether/ZetherSafety.sol";
  
- /// @title `OpenFactory` (CTR-TOK-03, CTR-TOK-25): the one token factory of a chain.
+ /// @title `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): the one token factory of a chain.
  /// @notice Anyone creates tokens; the registrar only appends implementations to the catalogue (and marks versions
 @@ -13,7 +15,8 @@ import {ITokenAdmin} from "../metatx/ITokenAdmin.sol";
- ///         `factory() == this` and `chainUid() == chainUid` (so a clone's domain salt has one source, CTR-GEN-05);
+ ///         `factory() == this` and `chainUid() == chainUid` (so a clone's domain salt has one source, CTR-GEN-0005);
  ///         the catalogue is append-only, so a wrong entry would be dead forever. Creation clones by `CREATE2` with
  ///         the salt scoped by the creator and calls `initialize` in the same call; flag validation is the token's.
 -///         Built kinds: `NORMAL`, `WRAPPED` (the `*_ZETHER` implementations come with P3, the DEX with P2).
@@ -330,7 +330,7 @@ index 9e78774..ce827b5 100644
      }
  
 +    /// @dev The gate, then the verifier: an absent precompile does not revert, it returns success with empty output,
-+    ///      so a verifier this chain cannot run is refused before anyone deposits (CTR-TOK-03).
++    ///      so a verifier this chain cannot run is refused before anyone deposits (CTR-TOK-0003).
 +    function _checkZether(address verifier) private view {
 +        if (!zetherEnabled) revert ZetherDisabled();
 +        ZetherSafety.requireDevChain(); // a flag set on a dev chain does not survive a chain id change (fork)
@@ -366,7 +366,7 @@ index 1f8b625..729722c 100644
 -    constructor(bytes32 chainUid_) ERC20("", "") MetaTxBase("SCaaS MetaToken", chainUid_) {}
 +    constructor(bytes32 chainUid_) ERC20("", "") MetaTxBase(_domainName(), chainUid_) {}
 +
-+    /// @notice The EIP-712 domain name (CTR-MTX-02): `"SCaaS MetaToken"`; a confidential kind overrides it.
++    /// @notice The EIP-712 domain name (CTR-MTX-0002): `"SCaaS MetaToken"`; a confidential kind overrides it.
 +    function _domainName() internal pure virtual returns (string memory) {
 +        return "SCaaS MetaToken";
 +    }
@@ -417,7 +417,7 @@ index c0164fa..e1dcce9 100644
          if (cfg.initialSupply != 0) _mint(cfg.initialHolder, cfg.initialSupply);
 @@ -40,7 +40,7 @@ contract NormalToken is MetaTokenBase {
  
-     /// @notice The allowlist (CTR-MTX-19): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
+     /// @notice The allowlist (CTR-MTX-0019): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`.
      function mtxSelectors()
 -        public pure override(IMetaTx, MetaTxBase) returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
 +        public pure virtual override(IMetaTx, MetaTxBase) returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
@@ -489,14 +489,14 @@ index e661556..d677d65 100644
          WrappedLib.executeRate(_msgSender(), totalSupply());
      }
  
-     /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-06).
+     /// @notice `disableFeature(RATE_ADJUSTABLE)` also cancels a pending rate change (CTR-TOK-0006).
 -    function disableFeature(uint8 bit) external override {
 +    function disableFeature(uint8 bit) external virtual override {
          AdminLib.disableFeature(bit, _msgSender());
          if (bit == AdminLib.RATE_ADJUSTABLE) WrappedLib.dropPending();
      }
 @@ -134,7 +134,7 @@ contract WrappedToken is MetaTokenBase, IWrappedToken {
-     ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-12). The two-argument
+     ///         `unwrap(address,uint256,address,uint256)` `AMOUNT(1)` (gasless unwrap, CTR-MTX-0012). The two-argument
      ///         `unwrap` is not listed (same intent, second digest, no `minOut`).
      function mtxSelectors()
 -        public pure override(IMetaTx, MetaTxBase) returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
@@ -564,8 +564,8 @@ contract MockWrappedZether is WrappedToken {
     }
 }
 
-/// The Zether gate of `OpenFactory` (CTR-ZTH-02, CTR-TOK-03): off by default, registrar only, dev chains only, the
-/// verifier checked at creation; the `conf` fields are the confidential kinds' only (CTR-TOK-25); the domain name hook.
+/// The Zether gate of `OpenFactory` (CTR-ZTH-0002, CTR-TOK-0003): off by default, registrar only, dev chains only, the
+/// verifier checked at creation; the `conf` fields are the confidential kinds' only (CTR-TOK-0025); the domain name hook.
 contract FactoryZetherTest is Test {
     OpenFactory f;
     address registrar = address(0xF00D);
@@ -674,7 +674,7 @@ contract FactoryZetherTest is Test {
         f.createToken(IOpenFactory.TokenKind.NORMAL, 1, normalInit("P", "P", 0, 0, address(0), address(0)), "public");
     }
 
-    /// The flags of kind 3 are validated for kind 3: the regulated flags are invalid there (CTR-ZTH-47), not "not built".
+    /// The flags of kind 3 are validated for kind 3: the regulated flags are invalid there (CTR-ZTH-0047), not "not built".
     function test_wrappedZether_flagsValidatedForItsKind() public {
         _enable();
         IFactoryToken.TokenConfig memory c = _underlying(address(okVer));
@@ -706,7 +706,7 @@ contract FactoryZetherTest is Test {
         g.createToken(IOpenFactory.TokenKind.NORMAL, 1, c, "a");
     }
 
-    /// CTR-MTX-02: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
+    /// CTR-MTX-0002: the confidential kinds sign under "SCaaS ZetherToken", the public ones under "SCaaS MetaToken".
     function test_domainNameHook() public view {
         (, string memory n,,,, bytes32 salt,) = normalZ.eip712Domain();
         assertEq(n, "SCaaS ZetherToken");
@@ -726,7 +726,7 @@ index 42010b9..01b600b 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,6 +1,6 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "NormalToken": 22960,
 -  "WrappedToken": 29983,
 +  "NormalToken": 22972,
@@ -783,7 +783,7 @@ index f4fcb8f..c17a962 100644
 +++ b/smartcontracts/evm/legacy/README.md
 @@ -11,5 +11,8 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
  - The authoritative copy is the tag: `git show ref/pre-token-tree:smartcontracts/evm/src/<path>`.
- - Why it exists: owner decision of 2026-10-08 (CTR-MTX-07; TODO.md §00, P1 start checklist).
+ - Why it exists: owner decision of 2026-10-08 (CTR-MTX-0007; TODO.md §00, P1 start checklist).
  - `p1e/`: `OpenFactoryV2`, `IOpenFactoryV2`, `IFactoryTokenV2` as they stood on `main` before P1e (the factory v2 that
 -  P1e rewrote into `OpenFactory`); not built. (The v1 line follows into `legacy/` when node/clientkeys (P5) and Zether
 -  (P3) stop using it, E1.)
@@ -806,13 +806,13 @@ import {ZetherTypes} from "./ZetherTypes.sol";
 import {IZetherVerifier} from "./IZetherVerifier.sol";
 import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 
-/// @title The confidential layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-44, CTR-ZTH-45): ElGamal
+/// @title The confidential layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-0044, CTR-ZTH-0045): ElGamal
 ///        `acc`/`pending` balances over the token's public ERC-20 balance.
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Byte-exact contract with the prover: `docs/contracts/zether.md`.
 ///         The token is also an `IERC20MetaTx` on the one meta-transaction base: every proof-carrying entry point is a
 ///         direct call (statement `ZTX_V1_DIRECT`, binding 0) or an allowlisted self-call of `mtxExecute` whose envelope
-///         binding the statement carries (`ZTX_V1_RELAYED`, CTR-ZTH-34). `zetherWrapShield` and `zetherUnshieldUnwrap`
-///         are on `WRAPPED_ZETHER` only; the prover views are in `ZetherStatements` (CTR-ZTH-46).
+///         binding the statement carries (`ZTX_V1_RELAYED`, CTR-ZTH-0034). `zetherWrapShield` and `zetherUnshieldUnwrap`
+///         are on `WRAPPED_ZETHER` only; the prover views are in `ZetherStatements` (CTR-ZTH-0046).
 interface IZetherToken {
     /// @notice One account at one block. An unset point is `O`.
     struct AccountState {
@@ -868,27 +868,27 @@ interface IZetherToken {
     error RollOverExpired(uint256 validUntilBlock);
     error PendingSeqMismatch(uint256 expected, uint256 got);
     error ZeroRecipient();
-    /// @notice With the token's auditor on, every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-42).
+    /// @notice With the token's auditor on, every `C_aud_j` is `O` (left out) or none is (CTR-ZTH-0042).
     error AuditorLegsMixed();
-    /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-04, CTR-ZTH-26).
+    /// @notice A `ConfidentialConfig` the token refuses (CTR-ZTH-0004, CTR-ZTH-0026).
     error BadInit();
     /// @notice `zetherWrapShield`: the public-equivalent of the deposit is not a whole number of shielded units.
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
 
     // ------------------------------------------------------------------ per-token parameters (immutable)
 
-    /// @notice The total cap in shielded units, `≤ 2^54` (CTR-ZTH-26).
+    /// @notice The total cap in shielded units, `≤ 2^54` (CTR-ZTH-0026).
     function maxDecryptableShielded() external view returns (uint256);
-    /// @notice Public units per shielded unit (CTR-ZTH-04).
+    /// @notice Public units per shielded unit (CTR-ZTH-0004).
     function shieldScale() external view returns (uint256);
-    /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-07).
+    /// @notice The inner fee, `< 2^64` and `< maxDecryptableShielded`; never a function of `v` (CTR-ZTH-0007).
     function confidentialFee() external view returns (uint256);
-    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty when off (CTR-ZTH-09).
+    /// @notice The auditor key (`ITransferDisclosure.AUDITOR`), empty when off (CTR-ZTH-0009).
     function auditorKey() external view returns (bytes memory);
-    /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-43).
+    /// @notice The canonical `ZetherDisclosure` (stateless, shared), an implementation immutable (CTR-ZTH-0043).
     function disclosure() external view returns (ITransferDisclosure);
     function verifier() external view returns (IZetherVerifier);
-    /// @notice The account registry, an implementation immutable (CTR-ZTH-44).
+    /// @notice The account registry, an implementation immutable (CTR-ZTH-0044).
     function registry() external view returns (address);
 
     // ------------------------------------------------------------------ state
@@ -901,10 +901,10 @@ interface IZetherToken {
     function registered(ZetherTypes.UA account) external view returns (bool);
     function accountState(ZetherTypes.UA account) external view returns (AccountState memory);
     function sendCounter(ZetherTypes.UA account) external view returns (uint256);
-    /// @notice The binding a relayed proof carries (CTR-ZTH-06): every envelope field except `data`, plus `chainUid`.
+    /// @notice The binding a relayed proof carries (CTR-ZTH-0006): every envelope field except `data`, plus `chainUid`.
     function envelopeBinding(MetaTxLib.MetaTransaction calldata m) external view returns (bytes32);
 
-    // ------------------------------------------------------------------ roll-over (CTR-ZTH-16, CTR-ZTH-17)
+    // ------------------------------------------------------------------ roll-over (CTR-ZTH-0016, CTR-ZTH-0017)
 
     /// @notice `PUBLIC` accounts: anyone, a silent no-op without a new credit; `OWNER_ONLY` reverts.
     function zetherRollOver(ZetherTypes.UA account) external;
@@ -919,11 +919,11 @@ interface IZetherToken {
         bytes calldata sig
     ) external;
 
-    // ------------------------------------------------------------------ shield / transfer / unshield (CTR-ZTH-45)
+    // ------------------------------------------------------------------ shield / transfer / unshield (CTR-ZTH-0045)
 
-    /// @notice Burns `amount · shieldScale` public units of the caller; `pending[ua] += [amount]G` (CTR-ZTH-35).
+    /// @notice Burns `amount · shieldScale` public units of the caller; `pending[ua] += [amount]G` (CTR-ZTH-0035).
     function zetherShield(bytes calldata encodedY, uint256 amount) external;
-    /// @notice `M` recipients, one proof; stores the hash of the bundles (HASH, the default, CTR-ZTH-38).
+    /// @notice `M` recipients, one proof; stores the hash of the bundles (HASH, the default, CTR-ZTH-0038).
     function zetherTransfer(bytes calldata payload, bytes calldata proof, bytes calldata authSig, ZetherTypes.UA beneficiary)
         external returns (bytes32 entryRef);
     function zetherTransferBundle(bytes calldata payload, bytes calldata proof, bytes calldata authSig, ZetherTypes.UA beneficiary)
@@ -959,7 +959,7 @@ index 47707fc..4293ce8 100644
  /// nên mở nó là chứng minh số tiền, và nó ràng buộc TUYỆT ĐỐI vào đúng giao dịch đó.
 -/// **Chi phí thêm lúc chuyển: bằng không.** Không thêm trường, không thêm gas.
 +/// Chi phí lúc chuyển: token lưu bản ghi để mở on-chain — bundle đầy đủ (định dạng một người nhận, mode BUNDLE,
-+/// 4 điểm mỗi leg), một slot hash (mode HASH), hoặc không gì (mode NONE: chỉ off-chain), CTR-ZTH-14/38.
++/// 4 điểm mỗi leg), một slot hash (mode HASH), hoặc không gì (mode NONE: chỉ off-chain), CTR-ZTH-0014/0038.
  interface ITransferDisclosure {
      /// Ba đường mở, ba chủ thể khác nhau. Giữ cả ba — mỗi cái giải một tình huống
      /// tranh chấp mà hai cái kia không giải được.
@@ -978,7 +978,7 @@ index ceabd06..2f7d91c 100644
  /// @title Tiết lộ có chọn lọc cho MỌI Zether token (owner Z13): không state, không admin, không nâng cấp.
  /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Đọc từ token qua view (`transferEntry`, `verifier`,
 -///         `auditorKey`); đường cong do verifier của token quyết. Tách khỏi `ZetherToken` để token vừa EIP-170.
-+///         `auditorKey`, `chainUid`); đường cong do verifier của token quyết. Tách khỏi token (CTR-ZTH-43).
++///         `auditorKey`, `chainUid`); đường cong do verifier của token quyết. Tách khỏi token (CTR-ZTH-0043).
  ///         Challenge ràng địa chỉ TOKEN, không phải contract này: opening không phụ thuộc nơi deploy.
  contract ZetherDisclosure is ITransferDisclosure {
      bytes private constant DISCLOSE_TAG = "SCAAS-ZETHER-DISCLOSE-V1";
@@ -998,7 +998,7 @@ index ceabd06..2f7d91c 100644
  
      /// @dev `[z]G − A1 − [e]K == O` và `[z]B − A2 − [e]M + [e·amount]G == O`,
 -    ///      `e = H(DISCLOSE_TAG ‖ chainid ‖ token ‖ entryRef ‖ index ‖ amount ‖ kind ‖ A1 ‖ A2)`.
-+    ///      `e = H(DISCLOSE_TAG ‖ chainid ‖ chainUid ‖ token ‖ entryRef ‖ index ‖ amount ‖ kind ‖ A1 ‖ A2)` (CTR-ZTH-36).
++    ///      `e = H(DISCLOSE_TAG ‖ chainid ‖ chainUid ‖ token ‖ entryRef ‖ index ‖ amount ‖ kind ‖ A1 ‖ A2)` (CTR-ZTH-0036).
      function _chaumPedersen(Leg memory l, bytes memory pre, uint256 amount, bytes calldata opening)
          private view returns (bool)
      {
@@ -1011,7 +1011,7 @@ index 72a35a7..40d58c5 100644
      uint256 internal constant NV = 64; // limits D1 (RS-NV64-1)
      uint256 internal constant NB = 64;
 -    uint256 internal constant HEADER = 384;
-+    /// @dev Statement header (zether.md §7): 13 words, `chainUid` the 4th (CTR-ZTH-36); `fee` and `amount` are read here.
++    /// @dev Statement header (zether.md §7): 13 words, `chainUid` the 4th (CTR-ZTH-0036); `fee` and `amount` are read here.
 +    uint256 internal constant HEADER = 416;
 +    uint256 internal constant FEE_AT = 288;
 +    uint256 internal constant AMOUNT_AT = 352;
@@ -1057,7 +1057,7 @@ index 72a35a7..40d58c5 100644
 ```
 
 - [ ] **Step 4: the Solidity tests of the primitives** — the test prover's header, the hand-built verifier headers (13
-  words) and two CTR-ZTH-22 tests (`D_out = O`; a BLS point outside the subgroup), the S3 vector checks (word 3, the new
+  words) and two CTR-ZTH-0022 tests (`D_out = O`; a BLS point outside the subgroup), the S3 vector checks (word 3, the new
   `entryRef` and challenge, `directCalldata` instead of `opData`):
 
 ```diff
@@ -1127,7 +1127,7 @@ index 5fa9305..cf516b3 100644
          assertEq(fee, j.readUint(".request.fee"));
          assertEq(ben, j.readBytes32(".request.beneficiary"));
 -        // entryRef §10 = keccak(tag, chainId, token, keccak(Y_f), sendCounter)
-+        // entryRef (CTR-ZTH-36) = keccak(tag, chainId, chainUid, token, keccak(Y_f), sendCounter)
++        // entryRef (CTR-ZTH-0036) = keccak(tag, chainId, chainUid, token, keccak(Y_f), sendCounter)
          bytes memory yf = new bytes(64);
 -        for (uint256 i; i < 64; ++i) yf[i] = st[384 + i];
 +        for (uint256 i; i < 64; ++i) yf[i] = st[416 + i];
@@ -1145,7 +1145,7 @@ index 5fa9305..cf516b3 100644
 -    /// `opData` của S3 = `OP_ZTRANSFER ‖ abi.encode(payload, proof, authSig, beneficiary)` (§10).
 -    function test_s3OpDataMatchesEnvelopeOp() public {
 +    /// `directCalldata` = `zetherTransferSingle(payload, proof, authSig, beneficiary)`: the direct call, and unchanged the
-+    /// envelope's `data` (CTR-ZTH-34).
++    /// envelope's `data` (CTR-ZTH-0034).
 +    function test_s3DirectCalldataIsTheEntryPointCall() public view {
          string memory j = vm.readFile(string.concat(DIR, "transfer_bn254.json"));
 -        bytes memory op = j.readBytes(".opData");
@@ -1161,7 +1161,7 @@ index 5fa9305..cf516b3 100644
      }
  
 -    /// `e = H(DISCLOSE_TAG ‖ chainid ‖ token ‖ entryRef ‖ j ‖ amount ‖ kind ‖ A1 ‖ A2)`.
-+    /// `e = H(DISCLOSE_TAG ‖ chainid ‖ chainUid ‖ token ‖ entryRef ‖ j ‖ amount ‖ kind ‖ A1 ‖ A2)` (CTR-ZTH-36).
++    /// `e = H(DISCLOSE_TAG ‖ chainid ‖ chainUid ‖ token ‖ entryRef ‖ j ‖ amount ‖ kind ‖ A1 ‖ A2)` (CTR-ZTH-0036).
      function _e(IZetherVerifier v, string memory j, string memory c, uint256 idx, bytes memory a1a2) internal view returns (uint256) {
          return T.hashToScalar(keccak256(bytes.concat(
              abi.encodePacked("SCAAS-ZETHER-DISCLOSE-V1", j.readUint(string.concat(c, ".chainId")),
@@ -1222,7 +1222,7 @@ index 74facff..19841b2 100644
          assertFalse(_ok(bn, t, pr, true));
      }
  
-+    /// CTR-ZTH-22 (c): `s = 0` gives `D_out = O` and `C_out = [v]G` (the amount in the clear); refused even with an
++    /// CTR-ZTH-0022 (c): `s = 0` gives `D_out = O` and `C_out = [v]G` (the amount in the clear); refused even with an
 +    /// otherwise honest proof.
 +    function test_dOutIdentityRejected() public view {
 +        bytes memory st = _zeroSStatement(bn, 1000, 300, 5);
@@ -1247,7 +1247,7 @@ index 74facff..19841b2 100644
 +        return bytes.concat(cOut, dOut, cDeb, cAud);
 +    }
 +
-+    /// CTR-ZTH-22 (b): a BLS12-381 point on the curve but outside the subgroup in the statement is refused (the MSM
++    /// CTR-ZTH-0022 (b): a BLS12-381 point on the curve but outside the subgroup in the statement is refused (the MSM
 +    /// precompile checks the subgroup).
 +    function test_blsNonSubgroupPointRejected() public view {
 +        Case memory k = Case(bls, 1000, 300, 5, true);
@@ -1349,7 +1349,7 @@ index edb5a85..d6ff2a2 100644
 -    let mut d = envelope::selector("burn(bytes,uint256,address,bytes32,bytes,bytes)").to_vec();
 -    d.extend_from_slice(&envelope::burn_data(payload, amount, recipient, beneficiary, proof, &[])[4..]);
 -    d
-+/// `zetherTransfer` (HASH), `zetherTransferBundle`, `zetherTransferNoBundle` (CTR-ZTH-38).
++/// `zetherTransfer` (HASH), `zetherTransferBundle`, `zetherTransferNoBundle` (CTR-ZTH-0038).
 +fn transfer_multi_sig(mode: TransferMode) -> &'static str {
 +    match mode {
 +        TransferMode::Hash => "zetherTransfer(bytes,bytes,bytes,bytes32)",
@@ -1376,7 +1376,7 @@ index edb5a85..d6ff2a2 100644
  /// `yAud` absent or null leaves the auditor out (statement `Y_a = O`, every `C_aud = O`): required on a token
  /// without auditor, the sender's choice on one with it (Z12); the same holds for `proveTransfer`.
 -/// Direct calls only: the meta-tx envelope carries single-recipient transfers (stream MT-6).
-+/// Relayed like the single format (`envelopeBinding`, CTR-ZTH-34).
++/// Relayed like the single format (`envelopeBinding`, CTR-ZTH-0034).
  pub fn prove_transfer_multi_json<C: ZCurve, Rn: RngCore + CryptoRng>(gens: &Gens<C>, v: &Value, rng: &mut Rn) -> R<Value> {
      let k = key::<C>(v)?;
      let h = header(v, 0, [0; 20])?;
@@ -1462,7 +1462,7 @@ index ed262ee..6e46dc3 100644
 -//! Meta-tx envelope for Zether ops (zether-design §10): `envelopeBinding`, the EIP-712
 -//! digest the subject signs (`MetaTxLib`, domain `("SCaaS ZetherToken", "1", chainId, token)`),
 -//! and the op calldata carried in `m.data`.
-+//! Relaying a Zether op through the token's one meta-transaction base (zether.md §12, CTR-ZTH-34): the subject signs a
++//! Relaying a Zether op through the token's one meta-transaction base (zether.md §12, CTR-ZTH-0034): the subject signs a
 +//! `MetaTransaction` whose `data` is the real calldata of an allowlisted Zether function, in the token's salted domain
 +//! `("SCaaS ZetherToken", "1", chainId, token, chainUid)`; the proof binds the envelope through `envelopeBinding`.
  //!
@@ -1480,7 +1480,7 @@ index ed262ee..6e46dc3 100644
 +pub const METATX_TYPE: &str = "MetaTransaction(address from,bytes data,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)";
  
 -/// `MetaTxLib.MetaTransaction`.
-+/// `MetaTxLib.MetaTransaction` (CTR-MTX-15): no `to`, no `value`.
++/// `MetaTxLib.MetaTransaction` (CTR-MTX-0015): no `to`, no `value`.
  #[derive(Clone, Debug, PartialEq, Eq)]
  pub struct MetaTx {
      pub from: [u8; 20],
@@ -1506,7 +1506,7 @@ index ed262ee..6e46dc3 100644
  }
  
 -pub fn domain_separator(chain_id: u64, token: &[u8; 20]) -> [u8; 32] {
-+/// The token's salted EIP-712 domain (CTR-MTX-02, CTR-GEN-05).
++/// The token's salted EIP-712 domain (CTR-MTX-0002, CTR-GEN-0005).
 +pub fn domain_separator(chain_id: u64, chain_uid: &[u8; 32], token: &[u8; 20]) -> [u8; 32] {
      keccak256(
          &[
@@ -1535,7 +1535,7 @@ index ed262ee..6e46dc3 100644
  
 -/// `envelopeBinding` (§10) — every envelope field except `data`.
 -pub fn envelope_binding(chain_id: u64, token: &[u8; 20], m: &MetaTx) -> [u8; 32] {
-+/// `envelopeBinding` (CTR-ZTH-06) — every envelope field except `data`, plus `chainUid`.
++/// `envelopeBinding` (CTR-ZTH-0006) — every envelope field except `data`, plus `chainUid`.
 +pub fn envelope_binding(chain_id: u64, chain_uid: &[u8; 32], token: &[u8; 20], m: &MetaTx) -> [u8; 32] {
      let (r, f) = m.canon();
      keccak256(
@@ -1659,7 +1659,7 @@ index c3eddc9..edabb53 100644
  pub const MNEMONIC: &str = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon \
  abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
  const CHAIN: u64 = 31337;
-+/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-36).
++/// `chainUid` of the vectors (the forge tests' `UID_`): every chain-bound digest carries it (CTR-ZTH-0036).
 +const CHAIN_UID: &str = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464";
  const TOKEN: &str = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
  /// > 2^44 and a transfer > 2^32 (limits D1/D5): the Solidity side checks both through these files.
@@ -1717,7 +1717,7 @@ index c3eddc9..edabb53 100644
      files
  }
 +
-+/// A relayed `zetherTransfer` envelope (CTR-ZTH-34): its binding and digest through the JSON API, for the forge KAT.
++/// A relayed `zetherTransfer` envelope (CTR-ZTH-0034): its binding and digest through the JSON API, for the forge KAT.
 +fn envelope_vector() -> Value {
 +    let mut req = json!({
 +        "chainId": CHAIN, "chainUid": CHAIN_UID, "token": TOKEN,
@@ -1769,11 +1769,11 @@ index 5c4017e..903f389 100644
  }
  
 -/// The 384-byte statement header (§6).
-+/// The 416-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-36).
++/// The 416-byte statement header (zether.md §7): `chainUid` is word 3 (CTR-ZTH-0036).
  #[derive(Clone, Debug, PartialEq, Eq)]
  pub struct Header {
      pub chain_id: u64,
-+    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-05).
++    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-0005).
 +    pub chain_uid: [u8; 32],
      pub token: [u8; 20],
      pub binding: Binding,
@@ -2004,7 +2004,7 @@ index 64ab03e..f737e67 100644
      assert!(verify_opening(&eo, 1234, OpeningKind::Auditor, &a_open).is_err());
      verify_opening(&eo, 1234, OpeningKind::ReceiverX, &r_open).unwrap();
      verify_opening(&eo, 1234, OpeningKind::SenderCp, &cp).unwrap();
-+    // Opening bound to chainUid (CTR-ZTH-36).
++    // Opening bound to chainUid (CTR-ZTH-0036).
 +    let eu = Entry { chain_uid: [0x24; 32], ..e };
 +    assert!(verify_opening(&eu, 1234, OpeningKind::ReceiverX, &r_open).is_err());
 +    assert!(verify_opening(&eu, 1234, OpeningKind::SenderCp, &cp).is_err());
@@ -2023,7 +2023,7 @@ index 64ab03e..f737e67 100644
 -    assert_eq!(hex::encode(selector("transferConfidentialSingle(bytes,bytes,bytes,bytes32)")), "663f4320");
 -    assert_eq!(hex::encode(selector("burn(bytes,uint256,address,bytes32,bytes,bytes)")), "8938052e");
 +fn entry_point_selectors_match_the_spec() {
-+    // CTR-ZTH-45: the zether-prefixed names; the multi-recipient HASH transfer is `zetherTransfer`, the single format
++    // CTR-ZTH-0045: the zether-prefixed names; the multi-recipient HASH transfer is `zetherTransfer`, the single format
 +    // `zetherTransferSingle` (same four arguments, no outer fee on a direct call).
 +    assert_eq!(hex::encode(selector("zetherTransfer(bytes,bytes,bytes,bytes32)")), "d228e5c0");
 +    assert_eq!(hex::encode(selector("zetherTransferSingle(bytes,bytes,bytes,bytes32)")), "4d2e578f");
@@ -2061,7 +2061,7 @@ index 56e8912..fef43cf 100644
 -        let single = hex::encode(zether_prover::envelope::selector("transferConfidentialSingle(bytes,bytes,bytes,bytes32)"));
 -        assert!(t["directCalldata"].as_str().unwrap().starts_with(&format!("0x{single}")), "RS2-14 direct selector");
 +        let single = hex::encode(zether_prover::envelope::selector("zetherTransferSingle(bytes,bytes,bytes,bytes32)"));
-+        assert!(t["directCalldata"].as_str().unwrap().starts_with(&format!("0x{single}")), "direct selector (CTR-ZTH-45)");
++        assert!(t["directCalldata"].as_str().unwrap().starts_with(&format!("0x{single}")), "direct selector (CTR-ZTH-0045)");
          let ok = call("verifyTransfer", json!({"curve": curve, "statement": t["statement"], "proof": t["proof"]}));
          assert_eq!(ok["ok"], json!(true));
          let d = call("decrypt", json!({"curve": curve, "key": k0, "ct": acc, "tableBits": 18, "boundBits": 20}));
@@ -2197,14 +2197,14 @@ import {IZetherVerifier} from "./IZetherVerifier.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherSafety} from "./ZetherSafety.sol";
 
-/// @title The confidential layer of the `*_ZETHER` kinds (CTR-ZTH-44, CTR-TOK-24), in the ERC-7201 namespace
+/// @title The confidential layer of the `*_ZETHER` kinds (CTR-ZTH-0044, CTR-TOK-0024), in the ERC-7201 namespace
 ///        `scaas.zether`: statements, verifier calls, account updates, roll-over, shield / unshield, disclosure entries.
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** External library: the token keeps the ERC-20 side (it burns the
 ///         public units a shield takes and mints or pays out what an unshield gives) and the entry points
 ///         (`ZetherLayer`); the logic runs here by `DELEGATECALL`, so `address(this)` is the token. One implementation
 ///         for every curve: points are `bytes`, the group operations and the proofs go through the verifier chosen at
 ///         creation. The statement builders are `internal` so that `ZetherStatements` builds the very same bytes from
-///         the token's views (CTR-ZTH-46). Byte layout: `docs/contracts/zether.md` §7, §11, §12.
+///         the token's views (CTR-ZTH-0046). Byte layout: `docs/contracts/zether.md` §7, §11, §12.
 library ZetherLib {
     /// @dev `acc`/`pending` as `bytes` points (`O` when never written); the counters of zether.md §6.
     struct Account {
@@ -2233,7 +2233,7 @@ library ZetherLib {
         mapping(ZetherTypes.UA => Account) acct;
         /// @dev `B_1 ‖ … ‖ B_M` (single format, BUNDLE); NONE writes nothing.
         mapping(bytes32 => bytes) entries;
-        /// @dev HASH: `keccak256(B_1 ‖ … ‖ B_M)` in one slot (CTR-ZTH-38).
+        /// @dev HASH: `keccak256(B_1 ‖ … ‖ B_M)` in one slot (CTR-ZTH-0038).
         mapping(bytes32 => bytes32) entryHashes;
     }
 
@@ -2297,7 +2297,7 @@ library ZetherLib {
     bytes private constant AUTH_TAG = "SCAAS-ZETHER-AUTH-V1";
     uint256 private constant MAX_RECIPIENTS = 16;
     uint256 private constant MAX_TOTAL_SHIELDED = 1 << 54;
-    /// @dev `2^n_v` (n_v = 64, CTR-ZTH-18): the bound of `confidentialFee`.
+    /// @dev `2^n_v` (n_v = 64, CTR-ZTH-0018): the bound of `confidentialFee`.
     uint256 private constant VALUE_BOUND = 1 << 64;
 
     function $() internal pure returns (ZetherStorage storage s) {
@@ -2306,7 +2306,7 @@ library ZetherLib {
 
     // ------------------------------------------------------------------ init
 
-    /// @notice The kind's `_init` (dev chains only, CTR-ZTH-02): verifier, scale, cap `≤ 2^54`, inner fee `< 2^64` and
+    /// @notice The kind's `_init` (dev chains only, CTR-ZTH-0002): verifier, scale, cap `≤ 2^54`, inner fee `< 2^64` and
     ///         `< cap`, auditor key empty or a valid point `≠ O` of the verifier's curve; `cap · scale` must not overflow.
     function init(IFactoryToken.ConfidentialConfig calldata c) public {
         ZetherSafety.requireDevChain();
@@ -2380,7 +2380,7 @@ library ZetherLib {
         emit IZetherToken.ZetherTransfer(pp.from, to, pp.beneficiary, pp.fee, pp.sendCounter, entryRef);
     }
 
-    /// @notice `M` recipients, one proof (CTR-ZTH-37/38): `acc_f −= (C_deb + [fee]G, D_out)`, every
+    /// @notice `M` recipients, one proof (CTR-ZTH-0037/0038): `acc_f −= (C_deb + [fee]G, D_out)`, every
     ///         `pend_tj += (C_out_j, D_out)`, `pend_ben += [fee]G`, `sendCounter_f++` once; the bundles by `mode`.
     function transferMulti(
         bytes calldata payload,
@@ -2479,7 +2479,7 @@ library ZetherLib {
         }
     }
 
-    /// @notice CTR-ZTH-16/17: `lastRolledPendingSeq < expectedPendingSeq ≤ pendingSeq`, signed by the account's
+    /// @notice CTR-ZTH-0016/0017: `lastRolledPendingSeq < expectedPendingSeq ≤ pendingSeq`, signed by the account's
     ///         authority over `ZETHER_ROLLOVER_V1` with `chainid`, `chainUid`, the token and `accSeq`.
     function rollOverSigned(
         ZetherTypes.UA ua,
@@ -2546,7 +2546,7 @@ library ZetherLib {
         return binding == bytes32(0) ? TAG_DIRECT : TAG_RELAYED;
     }
 
-    /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-36); `sendCounter` before the increment.
+    /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-0036); `sendCounter` before the increment.
     function entryRefOf(Ctx memory c, ZetherTypes.UA from, uint64 counter) internal view returns (bytes32) {
         return keccak256(abi.encode(TAG_ENTRY, block.chainid, c.chainUid, c.token, from, uint256(counter)));
     }
@@ -2718,7 +2718,7 @@ library ZetherLib {
         if (!ok) revert IZetherToken.ProofRejected();
     }
 
-    /// @dev The inner fee: `[fee]G` into the beneficiary's `pending` (a public scalar, CTR-ZTH-05).
+    /// @dev The inner fee: `[fee]G` into the beneficiary's `pending` (a public scalar, CTR-ZTH-0005).
     function _payFee(ZetherStorage storage s, Ctx memory c, Prepared memory pp) private {
         if (pp.fee != 0) _credit(s, pp.beneficiary, c.ver.g1MulBase(pp.fee), "");
     }
@@ -2784,7 +2784,7 @@ library ZetherLib {
         }
     }
 
-    /// @dev `Y_a` of the statement (CTR-ZTH-42): the key when every `C_aud_j ≠ O`, `O` when every one is `O` or the
+    /// @dev `Y_a` of the statement (CTR-ZTH-0042): the key when every `C_aud_j ≠ O`, `O` when every one is `O` or the
     ///      token has no auditor (the verifier then requires every `C_aud_j = O`); a mix reverts.
     function _auditorPoint(Ctx memory c, uint256 nOff, uint256 m) private pure returns (bytes memory) {
         if (c.auditorKey.length == 0 || nOff == m) return new bytes(c.p);
@@ -2824,9 +2824,9 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title The Zether layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-44): the entry points of
-///        CTR-ZTH-45 and the views; the state and the logic are `ZetherLib` (`scaas.zether`).
-/// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only (`ZetherSafety`, CTR-ZTH-02). A layer over the
+/// @title The Zether layer of the kinds `NORMAL_ZETHER` and `WRAPPED_ZETHER` (CTR-ZTH-0044): the entry points of
+///        CTR-ZTH-0045 and the views; the state and the logic are `ZetherLib` (`scaas.zether`).
+/// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only (`ZetherSafety`, CTR-ZTH-0002). A layer over the
 ///         public ERC-20 balance: `zetherShield` burns public units, `zetherUnshield` mints them; the confidential layer
 ///         keeps no underlying of its own. The registry and the disclosure contract are implementation immutables; the
 ///         verifier (the curve) and the auditor key are chosen at creation. Every entry point is `nonReentrant`.
@@ -2840,7 +2840,7 @@ abstract contract ZetherLayer is MetaTokenBase, IZetherToken {
         _DISCLOSURE = disclosure_;
     }
 
-    /// @notice CTR-MTX-02: confidential tokens sign under `"SCaaS ZetherToken"`.
+    /// @notice CTR-MTX-0002: confidential tokens sign under `"SCaaS ZetherToken"`.
     function _domainName() internal pure virtual override(ERC20MetaTx) returns (string memory) {
         return "SCaaS ZetherToken";
     }
@@ -2879,12 +2879,12 @@ abstract contract ZetherLayer is MetaTokenBase, IZetherToken {
         });
     }
 
-    /// @notice CTR-ZTH-06: every envelope field except `data` (which carries the proof), plus `chainUid`.
+    /// @notice CTR-ZTH-0006: every envelope field except `data` (which carries the proof), plus `chainUid`.
     function envelopeBinding(MetaTxLib.MetaTransaction calldata m) external view returns (bytes32) {
         return _zetherBinding(m);
     }
 
-    // ------------------------------------------------------------------ shield (CTR-ZTH-35)
+    // ------------------------------------------------------------------ shield (CTR-ZTH-0035)
 
     /// @notice Burns `amount · shieldScale` public units of the caller (the signer, relayed); `pending[ua] += [amount]G`.
     function zetherShield(bytes calldata encodedY, uint256 amount) external nonReentrant {
@@ -2892,7 +2892,7 @@ abstract contract ZetherLayer is MetaTokenBase, IZetherToken {
         _burn(_msgSender(), amount * ZetherLib.$().shieldScale);
     }
 
-    // ------------------------------------------------------------------ transfer (CTR-ZTH-37, CTR-ZTH-38)
+    // ------------------------------------------------------------------ transfer (CTR-ZTH-0037, CTR-ZTH-0038)
 
     function zetherTransfer(bytes calldata payload, bytes calldata proof, bytes calldata authSig, ZetherTypes.UA beneficiary)
         external nonReentrant returns (bytes32)
@@ -2933,7 +2933,7 @@ abstract contract ZetherLayer is MetaTokenBase, IZetherToken {
         _mint(to, amount * ZetherLib.$().shieldScale);
     }
 
-    // ------------------------------------------------------------------ roll-over (not allowlisted, CTR-ZTH-34)
+    // ------------------------------------------------------------------ roll-over (not allowlisted, CTR-ZTH-0034)
 
     function zetherRollOver(ZetherTypes.UA ua) external nonReentrant {
         ZetherLib.rollOver(ua);
@@ -2987,7 +2987,7 @@ import {IZetherToken} from "./IZetherToken.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title The prover views of every Zether token (CTR-ZTH-46): the statement a token will build at this block.
+/// @title The prover views of every Zether token (CTR-ZTH-0046): the statement a token will build at this block.
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Stateless, no admin, no upgrade, one instance for every token on
 ///         every curve (as `ZetherDisclosure`). It reads the token's views (`verifier`, `registry`, `chainUid`,
 ///         `confidentialFee`, `maxDecryptableShielded`, `auditorKey`, `accountState`) and runs the token's own
@@ -3084,10 +3084,10 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherLayer} from "./ZetherLayer.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title Kind `NORMAL_ZETHER` (CTR-TOK-21): the standalone token with the Zether layer (CTR-ZTH-44).
+/// @title Kind `NORMAL_ZETHER` (CTR-TOK-0021): the standalone token with the Zether layer (CTR-ZTH-0044).
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only. `MINTABLE` mints public units only; shielded
 ///         value exists only through `zetherShield`, which burns public units. Flags: `PAYABLE`, `MINTABLE`, `BURNABLE`
-///         (the regulated flags are refused, CTR-ZTH-47). Built by `OpenFactory.createToken` with `conf` set and `legs`,
+///         (the regulated flags are refused, CTR-ZTH-0047). Built by `OpenFactory.createToken` with `conf` set and `legs`,
 ///         `rate` empty. Never on Hedera (no dev chain there).
 contract NormalZetherToken is NormalToken, ZetherLayer {
     constructor(address factory_, address smartKeyAccountImpl_, bytes32 chainUid_, address registry_,
@@ -3177,14 +3177,14 @@ abstract contract ZetherFixture is Test {
     ZetherStatements internal stm;
     ZetherProver internal prover;
     bool internal bls;
-    /// @dev CTR-ZTH-42: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
+    /// @dev CTR-ZTH-0042: the sender leaves the auditor out (every `C_aud = O`) on a token with an auditor.
     bool internal audOut;
     /// @dev Public units the fixture created per token (`mint` or wrap): `totalSupply + totalShielded·SCALE` stays equal.
     mapping(address => uint256) internal minted;
 
     address internal registrar = address(0xF00D);
     address internal relayer = address(0xBEEF);
-    uint256 internal constant SCALE = 10_000; // a 6-decimal unit kept to 2 decimals (CTR-ZTH-04)
+    uint256 internal constant SCALE = 10_000; // a 6-decimal unit kept to 2 decimals (CTR-ZTH-0004)
     uint256 internal constant FEE = 2;
     uint256 internal constant X_AUD = 0xA0D17;
 
@@ -3256,7 +3256,7 @@ abstract contract ZetherFixture is Test {
         minted[address(t)] += units;
     }
 
-    /// @dev `amount` shielded units into `u`'s pending, paid from the fixture's public balance (CTR-ZTH-35).
+    /// @dev `amount` shielded units into `u`'s pending, paid from the fixture's public balance (CTR-ZTH-0035).
     function _fund(ZetherLayer t, User memory u, uint256 amount) internal {
         _public(t, address(this), amount * SCALE);
         t.zetherShield(u.y, amount);
@@ -3410,7 +3410,7 @@ abstract contract ZetherFixture is Test {
     }
 
     /// @dev Chaum-Pedersen `log_G(K) == log_B(M − [amount]G)` with key `x` on base `base` (`D_out` for
-    ///      RECEIVER_X/AUDITOR, `Y_tj` for SENDER_CP), leg `j` of `ref`; the challenge carries `chainUid` (CTR-ZTH-36).
+    ///      RECEIVER_X/AUDITOR, `Y_tj` for SENDER_CP), leg `j` of `ref`; the challenge carries `chainUid` (CTR-ZTH-0036).
     function _cpOpening(
         ZetherLayer t,
         uint256 x,
@@ -3435,7 +3435,7 @@ abstract contract ZetherFixture is Test {
         return ZetherTypes.UA.wrap(bytes32(0));
     }
 
-    /// @dev `entryRef` (CTR-ZTH-36) of `from`'s debit number `counter`.
+    /// @dev `entryRef` (CTR-ZTH-0036) of `from`'s debit number `counter`.
     function _ref(ZetherLayer t, User memory from, uint256 counter) internal view returns (bytes32) {
         return keccak256(abi.encode(
             keccak256("SCAAS-ZETHER-ENTRY-V1"), block.chainid, t.chainUid(), address(t), from.ua, counter
@@ -3502,7 +3502,7 @@ import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 
 /// @notice The whole life of a `NORMAL_ZETHER` token (a factory clone, the real verifier, real proofs from the test
 ///         prover), on BOTH curves through the two contracts at the end: shield from the public balance, transfer,
-///         roll-over, unshield into public units; replay protection; `chainUid` in every digest (CTR-ZTH-36);
+///         roll-over, unshield into public units; replay protection; `chainUid` in every digest (CTR-ZTH-0036);
 ///         disclosure.
 abstract contract ZetherNormalSuite is ZetherFixture {
     function _curve() internal pure virtual returns (bool);
@@ -3595,7 +3595,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         console2.log(bls ? "bls12-381" : "bn254", "zetherRollOver no-op gas", g0 - gasleft());
     }
 
-    /// CTR-ZTH-35: the caller's public units, exactly `amount · shieldScale`; shield to anyone registered; the cap.
+    /// CTR-ZTH-0035: the caller's public units, exactly `amount · shieldScale`; shield to anyone registered; the cap.
     function test_shieldBurnsTheCallersPublicUnits() public {
         _public(tok, address(this), 30 * SCALE + 1);
         vm.expectEmit(true, false, false, true, address(tok));
@@ -3621,7 +3621,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
 
     // ------------------------------------------------------------------ the statement (zether.md §7)
 
-    /// The token's statement carries the 13-word header with `chainUid` at word 3 (CTR-ZTH-36), the token, the
+    /// The token's statement carries the 13-word header with `chainUid` at word 3 (CTR-ZTH-0036), the token, the
     /// binding tag; the view and the token build the very same bytes (a proof of the view's statement passes).
     function test_statementHeaderCarriesChainUid() public {
         _fund(tok, alice, 500);
@@ -3679,7 +3679,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         return abi.encode(u.y, ZetherKeys.schnorr(u.x, d, bls));
     }
 
-    /// CTR-ZTH-36: a mode or roll-over signature over the digest without `chainUid` (a captured signature from a
+    /// CTR-ZTH-0036: a mode or roll-over signature over the digest without `chainUid` (a captured signature from a
     /// re-created chain, whose counters restarted) is refused.
     function test_rollOverAndModeDigestsCarryChainUid() public {
         uint64 until = uint64(block.number + 50);
@@ -3721,7 +3721,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         tok.zetherRollOverSigned(alice.ua, 1, until, rs);
     }
 
-    /// CTR-ZTH-17: a signature that names no new credit is refused (it would be a reusable no-op ticket).
+    /// CTR-ZTH-0017: a signature that names no new credit is refused (it would be a reusable no-op ticket).
     function test_rollOverSignedWithoutNewCreditIsRejected() public {
         uint64 until = uint64(block.number + 50);
         tok.zetherSetRollOverMode(alice.ua, ZetherTypes.RollOverMode.OWNER_ONLY, until,
@@ -3879,7 +3879,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         // the auditor opens C_aud
         bytes memory au = _cpOpening(X_AUD, ref, 123, ITransferDisclosure.OpeningKind.AUDITOR);
         assertTrue(_vta(ref, 123, ITransferDisclosure.OpeningKind.AUDITOR, au));
-        // the sender opens the leg by Chaum-Pedersen on `s`, without handing `s` over (CTR-ZTH-40)
+        // the sender opens the leg by Chaum-Pedersen on `s`, without handing `s` over (CTR-ZTH-0040)
         bytes memory cp = _cpOpening(t.s, ref, 123, ITransferDisclosure.OpeningKind.SENDER_CP);
         assertTrue(_vta(ref, 123, ITransferDisclosure.OpeningKind.SENDER_CP, cp));
         assertFalse(_vta(ref, 124, ITransferDisclosure.OpeningKind.SENDER_CP, cp));
@@ -3902,7 +3902,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         assertEq(address(tok.disclosure()), address(dis), "canonical disclosure from the token");
     }
 
-    /// CTR-ZTH-36: the disclosure challenge carries `chainUid`; an opening made without it fails.
+    /// CTR-ZTH-0036: the disclosure challenge carries `chainUid`; an opening made without it fails.
     function test_disclosureChallengeCarriesChainUid() public {
         _fund(tok, alice, 500);
         tok.zetherRollOver(alice.ua);
@@ -3931,7 +3931,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         return addmod(mulmod(hi, (type(uint256).max % r) + 1, r), lo, r);
     }
 
-    /// CTR-ZTH-42, single format: the token has an auditor, the sender leaves it out (`C_aud = O`, statement `Y_a = O`).
+    /// CTR-ZTH-0042, single format: the token has an auditor, the sender leaves it out (`C_aud = O`, statement `Y_a = O`).
     function test_singleAuditorOptOut() public {
         _fund(tok, alice, 500);
         tok.zetherRollOver(alice.ua);
@@ -4044,7 +4044,7 @@ import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 
-/// @notice Multi-recipient transfers (CTR-ZTH-37/38) on a `NORMAL_ZETHER` token: effects, refusals, disclosure in the
+/// @notice Multi-recipient transfers (CTR-ZTH-0037/0038) on a `NORMAL_ZETHER` token: effects, refusals, disclosure in the
 ///         three modes and the gas table M ∈ {1, 2, 4, 8} × {HASH, BUNDLE, NONE}, on both curves.
 abstract contract ZetherMultiSuite is ZetherFixture {
     User[8] internal rs;
@@ -4181,7 +4181,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
         uint256 seq = tok.accountState(rs[1].ua).pendingSeq;
         Tx memory t = _proveMulti(tok, alice, _to(4), vs, 1000, carol.ua, ZetherTypes.TransferMode.HASH);
         bytes32 ref = _send(tok, ZetherTypes.TransferMode.HASH, t, carol.ua);
-        assertEq(ref, _ref(tok, alice, 0), "entryRef carries chainUid (CTR-ZTH-36)");
+        assertEq(ref, _ref(tok, alice, 0), "entryRef carries chainUid (CTR-ZTH-0036)");
         assertTrue(_holds(tok, alice, 1000 - 350 - FEE, true), "sender debited sum + fee");
         for (uint256 j; j < 4; ++j) {
             assertTrue(_holds(tok, rs[j], vs[j], false), "recipient pending = its v (decoys 0)");
@@ -4289,7 +4289,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
         vm.expectEmit(true, false, false, true, address(tok));
         emit IZetherToken.TransferBundles(expected, bundles);
         bytes32 ref = _send(tok, ZetherTypes.TransferMode.HASH, t, _none());
-        // HASH stores one slot (CTR-ZTH-38): `entryHashes[ref]` in `scaas.zether`, nothing under `entries[ref]`
+        // HASH stores one slot (CTR-ZTH-0038): `entryHashes[ref]` in `scaas.zether`, nothing under `entries[ref]`
         uint256 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
         assertEq(vm.load(address(tok), keccak256(abi.encode(ref, ns + 10))), keccak256(bundles));
         assertEq(vm.load(address(tok), keccak256(abi.encode(ref, ns + 9))), bytes32(0));
@@ -4491,7 +4491,7 @@ abstract contract ZetherMultiSuite is ZetherFixture {
 }
 
 /// @notice A third-party contract: finds the canonical `ZetherDisclosure` from the token and checks on chain. No
-///         attestation (CTR-ZTH-39): whoever needs an on-chain trace records it, as `released` here.
+///         attestation (CTR-ZTH-0039): whoever needs an on-chain trace records it, as `released` here.
 contract Escrow3P {
     mapping(bytes32 => uint256) public released;
 
@@ -4562,7 +4562,7 @@ import {AuthScheme} from "../../src/common/AuthScheme.sol";
 
 /// @notice The revert paths of the confidential layer on `NORMAL_ZETHER` (the relaying ones are in `ZetherRelay.t`, the
 ///         underlying ones in `ZetherWrapped.t`): shield, transfer and unshield shapes, the confidential config at
-///         creation, the approve rule on the public side (CTR-TOK-01), the spending authority beside the proof.
+///         creation, the approve rule on the public side (CTR-TOK-0001), the spending authority beside the proof.
 contract ZetherRevertPathsTest is ZetherFixture {
     function setUp() public {
         _deploy(false, false);
@@ -4643,7 +4643,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         tok.zetherUnshield(pl, pr, "", _none(), address(0xE), 10);
         vm.expectRevert(IZetherToken.ProofRejected.selector); // another amount
         tok.zetherUnshield(pl, pr, "", _none(), address(0xD), 11);
-        // to the token itself: the proof passes, the mint is refused (CTR-MTX-18)
+        // to the token itself: the proof passes, the mint is refused (CTR-MTX-0018)
         (bytes memory pl2, bytes memory pr2) = _proveUnshield(tok, alice, 10, 100, address(tok), _none(), 0);
         vm.expectRevert(IERC20MetaTx.TransferToSelf.selector);
         tok.zetherUnshield(pl2, pr2, "", _none(), address(tok), 10);
@@ -4677,7 +4677,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         }
     }
 
-    /// The confidential config at creation (CTR-ZTH-04, -09, -26); the kind's flags (CTR-ZTH-47); the dev-chain gate in
+    /// The confidential config at creation (CTR-ZTH-0004, -0009, -0026); the kind's flags (CTR-ZTH-0047); the dev-chain gate in
     /// `initialize` (a clone made by hand, around the factory).
     function test_initializeRevertPaths() public {
         IFactoryToken.TokenConfig memory c = _cfg(false, uint256(1) << 40);
@@ -4732,7 +4732,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         new NormalZetherToken(address(factory), address(0), ZUID, address(reg), ITransferDisclosure(address(0x1234)));
     }
 
-    /// The minter never mints shielded value (CTR-ZTH-44): `mint` and the initial supply only add public units.
+    /// The minter never mints shielded value (CTR-ZTH-0044): `mint` and the initial supply only add public units.
     function test_minterMintsPublicUnitsOnly() public {
         IFactoryToken.TokenConfig memory c = _cfg(false, uint256(1) << 40);
         (c.initialSupply, c.initialHolder) = (7 * SCALE, address(0xA77));
@@ -4747,7 +4747,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         NormalZetherToken(address(tok)).mint(address(0xBAD), 1);
     }
 
-    /// CTR-TOK-01 (MT-3) on the public side of a Zether token: only contracts grant and spend allowances.
+    /// CTR-TOK-0001 (MT-3) on the public side of a Zether token: only contracts grant and spend allowances.
     function test_contractOnlyAllowance() public {
         vm.prank(address(0xE0A));
         vm.expectRevert(abi.encodeWithSelector(IERC20MetaTx.CallerNotContract.selector, address(0xE0A)));
@@ -4823,7 +4823,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         ver.g1Msm(bytes.concat(g, g), new uint256[](1)); // msm: pts ≠ k·64
     }
 
-    /// ERC-7201 `scaas.zether` (CTR-TOK-24): where an indexer reads the verifier, the scale, `totalShielded`.
+    /// ERC-7201 `scaas.zether` (CTR-TOK-0024): where an indexer reads the verifier, the scale, `totalShielded`.
     function test_zetherNamespaceSlot() public {
         _fund(tok, alice, 30);
         bytes32 ns = 0xd1eef6cbeb7b383e0a92b3cb723053d5c39c76707d89da6b14ff91b83198ce00;
@@ -4833,7 +4833,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         assertEq(uint256(vm.load(address(tok), bytes32(uint256(ns) + 4))), 30);
     }
 
-    /// CTR-ZTH-02: the verifiers refuse to deploy outside the dev chains (as the registry and `initialize`).
+    /// CTR-ZTH-0002: the verifiers refuse to deploy outside the dev chains (as the registry and `initialize`).
     function test_verifiersOnlyDeployOnDevChain() public {
         vm.chainId(1);
         vm.expectRevert(abi.encodeWithSelector(ZetherSafety.ZetherNotDevChain.selector, 1));
@@ -4842,7 +4842,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
         new ZetherVerifierBls12381();
     }
 
-    /// Provenance (CTR-TOK-17): the kind, the factory's record, the immutables, the curve, the parameters.
+    /// Provenance (CTR-TOK-0017): the kind, the factory's record, the immutables, the curve, the parameters.
     function test_provenanceRecorded() public view {
         assertEq(address(tok.verifier()), address(ver));
         assertEq(tok.registry(), address(reg));
@@ -4884,7 +4884,7 @@ index 5709ce1..b341560 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,5 +1,6 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
    "NormalToken": 22972,
 -  "WrappedToken": 30030
 +  "WrappedToken": 30030,
@@ -4916,7 +4916,7 @@ index 6dc812c..99cd1f3 100644
 +        assertEq(_count("src/zether/NormalZetherToken.sol", "msg.sender", false), 0, "NormalZetherToken");
      }
  
-     /// CTR-MTX-18: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
+     /// CTR-MTX-0018: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
 diff --git a/smartcontracts/evm/test/v2/Layout.t.sol b/smartcontracts/evm/test/v2/Layout.t.sol
 index 4009bcf..10f4a73 100644
 --- a/smartcontracts/evm/test/v2/Layout.t.sol
@@ -4988,7 +4988,7 @@ index d17b6ce..1db780a 100644
          return SigCheck.ERC1271_GAS;
      }
  
-+    /// @notice The envelope binding a proof inside the self-call carries (CTR-ZTH-34): every envelope field except
++    /// @notice The envelope binding a proof inside the self-call carries (CTR-ZTH-0034): every envelope field except
 +    ///         `data`. 0 (none) by default; a confidential token returns its own (Zether, and PQZ with its own tag).
 +    function _envelopeBinding(MetaTxLib.MetaTransaction memory) internal view virtual returns (bytes32) {
 +        return bytes32(0);
@@ -5000,7 +5000,7 @@ index d17b6ce..1db780a 100644
 +        return bytes32(0);
 +    }
 +
-     /// @notice The signer inside the one self-call of step 5 (live ticket), else `msg.sender` (CTR-MTX-18).
+     /// @notice The signer inside the one self-call of step 5 (live ticket), else `msg.sender` (CTR-MTX-0018).
      function _msgSender() internal view virtual override returns (address) {
          if (msg.sender == address(this) && _tload(_TICKET) != 0) return address(uint160(_tload(_SENDER)));
 diff --git a/smartcontracts/evm/src/zether/NormalZetherToken.sol b/smartcontracts/evm/src/zether/NormalZetherToken.sol
@@ -5013,7 +5013,7 @@ index 788f655..f13566c 100644
  import {ZetherLib} from "./ZetherLib.sol";
 +import {MetaTxLib} from "../common/MetaTxLib.sol";
  
- /// @title Kind `NORMAL_ZETHER` (CTR-TOK-21): the standalone token with the Zether layer (CTR-ZTH-44).
+ /// @title Kind `NORMAL_ZETHER` (CTR-TOK-0021): the standalone token with the Zether layer (CTR-ZTH-0044).
  /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only. `MINTABLE` mints public units only; shielded
 @@ -39,15 +40,33 @@ contract NormalZetherToken is NormalToken, ZetherLayer {
          return ZetherLayer._domainName();
@@ -5026,7 +5026,7 @@ index 788f655..f13566c 100644
 +        return ZetherLayer._envelopeBinding(m);
 +    }
 +
-+    /// @notice The allowlist (CTR-MTX-19, CTR-ZTH-34): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`, then the
++    /// @notice The allowlist (CTR-MTX-0019, CTR-ZTH-0034): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`, then the
 +    ///         Zether ops, each `ABSOLUTE`.
      function mtxSelectors()
          public pure override(NormalToken, IMetaTx, MetaTxBase)
@@ -5062,7 +5062,7 @@ index a49c1d2..ee4adf9 100644
  
 -    /// @dev The statement binding of a direct call: `ZTX_V1_DIRECT`, binding 0. The envelope binding of a relayed call
 -    ///      needs the base's ticket binding (next step of the plan).
-+    /// @dev The statement binding of this call (CTR-ZTH-34): the envelope's inside `mtxExecute` (`ZTX_V1_RELAYED`),
++    /// @dev The statement binding of this call (CTR-ZTH-0034): the envelope's inside `mtxExecute` (`ZTX_V1_RELAYED`),
 +    ///      else 0 (`ZTX_V1_DIRECT`), so a proof lifted out of a pending envelope fails as a direct call.
      function _env() internal view returns (ZetherLib.Env memory) {
 -        return ZetherLib.Env(_REGISTRY, CHAIN_UID, ZetherLib.TAG_DIRECT, bytes32(0));
@@ -5075,8 +5075,8 @@ index a49c1d2..ee4adf9 100644
 +        return _zetherBinding(m);
 +    }
 +
-+    /// @dev The allowlist entries of the layer (CTR-ZTH-34, CTR-MTX-19): every signer-authorised confidential op,
-+    ///      `ABSOLUTE` (no percentage of a hidden amount, CTR-ZTH-07), dynamic arguments; the roll-over functions are not
++    /// @dev The allowlist entries of the layer (CTR-ZTH-0034, CTR-MTX-0019): every signer-authorised confidential op,
++    ///      `ABSOLUTE` (no percentage of a hidden amount, CTR-ZTH-0007), dynamic arguments; the roll-over functions are not
 +    ///      listed (they carry their own signature or none).
 +    function _isZetherOp(bytes4 sel) internal pure returns (bool) {
 +        return sel == this.zetherShield.selector || sel == this.zetherTransfer.selector
@@ -5107,7 +5107,7 @@ import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
 import {IERC20MetaTx} from "../../src/metatx/IERC20MetaTx.sol";
 import {Mock1271Wallet} from "../helpers/WalletMocks.sol";
 
-/// @notice Zether through the one meta-transaction base (CTR-ZTH-34): every confidential op is an allowlisted self-call
+/// @notice Zether through the one meta-transaction base (CTR-ZTH-0034): every confidential op is an allowlisted self-call
 ///         of `mtxExecute` whose statement carries the envelope binding (`ZTX_V1_RELAYED`); a direct call proves with
 ///         `ZTX_V1_DIRECT` and binding 0. The outer fee is the base's step 6, `ABSOLUTE`, from the signer's public
 ///         balance; the inner fee stays `confidentialFee` to a beneficiary UA.
@@ -5244,7 +5244,7 @@ contract ZetherRelayTest is ZetherFixture {
         _direct(tok, t, carol.ua); // the same proof as a direct call passes
     }
 
-    /// CTR-ZTH-07: `PERCENT` is refused on every confidential op (`ABSOLUTE` class), before the call.
+    /// CTR-ZTH-0007: `PERCENT` is refused on every confidential op (`ABSOLUTE` class), before the call.
     function test_percentFeeRefused() public {
         (MetaTxLib.MetaTransaction memory m,) = _relayedSingle(7, 25);
         m.mode = RR | PCT;
@@ -5266,7 +5266,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertTrue(_holds(tok, alice, 500, true));
     }
 
-    /// CTR-ZTH-23: a fee to the token itself would be stuck; the base refuses every transfer to the token.
+    /// CTR-ZTH-0023: a fee to the token itself would be stuck; the base refuses every transfer to the token.
     function test_feeToTheTokenRefused() public {
         (MetaTxLib.MetaTransaction memory m,) = _relayedSingle(7, 25);
         m.mode = RR | RF | FIX;
@@ -5280,7 +5280,7 @@ contract ZetherRelayTest is ZetherFixture {
         tok.mtxExecute(m, sig);
     }
 
-    /// CTR-MTX-19: the published allowlist; the roll-over functions, `mint` and the trade entries are refused.
+    /// CTR-MTX-0019: the published allowlist; the roll-over functions, `mint` and the trade entries are refused.
     function test_allowlistPinned() public {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = tok.mtxSelectors();
         bytes4[8] memory want = [
@@ -5332,7 +5332,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertEq(tok.mtxNonce(payer, 4), 2);
     }
 
-    /// An ERC-1271 signer (CTR-ZTH-21, the base's cap) relays its own shield.
+    /// An ERC-1271 signer (CTR-ZTH-0021, the base's cap) relays its own shield.
     function test_contractSignerRelaysItsShield() public {
         uint256 ownerPk = 0x0DD;
         Mock1271Wallet w = new Mock1271Wallet(vm.addr(ownerPk));
@@ -5346,7 +5346,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertTrue(_holds(tok, bob, 3, false));
     }
 
-    /// The envelope binding and digest equal the Rust prover's (`envelope.json`, CTR-ZTH-06/36) through the spec
+    /// The envelope binding and digest equal the Rust prover's (`envelope.json`, CTR-ZTH-0006/0036) through the spec
     /// formulas, and the token computes the same formulas for its own address.
     function test_envelopeBindingAndDigestKat() public view {
         string memory j = vm.readFile("test/vectors/zether/s3/envelope.json");
@@ -5400,7 +5400,7 @@ index b341560..76c78b6 100644
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -1,6 +1,6 @@
  {
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
 -  "NormalToken": 22972,
 -  "WrappedToken": 30030,
 -  "NormalZetherToken": 29641
@@ -5418,8 +5418,8 @@ index 99cd1f3..b97e4f8 100644
      function test_msgSenderReadsArePinned() public view {
 -        assertEq(_count("src/metatx/MetaTxBase.sol", "msg.sender", false), 7, "MetaTxBase: guard, event, relayer binding x2, _msgSender x2, fee default");
 +        assertEq(_count("src/metatx/MetaTxBase.sol", "msg.sender", false), 8,
-+            "MetaTxBase: guard, event, relayer binding x2, _msgSender x2, fee default, ticket binding (CTR-ZTH-34)");
-         assertEq(_count("src/metatx/ERC20MetaTx.sol", "msg.sender", false), 3, "ERC20MetaTx: event relayer, fee default, mtxTrade caller (CTR-DEX-15)");
++            "MetaTxBase: guard, event, relayer binding x2, _msgSender x2, fee default, ticket binding (CTR-ZTH-0034)");
+         assertEq(_count("src/metatx/ERC20MetaTx.sol", "msg.sender", false), 3, "ERC20MetaTx: event relayer, fee default, mtxTrade caller (CTR-DEX-0015)");
          assertEq(_count("src/metatx/MetaTokenBase.sol", "msg.sender", false), 1, "MetaTokenBase: factory check in initialize");
          assertEq(_count("src/metatx/NormalToken.sol", "msg.sender", false), 0, "NormalToken");
 ```
@@ -5464,7 +5464,7 @@ import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLayer} from "./ZetherLayer.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title Kind `WRAPPED_ZETHER` (CTR-TOK-21): the wrapper of 1–8 legs with the Zether layer (CTR-ZTH-44).
+/// @title Kind `WRAPPED_ZETHER` (CTR-TOK-0021): the wrapper of 1–8 legs with the Zether layer (CTR-ZTH-0044).
 /// @notice **UNAUDITED — NOT FOR PRODUCTION FUNDS.** Dev chains only. The legs, rates, reserves, `wrap`/`unwrap`,
 ///         `mtxWrap` and the rate and guardian roles are `WrappedToken`'s (`WrappedLib`); the layer adds
 ///         `zetherWrapShield` (a leg's underlying straight into a shielded balance, nothing minted) and
@@ -5472,7 +5472,7 @@ import {ZetherLib} from "./ZetherLib.sol";
 ///         invariant: `Σ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply() + totalShielded·shieldScale`, by construction (a wrap-shield
 ///         credits `minted / shieldScale` with `minted` a multiple of the scale, an unshield-unwrap pays
 ///         `⌊amount·shieldScale·den/num⌋`, worth at most what it removes), and `executeRate` checks it with the shielded
-///         part. Flags: `PAYABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE` (CTR-ZTH-47). Never on Hedera.
+///         part. Flags: `PAYABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE` (CTR-ZTH-0047). Never on Hedera.
 contract WrappedZetherToken is WrappedToken, ZetherLayer {
     constructor(address factory_, address smartKeyAccountImpl_, bytes32 chainUid_, address registry_,
         ITransferDisclosure disclosure_)
@@ -5490,7 +5490,7 @@ contract WrappedZetherToken is WrappedToken, ZetherLayer {
         ZetherLib.init(cfg.conf);
     }
 
-    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-45)
+    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-0045)
 
     /// @notice Pulls `amountIn` of leg `u` (native: `msg.value`) and credits the public-equivalent `minted` (the leg's
     ///         rate on the measured delta) as `minted / shieldScale` shielded units to `ua`, minting nothing;
@@ -5539,7 +5539,7 @@ contract WrappedZetherToken is WrappedToken, ZetherLayer {
         WrappedLib.payOut(i, x.recipient, out);
     }
 
-    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-06); restated for the second base.
+    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-0006); restated for the second base.
     function disableFeature(uint8 bit) external override(WrappedToken, MetaTokenBase) {
         AdminLib.disableFeature(bit, _msgSender());
         if (bit == AdminLib.RATE_ADJUSTABLE) WrappedLib.dropPending();
@@ -5570,7 +5570,7 @@ contract WrappedZetherToken is WrappedToken, ZetherLayer {
         return ZetherLib.Env(_REGISTRY, CHAIN_UID, ZetherLib.TAG_DIRECT, ZetherLib.unwrapBinding(u, minOut));
     }
 
-    // ------------------------------------------------------------------ allowlist (CTR-MTX-19, CTR-ZTH-34)
+    // ------------------------------------------------------------------ allowlist (CTR-MTX-0019, CTR-ZTH-0034)
 
     /// @notice `WrappedToken`'s six, then the Zether ops and the two underlying paths, each `ABSOLUTE`.
     function mtxSelectors()
@@ -5640,7 +5640,7 @@ index f2e48e8..a73db32 100644
 +        return keccak256(abi.encode(TAG_UNWRAP, u, minOut));
 +    }
 +
-     /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-36); `sendCounter` before the increment.
+     /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-0036); `sendCounter` before the increment.
      function entryRefOf(Ctx memory c, ZetherTypes.UA from, uint64 counter) internal view returns (bytes32) {
          return keccak256(abi.encode(TAG_ENTRY, block.chainid, c.chainUid, c.token, from, uint256(counter)));
 diff --git a/smartcontracts/evm/src/zether/ZetherStatements.sol b/smartcontracts/evm/src/zether/ZetherStatements.sol
@@ -5725,7 +5725,7 @@ contract HookLeg is MockERC20 {
     }
 }
 
-/// @notice Kind `WRAPPED_ZETHER` (CTR-ZTH-44/45): the legs' underlying straight into a shielded balance and back,
+/// @notice Kind `WRAPPED_ZETHER` (CTR-ZTH-0044/0045): the legs' underlying straight into a shielded balance and back,
 ///         nothing minted either way; the reserve invariant counts the shielded value; `mtxWrap`, the native leg, the
 ///         direct unshield-unwrap binding its leg and `minOut`, relaying, re-entry.
 contract ZetherWrappedTest is ZetherFixture {
@@ -5785,7 +5785,7 @@ contract ZetherWrappedTest is ZetherFixture {
         minted[address(t)] += units;
     }
 
-    /// The reserve invariant (CTR-ZTH-44) and Σ plaintext == totalShielded.
+    /// The reserve invariant (CTR-ZTH-0044) and Σ plaintext == totalShielded.
     function _assertConservation(ZetherLayer t, uint256 max) internal view override {
         User[3] memory us = [alice, bob, carol];
         uint256 sum;
@@ -5967,7 +5967,7 @@ contract ZetherWrappedTest is ZetherFixture {
         assertTrue(_holds(tok, alice, 20, true));
     }
 
-    // ------------------------------------------------------------------ disclosure carried over (CTR-ZTH-40/43)
+    // ------------------------------------------------------------------ disclosure carried over (CTR-ZTH-0040/0043)
 
     /// The disclosure reads (`disclosure()`, `transferEntry`, `auditorKey()`, `verifier()`, `chainUid()`) work on kind 3
     /// as on kind 2: every opening of a transfer opens through the canonical `ZetherDisclosure`.
@@ -5991,7 +5991,7 @@ contract ZetherWrappedTest is ZetherFixture {
         assertFalse(_vta(tok, ref, 0, 22, ITransferDisclosure.OpeningKind.SENDER_S, abi.encode(t.s), ""));
     }
 
-    // ------------------------------------------------------------------ reserve invariant (CTR-ZTH-44)
+    // ------------------------------------------------------------------ reserve invariant (CTR-ZTH-0044)
 
     /// A rate decrease that the public supply alone would allow, but the shielded value would not.
     function test_executeRate_countsTheShieldedValue() public {
@@ -6007,8 +6007,8 @@ contract ZetherWrappedTest is ZetherFixture {
         z.executeRate();
     }
 
-    /// The kind's own flag rules (CTR-ZTH-47) and `disableFeature(RATE_ADJUSTABLE)` cancelling a pending change
-    /// (CTR-TOK-06), restated on this kind.
+    /// The kind's own flag rules (CTR-ZTH-0047) and `disableFeature(RATE_ADJUSTABLE)` cancelling a pending change
+    /// (CTR-TOK-0006), restated on this kind.
     function test_kindFlags_andDisableFeatureCancelsAPendingRate() public {
         w.proposeRate(address(usd), 11, 10);
         (address pu,,,) = w.pendingRate();
@@ -6029,9 +6029,9 @@ contract ZetherWrappedTest is ZetherFixture {
         factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, c, "mint");
     }
 
-    // ------------------------------------------------------------------ mtxWrap and shield, gasless (CTR-TOK-20, MT-3)
+    // ------------------------------------------------------------------ mtxWrap and shield, gasless (CTR-TOK-0020, MT-3)
 
-    /// An EOA holding a SCaaS underlying cannot approve (CTR-TOK-01): it wraps by signature (`mtxWrap`, inherited) and
+    /// An EOA holding a SCaaS underlying cannot approve (CTR-TOK-0001): it wraps by signature (`mtxWrap`, inherited) and
     /// shields through `mtxExecute`, paying no gas.
     function test_mtxWrapThenRelayedShield_noApproveAnywhere() public {
         NormalToken pImpl = new NormalToken(address(factory), address(0), ZUID, false);
@@ -6067,7 +6067,7 @@ contract ZetherWrappedTest is ZetherFixture {
         assertEq(pts.allowance(payer, address(z)), 0);
     }
 
-    // ------------------------------------------------------------------ the native leg (CTR-TOK-26)
+    // ------------------------------------------------------------------ the native leg (CTR-TOK-0026)
 
     function test_nativeLeg_wrapShieldPayable_notGasless() public {
         address[] memory legs = new address[](1);
@@ -6138,7 +6138,7 @@ contract ZetherWrappedTest is ZetherFixture {
 }
 ```
 
-- [ ] **Step 4: `test/zether/ZetherInvariant.t.sol`** (new; CTR-ZTH-22 (a): ghost plaintext balances, real proofs):
+- [ ] **Step 4: `test/zether/ZetherInvariant.t.sol`** (new; CTR-ZTH-0022 (a): ghost plaintext balances, real proofs):
 
 ```solidity
 // SPDX-License-Identifier: Apache-2.0
@@ -6245,7 +6245,7 @@ contract ZetherHandler is ZetherFixture {
     }
 
     /// Every ghost balance holds (`[b]G == C − [x]D`), Σ == totalShielded ≤ cap, and the reserve covers the public and
-    /// the shielded units (CTR-ZTH-22 a).
+    /// the shielded units (CTR-ZTH-0022 a).
     function check() external view {
         uint256 sum;
         for (uint256 i; i < 3; ++i) {
@@ -6289,7 +6289,7 @@ index 76c78b6..1ea808f 100644
 --- a/smartcontracts/evm/size-baseline.json
 +++ b/smartcontracts/evm/size-baseline.json
 @@ -2,5 +2,6 @@
-   "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+   "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
    "NormalToken": 22978,
    "WrappedToken": 30036,
 -  "NormalZetherToken": 30659
@@ -6320,7 +6320,7 @@ index b97e4f8..a7d2537 100644
 +        assertEq(_count("src/zether/WrappedZetherToken.sol", "msg.sender", false), 0, "WrappedZetherToken");
      }
  
-     /// CTR-MTX-18: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
+     /// CTR-MTX-0018: an external self-call (`this.f(…)`) inside an allowlisted body would let a guarded callee consume
 diff --git a/smartcontracts/evm/test/v2/Layout.t.sol b/smartcontracts/evm/test/v2/Layout.t.sol
 index 10f4a73..90dc5d0 100644
 --- a/smartcontracts/evm/test/v2/Layout.t.sol
@@ -6369,7 +6369,7 @@ index 1fc5227..5f2929c 100644
 +import {NormalZetherToken} from "../src/zether/NormalZetherToken.sol";
 +import {WrappedZetherToken} from "../src/zether/WrappedZetherToken.sol";
  
- /// @title Shared deploy steps (CTR-GEN-05, CTR-GEN-06, NET-EVM-05): `chain_uid` from the RPC, the deterministic CREATE2
+ /// @title Shared deploy steps (CTR-GEN-0005, CTR-GEN-0006, NET-EVM-0005): `chain_uid` from the RPC, the deterministic CREATE2
  ///        deployer, the token factory with its implementations, the `chainUid()` gate.
 @@ -42,8 +49,9 @@ abstract contract DeployBase is Script {
  
@@ -6391,7 +6391,7 @@ index 1fc5227..5f2929c 100644
          vm.serializeBytes32("deploy", "chain_uid", uid);
      }
  
-+    /// @notice Dev chains only (CTR-ZTH-02; elsewhere the registry and the verifiers refuse to deploy): the account
++    /// @notice Dev chains only (CTR-ZTH-0002; elsewhere the registry and the verifiers refuse to deploy): the account
 +    ///         registry, `ZetherDisclosure`, `ZetherStatements`, both verifiers, the two confidential implementations
 +    ///         registered as version 1 of `NORMAL_ZETHER` and `WRAPPED_ZETHER`, and the factory's Zether gate switched on
 +    ///         when the deployer is the registrar. **UNAUDITED — NOT FOR PRODUCTION FUNDS.** The implementations exceed
@@ -6422,7 +6422,7 @@ index 1fc5227..5f2929c 100644
 +        vm.serializeAddress("deploy", "implementation_wrapped_zether", address(und));
 +    }
 +
-     /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+     /// @notice The deploy gate (CTR-GEN-0005): `chainUid()` of the deployed contract equals the RPC's genesis hash.
      function _gate(address c) internal view {
          (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
 ```
@@ -6766,8 +6766,8 @@ diff --git a/README.md b/README.md
 index 0d2c57e..b93f2e4 100644
 --- a/README.md
 +++ b/README.md
-@@ -264,7 +264,7 @@ heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappe
- [CTR-TOK-24](docs/contracts/token-wrappers.md#CTR-TOK-24)).
+@@ -264,7 +264,7 @@ heavy logic sits in external libraries ([CTR-TOK-0021](docs/contracts/token-wrappe
+ [CTR-TOK-0024](docs/contracts/token-wrappers.md#CTR-TOK-0024)).
  
  <p align="center">
 -  <img src="docs/assets/token-tree.svg" width="900" alt="EVM token tree: MetaTxBase, then ERC20MetaTx, then MetaTokenBase, then four kinds by code. NORMAL (NormalToken) and WRAPPED (WrappedToken, 1 to 8 legs, the native coin allowed) are built in phase P1; NORMAL_ZETHER and WRAPPED_ZETHER are the target of phase P3. External libraries: AdminLib, WrappedLib and HederaLib built; TradeLib (P2) and ZetherLib (P3) target. Features are flags chosen at creation; the post-quantum kinds are reserved.">
@@ -6775,24 +6775,24 @@ index 0d2c57e..b93f2e4 100644
  </p>
  
  <details>
-@@ -273,15 +273,15 @@ heavy logic sits in external libraries ([CTR-TOK-21](docs/contracts/token-wrappe
+@@ -273,15 +273,15 @@ heavy logic sits in external libraries ([CTR-TOK-0021](docs/contracts/token-wrappe
  | Area | Contracts | Built on | Status | Read |
  |---|---|---|---|---|
  | Factory | `OpenFactory` (one factory) | EIP-1167 clones at CREATE2 addresses: shared code, separate data ([section 4](#shared-code)); the version catalogue | BUILT as `OpenFactory` (`createToken`; kinds `NORMAL`, `WRAPPED`) and the v1 line `OpenFactoryV1` | [token-wrappers](docs/contracts/token-wrappers.md) |
--| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22), [CTR-MTX-23](docs/contracts/metatx.md#CTR-MTX-23)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until Zether (P3) and the node and clientkeys (P5) move | [metatx](docs/contracts/metatx.md) |
-+| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-22](docs/contracts/metatx.md#CTR-MTX-22), [CTR-MTX-23](docs/contracts/metatx.md#CTR-MTX-23)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until the node and clientkeys move (P5) | [metatx](docs/contracts/metatx.md) |
+-| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022), [CTR-MTX-0023](docs/contracts/metatx.md#CTR-MTX-0023)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until Zether (P3) and the node and clientkeys (P5) move | [metatx](docs/contracts/metatx.md) |
++| Gasless contracts | `MetaTxBase` (any SCaaS contract) → `ERC20MetaTx` (every token) → `MetaTokenBase` | `EIP712`; `mtxExecute` runs a signed `MetaTransaction` as a self-call on a selector allowlist; tokens add `ERC20` + `IERC20MetaTx` and the typed `MetaTransfer` ([CTR-MTX-0022](docs/contracts/metatx.md#CTR-MTX-0022), [CTR-MTX-0023](docs/contracts/metatx.md#CTR-MTX-0023)) | BUILT (P1a–P1c): `MetaTxBase`, `ERC20MetaTx`, `MetaTokenBase`; the older v1 line remains until the node and clientkeys move (P5) | [metatx](docs/contracts/metatx.md) |
  | Payments | a signed `MetaTransfer` with an `entryRef` (`mtxPay`), or `IERC20Payment.payWithFee`; both emit `PaymentSettled` | `IERC20MetaTx` | BUILT: `MetaTransfer` and `mtxPay` on `MetaTokenBase`; the v1 line keeps a `pay(bytes32)` data shape | [metatx](docs/contracts/metatx.md) |
--| Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-21](docs/contracts/token-wrappers.md#CTR-TOK-21)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds and `ZetherLib` SPECIFIED (P3; today the legacy `ZetherToken`) | [token-wrappers](docs/contracts/token-wrappers.md) |
-+| Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-21](docs/contracts/token-wrappers.md#CTR-TOK-21)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited (P3; over EIP-170 too) | [token-wrappers](docs/contracts/token-wrappers.md) |
+-| Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-0021](docs/contracts/token-wrappers.md#CTR-TOK-0021)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds and `ZetherLib` SPECIFIED (P3; today the legacy `ZetherToken`) | [token-wrappers](docs/contracts/token-wrappers.md) |
++| Token kinds | four kinds by code: `NormalToken` (`NORMAL`), `WrappedToken` (`WRAPPED`, 1–8 legs, the native coin allowed), `NormalZetherToken`, `WrappedZetherToken` (the two `*_ZETHER` kinds); `*_PQZ` reserved. Features by flags fixed at creation: payable, mint, burn, adjustable rate, wrap-disable, freeze, force, pause, allowlist ([CTR-TOK-0021](docs/contracts/token-wrappers.md#CTR-TOK-0021)) | `MetaTokenBase` | `NORMAL` and `WRAPPED` BUILT (P1c–P1d) with `AdminLib`, `WrappedLib`, `HederaLib` (`WrappedToken` still over EIP-170); `*_ZETHER` kinds with `ZetherLib` BUILT, unaudited (P3; over EIP-170 too) | [token-wrappers](docs/contracts/token-wrappers.md) |
  | Tradable tokens | `mtxTrade`: the token pulls a signed `TradeOrder` into the DEX named in it | `IERC20MetaTx` | SPECIFIED (`TradeLib`, P2; today: the `trade` op and the legacy `MetaTxDex`, both to be removed) | [metatx](docs/contracts/metatx.md), [legacy DEX](docs/contracts/dex.md#legacy-metatxdex) |
- | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-20](docs/contracts/dex.md#CTR-DEX-20)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
+ | DEX | `SCaaSDex`, `DexPuller` | `EIP712` + `ReentrancyGuardTransient`; one taker against many makers per call on two paths, no maker allowance; `mtxExchange` fills the same orders against AMMs (Uniswap v2/v3), multi-hop or in a cycle, surplus to the signers ([CTR-DEX-0020](docs/contracts/dex.md#CTR-DEX-0020)) | BUILT (P2c: the exchange path on the new `SCaaSDex`) | [dex](docs/contracts/dex.md) |
  | Mandates | `MandateWallet` | `MetaTxBase` + `IERC1271` | BUILT (own signed structs; on `MetaTxBase` in P4) | [mandates](docs/contracts/mandates.md) |
- | Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` (built: `SubjectAccount`) | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-10](docs/contracts/accounts.md#CTR-ACC-10)) | BUILT (`OwnerCall`; on `MetaTxBase` in P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
+ | Smart account (optional) | `SmartKeyAccount`, `SmartKeyAccountFactory` (built: `SubjectAccount`) | `MetaTxBase` + `IERC1271`; P-256 passkeys; signs its own calls as itself ([CTR-ACC-0010](docs/contracts/accounts.md#CTR-ACC-0010)) | BUILT (`OwnerCall`; on `MetaTxBase` in P4) | [accounts](docs/contracts/accounts.md#subjectaccount) |
  | Universal Accounts | today the Zether-only `UniversalAccountRegistry`; next the UA registry with one verifier per kind, and MetaToken v3 with a UA ledger | the signature, multisig, BLS and hash-to-curve libraries | legacy registry BUILT; UA registry and v3 SPECIFIED | [accounts](docs/contracts/accounts.md#universal-account) |
 -| Zether | `ZetherToken`, `ZetherVerifierBn254`, `ZetherVerifierBls12381`, `ITransferDisclosure` | `ERC20MetaTx` (built: `ZetherMetaTx`); EIP-196/197 and EIP-2537 precompiles | BUILT, unaudited | [zether](docs/contracts/zether.md) |
 +| Zether | the `*_ZETHER` kinds (`ZetherLayer` + `ZetherLib`), `ZetherStatements`, `ZetherVerifierBn254`, `ZetherVerifierBls12381`, `ITransferDisclosure` | `MetaTokenBase`; EIP-196/197 and EIP-2537 precompiles | BUILT, unaudited (P3) | [zether](docs/contracts/zether.md) |
- | PQ Zether | `PqzToken` | `ERC20MetaTx`, relayed like Zether ([CTR-PQZ-21](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-21)); a lattice precompile on chain 7622 — public chains once they offer one | SPECIFIED | [pq-zether](docs/contracts/pq-zero-knowledge.md) |
- | Asset suite | `ComplianceRegistry`, `VestingGrant`, `Distribution`, `ExchangeOffer` | regulated flags 5–8 on ordinary token kinds ([CTR-AS-17](docs/contracts/asset-suite.md#CTR-AS-17)); ERC-7201 namespaced storage | SPECIFIED | [asset-suite](docs/contracts/asset-suite.md) |
+ | PQ Zether | `PqzToken` | `ERC20MetaTx`, relayed like Zether ([CTR-PQZ-0021](docs/contracts/pq-zero-knowledge.md#CTR-PQZ-0021)); a lattice precompile on chain 7622 — public chains once they offer one | SPECIFIED | [pq-zether](docs/contracts/pq-zero-knowledge.md) |
+ | Asset suite | `ComplianceRegistry`, `VestingGrant`, `Distribution`, `ExchangeOffer` | regulated flags 5–8 on ordinary token kinds ([CTR-AS-0017](docs/contracts/asset-suite.md#CTR-AS-0017)); ERC-7201 namespaced storage | SPECIFIED | [asset-suite](docs/contracts/asset-suite.md) |
  | Tender | `SealedBidTender` | commit and reveal with deposits | SPECIFIED | [tender](docs/contracts/tender.md) |
 diff --git a/docs/assets/token-axes.svg b/docs/assets/token-axes.svg
 index 3ce6b50..38c9f5b 100644
@@ -6900,7 +6900,7 @@ index e02285d..eefbbe4 100644
  |---|---|
 -| token implementations (`NormalToken`, `WrappedToken`; `ZetherToken` with P3) | constructor immutable of the **implementation**; a clone runs its code by `DELEGATECALL`, so it uses the value with no storage and no `initialize` argument and cannot declare another one |
 +| token implementations (`NormalToken`, `WrappedToken`, `NormalZetherToken`, `WrappedZetherToken`) | constructor immutable of the **implementation**; a clone runs its code by `DELEGATECALL`, so it uses the value with no storage and no `initialize` argument and cannot declare another one |
- | `OpenFactory` | constructor immutable; `registerImplementation` refuses an implementation whose `chainUid()` differs ([CTR-TOK-03](token-wrappers.md#CTR-TOK-03)) |
+ | `OpenFactory` | constructor immutable; `registerImplementation` refuses an implementation whose `chainUid()` differs ([CTR-TOK-0003](token-wrappers.md#CTR-TOK-0003)) |
  | `SmartKeyAccount` | the factory's constructor argument, passed to `new SmartKeyAccount(chainUid)` |
  | `MandateWallet`, `HederaMandateWallet` | constructor argument from the chain profile; the node checks it before relaying for that wallet |
 diff --git a/docs/contracts/metatx.md b/docs/contracts/metatx.md
@@ -6913,15 +6913,15 @@ index 6c25ca5..4331aca 100644
  | | `addReserve(address,uint256)` | `ABSOLUTE` |
 -| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built: `ZetherToken`; replaced in P1/P3) | `wrap(uint256)` (WrappedLib surface of `WRAPPED_ZETHER`), `zetherShield(bytes,uint256)` | `ABSOLUTE` |
 -| | `unwrap(uint256,address)` (public balance; `WRAPPED_ZETHER`) | `AMOUNT(0)` |
--| | `zetherTransfer(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-34](zether.md#CTR-ZTH-34)) |
+-| | `zetherTransfer(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-0034](zether.md#CTR-ZTH-0034)) |
 +| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built, P3) | the kind's public entries (`burn`; or `WrappedToken`'s six, without `unwrap(uint256,address)`) | as above |
 +| | `zetherShield(bytes,uint256)`, `zetherWrapShield(address,uint256,bytes32)` (`WRAPPED_ZETHER`) | `ABSOLUTE` |
-+| | `zetherTransfer`, `…Bundle`, `…NoBundle`, `…Single` `(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)`, `zetherUnshieldUnwrap` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-34](zether.md#CTR-ZTH-34)) |
- | `PqzToken` | `pqzTransfer(bytes,bytes,bytes[],bytes,bytes)`, `pqzUnshield(bytes,bytes,bytes[],uint256,address,bytes,bytes)`, `pqzShield(bytes32,uint256)`, `pqzRollOver(bytes32,bytes,bytes[])` | `ABSOLUTE`; not batchable ([CTR-PQZ-21](pq-zero-knowledge.md#CTR-PQZ-21)) |
- | `MandateWallet` | delegate: `payUnderMandate(address,address,uint256,bytes32)`, `revoke(address,uint64)`; owner: `setMandate`, `setPayee`, `revoke(address)`, `execute` ([CTR-ACC-06](mandates.md#CTR-ACC-06)) | fee `NONE` only |
- | `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `execute`, signed by the account itself ([CTR-ACC-10](accounts.md#CTR-ACC-10)) | fee `NONE` only |
++| | `zetherTransfer`, `…Bundle`, `…NoBundle`, `…Single` `(bytes,bytes,bytes,bytes32)`, `zetherUnshield(bytes,bytes,bytes,bytes32,address,uint256)`, `zetherUnshieldUnwrap` | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-0034](zether.md#CTR-ZTH-0034)) |
+ | `PqzToken` | `pqzTransfer(bytes,bytes,bytes[],bytes,bytes)`, `pqzUnshield(bytes,bytes,bytes[],uint256,address,bytes,bytes)`, `pqzShield(bytes32,uint256)`, `pqzRollOver(bytes32,bytes,bytes[])` | `ABSOLUTE`; not batchable ([CTR-PQZ-0021](pq-zero-knowledge.md#CTR-PQZ-0021)) |
+ | `MandateWallet` | delegate: `payUnderMandate(address,address,uint256,bytes32)`, `revoke(address,uint64)`; owner: `setMandate`, `setPayee`, `revoke(address)`, `execute` ([CTR-ACC-0006](mandates.md#CTR-ACC-0006)) | fee `NONE` only |
+ | `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `execute`, signed by the account itself ([CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | fee `NONE` only |
 @@ -339,7 +339,7 @@ sequential nonce lets only one variant execute.
- <a id="CTR-MTX-12"></a>**CTR-MTX-12** — **Gasless unwrap** is `mtxExecute` with the wrapper's real `unwrap` calldata:
+ <a id="CTR-MTX-0012"></a>**CTR-MTX-0012** — **Gasless unwrap** is `mtxExecute` with the wrapper's real `unwrap` calldata:
  `unwrap(uint256 wrapped, address recipient, uint256 minOut)` on `WrappedToken` with one leg, `unwrap(address underlying,
  uint256 wrapped, address recipient, uint256 minOut)` with one or several legs, `unwrap(uint256, address)` (public
 -balance) on `WRAPPED_ZETHER` (built: `ZetherToken`; replaced in P1/P3). The function runs exactly as a direct call by `from` (checks, burn
@@ -6932,14 +6932,14 @@ index 6c25ca5..4331aca 100644
 @@ -560,8 +560,8 @@ signed, not the entry point, and stay. Non-EVM families follow the same rule in
  | every contract on `MetaTxBase` | `mtxExecute` (+ alias `executeMetaTransaction`), `mtxBatch`; `cancelNonce(uint256 batch)` (direct, or signed through `mtxExecute`); views `mtxNonce`, `mtxDigest`, `mtxSelectors`, `chainUid`, `supportedModes` |
  | tokens | + `mtxExecuteWithFee`, `mtxExecuteTransfer`, `mtxBatchTransfer`, `mtxTransfer`, `mtxTransferWithFee`, `mtxPay`, `mtxPayReceiverFee`; views `mtxTransferDigest`, `payLane` |
- | tokens (trade) | `mtxTrade`, `mtxCancelOrder`, `mtxInvalidateNonces` ([dex.md](dex.md#CTR-DEX-15)) |
--| wrappers, `WRAPPED_ZETHER` (built on `WrappedToken`; `ZetherToken` in P3) | `mtxWrap` ([CTR-TOK-20](token-wrappers.md#CTR-TOK-20)) |
--| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built: `ZetherToken`; replaced in P1/P3) | `zetherRollOverSigned`, `zetherSetRollOverMode` ([CTR-ZTH-16](zether.md#CTR-ZTH-16)) |
-+| wrappers, `WRAPPED_ZETHER` (built on `WrappedToken`, inherited in P3) | `mtxWrap` ([CTR-TOK-20](token-wrappers.md#CTR-TOK-20)) |
-+| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built, P3) | `zetherRollOverSigned`, `zetherSetRollOverMode` ([CTR-ZTH-16](zether.md#CTR-ZTH-16)) |
+ | tokens (trade) | `mtxTrade`, `mtxCancelOrder`, `mtxInvalidateNonces` ([dex.md](dex.md#CTR-DEX-0015)) |
+-| wrappers, `WRAPPED_ZETHER` (built on `WrappedToken`; `ZetherToken` in P3) | `mtxWrap` ([CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020)) |
+-| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built: `ZetherToken`; replaced in P1/P3) | `zetherRollOverSigned`, `zetherSetRollOverMode` ([CTR-ZTH-0016](zether.md#CTR-ZTH-0016)) |
++| wrappers, `WRAPPED_ZETHER` (built on `WrappedToken`, inherited in P3) | `mtxWrap` ([CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020)) |
++| `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built, P3) | `zetherRollOverSigned`, `zetherSetRollOverMode` ([CTR-ZTH-0016](zether.md#CTR-ZTH-0016)) |
  | `MandateWallet` | + `mtxPayUnderMandate`, `mtxRevoke`, `mtxExecuteAsOwner`, named builders of a `MetaTransaction` ([mandates.md](mandates.md#mandatewallet)) |
- | `SmartKeyAccount` | + `mtxExecuteAsOwner`, named builder of a `MetaTransaction` ([CTR-ACC-10](accounts.md#CTR-ACC-10)) |
- | `SCaaSDex` | `mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces` ([dex.md](dex.md#CTR-DEX-16)) |
+ | `SmartKeyAccount` | + `mtxExecuteAsOwner`, named builder of a `MetaTransaction` ([CTR-ACC-0010](accounts.md#CTR-ACC-0010)) |
+ | `SCaaSDex` | `mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces` ([dex.md](dex.md#CTR-DEX-0016)) |
 @@ -903,7 +903,7 @@ Foundry (`forge test`, default profile and `private7622`):
  <a id="transitional-built"></a>
  <a id="v1"></a>
@@ -6948,22 +6948,22 @@ index 6c25ca5..4331aca 100644
 +The v1 line still runs on the legacy base with a hand-written op dispatch, as Zether did until P3 (each item is removed by the rule
  named in brackets). The v2 tiers run on the new tree (last bullet).
  
- - **Bases** ([CTR-MTX-07](#CTR-MTX-07)). v1: the `ERC20MetaTxV1` mixin + `MetaToken` (kind `META`, tiers 1 and 2 in one
+ - **Bases** ([CTR-MTX-0007](#CTR-MTX-0007)). v1: the `ERC20MetaTxV1` mixin + `MetaToken` (kind `META`, tiers 1 and 2 in one
 diff --git a/docs/contracts/settlement.md b/docs/contracts/settlement.md
 index 73331d1..b2cdc5f 100644
 --- a/docs/contracts/settlement.md
 +++ b/docs/contracts/settlement.md
 @@ -56,7 +56,7 @@ intent is a booked fact. Every kind below shares these properties:
- | Signature wrap | `mtxWrap` | holder signs a `TradeOrder` in the underlying's domain; any relayer | underlying and wrapper | order `fee` to the relayer, out of the minted units | tx | **BUILT** (P2a, `WrappedToken`) | [CTR-TOK-20](token-wrappers.md#CTR-TOK-20) |
- | DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` **BUILT** (P2b-1 SCaaS legs, P2b-2 outside legs); `SCaaSDexV1` pair `settle` **BUILT** | [CTR-DEX-13](dex.md#CTR-DEX-13) to [-19](dex.md#CTR-DEX-19), [-22](dex.md#CTR-DEX-22), [-24](dex.md#CTR-DEX-24) |
- | Exchange against AMMs | `mtxExchange`, `mtxExchangeVia` | the same signed orders; the venue lane | token or DEX, DEX conservation | signed rate on the floor; surplus to the signers | tx, then the DEX watcher | **BUILT** (P2c, `SCaaSDex`) | [CTR-DEX-20](dex.md#CTR-DEX-20) to [-23](dex.md#CTR-DEX-23) |
+ | Signature wrap | `mtxWrap` | holder signs a `TradeOrder` in the underlying's domain; any relayer | underlying and wrapper | order `fee` to the relayer, out of the minted units | tx | **BUILT** (P2a, `WrappedToken`) | [CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020) |
+ | DEX order book | `SCaaSDex.mtxSettle`, `mtxCancelOrders`, `mtxInvalidateNonces`; token side `mtxTrade` | each party signs a `TradeOrder`; the venue lane | token (Path A) or DEX (Path B, outside legs); DEX conservation | one signed rate, split relayer / treasury by the DEX | tx, then the DEX watcher | token side **BUILT** (P2a); `SCaaSDex` **BUILT** (P2b-1 SCaaS legs, P2b-2 outside legs); `SCaaSDexV1` pair `settle` **BUILT** | [CTR-DEX-0013](dex.md#CTR-DEX-0013) to [-19](dex.md#CTR-DEX-0019), [-22](dex.md#CTR-DEX-0022), [-24](dex.md#CTR-DEX-0024) |
+ | Exchange against AMMs | `mtxExchange`, `mtxExchangeVia` | the same signed orders; the venue lane | token or DEX, DEX conservation | signed rate on the floor; surplus to the signers | tx, then the DEX watcher | **BUILT** (P2c, `SCaaSDex`) | [CTR-DEX-0020](dex.md#CTR-DEX-0020) to [-23](dex.md#CTR-DEX-0023) |
 -| Confidential (Zether) | target `zetherTransfer*`, `zetherShield`, `zetherUnshield`, roll-over; built `transferConfidential*`, `fund`, `burn` | owner signs the call, the proof binds the envelope; any relayer | token verifier | outer NONE / FIXED (never PERCENT), inner `confidentialFee` | tx (dev chains) | **BUILT, UNAUDITED** (dev chains only); target kinds P3 **SPECIFIED**; PQZ **SPECIFIED** | [zether.md](zether.md), [pq-zero-knowledge.md](pq-zero-knowledge.md) |
 +| Confidential (Zether) | `zetherTransfer*`, `zetherShield`, `zetherUnshield`, roll-over; `zetherWrapShield`, `zetherUnshieldUnwrap` (`WRAPPED_ZETHER`) | owner signs the call, the proof binds the envelope; any relayer | token verifier | outer NONE / FIXED (never PERCENT), inner `confidentialFee` | tx (dev chains) | **BUILT, UNAUDITED** (the `*_ZETHER` kinds, P3; dev chains only); PQZ **SPECIFIED** | [zether.md](zether.md), [pq-zero-knowledge.md](pq-zero-knowledge.md) |
- | Mandate | `payUnderMandate` (named `mtxPayUnderMandate`), `revoke` | delegate signs; any relayer | `MandateWallet` | NONE; relayer pays gas | tx | **BUILT**; epoch and `mtx` names **SPECIFIED** | [CTR-ACC-06](mandates.md#CTR-ACC-06), [-07](mandates.md#CTR-ACC-07) |
+ | Mandate | `payUnderMandate` (named `mtxPayUnderMandate`), `revoke` | delegate signs; any relayer | `MandateWallet` | NONE; relayer pays gas | tx | **BUILT**; epoch and `mtx` names **SPECIFIED** | [CTR-ACC-0006](mandates.md#CTR-ACC-0006), [-07](mandates.md#CTR-ACC-0007) |
  | Asset-suite action | forced transfer, freeze, `VestingGrant.release`, `Distribution` claim, `ExchangeOffer` | issuer / compliance role, or a permissionless claim | token or action contract | by action | tx | **SPECIFIED**, nothing built | [asset-suite.md](asset-suite.md) |
- | Tender | `commitBid` (deposit is a `MetaTransfer`), `revealBid`, `withdrawDeposit` | bidder signs only the deposit | tender and token | NONE | tx | **SPECIFIED**, nothing built | [CTR-TND-01](tender.md#CTR-TND-01), [-03](tender.md#CTR-TND-03) |
+ | Tender | `commitBid` (deposit is a `MetaTransfer`), `revealBid`, `withdrawDeposit` | bidder signs only the deposit | tender and token | NONE | tx | **SPECIFIED**, nothing built | [CTR-TND-0001](tender.md#CTR-TND-0001), [-03](tender.md#CTR-TND-0003) |
 @@ -99,7 +99,7 @@ sequenceDiagram
-   batching is [NODE-LANE-11](../node/submit-lanes.md#NODE-LANE-11) (**PLANNED**). `PaymentSettled` reaches clients
+   batching is [NODE-LANE-0011](../node/submit-lanes.md#NODE-LANE-0011) (**PLANNED**). `PaymentSettled` reaches clients
    only in a final range ([indexer-feeds.md](../node/indexer-feeds.md#event-items)); booking and reconciliation are in
    [integration.md](../integration.md#payment-references).
 -- **Transitional (BUILT):** the v1 token line and Zether still use the single 11-field struct with `data` ops
@@ -6978,18 +6978,18 @@ index 73331d1..b2cdc5f 100644
 -  `NativeNotGasless` for the native coin; Zether wrapper gets it in P3.
 +  `NativeNotGasless` for the native coin; `WrappedZetherToken` inherits it (P3).
  - **Node:** a `metatx` job entry point. Clients refuse to build an order whose `dex` is not a registered wrapper of the
-   underlying ([CTR-DEX-19](dex.md#CTR-DEX-19)).
+   underlying ([CTR-DEX-0019](dex.md#CTR-DEX-0019)).
  
-@@ -251,10 +251,9 @@ fails ([CTR-ZTH-06](zether.md#CTR-ZTH-06)). PQZ mirrors the names with `pqz` and
-   fee ([CTR-ZTH-13](zether.md#CTR-ZTH-13)).
+@@ -251,10 +251,9 @@ fails ([CTR-ZTH-0006](zether.md#CTR-ZTH-0006)). PQZ mirrors the names with `pqz` and
+   fee ([CTR-ZTH-0013](zether.md#CTR-ZTH-0013)).
  - **Node:** re-encodes the dynamic arguments and refuses non-canonical `data` before computing the mesh `intent_id`
-   ([NODE-JOB-20](../node/job-api.md#NODE-JOB-20)).
+   ([NODE-JOB-0020](../node/job-api.md#NODE-JOB-0020)).
 -- **Status / Transitional (BUILT):** `ZetherToken` is BUILT, UNAUDITED and refuses to deploy outside chain ids 31337 and
--  1337 ([CTR-ZTH-02](zether.md#CTR-ZTH-02)); the SCaaS testnet is not on that list. It carries its own `ZetherMetaTx`
+-  1337 ([CTR-ZTH-0002](zether.md#CTR-ZTH-0002)); the SCaaS testnet is not on that list. It carries its own `ZetherMetaTx`
 -  envelope with the built names `transferConfidential*`, `burn`, `fund`, `rollOver*`; the rename and the move onto the
 -  base are P3.
 +- **Status:** BUILT (P3), UNAUDITED: the `*_ZETHER` kinds refuse to initialize outside chain ids 31337 and 1337
-+  ([CTR-ZTH-02](zether.md#CTR-ZTH-02)); the SCaaS testnet is not on that list. The old `ZetherToken` with its own envelope and
++  ([CTR-ZTH-0002](zether.md#CTR-ZTH-0002)); the SCaaS testnet is not on that list. The old `ZetherToken` with its own envelope and
 +  names is backed up in `smartcontracts/evm/legacy/p3/`.
  
  ### 3.8 Mandates
@@ -7003,15 +7003,15 @@ index 23d5dbc..1af9a81 100644
  `initData` per kind below. Fee-on-transfer underlyings are measured on the way in and must
  transfer exactly on the way out; rebasing underlyings are unsupported (a negative rebase stops wrap, exits stay
 -first-come); built `ZetherToken` refuses fee-on-transfer underlyings (`UnsupportedUnderlying`,
--[CTR-ZTH-14](zether.md#CTR-ZTH-14)); target: the confidential kinds use WrappedLib ([CTR-TOK-11](#CTR-TOK-11)). Weighted baskets (proportional redemption) are not planned.
+-[CTR-ZTH-0014](zether.md#CTR-ZTH-0014)); target: the confidential kinds use WrappedLib ([CTR-TOK-0011](#CTR-TOK-0011)). Weighted baskets (proportional redemption) are not planned.
 +first-come); the confidential kinds use the same `WrappedLib` (built, P3; the old `ZetherToken` refused fee-on-transfer
-+with `UnsupportedUnderlying`, [CTR-ZTH-14](zether.md#CTR-ZTH-14), [CTR-TOK-11](#CTR-TOK-11)). Weighted baskets are not planned.
++with `UnsupportedUnderlying`, [CTR-ZTH-0014](zether.md#CTR-ZTH-0014), [CTR-TOK-0011](#CTR-TOK-0011)). Weighted baskets are not planned.
  
  ### 2.1 NORMAL — `NormalToken`
  
-@@ -454,17 +454,17 @@ cannot approve anything ([CTR-TOK-01](#CTR-TOK-01)) and wraps by signature:
- <a id="CTR-TOK-20"></a>**CTR-TOK-20** — **Signature wrap of a SCaaS underlying** (owner). The holder signs a
- `TradeOrder` ([CTR-DEX-13](dex.md#CTR-DEX-13)) in the **underlying's** domain with `dex` = the wrapper, `receiveToken`
+@@ -454,17 +454,17 @@ cannot approve anything ([CTR-TOK-0001](#CTR-TOK-0001)) and wraps by signature:
+ <a id="CTR-TOK-0020"></a>**CTR-TOK-0020** — **Signature wrap of a SCaaS underlying** (owner). The holder signs a
+ `TradeOrder` ([CTR-DEX-0013](dex.md#CTR-DEX-0013)) in the **underlying's** domain with `dex` = the wrapper, `receiveToken`
  = the wrapper, `receiveAmount` = the minimum it accepts to receive (its `minOut`), `minFill = amount`, `fee` = the
 -relayer's rate. **BUILT (P2a) on `WrappedToken`**; `ZetherToken` gets it with P3. `WrappedToken` exposes
 +relayer's rate. **BUILT on `WrappedToken` (P2a)**, inherited by `WrappedZetherToken` (P3). Both expose
@@ -7027,26 +7027,26 @@ index 23d5dbc..1af9a81 100644
  2. require `o.receiveToken == address(this)` (`WrapOrderInvalid`); the relayer binding is the underlying's (`submitter` = `msg.sender`, `WrongRelayer`; controller ruling, pending the owner: the wrapper does not repeat it); `o.receiveAmount` is gross, the holder receives `minted − wrapFee`;
 -3. quote `minted = ⌊o.amount · num / den⌋` (Zether: `o.amount`, 1:1) and `wrapFee = ⌈minted · o.fee / 10⁶⌉`
 +3. quote `minted = ⌊o.amount · num / den⌋` and `wrapFee = ⌈minted · o.fee / 10⁶⌉`
-    ([CTR-DEX-11](dex.md#CTR-DEX-11) rounding; `fee = 0` ⇒ 0);
+    ([CTR-DEX-0011](dex.md#CTR-DEX-0011) rounding; `fee = 0` ⇒ 0);
  4. call `underlying.mtxTrade(o, sig, TradeFill(o.amount, minted, wrapFee, msg.sender))` — the underlying checks the
     signature, that the wrapper is `o.dex`, the price `amount·receiveAmount ≤ minted·amount` and the fee bound, and moves
 @@ -610,10 +610,10 @@ empty output — with no symptom until someone has deposited funds.
    address); `initialize` runs in the same call and requires `msg.sender == FACTORY`; implementations lock themselves
    in the constructor.
  - **Zether gate**: `zetherEnabled` default `false`; enabling and creating Zether tokens revert outside chain ids
--  31337/1337 (`ZetherSafety`, [CTR-ZTH-02](zether.md#CTR-ZTH-02)). Built on `OpenFactoryV1` (`:33`, `:65-69`, `:172-175`);
+-  31337/1337 (`ZetherSafety`, [CTR-ZTH-0002](zether.md#CTR-ZTH-0002)). Built on `OpenFactoryV1` (`:33`, `:65-69`, `:172-175`);
 -  `OpenFactory` gets it with P3.
-+  31337/1337 (`ZetherSafety`, [CTR-ZTH-02](zether.md#CTR-ZTH-02)). Built on `OpenFactory` (P3), with the verifier check;
++  31337/1337 (`ZetherSafety`, [CTR-ZTH-0002](zether.md#CTR-ZTH-0002)). Built on `OpenFactory` (P3), with the verifier check;
 +  `OpenFactoryV1` keeps its own until the v1 line moves (P5).
  - **Registrar** is an EOA by default (deployer); it must become a multisig before mainnet. Its only powers are
 -  `registerImplementation`, `deprecate`, and (`OpenFactoryV1` today) `setZetherEnabled`.
 +  `registerImplementation`, `deprecate`, and `setZetherEnabled`.
  - **Same rule on every family**: a fix to an Aptos package, Sui package, Solana program, Cosmos contract, TON or
    Soroban contract is a new deployment at a new address plus voluntary migration by the owners of the balances;
-   accounts on the old deployment keep working with the old code ([CTR-GEN-02](README.md#CTR-GEN-02)).
+   accounts on the old deployment keep working with the old code ([CTR-GEN-0002](README.md#CTR-GEN-0002)).
 @@ -663,7 +663,7 @@ struct TokenConfig {
      uint256 initialSupply; address initialHolder;   // NORMAL* only; initialHolder is ignored when initialSupply == 0
-     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-26), num, den — WRAPPED* only, 1..8
+     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-0026), num, den — WRAPPED* only, 1..8
      RateConfig rate;                           // with RATE_ADJUSTABLE
 -    ConfidentialConfig conf;                   // verifier, auditorKey (empty = no auditor), shieldScale — *_ZETHER only
 +    ConfidentialConfig conf;                   // verifier, auditorKey (empty = none), shieldScale, maxShielded, confidentialFee — *_ZETHER only
@@ -7057,10 +7057,10 @@ index 23d5dbc..1af9a81 100644
  <a id="transitional-built-tokens"></a>
  
  **Transitional (BUILT, P1e).** `OpenFactory` (`src/factory/OpenFactory.sol`, `IOpenFactory.sol`, `IFactoryToken.sol`) is
--built as [CTR-TOK-03](#CTR-TOK-03) and [CTR-TOK-25](#CTR-TOK-25) specify, except that it creates no Zether token and has
--no `setZetherEnabled` (P3); `createDex` and the DEX catalogue are built (P2b-1, [CTR-DEX-24](dex.md#CTR-DEX-24)). `NormalToken` and
-+built as [CTR-TOK-03](#CTR-TOK-03) and [CTR-TOK-25](#CTR-TOK-25) specify, the Zether gate and kinds 2–3 included (P3); `createDex`
-+and the DEX catalogue are built (P2b-1, [CTR-DEX-24](dex.md#CTR-DEX-24)). `NormalToken` and
+-built as [CTR-TOK-0003](#CTR-TOK-0003) and [CTR-TOK-0025](#CTR-TOK-0025) specify, except that it creates no Zether token and has
+-no `setZetherEnabled` (P3); `createDex` and the DEX catalogue are built (P2b-1, [CTR-DEX-0024](dex.md#CTR-DEX-0024)). `NormalToken` and
++built as [CTR-TOK-0003](#CTR-TOK-0003) and [CTR-TOK-0025](#CTR-TOK-0025) specify, the Zether gate and kinds 2–3 included (P3); `createDex`
++and the DEX catalogue are built (P2b-1, [CTR-DEX-0024](dex.md#CTR-DEX-0024)). `NormalToken` and
  `WrappedToken` implement `initialize(creator, version, TokenConfig)` and a constant `kind()` (0 and 1). The v1 line
 -(`ERC20MetaTxV1`, `MetaToken`, `HederaMetaToken`, `ZetherToken`, `MetaTxDex`) stays in the build as `OpenFactoryV1`,
 -`IOpenFactoryV1` and `IFactoryTokenV1` (`createMetaToken`, `createZetherToken`) until the node, clientkeys (P5) and Zether (P3) move; it then goes to
@@ -7094,13 +7094,13 @@ index 23d5dbc..1af9a81 100644
    config says, and an unregistered implementation (version 0) may do anything else with it.
  
 @@ -729,8 +729,8 @@ no `setZetherEnabled` (P3); `createDex` and the DEX catalogue are built (P2b-1,
- The built interface is `IOpenFactory.sol` and the `TokenConfig` block of [CTR-TOK-25](#CTR-TOK-25); the event is
+ The built interface is `IOpenFactory.sol` and the `TokenConfig` block of [CTR-TOK-0025](#CTR-TOK-0025); the event is
  `TokenCreated(token, creator, kind, version, implementation, features, lockedFeatures, owner, underlyings)`, the
  enum `TokenKind { NORMAL, WRAPPED, NORMAL_ZETHER, WRAPPED_ZETHER, NORMAL_PQZ, WRAPPED_PQZ, NORMAL_ZETHER_PQZ,
 -WRAPPED_ZETHER_PQZ }`. The deploy scripts register `NormalToken` as version 1 of `NORMAL`; `WrappedToken` is over EIP-170 and is not
--deployed ([CTR-GEN-06](README.md#CTR-GEN-06), [CTR-TOK-24](#CTR-TOK-24)). Separate `AssetFactory` for action
+-deployed ([CTR-GEN-0006](README.md#CTR-GEN-0006), [CTR-TOK-0024](#CTR-TOK-0024)). Separate `AssetFactory` for action
 +WRAPPED_ZETHER_PQZ }`. The deploy scripts register `NormalToken` as version 1 of `NORMAL` (on a dev chain also both `*_ZETHER`
-+kinds, the gate on); `WrappedToken` is not deployed ([CTR-GEN-06](README.md#CTR-GEN-06), [CTR-TOK-24](#CTR-TOK-24)). Separate `AssetFactory` for action
++kinds, the gate on); `WrappedToken` is not deployed ([CTR-GEN-0006](README.md#CTR-GEN-0006), [CTR-TOK-0024](#CTR-TOK-0024)). Separate `AssetFactory` for action
  contracts: [asset-suite.md](asset-suite.md#templates).
  
  ## <a id="interfaces"></a>7. Interfaces
@@ -7110,7 +7110,7 @@ index 23d5dbc..1af9a81 100644
  | `WrappedLib` (built, 11,654 B) | legs; the core of wrap and unwrap **without a destination** (pull, rate, reserve; pay out); rate changes with timelock; `disableWrap`; the reserve invariant | `WRAPPED*` |
 -| `ZetherLib` | statements, verifier calls, account updates, roll-over, shield / unshield, disclosure entries | `*_ZETHER` |
 +| `ZetherLib` (built, 15,662 B) | statements, verifier calls, account updates, roll-over, shield / unshield, disclosure entries | `*_ZETHER` |
- | `HederaLib` | HIP-632 signature path (`requireValid`, public view, linked; 753 B), HTS associate | all (branch on `IS_HEDERA`, [CTR-TOK-23](#CTR-TOK-23)) |
+ | `HederaLib` | HIP-632 signature path (`requireValid`, public view, linked; 753 B), HTS associate | all (branch on `IS_HEDERA`, [CTR-TOK-0023](#CTR-TOK-0023)) |
  
  - **Pay stays inline** (controller ruling, pending the owner): `mtxPay`, `payWithFee` and `mtxPayReceiverFee` are thin builders over the inline `MetaTransfer` core, which a library cannot call; each checks the `PAYABLE` flag.
 @@ -806,7 +806,7 @@ each library ≤ 24,576 B.
@@ -7124,7 +7124,7 @@ index 23d5dbc..1af9a81 100644
  
 @@ -900,7 +900,7 @@ Unit (forge, `test/v2/`):
  |---|---|
- | Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-15](metatx.md#CTR-MTX-15)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; the built v1 struct is `metatx_v1_kat.json`, read by scaas-node and clientkeys until P5) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
+ | Base | both typehashes pinned (`test_metaTxTypehashIsPinned`, `test_metaTransferTypehashIsPinned`, [CTR-MTX-0015](metatx.md#CTR-MTX-0015)); salted-domain KATs `test/vectors/metatx_kat.json` (v3 `MetaTransaction`, `MetaTxBase`; the built v1 struct is `metatx_v1_kat.json`, read by scaas-node and clientkeys until P5) and `metatransfer_kat.json` plus an `mtxpay` vector with `batch = payLane(payId)`, `nonce = 0` and `mtxExecute` calldata vectors per allowlisted selector, all checked by Solidity, node and the client library (its lane derivation already equals `payLane`); `MetaNonceCancelled`; the allowance rule on every kind (EOA caller and EOA spender of `approve` refused); ERC-1271 400 k only for `SmartKeyAccount` clones; `chainUid()` equals the implementation's; the factory refuses an implementation with another `chainUid()` |
  | Fees | percent on the basis, fee on top, 1 % cap on transfer, payment and `AMOUNT` selectors; `ABSOLUTE` selectors uncapped and `PERCENT` refused; `FeeRecipientIsPayee` for transfer, `pay`, `payWithFee`, bound and relayer-default |
 -| Gasless unwrap and wrap | `mtxExecute(unwrap(…))`: fee in wrapped units after the call; `UnwrapRecipientInvalid` for 0 and `address(this)`; `UnwrapBelowMin`; underlying revert (blacklist mock) reverts fee and nonce; sender-pays fee-on-transfer ⇒ `UnderlyingTransferMismatch`; ERC-777 mock whose hook re-enters (`cancelNonce`, `transfer`) mid-unwrap ⇒ `Reentrancy`; not allowlisted on tier 1; works on a disabled leg and during a pending rate change. `mtxExecute(wrap(…))` pays its fee from minted units. `mtxWrap` on `WrappedToken` (built, P2a; Zether: P3): price, minimum, fee to the relayer, `WrapReceivedMismatch`, unknown underlying refused |
 +| Gasless unwrap and wrap | `mtxExecute(unwrap(…))`: fee in wrapped units after the call; `UnwrapRecipientInvalid` for 0 and `address(this)`; `UnwrapBelowMin`; underlying revert (blacklist mock) reverts fee and nonce; sender-pays fee-on-transfer ⇒ `UnderlyingTransferMismatch`; ERC-777 mock whose hook re-enters (`cancelNonce`, `transfer`) mid-unwrap ⇒ `Reentrancy`; not allowlisted on tier 1; works on a disabled leg and during a pending rate change. `mtxExecute(wrap(…))` pays its fee from minted units. `mtxWrap` on `WrappedToken` (built, P2a; `WRAPPED_ZETHER` P3): price, minimum, fee to the relayer, `WrapReceivedMismatch`, unknown underlying refused |
@@ -7163,21 +7163,21 @@ index eab8a28..edf1994 100644
  ## 1. Scope
  
  <a id="scope"></a>
--<a id="CTR-ZTH-01"></a>**CTR-ZTH-01** — **Full classical Zether** (owner): `ZetherToken` clones through the factory,
-+<a id="CTR-ZTH-01"></a>**CTR-ZTH-01** — **Full classical Zether** (owner): the `*_ZETHER` kinds clone through the factory,
+-<a id="CTR-ZTH-0001"></a>**CTR-ZTH-0001** — **Full classical Zether** (owner): `ZetherToken` clones through the factory,
++<a id="CTR-ZTH-0001"></a>**CTR-ZTH-0001** — **Full classical Zether** (owner): the `*_ZETHER` kinds clone through the factory,
  verifiers for bn254 **and** BLS12-381 (the curve is a deploy-time parameter of each token: the creator chooses the
  verifier at `initialize`, there is no setter and no system-wide curve; the prover is generic over the curve), ElGamal
  `acc/pending` balances, two `zetherRollOver` modes (`PUBLIC` default, `OWNER_ONLY` opt-in per account, with an on-chain
 @@ -266,13 +266,11 @@ flowchart LR
- <a id="CTR-ZTH-35"></a>**CTR-ZTH-35** — **`zetherShield` draws from the caller's public balance** (owner):
+ <a id="CTR-ZTH-0035"></a>**CTR-ZTH-0035** — **`zetherShield` draws from the caller's public balance** (owner):
  `zetherShield(encodedY, amount)` always debits `amount · shieldScale` public Zether units from `_msgSender()` and adds `amount`
  to `totalShielded`, instead of pulling the underlying a second time — one path for every Zether token. The escrow
 -invariant (`underlying held ≥ totalSupply + totalShielded · shieldScale`, `ZetherToken.sol:619-623`) is unchanged by
-+invariant (`underlying held ≥ totalSupply + totalShielded · shieldScale`, [CTR-ZTH-44](#CTR-ZTH-44)) is unchanged by
++invariant (`underlying held ≥ totalSupply + totalShielded · shieldScale`, [CTR-ZTH-0044](#CTR-ZTH-0044)) is unchanged by
  construction: the underlying is already held for those public units. A holder of an outside underlying wraps, then
  funds — two direct calls, or one gasless `mtxBatch` of `mtxExecute(wrap)` and `mtxExecute(zetherShield)`; an EOA holding a
- SCaaS underlying wraps by signature (`mtxWrap`, [CTR-TOK-20](token-wrappers.md#CTR-TOK-20)), then funds. Without it, an
- EOA holding a SCaaS underlying could not shield at all (it cannot approve, [CTR-TOK-01](token-wrappers.md#CTR-TOK-01)).
+ SCaaS underlying wraps by signature (`mtxWrap`, [CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020)), then funds. Without it, an
+ EOA holding a SCaaS underlying could not shield at all (it cannot approve, [CTR-TOK-0001](token-wrappers.md#CTR-TOK-0001)).
 -**Transitional (BUILT):** `fund` (now `zetherShield`) pulls `amount·shieldScale` underlying from `msg.sender` through `transferFrom`, the
 -spender being the token contract itself.
  - **transfer:** the sender proves over `acc`. Effect:
@@ -7188,8 +7188,8 @@ index eab8a28..edf1994 100644
  
  The token **builds** the statement from storage + payload; the prover builds exactly the same. `P` = the bytes of one
 -point. Header (416 bytes, common to every op; **SPECIFIED** — the built header is 384 bytes, without the `chainUid`
--word at offset 96 and with every later field 32 bytes earlier, [CTR-ZTH-36](#CTR-ZTH-36)):
-+point. Header (416 bytes, common to every op, `chainUid` at offset 96, [CTR-ZTH-36](#CTR-ZTH-36); built in P3, the
+-word at offset 96 and with every later field 32 bytes earlier, [CTR-ZTH-0036](#CTR-ZTH-0036)):
++point. Header (416 bytes, common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-ZTH-0036); built in P3, the
 +verifier reads `fee` at 288 and `amount` at 352):
  
  | Offset | Len | Field |
@@ -7203,28 +7203,28 @@ index eab8a28..edf1994 100644
 -(BUILT):** these digests carry `block.chainid` only, and the registry takes no `chainUid`.
 +it checks raw digests, every caller's digest carries `chainUid` itself. **Built (P3)** for every token-side digest and
 +the prover (which also mixes `chainUid` into its `s`); the vectors are regenerated. **Transitional:** the built registry
-+takes no `chainUid` until the UA registry replaces it ([CTR-UA-22](accounts.md#CTR-UA-22); controller ruling, pending the owner).
++takes no `chainUid` until the UA registry replaces it ([CTR-UA-0022](accounts.md#CTR-UA-0022); controller ruling, pending the owner).
  
  Points:
  
 @@ -516,7 +514,7 @@ every recipient: handing `s` to a checker opens every leg of that transfer, deco
- opening without `s` is [`SENDER_CP`](#CTR-ZTH-40)). The default entry point `zetherTransfer` is the
- multi-recipient transfer in mode HASH ([CTR-ZTH-38](#CTR-ZTH-38)); the single-recipient format above is kept unchanged
+ opening without `s` is [`SENDER_CP`](#CTR-ZTH-0040)). The default entry point `zetherTransfer` is the
+ multi-recipient transfer in mode HASH ([CTR-ZTH-0038](#CTR-ZTH-0038)); the single-recipient format above is kept unchanged
  (same payload, statement, proof, proof system id and full-bundle storage) under the name `zetherTransferSingle`.
--The statement header stays the BUILT 384-byte layout (the `chainUid` word is [CTR-ZTH-36](#CTR-ZTH-36)).
+-The statement header stays the BUILT 384-byte layout (the `chainUid` word is [CTR-ZTH-0036](#CTR-ZTH-0036)).
 +The statement header is the common header of [Statement](#statement-byte-layout) (with `chainUid`).
  
  **Relation and proof.** Witness: `x, s, v_1..v_M, b' = b − Σv_j − fee, γ_vj, γ_b`. Ciphertexts (shared `s`, shared
  `D_out = [s]G`):
 @@ -606,10 +604,8 @@ meta-transaction layer, not a parallel branch): Zether is a `ZetherLayer` on `Me
- ([CTR-MTX-07](metatx.md#CTR-MTX-07)). Every confidential token is relayable through the same pipeline
- ([metatx.md](metatx.md)); the post-quantum class follows the same rule ([CTR-PQZ-15](pq-zero-knowledge.md#CTR-PQZ-15)). The
+ ([CTR-MTX-0007](metatx.md#CTR-MTX-0007)). Every confidential token is relayable through the same pipeline
+ ([metatx.md](metatx.md)); the post-quantum class follows the same rule ([CTR-PQZ-0015](pq-zero-knowledge.md#CTR-PQZ-0015)). The
  envelope (`ZetherMetaTx`, `_executeOp`, `relayed*`) is gone: every Zether entry point is an allowlisted self-call of
--`mtxExecute` ([CTR-ZTH-34](#CTR-ZTH-34), [CTR-MTX-19](metatx.md#CTR-MTX-19)). **Transitional (BUILT, removed in P3):**
+-`mtxExecute` ([CTR-ZTH-0034](#CTR-ZTH-0034), [CTR-MTX-0019](metatx.md#CTR-MTX-0019)). **Transitional (BUILT, removed in P3):**
 -`ZetherToken` carries a separate `ZetherMetaTx` mixin that uses `MetaTxLib` read-only, with its own pipeline, domain
 -`("SCaaS ZetherToken", "1", chainId, token)` and envelope ops (`m.data = op ‖ abi.encode(...)`, `m.to = address(0)`,
 -`m.value = 0`); it disappears into the base.
-+`mtxExecute` ([CTR-ZTH-34](#CTR-ZTH-34), [CTR-MTX-19](metatx.md#CTR-MTX-19)). **Built (P3)**; the old `ZetherToken` with
++`mtxExecute` ([CTR-ZTH-0034](#CTR-ZTH-0034), [CTR-MTX-0019](metatx.md#CTR-MTX-0019)). **Built (P3)**; the old `ZetherToken` with
 +its `ZetherMetaTx` mixin (own pipeline, envelope ops, salt-less domain) is in `legacy/p3/`, not built.
  
  Three layers:
@@ -7232,20 +7232,20 @@ index eab8a28..edf1994 100644
 @@ -631,12 +627,11 @@ envelopeBinding = keccak256(abi.encode(
  ```
  
- `MetaTransaction` has no `to`/`value` ([CTR-MTX-15](metatx.md#CTR-MTX-15)), so the binding carries none; the
--binding and statement vectors regenerate with those of [CTR-ZTH-36](#CTR-ZTH-36). **Transitional (BUILT):** the built
+ `MetaTransaction` has no `to`/`value` ([CTR-MTX-0015](metatx.md#CTR-MTX-0015)), so the binding carries none; the
+-binding and statement vectors regenerate with those of [CTR-ZTH-0036](#CTR-ZTH-0036). **Transitional (BUILT):** the built
 -binding also hashes `m.to` and `m.value` of the single 11-field struct.
-+binding and statement vectors are regenerated with those of [CTR-ZTH-36](#CTR-ZTH-36) (built, P3).
++binding and statement vectors are regenerated with those of [CTR-ZTH-0036](#CTR-ZTH-0036) (built, P3).
  
  It is part of the statement (`ZTX_V1_RELAYED`); direct calls use `ZTX_V1_DIRECT` with binding 0. The base computes it
 -in step 5 of `mtxExecute` and passes it to the self-call through the transient ticket
--([CTR-ZTH-34](#CTR-ZTH-34)); a function reads it only while `msg.sender == address(this)` and the ticket is live, else
+-([CTR-ZTH-0034](#CTR-ZTH-0034)); a function reads it only while `msg.sender == address(this)` and the ticket is live, else
 +in step 5 of `mtxExecute` (its `_envelopeBinding` hook, which the token implements) and passes it to the self-call
-+through the transient ticket ([CTR-ZTH-34](#CTR-ZTH-34)); a function reads it only while `msg.sender == address(this)` and the ticket is live, else
++through the transient ticket ([CTR-ZTH-0034](#CTR-ZTH-0034)); a function reads it only while `msg.sender == address(this)` and the ticket is live, else
  it proves with binding 0. Consequences:
  stripping the proof out of its envelope and calling directly ⇒ the statement carries `ZTX_V1_DIRECT`, binding 0 ⇒ the
  transcript differs ⇒ revert; putting the proof into another envelope (other `from`/`batch`/`nonce`/expiry/fee) ⇒ the
-@@ -659,12 +654,11 @@ the base's step 6, `FIXED` absolute or `NONE` (fee class `ABSOLUTE`, [CTR-MTX-20
+@@ -659,12 +654,11 @@ the base's step 6, `FIXED` absolute or `NONE` (fee class `ABSOLUTE`, [CTR-MTX-0020
  (`confidentialFee` to the beneficiary) is unchanged. The dynamic arguments are re-encoded canonically by the node
  before it computes the mesh `intent_id`. The `rollOver*` functions stay outside the allowlist: `zetherRollOver` needs no
  signature, and `zetherRollOverSigned`/`zetherSetRollOverMode` carry their own signature, so anyone can relay them.
@@ -7262,7 +7262,7 @@ index eab8a28..edf1994 100644
 +neither change the leg, drop `minOut` nor become a `zetherUnshield` (controller rulings, pending the owner).
  
  <a id="direct-transfer"></a>
- <a id="CTR-ZTH-13"></a>**CTR-ZTH-13** — **A direct call carries no outer fee.** The caller (`msg.sender`) pays its own
+ <a id="CTR-ZTH-0013"></a>**CTR-ZTH-0013** — **A direct call carries no outer fee.** The caller (`msg.sender`) pays its own
 @@ -672,12 +666,12 @@ gas, statement `ZTX_V1_DIRECT`, `envelopeBinding = 0`; the outer fee lives only
  
  ```
@@ -7280,26 +7280,26 @@ index eab8a28..edf1994 100644
  and 7 parameters push every Solidity caller into *stack too deep* with legacy codegen.) `authSig` is present on
 @@ -722,25 +716,20 @@ already is one constant per token, but nothing forbids an outer `FIXED` fee chos
  <a id="fee-would-stick"></a>
- <a id="CTR-ZTH-23"></a>**CTR-ZTH-23** — The outer fee recipient = m.feeRecipient or `msg.sender`; a resolved
+ <a id="CTR-ZTH-0023"></a>**CTR-ZTH-0023** — The outer fee recipient = m.feeRecipient or `msg.sender`; a resolved
  recipient `== address(token)` reverts `FeeWouldStick` (as in the DEX); the base also refuses every transfer **to**
--`address(this)` (`TransferToSelf`, [CTR-MTX-18](metatx.md#CTR-MTX-18)). The built `ZetherMetaTx` checks only 0
+-`address(this)` (`TransferToSelf`, [CTR-MTX-0018](metatx.md#CTR-MTX-0018)). The built `ZetherMetaTx` checks only 0
 -(`ZetherMetaTx.sol:74-75`), so such a
 -fee would be stuck forever in the token's own public ERC-20 balance. Status **SPECIFIED**; test included.
-+`address(this)` (`TransferToSelf`, [CTR-MTX-18](metatx.md#CTR-MTX-18)). **Built (P3):** the base's `TransferToSelf`
++`address(this)` (`TransferToSelf`, [CTR-MTX-0018](metatx.md#CTR-MTX-0018)). **Built (P3):** the base's `TransferToSelf`
 +refuses it in step 6 (no separate `FeeWouldStick` error; controller ruling, pending the owner).
  
  <a id="erc1271-cap"></a>
- <a id="CTR-ZTH-21"></a>**CTR-ZTH-21** — Zether envelopes get the same ERC-1271 cap as every token of the base
- ([CTR-ACC-05](accounts.md#CTR-ACC-05)): 400 k when `m.from.codehash` is the `SmartKeyAccount` clone codehash
+ <a id="CTR-ZTH-0021"></a>**CTR-ZTH-0021** — Zether envelopes get the same ERC-1271 cap as every token of the base
+ ([CTR-ACC-0005](accounts.md#CTR-ACC-0005)): 400 k when `m.from.codehash` is the `SmartKeyAccount` clone codehash
 -(immutable at `initialize`/deploy), else 50 k. The built mixin uses `staticcall{gas: 50_000}` (`ZetherMetaTx.sol:123`), so a passkey
 -`SmartKeyAccount` clone always fails `MetaTxBadSignature` on envelopes. The built registry is not changed (the UA
--registry replaces it and already sets 400 k, [CTR-UA-17](accounts.md#CTR-UA-17)). Test: an envelope signed by a
+-registry replaces it and already sets 400 k, [CTR-UA-0017](accounts.md#CTR-UA-0017)). Test: an envelope signed by a
 -real passkey `SmartKeyAccount` passes (the built `test_smartAccount1271Auth` uses only a `Mock1271Wallet` ECDSA). Status **SPECIFIED**.
 +(immutable at `initialize`/deploy), else 50 k. **Built (P3)** through the base (`MetaTokenBase._erc1271Gas`); the built
-+registry is not changed (the UA registry replaces it and already sets 400 k, [CTR-UA-17](accounts.md#CTR-UA-17)). An
++registry is not changed (the UA registry replaces it and already sets 400 k, [CTR-UA-0017](accounts.md#CTR-UA-0017)). An
 +envelope test with a real passkey `SmartKeyAccount` is open (a `Mock1271Wallet` signer is tested).
  
- Pipeline order: the base's ([CTR-MTX-17](metatx.md#CTR-MTX-17)) — relayer → expiry → mode → nonce → signature →
+ Pipeline order: the base's ([CTR-MTX-0017](metatx.md#CTR-MTX-0017)) — relayer → expiry → mode → nonce → signature →
  shape (allowlist, fee class) → nonce written → the self-call (cheap op checks `accSeq`, `sendCounter`, registration,
  lengths, then **proof verification**, then effects) → outer fee from the public balance → event; a failure anywhere
  reverts everything. Relayers simulate first, so an envelope whose signer lacks the fee is refused at intake.
@@ -7308,39 +7308,39 @@ index eab8a28..edf1994 100644
 -for its fee reverts before any precompile.
  
  <a id="no-memo"></a>
- <a id="CTR-ZTH-12"></a>**CTR-ZTH-12** — **No AEAD memo**; the client decrypts balances itself, with the configurable BSGS
+ <a id="CTR-ZTH-0012"></a>**CTR-ZTH-0012** — **No AEAD memo**; the client decrypts balances itself, with the configurable BSGS
 @@ -870,8 +859,7 @@ e = hashToScalar(keccak256("SCAAS-ZETHER-DISCLOSE-V1" ‖ be32(chainid) ‖ chai
  
  `j` is in the challenge for every kind (single format: `j = 0`); the disclosure vectors changed with it. The nonce `k`
  is hedged (`H(secret ‖ statement ‖ rng)`): a repeated `k` over two openings reveals the secret. The prover's
 -`verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`). **Transitional (BUILT):** the
--challenge carries `block.chainid` and no `chainUid` ([CTR-ZTH-36](#CTR-ZTH-36)).
+-challenge carries `block.chainid` and no `chainUid` ([CTR-ZTH-0036](#CTR-ZTH-0036)).
 +`verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`); `chainUid` built in P3.
  
  Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "pass", because `[amount]G` depends only on
  `amount mod r`; `2^64 < r`, so each `[amount]G` has exactly one valid `amount`), `z < r`, `e ≠ 0`; `A1`, `A2` go into the
-@@ -885,7 +873,8 @@ sender's `s` opens only this transfer, [CTR-ZTH-30](#CTR-ZTH-30)).
- ([CTR-ZTH-38](#CTR-ZTH-38)), the single format stores the full bundle: **bn254 256 B** (≈ 9 slots, ≈ +200 k gas), **BLS12-381 512 B** (4 points × 128 B,
+@@ -885,7 +873,8 @@ sender's `s` opens only this transfer, [CTR-ZTH-0030](#CTR-ZTH-0030)).
+ ([CTR-ZTH-0038](#CTR-ZTH-0038)), the single format stores the full bundle: **bn254 256 B** (≈ 9 slots, ≈ +200 k gas), **BLS12-381 512 B** (4 points × 128 B,
  ≈ 17 slots, ≈ +375 k gas — estimate); `be32(amount)` already has room for 64 bits. Unsupported underlyings (fee-on-transfer,
- rebasing) are the `WrappedLib` rule ([CTR-TOK-11](token-wrappers.md#CTR-TOK-11)). The built NatSpec of
+ rebasing) are the `WrappedLib` rule ([CTR-TOK-0011](token-wrappers.md#CTR-TOK-0011)). The built NatSpec of
 -`ITransferDisclosure.sol:24` ("no extra gas at transfer") is wrong and is corrected with the next fix.
 +`ITransferDisclosure.sol:24` ("no extra gas at transfer") is corrected in P3, where HASH stores its hash in one `bytes32`
-+slot as CTR-ZTH-38 says (built: a 32-byte `bytes`, two slots).
++slot as CTR-ZTH-0038 says (built: a 32-byte `bytes`, two slots).
  
  <a id="auditor"></a>
- <a id="CTR-ZTH-09"></a>**CTR-ZTH-09** — **The auditor key is immutable**, set at `initialize` (there is no setter, so
+ <a id="CTR-ZTH-0009"></a>**CTR-ZTH-0009** — **The auditor key is immutable**, set at `initialize` (there is no setter, so
 @@ -919,7 +908,8 @@ client exports a standalone evidence file `(entryRef, v, s, chainId, tokenAddres
  storage (per-UA `acc`/`pending`, counters, `totalShielded`, disclosure entries) and the external stubs of
- [CTR-ZTH-45](#CTR-ZTH-45); the logic is `ZetherLib`. The verifier (curve) and the auditor key are chosen at creation and
+ [CTR-ZTH-0045](#CTR-ZTH-0045); the logic is `ZetherLib`. The verifier (curve) and the auditor key are chosen at creation and
  immutable; the registry address is an implementation immutable; the dev-chain gate `ZetherSafety` stays
--([safety gate](#safety-gate)). `ZetherDisclosure` stays as built ([CTR-ZTH-43](#CTR-ZTH-43)); the prover views move to
+-([safety gate](#safety-gate)). `ZetherDisclosure` stays as built ([CTR-ZTH-0043](#CTR-ZTH-0043)); the prover views move to
 +([safety gate](#safety-gate)). `ZetherDisclosure` stays as built but for `chainUid` in its challenge (P3, controller
-+ruling, pending the owner; [CTR-ZTH-43](#CTR-ZTH-43)); the prover views move to
- `ZetherStatements` ([CTR-ZTH-46](#CTR-ZTH-46)).
++ruling, pending the owner; [CTR-ZTH-0043](#CTR-ZTH-0043)); the prover views move to
+ `ZetherStatements` ([CTR-ZTH-0046](#CTR-ZTH-0046)).
  
  All rules of the multi-recipient design (Z1–Z13,
-@@ -930,15 +920,15 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-26](token-
- ([CTR-ZTH-04](#CTR-ZTH-04); shielded amounts are bounded by `2^54`).
+@@ -930,15 +920,15 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-0026](token-
+ ([CTR-ZTH-0004](#CTR-ZTH-0004); shielded amounts are bounded by `2^54`).
  
  - **Reserve invariant.** `WRAPPED_ZETHER`: `Σ_i ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply() + totalShielded·shieldScale`,
 -  checked after every operation that moves value out. `totalSupply()` counts public balances only (the ERC-20 meaning);
@@ -7351,16 +7351,16 @@ index eab8a28..edf1994 100644
  - **The minter never mints shielded.** `MINTABLE` on `NORMAL_ZETHER` mints public balance only; shielded value exists only
    through `zetherShield` / `zetherWrapShield`, which take public units or an underlying deposit.
  - **Fees.** The inner confidential fee (fixed per token, credited to the beneficiary UA) stays in `ZetherLib`. Relaying
-   goes through the base ([CTR-ZTH-34](#CTR-ZTH-34)).
+   goes through the base ([CTR-ZTH-0034](#CTR-ZTH-0034)).
 -- **Removed from the built `ZetherToken`:** its own underlying and `wrap`/`unwrap`/`fund`, `_checkEscrow`,
 -  `ZetherMetaTx` and the envelope, the v1 `IFactoryToken` init, the name `burn`, the prover views (to
 -  `ZetherStatements`).
 +- **Removed with the built `ZetherToken`** (now in `legacy/p3/`): its own underlying, `wrap`/`unwrap`/`fund`,
 +  `_checkEscrow`, `UnsupportedUnderlying`, `ZetherMetaTx` and the envelope, the v1 init, `burn`, the prover views.
  
- <a id="CTR-ZTH-45"></a>**CTR-ZTH-45** — **Entry points and names** (owner, T5). Zether entry points carry the prefix
- `zether` (classical) or `pqz` ([CTR-PQZ-22](pq-zero-knowledge.md#CTR-PQZ-22)); `shieldScale` as above.
-@@ -955,18 +945,17 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-26](token-
+ <a id="CTR-ZTH-0045"></a>**CTR-ZTH-0045** — **Entry points and names** (owner, T5). Zether entry points carry the prefix
+ `zether` (classical) or `pqz` ([CTR-PQZ-0022](pq-zero-knowledge.md#CTR-PQZ-0022)); `shieldScale` as above.
+@@ -955,18 +945,17 @@ leg may be the native coin like on every `WRAPPED*` kind ([CTR-TOK-0026](token-
  `NORMAL_ZETHER` has `zetherShield` / `zetherUnshield` only. Events follow the names (`ZetherShielded`, `ZetherUnshielded`,
  `ZetherTransfer`, `ZetherTransferMulti`, …). There is no `zetherRegister` / `pqzRegister` (T6): the registry's
  `register` is relayable (PoP over `popDigest(ua, authRef)`, anyone submits, [accounts.md](accounts.md)), and the
@@ -7374,18 +7374,18 @@ index eab8a28..edf1994 100644
 +`zetherShield` takes the encoded key, `zetherWrapShield` the UA; the two underlying paths emit only `ZetherShielded` /
 +`ZetherUnshielded`, since nothing is minted or burnt (controller ruling, pending the owner).
  
- <a id="CTR-ZTH-46"></a>**CTR-ZTH-46** — **The prover views live in a stateless `ZetherStatements`** (owner, T14; pairs
+ <a id="CTR-ZTH-0046"></a>**CTR-ZTH-0046** — **The prover views live in a stateless `ZetherStatements`** (owner, T14; pairs
  with `ZetherDisclosure`). It serves `transferStatement`, `transferStatementSingle` and `unshieldStatement` (built:
  `burnStatement`) from the token's `accountState`, so the token carries no prover-only view; no admin, no upgrade, one
- stateless instance, as `ZetherDisclosure` ([CTR-ZTH-43](#CTR-ZTH-43)); it reads the curve from the token. Its output is the byte layout of [Statement](#statement-byte-layout) and
+ stateless instance, as `ZetherDisclosure` ([CTR-ZTH-0043](#CTR-ZTH-0043)); it reads the curve from the token. Its output is the byte layout of [Statement](#statement-byte-layout) and
 -nothing else. **Transitional (BUILT):** the views are on `ZetherToken`, which is over EIP-170 ([Gas](#gas)); the move
 -is P3.
 +nothing else. **Built (P3)**; every view takes `envelopeBinding` (`transferStatement` too: a multi-recipient transfer
 +relays), and `unshieldUnwrapStatement` / `unwrapBinding` serve `zetherUnshieldUnwrap` (controller ruling, pending the owner).
  
- <a id="CTR-ZTH-47"></a>**CTR-ZTH-47** — **Regulated flags are refused on confidential kinds** (owner, T11). The flags
+ <a id="CTR-ZTH-0047"></a>**CTR-ZTH-0047** — **Regulated flags are refused on confidential kinds** (owner, T11). The flags
  valid on `NORMAL_ZETHER` / `WRAPPED_ZETHER` are `PAYABLE`; `MINTABLE` / `BURNABLE` (`NORMAL_ZETHER`);
-@@ -994,9 +983,9 @@ chain is open ([CTR-ZTH-33](#CTR-ZTH-33)). Post-quantum Zether serves the privat
+@@ -994,9 +983,9 @@ chain is open ([CTR-ZTH-0033](#CTR-ZTH-0033)). Post-quantum Zether serves the privat
  default; the check is repeated in `initialize` and in the verifier and registry constructors. Adding a chain = a change
  of `ZetherSafety` + a new deployment, after the cryptographic audit.
  
@@ -7399,14 +7399,14 @@ index eab8a28..edf1994 100644
  - The NatSpec of every Zether contract carries **UNAUDITED — NOT FOR PRODUCTION FUNDS**.
  
 @@ -1012,8 +1001,8 @@ both stay supported per token meanwhile.
- <a id="CTR-ZTH-20"></a>**CTR-ZTH-20** — **Clients and the gateway pin the canonical verifier and registry.** A wallet
+ <a id="CTR-ZTH-0020"></a>**CTR-ZTH-0020** — **Clients and the gateway pin the canonical verifier and registry.** A wallet
  (the client library) and the node gateway accept a Zether token only when `verifier()` is in the chain's published list
  of **canonical** verifiers and `registry()` equals the chain's canonical registry. The factory does not refuse others
 -(`_checkVerifier` only requires code + `isSupportedOnThisChain()`, `OpenFactoryV1.sol:179-190`; `initialize` only
 -requires the registry to have code, `ZetherToken.sol:136`) — "provenance instead of gatekeeping"
 +(`OpenFactory._checkZether`, as the v1 `_checkVerifier`, only requires code + `isSupportedOnThisChain()`; the registry is
 +an implementation immutable checked only for code) — "provenance instead of gatekeeping"
- ([CTR-TOK-17](token-wrappers.md#CTR-TOK-17)) — so a v1 token from a registered implementation could still carry a fake
+ ([CTR-TOK-0017](token-wrappers.md#CTR-TOK-0017)) — so a v1 token from a registered implementation could still carry a fake
  verifier (returning `true` for every proof ⇒ `zetherUnshield` drains the escrow) or a fake registry (`requireAuthorized` a no-op).
  
 @@ -1086,7 +1075,7 @@ Limits (shielded units; for a 6-decimal stablecoin kept to 2 decimals, `shieldSc
@@ -7434,7 +7434,7 @@ index eab8a28..edf1994 100644
 +| `ZetherLib` / `ZetherStatements` / `ZetherDisclosure` | 15,662 / 7,311 / 5,021 |
 +| `ZetherVerifierBn254` / `ZetherVerifierBls12381` | 15,955 / 16,312 |
  
--**Transitional (BUILT):** the disclosure split ([CTR-ZTH-43](#CTR-ZTH-43)) takes 2,972 B off the token, which is still
+-**Transitional (BUILT):** the disclosure split ([CTR-ZTH-0043](#CTR-ZTH-0043)) takes 2,972 B off the token, which is still
 -over EIP-170 by 4,363 B. The next candidates are the prover-only views (`transferStatement*`, `unshieldStatement`) and the
 -meta-tx relay path; not done.
  
@@ -7442,7 +7442,7 @@ index eab8a28..edf1994 100644
  envelope), so the node refuses to relay Zether with the default; a chain with Zether sets `max_gas_per_tx` ≥ 4.2 M (`max_gas_per_tx ≥ 4.2 M`; BLS
 @@ -1318,7 +1303,7 @@ handler (using `test/zether/helpers/ZetherProver.sol`) over random shield/transf
  Σ of the `acc` + `pending` exponents = `totalShielded ≤ maxDecryptableShielded`, escrow `held ≥ totalSupply +
- totalShielded·shieldScale` ([CTR-ZTH-18](#CTR-ZTH-18)); (b) BLS points outside the subgroup placed in the
+ totalShielded·shieldScale` ([CTR-ZTH-0018](#CTR-ZTH-0018)); (b) BLS points outside the subgroup placed in the
  statement/proof (`C_out`, `D_out`, `A_*`, `L_j`) ⇒ `verifyTransfer` false/revert (the implicit subgroup check through
 -MSM); (c) `D_out = O` is refused (the check exists at `ZetherVerifier.sol:170`). Status **SPECIFIED** (the built suite has none of the three).
 +MSM); (c) `D_out = O` is refused (`ZetherVerifier.sol`). **Built (P3):** (a) `ZetherInvariant.t`, (b) and (c) `ZetherVerifier.t`.
@@ -7453,18 +7453,18 @@ index eab8a28..edf1994 100644
                                          ZetherTypes.UA beneficiary) external returns (bytes32 entryRef);    // one recipient
      function zetherUnshield(bytes calldata payload, bytes calldata proof, bytes calldata authSig,
                    ZetherTypes.UA beneficiary, address to, uint256 amount) external;
--    function zetherWrapShield(address u, uint256 amountIn, ZetherTypes.UA ua) external payable;   // CTR-ZTH-45; payable for a native leg
+-    function zetherWrapShield(address u, uint256 amountIn, ZetherTypes.UA ua) external payable;   // CTR-ZTH-0045; payable for a native leg
 +    function zetherWrapShield(address u, uint256 amountIn, ZetherTypes.UA ua) external payable;   // WRAPPED_ZETHER; payable for a native leg
      function zetherUnshieldUnwrap(bytes calldata payload, bytes calldata proof, bytes calldata authSig,
                    ZetherTypes.UA beneficiary, address u, address recipient, uint256 amount, uint256 minOut) external;
-     // wrap / unwrap / mtxWrap and the legs are the WrappedLib surface of WRAPPED_ZETHER (CTR-TOK-24), not repeated here
+     // wrap / unwrap / mtxWrap and the legs are the WrappedLib surface of WRAPPED_ZETHER (CTR-TOK-0024), not repeated here
 @@ -1378,11 +1363,13 @@ interface IZetherToken is IERC20MetaTx {
      // provenance: factory(), creator(), implementation(), version()
  }
  
--interface IZetherStatements {            // stateless prover views, CTR-ZTH-46 (built: on IZetherToken)
+-interface IZetherStatements {            // stateless prover views, CTR-ZTH-0046 (built: on IZetherToken)
 -    function transferStatement(address token, bytes calldata payload, ZetherTypes.UA beneficiary, ZetherTypes.TransferMode mode) external view returns (bytes memory);
-+interface IZetherStatements {            // stateless prover views, CTR-ZTH-46 (built: ZetherStatements, P3)
++interface IZetherStatements {            // stateless prover views, CTR-ZTH-0046 (built: ZetherStatements, P3)
 +    function transferStatement(address token, bytes calldata payload, ZetherTypes.UA beneficiary, ZetherTypes.TransferMode mode,
 +                               bytes32 envelopeBinding) external view returns (bytes memory);
      function transferStatementSingle(address token, bytes calldata payload, ZetherTypes.UA beneficiary, bytes32 envelopeBinding) external view returns (bytes memory);
@@ -7473,32 +7473,32 @@ index eab8a28..edf1994 100644
 +    // + unshieldUnwrapStatement(…, address u, uint256 minOut, bytes32 envelopeBinding), unwrapBinding(u, minOut)
  }
  
- interface ITransferDisclosure {          // implemented by the stateless ZetherDisclosure (CTR-ZTH-43)
+ interface ITransferDisclosure {          // implemented by the stateless ZetherDisclosure (CTR-ZTH-0043)
 diff --git a/docs/history/dropped-artifacts.tsv b/docs/history/dropped-artifacts.tsv
 index 4ce5423..3fdab84 100644
 --- a/docs/history/dropped-artifacts.tsv
 +++ b/docs/history/dropped-artifacts.tsv
 @@ -767,3 +767,20 @@ FactoryV2.t.sol	renamed	P1e: smartcontracts/evm/test/v2/Factory.t.sol, contracts
- createTiered(META_SINGLE, …)	obsolete	P1e: createToken(WRAPPED, version, cfg, salt), contracts/token-wrappers.md#CTR-TOK-25
- createMetaToken(1, underlying, abi.encode(name, symbol, 0, 0, address(0)), salt)	obsolete	P1e: createToken(WRAPPED, version, cfg, salt) with one leg, contracts/token-wrappers.md#CTR-TOK-25; the v1 createMetaToken stays on OpenFactoryV1
+ createTiered(META_SINGLE, …)	obsolete	P1e: createToken(WRAPPED, version, cfg, salt), contracts/token-wrappers.md#CTR-TOK-0025
+ createMetaToken(1, underlying, abi.encode(name, symbol, 0, 0, address(0)), salt)	obsolete	P1e: createToken(WRAPPED, version, cfg, salt) with one leg, contracts/token-wrappers.md#CTR-TOK-0025; the v1 createMetaToken stays on OpenFactoryV1
  28	obsolete	solc 0.8.28 pin; the pin is 0.8.37 with evm_version osaka since 2026-10-11 (contracts/README.md build pins)
 +smartcontracts/src/zether/**	internal-path	contracts/zether.md header: the sources live under smartcontracts/evm/src/zether (P3)
 +smartcontracts/src/…	internal-path	contracts/zether.md header: every contract path is under smartcontracts/evm/
 +smartcontracts/test/…	internal-path	contracts/zether.md header: every test path is under smartcontracts/evm/
-+rollOverBatch	renamed	zetherRollOverBatch, contracts/zether.md#CTR-ZTH-45 (P3)
-+("SCaaS ZetherToken", "1", chainId, token)	obsolete	salt-less domain of the built ZetherMetaTx, in legacy/p3; the salted domain is contracts/metatx.md#CTR-MTX-02
-+m.data = op ‖ abi.encode(...)	obsolete	hand-written envelope ops of ZetherMetaTx (legacy/p3); m.data is the real calldata, contracts/zether.md#CTR-ZTH-34
-+m.to = address(0)	obsolete	the 11-field LegacyMetaTransaction of ZetherMetaTx (legacy/p3); MetaTransaction has no to, contracts/metatx.md#CTR-MTX-15
-+OP_ZTRANSFER = bytes4(keccak256("zetherTransfer(bytes,bytes,bytes,bytes32)"))	obsolete	envelope op of ZetherMetaTx (legacy/p3); zetherTransfer is the multi-recipient entry, contracts/zether.md#CTR-ZTH-34
-+ZetherMetaTx.sol:74-75	obsolete	line reference into legacy/p3; the fee recipient rule is contracts/zether.md#CTR-ZTH-23
-+ZetherMetaTx.sol:123	obsolete	line reference into legacy/p3; the ERC-1271 cap is contracts/zether.md#CTR-ZTH-21
-+ZetherToken.sol:136	obsolete	line reference into legacy/p3; the registry is an implementation immutable, contracts/zether.md#CTR-ZTH-44
-+test_smartAccount1271Auth	obsolete	test of the built ZetherToken (legacy/p3); the envelope ERC-1271 test is ZetherRelay.t, contracts/zether.md#CTR-ZTH-21
-+ZetherVerifier.sol:170	obsolete	line reference; the D_out = O check is pinned by test_dOutIdentityRejected, contracts/zether.md#CTR-ZTH-22
++rollOverBatch	renamed	zetherRollOverBatch, contracts/zether.md#CTR-ZTH-0045 (P3)
++("SCaaS ZetherToken", "1", chainId, token)	obsolete	salt-less domain of the built ZetherMetaTx, in legacy/p3; the salted domain is contracts/metatx.md#CTR-MTX-0002
++m.data = op ‖ abi.encode(...)	obsolete	hand-written envelope ops of ZetherMetaTx (legacy/p3); m.data is the real calldata, contracts/zether.md#CTR-ZTH-0034
++m.to = address(0)	obsolete	the 11-field LegacyMetaTransaction of ZetherMetaTx (legacy/p3); MetaTransaction has no to, contracts/metatx.md#CTR-MTX-0015
++OP_ZTRANSFER = bytes4(keccak256("zetherTransfer(bytes,bytes,bytes,bytes32)"))	obsolete	envelope op of ZetherMetaTx (legacy/p3); zetherTransfer is the multi-recipient entry, contracts/zether.md#CTR-ZTH-0034
++ZetherMetaTx.sol:74-75	obsolete	line reference into legacy/p3; the fee recipient rule is contracts/zether.md#CTR-ZTH-0023
++ZetherMetaTx.sol:123	obsolete	line reference into legacy/p3; the ERC-1271 cap is contracts/zether.md#CTR-ZTH-0021
++ZetherToken.sol:136	obsolete	line reference into legacy/p3; the registry is an implementation immutable, contracts/zether.md#CTR-ZTH-0044
++test_smartAccount1271Auth	obsolete	test of the built ZetherToken (legacy/p3); the envelope ERC-1271 test is ZetherRelay.t, contracts/zether.md#CTR-ZTH-0021
++ZetherVerifier.sol:170	obsolete	line reference; the D_out = O check is pinned by test_dOutIdentityRejected, contracts/zether.md#CTR-ZTH-0022
 +ZetherMetaTx.sol	obsolete	the built Zether envelope mixin, backed up in smartcontracts/evm/legacy/p3/ (P3)
 +ZetherToken.sol:138-140	obsolete	line reference into legacy/p3; the fee bound is ZetherLib.init, contracts/zether.md (limits table)
-+zetherBurn	renamed	zetherUnshield, contracts/zether.md#CTR-ZTH-45
-+nonce++	obsolete	step of the built ZetherMetaTx pipeline (legacy/p3); the base pipeline is contracts/metatx.md#CTR-MTX-17
++zetherBurn	renamed	zetherUnshield, contracts/zether.md#CTR-ZTH-0045
++nonce++	obsolete	step of the built ZetherMetaTx pipeline (legacy/p3); the base pipeline is contracts/metatx.md#CTR-MTX-0017
 ````
 
 - [ ] **Step 2: `TODO.md` and `HANDOFF.md`** (the P3 row and bullets, MT-1/3/4/6, the P1e follow-up (c), the P2c
@@ -7567,25 +7567,25 @@ index ad47067..8c075a6 100644
  - P1c notes (from the P1b reviews, 2026-10-10): (a) the typed path's "cannot fail after step 3" and `mtxPayReceiverFee` step 5 hold only while `_update` refuses nothing beyond `to == this`: any P1c pause/freeze/feature refusal added to `_update` must be mirrored in `_checkTransfer` (and checked before the receiver-fee transfer); (b) `_chargeFee` re-derives the fee class from `_mtxRule`, so rules must stay constant per selector (hardened in P1b: an ABSOLUTE+FIXED fee is taken as is); (c) Multi `_mtxRule` falls back to `MetaTxBase._mtxRule`, so rules P1c adds in `ERC20MetaTx`/`MetaTokenBase` are dropped on Multi (moot after P1d; otherwise switch it to `MetaTokenBase._mtxRule`); (d) `HederaAccountAuth.sol:29` `asView` safety comment names `executeMetaTransaction` as the sole call site: there are now many non-view call sites (all `nonReentrant`, non-static frames), still safe; repoint the comment in P1c (HederaLib); (e) deferred test gaps still open: Task 3 — `FeePolicy.validateRecipient` is unreachable on both paths (the resolved recipient is never 0; delete or pin), no success-path test of a relayer-filled third-party `feeRecipient` on the typed path (only the `== to` refusal, `test/v2/Base.t.sol`); Task 4 — unwrap: no raw `ERC20InsufficientBalance`-from-`_burn` case when the reserve suffices, no dirty-address-word case; Task 5 — no SmartKeyAccount-clone (400k) payee test, no single-field tamper tests (`fee`/`feeRecipient`/`rfValidUntil`), no invalid-fee-nibble shape case, no RP4 assertions after a failed co-signature. Task 6's gaps were closed in the P1b final fix wave.
  - P1c notes dispositions (2026-10-10): (a) no `_update` refusal was added in P1c (flags 5–8 are refused at init, C2): carry to the asset-suite stream; (b) unchanged; (c) done in P1d (`WrappedToken._mtxRule` falls back to `super._mtxRule`); (d) done (`HederaLib`, `asView` comment repointed); (e) open test gaps stay as listed.
  - Asset-suite stream, from the P1c final review (C2): issuer and compliance must be contract-only when flags 5–8 are built; roles are keyed by flag bit and `_grant` requires the role's own bit, which cannot express FORCE = issuer + compliance or one issuer shared by FREEZE/FORCE/PAUSE, so the stream must key roles by role id (issuer, compliance) or map bits; and any `_update` refusal (freeze/pause/allowlist) must be mirrored in `_checkTransfer` and before the receiver-fee transfer.
--- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P3/P5, see the backup items under P3 and P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-22) and
-+- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P5 (the node's e2e deploys it), see the backup item under P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-22) and
+-- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P3/P5, see the backup items under P3 and P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-0022) and
++- [~] **MT-1** (built through P1e: kinds on `TokenConfig`, `OpenFactory.createToken`; the v1 line is kept as `…V1` until P5 (the node's e2e deploys it), see the backup item under P5; owner: backup, not delete) Two bases: generic `MetaTxBase` (any SCaaS contract; `_chargeFee` refuses all but `NONE`, CTR-MTX-0022) and
        the token base `ERC20MetaTx is MetaTxBase` (absorbs `MetaTxCore`) with `MetaTokenBase` on top; kinds `NORMAL` and
-       `WRAPPED` (the native-coin leg, CTR-TOK-26) with `AdminLib`, `WrappedLib`, `HederaLib`, `SigCheck` (CTR-TOK-21…24); factory
-       `createToken` (CTR-TOK-25). Delete what token-tree spec §8 deletes: `ERC20MetaTx`(v1), `MetaToken`, `HederaMetaToken`,
+       `WRAPPED` (the native-coin leg, CTR-TOK-0026) with `AdminLib`, `WrappedLib`, `HederaLib`, `SigCheck` (CTR-TOK-0021…0024); factory
+       `createToken` (CTR-TOK-0025). Delete what token-tree spec §8 deletes: `ERC20MetaTx`(v1), `MetaToken`, `HederaMetaToken`,
 @@ -48,36 +48,34 @@ phases P1–P5 (P0 = the docs, done); each phase ends with the size gate (CTR-TO
        all-or-nothing; `_msgSender()` everywhere per the `msg.sender` inventory; lint/test that no token reads
        `msg.sender` directly except the allowed spots; UA path split into `UAMetaTransaction`/`UAMetaTransfer` +
-       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-26); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
+       `uaExecuteTransfer`/`uaBatchTransfer` (CTR-UA-0026); KATs `metatx_kat.json`, `metatransfer_kat.json`, v3 pair.
 -- [ ] **MT-3** `approve` only by contracts (caller and spender) — built in P1b on the v2 line; open: v1 line (P3/P5, E1); `mtxWrap` for a SCaaS underlying done in P2a (WrappedToken; `ZetherToken` in P3).
 -- [~] **MT-4** (built in P1e for tokens and the token factory: both deploy scripts on CREATE2, gate on `chainUid()`; open for the other domains: SmartKeyAccount, MandateWallet P4, UA registry UA F1, Zether digests P3) `salt = chain_uid` in every domain (implementation immutables; SmartKeyAccount, MandateWallet, SCaaSDex,
 +- [ ] **MT-3** `approve` only by contracts (caller and spender) — built in P1b on the v2 line; open: v1 line (P5, E1); `mtxWrap` for a SCaaS underlying done in P2a (WrappedToken), inherited by `WrappedZetherToken` (P3); the approve rule holds on both Zether kinds (tested in P3).
 +- [~] **MT-4** (built in P1e for tokens and the token factory: both deploy scripts on CREATE2, gate on `chainUid()`; open for the other domains: SmartKeyAccount, MandateWallet P4, UA registry UA F1; Zether digests done in P3) `salt = chain_uid` in every domain (implementation immutables; SmartKeyAccount, MandateWallet, SCaaSDex,
        UA registry, Zether digests); deploy scripts on a CREATE2 deployer; deploy gate checks `chainUid()`.
  
- - UA ledger split (CTR-UA-26: `UAMetaTransaction`/`UAMetaTransfer`, `uaExecuteTransfer`/`uaBatchTransfer`) moved from P1b to UA F1 (R4).
+ - UA ledger split (CTR-UA-0026: `UAMetaTransaction`/`UAMetaTransfer`, `uaExecuteTransfer`/`uaBatchTransfer`) moved from P1b to UA F1 (R4).
  - P1e sizes: `WrappedToken` 26,449 B is over EIP-170 (24,576) until the size work (owner: optimise later; baseline in `size-baseline.json`); `WrappedLib` 10,096 B; `NormalToken` 20,196 B; `OpenFactory` 6,715 B; the deploy scripts deploy only `NORMAL` for the new factory.
  - P1d follow-ups (parked test gaps, not fixed): no `mtxExecute(single-asset selector)` on a two-leg token test; native `UnderlyingTransferMismatch` untested; `addReserve` with native `msg.value > amount` untested; guardian revoke untested (these stay parked; the dead `META_MULTI` count branch is gone with factory v2: done in P1e).
- - P1d follow-ups (final review): (a) the native leg is absent from the `WrapperInvariant` handler: add a 4th leg (native, with a `vm.deal` forced coin) and a §12 conformance row for CTR-TOK-26; (b) the deploy scripts must deploy `WrappedToken` (it links `WrappedLib` and `AdminLib`) once it fits EIP-170.
+ - P1d follow-ups (final review): (a) the native leg is absent from the `WrapperInvariant` handler: add a 4th leg (native, with a `vm.deal` forced coin) and a §12 conformance row for CTR-TOK-0026; (b) the deploy scripts must deploy `WrappedToken` (it links `WrappedLib` and `AdminLib`) once it fits EIP-170.
 -- P1e follow-ups (parked): (a) the size ratchet does not tighten itself: when a baselined contract shrinks, lower its entry in `smartcontracts/evm/size-baseline.json` by hand (the gate only notes an entry that now fits); (b) `smartcontracts/scripts/deploy.sh` requires `PRIVATE_KEY` (it derives `--sender` from it), so a KMS or hardware-wallet deployer needs a script change; (c) `OpenFactory` accepts the registration of kinds 2 and 3 (`*_ZETHER`) before P3: only the PQZ kinds 4–7 are `KindReserved`; (d) integrators: the factory's underlying index is only as truthful as the implementation, trust it for registered versions (`versionOf(token).version != 0`); `createTokenUnregistered` records version 0; (e) libraries stay placed by forge from the sender's nonce, not by CREATE2 (E7); (f) the P1d parked test gaps above stay.
 +- P1e follow-ups (parked): (a) the size ratchet does not tighten itself: when a baselined contract shrinks, lower its entry in `smartcontracts/evm/size-baseline.json` by hand (the gate only notes an entry that now fits); (b) `smartcontracts/scripts/deploy.sh` requires `PRIVATE_KEY` (it derives `--sender` from it), so a KMS or hardware-wallet deployer needs a script change; (c) done in P3: kinds 2 and 3 are built, their creation passes the Zether gate; only the PQZ kinds 4–7 are `KindReserved`; (d) integrators: the factory's underlying index is only as truthful as the implementation, trust it for registered versions (`versionOf(token).version != 0`); `createTokenUnregistered` records version 0; (e) libraries stay placed by forge from the sender's nonce, not by CREATE2 (E7); (f) the P1d parked test gaps above stay.
  
@@ -7593,31 +7593,31 @@ index ad47067..8c075a6 100644
  - P2a (done, merged `6a5c6b0`): `TradeLib` (`scaas.trade`) and the trade entries on every token, `mtxWrap` + `NativeNotGasless` on `WrappedToken` (D1 closed; a native wrap by `mtxExecute(wrap(…))` still reverts `NativeValueMismatch(0, amount)`); 855 tests. Plan `docs/superpowers/plans/2026-10-11-p2a-trade-token-side.md`. Open for P2b/P2c: the DEX side below. **F4 (owner): `NormalToken` is 22,951 B, over its 20,480 B budget (ratchet baseline), `WrappedToken` 29,974 B: owner — code size is not a concern, the product waits for the Glamsterdam fork (larger code limit); the ratchet baseline records sizes.**
  - P2b-1 (done, merged `0510c7d`): `SCaaSDex` clone (`scaas.dex`, salted domain `SCaaS Dex`; MT-4 domain done for the new DEX), `OpenFactory` DEX catalogue and `createDex`/`isDex`/`dexVersionOf`, deploy key `dex_implementation`, built DEX kept as `SCaaSDexV1`; 891 tests. Plan `docs/superpowers/plans/2026-10-11-p2b1-scaasdex-clone.md`. P2b-2 built them except `checkOrder` (see P2b-2). P2c built `mtxExchange`/`mtxExchangeVia`, `setExchangeTarget`, `setListedOnly`. `SCaaSDexV1` moves to `legacy/` at P5 (owner: backup, not delete).
  - P2b-2 (done, merged `7049c78`): outside legs (`DexOrder` in the DEX domain, `TradeLib` on the DEX's own `scaas.trade` state, `ESCROW` refused), `DexPuller` deployed by `initialize`, `mtxCancelOrders` / `mtxInvalidateNonces`, ERC-1271 cap by codehash (constructor takes the `SmartKeyAccount` implementation), `MatchFailed` reason capped at 256 bytes, `SigCheckGasStarved` reverts the whole `mtxSettle` (m8 closed), payouts by `SafeERC20`; 913 tests. Plan `docs/superpowers/plans/2026-10-11-p2b2-dex-outside-legs.md`. Open: `checkOrder` for the new DEX (not specified: dex.md §10 reads are the intake; with the node's P7 intake), the DEX invariant suite (§14). Size baseline raised by 9 B per token (`precheck` argument). Node P7: a batch reverting with `SigCheckGasStarved` is split and simulated per settlement, never retried whole with more gas (a party's `destination` that is a hook-token recipient can forge the selector; hook tokens are never listed). `mtxSettle` success is not monotonic in gas (a settlement can fail with an empty `MatchFailed` reason at a gas above a starved-revert window), so the node never trusts plain `eth_estimateGas`: it sizes gas from a simulation that requires every planned `ok[i]` true and reads an empty `MatchFailed` reason as out of gas (retry with more gas, never mark the order invalid). Limitation: no HIP-632 branch on DEX signatures, so a Hedera ED25519 account cannot sign a `DexOrder` or a DEX-side cancel (follow-up: `IS_HEDERA` in `SCaaSDex`).
--- P2c (done on branch `p2c-dex`, merge pending the final review): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-17/18, P7).
-+- P2c (done, merged `d85fc8b`): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-17/18, P7).
- - P2 notes (from P1c, P1d): (2) Named `mtxTransfer` is +9 execution gas over `mtxExecuteTransfer` (33,681 vs 33,672): the row is logged, not asserted; `mtxPay` on a fresh lane is +2.6 k (the `PAYABLE` gate's cold SLOAD, C3). (3) The asset suite's inline per-transfer admin check (CTR-TOK-24) also needs NORMAL bytes: it competes with the size debt in F4.
+-- P2c (done on branch `p2c-dex`, merge pending the final review): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-0017/0018, P7).
++- P2c (done, merged `d85fc8b`): the exchange path on `SCaaSDex` — `mtxExchange` (interactions: never the DEX or the puller, never `mtxTrade`, data of at least 4 bytes), `mtxExchangeVia` (`IExchangeExecutor.exchangeCallback`), `setExchangeTarget` / `setListedOnly` and the `LISTED_POOLS` condition, `tokenKnown` (counted per listed market), the surplus to the signers by floor with the remainder to the last leg, `InsufficientOutput`, conservation over every snapshotted token, a pull check that refuses an inexact sell token, every `approve` interaction reset to 0, `increaseAllowance` and Permit2 `approve` refused (`ForbiddenSelector`, controller ruling, pending the owner); `ExchangeLegSettled`; 949 tests. Plan `docs/superpowers/plans/2026-10-11-p2c-dex-exchange-path.md`. Open: the fork test with real Uniswap bytecode (dex.md section 14), the DEX invariant suite, the node's TradeEngine (NODE-DEX-0017/0018, P7).
+ - P2 notes (from P1c, P1d): (2) Named `mtxTransfer` is +9 execution gas over `mtxExecuteTransfer` (33,681 vs 33,672): the row is logged, not asserted; `mtxPay` on a fresh lane is +2.6 k (the `PAYABLE` gate's cold SLOAD, C3). (3) The asset suite's inline per-transfer admin check (CTR-TOK-0024) also needs NORMAL bytes: it competes with the size debt in F4.
  - [x] Rename `OrderBookDex` → `SCaaSDex` (owner 2026-10-09; EIP-712 domain name `SCaaS Dex`); git mv + docs + node names. (done 2026-10-09)
 -- [~] **MT-5** DEX (P2a done: `TradeOrder` + `mtxTrade`/`mtxCancelOrder`/`mtxInvalidateNonces` in the tokens, `receiveToken == this` accepted, flag 4 not read by the token; P2b done (P2b-1, P2b-2); P2c done on branch `p2c-dex`; open: the invariant suite, the Uniswap fork test): `SCaaSDex.mtxSettle`
 +- [~] **MT-5** DEX (P2a done: `TradeOrder` + `mtxTrade`/`mtxCancelOrder`/`mtxInvalidateNonces` in the tokens, `receiveToken == this` accepted, flag 4 not read by the token; P2b done (P2b-1, P2b-2); P2c done (merged `d85fc8b`); open: the invariant suite, the Uniswap fork test): `SCaaSDex.mtxSettle`
        (Path A/B, 1 taker + N makers, 50 % floor, fee split, conservation invariant); outside-token legs through the
-       `DexPuller` (CTR-DEX-22); exchange path `mtxExchange`/`mtxExchangeVia` (CTR-DEX-20), surplus distribution
-       (CTR-DEX-21), interaction blocklist + `LISTED_POOLS`/listed-only (CTR-DEX-23), admin `setExchangeTarget`/
-       `setListedOnly` (CTR-DEX-03); tokens accept `receiveToken == this` and flag 4 (CTR-DEX-15).
+       `DexPuller` (CTR-DEX-0022); exchange path `mtxExchange`/`mtxExchangeVia` (CTR-DEX-0020), surplus distribution
+       (CTR-DEX-0021), interaction blocklist + `LISTED_POOLS`/listed-only (CTR-DEX-0023), admin `setExchangeTarget`/
+       `setListedOnly` (CTR-DEX-0003); tokens accept `receiveToken == this` and flag 4 (CTR-DEX-0015).
  
  **P3 — MT-6**
 -- [ ] v1 line to backup: when `ZetherToken`, `ZetherMetaTx`, `IZetherToken` and `LegacyMetaTransaction` move to the new base, `git mv` `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1` (with `MetaToken`/`HederaMetaToken`/`MetaTxDex` if P5 is done) to `smartcontracts/evm/legacy/` (E1; owner: backup, not delete), and drop them from the deploy scripts.
--- [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-21): a batchable flag in `MtxRule` or a `_mtxBatchable(sel)` check in the loop.
--- [ ] **MT-6** Zether: transient envelope binding, `zetherShield` from the public balance (CTR-ZTH-45), `mtxWrap`; renames (`zetherRollOverSigned`,
--      `zetherSetRollOverMode`, CTR-ZTH-45; built: `rollOverSigned`, `setRollOverMode`); envelope binding without `to`/`value` (CTR-ZTH-06); `PqzToken` on the one base like Zether,
--      no `PqzMetaTx`, PQZ selectors not batchable (CTR-PQZ-21); prover `Header` gains `chain_uid` as word 3,
+-- [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-0021): a batchable flag in `MtxRule` or a `_mtxBatchable(sel)` check in the loop.
+-- [ ] **MT-6** Zether: transient envelope binding, `zetherShield` from the public balance (CTR-ZTH-0045), `mtxWrap`; renames (`zetherRollOverSigned`,
+-      `zetherSetRollOverMode`, CTR-ZTH-0045; built: `rollOverSigned`, `setRollOverMode`); envelope binding without `to`/`value` (CTR-ZTH-0006); `PqzToken` on the one base like Zether,
+-      no `PqzMetaTx`, PQZ selectors not batchable (CTR-PQZ-0021); prover `Header` gains `chain_uid` as word 3,
 -      `HEADER_LEN` 384 → 416 (`clients/zether-prover/src/zether.rs`).
-+- P3 (done on branch `p3-zether`, merge pending the final review): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains, the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 969 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-21), re-measuring the zether.md gas tables on the new kinds, the registry's `chainUid` (UA F1), client ABI (P5); disclosure questions for the disclosure review (plan header).
++- P3 (done on branch `p3-zether`, merge pending the final review): `NormalZetherToken` / `WrappedZetherToken` (`ZetherLayer is MetaTokenBase`, logic in the external `ZetherLib`, `scaas.zether`), `ZetherStatements`, `zetherShield` from the public balance, `zetherWrapShield` / `zetherUnshieldUnwrap` on `WRAPPED_ZETHER` (nothing minted), relaying through `mtxExecute` with the envelope binding in the transient ticket (`MetaTxBase._envelopeBinding`), `chainUid` in every token-side digest and the 416-byte header, the Zether gate on `OpenFactory`, `DeployBase` registers kinds 2–3 on dev chains, the prover on the new header and ABI; the built `ZetherToken`, `ZetherMetaTx`, old `IZetherToken` and their tests in `smartcontracts/evm/legacy/p3/`; 969 tests. Plan `docs/superpowers/plans/2026-10-11-p3-zether-kinds.md`. Open: a real-passkey envelope test (CTR-ZTH-0021), re-measuring the zether.md gas tables on the new kinds, the registry's `chainUid` (UA F1), client ABI (P5); disclosure questions for the disclosure review (plan header).
 +- [ ] v1 line to backup (P5): `OpenFactoryV1`, `IOpenFactoryV1`, `IFactoryTokenV1` (and `MetaToken`/`HederaMetaToken`/`MetaTxDex`) wait for the node and clientkeys (the e2e deploys them); the Zether part moved in P3 (E1; owner: backup, not delete).
-+- [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-21): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
-+- [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-21, with the PQZ stream).
++- [ ] `mtxBatch` needs a not-batchable hook for PQZ selectors (`MtxNotBatchable(selector)`, pq-zero-knowledge.md CTR-PQZ-0021): with `PqzToken` (no PQZ selector exists yet; P3 left the room: the binding hook takes a PQZ tag).
++- [~] **MT-6** Zether (done in P3: transient envelope binding, `zetherShield` from the public balance, `mtxWrap` inherited, the `zether*` renames, binding without `to`/`value`, prover `Header.chain_uid`, `HEADER_LEN` 416; open: `PqzToken` on the one base, PQZ selectors not batchable, CTR-PQZ-0021, with the PQZ stream).
  
  **P4 — MT-7**
- - [ ] **MT-7** `MandateWallet` and `SmartKeyAccount` (renamed from `SubjectAccount`, CTR-ACC-11) on `MetaTxBase` (CTR-ACC-06/07/10): delegate/owner calls as
+ - [ ] **MT-7** `MandateWallet` and `SmartKeyAccount` (renamed from `SubjectAccount`, CTR-ACC-0011) on `MetaTxBase` (CTR-ACC-0006/0007/0010): delegate/owner calls as
 ```
 
 - [ ] **Step 3: Run** `python3 scripts/test_docs_check.py`, `python3 scripts/docs_check.py check`, `python3

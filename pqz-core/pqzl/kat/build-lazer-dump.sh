@@ -15,7 +15,7 @@
 # Then on the target machine:  ./lazer_dump-v4 > lazer-3330e48.json   and   python3 kat/check.py ...
 # The binary and the fetched sources are build outputs: never commit them. A statically linked GMP / MPFR
 # binary carries LGPL relinking duties if distributed (pqz-core/README.md).
-# Needs docker and network (apt, HEXL's cpu_features clone); LaZer is cloned from vendor/lazer-3330e48 (ARCH-POS-24:
+# Needs docker and network (apt, HEXL's cpu_features clone); LaZer is cloned from vendor/lazer-3330e48 (ARCH-POS-0024:
 # scripts/vendor.sh install kat, checked here first).
 set -eu
 W=$(mkdir -p "$1" && cd "$1" && pwd)

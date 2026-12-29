@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The Runner's Matrix client (plan T14 part B1, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): the one
+//! The Runner's Matrix client (plan T14 part B1, CLI-TUI-0031; owner rulings 2026-11-27 G1-G7; feature `pqchat`): the one
 //! `scaas-matrix` client of this process (G6: this repository's crate, never scaas-app's), opened for a UA row of an unlocked
 //! seed from the profile's sealed session, or by a password login; then `pqchat-core` attached to its transport and told of
 //! the bound rooms. The crate's defaults are kept: private read receipts, no typing notice, presence offline, no pusher (the
@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 type R<T> = Result<T, &'static str>;
 
 /// A Matrix error's code; the crate's `Internal` is renamed so that it never reads as the TUI's own `Internal` (which locks
-/// every seed and exits, CLI-TUI-10): a Matrix fault ends the chat, not the session.
+/// every seed and exits, CLI-TUI-0010): a Matrix fault ends the chat, not the session.
 pub fn c(e: MatrixError) -> &'static str {
     match e {
         MatrixError::Internal => "MatrixInternal",
@@ -56,7 +56,7 @@ fn lk<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// The Matrix store key, TEMPORARY (owner G7): 32 random bytes kept as a sealed item in the TUI's data directory, sealed by
 /// the SDK under a key derived from the UA's app root (`AppCore::app_root_key`, `derive`, `seal` / `open`), so it opens only
-/// with the seed unlocked. T15 replaces this one function with the user profile's sealed item (CLI-UPR, CLI-MTX-03); nothing
+/// with the seed unlocked. T15 replaces this one function with the user profile's sealed item (CLI-UPR, CLI-MTX-0003); nothing
 /// else in the TUI knows where the key comes from.
 pub fn matrix_store_key_temporary(core: &AppCore, account: &KeyRef, dir: &Path) -> R<StoreKey> {
     let mut raw = store_key_raw(core, account, dir)?;
@@ -210,7 +210,7 @@ impl Matrix {
             key: account.clone(),
             ua: ua.into(),
         });
-        // CLI-PQC-05: pqchat-core attaches to this client's transport, then learns which rooms it binds
+        // CLI-PQC-0005: pqchat-core attaches to this client's transport, then learns which rooms it binds
         let bound = match pq {
             Some(pq) => {
                 pq.attach_matrix(client.transport());
@@ -249,7 +249,7 @@ impl Matrix {
 
     /// The open UA's PqChat sessions found from contract state (`pqchat-core`'s recovery: the factory's instances, each
     /// one's `sessionsOf`), each with its consent on this device: the pending ones listed before the Matrix invites, a
-    /// declined one not listed (plan B2). Nothing is opened, joined or written (CLI-PQC-08). No `pqchat-core`: none.
+    /// declined one not listed (plan B2). Nothing is opened, joined or written (CLI-PQC-0008). No `pqchat-core`: none.
     pub async fn pending_preview(&self, pq: Option<&PqChat>) -> R<Vec<Session>> {
         let me = lk(&self.me).clone();
         let (Some(pq), Some(me)) = (pq, me) else {

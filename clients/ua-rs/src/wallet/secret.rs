@@ -15,7 +15,7 @@
 //!
 //! A binding names a secret by its [`SecretBytes::id`] and moves bytes only through the two copy calls [`secret_write`] and
 //! [`secret_read`] under the registry's lock, and frees it with [`secret_dispose`]: no pointer reaches a garbage-collected
-//! language and no generator codec holds the bytes (CLI-UAL-05's rule). [`SecretBytes::addr`] is the one exception, for
+//! language and no generator codec holds the bytes (CLI-UAL-0005's rule). [`SecretBytes::addr`] is the one exception, for
 //! ua-dart-frb's in-place write (its `dart:ffi` view), which keeps its own rule. UNAUDITED.
 //!
 //! [`dispose`]: SecretBytes::dispose

@@ -259,7 +259,7 @@ fn wallet_send_sync() {
 #[test]
 fn generate_is_24_words_and_the_backup_forgets() {
     let (w, mut backup) = Wallet::generate().unwrap();
-    // T9 (spec §8.4, CLI-SGN-11): handed out only after the three-word confirmation
+    // T9 (spec §8.4, CLI-SGN-0011): handed out only after the three-word confirmation
     assert!(backup.take().is_none());
     let phrase = backup.reveal().unwrap();
     let list: Vec<&str> = phrase.split(' ').collect();
@@ -360,7 +360,7 @@ mod vectors {
     }
 
     /// The store holds the entropy at its length, the 64-byte seed and the 32-byte `substrate-bip39` mini-secret (ua-rs-native
-    /// spec §4.3, CLI-UAL-63 (5): computed at open), nothing else: no copy of the mnemonic (its word indices live in a
+    /// spec §4.3, CLI-UAL-0063 (5): computed at open), nothing else: no copy of the mnemonic (its word indices live in a
     /// `bip39::Mnemonic` that `from_mnemonic` drops, zeroized by the crate's `ZeroizeOnDrop`).
     #[test]
     fn mnemonic_is_not_cloned_and_dropped_after_from_mnemonic() {

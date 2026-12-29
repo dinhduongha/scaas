@@ -2,12 +2,12 @@
 //! The Runner's side of the vault screens (plan T14 part A, spec §5.10; feature `pqvault`): it holds `pqvault-core`'s
 //! `PqVault` scope, the vault states read (public), the vaults unlocked on this device and their opened versions, by vault id,
 //! and turns its calls into view-model rows, items, review fields and codes. No vault logic, no cryptography: P1
-//! (CLI-PQV-06), verification, unlocking, opening, every record, every merge and locking are `pqvault-core`'s through the SDK;
-//! every write is `pqvault-core`'s unsigned record and the SDK's quote of its call ([`Built`], CLI-SDK-36), reviewed under
+//! (CLI-PQV-0006), verification, unlocking, opening, every record, every merge and locking are `pqvault-core`'s through the SDK;
+//! every write is `pqvault-core`'s unsigned record and the SDK's quote of its call ([`Built`], CLI-SDK-0036), reviewed under
 //! §6; on the confirm `PqVault::confirm` signs it and prepares the call, which is sent by `Wallet::submit_native_send` only
-//! when `Confirmed::within_review()` holds, else it goes to a second review of the fresh quote (CLI-PQV-18). Items cross as
+//! when `Confirmed::within_review()` holds, else it goes to a second review of the fresh quote (CLI-PQV-0018). Items cross as
 //! the crate's redacting `Item` (a secret value an `Arc<SecretBytes>`, never a `String`). The passphrase crosses as the
-//! secret field's `Sec` (CLI-TUI-16) and is dropped after the call. An error crosses as its code only (no plaintext, key or
+//! secret field's `Sec` (CLI-TUI-0016) and is dropped after the call. An error crosses as its code only (no plaintext, key or
 //! passphrase in any of them). UNAUDITED.
 
 use crate::input::secret::Sec;
@@ -58,7 +58,7 @@ fn c(e: Error) -> &'static str {
 const CONTRACTS_PAGE: &str = "function contractsPage(uint16 contractClass,uint256 from,uint256 n) view returns \
 ((address addr,bytes32 creatorId,uint16 contractClass,uint16 kind,uint64 version,uint64 createdBlock,uint64 createdAt)[] page,\
 uint256 total)";
-/// PqVault's contract class (CTR-PQV-13).
+/// PqVault's contract class (CTR-PQV-0013).
 const CLASS: u16 = pqvault_core::CLASS;
 /// A catalogue page asked at once, and the most records read.
 const PAGE: u64 = 64;
@@ -145,7 +145,7 @@ fn row(name: &str, value: &str, source: Source) -> ReviewField {
 }
 
 /// A field as a review row draws it, by the crate's kind: a plain value as its text, a secret as the placeholder
-/// (CLI-PQV-04: never shown outside its reveal), an opaque one never decoded; `None` for the custom list (its own rows).
+/// (CLI-PQV-0004: never shown outside its reveal), an opaque one never decoded; `None` for the custom list (its own rows).
 fn field_text(f: &Field) -> Option<String> {
     Some(match f {
         Field::Plain(Value::String(s)) => s.clone(),
@@ -200,7 +200,7 @@ fn unchanged(old: Option<&Field>, new: &Field) -> bool {
     }
 }
 
-/// A write built for its review and not signed (CLI-SDK-36): `pqvault-core`'s record in its `Prepared` ([`Pending`]), the
+/// A write built for its review and not signed (CLI-SDK-0036): `pqvault-core`'s record in its `Prepared` ([`Pending`]), the
 /// SDK's review of its call with the signature empty, what the write means (`extra`), the quote from the gas rows (`None`:
 /// unquoted), the chain and the key that signs the record on the confirm.
 pub struct Built {
@@ -245,7 +245,7 @@ pub enum Next {
     /// the fresh quote is within the reviewed one (`Confirmed::within_review()`): sent on the confirm given
     Send(AppCall),
     /// it is not (a higher cost, another payer, an unquoted review): the fresh call for a second review and its confirm
-    /// (CLI-PQV-18), with what changed
+    /// (CLI-PQV-0018), with what changed
     Second(AppCall, Vec<ReviewField>),
     /// another device wrote a newer version: the merge's edit, built for its own review
     Merge(Box<Built>),
@@ -469,7 +469,7 @@ impl Vaults {
         })
     }
 
-    /// A write built for its review (CLI-SDK-36): `pqvault-core`'s unsigned record, paid by `payer`, with the SDK's quote of
+    /// A write built for its review (CLI-SDK-0036): `pqvault-core`'s unsigned record, paid by `payer`, with the SDK's quote of
     /// its call before the signature and what the review shows beyond the call (spec §5.10). Nothing is signed or sent here.
     pub async fn write(&self, req: VaultReq, payer: KeyRef) -> Result<Built, &'static str> {
         let pv = &self.pv;
@@ -599,7 +599,7 @@ impl Vaults {
 
     /// The user's confirm of a write's review: `pqvault-core` signs the record and prepares its call (`PqVault::confirm`);
     /// the call is to be sent on this confirm only when `Confirmed::within_review()` holds, else it goes to a second review
-    /// (CLI-PQV-18). An edit whose call is refused because another device wrote a newer version is merged (`resolve`) and
+    /// (CLI-PQV-0018). An edit whose call is refused because another device wrote a newer version is merged (`resolve`) and
     /// built again for its own review; the signed, unsent record is dropped. `Err`: nothing was signed.
     pub async fn confirm(&self, p: Pending) -> Result<Next, &'static str> {
         let (within, call, reviewed) = match p {

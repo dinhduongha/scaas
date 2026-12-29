@@ -12,7 +12,7 @@ post-quantum FHE information to the research documents. Nothing here is built or
 | Question | Answer |
 |---|---|
 | Do LaZer (PQZL) or Ligero (PQZH) do FHE? | **No.** Both are zero-knowledge *proof* systems: they prove a statement about secret data, they do not compute on encrypted data. |
-| Does PQZ use homomorphic encryption at all? | **Yes, additive only.** Balances are MLWE ciphertexts with BFV-style encoding: Enc / Add / Dec, no multiplication (decisions.md CTR-PQZ-02; full FHE stacks were rejected for their relinearisation keys and decryption-failure probabilities). |
+| Does PQZ use homomorphic encryption at all? | **Yes, additive only.** Balances are MLWE ciphertexts with BFV-style encoding: Enc / Add / Dec, no multiplication (decisions.md CTR-PQZ-0002; full FHE stacks were rejected for their relinearisation keys and decryption-failure probabilities). |
 | Is practical FHE post-quantum? | **Yes, by construction.** Every scheme in use (BGV, BFV, CKKS, TFHE / FHEW) rests on LWE or Ring-LWE, the same family as ML-KEM (FIPS 203) and our MLWE balances [inference]. |
 | Is FHE standardised? | **Not yet.** ISO/IEC 28033 parts 1–4 were in late draft / approval in early 2026; NIST has no FHE standard, only the FHE category of its threshold call (§4) [source]. |
 | Does SCaaS need FHE? | **Not for confidential transfers.** Each user proves their own balance update and the chain only verifies. FHE would matter only for computation over values that no single party knows (§8) [inference]. |
@@ -68,7 +68,7 @@ magnitude only, it depends on the parameter set].
   BFV, BGV and TFHE: Cheon, Choe, Passelègue, Stehlé, Suvanto ([ePrint 2024/127](https://eprint.iacr.org/2024/127))
   and Checri, Sirdey, Boudguiga, Bultel (CRYPTO 2024, [artifact](https://artifacts.iacr.org/crypto/2024/a11/readme.html)).
   Mitigation: a negligible decryption / bootstrapping failure probability, and **smudging noise after each partial
-  decryption** in threshold variants [source]. This is the same failure mode CTR-PQZ-02 / CTR-PQZ-03 avoid in PQZ by
+  decryption** in threshold variants [source]. This is the same failure mode CTR-PQZ-0002 / CTR-PQZ-0003 avoid in PQZ by
   worst-case noise bounds ("an accepted state never fails to decrypt") [inference].
 - **Someone must hold the decryption key.** A chain computing on encrypted state needs one global FHE key; in practice
   it is split across a threshold MPC network (Zama: a key-management system of MPC nodes, a quorum such as 9 of 13
@@ -106,7 +106,7 @@ research, prototyping and experimentation; commercial use needs Zama's patent li
 ([docs.rs tfhe](https://docs.rs/crate/tfhe/), [GitHub](https://github.com/zama-ai/tfhe-rs)) [source]. OpenFHE
 (BSD-2-Clause, C++; BGV / BFV / CKKS / FHEW / TFHE), Lattigo (Apache-2.0, Go; BGV / BFV / CKKS, multiparty),
 Microsoft SEAL (MIT, C++; BFV / BGV / CKKS). For SCaaS the patent position matters: it would fall under the licence /
-patent gate G-LIC like PQZ (decisions.md CTR-PQZ-01).
+patent gate G-LIC like PQZ (decisions.md CTR-PQZ-0001).
 
 ```mermaid
 flowchart LR
@@ -158,7 +158,7 @@ flowchart LR
   - *Add / sub* already exist where PQZ needs them: `pqzRollOver` computes `acc' = acc + Σ cts` in Solidity
     (pq-zero-knowledge.md §7.6: 64-bit lanes, one `mod q` per lane). Its cost is calldata, ≈ 0.52 M gas per
     16,512-byte ciphertext, not the additions, so a precompile would save almost nothing. Subtraction on `acc` is
-    left out on purpose: a debit re-encrypts the new balance fresh, which resets noise and digit growth (CTR-PQZ-05).
+    left out on purpose: a debit re-encrypts the new balance fresh, which resets noise and digit growth (CTR-PQZ-0005).
   - *Mul / div of two ciphertexts* is not possible with the additive MLWE scheme; it needs FHE (BFV / TFHE) with
     relinearisation keys, a threshold key network to decrypt results, KB–MB ciphertexts and milliseconds of GPU per
     operation. Division has no native FHE form (bootstrapping / LUT approximations only). Under the Zether model each
@@ -176,7 +176,7 @@ measured or re-checked online on 2026-11-09; the sources are those of §4–§7 
 
 **The criteria** (from the rules, not new): post-quantum; exact integers (a balance must be conserved); the ciphertext
 stays in contract state ("never lose ciphertext"), so its size is state gas (EIP-8037, 1,530 gas per byte); the
-contract checks everything itself through a proof; and never a decryption oracle (ARCH-POS-13).
+contract checks everything itself through a proof; and never a decryption oracle (ARCH-POS-0013).
 
 ### 10.1 CKKS
 
@@ -187,7 +187,7 @@ level (rescaling), and depth beyond the levels needs costly bootstrapping; the n
 or BFV (fhe.rs), not CKKS [inference, not checked 2026-11-09]. Against the criteria:
 
 - **Approximate results break conservation**: a balance cannot be "close to" its value [inference].
-- **Published approximate decryptions leak the key** (Li–Micciancio 2021, §5): a direct conflict with ARCH-POS-13;
+- **Published approximate decryptions leak the key** (Li–Micciancio 2021, §5): a direct conflict with ARCH-POS-0013;
   noise flooding mitigates at a cost [source].
 - **Size**: a ciphertext is 2 × N × log Q bits [inference]: N = 2^12 with log Q ≈ 109 is ≈ 110 KB, ≈ 170 M of state gas,
   above any block we target; N = 2^13 ≈ 450 KB; bootstrappable N = 2^16 tens of MB [estimate]. PQZ's ciphertexts are
@@ -203,7 +203,7 @@ auditor) is possible, outside SCaaS's core (no contract, no node) [inference].
 | Scheme | Post-quantum | Exact | Ciphertext | Verdict for SCaaS |
 |---|---|---|---|---|
 | Exponential ElGamal on an elliptic curve (bn254) | no | yes (small values, BSGS decryption) | ≈ 64 B | **in use: Zether** (classical) |
-| Linear lattice encryption (MLWE, Regev-style, BFV-style encoding) | **yes** | yes | 16.4–22.7 KB | **in use: PQZ** (PQZL + PQZH, CTR-PQZ-02) |
+| Linear lattice encryption (MLWE, Regev-style, BFV-style encoding) | **yes** | yes | 16.4–22.7 KB | **in use: PQZ** (PQZL + PQZH, CTR-PQZ-0002) |
 | Paillier | no | yes | ≈ 512 B at a 2048-bit n; `modexp`-heavy | no gain over Zether: dropped |
 | Class groups (Castagnos–Laguillaumie) | no | yes, linear decryption without a discrete log | a few hundred B | used in threshold ECDSA; no need here |
 | TFHE / FHEW (tfhe-rs, Zama fhEVM) | yes | yes; comparisons and conditions on ciphertexts | tens of KB per `euint64` [estimate] | needs an off-chain coprocessor and a threshold key network (§5, §7): a key-holding party, against "the contract checks, the node holds no key" |
@@ -217,7 +217,7 @@ auditor) is possible, outside SCaaS's core (no contract, no node) [inference].
 |---|---|---|---|
 | **Compress PQZ's ciphertexts** (Kyber-style rounding of the ciphertext, more digits per ciphertext) | state and calldata gas of every PQZ op | a study of 5–10 agent-days; building it changes the relation: a new `proofSystemId`, new vectors in every client, the full gate at the four sets | the closest fit: the same scheme family as today |
 | TFHE off chain, a proof of concept | a feature that needs conditions on hidden values of several parties (a sealed-bid auction, a hidden order book) | 15–25 agent-days | a sealed-bid auction also works with commit-reveal or ZK, without FHE (§9) |
-| An fhEVM-style coprocessor + key network | general computation on encrypted state | months, research-grade | would need a design that keeps ARCH-POS-13; not recommended |
+| An fhEVM-style coprocessor + key network | general computation on encrypted state | months, research-grade | would need a design that keeps ARCH-POS-0013; not recommended |
 | CKKS off chain, a proof of concept | encrypted analytics for an ERP or an auditor | 10–20 agent-days | low value now; outside the core |
 | Paillier; CKKS, BFV or BGV on chain | — | — | dropped |
 

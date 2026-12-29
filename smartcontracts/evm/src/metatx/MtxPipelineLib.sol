@@ -13,8 +13,8 @@ import {HederaLib} from "../hedera/HederaLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 
-/// @title The checks of every signed meta-tx path (metatx split, variant A; CTR-MTX-07, CTR-MTX-17, CTR-MTX-23).
-/// @notice Linked by the token kinds and run by DELEGATECALL in the token's context: steps 1–4 of CTR-MTX-17 and the fee
+/// @title The checks of every signed meta-tx path (metatx split, variant A; CTR-MTX-0007, CTR-MTX-0017, CTR-MTX-0023).
+/// @notice Linked by the token kinds and run by DELEGATECALL in the token's context: steps 1–4 of CTR-MTX-0017 and the fee
 ///         amount, on the address path (`MetaTransaction`) and on ids (`UAMetaTransaction`, `UAMetaTransfer`); the
 ///         address path's signature rule and the UA authorization rule. The token passes its immutables in `Ctx`. `data` itself stays
 ///         in the token (owner 2026-10-21): `preCall` takes `keccak256(data)`, `preNamed` and `preNamedUA` take `args`,
@@ -26,11 +26,11 @@ import {UAKinds} from "../ua/UAKinds.sol";
 ///      in), and `MetaTxBase` calls the same internal functions inlined (no link), so the wallets keep their own
 ///      composition (§3.7).
 library MtxPipelineLib {
-    /// @notice Fee classes of `MtxRule` (CTR-MTX-20). 0 = not allowlisted.
+    /// @notice Fee classes of `MtxRule` (CTR-MTX-0020). 0 = not allowlisted.
     uint8 internal constant FEE_CLASS_ABSOLUTE = 1;
     uint8 internal constant FEE_CLASS_AMOUNT = 2;
 
-    /// @notice The ERC-1271 cap of a `SmartKeyAccount` clone (CTR-ACC-05); every other contract wallet gets 50,000.
+    /// @notice The ERC-1271 cap of a `SmartKeyAccount` clone (CTR-ACC-0005); every other contract wallet gets 50,000.
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;
 
     /// The token's immutables, built once per call by the token.
@@ -74,7 +74,7 @@ library MtxPipelineLib {
     }
 
     /// @custom:storage-location erc7201:scaas.metatx
-    /// @dev One nonce map for every path, keyed by id (CTR-UA-26): a native address zero-padded, a derived UA as itself.
+    /// @dev One nonce map for every path, keyed by id (CTR-UA-0026): a native address zero-padded, a derived UA as itself.
     struct MetaTxStorage {
         mapping(bytes32 from => mapping(uint256 batch => uint256)) nonce;
     }
@@ -100,7 +100,7 @@ library MtxPipelineLib {
     // internal twin. A token's body module P compiles the twins in (the token-side hooks `_pipe*` of `UAMetaTxBaseCore`);
     // the router, the wallets and every other module keep the library call.
 
-    /// @notice CTR-MTX-17 steps 1-4 and the fee amount of the address path (`executeMetaTransaction`, R3): envelope
+    /// @notice CTR-MTX-0017 steps 1-4 and the fee amount of the address path (`executeMetaTransaction`, R3): envelope
     ///         (`SelfSender`), digest, signature, call shape, nonce, fee.
     function preCall(Ctx calldata c, Envelope calldata e, CallFacts calldata f, bytes calldata sig)
         external
@@ -143,7 +143,7 @@ library MtxPipelineLib {
         return _preNamedUA(c, typehash, e, args, f, auth);
     }
 
-    /// @notice CTR-MTX-23 steps 1-4 of the typed path on ids (ua-mtx-merge T2: the one typed path; the address
+    /// @notice CTR-MTX-0023 steps 1-4 of the typed path on ids (ua-mtx-merge T2: the one typed path; the address
     ///         `preTransfer` is in legacy/ua-mtx-merge/): envelope, digest, `authorize(PURPOSE_METATX)` (a native id by its
     ///         own key, no registry call; a derived one through the registry), receiver, fee, balance, nonce. `have` = the
     ///         payer's balance, read by the token before the call. `signed` = the struct hash the signer signed when it is
@@ -158,7 +158,7 @@ library MtxPipelineLib {
         return _preTransferUA(c, t, signed, have, auth);
     }
 
-    /// @notice The address path's signature rule (CTR-MTX-25, CTR-TOK-23).
+    /// @notice The address path's signature rule (CTR-MTX-0025, CTR-TOK-0023).
     function requireSignature(Ctx calldata c, address from, bytes32 digest, bytes calldata sig) external view {
         _requireSignature(c, from, digest, sig);
     }
@@ -298,9 +298,9 @@ library MtxPipelineLib {
 
     // ------------------------------------------------------------------ internal (one source per rule)
 
-    /// @dev Step 1 on the shared lane space (CTR-MTX-15, CTR-UA-26): relayer binding, expiry, mode bits, nonce.
+    /// @dev Step 1 on the shared lane space (CTR-MTX-0015, CTR-UA-0026): relayer binding, expiry, mode bits, nonce.
     ///      Returns whether `from` is this contract: the caller refuses it (`SelfSender`) or, for `SmartKeyAccount`,
-    ///      accepts it (CTR-ACC-10). The last check, so the order is today's.
+    ///      accepts it (CTR-ACC-0010). The last check, so the order is today's.
     function _checkEnvelope(
         bytes32 from,
         uint256 batch,
@@ -406,7 +406,7 @@ library MtxPipelineLib {
     /// @dev The fee of a self-call (both paths): `ABSOLUTE` + `FIXED` = the signed amount, uncapped (step 3 refused
     ///      `ABSOLUTE` + `PERCENT`); anything else = `FeePolicy.compute` on the basis (≤ 1 %). A `UA_POOL` recipient
     ///      would credit the pool's slot; the token itself and `SHIELD_POOL` are refused here too, before the self-call,
-    ///      as `_checkTransfer` does (CTR-MTX-17 cheap checks first; Fable B P3-4).
+    ///      as `_checkTransfer` does (CTR-MTX-0017 cheap checks first; Fable B P3-4).
     function _callFee(uint8 feeClass, uint256 basis, uint32 mode, uint256 signed, address feeTo)
         internal
         view
@@ -425,7 +425,7 @@ library MtxPipelineLib {
     }
 
     /// @dev Step 3 of the typed path: the receiver (`_checkTo`), fee
-    ///      on `value` (capped, CTR-MTX-13), the fee recipient, balance against `have`.
+    ///      on `value` (capped, CTR-MTX-0013), the fee recipient, balance against `have`.
     function _checkTransfer(address registry, MetaTxLib.UAMetaTransfer memory t, uint256 have)
         internal
         view
@@ -510,7 +510,7 @@ library MtxPipelineLib {
     }
 
     /// @dev What runs after it: the UA allowlist (B: a derived id only; inside the self-call it is `UA_POOL`, so it may
-    ///      reach `_uaAllowed` and nothing else; a native id keeps the whole `_mtxRule` list, CTR-MTX-19), call shape,
+    ///      reach `_uaAllowed` and nothing else; a native id keeps the whole `_mtxRule` list, CTR-MTX-0019), call shape,
     ///      nonce, fee.
     function _close(Out memory o, Envelope memory e, CallFacts memory f, bool ua) private {
         if (ua && !UAKinds.inNativeSpace(e.from) && (f.len < 4 || !f.uaAllowed)) {
@@ -547,7 +547,7 @@ library MtxPipelineLib {
         _authorizeNative(c, from, digest, auth.signature);
     }
 
-    /// @dev 0 and the pools refused (C5-2, C5-3), then CTR-UA-24 (`SigCheck.isValid`) or HIP-632 on Hedera.
+    /// @dev 0 and the pools refused (C5-2, C5-3), then CTR-UA-0024 (`SigCheck.isValid`) or HIP-632 on Hedera.
 
     function _authorizeNative(Ctx memory c, bytes32 from, bytes32 digest, bytes calldata auth) private view {
         address a = address(uint160(uint256(from)));
@@ -585,7 +585,7 @@ library MtxPipelineLib {
     // keccak256(abi.encode(uint256(keccak256("scaas.pay.records")) - 1)) & ~bytes32(uint256(0xff))
     bytes32 internal constant PAY_RECORDS_SLOT = 0x51f719d8931af2fa9a126c65fc0e6dd2bb24ee24e9808e19427ae58097f31a00;
 
-    /// @notice CTR-MTX-26 (spec §3.1, plan T83): the commitment of a `PayMeta`, under the versioned tag `scaas.pay.meta.v3`
+    /// @notice CTR-MTX-0026 (spec §3.1, plan T83): the commitment of a `PayMeta`, under the versioned tag `scaas.pay.meta.v3`
     ///         (`payNo` a `bytes32`, `save` committed).
     function metaPayId(MetaTxLib.PayMeta calldata m) public pure returns (bytes32) {
         return _metaPayId(m);

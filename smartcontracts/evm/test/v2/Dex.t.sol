@@ -50,7 +50,7 @@ contract Bomb1271 {
     }
 }
 
-/// `SCaaSDex` as a factory clone (CTR-DEX-24) settling SCaaS legs (CTR-DEX-16, -17, -11): one taker against many makers,
+/// `SCaaSDex` as a factory clone (CTR-DEX-0024) settling SCaaS legs (CTR-DEX-0016, -0017, -0011): one taker against many makers,
 /// every leg pulled through its token's `mtxTrade`, every party paid in the same call, the fee split, conservation.
 contract DexTest is Test {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -639,7 +639,7 @@ contract DexTest is Test {
         assertEq(dex.tokenKind(address(b)), 1);
     }
 
-    // ------------------------------------------------------------------ CTR-DEX-11: the fee rounds up
+    // ------------------------------------------------------------------ CTR-DEX-0011: the fee rounds up
 
     /// Bob sells `n` B for `n` A at no fee; Alice sells `n` A at `fee` ppm and receives `n` B gross. Returns the fee.
     function _swap(uint256 n, uint256 fee, uint256 nonce) internal returns (uint256 dexFee) {
@@ -769,7 +769,7 @@ contract DexTest is Test {
         dex.settleOne(DexLegs.wire(s), relayer);
     }
 
-    // ------------------------------------------------------------------ factory and admin (CTR-DEX-24, CTR-DEX-03)
+    // ------------------------------------------------------------------ factory and admin (CTR-DEX-0024, CTR-DEX-0003)
 
     function test_createDex_registry_andInitializeOnce() public {
         assertTrue(f.isDex(address(dex)));

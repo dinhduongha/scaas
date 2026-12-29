@@ -2,7 +2,7 @@
 # Build the wasm package (wasm32-unknown-unknown + wasm-bindgen 0.2.130, nodejs target) and
 # run the headless Node smoke test. Needs: rustup target wasm32-unknown-unknown,
 # `cargo install wasm-bindgen-cli --version 0.2.130`, node >= 18. ZETHER_HAZMAT=1 builds both with the test-only feature
-# `hazmat` (ARCH-POS-13: the raw decrypt / prove commands) and runs the prover checks; without it the smoke checks the refusal.
+# `hazmat` (ARCH-POS-0013: the raw decrypt / prove commands) and runs the prover checks; without it the smoke checks the refusal.
 set -euo pipefail
 cd "$(dirname "$0")"
 F=()

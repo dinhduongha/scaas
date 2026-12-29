@@ -210,7 +210,7 @@ fn sep41_basics() {
     assert!(t.try_transfer(&a, &b, &71).is_err());
 }
 
-// ---------------------------------------------------------------- CTR-MTX-26 (pay_meta)
+// ---------------------------------------------------------------- CTR-MTX-0026 (pay_meta)
 
 fn unhex(s: &str) -> std::vec::Vec<u8> {
     let s = s.trim_start_matches("0x");

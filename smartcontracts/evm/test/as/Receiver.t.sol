@@ -21,7 +21,7 @@ import {normalInit} from "../v2/helpers/V2Fixture.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Plan T29 (regulated-kinds spec §3.1 `canReceive`, §3.2 the receiver rows, §5 the call budget; CTR-AS-07): `canReceive`'s
+/// Plan T29 (regulated-kinds spec §3.1 `canReceive`, §3.2 the receiver rows, §5 the call budget; CTR-AS-0007): `canReceive`'s
 /// reasons 1-4 agree with `hasFlags`; each receiver row checks its receiver (transfer, mint, wrap, a fee leg's recipient,
 /// the forced transfer's beneficiary) and no sender; the registry calls per path stay within spec §5's budget. Kinds 8 and 9.
 contract ReceiverTest is RegFixture {

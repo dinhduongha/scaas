@@ -289,7 +289,7 @@ def keccak(b):
     return _keccak.new(digest_bits=256, data=b).digest()
 
 
-# ------------------------------------------------------------------ CTR-MTX-26 pay-meta (spec §6.2)
+# ------------------------------------------------------------------ CTR-MTX-0026 pay-meta (spec §6.2)
 def meta_pay_id(salt, meta):
     return keccak(b"scaas.pay.meta" + salt + keccak(meta))
 
@@ -323,7 +323,7 @@ pay("pm_a_note", alice, REG_SUI, 100, note_id, pay_lane(note_id), 0)
 pay("pm_b_note", bob, REG_SUI, 1, note_id, pay_lane(note_id), 0)
 
 
-# ------------------------------------------------------------------ CTR-MTX-27 relayfee (spec §7.2)
+# ------------------------------------------------------------------ CTR-MTX-0027 relayfee (spec §7.2)
 def bcs_auth(ser):
     """BCS of `auth::Auth` from the serialized signature `auth_const` returned."""
     raw = base64.b64decode(ser)

@@ -1,4 +1,4 @@
-"""SCaaS `account` app on Algorand (near-algorand T12; spec §4.1, §4.3, §4.6; NET-ALL-04, CTR-ACC-03; R7).
+"""SCaaS `account` app on Algorand (near-algorand T12; spec §4.1, §4.3, §4.6; NET-ALL-0004, CTR-ACC-0003; R7).
 
 One app per deployment holds every subject's record; tokens, mandate and DEX check signers by an inner call to `verify`
 (synchronous), so keys are shared by every token. Subject = `Holder` (kind 0 a native address, 1 a UA id); a UA opens
@@ -20,7 +20,7 @@ passkey member).
 `auth: byte[]` = a native holder's 64-byte wallet signature, else `tag ‖ body`:
     1 ed25519    pk 32 ‖ sig 64 over "MX" ‖ text (the wallet sign-bytes form, §4.6)
     2 secp256k1  x ‖ y 64 ‖ r ‖ s 64: ecdsa_verify Secp256k1 over the digest, low s
-    3 passkey    x ‖ y 64 ‖ r ‖ s 64 ‖ u16 n ‖ authenticatorData (n) ‖ clientDataJSON (the rest): NET-ALL-04 over
+    3 passkey    x ‖ y 64 ‖ r ‖ s 64 ‖ u16 n ‖ authenticatorData (n) ‖ clientDataJSON (the rest): NET-ALL-0004 over
                  challenge = b64url(digest), ecdsa_verify Secp256r1 over sha256(authData ‖ sha256(clientDataJSON)), low s
     4 msig       u16 n ‖ keyData (n) ‖ (u8 member index ‖ u16 len ‖ member auth)*, indexes strictly increasing; a
                  member auth is a 64-byte signature by an algorand-address member's current authority, else tag 1–3
@@ -214,7 +214,7 @@ class AccountApp(arc4.ARC4Contract, name="Account"):
 
     @arc4.abimethod
     def mtx_set_guardian(self, op_: MetaOp, auth: Bytes, guardian: Holder) -> None:
-        """`guardian` zero (kind 0, zero id) = none; any change cancels a pending recovery (CTR-ACC-03)."""
+        """`guardian` zero (kind 0, zero id) = none; any change cancels a pending recovery (CTR-ACC-0003)."""
         before = Global.current_application_address.min_balance
         rec = own(op_, auth, UInt64(OP_SET_GUARDIAN), guardian.bytes)
         assert guardian.kind.as_uint64() <= KIND_UA, "unknown holder kind"
@@ -262,7 +262,7 @@ class AccountApp(arc4.ARC4Contract, name="Account"):
     @arc4.abimethod
     def mtx_finish_recovery(self, op_: MetaOp, auth: Bytes) -> None:
         """Signed by the guardian once the delay is over (op code 11, signed parameters `[7]`): the recovery key is
-        added and none removed (CTR-ACC-03); the subject's key nonce moves on (ops signed before are void)."""
+        added and none removed (CTR-ACC-0003); the subject's key nonce moves on (ops signed before are void)."""
         before = Global.current_application_address.min_balance
         t = guarded(op_)
         signer = signed_key_op(op_, auth, UInt64(OP_START_RECOVERY), Bytes(b"\x07"))
@@ -339,7 +339,7 @@ def guarded(o: MetaOp) -> Bytes:
 
 @subroutine
 def value_signed(h: Holder, d: Bytes32, auth: Bytes) -> tuple[Bytes, bool]:
-    """`signed` for a value op: POLICY_PASSKEY_FOR_VALUE binds every record-key signature (NET-ALL-23 item 3)."""
+    """`signed` for a value op: POLICY_PASSKEY_FOR_VALUE binds every record-key signature (NET-ALL-0023 item 3)."""
     rec, opened, mode = signed(h, d, auth)
     if op.getbyte(rec, O_POLICY) & POLICY_PASSKEY_FOR_VALUE:
         assert mode != 1, "POLICY_PASSKEY_FOR_VALUE: value ops need a passkey signature"
@@ -415,7 +415,7 @@ def leaf_ok(auth: Bytes, d: Bytes32, rec: Bytes, lazy: bool) -> tuple[Bytes, UIn
         "passkey clientDataJSON / authenticatorData over 1024 bytes"
     )
     ensure_budget(COST_PASSKEY + COST_PASSKEY_PER_BYTE * cd.length + TAIL, OpUpFeeSource.GroupCredit)
-    # NET-ALL-04 order: authenticatorData ≥ 37 B, rpIdHash (bound by the key id below), UP and UV, the grammar, the
+    # NET-ALL-0004 order: authenticatorData ≥ 37 B, rpIdHash (bound by the key id below), UP and UV, the grammar, the
     # origin listed, low s, the signature
     assert ad.length >= 37 and op.getbyte(ad, 32) & 5 == 5, "passkey authenticatorData (rpIdHash or UP / UV flags)"
     oh = Bytes32.from_bytes(op.sha256(client_origin(cd, d)))
@@ -443,7 +443,7 @@ def leaf_ok(auth: Bytes, d: Bytes32, rec: Bytes, lazy: bool) -> tuple[Bytes, UIn
 
 @subroutine
 def client_origin(cd: Bytes, d: Bytes32) -> Bytes:
-    """NET-ALL-04 item 4, the bounded parse (as NEAR `webauthn::origin_of`): `{"type":"webauthn.get","challenge":"`
+    """NET-ALL-0004 item 4, the bounded parse (as NEAR `webauthn::origin_of`): `{"type":"webauthn.get","challenge":"`
     b64url(d) `","origin":"` origin `"` then `}` (end), or `,"crossOrigin":false` then `}` (end) or `,` … `}` (end)
     with no `"topOrigin"` / `"crossOrigin"` after; no whitespace, no member before crossOrigin, no `\\` in the origin.
     Returns the origin."""
@@ -552,7 +552,7 @@ def ua_of(kind: UInt64, kd: Bytes) -> Bytes32:
 
 @subroutine
 def derived(x: Bytes) -> bool:
-    """CTR-UA-03: a derived id has non-zero top 96 bits."""
+    """CTR-UA-0003: a derived id has non-zero top 96 bits."""
     return op.extract(x, 0, 12) != op.bzero(12)
 
 

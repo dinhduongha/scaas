@@ -189,7 +189,7 @@ test("soroban ua-ops: every auth verifies under its kind", () => {
       r.name,
     );
   }
-  // an msig accepts before it signs (CTR-UA-37): every slot's row by its member, over the typed digest of this ua and member
+  // an msig accepts before it signs (CTR-UA-0037): every slot's row by its member, over the typed digest of this ua and member
   const ms = V.registrations.find((r) => r.kind === 0x0120);
   assert.deepEqual(
     ms.memberships.map((x) => x.member),

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T38 (spec §27.3, decisions CLI-SDK-33 (11)): on a chain profile with `l1_fee = OpStack` (Base, Celo, OP) the quote's
+//! Plan T38 (spec §27.3, decisions CLI-SDK-0033 (11)): on a chain profile with `l1_fee = OpStack` (Base, Celo, OP) the quote's
 //! `max_cost` is `gas_limit × max fee per gas` + `GasPriceOracle.getL1Fee(unsigned)`, read at the quote's block (pinned by
 //! hash); without the field no L1 read is made; an answer that is not a `uint256` is the endpoint's `AnswerMalformed`;
 //! `FeeAboveCap` counts the L1 fee. Against the fake chain of `tests/common/fake_chain.rs`.

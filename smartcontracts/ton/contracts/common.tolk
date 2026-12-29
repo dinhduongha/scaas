@@ -114,7 +114,7 @@ struct (0x9b1c0d03) TradeSettled {
     b: uint256
 }
 
-/// CTR-MTX-26: emitted by the payer's wallet before its transfer, so it precedes the payee wallet's
+/// CTR-MTX-0026: emitted by the payer's wallet before its transfer, so it precedes the payee wallet's
 /// `PaymentSettled` in logical time. `meta` is the snake chain exactly as the relayer sent it (never parsed).
 struct (0x9b1c0d04) PaymentMeta {
     master: address
@@ -122,7 +122,7 @@ struct (0x9b1c0d04) PaymentMeta {
     meta: cell
 }
 
-/// CTR-MTX-27 (TON): a served fee-less entry (wallet `set_key` / `revoke`, Mandate owner `revoke`) acknowledges its
+/// CTR-MTX-0027 (TON): a served fee-less entry (wallet `set_key` / `revoke`, Mandate owner `revoke`) acknowledges its
 /// successful handling to the sender of the call, just before its own outgoing message (the excess, or a revoke's
 /// cancel transfer to the DEX, whose excess comes back later along the DEX path). A failed action phase sends no message
 /// at all, so the ack proves compute and action ran; `digest` is the MetaOp the entry executed.
@@ -421,7 +421,7 @@ fun checkPasskey(a: slice, record: cell, digest: int) {
     assert (p256CheckDataSignature(signed, sig, pub)) throw E_SIG;
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 (payment metadata)
+// ------------------------------------------------------------------ CTR-MTX-0026 (payment metadata)
 
 /// Tact's `keccak256(Slice)`, copied asm for asm: the data of each cell along its FIRST ref (a snake chain).
 @pure
@@ -448,12 +448,12 @@ fun requireSnake(meta: cell) {
     assert (s.remainingRefsCount() == 0) throw E_PARAMS;
 }
 
-/// `keccak256("scaas.pay.lane" ‖ p)`: the lane of a payment id (CTR-MTX-23).
+/// `keccak256("scaas.pay.lane" ‖ p)`: the lane of a payment id (CTR-MTX-0023).
 fun payLane(p: int): int {
     return keccakSnake(beginCell().storeSlice("scaas.pay.lane".literalSlice()).storeUint(p, 256).toSlice());
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27 ack
+// ------------------------------------------------------------------ CTR-MTX-0027 ack
 
 /// Gas the relay-fee executor spends on a `RelayAck`: about ×2 the 4.0 k measured in @ton/sandbox 0.45.0 under Tolk 1.5.0,
 /// rounded up to 1,000 (round ton-tolk; Tact measured 4.5 k, the same constant).

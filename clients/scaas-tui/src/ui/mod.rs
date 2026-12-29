@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Render functions: pure functions of the view models onto ratatui widgets, taking [`text::Inert`] and the TUI's own
-//! `&'static str` only (CLI-TUI-05). Each frame reports what it drew ([`Drawn`]), which the App keeps once the frame has
-//! completed (`App::frame_done`, CLI-TUI-08 (1)). UNAUDITED.
+//! `&'static str` only (CLI-TUI-0005). Each frame reports what it drew ([`Drawn`]), which the App keeps once the frame has
+//! completed (`App::frame_done`, CLI-TUI-0008 (1)). UNAUDITED.
 pub mod accounts;
 pub mod activity;
 pub mod backup;
@@ -104,7 +104,7 @@ pub struct Drawn {
     pub lines: Range<usize>,
     /// the document's length (the review's; plan T5)
     pub len: usize,
-    /// the review's confirm prompt is on the frame, uncovered (CLI-TUI-08 (6))
+    /// the review's confirm prompt is on the frame, uncovered (CLI-TUI-0008 (6))
     pub prompt: bool,
 }
 

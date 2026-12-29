@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Replace factory v2 by the one token factory of CTR-TOK-03/25 (`OpenFactory`: `chain_uid` immutable, catalogue
+**Goal:** Replace factory v2 by the one token factory of CTR-TOK-0003/0025 (`OpenFactory`: `chain_uid` immutable, catalogue
 checks `kind()`/`factory()`/`chainUid()`, `createToken`/`createTokenUnregistered` with `TokenConfig`, one
 `TokenCreated`), move both token kinds onto `initialize(creator, version, TokenConfig)`, deploy every contract through
-the deterministic CREATE2 deployer with a `chainUid()` gate (CTR-GEN-05/06, NET-EVM-05), and add the CI size gate
-(CTR-TOK-24) as a ratchet. The v1 line keeps building under `…V1` names until its consumers move (owner: backup, not delete).
+the deterministic CREATE2 deployer with a `chainUid()` gate (CTR-GEN-0005/0006, NET-EVM-0005), and add the CI size gate
+(CTR-TOK-0024) as a ratchet. The v1 line keeps building under `…V1` names until its consumers move (owner: backup, not delete).
 
 **Architecture:** `OpenFactory` = `git mv` of `OpenFactoryV2`, rewritten. `IFactoryToken` (new content) holds
 `TokenConfig` (+ `Leg`, `RateConfig`, `ConfidentialConfig`; roles = `AdminLib.Roles`), `initialize`, `kind()`, and
@@ -18,8 +18,8 @@ the factory indexes. Deploy scripts share `script/DeployBase.sol`.
 `CREATE2_FACTORY` 0x4e59b44847b379578588920ca78fbf26c0b4956c), OpenZeppelin 5.2.0, forge-std 1.16.2; Python 3 for the
 size gate; `scaas-node` e2e (Rust, anvil) as the deploy check.
 
-**Spec:** `docs/contracts/token-wrappers.md` CTR-TOK-03, -21, -24, -25, §6, §12 "Factory"; `docs/contracts/README.md`
-CTR-GEN-05, CTR-GEN-06; `docs/networks/evm.md` NET-EVM-05; `docs/history/specs/2026-10-08-token-tree-design.md` §7–§8;
+**Spec:** `docs/contracts/token-wrappers.md` CTR-TOK-0003, -0021, -0024, -0025, §6, §12 "Factory"; `docs/contracts/README.md`
+CTR-GEN-0005, CTR-GEN-0006; `docs/networks/evm.md` NET-EVM-0005; `docs/history/specs/2026-10-08-token-tree-design.md` §7–§8;
 TODO.md §00 (P1, MT-1, MT-4, P1d follow-ups). Owner 2026-10-11: the v1/v2 lines are not deleted;
 they go to the backup, and size is optimised later.
 
@@ -79,7 +79,7 @@ they go to the backup, and size is optimised later.
 - **E6 — One source for the legs:** the factory indexes `cfg.legs` and the token reads the same `cfg.legs`, so the P1d
   cross-check of init legs against the factory's `underlyings` (ruling D8) is gone.
 - **E7 — CREATE2 for every contract the scripts deploy** (the v1 line included) through forge's deterministic deployer;
-  the scripts stop when it is missing (runbook NET-EVM-05). Linked libraries (`AdminLib`, `HederaLib`, `WrappedLib`)
+  the scripts stop when it is missing (runbook NET-EVM-0005). Linked libraries (`AdminLib`, `HederaLib`, `WrappedLib`)
   are still placed by forge from `--sender`; the e2e and `deploy.sh` pass `--sender`.
 - **E8 — Deploy gate in the scripts:** `chainUid()` of the factory and of each implementation equals the `chain_uid`
   read from the RPC (`CHAIN_UID` env or block 0's hash). The node's gate at chain activation stays P5.
@@ -106,7 +106,7 @@ they go to the backup, and size is optimised later.
 
 ### Task 1: `OpenFactory` + `TokenConfig`; v1 renamed; port the tests
 
-**Model:** Opus, effort high (factory = the most critical immutable artifact, CTR-TOK-18; plus a port across many tests).
+**Model:** Opus, effort high (factory = the most critical immutable artifact, CTR-TOK-0018; plus a port across many tests).
 
 **Interfaces:**
 - Consumes: `AdminLib.Roles`, `AdminLib.KIND_NORMAL/KIND_WRAPPED`, `MetaTxBase.chainUid()`, `MetaTokenBase.factory()`.
@@ -149,12 +149,12 @@ pragma solidity ^0.8.24;
 
 import {AdminLib} from "../metatx/AdminLib.sol";
 
-/// @title What `OpenFactory` needs from every token implementation (CTR-TOK-25): the creation config, one
+/// @title What `OpenFactory` needs from every token implementation (CTR-TOK-0025): the creation config, one
 ///        `initialize` the factory calls in the SAME call as `CREATE2`, and `kind()`. The factory also reads
 ///        `factory()` and `chainUid()` (`IMetaTx`) at registration.
 interface IFactoryToken {
-    /// @notice One leg of an `WRAPPED*` kind: `underlying` (`address(0)` = the native coin, CTR-TOK-26), rate
-    ///         `num/den` (CTR-TOK-04). `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
+    /// @notice One leg of an `WRAPPED*` kind: `underlying` (`address(0)` = the native coin, CTR-TOK-0026), rate
+    ///         `num/den` (CTR-TOK-0004). `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
     struct Leg {
         address underlying;
         uint256 num;
@@ -174,7 +174,7 @@ interface IFactoryToken {
         uint256 shieldScale;
     }
 
-    /// @notice CTR-TOK-25. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
+    /// @notice CTR-TOK-0025. Fields of another kind must be empty (`ConfigFieldForOtherKind`), so a token never carries a
     ///         setting it ignores and the factory's underlying index never lies.
     struct TokenConfig {
         string name;
@@ -197,7 +197,7 @@ interface IFactoryToken {
     /// @notice Called by the factory only, in the same call as the clone's `CREATE2`.
     function initialize(address creator, uint64 version, TokenConfig calldata cfg) external;
 
-    /// @notice CTR-TOK-21 kind of the implementation (and of every clone).
+    /// @notice CTR-TOK-0021 kind of the implementation (and of every clone).
     function kind() external view returns (uint8);
 }
 ```
@@ -210,10 +210,10 @@ pragma solidity ^0.8.24;
 
 import {IFactoryToken} from "./IFactoryToken.sol";
 
-/// @title The one token factory of a chain (CTR-TOK-03, CTR-TOK-25): an append-only catalogue of implementations per
+/// @title The one token factory of a chain (CTR-TOK-0003, CTR-TOK-0025): an append-only catalogue of implementations per
 ///        kind, EIP-1167 clones by `CREATE2` initialised in the same call, no power over any token it created.
 interface IOpenFactory {
-    /// @notice CTR-TOK-21, a fresh enum (nothing deployed): the value equals the implementation's `kind()`. The `*_PQZ`
+    /// @notice CTR-TOK-0021, a fresh enum (nothing deployed): the value equals the implementation's `kind()`. The `*_PQZ`
     ///         kinds are reserved (no implementation can be registered for them yet).
     enum TokenKind {
         NORMAL,
@@ -287,10 +287,10 @@ import {Clones} from "@openzeppelin/contracts/proxy/Clones.sol";
 import {IOpenFactory} from "./IOpenFactory.sol";
 import {IFactoryToken} from "./IFactoryToken.sol";
 
-/// @title `OpenFactory` (CTR-TOK-03, CTR-TOK-25): the one token factory of a chain.
+/// @title `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): the one token factory of a chain.
 /// @notice Anyone creates tokens; the registrar only appends implementations to the catalogue (and marks versions
 ///         deprecated): it has no power over any token. A registered implementation must answer `kind()`,
-///         `factory() == this` and `chainUid() == chainUid` (so a clone's domain salt has one source, CTR-GEN-05);
+///         `factory() == this` and `chainUid() == chainUid` (so a clone's domain salt has one source, CTR-GEN-0005);
 ///         the catalogue is append-only, so a wrong entry would be dead forever. Creation clones by `CREATE2` with
 ///         the salt scoped by the creator and calls `initialize` in the same call; flag validation is the token's.
 ///         Built kinds: `NORMAL`, `WRAPPED` (the `*_ZETHER` implementations come with P3, the DEX with P2).
@@ -475,7 +475,7 @@ index 14142df..d8aaf98 100644
 @@ -22,7 +21,7 @@ import {FeePolicy, FeeMode} from "../common/FeePolicy.sol";
  ///         ERC-7201 namespace `scaas.token`. Pay (`mtxPay`, `payWithFee`, `mtxPayReceiverFee`) works only with
  ///         `PAYABLE`; a `MetaTransfer` (with or without `entryRef`) is never gated. Hedera is the immutable
- ///         `IS_HEDERA` (CTR-TOK-23): HIP-632 signatures through `HederaLib`.
+ ///         `IS_HEDERA` (CTR-TOK-0023): HIP-632 signatures through `HederaLib`.
 -abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryTokenV2, IERC165, ITokenAdmin {
 +abstract contract MetaTokenBase is ERC20MetaTx, IMetaTokenV2, IFactoryToken, IERC165, ITokenAdmin {
      using MetaTxLib for MetaTxLib.MetaTransfer;
@@ -489,7 +489,7 @@ index 14142df..d8aaf98 100644
 -    function initialize(address creator_, address[] calldata underlyings, uint64 version_, bytes calldata initData)
 -        external
 -    {
-+    /// @notice The factory calls it in the SAME call as CREATE2 (CTR-TOK-25).
++    /// @notice The factory calls it in the SAME call as CREATE2 (CTR-TOK-0025).
 +    function initialize(address creator_, uint64 version_, TokenConfig calldata cfg) external {
          if (msg.sender != FACTORY) revert NotFactory();
          AdminLib.TokenStorage storage t = AdminLib.$();
@@ -532,13 +532,13 @@ index 14142df..d8aaf98 100644
      function implementation() external view returns (address) { return _SELF; }
      function creator() external view returns (address) { return AdminLib.$().creator; }
      function version() external view returns (uint64) { return AdminLib.$().version; }
--    /// @notice CTR-TOK-21 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`.
+-    /// @notice CTR-TOK-0021 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`.
 -    function kind() external view returns (uint8) { return AdminLib.$().kind; }
-+    /// @notice CTR-TOK-21 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`; a constant of the
++    /// @notice CTR-TOK-0021 kind: 0 `NORMAL`, 1 `WRAPPED`, 2 `NORMAL_ZETHER`, 3 `WRAPPED_ZETHER`; a constant of the
 +    ///         implementation, so the factory can check it before any clone exists.
 +    function kind() public pure virtual returns (uint8);
  
-     // ------------------------------------------------------------------ features, owner, roles (CTR-TOK-22)
+     // ------------------------------------------------------------------ features, owner, roles (CTR-TOK-0022)
  
 ```
 
@@ -553,14 +553,14 @@ index 216fe2d..c0164fa 100644
  import {IMetaTx} from "./IMetaTx.sol";
 -import {IOpenFactoryV2} from "../common/IOpenFactoryV2.sol";
  
- /// @title Kind `NORMAL` (CTR-TOK-21): a standalone token, no underlying.
+ /// @title Kind `NORMAL` (CTR-TOK-0021): a standalone token, no underlying.
  /// @notice Flags valid here: `PAYABLE`, `MINTABLE` (role `minter`), `BURNABLE` (holder burn). A supply cap or a mint
 -///         rate limit, if an issuer needs one, lives in its minter contract. Built by the factory through
 -///         `initialize(creator, [], version, abi.encode(NoneInit))`; P1e switches to `TokenConfig`.
 +///         rate limit, if an issuer needs one, lives in its minter contract. Built by `OpenFactory.createToken`
-+///         (CTR-TOK-25): `initialSupply` is minted to `initialHolder`; `legs`, `rate`, `conf` must be empty.
++///         (CTR-TOK-0025): `initialSupply` is minted to `initialHolder`; `legs`, `rate`, `conf` must be empty.
  contract NormalToken is MetaTokenBase {
--    /// @notice The NORMAL subset of `TokenConfig` (CTR-TOK-25).
+-    /// @notice The NORMAL subset of `TokenConfig` (CTR-TOK-0025).
 -    struct NoneInit {
 -        string name;
 -        string symbol;
@@ -611,7 +611,7 @@ index 8380e9b..3e78195 100644
  import {IMetaTx} from "./IMetaTx.sol";
 -import {IOpenFactoryV2} from "../common/IOpenFactoryV2.sol";
  
- /// @title Kind `WRAPPED` (CTR-TOK-21): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-26), at
+ /// @title Kind `WRAPPED` (CTR-TOK-0021): a wrapper of 1–8 legs, each an ERC-20 or the native coin (CTR-TOK-0026), at
  ///        per-leg rates `num/den`, with internal per-leg reserves; the logic is in `WrappedLib`.
 @@ -30,14 +29,14 @@ contract WrappedToken is MetaTokenBase, IWrappedToken {
          MetaTokenBase(factory_, smartKeyAccountImpl_, chainUid_, isHedera_)
@@ -702,12 +702,12 @@ index 895a276..2b50b01 100644
  
 -import {AdminLib} from "./AdminLib.sol";
 -
- /// @title Kind `WRAPPED` (CTR-TOK-21): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-26).
+ /// @title Kind `WRAPPED` (CTR-TOK-0021): 1–8 legs, each an ERC-20 or the native coin (`address(0)`, CTR-TOK-0026).
  /// @notice Events and errors raised by `WrappedLib` (an external library) are declared here so that they are in the
 -///         token ABI.
 +///         token ABI. The creation config is `IFactoryToken.TokenConfig` (`legs`, `rate`).
  interface IWrappedToken {
--    /// @notice One leg at creation: `underlying` (`address(0)` = the native coin), rate `num/den` (CTR-TOK-04).
+-    /// @notice One leg at creation: `underlying` (`address(0)` = the native coin), rate `num/den` (CTR-TOK-0004).
 -    ///         `uint256` so a value `≥ 2^96` reverts `RateInvalid` instead of failing to decode.
 -    struct LegInit {
 -        address underlying;
@@ -721,7 +721,7 @@ index 895a276..2b50b01 100644
 -        uint16 maxRateStepBps;
 -    }
 -
--    /// @notice The WRAPPED subset of `TokenConfig` (CTR-TOK-25); `legs[i].underlying == underlyings[i]` of the
+-    /// @notice The WRAPPED subset of `TokenConfig` (CTR-TOK-0025); `legs[i].underlying == underlyings[i]` of the
 -    ///         factory call.
 -    struct UnderlyingInit {
 -        string name;
@@ -896,7 +896,7 @@ contract KindOnly {
     function kind() external pure returns (uint8) { return 0; }
 }
 
-/// `OpenFactory` (CTR-TOK-03, CTR-TOK-25): catalogue checks, `createToken`/`createTokenUnregistered` with
+/// `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): catalogue checks, `createToken`/`createTokenUnregistered` with
 /// `TokenConfig`, one `TokenCreated`, provenance, salt scoped by the creator; the token validates flags and fields.
 contract FactoryTest is Test {
     OpenFactory f;
@@ -1143,7 +1143,7 @@ contract FactoryTest is Test {
     }
 
     function test_sizes() public view {
-        assertLe(address(normalImpl).code.length, 20_480); // CTR-TOK-24
+        assertLe(address(normalImpl).code.length, 20_480); // CTR-TOK-0024
         assertLe(address(f).code.length, 24_576);
         // Transitional (P1d D2): over EIP-170 until the size work
         assertLe(address(wrappedImpl).code.length, 27_648);
@@ -1198,7 +1198,7 @@ import {OpenFactory} from "../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../src/factory/IOpenFactory.sol";
 import {NormalToken} from "../src/metatx/NormalToken.sol";
 
-/// @title Shared deploy steps (CTR-GEN-05, CTR-GEN-06, NET-EVM-05): `chain_uid` from the RPC, the deterministic CREATE2
+/// @title Shared deploy steps (CTR-GEN-0005, CTR-GEN-0006, NET-EVM-0005): `chain_uid` from the RPC, the deterministic CREATE2
 ///        deployer, the token factory with its implementations, the `chainUid()` gate.
 /// @notice `new X{salt: DEPLOY_SALT}(…)` inside a broadcast goes through the deterministic deployer at `CREATE2_FACTORY`
 ///         (forge-std), so an address depends only on the init code and the salt: a contract that takes `chain_uid`
@@ -1215,7 +1215,7 @@ abstract contract DeployBase is Script {
         salt = vm.envOr("DEPLOY_SALT", keccak256("scaas.deploy.v1"));
         uid = _chainUid();
         require(CREATE2_FACTORY.code.length != 0,
-            "no deterministic CREATE2 deployer at 0x4e59b44847b379578588920ca78fbf26c0b4956c (runbook NET-EVM-05)");
+            "no deterministic CREATE2 deployer at 0x4e59b44847b379578588920ca78fbf26c0b4956c (runbook NET-EVM-0005)");
     }
 
     /// @notice `CHAIN_UID` env (chain-uids.json), default block 0's hash as the RPC reports it. The script runs at the
@@ -1249,7 +1249,7 @@ abstract contract DeployBase is Script {
         vm.serializeBytes32("deploy", "chain_uid", uid);
     }
 
-    /// @notice The deploy gate (CTR-GEN-05): `chainUid()` of the deployed contract equals the RPC's genesis hash.
+    /// @notice The deploy gate (CTR-GEN-0005): `chainUid()` of the deployed contract equals the RPC's genesis hash.
     function _gate(address c) internal view {
         (bool ok, bytes memory ret) = c.staticcall(abi.encodeWithSignature("chainUid()"));
         require(ok && ret.length == 32 && abi.decode(ret, (bytes32)) == uid, "chainUid() gate");
@@ -1327,7 +1327,7 @@ index b15f200..b96a98f 100644
 -    /// hết chỗ trên stack).
 -    function _deployV2(address registrar, bool register, address subjectImpl) internal {
 -        OpenFactoryV2 f = new OpenFactoryV2(registrar);
--        // chain_uid = genesis hash (CTR-GEN-05, chain-uids.json). Default: block 0's hash as the RPC reports it. The
+-        // chain_uid = genesis hash (CTR-GEN-0005, chain-uids.json). Default: block 0's hash as the RPC reports it. The
 -        // script runs at the head block and BLOCKHASH of the current block is 0, so roll one ahead to read it on a
 -        // fresh chain (head 0); past block 256 BLOCKHASH(0) is 0 and CHAIN_UID is required.
 -        bytes32 uid = vm.envOr("CHAIN_UID", bytes32(0));
@@ -1408,7 +1408,7 @@ index eed0434..e279ee1 100644
 -    /// TW2 §9/§11: factory v2 + tầng None Hedera (WrappedToken chờ việc tối ưu kích thước, P1d D2), version 1; ghi thẳng vào object JSON "deploy".
 -    function _deployV2(address registrar, bool register) internal {
 -        OpenFactoryV2 f = new OpenFactoryV2(registrar);
--        // chain_uid = genesis hash (CTR-GEN-05, chain-uids.json). Default: block 0's hash as the RPC reports it. The
+-        // chain_uid = genesis hash (CTR-GEN-0005, chain-uids.json). Default: block 0's hash as the RPC reports it. The
 -        // script runs at the head block and BLOCKHASH of the current block is 0, so roll one ahead to read it on a
 -        // fresh chain (head 0); past block 256 BLOCKHASH(0) is 0 and CHAIN_UID is required.
 -        bytes32 uid = vm.envOr("CHAIN_UID", bytes32(0));
@@ -1495,7 +1495,7 @@ index 7c6046d..4c1c63d 100755
 -#                            only META_NONE until P1d: Single/Multi are over EIP-170 (R3).
 +#                            which is 0 past block 256, so a long-running chain needs it), DEPLOY_SALT? (CREATE2 salt);
 +#                            FOUNDRY_PROFILE=private7622|gnosis|celo picks the EVM version. Needs the deterministic
-+#                            CREATE2 deployer on the chain (NET-EVM-05). Writes evm/deployments/<chainid>.json.
++#                            CREATE2 deployer on the chain (NET-EVM-0005). Writes evm/deployments/<chainid>.json.
  #   hedera  <relay-url>      same, script/hedera/DeployHedera.s.sol --slow (writes deployments/hedera-<chainid>.json)
  #   aptos   <cli-profile>    aptos move deploy-object --address-name scaas
  #   sui     <client-env>     sui client --client.env <env> publish
@@ -1518,7 +1518,7 @@ index 7c6046d..4c1c63d 100755
 
 ```python
 #!/usr/bin/env python3
-"""CTR-TOK-24 size gate over `forge build src --sizes --json`.
+"""CTR-TOK-0024 size gate over `forge build src --sizes --json`.
 
 Limits: token implementations (TOKENS) 20,480 B, every other contract 24,576 B (EIP-170), init code 49,152 B
 (EIP-3860). A contract named in the baseline may exceed its limit but never its recorded size (a ratchet: it can only
@@ -1579,7 +1579,7 @@ if __name__ == '__main__':
 
 ```json
 {
-  "_comment": "CTR-TOK-24 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
+  "_comment": "CTR-TOK-0024 size gate (scripts/size_gate.py). Contracts allowed over their limit, with the measured runtime size they may not exceed. Owner 2026-10-11: size optimised later; remove an entry once the contract fits.",
   "WrappedToken": 26449,
   "ZetherToken": 28849
 }
@@ -1588,7 +1588,7 @@ if __name__ == '__main__':
 In `.github/workflows/ci.yml`, job `contracts`, after "forge test (default profile)":
 
 ```yaml
-      - name: size gate (CTR-TOK-24, ratchet)
+      - name: size gate (CTR-TOK-0024, ratchet)
         run: |
           python3 ../../scripts/size_gate.py --self-test
           forge build src --sizes --json > "$RUNNER_TEMP"/sizes.json || true
@@ -1611,16 +1611,16 @@ error(s)`); then the e2e: `timeout 1800 scripts/capped bash -c 'cd scaas-node &&
 **Model:** Sonnet, effort medium.
 
 **Files:**
-- `docs/contracts/token-wrappers.md` §6: CTR-TOK-03/25 "Transitional (BUILT, P1e)" — `OpenFactory` built as specified except
+- `docs/contracts/token-wrappers.md` §6: CTR-TOK-0003/0025 "Transitional (BUILT, P1e)" — `OpenFactory` built as specified except
   E3 (no Zether/DEX creation yet); `kind()` constant (E4); `ConfigFieldForOtherKind` (E5); §6.2 rewritten to the built
   state: `OpenFactoryV1` + `IOpenFactoryV1` + `IFactoryTokenV1` remain for the v1 line until P3/P5 (E1), factory v2 is in
   `legacy/p1e/`; the §6.2 interface block and rule table describe `OpenFactory` (drop `createTiered*`, `TieredTokenDeployed`,
-  `META_*`); CTR-TOK-24 size gate as a ratchet (E9, "controller ruling, pending the owner"); §12 Factory row matches
+  `META_*`); CTR-TOK-0024 size gate as a ratchet (E9, "controller ruling, pending the owner"); §12 Factory row matches
   `Factory.t.sol`. Net ≤ 0 lines.
-- `docs/contracts/README.md` CTR-GEN-05 table row "token implementations" (no Hedera children) and the deploy-script
+- `docs/contracts/README.md` CTR-GEN-0005 table row "token implementations" (no Hedera children) and the deploy-script
   paragraph's "Transitional (BUILT)" (now CREATE2 with `DEPLOY_SALT`, gate, `--sender`; v1 line still deployed for the
-  node until P5); CTR-GEN-06 note on libraries (E7).
-- `docs/networks/evm.md` NET-EVM-05: built (script side); the runbook line for a chain without the deterministic
+  node until P5); CTR-GEN-0006 note on libraries (E7).
+- `docs/networks/evm.md` NET-EVM-0005: built (script side); the runbook line for a chain without the deterministic
   deployer; `--sender`; the JSON keys.
 - `docs/contracts/metatx.md`/`docs/integration.md`/`README.md`: replace remaining `createTiered`/`factory_v2` mentions
   presented as current (grep).

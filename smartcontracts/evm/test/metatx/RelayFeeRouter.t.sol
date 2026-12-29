@@ -71,7 +71,7 @@ contract ReenterToken {
     }
 }
 
-/// @notice CTR-MTX-27 (metatx split T9, spec §7.1, R14; TS-D19): `RelayFeeRouter` runs a fee-less call through its executor,
+/// @notice CTR-MTX-0027 (metatx split T9, spec §7.1, R14; TS-D19): `RelayFeeRouter` runs a fee-less call through its executor,
 ///         then the payer's `UARelayFee` (`relayer` = router; `entryRef = relayRef(target, callData)`, lane `payLane(ref)`,
 ///         nonce 0, fee `NONE`, all built by the token), atomically. Token: a `NORMAL` clone on a gen-1 `UARegistry` with `mldsa65` (the precompile
 ///         mocked, filler signatures, `PqzRegistryBase`); target: a `MetaTxBase` contract (`MtxRegistryMock`, fee `NONE`)
@@ -286,7 +286,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
             );
     }
 
-    // ------------------------------------------------------------------ CTR-MTX-27 conformance
+    // ------------------------------------------------------------------ CTR-MTX-0027 conformance
 
     /// (1) a payment signed for another target, other call bytes or another chain is refused: the token builds `RelayFee`
     ///     from what the router passes. Repeatable views as the call, so only the payment can refuse.
@@ -821,7 +821,7 @@ contract RelayFeeRouterTest is PqzRegistryBase {
         _send(t, cd, address(tok), s);
     }
 
-    /// Relay gas, logged (spec §7.1; CTR-MTX-27's estimate ≈ +200–230 k on Amsterdam with an ECDSA payer): the bare
+    /// Relay gas, logged (spec §7.1; CTR-MTX-0027's estimate ≈ +200–230 k on Amsterdam with an ECDSA payer): the bare
     /// call (`mtxExecute` by the relayer), `relay` with an ECDSA payer (open mode, bound payee) and `relay` with an
     /// `mldsa65` payer (the precompile at its calibrated price, 100,006, as `MtxSplitOverhead.t.sol`), each from the same
     /// state (snapshots), each its own transaction (`isolate`): regular / state (EIP-8037) gas.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The activity list (spec §5.5, CLI-TUI-03, CLI-TUI-07): each operation's state in words first (in flight with the SDK's
+//! The activity list (spec §5.5, CLI-TUI-0003, CLI-TUI-0007): each operation's state in words first (in flight with the SDK's
 //! detail, never an end before one), its entry and chain, `sent at open` for the rows `op resume` sent, then its id whole and
-//! an end's fact; the view scrolls to keep the selected row on screen. The busy-lane refusal (CLI-TUI-09), the resend's wait
+//! an end's fact; the view scrolls to keep the selected row on screen. The busy-lane refusal (CLI-TUI-0009), the resend's wait
 //! for its new quote, and the quit's wait for the signed rows (said on screen). UNAUDITED.
 
 use super::layout::{scroll, wrapped};
@@ -170,7 +170,7 @@ pub fn dialog(f: &mut Frame, area: Rect, d: &Dialog, a: &Activity, look: Look) -
     0..n
 }
 
-/// Quit or hang-up waiting for the signed rows to be sent (CLI-TUI-09: bounded, said on screen).
+/// Quit or hang-up waiting for the signed rows to be sent (CLI-TUI-0009: bounded, said on screen).
 pub fn quitting(f: &mut Frame, area: Rect, waiting: usize, secs: u64) {
     let width = usize::from(area.width);
     let mut lines = wrapped(

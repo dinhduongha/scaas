@@ -90,7 +90,7 @@ def rel(spec):
 
 
 RELS = [rel(p) for p in sorted(glob.glob(os.path.join(SD, "*_params.sage")))]
-if len(RELS) != 16:  # reg, tx, tx0, txs, txs0 (K3-4), burn, ds, dr, the R_TXM shapes
+if len(RELS) != 16:  # reg, tx, tx0, txs, txs0 (K3-0004), burn, ds, dr, the R_TXM shapes
     print(f"the set has {len(RELS)} relation specs, not 16: MISS")
     ok = False
 

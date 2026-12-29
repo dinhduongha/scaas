@@ -19,10 +19,10 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IConfidentialToken} from "../confidential/IConfidentialToken.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 
-/// @title Kind `NORMAL_ZETHER` (CTR-TOK-21): the standalone token with the Zether layer (CTR-ZTH-44).
+/// @title Kind `NORMAL_ZETHER` (CTR-TOK-0021): the standalone token with the Zether layer (CTR-ZTH-0044).
 /// @notice **UNAUDITED.** Any chain with EIP-2537 (BLS12-381). `MINTABLE` mints public units only; shielded
 ///         value exists only through `mtxShield`, which moves public units to `SHIELD_POOL`. Flags: `PAYABLE`, `MINTABLE`, `BURNABLE`
-///         (the regulated flags are refused, CTR-ZTH-47). Built by `OpenFactory.createToken` with `conf` set and `legs`,
+///         (the regulated flags are refused, CTR-ZTH-0047). Built by `OpenFactory.createToken` with `conf` set and `legs`,
 ///         `rate` empty. Never on Hedera (`ZetherLayer` refuses a Hedera env).
 abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
     /// @dev The factory's append (`OpenFactory.deployTokenImplementation`, chain-neutral spec §2.1): its address; no
@@ -34,7 +34,7 @@ abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
     }
 
     function _validBits() internal pure virtual override(GovernanceBaseCore, NormalTokenCore) returns (uint256) {
-        return GovernanceBits.NORMAL_BITS | GovernanceBits.AUDITOR_BITS; // bit 32 (CTR-GOV-31)
+        return GovernanceBits.NORMAL_BITS | GovernanceBits.AUDITOR_BITS; // bit 32 (CTR-GOV-0031)
     }
 
     function _roleBits() internal pure virtual override returns (uint256) {
@@ -44,7 +44,7 @@ abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
     /// @dev Never reached: `_initRaw` is the kind's init.
     function _init(IFactoryToken.TokenConfig memory) internal override(MetaTokenBase, NormalTokenCore) {}
 
-    /// @dev The init path in `ZetherLib` (CTR-ZTH-94, size lever 1 as on `WrappedZetherToken`): no `TokenConfig` coder
+    /// @dev The init path in `ZetherLib` (CTR-ZTH-0094, size lever 1 as on `WrappedZetherToken`): no `TokenConfig` coder
     ///      stays here. In `NormalToken`'s order: the unused fields and the metadata, `GovernanceLib.init`, the Zether config,
     ///      the initial mint.
     function _initRaw(bytes calldata initArgs) internal virtual override {
@@ -106,8 +106,8 @@ abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
         return ZetherLayer._uaEnvelopeBinding(m);
     }
 
-    /// @notice The allowlist (CTR-MTX-19, CTR-ZTH-34): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`, then the
-    ///         Zether ops, each `ABSOLUTE`; the table is `ZetherLib.normalSelectors` (CTR-ZTH-94).
+    /// @notice The allowlist (CTR-MTX-0019, CTR-ZTH-0034): `cancelNonce` (base), `burn(uint256)` `AMOUNT(0)`, then the
+    ///         Zether ops, each `ABSOLUTE`; the table is `ZetherLib.normalSelectors` (CTR-ZTH-0094).
     function _mtxSelectorsBody()
         internal
         pure
@@ -129,7 +129,7 @@ abstract contract NormalZetherTokenCore is NormalTokenCore, ZetherLayer {
         return NormalTokenCore._mtxRule(sel);
     }
 
-    /// @notice `NormalToken`'s UA allowlist (`burn`) and the Zether ops (CTR-ZTH-51, UA-5c): `mtxShield` (no proof,
+    /// @notice `NormalToken`'s UA allowlist (`burn`) and the Zether ops (CTR-ZTH-0051, UA-5c): `mtxShield` (no proof,
     ///         no binding; the Zether UA shields its own public units, UA-6 U8) and the proof-carrying ones, whose
     ///         statement carries the UA envelope binding; the outer fee from the signer's UA balance.
     function _uaAllowed(bytes4 sel) internal view virtual override(NormalTokenCore, UAMetaTxBaseCore) returns (bool) {

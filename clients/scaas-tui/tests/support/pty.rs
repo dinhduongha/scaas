@@ -161,7 +161,7 @@ impl Pty {
     /// Writes `bytes` as one piece, the TUI's input batch of its own: first waits until the TUI took the last piece (or
     /// resize) in a batch and drew the frame after it (its [`scaas_tui::INPUT_MARK`], a `test-hooks` build), so pieces never
     /// meet in one batch however late its input thread runs (it takes more than 8 keys in one batch as a paste, where no Enter
-    /// acts: CLI-TUI-08 (4)). One piece of more than 8 keys is a burst, as a test means it. No wait once the child is reaped,
+    /// acts: CLI-TUI-0008 (4)). One piece of more than 8 keys is a burst, as a test means it. No wait once the child is reaped,
     /// nor in a build without the hooks (whose PTY tests write `q` alone).
     pub fn write(&mut self, bytes: &[u8]) {
         self.taken();

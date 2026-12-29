@@ -62,7 +62,7 @@ impl Breaker {
         }
     }
 
-    /// Phí thực trả của một tx đã vào sổ, mined hay reverted (NODE-LANE-13), cửa sổ giờ cố định.
+    /// Phí thực trả của một tx đã vào sổ, mined hay reverted (NODE-LANE-0013), cửa sổ giờ cố định.
     pub fn spend(&mut self, now: u64, amount: u128) {
         self.roll(now);
         self.spent = self.spent.saturating_add(amount);
@@ -104,7 +104,7 @@ impl Breaker {
         }
     }
 
-    /// The balance alert on the lane's own cost (NET-EVM-16, chains-arweave T3): an EVM pool accepts a transaction only while
+    /// The balance alert on the lane's own cost (NET-EVM-0016, chains-arweave T3): an EVM pool accepts a transaction only while
     /// the balance covers its gas limit × max fee per gas + value (Avalanche checks it at acceptance), so a balance below the
     /// in-flight transactions' sum `cost` (lane transactions carry no value) is alerted, whatever `min_relayer_balance` is.
     /// True when below. An alert only: the floor breaker stays the operator's `min_relayer_balance`.

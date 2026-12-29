@@ -2,9 +2,9 @@
 
 2026-11-15. Status: the contract sections (MD-1 .. MD-13, MD-15) **BUILT** on branch `3zh-mldsa` (`ba98edc41`, merged
 into `ua-mtx-merge` `0df1aea32`); MD-14 (the node job and the client builders) **BUILT** in the `ua-rs-sign`
-port round (the node's lane `2064e707d`, `clientkeys` `bd23168d7`, `ua-rs` `97b96e967`; NODE-JOB-29). The measured figures below come from that build (forge 1.8.5, Amsterdam, `isolate`, regular =
+port round (the node's lane `2064e707d`, `clientkeys` `bd23168d7`, `ua-rs` `97b96e967`; NODE-JOB-0029). The measured figures below come from that build (forge 1.8.5, Amsterdam, `isolate`, regular =
 `lastCallGas` × 64/63; MD-13's re-measured in 3zh-core group 2), the rest is marked [estimate]. Everything cryptographic is **UNAUDITED**. Rule ids here are local
-(`MD-n`); the build round turns them into Changes of CTR-UA-23 / CTR-UA-39 and NET-EVM-06 / -11 and a `decisions.md`
+(`MD-n`); the build round turns them into Changes of CTR-UA-0023 / CTR-UA-0039 and NET-EVM-0006 / -0011 and a `decisions.md`
 entry with §0 in full. **Scope: EVM.** A grep of every other family (soroban, solana, near, algorand, move, ton, cosmos)
 and of `scaas-node/src` finds no 66 % rule and no ML-DSA cap (ML-DSA appears only in Soroban's `spike/` and `runs/`):
 no other family changes in this round; the EVM node and clients are SPECIFIED here (MD-14) and built in the `ua-rs-sign`
@@ -54,7 +54,7 @@ cached cap without a precompile: the uncached fallback fails closed for every ML
 
 ## 2. Rules
 
-**MD-1 (CTR-UA-23 Change).** A PQ kind is enabled on a chain only if its measured cap ≤ **75 %** of the chain's
+**MD-1 (CTR-UA-0023 Change).** A PQ kind is enabled on a chain only if its measured cap ≤ **75 %** of the chain's
 `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × per-tx gas cap⌋)`: `DeployBase._pqKindFits`, integer-exact
 `cap * 100 <= budget * 75` (12 M: 9,000,000; Hedera 10.5 M: 7,875,000). Was 66 % (ruling 2026-10-31). One rule, per chain
 budget, no chain named: mldsa87's cached cap (MD-4) is enabled at 12 M and off at Hedera's budget by the rule itself. A
@@ -82,10 +82,10 @@ base+1 where they are and adds base+2, so no existing slot moves; the registry's
 existing pins stay true) with this reason (nothing deployed holds value; a new deploy, nothing upgraded). mldsa87's
 verifier is constructible without a precompile (`UAMldsaNoPrecompile` retired; the old file kept under `legacy/`).
 
-**MD-5 (a kind is enabled only where its cache fits) — derived from CTR-UA-23 "never registrable but unusable"; owner to
+**MD-5 (a kind is enabled only where its cache fits) — derived from CTR-UA-0023 "never registrable but unusable"; owner to
 confirm.** Without a precompile, `DeployBase` enables an ML-DSA kind only if (i) its cap passes MD-1 and (ii) every cache
 part transaction fits the chain: regular × 1.05 < 2^24 (EIP-7825) **and** (regular + state) × 1.05 ≤ the chain's block gas
-limit (EIP-8037 inclusion, NET-EVM-06's rule), from the measured figures. With MD-4's parts every ML-DSA cache part is ≈ 40–45 M total
+limit (EIP-8037 inclusion, NET-EVM-0006's rule), from the measured figures. With MD-4's parts every ML-DSA cache part is ≈ 40–45 M total
 (× 1.05 ≤ ≈ 47 M), so all three kinds fit a 60 M block (the measured 2-part mldsa87 part 0, 15.24 M regular + 55.1 M state,
 needed ≈ 74 M and was the reason for 3 parts); the gate still matters on a chain with a smaller block. A chain whose block cannot hold a part gets the kind disabled
 (verifier 0), never a kind whose keys cannot be cached.
@@ -125,7 +125,7 @@ verdict. An integrator calling it directly gets a meaningless verdict.
 `register` / `setPqzKey` refuses `UAPqzHolder` where `w + w/63 + margin + PQZ_DEBIT_MIN_GAS + calldata > 2^24`, so a kind
 that can receive PQZ credits can always spend them. Arithmetic at cap 8.8 M: 16.24 / 16.46 / 16.67 / 16.91 M at the four sets
 (`PQZ_DEBIT_MIN_GAS` 7.30 / 7.52 / 7.73 / 7.97 M): a cached mldsa87 is a signing kind everywhere but **not a PQZ holder at
-n2816-kmax65536** (and within 0.6 % at n2560): stated in CTR-UA-16 / CTR-PQZ-12. Measured as built (3zh-mldsa, `DeployBase`'s
+n2816-kmax65536** (and within 0.6 % at n2560): stated in CTR-UA-0016 / CTR-PQZ-0012. Measured as built (3zh-mldsa, `DeployBase`'s
 cap 8,850,000, `test_register_cachedHolders_thisSet`): 16,372,788 / 16,588,788 / 16,801,788 / 17,042,788, a holder at n2048 and
 n2304 only. **Re-measured 3zh-core group 2 (2026-11-15)**, `PQZ_DEBIT_MIN_GAS` 7,364,000 / 6,074,000 / 7,793,000 / 8,033,000
 (ML-DSA-65 at 100,006; n2304 at its calibrated rows): the bound 16,436,788 / **15,146,788** / 16,865,788 / 17,105,788, the
@@ -141,9 +141,9 @@ unchanged; the new `test_register_msigHolder_fndsa512x4_perSet` states the per-s
 `ROLL_MAX` rollover with a cached mldsa87 holder and a cached ML-DSA fee signer, measured; the refusal where it does not fit.
 
 **MD-14 (who sends the cache parts; F-3, owner: as proposed) — BUILT in the `ua-rs-sign` port round after 3zh
-([NODE-JOB-29](../../node/job-api.md#NODE-JOB-29); the gateway route `POST /v1/ua/register` stays SPECIFIED).** The node sends them on its submit lane, as
+([NODE-JOB-0029](../../node/job-api.md#NODE-JOB-0029); the gateway route `POST /v1/ua/register` stays SPECIFIED).** The node sends them on its submit lane, as
 a job of its own (`docs/node/job-api.md`: named fields `kind`, `pk`, `part`; the node builds the calldata; an explicit gas
-limit per NET-EVM-11; allow-lists equal to the contract's in both directions: `guard.rs`, `CALL_TABLE`, `typed.rs`), before
+limit per NET-EVM-0011; allow-lists equal to the contract's in both directions: `guard.rs`, `CALL_TABLE`, `typed.rs`), before
 the `register` job of the same key, and maps `UAKeyNotCached` to a named node error; the guarantee is the node's (open
 node), with its spec section in `docs/node/` and `docs/integration.md`. Clients: `clientkeys` and `ua-rs` get a builder for
 the part transactions (plain calls, no signature; the subject or anyone may send them) and the cache-then-register order;
@@ -194,7 +194,7 @@ old → new in the commit); CREATE2 address pins (moved with the reason). Mutant
 
 ## 5. Docs
 
-CTR-UA-23 (MD-1, MD-3, MD-5), CTR-UA-39 (Q1: the cache without a precompile; MD-4, MD-11), accounts.md gas table (the 87
+CTR-UA-0023 (MD-1, MD-3, MD-5), CTR-UA-0039 (Q1: the cache without a precompile; MD-4, MD-11), accounts.md gas table (the 87
 cached rows and the uncached-over-2^24 facts), NET-EVM notes for `MLDSA_PRECOMPILE` and `pq_verifiers.py`, the matrix group,
 `verifyCached`'s note (MD-10), §3 in short; `decisions.md` entry with §0; `legacy/README.md` entry for the retired
 `UAMldsaNoPrecompile` path. Status tags: BUILT only with code and tests.
@@ -227,7 +227,7 @@ this section wins.
 | F-10 (P3) one path per chain | §3 reworded; `mldsaalt` uses its own `DEPLOY_SALT` per run (no CREATE2 collision with the main deploy or a re-run) |
 | F-11 (P3) remaining-gas figure | MD-1 reworded with the hold |
 | F-12 (P3) part count in three places; `verifyCached(bytes chunks)` | one source for the count (F-4); `chunks` documented in MD-10 as an internal verifier interface (packed pointers, written only by the registry) |
-| F-13 (P3) docs missed | CTR-UA-39 gets a Change with old → new (its title "enabled only through a precompile" is reversed); its "Cost if wrong" says the 3-part cache is now built; `IUARegistry.sol` comments (`UAKeyCache`, part list "0, 1, 2" for 87); CTR-UA-16 / CTR-PQZ-12 for MD-13 |
+| F-13 (P3) docs missed | CTR-UA-0039 gets a Change with old → new (its title "enabled only through a precompile" is reversed); its "Cost if wrong" says the 3-part cache is now built; `IUARegistry.sol` comments (`UAKeyCache`, part list "0, 1, 2" for 87); CTR-UA-0016 / CTR-PQZ-0012 for MD-13 |
 | F-14 (P2) 3-part ABI change, stale text, pin path | `expandedKeyOf(bytes32)` returns `address[3]` (same selector, 96 B instead of 64: every caller in tests and `script/onchain/*.s.sol` updated; named in §5); pin path fixed (MD-4); tests with only parts 0 + 1 and only 0 + 2 stored expect `UAKeyNotCached`; stale 2-part rows marked superseded |
 
 Funds before `register` (§6.3), Fable's reading: the token ledger refuses an unregistered id (`_checkTo` reverts

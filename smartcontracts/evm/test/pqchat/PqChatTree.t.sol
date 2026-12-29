@@ -80,7 +80,7 @@ contract TreeHarness is PqChatCore {
     }
 }
 
-/// CTR-CHAT-26, CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3a): a tree session (`groupMode = 1`) in the body module
+/// CTR-CHAT-0026, CTR-CHAT-0027 (plan 2026-11-23-pqchat-treekem T3a): a tree session (`groupMode = 1`) in the body module
 /// `PqChatTree`: an `sstore2` home only, the home instance only, the caps; leaf `i`, `liveKey`, `keysOf`, the hashes above it
 /// and the UA's `sessionsOf` entry written when wrap `i` lands, its key admitted; the genesis tree hash at completion.
 /// The tree hash and the admission check against `smartcontracts/vectors/pqchat/tree.json`. **UNAUDITED.**
@@ -548,7 +548,7 @@ contract PqChatTreeTest is PqChatBase {
 
     // ----- the modes -----
 
-    /// CTR-CHAT-27: `rekey` on a tree session is `PqChatModeEntry(1)`; on a flat one it lands.
+    /// CTR-CHAT-0027: `rekey` on a tree session is `PqChatModeEntry(1)`; on a flat one it lands.
     function test_rekeyOnATreeSessionRefused() public {
         (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) = _tsession(_first(2), 1, address(chat));
         bytes32 sid = _create(chat, s, w);
@@ -562,7 +562,7 @@ contract PqChatTreeTest is PqChatBase {
         chat.rekey(e, ew, _sig(f.creator, h.epoch(e)));
     }
 
-    /// CTR-TOK-30: the release lists its four modules; the tree module and the exits module called directly have no env.
+    /// CTR-TOK-0030: the release lists its four modules; the tree module and the exits module called directly have no env.
     function test_treeModuleListedAndNoEnvAlone() public {
         address[] memory m = chat.modules();
         assertEq(m.length, 4);

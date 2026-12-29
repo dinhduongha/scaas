@@ -24,7 +24,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Kind NORMAL on the flags and the owner model (CTR-TOK-21, CTR-TOK-22) and the Hedera branch (CTR-TOK-23).
+/// Kind NORMAL on the flags and the owner model (CTR-TOK-0021, CTR-TOK-0022) and the Hedera branch (CTR-TOK-0023).
 contract FeaturesTest is Test {
     bytes32 internal constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
     uint256 internal constant PK = 0xA11CE;
@@ -221,7 +221,7 @@ contract FeaturesTest is Test {
     // ------------------------------------------------------------------ owner through the token
 
     function test_ownerAdministersThroughTheToken() public {
-        NormalToken t = _token(impl, _cfg(MINTABLE, MINTABLE, ownerA, address(0), 0)); // locked: the holder survives (CTR-GOV-02)
+        NormalToken t = _token(impl, _cfg(MINTABLE, MINTABLE, ownerA, address(0), 0)); // locked: the holder survives (CTR-GOV-0002)
         vm.prank(ownerA);
         vm.expectEmit(address(t));
         emit IGovernance.RoleGranted(1, nid(minter), nid(ownerA));
@@ -309,7 +309,7 @@ contract FeaturesTest is Test {
         assertEq(t.pendingAdmin(), nid(minter));
     }
 
-    // ------------------------------------------------------------------ IS_HEDERA (CTR-TOK-23)
+    // ------------------------------------------------------------------ IS_HEDERA (CTR-TOK-0023)
 
     function test_isHedera_takesTheHip632Path_onlyWhenSet() public {
         address has = address(0x16a);

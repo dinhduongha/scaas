@@ -28,7 +28,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {UACall} from "../ua/UACall.sol";
 
-/// Set-auditor spec §4-§10, §13 (PQZ rows; plan A4, CTR-PQZ-43): bit 32 `AUDITOR` replaces the auditor UA after
+/// Set-auditor spec §4-§10, §13 (PQZ rows; plan A4, CTR-PQZ-0043): bit 32 `AUDITOR` replaces the auditor UA after
 /// `max(noticePeriod, grantDelay)` on the proposer's confirm within 7 days, with the new auditor's signed `AuditorConsent`
 /// (`PURPOSE_AUDITOR_CONSENT`) and its key of the token's class and scope (proven where the registry has a `0x0142` verifier);
 /// each audited transfer at an epoch other than 0 records its epoch; the `AUDITOR` disclosure checks against the entry's

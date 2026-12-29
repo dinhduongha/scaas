@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The review document (spec §6; CLI-TUI-02, CLI-TUI-05, CLI-TUI-08 (8), CLI-TUI-12): every `ReviewField` in the SDK's order
+//! The review document (spec §6; CLI-TUI-0002, CLI-TUI-0005, CLI-TUI-0008 (8), CLI-TUI-0012): every `ReviewField` in the SDK's order
 //! (its source first at a fixed column, its name, the "contains hidden characters" mark, the display and the value as signed,
 //! each whole and wrapped, never cut), the chain, entry, signer and expiry, the quote with the caps in force, then the prompt.
 //! The view shows a window of it; what it drew goes to the gate (`vm::review`). UNAUDITED.
@@ -27,11 +27,11 @@ pub const NOTHING_SIGNED: &str = "nothing was signed:";
 pub const OPAQUE: &str = "an undecoded call: this build never signs it";
 pub const WAITING: &str = "waiting for the quote";
 pub const BUSY: &str = "signing and sending: waiting for the SDK";
-/// CLI-TUI-13: a self-relay's payer is linked on chain to what it carries.
+/// CLI-TUI-0013: a self-relay's payer is linked on chain to what it carries.
 pub const LINKED: &str =
     "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
 pub const READING: &str = "reading";
-/// A self-relay payer whose balance is below the quote's `max_cost` (CLI-TUI-13).
+/// A self-relay payer whose balance is below the quote's `max_cost` (CLI-TUI-0013).
 pub const BELOW: &str = "below the max cost";
 /// A router creation's preview (plan T10).
 pub const CREATE3: &str = "The creation's addresses (CREATE3 preview)";
@@ -39,12 +39,12 @@ pub const CREATE3: &str = "The creation's addresses (CREATE3 preview)";
 pub const ORDER: &str =
     "No quote: an order is signed for the venue and placed by a gateway of the list; no transaction from you.";
 pub const ORDER_PROMPT: &str = "Ctrl-Y: sign this order and place it.  Esc: back, nothing signed.";
-/// A vault write's review (CLI-SDK-36, CLI-PQV-18): the confirm signs, the send waits for a quote within this one.
+/// A vault write's review (CLI-SDK-0036, CLI-PQV-0018): the confirm signs, the send waits for a quote within this one.
 pub const APP_PROMPT: &str = "Ctrl-Y: sign, then send or review again.  Esc: back, nothing signed.";
 /// A vault write with no gas row: its cost is first shown on the second review.
 pub const UNQUOTED: &str =
     "unquoted: no gas row for this call; its cost is shown on a second review, and nothing is sent before that confirm";
-/// A relayed topic write (CLI-PQC-21): the chain's gateways send it, no quote.
+/// A relayed topic write (CLI-PQC-0021): the chain's gateways send it, no quote.
 pub const RELAYED: &str =
     "relayed: the chain's gateways send this record, fee 0, no transaction from you; p: your payer's own transaction instead";
 pub const RELAY_PROMPT: &str = "Ctrl-Y: sign this record and relay it.  Esc: back, nothing signed.";
@@ -318,7 +318,7 @@ fn quote_rows(
                 width,
             ));
             out.extend(row("max cost", &wei(&q.max_cost), look, width));
-            // CLI-TUI-12: the caps in force beside the quoted values
+            // CLI-TUI-0012: the caps in force beside the quoted values
             out.extend(row(
                 "cap: fee per gas",
                 &wei(&limits.max_fee_per_gas),

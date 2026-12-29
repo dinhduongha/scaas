@@ -18,7 +18,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// token-wrappers.md CTR-TOK-20 `mtxWrapOrder` (UA-5b; ua-mtx-merge R39: today's `uaWrapOrder` under this name): a holder
+/// token-wrappers.md CTR-TOK-0020 `mtxWrapOrder` (UA-5b; ua-mtx-merge R39: today's `uaWrapOrder` under this name): a holder
 /// (derived, or a native id) of a SCaaS ledger underlying wraps by a `UAWrapOrder` pulled by the underlying's `uaTrade`;
 /// `minted − fee` goes to `o.destination` (0 ⇒ `o.from`), a derived id through the UA ledger, a native one as ERC-20; the
 /// fee to the submitter. `wrpL` wraps `tok` 1:1.

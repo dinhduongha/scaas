@@ -1,6 +1,6 @@
 # `OpenFactory`: an on-chain index of every contract it creates 
 
-**Status:** **Built (T19, 2026-11-10):** the index (§1–§7, T67 `658f684f`) and the extensible catalogue (§8, T70) are BUILT on branch `ua-mtx-merge`, UNAUDITED; rules CTR-TOK-27, CTR-TOK-28. SPECIFIED, **revised 2026-11-07**. The index (§1–§7) is **approved by the owner 2026-11-07** (the six questions
+**Status:** **Built (T19, 2026-11-10):** the index (§1–§7, T67 `658f684f`) and the extensible catalogue (§8, T70) are BUILT on branch `ua-mtx-merge`, UNAUDITED; rules CTR-TOK-0027, CTR-TOK-0028. SPECIFIED, **revised 2026-11-07**. The index (§1–§7) is **approved by the owner 2026-11-07** (the six questions
 of §6 answered as recommended). The **extension** (§8, an extensible catalogue: generic classes and kinds, `createInstance`,
 `PqChat` as class 3) is **approved by the owner 2026-11-07** (direction first, then Q7–Q12 of §8.11 answered as
 recommended, among them the one change to the approved index: Q12, class and kind ids `uint16`, written into §2 below).
@@ -33,7 +33,7 @@ Nothing lists the tokens or DEXes of an owner or a creator: `TokenCreated` / `De
 `SmartKeyAccountFactory` and its accounts, the deterministic deployer — and contracts a clone creates itself (the
 `DexPuller` deployed by the DEX's `initialize`, reachable as `puller()` on the DEX). The releases stay in the catalogue (§6 Q3).
 
-## 2. The rule (proposed CTR-TOK-27; `docs_check.py` confirms the id is next-free)
+## 2. The rule (proposed CTR-TOK-0027; `docs_check.py` confirms the id is next-free)
 
 `OpenFactory` keeps, in its own state, one record per contract it clones and three append-only lists per **class**: all,
 by owner UA at creation, by creator. The index is written in the creating call, never changed, never deleted. One rule on
@@ -198,12 +198,12 @@ Same day: `PqChat` becomes a factory-made contract (anyone creates instances, as
 catalogued releases). **Direction approved by the owner 2026-11-07:** a generic class / kind catalogue registered by the
 registrar under the existing notice period; one generic creation entry calling the release's catalogued, typed initializer
 and reading back `factoryInfo()`; the token and DEX entries kept; `PqChat` the first generic class (id 3); the acceptance
-test adds a kind end to end without changing factory code. Proposed rule **CTR-TOK-28** (`docs_check.py resolve` reports the
+test adds a kind end to end without changing factory code. Proposed rule **CTR-TOK-0028** (`docs_check.py resolve` reports the
 id unknown, so it is free; it lands with T69).
 
 **What it means.** Adding a kind or a whole class = the registrar publishes an env, deploys a release from init code, and
 enables the kind after the notice period. No factory code, no factory version, no upgrade: the factory is deployed once per
-chain and stays immutable ([CTR-GEN-02](../../contracts/README.md#CTR-GEN-02)); what grows is its append-only catalogue, as
+chain and stays immutable ([CTR-GEN-0002](../../contracts/README.md#CTR-GEN-0002)); what grows is its append-only catalogue, as
 token versions grow today. One rule on every chain: class and kind ids are the same on every family; a factory of another
 family, when one is built, carries the same catalogue.
 
@@ -212,14 +212,14 @@ family, when one is built, carries the same catalogue.
 | Class | Name | Kinds | Creation entry |
 |---|---|---|---|
 | 0 | not made here | | |
-| 1 | `TOKEN` | `TokenKind` 0–5, 8–13 (compiled enum, CTR-TOK-25) | `createToken`, `createTokenUnregistered` (unchanged) |
+| 1 | `TOKEN` | `TokenKind` 0–5, 8–13 (compiled enum, CTR-TOK-0025) | `createToken`, `createTokenUnregistered` (unchanged) |
 | 2 | `DEX` | 0 | `createDex` (unchanged) |
 | 3 | `PQCHAT` | 0 = `PqChat` | `createInstance` (§8.4) |
 | 4–65535 | assigned by the registrar, next free | 0–65535, per class | `createInstance` |
 
 Classes 1 and 2 keep their typed paths and are refused on the generic entries (`ClassReserved`). For a generic class the
 chain is the authority: `classes()` and `kindsOf(class)` list what has a release, in order of first release; the names live in
-the CTR-TOK-28 table in `docs/contracts/token-wrappers.md`. A generic class exists once its first release is deployed: until
+the CTR-TOK-0028 table in `docs/contracts/token-wrappers.md`. A generic class exists once its first release is deployed: until
 then the index views answer `ClassUnknown` for it (§2.2). The factory holds no constant for class 3 or later.
 
 ### 8.2 Catalogue (registrar only, `onlyRegistrar` as today: `NotRegistrar`, `CallerDelegated`)
@@ -347,7 +347,7 @@ built and pinned. Moving them buys nothing now and would change formats on every
 | The kind's own rules and what its init arguments mean | the class's spec; the implementation validates its arguments |
 | A second `initialize` refused, and any caller but the factory | the implementation's rule (`msg.sender == FACTORY`, a stored lock), its tests |
 | No `SELFDESTRUCT` (EIP-6780: a clone could delete itself in its creating transaction), no `DELEGATECALL` or `CALLCODE` to an address a caller supplies | release review; the registrar's deploy script disassembles the runtime and refuses those opcodes before `deployImplementation` (an on-chain scan cannot tell code from `PUSH` data cheaply) |
-| Storage layout, gas, code size | the kind's layout pin (`test/v2/layout/`), gas pins and `size-baseline.json` row in its own task; a runtime over the chain's ceiling (CTR-GOV-19) fails `CREATE2` (`DeployFailed`) |
+| Storage layout, gas, code size | the kind's layout pin (`test/v2/layout/`), gas pins and `size-baseline.json` row in its own task; a runtime over the chain's ceiling (CTR-GOV-0019) fails `CREATE2` (`DeployFailed`) |
 | Whether the owner UA exists or consents | as §2.3: a claim; wallets filter |
 
 The registrar's key stays the trust root for code, now for every class (a multisig / UA msig before mainnet, as today).
@@ -357,7 +357,7 @@ call could corrupt (`creating()` is restored, step 4).
 
 ### 8.6 Node, clients, vectors
 
-- **NODE-JOB-01 unchanged:** the factory is never a `call` target, so `createInstance` is not a job; creators submit it
+- **NODE-JOB-0001 unchanged:** the factory is never a `call` target, so `createInstance` is not a job; creators submit it
   themselves (Q11).
 - **The instance check is generic.** A new guard rule `factory_class(class)` (`guard.rs`): the target's `infoOf(target)` has
   `contractClass == class` and `version != 0` on the chain's `token_factory`. The index never changes, so the answer is
@@ -419,7 +419,7 @@ factory.createInstance(ReleaseId(3, 0, v), salt, abi.encodeCall(IPqChat.initiali
 
 | `pqchat-public-topics.md` §11 / §10 | Becomes |
 |---|---|
-| §11.1 `uint8 CLASS_PQCHAT = 3`, `ClassUnknown` for 0 and 4–255 | class id 3 assigned in the CTR-TOK-28 table, no factory constant; ids `uint16`; `ClassUnknown` for 0 and any generic class with no release; `ownerUA` from `factoryInfo()` |
+| §11.1 `uint8 CLASS_PQCHAT = 3`, `ClassUnknown` for 0 and 4–255 | class id 3 assigned in the CTR-TOK-0028 table, no factory constant; ids `uint16`; `ClassUnknown` for 0 and any generic class with no release; `ownerUA` from `factoryInfo()` |
 | §11.2 `PQCHAT_DOMAIN = 254`, `publishPqChatEnv`, `pqChatEnvOf`, `latestPqChatEnvVersion` | `publishClassEnv(3, 0, …)`, `classEnvOf`, `latestClassEnvVersion` |
 | §11.3 `deployPqChatImplementation`, `pqChatReleaseOf`, `pqChatImplementationOf`, `deprecatePqChat`, `isPqChatDeprecated`, `latestPqChatVersion`, `PqChat*` events and errors | `deployImplementation(ReleaseId(3, 0, v), …)`, `classReleaseOf`, `deprecateRelease`, `latestClassVersion`, `ReleaseDeployed` / `ReleaseDeprecated`, the generic errors; checks by `factoryInfo()` instead of `factory()` / `chainUid()` |
 | §11.4 `createPqChat(uint64 version, bytes32 ownerUA, bytes32 salt)`, `initialize(msg.sender, version, ownerUA)`, `PqChatCreated`, `isPqChat` | `createInstance(ReleaseId(3, 0, v), salt, abi.encodeCall(IPqChat.initialize, (ownerUA)))`; `initialize(bytes32 ownerUA)`; `InstanceCreated`; `infoOf(a).contractClass == 3 && version != 0` (node: `factory_class(3)`) |
@@ -463,7 +463,7 @@ the enabled check dropped; the `usableFrom` check dropped; `ClassReserved` accep
 | T67 | the record, per-class lists, paged views | ids `uint16` (Q12); otherwise as approved | 2 (unchanged) |
 | T70 | **new:** generic catalogue and `createInstance` (§8.2–§8.5), the acceptance test (§8.9), `GovGas` `createInstance` row, size row | after T67 | 2 |
 | T68 | mutants, deploy dry run, factory address | + the generic mutants of §8.9; the dry run also registers `NoteKind` and creates one | 0.5 → 1 |
-| T69 | docs share | + CTR-TOK-28 (class table, the generic path, §8.5's two lists), a PLANNED `factory_class` guard line in `docs/node/job-api.md` | 0.5 → 1 |
+| T69 | docs share | + CTR-TOK-0028 (class table, the generic path, §8.5's two lists), a PLANNED `factory_class` guard line in `docs/node/job-api.md` | 0.5 → 1 |
 | | **Total** | | **3 → 6** |
 
 Order T67 → T70 → T68; T69 beside, lands in T19; T44 (3f) now depends on T69 after T70. `PqChat`'s own release is 3c
@@ -484,7 +484,7 @@ Order T67 → T70 → T68; T69 beside, lands in T19; T44 (3f) now depends on T69
    `createTokenUnregistered` stays for the plain token kinds only; every generic instance has `version ≠ 0`.
 10. **Existing token and DEX kinds onto the generic path.** **Recommend:** not now (§8.4): their kind-specific index and
     events stay in the typed entries; no gain, formats would move on every client.
-11. **The node relaying `createInstance`.** **Recommend:** not now; NODE-JOB-01 unchanged. A creation is a one-off the creator
+11. **The node relaying `createInstance`.** **Recommend:** not now; NODE-JOB-0001 unchanged. A creation is a one-off the creator
     submits and pays; a lane paying for unsigned creations is a spam vector. A signed, fee-paid creation is a later entry if
     a consumer needs it.
 12. **Class and kind ids `uint16`** (the one change to the approved index, §2): **Recommend:** yes. Open-ended ids without a

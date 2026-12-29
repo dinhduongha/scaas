@@ -52,8 +52,8 @@ fn evm_chain(sdk: &crate::Sdk, key: &str) -> Result<(crate::ChainProfile, u64), 
 
 impl Account {
     /// The rows of seed `seed`, each EVM native row marked when its code on chain `chain` is an EIP-7702 designator
-    /// (`0xef0100 ‖ address`, CLI-SGN-40 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
-    /// offers no clearing (CLI-SDK-31).
+    /// (`0xef0100 ‖ address`, CLI-SGN-0040 rule 3): shown with the mark and warned; the SDK builds no type-4 transaction, so it
+    /// offers no clearing (CLI-SDK-0031).
     pub async fn marks(&self, seed: String, chain: String) -> Result<Vec<AccountInfo>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk

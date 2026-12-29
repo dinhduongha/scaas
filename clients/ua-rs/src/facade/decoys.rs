@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Decoy selection for PQZ op 7 and classical Zether multi-recipient transfers (CTR-UA-29, owner 2026-11-07; ua-rs-sign T15n):
+//! Decoy selection for PQZ op 7 and classical Zether multi-recipient transfers (CTR-UA-0029, owner 2026-11-07; ua-rs-sign T15n):
 //! a pure, I/O-free pick of `count` (= `M − 1`) decoys from a candidate list the reading layer supplies. No key is used.
 //!
 //! The candidates are the UAs of the token's per-kind list in the registry (`0x0142` for PQZ, `0x0141` for classical Zether)

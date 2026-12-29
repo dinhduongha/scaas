@@ -3,7 +3,7 @@ description: Dart binding (flutter_rust_bridge 2) of the SCaaS SDK, generated fr
 version: 0.1.0
 publish_to: none
 
-# ARCH-POS-30 exception (deps round 2026-11-29): this binding's packages and its sdk floor stay where they are
+# ARCH-POS-0030 exception (deps round 2026-11-29): this binding's packages and its sdk floor stay where they are
 # (test 1.25.15, build_runner 2.7.1 and freezed 3.2.3 locked; newest test 1.33.0, build_runner 2.17.1, freezed 4.0.3).
 # Held by the generator: test >= 1.31.2 needs analyzer >= 13, which only freezed 4 accepts, and freezed 4 changes the
 # FRB-generated lib/src/rust/ (33 files in the drift check), which only flutter_rust_bridge_codegen writes.

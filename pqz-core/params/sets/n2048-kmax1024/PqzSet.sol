@@ -38,7 +38,7 @@ library PqzSet {
     uint256 internal constant STMT_TRANSFER = 83_072;
     /// op 1 statement, auditor off
     uint256 internal constant STMT_TRANSFER0 = 66_560;
-    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-4), auditor on
+    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-0004), auditor on
     uint256 internal constant STMT_TRANSFER_SPLIT = 99_456;
     /// op 1 statement under PQZL_SPLIT_ID, auditor off
     uint256 internal constant STMT_TRANSFER_SPLIT0 = 82_944;

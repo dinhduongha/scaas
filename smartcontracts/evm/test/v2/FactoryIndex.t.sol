@@ -159,7 +159,7 @@ abstract contract IndexAsserts is Test {
 
 /// Plan T67 (factory index spec §2, §7): the record, the per-class lists, the paged views, on the plain kinds 0, 1, 8, 9 and
 /// the DEX; the old views keep their answers; the creator authenticated. Round 3r R1 (spec 2026-11-10-admin-not-owner.md
-/// §3, CTR-GOV-23): the factory keeps no owner information and reads no admin of what it creates.
+/// §3, CTR-GOV-0023): the factory keeps no owner information and reads no admin of what it creates.
 contract FactoryIndexTest is IndexAsserts {
     OpenFactory f;
     address registrar = address(0xF00D);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The start check and the hardening (plan T1; CLI-TUI-17, spec §8).
+//! The start check and the hardening (plan T1; CLI-TUI-0017, spec §8).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[path = "support/pty.rs"]

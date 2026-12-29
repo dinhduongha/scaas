@@ -6,7 +6,7 @@ import {Test} from "forge-std/Test.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {LegacyMetaTransfer} from "../helpers/LegacyMetaTransfer.sol";
 
-/// CTR-MTX-15: the generic `MetaTransaction` and its pinned typehash; canonical zeroing; `data` hashed.
+/// CTR-MTX-0015: the generic `MetaTransaction` and its pinned typehash; canonical zeroing; `data` hashed.
 contract MetaTxLibTest is Test {
     using MetaTxLib for MetaTxLib.MetaTransaction;
     using MtxHash for MetaTxLib.MetaTransaction;
@@ -108,7 +108,7 @@ contract MetaTxLibTest is Test {
         );
     }
 
-    /// accounts.md CTR-UA-19/26: the UA ledger's two structs (ids as `bytes32`), pinned like their address siblings.
+    /// accounts.md CTR-UA-0019/0026: the UA ledger's two structs (ids as `bytes32`), pinned like their address siblings.
     function test_uaTypehashesArePinned() public pure {
         assertEq(MetaTxLib.UAMETATX_TYPEHASH, 0xd9c5f787db2511a7b745f9724e79bd1dc2549a3281be59336a079e9951c2b859);
         assertEq(
@@ -138,7 +138,7 @@ contract MetaTxLibTest is Test {
         );
     }
 
-    /// CTR-UA-18: the pool address; a native id is the address zero-padded.
+    /// CTR-UA-0018: the pool address; a native id is the address zero-padded.
     function test_uaPoolAndPad() public pure {
         assertEq(MetaTxLib.UA_POOL, 0x41a67Ed99B9DC0332Eecb4D680667CCfc17A5c56);
         assertEq(MetaTxLib.UA_POOL, address(uint160(uint256(keccak256("scaas.ua.pool.v1")))));

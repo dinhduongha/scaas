@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The build holds the TUI to the SDK's surface (plan T1; CLI-TUI-17, spec §3): `cargo tree -e features` of the default build
+//! The build holds the TUI to the SDK's surface (plan T1; CLI-TUI-0017, spec §3): `cargo tree -e features` of the default build
 //! has none of the SDK features `native-networks`, `raw-native`, `opaque-calls`, `vectors`, no Trust Wallet Core, no app core
 //! and no `matrix-sdk`, and one PQZ set; `pqvault-core` appears only under `pqvault`; `pqchat-core` and the one Matrix stack
-//! (`scaas-matrix` over one `matrix-sdk`, plan T14 part B1, CLI-TUI-01, owner G6) only under `pqchat`, never `scaas-app`'s.
+//! (`scaas-matrix` over one `matrix-sdk`, plan T14 part B1, CLI-TUI-0001, owner G6) only under `pqchat`, never `scaas-app`'s.
 //! The control: a scratch manifest that adds `raw-native` is refused by the same check.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 

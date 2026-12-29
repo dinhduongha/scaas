@@ -39,8 +39,8 @@ Summary: **no P0 or P1 found.** Two P2 findings. The first is T-lead, the contro
   - `_settleTransfer` writes the entry only for `mode != NONE` (`PqzLib.sol:281`). `_settleMulti` does the same (`PqzLib.sol:433`).
   - Without an entry, `ciphertextHash(ref) == 0` (`PqzLib.sol:650-654`), and `disclosureBuffer` reverts `UnknownEntry` (`PqzLib.sol:599-600`). So `verifyTransferAmount` can never succeed for that `entryRef` (`PqzLayer.sol:102-109`).
 - Spec:
-  - `docs/contracts/pq-zero-knowledge.md:839-840` (CTR-PQZ-25): "The storage mode is the user's per transfer through the entry they call: the contract never switches it."
-  - CTR-PQZ-23 says entries work "as CTR-ZTH-38".
+  - `docs/contracts/pq-zero-knowledge.md:839-840` (CTR-PQZ-0025): "The storage mode is the user's per transfer through the entry they call: the contract never switches it."
+  - CTR-PQZ-0023 says entries work "as CTR-ZTH-0038".
   - Classical Zether binds the mode: `zether/ZetherLib.sol:535-537` puts it in `opTag`, and `docs/contracts/zether.md:558` says "The mode is in `opTag`, so a relayer cannot switch the mode of a signed proof".
 
 **Trigger**
@@ -53,7 +53,7 @@ The reverse switch (NONE to BUNDLE) also works but only costs Mallory gas. A COM
 
 **Impact**
 - No theft and no change to balances.
-- The sender permanently loses the on-chain disclosure for that transfer. `verifyTransferAmount` and `disclosureStatement` revert `UnknownEntry` for every leg and every kind: SENDER_S, RECEIVER_X and AUDITOR. That is the compliance and audit path of CTR-PQZ-14 / -26.
+- The sender permanently loses the on-chain disclosure for that transfer. `verifyTransferAmount` and `disclosureStatement` revert `UnknownEntry` for every leg and every kind: SENDER_S, RECEIVER_X and AUDITOR. That is the compliance and audit path of CTR-PQZ-0014 / -0026.
 - The ciphertexts survive only in the `PqzTransfer` / `PqzTransferMulti` event logs.
 - It also breaks the documented guarantee that the user picks the storage mode.
 
@@ -121,7 +121,7 @@ Reach: direct calls on BUNDLE tokens only. Gas is free on the SCaaS testnet, so 
 **Locations**
 - `pqz/PqzLayer.sol:183-185` and `pqz/PqzLib.sol:563-582`: anyone may roll 1–16 credits. That changes `accHash` and `rolled`.
 - `pqz/PqzLib.sol:752`: every debit requires the calldata `acc` to hash to the current `accHash`.
-- Spec: `docs/contracts/pq-zero-knowledge.md:934` (CTR-PQZ-08) and the threat table T8 (`:1975`): "impossible by construction … clients retry once".
+- Spec: `docs/contracts/pq-zero-knowledge.md:934` (CTR-PQZ-0008) and the threat table T8 (`:1975`): "impossible by construction … clients retry once".
 
 **Trigger**
 1. Alice has `pendingCount > rolled`. She signs or sends a debit with `acc` = her current acc.

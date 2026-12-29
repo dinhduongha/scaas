@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Fields (spec §8, CLI-TUI-16): a fixed-capacity zeroed buffer that refuses input past its capacity (it never reallocates,
+//! Fields (spec §8, CLI-TUI-0016): a fixed-capacity zeroed buffer that refuses input past its capacity (it never reallocates,
 //! Fable U20); a secret field is drawn as one fixed placeholder that never changes with input, and its bytes move into one
 //! `SecretBytes` ([`Field::take`]), the buffer zeroed. A text field (a label, the typed word `reveal`) uses the same buffer and
 //! is drawn through the label filter. `Debug` prints no value and `Clone` gives an empty field, so neither the App's `Debug`

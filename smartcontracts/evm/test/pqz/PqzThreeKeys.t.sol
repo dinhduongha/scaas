@@ -19,7 +19,7 @@ import {UACall} from "../ua/UACall.sol";
 import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {nid} from "../helpers/Ids.sol";
 
-/// @notice The three-key model on the token (spec 2026-11-13 pqz-three-keys, CTR-PQZ-37 .. -41, CTR-UA-43; §14 items 3, 4,
+/// @notice The three-key model on the token (spec 2026-11-13 pqz-three-keys, CTR-PQZ-0037 .. -0041, CTR-UA-0043; §14 items 3, 4,
 ///         5, 6, 11, 15, 16, 17, 20, contract side). Four tokens: `pre` class `registry` (`PRECOMPILE`), `c2`
 ///         `offchain-shared`, `c3o` `offchain-token` with the sealed opening, `c3` without it. Holders' signatures are the
 ///         fixture's mocked ML-DSA, so where a test needs the signed digest to matter it lets the registry accept exactly
@@ -128,7 +128,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         );
     }
 
-    /// The client's `h(i)` (CTR-PQZ-41): the slot without the mark, the blob's code hash or 0 for a TRIVIAL entry.
+    /// The client's `h(i)` (CTR-PQZ-0041): the slot without the mark, the blob's code hash or 0 for a TRIVIAL entry.
     function _eh(NormalPqzToken t, bytes32 ua, uint64 v, uint256 i) internal view returns (bytes32) {
         uint256 e = t.pqzPending(ua, v, uint64(i)) & ~uint256(PqzCore.SKIP);
         bytes32 c = uint16(e >> 64) == 0 ? bytes32(0) : address(uint160(e >> 96)).codehash;
@@ -227,7 +227,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         assertEq(TH_OPENING, 0x531c26a9402850f12c237b772bf09bf156f7bf937147adf294049087a5237e4e);
     }
 
-    // ------------------------------------------------------------------ the classes (CTR-PQZ-37; §14 items 3, 6)
+    // ------------------------------------------------------------------ the classes (CTR-PQZ-0037; §14 items 3, 6)
 
     function _cfgWith(uint8 mode, bool own, bool open) internal returns (IFactoryToken.TokenConfig memory c) {
         (vMode, vUA) = (mode, mode == PqzCore.OFFCHAIN ? vA : bytes32(0));
@@ -262,7 +262,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         c = _cfgWith(PqzCore.PRECOMPILE, false, false);
         (c.conf.verifierFee, c.conf.verifierFeeMax) = (0, 1); // registry + a fee cap
         _refused(c, "x6");
-        _refused(_cfgWith(PqzCore.OFFCHAIN, false, false), "x7"); // the shared key without the opening (ARCH-POS-13)
+        _refused(_cfgWith(PqzCore.OFFCHAIN, false, false), "x7"); // the shared key without the opening (ARCH-POS-0013)
         c = _cfgWith(PqzCore.OFFCHAIN, true, false);
         c.conf.pqzVerifierUA = 0; // OFFCHAIN without a verifier
         _refused(c, "x8");
@@ -287,7 +287,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         return uint256(bytes32(_slice(r, 32 * i, 32)));
     }
 
-    /// The id by the flag (CTR-PQZ-38) and the two flags at words 11 and 12 (the registry's read of `pqzOpening`).
+    /// The id by the flag (CTR-PQZ-0038) and the two flags at words 11 and 12 (the registry's read of `pqzOpening`).
     function test_config_idsAndWords() public view {
         assertEq(pre.proofSystemId(), PqzSet.PQZL_ID);
         assertEq(c2.proofSystemId(), PqzSet.PQZL_SPLIT_ID);
@@ -304,7 +304,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         }
     }
 
-    // ------------------------------------------------------------------ reads by scope (CTR-UA-43; §14 item 6, review C-3)
+    // ------------------------------------------------------------------ reads by scope (CTR-UA-0043; §14 item 6, review C-3)
 
     bytes32 internal dan;
 
@@ -403,7 +403,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         assertEq(c3o.pqzAccount(ed, 0).pendingCount, 1);
     }
 
-    // ------------------------------------------------------------------ op 1 with the opening (CTR-PQZ-38, -40)
+    // ------------------------------------------------------------------ op 1 with the opening (CTR-PQZ-0038, -0040)
 
     function _checkOpening(NormalPqzToken t, bool withAud) internal {
         _shieldOn(t, alice, 20);
@@ -517,13 +517,13 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         c2.mtxConfidentialTransferSingle(a, VPROOF, _pqAuth(), "", sv); // control
     }
 
-    /// CTR-PQZ-40: an opening blob with the auditor at the build's set stays below the `uint16` offsets and 64 KiB.
+    /// CTR-PQZ-0040: an opening blob with the auditor at the build's set stays below the `uint16` offsets and 64 KiB.
     function test_opening_blobSize() public pure {
         uint256 len = 16 + PqzCt.PKP + 3 * PqzCt.VP + 32 + PqzCt.PKP + 2 * PqzCore.OPEN + 33 + 16;
         assertLt(len, 1 << 16);
     }
 
-    // ------------------------------------------------------------------ op 7 and the disclosures (CTR-PQZ-39, -14)
+    // ------------------------------------------------------------------ op 7 and the disclosures (CTR-PQZ-0039, -0014)
 
     function test_op7_unsupportedWithOpening() public {
         bytes32[] memory legs = new bytes32[](1);
@@ -558,7 +558,7 @@ contract PqzThreeKeysTest is PqzOffchainBase {
         c3.disclosureStatement(r3, 0, 3, 2, 0);
     }
 
-    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-41; §14 items 4, 5, 15, 20)
+    // ------------------------------------------------------------------ the signed rollover (CTR-PQZ-0041; §14 items 4, 5, 15, 20)
 
     function test_roll_publicRefusedWithOpening() public {
         vm.expectRevert(IPqzToken.RollOverSignedOnly.selector);

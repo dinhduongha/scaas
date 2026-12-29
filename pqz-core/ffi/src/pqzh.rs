@@ -18,7 +18,7 @@ pub fn verify(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, crate::NodeFaul
 #[cfg(feature = "test-hooks")]
 pub use pqzh_ligero::ligero::TEST_PANIC;
 
-/// Ligero's prover (hedged with the statement and witness, D6). ARCH-POS-13: its result goes to the key holder only
+/// Ligero's prover (hedged with the statement and witness, D6). ARCH-POS-0013: its result goes to the key holder only
 /// (`pqzh_ligero::prove`).
 #[cfg(feature = "prove")]
 pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>, &'static str> {

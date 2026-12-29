@@ -4,7 +4,7 @@
 //! The [`Manifest`] is the wallet's public record: the UA keys, native keys and KEM keys written at their first use, the
 //! imported keys, `backup_generation` and `backup_senders`; `lock()` keeps it, it travels in the backup and link payloads (its
 //! `entries`) and in a vault of label `manifest`. It is never a trust anchor. An imported key ([`Wallet::import_native_key`])
-//! is tagged with its network (CLI-SGN-11: refused for any other) and stored as `native-import:<network>:<n>`; as a UA it takes the
+//! is tagged with its network (CLI-SGN-0011: refused for any other) and stored as `native-import:<network>:<n>`; as a UA it takes the
 //! derived kind of its own scheme only ([`Wallet::imported_ua_key`], T20c, owner 2026-11-08: `0x0108` / `0x0102`), listed in
 //! `importedUas` (never in `entries`) and carried by the backup payload's `manifest.importedUas`. A PQZ key this
 //! wallet rebuilt from an `msig`'s k-of-n backup (T16a; `Wallet::reconstruct_pqz_seed`, feature `pqz`) persists the same way
@@ -12,7 +12,7 @@
 //! `pqz-held:<ua>:<version>:<pqzKeyHash>` (keyed `(ua, version, pqzKeyHash)`, spec 3g §7.2 C8 / F-14) and in the backup's
 //! `secrets` under that label; reopening either checks the key against `pqzKeyHash` before it is held.
 //!
-//! The key lock (user-profiles spec §7.4, CLI-UPR-24): an import sealed under its own passphrase is the label vault
+//! The key lock (user-profiles spec §7.4, CLI-UPR-0024): an import sealed under its own passphrase is the label vault
 //! `native-import-locked:<network>:<n>` (a pin envelope only, [`super::Vault`]), still listed under `imports` and marked in the
 //! manifest's `keyLocked`; it opens by [`Wallet::open_label_vault`] with that passphrase only, the same-DEK re-seal and the
 //! retained-PRF open refuse it, and the backup and link payloads leave it out ([`Wallet::backup_left_out`] counts them).
@@ -313,7 +313,7 @@ fn imported_ua_of(v: &Value) -> Option<ImportedUaEntry> {
         ua: ua_of(v.get("ua")?)?,
     })
 }
-/// The UA the imported secret `s` gives under `kind` (CTR-UA-06: `keccak256(TAG(kind) ‖ key_data)`).
+/// The UA the imported secret `s` gives under `kind` (CTR-UA-0006: `keccak256(TAG(kind) ‖ key_data)`).
 fn imported_ua(kind: u16, s: &[u8]) -> Result<[u8; 32]> {
     Ok(derive_ua(kind, &derive::ua_key_data(kind, s)?, false)?)
 }
@@ -798,7 +798,7 @@ impl Wallet {
         })
     }
 
-    /// Imported key `n`, only for the network it was imported for (CLI-SGN-11): `Argument` for another network or an unknown
+    /// Imported key `n`, only for the network it was imported for (CLI-SGN-0011): `Argument` for another network or an unknown
     /// `n`. Its `index()` is `n`.
     pub fn imported_key(&self, network: Network, n: u32) -> Result<NativeKey> {
         if !self
@@ -820,7 +820,7 @@ impl Wallet {
         })
     }
 
-    /// The UA of imported key `n` of `network` (T20c, owner 2026-11-08, the CLI-SGN-29 Change): `kind` must be the derived kind of
+    /// The UA of imported key `n` of `network` (T20c, owner 2026-11-08, the CLI-SGN-0029 Change): `kind` must be the derived kind of
     /// its own scheme (`secp256k1` `0x0108` for `evm`, `cosmos`, `hedera_ecdsa`; `ed25519` `0x0102` for the others), every
     /// other kind `Argument` (`bip340` included: one key, one scheme); the import must be listed and held, as
     /// [`Wallet::imported_key`]. Its id is `keccak256(TAG(kind) ‖ key_data)` recomputed from the held secret (a separate account
@@ -880,7 +880,7 @@ impl Wallet {
             {
                 return Err(Error::Argument);
             }
-            // a key-locked import opens by its own passphrase only, never from its plain vault (CLI-UPR-24, review B-1)
+            // a key-locked import opens by its own passphrase only, never from its plain vault (CLI-UPR-0024, review B-1)
             if !locked && m.key_locked.contains(&e) {
                 return Err(Error::Argument);
             }
@@ -1089,7 +1089,7 @@ impl Wallet {
     /// for a sender of another wallet or of a kind that does not sign containers, or an empty short code; `KemCheck` for the
     /// key; `WalletLocked` while locked. The BIP-39 passphrase is never in it. The short code does not protect the payload
     /// against a swapped key: `session_kem_pk` must reach this device over an authenticated channel (a direct QR scan of the new
-    /// device's screen), never a relay, deep link or pasted string (CLI-UAL-12, owner 2026-11-16).
+    /// device's screen), never a relay, deep link or pasted string (CLI-UAL-0012, owner 2026-11-16).
     pub fn link_seal(
         &self,
         sender: &UaKey,

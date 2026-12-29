@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Untrusted text (CLI-TUI-05, spec §9). Text the TUI did not write (from a chain, a node, a chain profile, the keystore's labels,
+//! Untrusted text (CLI-TUI-0005, spec §9). Text the TUI did not write (from a chain, a node, a chain profile, the keystore's labels,
 //! an endpoint, a file) reaches a screen only as [`Inert`], whose one field is private: the builders below are the only way to
 //! make one, and render functions take `&Inert` or the TUI's own `&'static str`, never a `String`. Every builder draws a
 //! character the allow-list does not pass as a visible escape `\u{XXXX}` (a backslash too, so an escape in the text cannot pass
@@ -40,7 +40,7 @@ use unicode_width::UnicodeWidthChar;
 
 /// The bound of a name or symbol, in bytes (spec §9).
 pub const NAME_MAX: usize = 64;
-/// The bound of a node's `detail`, in bytes (CLI-RPC-11).
+/// The bound of a node's `detail`, in bytes (CLI-RPC-0011).
 pub const DETAIL_MAX: usize = 256;
 const CUT: &str = "\u{2026}(cut)";
 const CUT_ASCII: &str = "...(cut)";

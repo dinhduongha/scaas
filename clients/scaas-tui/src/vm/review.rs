@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The review and its confirm gate (spec §6; CLI-TUI-02, CLI-TUI-08, CLI-TUI-09). The review document (`ui::review::doc`) is
+//! The review and its confirm gate (spec §6; CLI-TUI-0002, CLI-TUI-0008, CLI-TUI-0009). The review document (`ui::review::doc`) is
 //! every `ReviewField` of the prepared value, its chain, entry, signer and expiry, the quote with the caps in force, then the
 //! prompt. What was seen is the set of document lines drawn in completed, uncovered frames, keyed to the quote shown and the
 //! width (a new quote or path starts it empty; a new prepared value is a new `Review`). `Ctrl-Y` counts only when every line
@@ -14,7 +14,7 @@ use scaas_sdk::op::{KeyRef, ReviewField, SubmitPath, SubmitQuote};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-/// The settle interval (CLI-TUI-08 (3), (5)).
+/// The settle interval (CLI-TUI-0008 (3), (5)).
 pub const SETTLE: Duration = Duration::from_millis(500);
 
 /// What the SDK's `Prepared` shows, copied out of it (the Runner keeps the object by `id`).
@@ -32,7 +32,7 @@ pub struct Shown {
 /// A line drawn in place of the prompt (an error line: confirm is dead while it is up).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Note {
-    /// the SDK refused before it wrote the operation's row (CLI-TUI-09)
+    /// the SDK refused before it wrote the operation's row (CLI-TUI-0009)
     NothingSigned(&'static str),
     /// the quote was refused
     Quote(&'static str),
@@ -75,7 +75,7 @@ pub struct Review {
     pub then: Vec<Shown>,
     /// the registration's transactions and gas as the SDK quoted them at prepare
     pub gas: Option<RegistrationGas>,
-    /// the quote's payer's native balance (CLI-TUI-13): read after the quote came; `None` while it is read
+    /// the quote's payer's native balance (CLI-TUI-0013): read after the quote came; `None` while it is read
     pub payer_balance: Option<Result<String, &'static str>>,
     /// a trade order (plan T9): signed and placed at the venue by a gateway of the list; it has no quote (no transaction
     /// from the signer, no fee path), so the gate opens without one
@@ -84,12 +84,12 @@ pub struct Review {
     /// waits for it; `None` while it is computed
     pub creation: bool,
     pub preview: Option<Result<[String; 3], &'static str>>,
-    /// a vault write (CLI-SDK-36): the confirm signs the record; it is sent on that confirm only within this review's
-    /// quote, else after a second review of the fresh one (CLI-PQV-18)
+    /// a vault write (CLI-SDK-0036): the confirm signs the record; it is sent on that confirm only within this review's
+    /// quote, else after a second review of the fresh one (CLI-PQV-0018)
     pub app: bool,
     /// such a write with no gas row: reviewed unquoted (said in the document), so its send always takes the second review
     pub unquoted: bool,
-    /// a topic write relayed by the chain's gateways (CLI-PQC-21): fee 0, no transaction from the signer, so no quote
+    /// a topic write relayed by the chain's gateways (CLI-PQC-0021): fee 0, no transaction from the signer, so no quote
     pub relayed: bool,
 }
 

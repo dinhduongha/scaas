@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `scaas-sdk`: the one API apps call (CLI-SDK-01, docs/clients/scaas-sdk.md; spec docs/superpowers/specs/2026-11-17-scaas-sdk.md).
+//! `scaas-sdk`: the one API apps call (CLI-SDK-0001, docs/clients/scaas-sdk.md; spec docs/superpowers/specs/2026-11-17-scaas-sdk.md).
 //! Every signature comes from `scaas-ua`, every chain read and send goes through `scaas-rpc`; the SDK holds no cryptography of
 //! its own and no transport. UNAUDITED.
 // The SDK's own code has no unsafe: held by every build without `uniffi` or `wasm`; UniFFI's generated scaffolding (feature
@@ -41,7 +41,7 @@ compile_error!("scaas-sdk's feature `vectors` is test-only: never in a release b
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-sdk's feature `test-hooks` is test-only: never in a release build");
 
-// decisions CLI-SDK-33 (100): the UniFFI surface is built over `evm` (the reference library's default features); UniFFI's
+// decisions CLI-SDK-0033 (100): the UniFFI surface is built over `evm` (the reference library's default features); UniFFI's
 // `#[uniffi::export]` on an impl block exports every method whatever its `#[cfg]`, so a list entry under `evm` cannot drop out
 #[cfg(all(feature = "uniffi", not(feature = "evm")))]
 compile_error!(
@@ -120,7 +120,7 @@ pub use events::{Event, InFlight, OpState, Subscription};
 #[cfg(feature = "evm")]
 pub use line::UaLine;
 /// The plaintexts the SDK hands out (an app core's decrypted content, `open`'s output): named here so an app core above the SDK
-/// holds them without a `scaas-ua` dependency of its own (CLI-PQC-01).
+/// holds them without a `scaas-ua` dependency of its own (CLI-PQC-0001).
 pub use scaas_ua::wallet::SecretBytes;
 pub use vault::Vault;
 
@@ -169,7 +169,7 @@ pub mod bits {
     pub const SUBSTRATE: u64 = 1 << 29;
     /// T41.evm step 0: the EVM part (alloy's providers, the operations, the registry); `account` and `wallet` hold none
     pub const EVM: u64 = 1 << 30;
-    /// T41.arweave: Arweave uploads and reads (CLI-SDK-21)
+    /// T41.arweave: Arweave uploads and reads (CLI-SDK-0021)
     pub const ARWEAVE: u64 = 1 << 31;
     /// development chain profiles: `Finality::Depth(0)` on any chain (owner 2026-11-23, T26 B-22); never in a release build
     pub const DEV_CHAIN_PROFILES: u64 = 1 << 32;
@@ -180,7 +180,7 @@ pub mod bits {
 }
 
 /// The load check of a binding (spec §16.3): `AbiMismatch` unless this library's `api_version` is `expect_api`, it has every
-/// bit of `need_features`, and `scaas-ua` is not the test-only `vectors` build (ARCH-POS-13). Every binding's opening runs it
+/// bit of `need_features`, and `scaas-ua` is not the test-only `vectors` build (ARCH-POS-0013). Every binding's opening runs it
 /// first (`BindingConfig`'s `expect_api` and `need_features`; FRB's `sdk_open` its first two parameters, review T26 C-2).
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub fn load_check(expect_api: u32, need_features: u64) -> Result<(), SdkError> {
@@ -442,7 +442,7 @@ impl Sdk {
             if p.l1_fee.is_some() && p.family != Family::Evm {
                 return Err(SdkError::Argument);
             }
-            // pinned reads untrusted is an EVM pool's setting (decisions ARCH-POS-20 (2)); no other family reads by it
+            // pinned reads untrusted is an EVM pool's setting (decisions ARCH-POS-0020 (2)); no other family reads by it
             if !p.pinned_reads && p.family != Family::Evm {
                 return Err(SdkError::Argument);
             }
@@ -453,7 +453,7 @@ impl Sdk {
             {
                 return Err(SdkError::Argument);
             }
-            // the DEX list and the wrapper list hold addresses (CLI-SGN-35)
+            // the DEX list and the wrapper list hold addresses (CLI-SGN-0035)
             let readers = p.dexes.iter().flat_map(|d| {
                 d.position_readers
                     .iter()
@@ -641,7 +641,7 @@ impl Sdk {
             };
             #[cfg(not(feature = "evm"))]
             drop(rpc);
-            // T16-a: the PQZ verifiers, a list with its own policy (ARCH-POS-15)
+            // T16-a: the PQZ verifiers, a list with its own policy (ARCH-POS-0015)
             #[cfg(feature = "pqz")]
             let verifiers = if p.verifiers.is_empty() {
                 None

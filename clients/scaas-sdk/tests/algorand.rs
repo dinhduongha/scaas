@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.algorand (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on an Algorand chain profile,
+//! Plan T24.algorand (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21): `wallet().balances` on an Algorand chain profile,
 //! against a fake algod (`tests/common/fake_http.rs`, local only) answering in algod's shapes (`/v2/transactions/params`,
 //! `/v2/status`, `/v2/accounts/{a}?exclude=all`, `/v2/applications/{app}/box?name=b64:…`). One token app's boxes, `"b" ‖ pk32`
 //! for an address and `"u" ‖ id32` for a UA id, each a 32-byte big-endian amount (NET-ALG; kept apart from NEAR's per-token
@@ -412,7 +412,7 @@ async fn algorand_answers_at_two_rounds_are_retried_once() {
     assert_eq!(code(balances(&[&u], ALICE).await), "EndpointAllFailed");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn algorand_two_endpoints_one_down() {
     let (a, b) = (node(), node());

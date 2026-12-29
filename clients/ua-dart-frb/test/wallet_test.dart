@@ -853,7 +853,7 @@ void main() {
       await code(() => zk.call(cmd: 'pop', requestJson: '{"key":{"seed":"0x11","coin":60,"account":0}}')),
       'UAArgument',
     );
-    // ARCH-POS-13 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
+    // ARCH-POS-0013 (T15c2, Fable P2-5): a release build has no raw decrypt; a well-formed `decrypt` / `checkBalance` of a
     // ciphertext is an unknown command
     final ct = jsonDecode(
       await zk.call(cmd: 'encrypt', requestJson: jsonEncode({'curve': 'bls12381', 'Y': hx(zk.y()), 'amount': 5})),
@@ -874,7 +874,7 @@ void main() {
     expect(zk.y().length, 128, reason: 'public data stays readable');
   });
 
-  // T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+  // T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
   // r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
   // tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused.
   test('zether_words', () async {
@@ -915,7 +915,7 @@ void main() {
     }
   });
 
-  // T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
+  // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
   // keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid
   // UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only raw form
   // refused.
@@ -1019,7 +1019,7 @@ void main() {
     expect(pks, contains(hx((await w.pqzKey(account: 0, index: 0)).pk())), reason: 'version 0 is pqzKey');
   });
 
-  // P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
+  // P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
   // control; walletSealPqKey's vault carries the path's label and opens.
   test('pqz_leaf_json', () async {
     final w = await walletOf('pq_kat');
@@ -1148,7 +1148,7 @@ void main() {
         }),
       ),
     );
-    // ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+    // ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
     expect(
       await code(
         () => k.call(cmd: 'dec', requestJson: jsonEncode({'ct': e['u'] + (e['vs'][0] as String).substring(2)})),

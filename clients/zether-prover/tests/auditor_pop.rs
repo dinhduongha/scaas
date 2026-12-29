@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Set-auditor A3 (CTR-ZTH-95, spec §5.2): the auditor's proof of possession. The committed known answers
+//! Set-auditor A3 (CTR-ZTH-0095, spec §5.2): the auditor's proof of possession. The committed known answers
 //! (`smartcontracts/vectors/zether/auditor_pop.json`, `zether-cli auditor-pop`) equal a fresh generation; every row verifies
 //! and every refused row is refused; the hedged prover's proofs verify, differ per draw, and bind `d` and the key. UNAUDITED.
 use rand_chacha::rand_core::SeedableRng;

@@ -165,7 +165,7 @@ struct World {
     message: HashMap<(B256, B256), B256>,
     /// what `pqzEntryBlob` answers
     blob: Vec<u8>,
-    /// the token's key class (CTR-PQZ-37): `pqzOwnKey`, `pqzOpening`; its `proofSystemId()` (zero: `PQZL_ID`)
+    /// the token's key class (CTR-PQZ-0037): `pqzOwnKey`, `pqzOpening`; its `proofSystemId()` (zero: `PQZL_ID`)
     own: bool,
     opening: bool,
     psid: B256,
@@ -324,7 +324,7 @@ impl Chain for Fake {
                     None => R::pqzKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
                 },
                 R::pqzPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
-                // the scoped records (K3-3) from the same map: one token, one scope per test
+                // the scoped records (K3-0003) from the same map: one token, one scope per test
                 R::pqzScopedKeyOfCall => |c| {
                     let v = w.current.get(&c.ua).copied().unwrap_or(0);
                     R::pqzScopedKeyOfReturn { version: v, ptr: ptr(c.ua, v), pqzPopHash: at(c.ua, v).pop_hash, proven: false }
@@ -480,7 +480,7 @@ fn assert_signed(r: &(u16, Value), statement_hash: B256, proof_hash: B256) {
     assert_signed_as(r, statement_hash, proof_hash, stmt::PQZL_ID.into());
 }
 
-/// `assert_signed` under the token's `proofSystemId` `psid` (K3-4: `PQZL_SPLIT_ID` on an opening token).
+/// `assert_signed` under the token's `proofSystemId` `psid` (K3-0004: `PQZL_SPLIT_ID` on an opening token).
 fn assert_signed_as(r: &(u16, Value), statement_hash: B256, proof_hash: B256, psid: B256) {
     assert_eq!(r.0, 200, "{}", r.1);
     let valid_until = r.1["pqzVerdict"]["validUntil"].as_u64().unwrap();
@@ -585,7 +585,7 @@ async fn refuses_tampered_statement() {
     );
 }
 
-/// Round 3t (CTR-PQZ-36, V1): a statement proved at another fee word than the token's (a fee change since) is refused by name,
+/// Round 3t (CTR-PQZ-0036, V1): a statement proved at another fee word than the token's (a fee change since) is refused by name,
 /// `FEE_WORD_MISMATCH`, before the byte compare; the control at the token's word is signed (`refuses_tampered_statement`).
 #[tokio::test]
 async fn refuses_stale_fee_word() {
@@ -802,7 +802,7 @@ async fn refuses_token_config_mismatch() {
     assert_signed(&verdict(&s, &req).await, keccak256(&st), keccak256(&proof));
 }
 
-/// The three-key model (K3-3, CTR-PQZ-30 per scope): an `OFFCHAIN` token's key is a scoped record, and its stored `R_REG`
+/// The three-key model (K3-0003, CTR-PQZ-0030 per scope): an `OFFCHAIN` token's key is a scoped record, and its stored `R_REG`
 /// proves over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, keyClass, chainUid, scope, version, keyHash))`:
 /// the register row's real proof verifies under class 2 (scope 0); the same record read as class 3 (scope the token), at
 /// version 1, or with another `chainUid` gives another message, `POP_INVALID`.
@@ -858,7 +858,7 @@ async fn rreg_message_scoped_real_vector() {
     );
 }
 
-/// K3-4: the verdict signs the token's own `proofSystemId`: `PQZL_SPLIT_ID` on an opening token (its split statement, `u_f`
+/// K3-0004: the verdict signs the token's own `proofSystemId`: `PQZL_SPLIT_ID` on an opening token (its split statement, `u_f`
 /// appended), `PQZL_ID` without; a statement of the other id is refused before anything is signed.
 #[tokio::test]
 async fn split_id_follows_the_opening() {
@@ -896,7 +896,7 @@ async fn split_id_follows_the_opening() {
     );
 }
 
-/// K3-4 with a real proof: the TRANSFER-SPLIT row of `proof_pqzl_split.json` verifies through the production entry
+/// K3-0004 with a real proof: the TRANSFER-SPLIT row of `proof_pqzl_split.json` verifies through the production entry
 /// [`scaas_pqz_verifier::offchain`] (pqz-offchain) and is signed under `PQZL_SPLIT_ID`; the precompile's entry alone answers
 /// `…00` on the same input (why the service runs pqz-offchain); one flipped proof byte → `VERDICT_ZERO`.
 #[tokio::test]
@@ -1128,7 +1128,7 @@ async fn ignores_forged_rpc_digest() {
     );
 }
 
-/// Fable C-3 (ARCH-POS-15): a list of nodes, failover per request, one node and one block for every read of a request.
+/// Fable C-3 (ARCH-POS-0015): a list of nodes, failover per request, one node and one block for every read of a request.
 #[tokio::test]
 async fn fails_over_one_node_one_block() {
     let (st, proof) = vector("TRANSFER", None);
@@ -1354,7 +1354,7 @@ async fn rpc_with_block_0(zero: Option<B256>) -> String {
     }))).await
 }
 
-/// Fable code review T13 S11 (CLI-RPC-03): the service starts with `Rpc::connect_pinned`: every node's block 0 is the pinned
+/// Fable code review T13 S11 (CLI-RPC-0003): the service starts with `Rpc::connect_pinned`: every node's block 0 is the pinned
 /// `chain_uid`; a node of another genesis, or one without block 0, and it does not start. Control: two nodes of the pin.
 #[tokio::test]
 async fn start_pins_block_0() {
@@ -1530,7 +1530,7 @@ fn verdict_vectors() {
     }
 }
 
-// ------------------------------------------------------------------ plan T9: rpc_policy = "strict_majority" (CLI-RPC-12)
+// ------------------------------------------------------------------ plan T9: rpc_policy = "strict_majority" (CLI-RPC-0012)
 
 /// The service over three fake nodes that answer by hash only, under `strict_majority`.
 fn strict_service(w: World, pqz: Pqz) -> Svc {
@@ -1732,7 +1732,7 @@ async fn an_unknown_policy_is_refused_at_start() {
     assert!(Config::parse(&bad).is_err());
 }
 
-/// Q5 (CLI-RPC-50): the crate's classifier. An execution error without revert data was the node's (a failover) and is now a
+/// Q5 (CLI-RPC-0050): the crate's classifier. An execution error without revert data was the node's (a failover) and is now a
 /// revert (a refusal by name, its data as bytes: none); a node's own limit stays the node's.
 #[tokio::test]
 async fn the_classifier_is_the_crates() {

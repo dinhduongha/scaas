@@ -28,12 +28,12 @@ pub mod vault;
 use crate::ui::text::Inert;
 use scaas_sdk::account::AccountInfo;
 
-/// What the view models hold for one seed beyond its row (CLI-TUI-16, Fable U17): dropped whole at its `SeedLocked`. Plan T4,
+/// What the view models hold for one seed beyond its row (CLI-TUI-0016, Fable U17): dropped whole at its `SeedLocked`. Plan T4,
 /// T5 and T8 add their per-seed models here (forms, prepared values, quotes, balances), so the lock forgets them by
 /// construction.
 #[derive(Debug, Clone, Default)]
 pub struct Held {
-    /// decrypted amounts (plan T8): drawn for the holder only, never read by anything the TUI does (CLI-TUI-03)
+    /// decrypted amounts (plan T8): drawn for the holder only, never read by anything the TUI does (CLI-TUI-0003)
     pub decrypted: Vec<Decrypted>,
     /// the prepared value under review, its quote and the form it came from (plan T5)
     pub review: Option<Box<review::Review>>,
@@ -97,7 +97,7 @@ impl Screen {
     }
 }
 
-/// A value the clipboard may take (CLI-TUI-14): built only from an account row's id (a UA id or an address) or an operation's
+/// A value the clipboard may take (CLI-TUI-0014): built only from an account row's id (a UA id or an address) or an operation's
 /// id, so no field, passphrase or word can reach it.
 ///
 /// ```compile_fail
@@ -126,7 +126,7 @@ impl Public {
     }
 }
 
-/// A node's own refusal (spec §11, CLI-TUI-05): its `code` under the pattern rule, its `detail` drawn only after the key,
+/// A node's own refusal (spec §11, CLI-TUI-0005): its `code` under the pattern rule, its `detail` drawn only after the key,
 /// framed as raw text from the node.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeRefusal {
@@ -136,7 +136,7 @@ pub struct NodeRefusal {
     pub open: bool,
 }
 
-/// The command palette (CLI-TUI-18): a text field over the current screen's actions, by name.
+/// The command palette (CLI-TUI-0018): a text field over the current screen's actions, by name.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Palette {
     pub query: String,

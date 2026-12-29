@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {IPqGroupTree} from "../pqgroup/IPqGroupTree.sol";
 
-/// @title `PqChat` (UA-7, CTR-CHAT-01): post-quantum chat sessions and public topics, a factory kind (class 3, kind 0, D22).
+/// @title `PqChat` (UA-7, CTR-CHAT-0001): post-quantum chat sessions and public topics, a factory kind (class 3, kind 0, D22).
 /// @notice Spec `docs/superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md` version 2 (P1-P32) and
 ///         `2026-11-07-pqchat-public-topics.md` (P33-P46). Every record is a typed EIP-712 struct in the portable domain
 ///         `DS_C` (no chain id, no address), signed as a `UASig` over `uaMessage(kind, PURPOSE_PQCHAT, typed(record))` and
@@ -37,7 +37,7 @@ interface IPqChat is IPqGroupTree {
         MemberKey[] members;
         bytes32[] wrapHashes;
         bytes sealedInfo;
-        /// @notice CTR-CHAT-25 (owner 2026-11-23): the group protocol, 0 flat wraps, 1 TreeKEM (CTR-CHAT-26, in `PqChatTree`);
+        /// @notice CTR-CHAT-0025 (owner 2026-11-23): the group protocol, 0 flat wraps, 1 TreeKEM (CTR-CHAT-0026, in `PqChatTree`);
         ///         2 and 3 reserved for off-chain modes (owner 2026-11-25), refused like any other value
         ///         (`PqChatModeUnsupported`); fixed at creation (no epoch record names it); last, so every other field keeps its
         ///         place
@@ -150,8 +150,8 @@ interface IPqChat is IPqGroupTree {
     }
 
     /// @notice `entryOf`: the original's place (topic, author, parent, depth, reference) and its latest version's content;
-    ///         `postedAt` the block time the original landed, `editedAt` the latest edit's (0 before one; CTR-CHAT-29),
-    ///         `nonce` the latest version's (CTR-CHAT-31).
+    ///         `postedAt` the block time the original landed, `editedAt` the latest edit's (0 before one; CTR-CHAT-0029),
+    ///         `nonce` the latest version's (CTR-CHAT-0031).
     struct EntryView {
         bytes32 topicId;
         bytes32 author;
@@ -167,7 +167,7 @@ interface IPqChat is IPqGroupTree {
         uint64 nonce;
     }
 
-    /// @notice `entryRows` (CTR-CHAT-30): an entry's `EntryView` without `body`, the latest version's `bodyLength`, the counts
+    /// @notice `entryRows` (CTR-CHAT-0030): an entry's `EntryView` without `body`, the latest version's `bodyLength`, the counts
     ///         `up` and `down`, the viewer's `vote` (`voteOf`'s value) and the direct `replies` count (`replies`' length).
     struct EntryRow {
         bytes32 topicId;
@@ -188,7 +188,7 @@ interface IPqChat is IPqGroupTree {
         uint256 replies;
     }
 
-    // CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §6): a tree epoch's changes are `IPqGroupTree.TreeAdd` (a key added to
+    // CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §6): a tree epoch's changes are `IPqGroupTree.TreeAdd` (a key added to
     // leaf `leaf`, `via` as in `MemberKey`) and `IPqGroupTree.TreeRemove`, inherited (A-6): the records below name them
     // `TreeAdd`, `TreeRemove`; outside this interface they are `IPqGroupTree`'s.
 
@@ -269,7 +269,7 @@ interface IPqChat is IPqGroupTree {
         IUARegistry.UASig sig
     );
     event PqChatStored(bytes8 indexed hint, uint256 index);
-    /// @notice CTR-CHAT-27: a landed piece of a tree commit (`piece` 1 the list, 2 the node keys, 3 ciphertexts).
+    /// @notice CTR-CHAT-0027: a landed piece of a tree commit (`piece` 1 the list, 2 the node keys, 3 ciphertexts).
     event PqChatPath(bytes32 indexed epochId, uint8 piece, uint32 first, uint32 count);
     event PqTopicCreated(bytes32 indexed topicId, bytes32 indexed admin);
     event PqTopicUpdated(bytes32 indexed topicId, uint64 seq);
@@ -310,19 +310,19 @@ interface IPqChat is IPqGroupTree {
     error PqChatRemovedKept(bytes32 epochId, bytes32 ua);
     error PqChatNotFactory();
     error PqChatInitialized();
-    /// @notice CTR-CHAT-23: `initialize`'s signature-storage setting is neither 0 (`none`) nor 2 (`sstore2`).
+    /// @notice CTR-CHAT-0023: `initialize`'s signature-storage setting is neither 0 (`none`) nor 2 (`sstore2`).
     error PqChatSigStore(uint8 sigStore);
-    /// @notice CTR-CHAT-23: a signature view on a `none` instance, which keeps each record's `sigHash` only.
+    /// @notice CTR-CHAT-0023: a signature view on a `none` instance, which keeps each record's `sigHash` only.
     error PqChatSigNotStored();
-    /// @notice CTR-CHAT-25, CTR-CHAT-26: a session's `groupMode` this release does not run (it runs 0, flat wraps, and 1,
+    /// @notice CTR-CHAT-0025, CTR-CHAT-0026: a session's `groupMode` this release does not run (it runs 0, flat wraps, and 1,
     ///         TreeKEM): 2-255.
     error PqChatModeUnsupported(uint8 groupMode);
-    /// @notice CTR-CHAT-27: an entry or view of the other mode (`rekey`, `leave` or `remove` on a tree session; `commit`,
+    /// @notice CTR-CHAT-0027: an entry or view of the other mode (`rekey`, `leave` or `remove` on a tree session; `commit`,
     ///         `treeLeave` or `treeRemove` on a flat one).
     error PqChatModeEntry(uint8 groupMode);
-    /// @notice CTR-CHAT-27 C1: a tree session on a `none` home.
+    /// @notice CTR-CHAT-0027 C1: a tree session on a `none` home.
     error PqChatTreeSigStore();
-    /// @notice CTR-CHAT-27 C4: a tree session created outside its home instance; C16, C30: a commit, `treeLeave` or
+    /// @notice CTR-CHAT-0027 C4: a tree session created outside its home instance; C16, C30: a commit, `treeLeave` or
     ///         `treeRemove` whose `treeId` is not the session's.
     error PqChatTreeHome();
     /// @notice C31: a commit whose `parentTreeHash` is not the head's tree hash `stored`.
@@ -350,7 +350,7 @@ interface IPqChat is IPqGroupTree {
     error PqChatTreeTargets(uint256 count);
     /// @notice At acceptance: `treeHash` differs from the root `computed` (R12, C7).
     error PqChatTreeHash(bytes32 computed);
-    /// @notice CTR-CHAT-27 C18: a key that a live leaf already holds (`kemHash = keccak256(kemPk)`).
+    /// @notice CTR-CHAT-0027 C18: a key that a live leaf already holds (`kemHash = keccak256(kemPk)`).
     error PqChatTreeKeyLive(bytes32 kemHash);
     /// @notice The path-less delta §5.1 item 3 (R19): a path-less commit with a Remove, or whose admin list is not the
     ///         head's element for element.
@@ -371,17 +371,17 @@ interface IPqChat is IPqGroupTree {
     error PqTopicVoteValue(int8 value);
     error PqTopicShape();
     error PqTopicUnknown(bytes32 id);
-    /// @notice CTR-CHAT-30: `entryRows` asked for more than `ENTRY_ROWS_MAX` ids.
+    /// @notice CTR-CHAT-0030: `entryRows` asked for more than `ENTRY_ROWS_MAX` ids.
     error PqTopicRows(uint256 count);
 
     // ------------------------------------------------------------------ the instance (D22, topics spec §11)
 
     /// @notice Once, by the factory, on a clone with its env; `ownerUA` 0 allowed, fixed, no transfer (Q2). `sigStore`, fixed
-    ///         for the instance's life (CTR-CHAT-23, owner 2026-11-23): 0 `none` (each record with its `sigHash` only), 2
+    ///         for the instance's life (CTR-CHAT-0023, owner 2026-11-23): 0 `none` (each record with its `sigHash` only), 2
     ///         `sstore2` (each control-plane record and posted message also keeps its signature in state; the tools' default);
     ///         PQZ's numbering, 1 (log) is never valid here.
     function initialize(bytes32 ownerUA, uint8 sigStore) external;
-    /// @notice CTR-CHAT-23: the signature-storage setting, 0 `none` or 2 `sstore2`.
+    /// @notice CTR-CHAT-0023: the signature-storage setting, 0 `none` or 2 `sstore2`.
     function sigStore() external view returns (uint8);
     /// @notice Names the instance; no power over anything (Q2).
     function owner() external view returns (bytes32);
@@ -401,7 +401,7 @@ interface IPqChat is IPqGroupTree {
     ///         within `EXIT_LAG_MAX`, the admin and the UAs in its lists and in the head's, applied at the head, whose child
     ///         then completes only without them; in a replica it flags the epoch named.
     function remove(PqChatRemove calldata r, IUARegistry.UASig calldata sig) external;
-    /// @notice CTR-CHAT-27 (spec §6, §8): a tree epoch; the list and `nodeKeys` each whole or absent, `cts` and `wraps` a
+    /// @notice CTR-CHAT-0027 (spec §6, §8): a tree epoch; the list and `nodeKeys` each whole or absent, `cts` and `wraps` a
     ///         first chunk or none, `cts` only with the list. Completes in this call when it carries every piece.
     function commit(
         PqChatCommit calldata c,
@@ -441,13 +441,13 @@ interface IPqChat is IPqGroupTree {
     function removedIn(bytes32 epochId, bytes32 member) external view returns (bool);
     function removalCount(bytes32 epochId) external view returns (uint256);
     function removalAt(bytes32 epochId, uint256 index) external view returns (PqChatRemove memory r, bytes32 sigHash);
-    /// @notice CTR-CHAT-23: the signature each record was accepted with (`keccak256(abi.encode(sig))` is its `sigHash`),
+    /// @notice CTR-CHAT-0023: the signature each record was accepted with (`keccak256(abi.encode(sig))` is its `sigHash`),
     ///         on an `sstore2` instance; `PqChatSigNotStored` on a `none` one. Ids and indexes as the record views.
     function sessionSig(bytes32 sessionId) external view returns (IUARegistry.UASig memory sig);
     function epochSig(bytes32 epochId) external view returns (IUARegistry.UASig memory sig);
     function removalSig(bytes32 epochId, uint256 index) external view returns (IUARegistry.UASig memory sig);
     function messageSig(bytes32 sessionId, uint256 index) external view returns (IUARegistry.UASig memory sig);
-    /// @notice CTR-CHAT-23: the accepted `leave` records of `epochId`, kept on an `sstore2` instance only (0 on a `none` one,
+    /// @notice CTR-CHAT-0023: the accepted `leave` records of `epochId`, kept on an `sstore2` instance only (0 on a `none` one,
     ///         which keeps the `leftIn` flag alone).
     function leaveCount(bytes32 epochId) external view returns (uint256);
     function leaveAt(bytes32 epochId, uint256 index) external view returns (PqChatLeave memory l, bytes32 sigHash);
@@ -500,8 +500,8 @@ interface IPqChat is IPqGroupTree {
     /// @notice The topic's create record with `name`, `about` and `openReplies` as its latest update set them.
     function topicOf(bytes32 topicId) external view returns (PqTopic memory t, uint64 seq);
     function entryOf(bytes32 entryId) external view returns (EntryView memory);
-    /// @notice Version `version` (1 = the original, 2.. the edits): its content, signature hash and nonce (CTR-CHAT-31), the
-    ///         original's `postedAt` and this version's `editedAt` (0 for version 1; CTR-CHAT-29).
+    /// @notice Version `version` (1 = the original, 2.. the edits): its content, signature hash and nonce (CTR-CHAT-0031), the
+    ///         original's `postedAt` and this version's `editedAt` (0 for version 1; CTR-CHAT-0029).
     function versionAt(bytes32 entryId, uint32 version)
         external
         view
@@ -513,7 +513,7 @@ interface IPqChat is IPqGroupTree {
             uint64 postedAt,
             uint64 editedAt
         );
-    /// @notice CTR-CHAT-30: one row per id, in order, each as `entryOf` without the body (`PqTopicUnknown` for an id not
+    /// @notice CTR-CHAT-0030: one row per id, in order, each as `entryOf` without the body (`PqTopicUnknown` for an id not
     ///         here), the viewer's vote as `voteOf(id, viewer)`'s value; at most `ENTRY_ROWS_MAX` ids (`PqTopicRows`).
     function entryRows(bytes32[] calldata entryIds, bytes32 viewer) external view returns (EntryRow[] memory rows);
     /// @notice The largest `entryRows` batch: 64 ids.

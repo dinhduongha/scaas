@@ -28,7 +28,7 @@ contract FoldProbe is ZetherInnerProductVerifierBls12381 {
     }
 }
 
-/// @notice The merged check (zether.md §9.1, CTR-ZTH-53): every equation of every form folded into one MSM under the powers
+/// @notice The merged check (zether.md §9.1, CTR-ZTH-0053): every equation of every form folded into one MSM under the powers
 ///         of a `ρ` that hashes the whole proof. Each equation is broken alone by a cheating prover (`ZetherProver`
 ///         tamper hooks) and refused; fixed-weight cancelling pairs, low-order and off-curve points are refused.
 contract ZetherMsmTest is ZetherMsmCorpus {

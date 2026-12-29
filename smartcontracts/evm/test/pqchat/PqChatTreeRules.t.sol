@@ -7,7 +7,7 @@ import {PqChatTypes} from "../../src/pqchat/PqChatTypes.sol";
 import {stdJson} from "forge-std/StdJson.sol";
 import {PqChatTreeModel} from "./PqChatTreeModel.sol";
 
-/// CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3b): the acceptance checks of spec §8 and the rights of §9, each refusal next
+/// CTR-CHAT-0027 (plan 2026-11-23-pqchat-treekem T3b): the acceptance checks of spec §8 and the rights of §9, each refusal next
 /// to its positive twin and with nothing written; the pieces; races on the head; leave and removal (C21, C28, C38); the
 /// two key levels of R16 (tests (1)-(5)); codex-r3-10 and fable-r3-4. Commits built on the test's own tree model.
 /// **UNAUDITED.**
@@ -371,7 +371,7 @@ contract PqChatTreeRulesTest is PqChatTreeModel {
         return l;
     }
 
-    /// C38 by a removal (CTR-CHAT-27 Change 2026-11-24): the keyless admin G removes every member that remains, the
+    /// C38 by a removal (CTR-CHAT-0027 Change 2026-11-24): the keyless admin G removes every member that remains, the
     /// leafed admin A among them; the record is accepted and the session is closed: `owed` 3, no key-set entry, no commit.
     function test_closedByAKeylessAdmin() public {
         _open(); // the vectors in this call's memory

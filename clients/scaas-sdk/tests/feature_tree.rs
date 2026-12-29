@@ -132,9 +132,9 @@ fn feature_tree() {
     }
 }
 
-/// Plan T42: each SDK family feature and the `scaas-ua` `fam-<row>` features it enables (CLI-SDK-33 (31)); EVM is
+/// Plan T42: each SDK family feature and the `scaas-ua` `fam-<row>` features it enables (CLI-SDK-0033 (31)); EVM is
 /// `evm`'s (T41.evm step 0; `account` and `wallet` enable no row), Bitcoin, NEAR and Polkadot's native keys `native-networks`', the native keys of every build
-/// (spec §8.5) `vault`'s (CLI-SDK-33 (37)).
+/// (spec §8.5) `vault`'s (CLI-SDK-0033 (37)).
 const FAMILY: [(&str, &[&str]); 15] = [
     (
         "vault",
@@ -243,7 +243,7 @@ fn family_features_enable_their_rows() {
     assert_eq!(got, want, "the graph's scaas-ua rows");
 }
 
-/// `scaas-ua`'s placement (CLI-SDK-33 (31)): every row a feature, all on by default, no `xcheck-*` by default; RLP is
+/// `scaas-ua`'s placement (CLI-SDK-0033 (31)): every row a feature, all on by default, no `xcheck-*` by default; RLP is
 /// `fam-evm`'s and sr25519 `fam-dot`'s, never the core's; the core (`wallet` with `signers`, `pq`) keeps BIP-39, BIP-32, HKDF,
 /// ML-KEM, AEAD, the KDFs and MuSig2 / FROST.
 #[test]

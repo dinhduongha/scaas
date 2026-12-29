@@ -7,7 +7,7 @@ import {IGovernance} from "../governance/IGovernance.sol";
 import {IConfidentialToken} from "./IConfidentialToken.sol";
 
 /// @title The rules both confidential families share for replacing the auditor on bit 32 `AUDITOR` (set-auditor spec §4, §5.1,
-///        §8; CTR-GOV-31): the confirm window, the status of a stored proposal, the proposer and epoch checks, the
+///        §8; CTR-GOV-0031): the confirm window, the status of a stored proposal, the proposer and epoch checks, the
 ///        `AuditorConsent` digest. Internal only, compiled into `ZetherLib` and `PqzStateLib`; each family keeps its own fields.
 /// @notice **UNAUDITED.**
 library AuditorRules {

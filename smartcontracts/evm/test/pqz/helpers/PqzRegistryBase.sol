@@ -11,7 +11,7 @@ import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UACall} from "../../ua/UACall.sol";
 
 /// @notice `slhdsa128s` (0x0133, 0.79 M) / `fndsa512` (0x0132, 2.3 M) stand-in: burns what a valid pure-Solidity verify
-///         costs (accounts.md CTR-UA-23, measured P6a) and accepts: a fee UA of that kind in the relay gas rows (review2 T2).
+///         costs (accounts.md CTR-UA-0023, measured P6a) and accepts: a fee UA of that kind in the relay gas rows (review2 T2).
 contract SlhStandIn {
     uint256 internal immutable B;
 

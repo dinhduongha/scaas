@@ -26,7 +26,7 @@ contract PqChatTypesTest is Test {
         return vm.parseJsonBytes32(j, string.concat(".typehashes.", name, ".hash"));
     }
 
-    /// CTR-CHAT-26: the tree hash's typehashes (`PqGroupTree` under PqChat's hooks) against `tree.json`.
+    /// CTR-CHAT-0026: the tree hash's typehashes (`PqGroupTree` under PqChat's hooks) against `tree.json`.
     function test_treeTypehashIsPinned() public view {
         string memory tj = vm.readFile("../vectors/pqchat/tree.json");
         assertEq(PqChatTypes.TREE_LEAF_TYPEHASH, 0xb04b5949d0f8184b625a26d5a4d20904b18d81ca1ecb3318ad8446e028e057c9);
@@ -38,7 +38,7 @@ contract PqChatTypesTest is Test {
     function test_pqchatTypehashIsPinned() public view {
         assertEq(PqChatTypes.MEMBER_KEY_TYPEHASH, 0x6d7e57dfbfdfbc352504f1e82bc1658aeeb466b69ba168e7a3d69b0c1d448113);
         assertEq(PqChatTypes.WRAP_TYPEHASH, 0xf7d817cc55f4324caed15db75da261c4bd468454b80ac0cc8d30cd5a0d331e87);
-        // CTR-CHAT-25 (owner 2026-11-23, `uint8 groupMode` the last field): 0xe2c3b4c1…ad1e4d -> 0x7e832d4c…62d911; the
+        // CTR-CHAT-0025 (owner 2026-11-23, `uint8 groupMode` the last field): 0xe2c3b4c1…ad1e4d -> 0x7e832d4c…62d911; the
         // path-less delta (C41, C43: `uint32 pathRefreshBound`, `bytes32 confirmTag` after it): -> 0xb7d1fba0…298dfa
         assertEq(PqChatTypes.SESSION_TYPEHASH, 0xb7d1fba0c3c10705c0296f7869a15d1fa7868c4319e81d78e69294fc7e298dfa);
         assertEq(PqChatTypes.EPOCH_TYPEHASH, 0x00b07f15a60f8d4960c9262ffd3a307a3f2f2e790bcbc65911b4630ad0d2888c);
@@ -62,7 +62,7 @@ contract PqChatTypesTest is Test {
         assertEq(PqChatTypes.SCOPE_MESSAGE, vm.parseJsonBytes32(rec, ".tags['scaas/pqchat/v1/scope/message']"));
     }
 
-    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-23): the topic's first word is `admin`; the type of
+    /// Round 3r R3 (spec 2026-11-10-admin-not-owner.md §4.3, CTR-GOV-0023): the topic's first word is `admin`; the type of
     /// before (`bytes32 owner`) stays as a legacy pin.
     function test_pqtopicAdminTypehashIsPinned() public pure {
         bytes32 h = keccak256(
@@ -152,7 +152,7 @@ contract PqChatTypesTest is Test {
         assertTrue(h.session(s) != t);
     }
 
-    /// CTR-CHAT-23: row `r`'s signature, its `sigHash`, the `none` blob `abi.encode(record, sigHash)` and the `sstore2` blob
+    /// CTR-CHAT-0023: row `r`'s signature, its `sigHash`, the `none` blob `abi.encode(record, sigHash)` and the `sstore2` blob
     /// `abi.encode(record, sigHash, UASig)`, from `rec1 = abi.encode(record)` of a dynamic record (`0x20` and its tail; a static
     /// record passes its words with `dyn` false).
     function _keptAs(string memory r, bytes memory rec1, bool dyn) internal view {
@@ -182,7 +182,7 @@ contract PqChatTypesTest is Test {
         assertEq(kept, vm.parseJsonBytes(rec, string.concat(r, ".blobSigned")), string.concat(r, " blobSigned"));
     }
 
-    /// CTR-CHAT-25, CTR-CHAT-26: the vector's `sessionTreeKem` (groupMode 1) hashes as the type string says (the struct and
+    /// CTR-CHAT-0025, CTR-CHAT-0026: the vector's `sessionTreeKem` (groupMode 1) hashes as the type string says (the struct and
     /// typehash of the tree mode); `PqChatGroupMode.t.sol` takes it past the mode check at an instance.
     function test_sessionTreeKemVector() public view {
         string memory p = ".sessionTreeKem.record";

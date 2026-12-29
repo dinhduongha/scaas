@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The scaas-sdk keystore container (scaas-sdk spec §6.1, CLI-SDK-03): one item holding several seeds, each as vault v2 texts
+// The scaas-sdk keystore container (scaas-sdk spec §6.1, CLI-SDK-0003): one item holding several seeds, each as vault v2 texts
 // byte for byte (src/vault.js), with the integrity fields `rev`, `backup` and `indexMac` (src/keystore-mac.js, which covers the
 // vault texts too). Container v 2 (owner 2026-11-19, T13b ruling 3: vault v2; v 1 is `VaultVersion`, no migration).
 //   {format: "scaas.keystore", v: 2, rev, seeds: [{id, label, words, fingerprint, origin, class, warnings, backup, vaults,

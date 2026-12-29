@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The raw native entry (spec §8.6, CLI-SDK-16; plan T19; feature `raw-native`): an app's own encoder of a non-EVM chain has a
+//! The raw native entry (spec §8.6, CLI-SDK-0016; plan T19; feature `raw-native`): an app's own encoder of a non-EVM chain has a
 //! seed's native key sign what it built, under the marker [`AllowRawNative`]. Every rule is enforced here, before `scaas-ua` is
 //! called, each refusal `RawDigestRefused`: (1) no EVM key (`evm`, `hedera_ecdsa`: an EVM transaction is `EvmTx` only) and no UA
 //! or account key; (2) NEAR, Sui, Stellar and Hedera Ed25519 only through `scaas-ua`'s envelope calls (the app passes the
 //! transaction bytes), never a bare digest or message; (3) no GRAM (`ton`) key; (4) the off-chain envelopes a SCaaS family
 //! verifies (Solana `0xff ‖ "solana offchain"`, Aptos `APTOS\n`) refused; no first-byte rule beyond them (a `0x05` payload signs);
-//! (5) a bare 32-byte digest only for a Bitcoin key (its BIP-143 / BIP-341 sighash). The caller's obligations are CLI-SGN-54's:
+//! (5) a bare 32-byte digest only for a Bitcoin key (its BIP-143 / BIP-341 sighash). The caller's obligations are CLI-SGN-0054's:
 //! the preimage built in this process from the transaction the user reviewed. UNAUDITED.
 use super::native::{derive, NativeKeyRef};
 use super::Wallet;

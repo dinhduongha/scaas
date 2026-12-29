@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4, §5.6, §7): the `GovernanceRouter`'s 18 admin ops (the three
+//! Round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4, §5.6, §7): the `GovernanceRouter`'s 18 admin ops (the three
 //! of a governed contract's admin, the 15 of `OpenFactory`'s and a `ComplianceRegistry`'s admin), so a PQ or `msig` admin signs
 //! them through ua-rs: their type strings, struct hashes (an `Env` nested, each array the `keccak256` of its words, a `string`
 //! the `keccak256` of its bytes) and digests in the router's domain (`MetaTxLib.canon`'s zeroing of an unbound `relayer` /
@@ -12,7 +12,7 @@ use crate::{address_word, keccak, keccak256, word};
 const ENVELOPE: &str =
     "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
 pub const ENV_TYPE: &str = "Env(address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes)";
-/// CTR-GOV-27: `setChainEntries`'s named struct, nested in `UASetChainEntries`.
+/// CTR-GOV-0027: `setChainEntries`'s named struct, nested in `UASetChainEntries`.
 pub const CHAIN_ENTRIES_TYPE: &str = "ChainEntries(address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash)";
 
 /// The 18 ops and their params after `bytes32 from,address target`, the router entry's in order (spec §5.4, owner naming
@@ -29,7 +29,7 @@ pub const ADMIN_OPS: [(&str, &str); 18] = [
     ("UADeprecateRelease", "uint16 contractClass,uint16 kind,uint64 version,bytes32 chainUid,string reason"),
     ("UASetTokenKindEnabled", "uint8 kind,bool on,bytes32 chainUid"),
     ("UASetClassKindEnabled", "uint16 contractClass,uint16 kind,bool on,bytes32 chainUid"),
-    // CTR-GOV-28 (owner 2026-11-13): the registry's chain word last
+    // CTR-GOV-0028 (owner 2026-11-13): the registry's chain word last
     ("UASetKycProvider", "bytes32 provider,bool enabled,bytes32 chainUid"),
     ("UASetCompliance", "bytes32[] accounts,uint64[] flags,uint64[] until,bytes32 chainUid"),
     ("UASetChainEntries", "ChainEntries entries,bytes32 chainUid"),
@@ -51,7 +51,7 @@ pub struct Env {
     pub lib_code_hashes: Vec<[u8; 32]>,
 }
 
-/// `IOpenFactory.ChainEntries` (CTR-GOV-27), nested in `UASetChainEntries`, its fields in `CHAIN_ENTRIES_TYPE`'s order.
+/// `IOpenFactory.ChainEntries` (CTR-GOV-0027), nested in `UASetChainEntries`, its fields in `CHAIN_ENTRIES_TYPE`'s order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ChainEntries {
     pub relay_fee_router: [u8; 20],

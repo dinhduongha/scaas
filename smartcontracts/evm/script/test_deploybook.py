@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Offline checks of deploybook.py (NET-EVM-13; test/governance/DeployBook.t.sol is the forge twin) and of basebook.py
+"""Offline checks of deploybook.py (NET-EVM-0013; test/governance/DeployBook.t.sol is the forge twin) and of basebook.py
 on a fixture book in the new format, in a temp dir (no chain, no live book):
   python3 -I script/test_deploybook.py      (from smartcontracts/evm)"""
 
@@ -170,7 +170,7 @@ def book_fields_roundtrip():
 
 book_fields_roundtrip()
 
-# NET-ALL-25 (the pair; C18): chain-uids.json as read refuses a second row of one (chainId, chainUid) pair and a private
+# NET-ALL-0025 (the pair; C18): chain-uids.json as read refuses a second row of one (chainId, chainUid) pair and a private
 # chain's genesis anywhere else; the resolver refuses a private chain's genesis under a new chain id; the deploy gate refuses
 # a kind keeping homeChain records on a genesis another row shares. Each refusal beside its positive twin.
 AVAX = "0x31ced5b9beb7f8782b014660da0cb18cc409f121f408186886e1ca3e8eeca96b"  # avalanche-mainnet 43114, avalanche-testnet 43113

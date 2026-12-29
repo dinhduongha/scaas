@@ -18,7 +18,7 @@ contract SaltedHarness is SaltedEIP712 {
     }
 }
 
-/// CTR-GEN-05: domain (name, version, chainId, verifyingContract, salt = chain_uid), fields 0x1f, clone-safe.
+/// CTR-GEN-0005: domain (name, version, chainId, verifyingContract, salt = chain_uid), fields 0x1f, clone-safe.
 contract SaltedEIP712Test is Test {
     bytes32 internal constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
     SaltedHarness internal h;

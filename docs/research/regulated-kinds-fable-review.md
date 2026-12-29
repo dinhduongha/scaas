@@ -21,8 +21,8 @@ to M-07 and M-09 point at the F item that carries them.
 ## L6 — Authorization and call flow
 
 **F-01 · P1 · §2.1, §3.1 — contract-only bits 5–7, 10, 21 refuse a derived `msig` issuer; two owner rulings disagree.**
-The spec: "a derived UA cannot hold these bits (contract-only)". CTR-AS-03 (Change 2026-11-04): "a holder is a native id
-whose address has code". CTR-GOV-01 Change (owner 2026-11-04, same day): "a PQ or `msig` issuer holds a power under its own
+The spec: "a derived UA cannot hold these bits (contract-only)". CTR-AS-0003 (Change 2026-11-04): "a holder is a native id
+whose address has code". CTR-GOV-0001 Change (owner 2026-11-04, same day): "a PQ or `msig` issuer holds a power under its own
 id, with no per-issuer contract". Code: `GovernanceLib._check` refuses any derived id on a contract-only bit
 (`GovernanceLib.sol:429-432`). A regulated token whose issuer is a PQ threshold account (the product's own identity story,
 and the family-neutral one for L13) is impossible under the spec. Fix: raise it to the owner as a one-line question rather
@@ -44,7 +44,7 @@ Add the mutant "RECORD disabled, forceTransfer still passes".
 key collides.** `revokeRole` (`GovernanceLib.sol:151-162`) bars the account and deletes `pending[bit][account]` **before**
 `_clear`, with no `_due` call; `renounceRole` (`:165-170`) deletes the pending; `disableFeature` (`:313`) has no account to
 key a pending on; `setGrant`'s "pure narrowing applies at once" (`_narrowing`, `:197-208`) accepts a `validUntil` reduction
-at once, which CTR-GOV-09's Change says must take the delay on a masked bit. `_due` uses `termsHash = 0` for a whole grant
+at once, which CTR-GOV-0009's Change says must take the delay on a masked bit. `_due` uses `termsHash = 0` for a whole grant
 (`:221`), so an owner's proposed *revoke* of `(bit, X)` with hash 0 would *confirm* a live pending *grant* of `(bit, X)`.
 Fix (spec text, before T24): (a) a relaxation proposal is keyed `pending[bit][account]` with a sentinel `termsHash`
 (e.g. `keccak256("relax")`), `disableFeature` under `account = bytes32(uint256(bit))` or a dedicated key; (b) a live
@@ -73,7 +73,7 @@ a DELEGATECALLed library cannot read immutables, and `msg.sender` inside it is t
 
 **F-06 · P2 · §3.1, §3.6 — the emergency path is not written down.** Revoking or disabling bits 5–7 takes `grantDelay`
 (≤ 30 d). A compromised FORCE holder is stopped at once only by `revokeOrder` (bit 10, undelayed) or by the owner's
-`revokeRole(10)` of every compliance root (undelayed, kills FORCE per CTR-AS-03). A compromised issuer can pause ≤ 7 d and
+`revokeRole(10)` of every compliance root (undelayed, kills FORCE per CTR-AS-0003). A compromised issuer can pause ≤ 7 d and
 freeze ≤ 30 d per account. Write the "what to do first" table into §3.6 and the operator note; the node's `OrderRecorded`
 alert is the trigger.
 
@@ -87,18 +87,18 @@ freeze-only record (`maxAmount = 0`, `executed + 0 ≤ 0` passes). Refuse both.
 
 ## L7 — State, reentrancy, external calls
 
-**F-09 · P2 · §2.2 — `_regShape` "after steps 1–4" is after the signature and the nonce, not CTR-AS-08's shape step.**
+**F-09 · P2 · §2.2 — `_regShape` "after steps 1–4" is after the signature and the nonce, not CTR-AS-0008's shape step.**
 In the built pipeline authorization is step 2 and the nonce step 4, inside `MtxPipelineLib.pre*` (`UAMetaTxBase.sol:137-144`,
 `ERC20MetaTx.sol:250-258`). Placing the regulated check after them means a frozen `from`'s relayed op costs the relayer
 the signature check first: for a derived PQ UA that is a registry verify (ML-DSA / Falcon), not a "cheap prefix". It also
-contradicts the spec's own claim that the check sits at the shape step (CTR-AS-08, L15). Fix: split the hook: `P` and
+contradicts the spec's own claim that the check sits at the shape step (CTR-AS-0008, L15). Fix: split the hook: `P` and
 `F(from)` need only `e.from`, so call them in the token **before** `MtxPipelineLib.pre*`; `F(feeTo)` / `R(feeTo)` after,
 once `o.feeTo` / `o.fee` exist. State the gas bound per signer class (ECDSA, ERC-1271, HIP-632, PQ) in I10.
 
 **F-10 · P2 · §2.2 — hook arguments computed in the plain kind are not "+0 by construction".** An empty `internal view
 virtual` body is free, but an argument such as `uaOf(t.yFrom)` (`ZetherLib.sol:614`: `keccak256(abi.encode(y))` over 64
 calldata bytes) or `_ticketSubject()` is evaluated in the plain kind unless the optimizer proves it dead; with `via_ir`
-off (`MetaTokenBase.sol:231-234` notes the legacy pipeline) that is not reliable. CTR-GOV-11 forbids a new *read* only, so
+off (`MetaTokenBase.sol:231-234` notes the legacy pipeline) that is not reliable. CTR-GOV-0011 forbids a new *read* only, so
 this is gas and bytecode drift, which the pins will show. Fix: hooks take raw inputs (`G1 calldata yFrom`, `address from`)
 and the regulated override computes the id; I0 keeps the slot pin **and** a gas pin with old → new per kind.
 
@@ -129,15 +129,15 @@ direct entry from its own transaction where front-running matters.
 
 **F-15 · P2 · §3.2 — `payWithFee`, `payWithFeeToUA`, `mtxPayReceiverFee`, `mtxRelayFee`, `mtxWrapOrder` fee legs are not
 in the path table.** `payWithFee` moves the fee by `_transfer(payer, feeRecipient, …)` (`MetaTokenBase.sol:342`): the
-`_update` hook gives `R(feeRecipient)` but **not** `F(feeRecipient) ⇒ FeeRecipientFrozen`, which CTR-AS-05 ("cannot
-receive a relayer fee") and CTR-AS-08 ("also on `payWithFee`") require and asset-suite §2.4 lists. `mtxWrapOrder` mints
+`_update` hook gives `R(feeRecipient)` but **not** `F(feeRecipient) ⇒ FeeRecipientFrozen`, which CTR-AS-0005 ("cannot
+receive a relayer fee") and CTR-AS-0008 ("also on `payWithFee`") require and asset-suite §2.4 lists. `mtxWrapOrder` mints
 `fee` to `msg.sender` (`WrappedToken.sol:197`): `R` by the mint row, no `F`. `mtxPayReceiverFee`'s fee leg
 (`MetaTokenBase.sol:292`) makes the payee the `from`: a frozen payee cannot *receive* a receiver-fee payment, against
 "credits are never refused" — decide and state it. Fix: add the five rows; `payWithFee*` check `F(feeRecipient)` in the
-entry (the base body is copied, as CTR-AS-08 says).
+entry (the base body is copied, as CTR-AS-0008 says).
 
 **F-16 · P2 · §3.4 — PAUSE and DEX markets.** A paused regulated leg stalls every market on it for ≤ 7 d (every
-`mtxTrade` and every DEX payout hits `P`), and the venue's committed-balance model (NODE-DEX-07) keeps those orders
+`mtxTrade` and every DEX payout hits `P`), and the venue's committed-balance model (NODE-DEX-0007) keeps those orders
 resting. State: the venue halts the market on `Paused`, re-opens on `Unpaused` or expiry, and does not grief-score
 settlement reverts with `TokenPaused` (asset-suite §2.7's exemption covers only issuer-touched accounts).
 
@@ -147,7 +147,7 @@ new record, with compliance's cooperation, which the model accepts anyway (A3). 
 
 **F-18 · P3 · §3.2 — `mtxCancelNonce` with a fee under FREEZE/PAUSE.** It charges its fee by `_uaChargeFee` outside
 `_uaSettle` (`UAMetaTxBase.sol:93-105`), so `_regShape` never runs: a frozen `from` at fee 0 cancels (fine, nothing moves;
-CTR-AS-05's "any meta-tx op" is read narrowly), and at fee ≠ 0 the refusal is `Frozen(from)` from `_regMove`, not
+CTR-AS-0005's "any meta-tx op" is read narrowly), and at fee ≠ 0 the refusal is `Frozen(from)` from `_regMove`, not
 `FeeRecipientFrozen` for a frozen recipient. State both.
 
 ## L9 — Gas, DoS, chain limits
@@ -156,7 +156,7 @@ CTR-AS-05's "any meta-tx op" is read narrowly), and at fee ≠ 0 the refusal is 
 stubs and a two-read hook"; the design adds five hooks at ≥ 12 sites, eight stubs with a DELEGATECALL each, two struct
 views, the init path, `RoleConflict` and the delayed-relax paths in `GovernanceLib`, and `controls` mirroring in a
 `disableFeature` override. The spec's own record says estimates ran 2–5× over. `WrappedPqzRegulatedToken` has 4.3–6.0 KB
-to the 65,536 B cliff; at 3× the stand-in it crosses. The decision is already taken (CTR-GOV-19, Q7), so the fix is
+to the 65,536 B cliff; at 3× the stand-in it crosses. The decision is already taken (CTR-GOV-0019, Q7), so the fix is
 process: T26 measures kind 9 and 13 **first** (a two-kind skeleton) before T27–T30 fill the bodies, and the task order
 puts the `_above64KiB` row and the deploy-gas gate in T26, not T31.
 
@@ -212,8 +212,8 @@ id". The spec's §3.2 names "wrap whose payer is not the destination" and §2.2 
 another id" without `mtxWrapOrder`; its body (`WrappedToken.sol:188-199`) has no `_wrap` call, so the `_regSender` site
 would be missed. List it, with `o.from` as the payer.
 
-**F-29 · P3 · §2.1 — bit 21 made contract-only is an addition to CTR-GOV-08.** CTR-GOV-08 does not say the MODERATE
-holder must have code; CTR-AS-03 covers 5–7 and 10. Either cite the reason or drop 21 from `_contractOnlyBits()`
+**F-29 · P3 · §2.1 — bit 21 made contract-only is an addition to CTR-GOV-0008.** CTR-GOV-0008 does not say the MODERATE
+holder must have code; CTR-AS-0003 covers 5–7 and 10. Either cite the reason or drop 21 from `_contractOnlyBits()`
 (AGENTS: follow the stated rule, no added assumptions).
 
 **F-30 · P3 · §2.2 — "the hook never reads `scaas.governance`" is false by the spec's own `F`/`P`.** `F(a)` and `P` read
@@ -223,7 +223,7 @@ holder must have code; CTR-AS-03 covers 5–7 and 10. Either cite the reason or 
 `freeze` directly (`_govSubject()` = its padded address); "router only" describes a derived holder's path. Use the class
 the 19 existing powers carry (`mint`, `disableWrap`, …).
 
-**F-32 · P3 · §3.1 — `mtxCancelNonce` of a frozen `from` on a public kind.** CTR-AS-05: a frozen account "cannot be the
+**F-32 · P3 · §3.1 — `mtxCancelNonce` of a frozen `from` on a public kind.** CTR-AS-0005: a frozen account "cannot be the
 `from` of any meta-tx op"; the spec's `_regShape` does not cover `mtxCancelNonce` (F-18). Record the exception.
 
 ## L16 — Test plan
@@ -285,7 +285,7 @@ entries" of §2.2 should be named (`mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `mtxA
 - Zether's sender is an explicit field (`yFrom`), so "the check reads the proof's sender" is implementable without touching
   the ring; `uaOf` is pure (`ZetherLib.sol:614`).
 - `forceTransfer` on `_poolMove` with the pools and `this` refused by `recordOrder` keeps `SHIELD_POOL`'s backing and the
-  `UA_POOL` sum intact (never lose ciphertext; CTR-UA-18).
-- CTR-GOV-05's leg refusal is already built (`WrappedLib.sol:135-137`) and the spec cites it correctly.
+  `UA_POOL` sum intact (never lose ciphertext; CTR-UA-0018).
+- CTR-GOV-0005's leg refusal is already built (`WrappedLib.sol:135-137`) and the spec cites it correctly.
 - `_checkTo` for a derived beneficiary (`MtxPipelineLib.sol:260-266`) is the right receiver rule to reuse.
-- Every control op is relayable at fee 0 through the router at mode `NONE` (CTR-GOV-15 Change), the token keeps no twin.
+- Every control op is relayable at fee 0 through the router at mode `NONE` (CTR-GOV-0015 Change), the token keeps no twin.

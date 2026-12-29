@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T9: `account` rows, UA ids, restore (spec §7, CLI-SDK-07), each refusal with its control. The restore scan and the
+//! Plan T9: `account` rows, UA ids, restore (spec §7, CLI-SDK-0007), each refusal with its control. The restore scan and the
 //! delegation mark read fake JSON-RPC endpoints on 127.0.0.1:0 (local only).
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
@@ -673,7 +673,7 @@ async fn restore_reads_a_whole_bool_word() {
     );
 }
 
-// --- the registry line (spec 2026-11-19-registry-verify-only-kinds §11, §12; CTR-UA-65) ---
+// --- the registry line (spec 2026-11-19-registry-verify-only-kinds §11, §12; CTR-UA-0065) ---
 
 const GEN1: &str = "0x5ca00000000000000000000000000000000000b1";
 const ZERO: &str = "0x0000000000000000000000000000000000000000";

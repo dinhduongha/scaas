@@ -17,19 +17,19 @@
 //! file (`< key.json`); a terminal on stdin is refused so the key is never echoed or left in the
 //! scrollback. It never leaves this process.
 //!
-//! ARCH-POS-13 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7, Fable
+//! ARCH-POS-0013 ("never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec no-decryption-oracle §4.2, §4.7, Fable
 //! P3-4): this tool decrypts only a ciphertext it rebuilt from raw storage words it read itself, as a reading layer meeting
 //! R1 to R7, or reads the holder's own balance-cache box:
 //! - **`--rpc`** (R1): every node one the holder names here (their own, or one they configured); this tool takes named nodes
-//!   only, no default list and no discovery (ARCH-POS-15: a reader that adds them applies its rule). Once or more (owner
+//!   only, no default list and no discovery (ARCH-POS-0015: a reader that adds them applies its rule). Once or more (owner
 //!   2026-11-08), each node distinct: by default **failover** in the order given (every word of a result from the first node
 //!   that answers the whole read, R2 to R6 and the R3 re-check; after any failure the next node from scratch, never a mix);
 //!   with **`--rpc-agree`** every node reads the whole at one block number (the smallest the answering nodes choose) and a
 //!   strict majority of the named nodes (⌊n/2⌋ + 1) must return the same complete read, compared whole, never word by word;
 //!   that majority's words are used and its nodes re-checked (R3) after every read; all failing, or no majority: refused. R2: `eth_chainId` and `eth_getBlockByNumber("0x0").hash` must equal
-//!   `--chain-id` and `--chain-uid` (the genesis hash, NET-ALL-22). R3: one block, the chain's `finalized` block
+//!   `--chain-id` and `--chain-uid` (the genesis hash, NET-ALL-0022). R3: one block, the chain's `finalized` block
 //!   (`--finalized`) or `head − depth` (`--depth`, the holder's confirmation depth on a chain without finality,
-//!   NET-EVM-04); every read names that block by hash (EIP-1898). R4: storage words only (`eth_getStorageAt`), no view.
+//!   NET-EVM-0004); every read names that block by hash (EIP-1898). R4: storage words only (`eth_getStorageAt`), no view.
 //!   R5: the token is catalogued by `--factory` (`OpenFactory._rec[token]`, the factory index's record at slot 8: `contractClass`
 //!   TOKEN, `kind` a Zether kind; slot and packing held to ua-mtx-merge's pin `test/zether/ZetherStateVectors.t.sol`, T20b),
 //!   and its code is a clone of a chain-neutral release with its `ChainEnv` (owner 2026-11-08). R6: the account read is
@@ -48,7 +48,7 @@
 //! generating it. Prints `{"balance": "<decimal>", "accSeq": n|null, "block": n|null, "source": "rpc"|"cache"|"cache+rpc"|"pasted"}`;
 //! `accSeq` is what the wallet cache stores.
 //!
-//! **Decoys** (CTR-UA-29, owner 2026-11-07; ua-rs-sign T15n) of a multi-recipient transfer on `--token`, in two steps around
+//! **Decoys** (CTR-UA-0029, owner 2026-11-07; ua-rs-sign T15n) of a multi-recipient transfer on `--token`, in two steps around
 //! `ua-rs`'s `pickDecoys` (this crate does not link `ua-rs`). The candidates are the registry's classical Zether list
 //! (`uaAt(0x0141, i)`, `i < uaCount(0x0141)`), read from storage (`UAStore.Layout` slots 4 and 5) with R1–R5 as above; the
 //! list's length is read at the sync point (`--sync-block`, at most the read block; default the read block), so a UA

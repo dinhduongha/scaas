@@ -45,7 +45,7 @@ mod vault;
 pub enum Exit {
     /// the user quit: lock all, restore, exit 0
     Quit,
-    /// `Internal` from the SDK (CLI-TUI-10): lock all, restore, exit non-zero
+    /// `Internal` from the SDK (CLI-TUI-0010): lock all, restore, exit non-zero
     Internal,
 }
 
@@ -55,10 +55,10 @@ pub enum Exit {
 pub enum Cmd {
     Exit(Exit),
     /// the event loop: the cells overwritten with spaces in two full frames, the cursor homed, the next frame drawn in full
-    /// (CLI-TUI-16: leaving a secret screen, a lock)
+    /// (CLI-TUI-0016: leaving a secret screen, a lock)
     Overwrite,
     /// the event loop: the scrollback purged (CSI 3 J), only after a reveal where the alternate screen was not confirmed, on
-    /// the user's consent (CLI-TUI-16)
+    /// the user's consent (CLI-TUI-0016)
     Purge,
     VaultSeeds,
     VaultLockAll,
@@ -164,12 +164,12 @@ pub enum Cmd {
         account: String,
         chain: String,
     },
-    /// the same signed bytes of `op` again on the quote shown (the user's confirm only, CLI-TUI-03)
+    /// the same signed bytes of `op` again on the quote shown (the user's confirm only, CLI-TUI-0003)
     OpResend {
         op: String,
         quote: Box<SubmitQuote>,
     },
-    /// the event loop: one public value onto the clipboard by OSC 52 (CLI-TUI-14; only when it is turned on)
+    /// the event loop: one public value onto the clipboard by OSC 52 (CLI-TUI-0014; only when it is turned on)
     Copy(Public),
     /// plan T9: a venue read through the gateway list (`dex markets`, `ticker`, `depth`, `trades` of `market`, `orders` of
     /// `maker`)
@@ -228,7 +228,7 @@ pub enum Cmd {
         payer: KeyRef,
     },
     /// the user's confirm of a vault write's review `id`: signed by `pqvault-core` (`PqVault::confirm`), sent only when the
-    /// fresh quote is within the reviewed one (`Msg::Submitted`), else a second review (`Msg::VaultAgain`, CLI-PQV-18)
+    /// fresh quote is within the reviewed one (`Msg::Submitted`), else a second review (`Msg::VaultAgain`, CLI-PQV-0018)
     #[cfg(feature = "pqvault")]
     VaultConfirm {
         id: String,
@@ -253,7 +253,7 @@ pub enum Cmd {
         req: Box<crate::topics::TopicReq>,
         path: pqchat_core::confirm::Path,
     },
-    /// the user's confirm of a topic write's review `id` (CLI-PQC-21): signed by `pqchat-core` (`PqChat::confirm`), then
+    /// the user's confirm of a topic write's review `id` (CLI-PQC-0021): signed by `pqchat-core` (`PqChat::confirm`), then
     /// relayed (`Msg::TopicRelayed`), or the payer's call sent within the reviewed quote (`Msg::Submitted`), else a second
     /// review (`Msg::TopicAgain`)
     #[cfg(feature = "pqchat")]
@@ -536,7 +536,7 @@ pub enum Msg {
         r: R<(Vec<Shown>, Option<RegistrationGas>)>,
     },
     /// `submit` of the prepared value `id` (its chain and entry for the activity row): the operation's id once its row is
-    /// written; an `Err` means nothing was signed or sent (CLI-TUI-09)
+    /// written; an `Err` means nothing was signed or sent (CLI-TUI-0009)
     Submitted {
         id: String,
         chain: String,
@@ -562,7 +562,7 @@ pub enum Msg {
         r: R<()>,
     },
     /// a confidential balance read (plan T8): the decrypted amount and the final block it was read at, for the holder's form
-    /// only; nothing the App does depends on it (CLI-TUI-03)
+    /// only; nothing the App does depends on it (CLI-TUI-0003)
     Decrypted {
         seed: String,
         r: R<(String, u64)>,
@@ -619,7 +619,7 @@ pub enum Msg {
         vault: pqvault_core::B32,
         r: R<Vec<crate::vm::vault::Item>>,
     },
-    /// a vault write's confirm `id` signed and not sent: the review it opens next (the fresh call's second review, CLI-PQV-18;
+    /// a vault write's confirm `id` signed and not sent: the review it opens next (the fresh call's second review, CLI-PQV-0018;
     /// or a merge's edit, built for its own review), or the code the call was refused with (signed, nothing sent)
     #[cfg(feature = "pqvault")]
     VaultAgain {
@@ -639,7 +639,7 @@ pub enum Msg {
         id: String,
         r: scaas_sdk::app_core::AppRelay,
     },
-    /// a topic write's confirm `id` signed and not sent: the fresh call's second review (CLI-PQC-21), or the code its
+    /// a topic write's confirm `id` signed and not sent: the fresh call's second review (CLI-PQC-0021), or the code its
     /// dispatch was refused with
     #[cfg(feature = "pqchat")]
     TopicAgain {
@@ -880,17 +880,17 @@ pub const REGISTERED: &str =
 pub const NO_CANCEL: &str =
     "cancel: the operation's account is not listed here unlocked: unlock its seed, then again";
 
-/// Quit and hang-up wait at most this long for every signed row to reach `sent`, said on screen (CLI-TUI-09, spec §5.5).
+/// Quit and hang-up wait at most this long for every signed row to reach `sent`, said on screen (CLI-TUI-0009, spec §5.5).
 pub const QUIT_WAIT: Duration = Duration::from_secs(30);
 /// The rows in flight have their state read this often (`op state`: a read, never a send).
 pub const FOLLOW: Duration = Duration::from_secs(15);
 
-/// More key events than this in one batch are a paste (CLI-TUI-08 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
+/// More key events than this in one batch are a paste (CLI-TUI-0008 (4)): no Enter submits and no `Ctrl-Y` confirms in it.
 pub const BURST: usize = 8;
 
 #[derive(Debug, Clone, Default)]
 pub struct App {
-    /// the `dev-chain-profiles` banner's lines, drawn on every screen (CLI-TUI-11)
+    /// the `dev-chain-profiles` banner's lines, drawn on every screen (CLI-TUI-0011)
     pub banner: Vec<Inert>,
     pub look: Look,
     pub keys: Keys,
@@ -911,7 +911,7 @@ pub struct App {
     pub last: Option<(Drawn, Instant)>,
     /// the operations `submit` wrote (plan T5)
     pub activity: Activity,
-    /// the caps in force, shown on every quote (CLI-TUI-12)
+    /// the caps in force, shown on every quote (CLI-TUI-0012)
     pub limits: Limits,
     /// per chain profile, its gateways' labels in the chain profile's order (the quote names them by index)
     pub gateways: BTreeMap<String, Vec<Inert>>,
@@ -929,9 +929,9 @@ pub struct App {
     /// the endpoints screen's and the settings screen's models (plan T6)
     pub endpoints: crate::vm::endpoints::Endpoints,
     pub settings: crate::vm::settings::Settings,
-    /// the command palette, open (CLI-TUI-18)
+    /// the command palette, open (CLI-TUI-0018)
     pub palette: Option<Palette>,
-    /// the last node refusal (CLI-TUI-05): its code on a line, its detail on request
+    /// the last node refusal (CLI-TUI-0005): its code on a line, its detail on request
     pub refusal: Option<NodeRefusal>,
     /// per chain profile, its PqVault inputs (plan T14 part A: the chain id, the factory, `tui.toml`'s instance)
     #[cfg(feature = "pqvault")]
@@ -963,7 +963,7 @@ impl App {
     }
 
     /// At start, after [`App::start`]: the rows still `signed` sent again by the SDK (`op resume`); the ones it sends are
-    /// listed first (CLI-TUI-09).
+    /// listed first (CLI-TUI-0009).
     pub fn resume(&mut self) -> Vec<Cmd> {
         self.writes += 1;
         self.activity.resuming = true;
@@ -975,7 +975,7 @@ impl App {
         self.writes + self.activity.sending()
     }
 
-    /// Quit or hang-up (CLI-TUI-09): at once when no signed row waits for its send, else after the wait (said on screen,
+    /// Quit or hang-up (CLI-TUI-0009): at once when no signed row waits for its send, else after the wait (said on screen,
     /// at most [`QUIT_WAIT`]); the exit locks every seed.
     pub fn quit(&mut self) -> Vec<Cmd> {
         if self.waits() == 0 {
@@ -1083,7 +1083,7 @@ impl App {
         v
     }
 
-    /// The public value the copy key takes here (CLI-TUI-14): the selected account's id, the receive view's, the selected
+    /// The public value the copy key takes here (CLI-TUI-0014): the selected account's id, the receive view's, the selected
     /// operation's id.
     fn public(&self) -> Option<Public> {
         match self.screen {
@@ -1164,7 +1164,7 @@ impl App {
             }
             Some(Dialog::Reveal { .. }) => vec![Action::Open, Action::LockAll, Action::Quit],
             Some(Dialog::Purge { .. }) => vec![Action::Open, Action::Back],
-            // CLI-TUI-09: the second operation refused, wait, resend and cancel offered
+            // CLI-TUI-0009: the second operation refused, wait, resend and cancel offered
             Some(Dialog::Blocked { .. }) => {
                 vec![Action::Wait, Action::Resend, Action::Cancel, Action::Back]
             }
@@ -1177,7 +1177,7 @@ impl App {
                 v.extend([Action::Open, Action::Back]);
                 v
             }
-            // by line or page only, no jump to the end (CLI-TUI-08 (2))
+            // by line or page only, no jump to the end (CLI-TUI-0008 (2))
             Some(Dialog::Review { .. }) => {
                 let mut v = vec![Action::Up, Action::Down, Action::PageUp, Action::PageDown];
                 // a trade order has no path: the venue places it
@@ -1192,8 +1192,8 @@ impl App {
     }
 
     /// A batch of terminal events read together, at `at`. A key moves the idle deadline (at the next [`App::tick`]). More
-    /// than [`BURST`] keys in the batch are a paste: no Enter acts in a field and no `Ctrl-Y` confirms (CLI-TUI-08 (4)); keys
-    /// read before the review's first frame are drained (CLI-TUI-08 (3)).
+    /// than [`BURST`] keys in the batch are a paste: no Enter acts in a field and no `Ctrl-Y` confirms (CLI-TUI-0008 (4)); keys
+    /// read before the review's first frame are drained (CLI-TUI-0008 (3)).
     pub fn input(&mut self, batch: &[Term], at: Instant) -> Vec<Cmd> {
         let mut out = vec![];
         if self.quitting.is_some() {
@@ -1237,7 +1237,7 @@ impl App {
         out
     }
 
-    /// The payer picker's reads (CLI-TUI-13): an open form with payers asks each one's native balance on its chain, once.
+    /// The payer picker's reads (CLI-TUI-0013): an open form with payers asks each one's native balance on its chain, once.
     fn payer_reads(&mut self) -> Vec<Cmd> {
         let Some(Dialog::Form(f)) = &mut self.dialog else {
             return vec![];
@@ -1528,7 +1528,7 @@ impl App {
         }
     }
 
-    /// Resend of `op` (the user's, CLI-TUI-03): the request it was prepared from prepared again, for the new quote; the
+    /// Resend of `op` (the user's, CLI-TUI-0003): the request it was prepared from prepared again, for the new quote; the
     /// review then shows the stored operation's fields beside it.
     fn resend(&mut self, op: String) -> Vec<Cmd> {
         self.activity.note = None;
@@ -1549,7 +1549,7 @@ impl App {
         vec![prepare(seed, req)]
     }
 
-    /// Cancel of `op`'s lane (CLI-TUI-03): a new operation, its form filled with the token and the lane where known, then
+    /// Cancel of `op`'s lane (CLI-TUI-0003): a new operation, its form filled with the token and the lane where known, then
     /// reviewed like any other.
     fn cancel(&mut self, op: String) -> Vec<Cmd> {
         self.activity.note = None;
@@ -1990,7 +1990,7 @@ impl App {
         {
             r.app = r.prepared.id.starts_with(crate::runner::VAULT_ID);
         }
-        // a topic write (CLI-PQC-21): relayed unless the user chose the payer's transaction; a relayed one has no quote
+        // a topic write (CLI-PQC-0021): relayed unless the user chose the payer's transaction; a relayed one has no quote
         #[cfg(feature = "pqchat")]
         if r.prepared.id.starts_with(crate::runner::TOPIC_ID) {
             r.app = true;
@@ -2038,7 +2038,7 @@ impl App {
                 return vec![];
             }
             Action::Back => return self.back_to_form(None),
-            // a topic write's path (CLI-PQC-21): relayed, or the payer's own transaction; built again for its review
+            // a topic write's path (CLI-PQC-0021): relayed, or the payer's own transaction; built again for its review
             #[cfg(feature = "pqchat")]
             Action::Path
                 if self
@@ -2094,7 +2094,7 @@ impl App {
             self.writes += 1;
             return vec![Cmd::DexPlace { id }];
         }
-        // a topic write (CLI-PQC-21): signed now, relayed, or sent only within this review's quote
+        // a topic write (CLI-PQC-0021): signed now, relayed, or sent only within this review's quote
         #[cfg(feature = "pqchat")]
         if r.app && r.prepared.id.starts_with(crate::runner::TOPIC_ID) {
             r.busy = true;
@@ -2102,7 +2102,7 @@ impl App {
             self.writes += 1;
             return vec![Cmd::TopicConfirm { id }];
         }
-        // a vault write (CLI-SDK-36): signed now, sent only within this review's quote (the Runner decides by the crate)
+        // a vault write (CLI-SDK-0036): signed now, sent only within this review's quote (the Runner decides by the crate)
         #[cfg(feature = "pqvault")]
         if r.app {
             r.busy = true;
@@ -2175,7 +2175,7 @@ impl App {
         let Some(r) = self.held.get_mut(&seed).and_then(|h| h.review.take()) else {
             return vec![];
         };
-        // the payer picker marks a balance below the quote the user saw (CLI-TUI-13)
+        // the payer picker marks a balance below the quote the user saw (CLI-TUI-0013)
         let max_cost = r.quote.as_ref().map(|q| q.max_cost.clone());
         if let Some(mut f) = r.form {
             if let Some(c) = f.op.as_deref_mut() {
@@ -2507,7 +2507,7 @@ impl App {
                         b.set_balances(r.clone());
                     }
                 }
-                // the payer picker's list (CLI-TUI-13): a balance not read stays so, never 0
+                // the payer picker's list (CLI-TUI-0013): a balance not read stays so, never 0
                 if let Some(Dialog::Form(f)) = &mut self.dialog {
                     let native = r.clone().map(|b| b.native.unwrap_or_else(|| "none".into()));
                     send::payer_balance(f, &id, &chain, native);
@@ -2606,7 +2606,7 @@ impl App {
                         Some(Dialog::Form(mut f)) => {
                             f.busy = false;
                             f.note = None;
-                            // CLI-TUI-09: a second operation on a lane or `payNo` in flight is refused before its review
+                            // CLI-TUI-0009: a second operation on a lane or `payNo` in flight is refused before its review
                             let (from, batch, pay_no) = lane_of(&shown);
                             // an order's lane is the venue's, not an envelope's: no operation of the lane blocks it
                             let ops = if is_order(&shown.entry) {
@@ -2757,7 +2757,7 @@ impl App {
                 }
                 match r {
                     Ok(q) => {
-                        // CLI-TUI-13: a self-relay's payer is shown with its balance, read now
+                        // CLI-TUI-0013: a self-relay's payer is shown with its balance, read now
                         let read = q.payer.clone().map(|id| Cmd::WalletBalances {
                             id,
                             chain: rv.prepared.chain.clone(),
@@ -2768,7 +2768,7 @@ impl App {
                         return read.into_iter().collect();
                     }
                     Err("PreparedStale") => return self.back_to_form(Some(STALE)),
-                    // a vault write with no gas row (CLI-PQV-18): reviewed unquoted, so its send always takes a second review
+                    // a vault write with no gas row (CLI-PQV-0018): reviewed unquoted, so its send always takes a second review
                     Err("GasUnquoted") if rv.app => {
                         rv.unquoted = true;
                         rv.void();
@@ -2804,7 +2804,7 @@ impl App {
                 });
                 let mine = mine.is_some();
                 match r {
-                    // CLI-TUI-09: the row exists, whatever the send does: an activity row, never an error
+                    // CLI-TUI-0009: the row exists, whatever the send does: an activity row, never an error
                     Ok(op) => {
                         let (shown, again) = kept.map_or((None, None), |(s, a)| (Some(s), a));
                         self.activity.add(op, chain, entry, shown, again);
@@ -2937,7 +2937,7 @@ impl App {
         vec![]
     }
 
-    /// What the view models hold of `seed` dropped (CLI-TUI-16, Fable U17): its per-seed models, its hidden sets, a dialog
+    /// What the view models hold of `seed` dropped (CLI-TUI-0016, Fable U17): its per-seed models, its hidden sets, a dialog
     /// on it (overwritten when it held a secret).
     fn forget(&mut self, seed: &str) -> Vec<Cmd> {
         self.held.remove(seed);
@@ -2961,7 +2961,7 @@ impl App {
         out
     }
 
-    /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-08 (7)) and never moves the idle
+    /// An SDK event: the models it touches are read again; it never moves focus (CLI-TUI-0008 (7)) and never moves the idle
     /// deadline.
     pub fn event(&mut self, e: &scaas_sdk::Event) -> Vec<Cmd> {
         let mut out = self.event_of(e);
@@ -3005,7 +3005,7 @@ impl App {
                 }],
                 _ => vec![],
             },
-            // a model changes, never the focus (CLI-TUI-08 (7))
+            // a model changes, never the focus (CLI-TUI-0008 (7))
             E::OpState { op, state } => {
                 if self.activity.state(op, state, true) {
                     return self.reread();
@@ -3030,7 +3030,7 @@ impl App {
         if self.idle.due(now) {
             out = self.lock_all();
         }
-        // following (CLI-TUI-03): the rows in flight read, never sent
+        // following (CLI-TUI-0003): the rows in flight read, never sent
         if self.follow_at.is_none_or(|t| now >= t) {
             self.follow_at = Some(now + FOLLOW);
             out.extend(

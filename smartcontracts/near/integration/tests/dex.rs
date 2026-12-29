@@ -1,4 +1,4 @@
-//! Task 8 (spec §3.6; CTR-DEX-09 / -10; README §11): the NEAR escrow DEX. The relayer lane calls `dex.settle(order_a,
+//! Task 8 (spec §3.6; CTR-DEX-0009 / -0010; README §11): the NEAR escrow DEX. The relayer lane calls `dex.settle(order_a,
 //! op_a, auth_a, order_b, op_b, auth_b)`; the DEX checks each order's `relayer` (None or the predecessor) and the
 //! fill-or-kill pair, then calls `token_a.mtx_trade` and `token_b.mtx_trade` (leg op 1 bound `to = relayer = dex`); each
 //! leg moves the whole `sell_amount` into the DEX's NEP-141 balance; the join callback `on_legs` pays both out
@@ -863,7 +863,7 @@ async fn one_leg_fails_other_refunded() {
     assert!(d.filled(&b2).await, "bob's refunded order stays closed");
 }
 
-/// CTR-DEX-09: an order bound to a relayer settles only when that relayer submits; `None` = any submitter.
+/// CTR-DEX-0009: an order bound to a relayer settles only when that relayer submits; `None` = any submitter.
 #[tokio::test]
 async fn order_relayer_mismatch_refused() {
     let d = setup_dex().await;
@@ -1295,7 +1295,7 @@ async fn settle_near_expiry_refused() {
     );
 }
 
-/// Final review I2 (CTR-DEX-09 on the paid path): an order bound to relayer R settles through the router only in R's
+/// Final review I2 (CTR-DEX-0009 on the paid path): an order bound to relayer R settles through the router only in R's
 /// own relay transaction (the predecessor is the DEX's executor and the signer is R); another lane's relay of the same
 /// settle is refused at the DEX and the router refunds the payer.
 #[tokio::test]
@@ -1584,7 +1584,7 @@ async fn cancel_filled_order_refused() {
     .await;
 }
 
-/// CTR-DEX-10: `min_nonce < 2^63` (NEAR nonces are u64), only increasing; orders below it are refused.
+/// CTR-DEX-0010: `min_nonce < 2^63` (NEAR nonces are u64), only increasing; orders below it are refused.
 #[tokio::test]
 async fn min_nonce_cap_refused() {
     let d = setup_dex().await;

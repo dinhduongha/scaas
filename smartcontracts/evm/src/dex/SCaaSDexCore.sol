@@ -26,7 +26,7 @@ abstract contract SCaaSDexCore {
     /// @dev Bytes of a failed settlement's revert data kept for `MatchFailed`: the copy costs this frame at most this
     ///      much, so a returnbomb (an outside token reverting with megabytes) cannot take the other settlements down.
     uint256 internal constant MAX_REASON = 256;
-    /// @dev `TradeOrder.flags` bit: every interaction target or executor must be listed (CTR-DEX-23).
+    /// @dev `TradeOrder.flags` bit: every interaction target or executor must be listed (CTR-DEX-0023).
     uint8 internal constant LISTED_POOLS = 4;
     /// @dev ERC-20 `increaseAllowance(address,uint256)` and Permit2 `approve(address,address,uint160,uint48)`: refused on
     ///      every exchange interaction, so the only allowance a route grants is an `approve` the DEX resets to 0.
@@ -42,10 +42,10 @@ abstract contract SCaaSDexCore {
     ///      `mtxTrade`: a token of an earlier release keeps them, and the DEX is `o.dex` of every order.
     bytes4 internal constant OLD_MTX_TRADE = 0xfe49c984;
     bytes4 internal constant OLD_UA_TRADE = 0x6a4e2056;
-    /// @dev ERC-721 `setApprovalForAll(address,bool)` (CTR-DEX-23 Change): refused on every interaction, so no operator over
+    /// @dev ERC-721 `setApprovalForAll(address,bool)` (CTR-DEX-0023 Change): refused on every interaction, so no operator over
     ///      the DEX's positions can be left for a later plan.
     bytes4 internal constant SET_APPROVAL_FOR_ALL = 0xa22cb465;
-    /// @dev ERC-1271 gas cap for this chain's `SmartKeyAccount` clones (CTR-ACC-05); other contracts get
+    /// @dev ERC-1271 gas cap for this chain's `SmartKeyAccount` clones (CTR-ACC-0005); other contracts get
     ///      `SigCheck.ERC1271_GAS` (50 000).
     uint256 internal constant SMART_KEY_1271_GAS = 400_000;
 
@@ -81,7 +81,7 @@ abstract contract SCaaSDexCore {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
-    /// @dev CTR-DEX-08: 400 k for a `SmartKeyAccount` clone, else 50 k.
+    /// @dev CTR-DEX-0008: 400 k for a `SmartKeyAccount` clone, else 50 k.
     function _cap(address signer) internal view returns (uint256) {
         address ska = ChainEnvCode.smartKeyAccountImpl();
         return ska != address(0)
@@ -91,7 +91,7 @@ abstract contract SCaaSDexCore {
             : SigCheck.ERC1271_GAS;
     }
 
-    /// @dev An outside-token order's `DexOrder` struct hash (CTR-DEX-18).
+    /// @dev An outside-token order's `DexOrder` struct hash (CTR-DEX-0018).
     function _dexOrderHash(address sellToken, ITradeToken.TradeOrder memory o) internal pure returns (bytes32) {
         return keccak256(abi.encode(DEX_ORDER_TYPEHASH, sellToken, TradeLib.hashStruct(o)));
     }
@@ -100,14 +100,14 @@ abstract contract SCaaSDexCore {
     function _factoryAt() internal view virtual returns (address);
 
     /// @dev SCaaS iff the factory made `token` from a registered release (version ≠ 0), read at use: a pair never passed to
-    ///      `setMarket` has no record (CTR-DEX-32). Release deprecation is the factory's concern, never read here (owner
+    ///      `setMarket` has no record (CTR-DEX-0032). Release deprecation is the factory's concern, never read here (owner
     ///      2026-11-12): a SCaaS token's leg is trusted to the token's own verify, deprecated or not.
     function _scaas(address token) internal view returns (bool) {
         (, uint64 v) = IOpenFactory(_factoryAt()).versionOf(token);
         return v != 0;
     }
 
-    /// @dev A market's key, either order (CTR-TOK-30 Change, O8: one definition for the DEX and its governance module).
+    /// @dev A market's key, either order (CTR-TOK-0030 Change, O8: one definition for the DEX and its governance module).
     function _pair(address a, address b) internal pure returns (bytes32) {
         return a < b ? keccak256(abi.encode(a, b)) : keccak256(abi.encode(b, a));
     }
@@ -164,7 +164,7 @@ abstract contract SCaaSDexCore {
         // controller ruling: no allowance may be raised outside `approve` (reset after the route)
         if (sel == INCREASE_ALLOWANCE || sel == PERMIT2_APPROVE) revert ISCaaSDex.ForbiddenSelector(x.target, sel);
         if (sel == RESTORE_PULLED || sel == UA_RESTORE_PULLED) revert ISCaaSDex.ForbiddenSelector(x.target, sel);
-        // CTR-DEX-23 Change (CTR-DEX-30): another signer's liquidity pull, and an operator over the DEX's positions
+        // CTR-DEX-0023 Change (CTR-DEX-0030): another signer's liquidity pull, and an operator over the DEX's positions
         if (sel == ILiquidityPullToken.mtxLiquidityPull.selector || sel == SET_APPROVAL_FOR_ALL) {
             revert ISCaaSDex.ForbiddenSelector(x.target, sel);
         }
@@ -195,7 +195,7 @@ abstract contract SCaaSDexCore {
     }
 
     /// @dev A failed token call: no return data (it ran out of gas, or the token has no code) reverts empty, which
-    ///      the node reads as `out_of_gas` (NODE-DEX-06); anything else reverts `SafeERC20FailedOperation(token)`.
+    ///      the node reads as `out_of_gas` (NODE-DEX-0006); anything else reverts `SafeERC20FailedOperation(token)`.
     ///      Empty data matches neither starvation selector, so a token still cannot forge one. Called right after the
     ///      token call: `returndatasize` is still that call's (EXTCODESIZE in `trySafe*` leaves it alone).
     function _tokenFailed(address token) internal pure {

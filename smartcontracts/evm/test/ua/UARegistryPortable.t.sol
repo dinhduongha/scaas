@@ -226,7 +226,7 @@ contract UARegistryPortableTest is UARegistryBase {
         return _members(p, d3, u3, ids, ml3, purpose, uaAuth);
     }
 
-    /// CTR-UA-37: a good signature of a slot that is listed but not accepted is refused, and passes once the slot accepts.
+    /// CTR-UA-0037: a good signature of a slot that is listed but not accepted is refused, and passes once the slot accepts.
     function test_requirePortable_msigUnacceptedSlot() public {
         (bytes memory d, bytes32 ua, bytes memory ml) = _msig3(p, 1);
         IUARegistry.UASig memory s = _members(

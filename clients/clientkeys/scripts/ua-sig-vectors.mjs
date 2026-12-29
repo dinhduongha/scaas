@@ -8,10 +8,10 @@
 // Also writes metatx3.json (UA-4, accounts.md §1.16): the UA ledger's UAMetaTransaction and UAMetaTransfer on context A
 // (typed data from src/evm.js, digest, the auth blob of the native key and of every derived kind above); Foundry
 // (test/ua/UAMetaTx3Vectors.t.sol) recomputes each digest on a token and verifies each auth with the real verifiers.
-// UA-5a (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06) appends the keys burn and unwrapToUA (UAMetaTransaction rows
+// UA-5a (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006) appends the keys burn and unwrapToUA (UAMetaTransaction rows
 // of the newly UA-allowlisted calls) and payeeFee (mtxPayWithPayeeFee: the payer's UAMetaTransfer, the payee's
 // UAPayeeFee co-signature, a derived payee under the purpose payee-fee); the existing keys stay byte-identical.
-// UA-5b (dex.md CTR-DEX-25/26) writes uatrade_kat.json: UATradeOrder, the CancelUAOrder nesting it and
+// UA-5b (dex.md CTR-DEX-0025/0026) writes uatrade_kat.json: UATradeOrder, the CancelUAOrder nesting it and
 // UAInvalidateNonces under the purpose trade, for the native key and every derived kind, plus three mldsa65 orders (one
 // taker, two makers) for the per-transaction caps; the other files stay byte-identical.
 // Also writes ed25519_fuzz.json (UA-2b T-FUZZ, accounts.md §1.16): mutated / crafted ed25519 cases from a fixed seed, each
@@ -137,7 +137,7 @@ const edSignRaw = (a, A, M, r, T = ED_ID) => {
 };
 
 // a sibling kind whose tag a "wrong-kind-tag" negative signs under (same curve where one exists)
-/** webauthn-clients (owner 2026-10-30, CTR-UA-33 C): the canonical blob `abi.encode(authenticatorData, clientDataJSON, r, s)`
+/** webauthn-clients (owner 2026-10-30, CTR-UA-0033 C): the canonical blob `abi.encode(authenticatorData, clientDataJSON, r, s)`
  *  re-encoded off the canonical layout. Every row but the two length words decodes, under a lenient ABI decoder, to the
  *  canonical blob's own fields (it would verify): only the canonical-encoding rule refuses it. Needs padding after both
  *  fields (authenticatorData 37 B, clientDataJSON not a multiple of 32). */
@@ -417,7 +417,7 @@ const msigPurpose = "metatx";
 const memberDigest = ua.memberDigest(msigUa, ua.uaMessage(0x0120, tag(msigPurpose), DIGEST));
 const byName = Object.fromEntries(members.map((m) => [m.name, m]));
 /** One MemberSig {index, members, sig}: native over UAAuth(id, member, member_digest) in context A gen 1, derived via its
- *  scheme; no list on a signing member (CTR-UA-33: the registry reads a registered member's key from its record). */
+ *  scheme; no list on a signing member (CTR-UA-0033: the registry reads a registered member's key from its record). */
 function memberSig(name, { raw = false, secretName } = {}) {
   const m = byName[name];
   if (m.kind === 0x0001) {
@@ -1026,7 +1026,7 @@ const m3Burn = m3CallOf(
 );
 const m3UnwrapToUA = m3CallOf(unwrapToUACall(M3_UNDERLYING, 1000000n, M3_UA_TO, 990000n), 9);
 const M3_RF = { fee: 300000, feeRecipient: M3_FEE_TO, validUntil: 1800000060 };
-/** The payment of payee fee: fee NONE, relayer bound (mode 0x01), its own pay lane, nonce 0 (CTR-MTX-06's shape). */
+/** The payment of payee fee: fee NONE, relayer bound (mode 0x01), its own pay lane, nonce 0 (CTR-MTX-0006's shape). */
 const m3Payment = (from, to, ref) =>
   uaMetaTransferTypedData({
     ...M3,
@@ -1140,7 +1140,7 @@ const PQZ_SET = "n2048-kmax1024";
 const PQZ_KEY = pqzKeyOf(PQZ_SET);
 const PQZ_POP = pqzPopOf(PQZ_SET);
 const PQZ_ATTRS = { pqzKey: PQZ_KEY, pqzPop: PQZ_POP };
-const PQZ_HOLDERS = new Set(["mldsa44", "mldsa65", "fndsa512", "mldsa87", "fndsa1024"]); // CTR-UA-39 / -40 Q2
+const PQZ_HOLDERS = new Set(["mldsa44", "mldsa65", "fndsa512", "mldsa87", "fndsa1024"]); // CTR-UA-0039 / -0040 Q2
 const pqAuth = (sig) => hex(abiEncode(["bytes", "bytes"], [new Uint8Array(0), sig]));
 const pqRows = Object.keys(PQ_KINDS).map((name) => {
   const { kind } = PQ_KINDS[name];
@@ -1169,7 +1169,7 @@ const pqRows = Object.keys(PQ_KINDS).map((name) => {
     neg("mutated", false, metatx, flip(metatxSig, metatxSig.length >> 1)),
   ];
   if (PQ_KINDS[name].pq) {
-    // the transitional context form CTR-UA-23 dropped
+    // the transitional context form CTR-UA-0023 dropped
     negatives.push(
       neg(
         "context-kind-tag",
@@ -1216,7 +1216,7 @@ const pqRows = Object.keys(PQ_KINDS).map((name) => {
     negatives,
   };
 });
-// msig over PQ members (accounts.md §1.6 "Which kind for whom", CTR-PQZ-12): mldsa65 keys 0–2, the p256 key of signatures.json
+// msig over PQ members (accounts.md §1.6 "Which kind for whom", CTR-PQZ-0012): mldsa65 keys 0–2, the p256 key of signatures.json
 const pqMembers = [0, 1, 2].map((i) => ({ i, kp: pqKey("mldsa65", i) }));
 const pqExtra = pqMembers.slice(1).map(({ i, kp }) => {
   const p = popOf(0x0131, kp.ua);
@@ -1390,7 +1390,7 @@ const utRow = (s, sign) => {
     invalidateAuth: sign(s, "trade", invalidateDigest),
   };
 };
-// the per-transaction caps (CTR-DEX-26): mldsa65 #0 sells 1000 A for 2000 B; #1 and #2 each sell 1000 B for 500 A
+// the per-transaction caps (CTR-DEX-0026): mldsa65 #0 sells 1000 A for 2000 B; #1 and #2 each sell 1000 B for 500 A
 const utPq = [
   [0, UT_A, UT_B, 1000, 2000],
   [1, UT_B, UT_A, 1000, 500],

@@ -14,11 +14,11 @@ NEAR / Algorand steps to metatx-split Task 20's gate runner.
 
 | Date | Decision | Who |
 |---|---|---|
-| 2026-10-28 | **Same feature set as the other families:** token with `mtx_pay`, the relayed pay, `mtx_pay_meta` (CTR-MTX-26); mandate; DEX; smart-key / passkey UA accounts; relay-fee router (CTR-MTX-27) from the start; `scaas-node` adapters (jobs and the metatx-split §9 checks); `clientkeys` and UA clients signing for both; devnets, tests, shared vectors; `docs/networks/near.md`, `docs/networks/algorand.md`. | owner |
+| 2026-10-28 | **Same feature set as the other families:** token with `mtx_pay`, the relayed pay, `mtx_pay_meta` (CTR-MTX-0026); mandate; DEX; smart-key / passkey UA accounts; relay-fee router (CTR-MTX-0027) from the start; `scaas-node` adapters (jobs and the metatx-split §9 checks); `clientkeys` and UA clients signing for both; devnets, tests, shared vectors; `docs/networks/near.md`, `docs/networks/algorand.md`. | owner |
 | 2026-10-28 | **The relayer pays storage** (NEAR storage staking, Algorand MBR). Users, UA users included, hold no NEAR / ALGO. | owner |
 | 2026-10-28 | **Standard-compatible where possible:** NEAR NEP-141 + NEP-145 + NEP-148; Algorand ARC-200. | owner |
 | 2026-10-28 | The relayer is reimbursed through the fee; the node's fee floor covers first-use storage (as the Solana lane-PDA rent in metatx-split's node work). | controller call, accepted by the owner |
-| 2026-10-28 | Balances and records are permanent (no TTL, no deletion, no refund); working state (lanes past validity, escrow pending entries) may be pruned with its deposit returned to whoever paid it (as Solana's lane PDAs, NET-SOL-08). Here: lanes are kept (both families **non-pruning**, so CTR-MTX-04 / NET-ALL-01 hold by construction); only NEAR escrow entries are pruned (§3.8). | controller call, accepted by the owner; wording 2026-10-28 |
+| 2026-10-28 | Balances and records are permanent (no TTL, no deletion, no refund); working state (lanes past validity, escrow pending entries) may be pruned with its deposit returned to whoever paid it (as Solana's lane PDAs, NET-SOL-0008). Here: lanes are kept (both families **non-pruning**, so CTR-MTX-0004 / NET-ALL-0001 hold by construction); only NEAR escrow entries are pruned (§3.8). | controller call, accepted by the owner; wording 2026-10-28 |
 | 2026-10-28 | NEAR: full NEP-141 / NEP-145 / NEP-148 interface; one deviation: an unregistered receiver is auto-registered, its storage paid from the caller's attached deposit (§3.2). | controller call, accepted by the owner |
 | 2026-10-28 | Algorand: the token is an app-held ledger in boxes, **not an ASA** (an ASA needs receiver opt-in, which a UA cannot do); ARC-200 methods through ARC-4 ABI; box MBR paid by the caller (relayer) through a payment transaction in the same atomic group. | controller call, accepted by the owner |
 | 2026-10-28 | Languages: NEAR Rust with `near-sdk`; Algorand Algorand Python (Puya). | controller call, accepted by the owner |
@@ -28,7 +28,7 @@ NEAR / Algorand steps to metatx-split Task 20's gate runner.
 | 2026-10-28 | No admin on the router; no contract upgradeable: NEAR accounts keep no access key; Algorand approval programs reject update and delete (§3.9, §4.9). | controller call, accepted by the owner |
 | 2026-10-28 | **NEAR atomicity:** the fee-less signed entries the router must serve live in the token contract and are fee-paid by static in-contract wrappers `relay_fee_<entry>` (call, then pay, one receipt, atomic). Cross-contract targets go through an **escrow router with a callback** (the TON pattern of metatx-split Task 16). Refund wins whenever success is not provable. **Algorand:** an atomic group, no escrow. | owner "choose the best option yourself" → controller call |
 | 2026-10-28 | Algorand target authority: the target call is sent by a keyless **executor** LogicSig account, never the lane (§4.8). | controller call (under the owner's leave to choose) |
-| 2026-10-28 | NEAR DEX settlement is relayer-bound (CTR-DEX-09, README §11 item 6, no exception): order-level `relayer`; the lane calls the DEX, which calls each `token.mtx_trade` (Cosmos pattern) (§3.6). | controller call (under the owner's leave to choose) |
+| 2026-10-28 | NEAR DEX settlement is relayer-bound (CTR-DEX-0009, README §11 item 6, no exception): order-level `relayer`; the lane calls the DEX, which calls each `token.mtx_trade` (Cosmos pattern) (§3.6). | controller call (under the owner's leave to choose) |
 | 2026-10-28 | NEAR router forwards a relayer-attached `target_deposit`; the executor holds nothing after settlement (§3.8). | controller call (under the owner's leave to choose) |
 | 2026-10-28 | Native UA kinds `0x0017 near-account`, `0x0018 algorand-address` in `kinds.json` and every reproducer; `msig` (kind 288) on both chains (§3.3, §4.3, §8). | controller call (under the owner's leave to choose) |
 | 2026-10-28 | NEAR P-256: the plan's **first task is a spike and a hard gate** (§3.5); NEP-635 `p256_verify` not used. | controller call (under the owner's leave to choose) |
@@ -43,11 +43,11 @@ them as full SCaaS families with the metatx-split semantics from day one.
 (3) Clients (§6). (4) Devnets and CI (§7). (5) Vectors (§8). (6) Docs (§9).
 
 **Non-goals.** Zether, PQZ, PQ signers (metatx-split §1: off EVM a payer signs its family's classical op once); the
-asset suite, token wrappers, tender (NET-ALL-17/18/19 keep these families PLANNED); the mesh (job API only in this
-item; controller call); NET-ALL-26 `MetaCall` / `MetaTransfer` (both families sign the built `MetaOp` v1, §2 row 1,
+asset suite, token wrappers, tender (NET-ALL-0017/0018/0019 keep these families PLANNED); the mesh (job API only in this
+item; controller call); NET-ALL-0026 `MetaCall` / `MetaTransfer` (both families sign the built `MetaOp` v1, §2 row 1,
 and migrate with the other families); public testnets and mainnet; receiver-pays (EVM only, README §12).
 
-**Anti-goals** (the plan shows each does not happen): a payer charged for a call that did not happen (CTR-MTX-16); a
+**Anti-goals** (the plan shows each does not happen): a payer charged for a call that did not happen (CTR-MTX-0016); a
 router-bound payment settled outside the router; a target that
 sees the router as an authority; a balance or record deleted or refunded; a user needing NEAR / ALGO; an upgradeable
 deployment; a NEAR native-key or ASA dependency for UA users.
@@ -56,20 +56,20 @@ deployment; a NEAR native-key or ASA dependency for UA users.
 
 | # | Rule (source) | NEAR | Algorand |
 |---|---|---|---|
-| 1 | Signed op = `MetaOp` v1 (README §3, NET-ALL-26 transitional), names `mtx_*` (NET-ALL-28) | Borsh: `"scaas.metaop.v1"` ‖ network (32) ‖ contract (`AccountId`) ‖ op (u8) ‖ from, to, relayer (`Holder`) ‖ amount (u128) ‖ pay_ref (32) ‖ lane (32) ‖ nonce (u64) ‖ valid_until (u64 s) ‖ extra (32); `Holder` = `Near(AccountId)` \| `Ua([u8;32])`, `relayer` an `Option<AccountId>`; digest `sha256` (controller call) | ARC-4 static tuple, big-endian: same fields, `contract` = token app address (32), each holder = kind (u8: 0 address, 1 UA id) ‖ 32, `relayer` 32 (zero = any); digest `sha256` (controller call) |
-| 2 | Network id (NET-ALL-22) | the genesis hash (RPC `status`), passed at `new`, immutable; the node checks it at start | `global GenesisHash` at run time |
-| 3 | `payId`, `payLane` (CTR-MTX-26, metatx-split §6.2) | `env::keccak256`, byte-for-byte the EVM derivation | `keccak256` opcode, same |
+| 1 | Signed op = `MetaOp` v1 (README §3, NET-ALL-0026 transitional), names `mtx_*` (NET-ALL-0028) | Borsh: `"scaas.metaop.v1"` ‖ network (32) ‖ contract (`AccountId`) ‖ op (u8) ‖ from, to, relayer (`Holder`) ‖ amount (u128) ‖ pay_ref (32) ‖ lane (32) ‖ nonce (u64) ‖ valid_until (u64 s) ‖ extra (32); `Holder` = `Near(AccountId)` \| `Ua([u8;32])`, `relayer` an `Option<AccountId>`; digest `sha256` (controller call) | ARC-4 static tuple, big-endian: same fields, `contract` = token app address (32), each holder = kind (u8: 0 address, 1 UA id) ‖ 32, `relayer` 32 (zero = any); digest `sha256` (controller call) |
+| 2 | Network id (NET-ALL-0022) | the genesis hash (RPC `status`), passed at `new`, immutable; the node checks it at start | `global GenesisHash` at run time |
+| 3 | `payId`, `payLane` (CTR-MTX-0026, metatx-split §6.2) | `env::keccak256`, byte-for-byte the EVM derivation | `keccak256` opcode, same |
 | 4 | Pay-meta entry requires `pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, `nonce == 0`, signed op = plain pay (§6.2) | `mtx_pay_meta(op, auth, salt, meta)` | ABI `mtx_pay_meta(op, auth, salt: byte[32], meta: byte[])` |
 | 5 | `PaymentMeta` before `PaymentSettled`; `meta` never parsed | NEP-297 log, standard `"scaas"` | ARC-28 event |
 | 6 | Once-set per payer `(from, pay_ref)`: the payer's lane | `LookupMap<(Holder, lane), u64>` | one box per `(from-kind, from, lane)` → u64 nonce (naming §4.1) |
-| 7 | Relayer authorisation explicit (README principle 1, CTR-MTX-27 shape) | `relayer == None` or `== env::predecessor_account_id()` | `relayer == 0` or `== Txn.Sender` (an inner call's sender is the calling app's address) |
+| 7 | Relayer authorisation explicit (README principle 1, CTR-MTX-0027 shape) | `relayer == None` or `== env::predecessor_account_id()` | `relayer == 0` or `== Txn.Sender` (an inner call's sender is the calling app's address) |
 | 8 | `ref = keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)`, recomputed on chain from the call actually run; **salt = the payment op's payer-signed `extra`, always** (controller call: one rule, as Solana / Sui, since both families admit targets whose authorisation lies outside the call bytes) | §3.8 | §4.8 |
-| 9 | No sender / lane in `ref`; any relayer may submit; open mode (`to == marker`) pays the submitting relayer; a bound payee is paid directly (CTR-MTX-27 step 5) | wrapper: the predecessor; router: the predecessor of `relay`, recorded in the escrow | the `Txn.Sender` of the router call |
+| 9 | No sender / lane in `ref`; any relayer may submit; open mode (`to == marker`) pays the submitting relayer; a bound payee is paid directly (CTR-MTX-0027 step 5) | wrapper: the predecessor; router: the predecessor of `relay`, recorded in the escrow | the `Txn.Sender` of the router call |
 | 10 | Marker = an id no transaction can sign for; plain pay refuses it by rule 7 (R17) | wrapper marker = the token's own account id; router marker = the router account; both keyless (§3.9) | the router app's address (only its own inner transactions have it as sender) |
 | 11 | Router grants no authority | the router never calls a target itself: an executor account forwards (the target sees the executor); targets authenticate by their own signed op, never by predecessor | the router never calls the target: the target is a top-level transaction of the group sent by the keyless executor (§4.8), never the lane; the router issues inner transactions only to the token's pay (and the MBR forward), never `RekeyTo` / `CloseRemainderTo` |
-| 12 | Never pay the router / executor / marker (CTR-MTX-27 step 2) | token refuses `to == self`; router refuses `op.to == executor` | token refuses `to == own app address`; router refuses `op.to == executor`; open mode never credits the router (the token pays the open payee directly, §4.8) |
-| 13 | Target exists at relay time (CTR-MTX-27 ninth item) | wrappers: static; router: the target account has code (`view_code` in the adapter; on chain the executor's call fails without code, and a failure refunds) | target app id ≠ 0, exists (`app_params_get`), `OnCompletion == NoOp` (a `ClearState` call cannot fail, so it is refused) |
-| 14 | Call first, then payment, atomic (CTR-MTX-16) | wrappers atomic in one receipt; router: escrow + callback, refund unless success is reported (§3.8) | one atomic group: the target call precedes the router call |
+| 12 | Never pay the router / executor / marker (CTR-MTX-0027 step 2) | token refuses `to == self`; router refuses `op.to == executor` | token refuses `to == own app address`; router refuses `op.to == executor`; open mode never credits the router (the token pays the open payee directly, §4.8) |
+| 13 | Target exists at relay time (CTR-MTX-0027 ninth item) | wrappers: static; router: the target account has code (`view_code` in the adapter; on chain the executor's call fails without code, and a failure refunds) | target app id ≠ 0, exists (`app_params_get`), `OnCompletion == NoOp` (a `ClearState` call cannot fail, so it is refused) |
+| 14 | Call first, then payment, atomic (CTR-MTX-0016) | wrappers atomic in one receipt; router: escrow + callback, refund unless success is reported (§3.8) | one atomic group: the target call precedes the router call |
 | 15 | Balances and records permanent, storage by the relayer (§0) | attached deposit ≥ `Δstorage_usage × storage_byte_cost`, excess refunded to the predecessor in the same receipt | payment txn to the app address immediately before the call, amount **exactly** the MBR of the boxes the call creates (0 ⇒ none) |
 | 16 | Vectors `paymeta.json` reproduced (R16) | cargo test reads the file | Python test reads the file |
 | 17 | Adapter: §9 checks before simulate, startup errors on bad config, no panic on untrusted input | §5 | §5 |
@@ -81,7 +81,7 @@ deployment; a NEAR native-key or ASA dependency for UA users.
 | Contract (account, keyless) | Holds | Why there |
 |---|---|---|
 | `token` (one per token) | NEP-141 ledger of native holders; UA ledger (`Ua` id → balance); lanes; subject accounts (keys, origins, guardian, policy); mandates over this token; order lanes, `filled`, cancel / `min_nonce` of trade legs sold in this token; `relay_fee_<entry>` wrappers | every fee-less signed entry the router serves must run in the same receipt as the payment (§0 NEAR atomicity); reading keys from another contract is asynchronous |
-| `dex` | escrowed legs, matching, refunds | two tokens are two contracts: a NEAR DEX cannot move both legs in one receipt, so it is an escrow DEX (NET-TON-09 class: fill-or-kill, refund after expiry), relayer-bound at settlement (§3.6) |
+| `dex` | escrowed legs, matching, refunds | two tokens are two contracts: a NEAR DEX cannot move both legs in one receipt, so it is an escrow DEX (NET-TON-0009 class: fill-or-kill, refund after expiry), relayer-bound at settlement (§3.6) |
 | `relayfee` + `relayexec` | escrow entries in flight only | cross-contract targets (the DEX, third-party contracts) |
 
 Cost (controller call): a subject's keys live per token contract, as Sui's `Account<T>` as built; a key operation is
@@ -92,7 +92,7 @@ token). A central key contract is not possible without an asynchronous read.
 
 | Method | Rule |
 |---|---|
-| `ft_transfer`, `ft_transfer_call` | registered receiver: exactly 1 yoctoNEAR (NEP-141); **unregistered receiver** (deviation): attached ≥ `storage_balance_bounds().min`, the receiver is registered, the excess refunded to the predecessor; a deposit below that panics. `ft_on_transfer` / `ft_resolve_transfer` as NEP-141. Receiver never a UA id (an id in the 64-hex implicit form would be a keyless NEAR account, NET-ALL-21): UA receivers use `transfer_to_ua` (EVM `transferToUA`, 1 yoctoNEAR) |
+| `ft_transfer`, `ft_transfer_call` | registered receiver: exactly 1 yoctoNEAR (NEP-141); **unregistered receiver** (deviation): attached ≥ `storage_balance_bounds().min`, the receiver is registered, the excess refunded to the predecessor; a deposit below that panics. `ft_on_transfer` / `ft_resolve_transfer` as NEP-141. Receiver never a UA id (an id in the 64-hex implicit form would be a keyless NEAR account, NET-ALL-0021): UA receivers use `transfer_to_ua` (EVM `transferToUA`, 1 yoctoNEAR) |
 | `storage_deposit` | NEP-145, anyone for anyone; `min == max` (fixed per-holder cost) |
 | `storage_withdraw` | `available` is always 0; `amount` > 0 panics |
 | `storage_unregister` | unregistered → `false`; registered → panics, `force` included (deviation: records are permanent, and the stake was usually the relayer's) |
@@ -101,15 +101,15 @@ token). A central key contract is not possible without an asynchronous read.
 | Events | NEP-141 events (`ft_transfer`, `ft_mint`, `ft_burn`, standard `nep141`) for native-holder moves; SCaaS events in standard `"scaas"` (`payment_settled`, `payment_meta`, `meta_transaction_executed`, `relay_fee_paid`, …) |
 | Mint | the token's admin, as the other families' tier 1 |
 
-### 3.3 Accounts / UA (Aptos `Account` model, NET-ALL-05 row "Aptos", NET-ALL-21)
+### 3.3 Accounts / UA (Aptos `Account` model, NET-ALL-0005 row "Aptos", NET-ALL-0021)
 
 - Subject = `Holder`. A `Ua` id is opened lazily on its first signed op (id checked against the key per
-  `smartcontracts/vectors/ua/kinds.json`, CTR-UA-05), the relayer paying storage. A `Near` holder adds keys by a direct
+  `smartcontracts/vectors/ua/kinds.json`, CTR-UA-0005), the relayer paying storage. A `Near` holder adds keys by a direct
   call (it holds NEAR) or by a signed op of a current key.
 - **No signature from a NEAR account's own access keys** (controller call): the contract cannot read access keys, and
   an implicit account can rotate its key natively, so an id-derived key could be stale. Native holders use
   `ft_transfer` directly or register SCaaS keys.
-- Keys ≤ 8, origins, guardian, `RECOVERY_DELAY` = 2 days, `POLICY_PASSKEY_FOR_VALUE` (NET-ALL-23 item 3).
+- Keys ≤ 8, origins, guardian, `RECOVERY_DELAY` = 2 days, `POLICY_PASSKEY_FOR_VALUE` (NET-ALL-0023 item 3).
 - Native kind `0x0017 near-account` (accounts.md §1.6 table): id = the raw 32 bytes of an implicit account (64
   lower-case hex), else `sha256(account_id bytes)` (named and ETH-implicit accounts). The two forms are told apart by
   the account-id string, not by the 32 bytes, so a native NEAR member always travels with its account id and the
@@ -124,16 +124,16 @@ token). A central key contract is not possible without an asynchronous read.
 `mtx_remove_origin`, `mtx_set_guardian`, `mtx_cancel_recovery`, `mtx_mandate_open`, `mtx_mandate_pay`, `mtx_revoke`,
 `mtx_trade` (sells a leg into the DEX escrow), `mtx_cancel`, `mtx_invalidate_nonces`; each with a `*_check` view
 returning `(ok | error, storage_needed)` — NEAR has no write simulation (controller call, as Aptos `pay_check`).
-Batches: several function-call actions in one transaction to one token (atomic per transaction, README NET-ALL-28
+Batches: several function-call actions in one transaction to one token (atomic per transaction, README NET-ALL-0028
 table).
 
 ### 3.5 Signatures
 
 | Kind | Check |
 |---|---|
-| ed25519 | NEP-413: `message` = the op text (NET-ALL-23: as Solana / Sui, first build `"<label>:" ‖ hex(digest)`, moving to the readable form with them), `recipient` = token account, `nonce` = op digest; `env::ed25519_verify` over `sha256(u32 2^31+413 ‖ Borsh(payload))` |
+| ed25519 | NEP-413: `message` = the op text (NET-ALL-0023: as Solana / Sui, first build `"<label>:" ‖ hex(digest)`, moving to the readable form with them), `recipient` = token account, `nonce` = op digest; `env::ed25519_verify` over `sha256(u32 2^31+413 ‖ Borsh(payload))` |
 | secp256k1 | `env::ecrecover` over the op digest (kind 0x0108 raw-digest form) |
-| P-256 passkey | NET-ALL-04 in wasm (RustCrypto `p256`); challenge = b64url(op digest). NEP-635 `p256_verify` is not used (Draft, chain-specific) |
+| P-256 passkey | NET-ALL-0004 in wasm (RustCrypto `p256`); challenge = b64url(op digest). NEP-635 `p256_verify` is not used (Draft, chain-specific) |
 
 **P-256 gate (plan Task 1, a spike).** Measure in near-sandbox the gas of a two-passkey `relay_fee_<entry>` (the
 entry's passkey auth plus the payment's). Pin: it fits one transaction's protocol gas limit, 300 Tgas (not 1 PGas
@@ -144,10 +144,10 @@ is built.
 
 Mandate: in the token; funds held in the token ledger under the mandate's id; limits per payment and per period,
 payee, expiry, revocation, each `pay_ref` once (README §3 item 2). No pay-meta entry (metatx-split §6.2).
-DEX: an escrow (NET-TON-09 class), relayer-bound (CTR-DEX-09, README §11 item 6). The relayer lane calls
+DEX: an escrow (NET-TON-0009 class), relayer-bound (CTR-DEX-0009, README §11 item 6). The relayer lane calls
 `dex.settle(order_a, auth_a, order_b, auth_b)`; the DEX checks each order's `relayer` (None or `==` predecessor), then
 calls `token_a.mtx_trade` and `token_b.mtx_trade` (Cosmos pattern), whose leg op is bound `relayer = to = dex`
-(predecessor = dex; NET-ALL-29). Each leg moves into the DEX escrow; the join callback pays both out (native holders
+(predecessor = dex; NET-ALL-0029). Each leg moves into the DEX escrow; the join callback pays both out (native holders
 `ft_transfer`, UA ids `transfer_to_ua`) when both legs arrived, else refunds the one that did; a permissionless
 refund after expiry covers a lost callback (refund wins, as §3.8). Fill-or-kill; README §11 gets a NEAR row (no
 partial fill).
@@ -155,7 +155,7 @@ partial fill).
 ### 3.7 Lanes and head-of-line
 
 Lanes as §2 row 6, permanent. Relayer lanes are implicit accounts (ed25519, `m/44'/397'/i'`), each with its own
-access-key nonce; receipts are asynchronous, so a stuck lane blocks only itself (NET-ALL-03 statement in near.md).
+access-key nonce; receipts are asynchronous, so a stuck lane blocks only itself (NET-ALL-0003 statement in near.md).
 Every lane is registered (`storage_deposit`) on every token at activation.
 
 ### 3.8 Relay fee
@@ -196,7 +196,7 @@ entries make no promise (fully synchronous); `ft_transfer_call` and `mtx_trade` 
 Every SCaaS NEAR account (token, DEX, router, executor) is deployed, initialised, then has **all access keys
 deleted** in the same deploy run; no contract code issues `DeployContract`, `AddKey`, `DeleteKey`, `DeleteAccount`
 or a whole-balance transfer action; no NEP-591 global contract. Deploy gate: `view_access_key_list` empty, else the run
-fails (README principle 5); the node re-checks at start and holds the chain `halted` (NODE-STO-07). The router's
+fails (README principle 5); the node re-checks at start and holds the chain `halted` (NODE-STO-0007). The router's
 upgrade authority therefore equals the token's: none.
 
 ## 4. Algorand
@@ -219,7 +219,7 @@ bytes with a 1-byte prefix where the raw name would exceed 64 B (exact naming: b
 |---|---|
 | `arc200_name/symbol/decimals/totalSupply/balanceOf/allowance` | ARC-200; `balanceOf` reads native holders only; `ua_balance_of(byte[32])` |
 | `arc200_transfer`, `arc200_transferFrom` | standard; a new receiver box needs the exact-MBR payment (§2 row 15) |
-| `arc200_approve` | only when the sender is an app (inner call) and the spender is an app address (README principle 4, CTR-TOK-01) |
+| `arc200_approve` | only when the sender is an app (inner call) and the spender is an app address (README principle 4, CTR-TOK-0001) |
 | `mtx_*` | as NEAR §3.4 without the `*_check` views: algod `simulate` is the check; a read-only `mbr_needed(op)` method returns the MBR to pay |
 | Events | ARC-28: `arc200_Transfer`, `arc200_Approval`, `PaymentSettled`, `PaymentMeta`, `MetaTransactionExecuted`, `RelayFeePaid` |
 
@@ -251,7 +251,7 @@ set within the op's `valid_until`.
 |---|---|
 | ed25519 | `ed25519verify_bare` over the wallet's sign-bytes form `"MX" ‖ text` (text as NEAR §3.5). Not `ed25519verify`, which signs `"ProgData" ‖ program hash ‖ data` and so cannot carry a wallet signature (controller call refining §0) |
 | secp256k1 | `ecdsa_verify Secp256k1` (1,700) over the op digest |
-| P-256 passkey | NET-ALL-04; `ecdsa_verify Secp256r1` (2,500) over `sha256(authData ‖ sha256(clientDataJSON))`; low-s and the `clientDataJSON` grammar in Puya |
+| P-256 passkey | NET-ALL-0004; `ecdsa_verify Secp256r1` (2,500) over `sha256(authData ‖ sha256(clientDataJSON))`; low-s and the `clientDataJSON` grammar in Puya |
 
 Budget: 700 per app call, pooled in the group; the relayer adds budget calls as `simulate` reports (measured per
 kind, pinned in tests).
@@ -259,7 +259,7 @@ kind, pinned in tests).
 ### 4.7 Mandate and DEX
 
 Mandate as NEAR §3.6 on its own app (inner calls to `token` and `account`). DEX: EVM shape, fill-or-kill per pair,
-relayer-bound settlement (CTR-DEX-09), `min_nonce < 2^(w−1)` (CTR-DEX-10).
+relayer-bound settlement (CTR-DEX-0009), `min_nonce < 2^(w−1)` (CTR-DEX-0010).
 
 ### 4.8 Relay fee — atomic group, no escrow
 
@@ -275,7 +275,7 @@ not semantics, for SCaaS targets — controller call), `target` in `ref` = the t
 shape as NEAR step 1 with `relayer == router address`; then inner group `[MBR forward to token (if any), token.mtx_pay
 (op, auth, open_payee = Txn.Sender)]`. The token pays `open_payee` only when `op.to == op.relayer == Txn.Sender` (the
 calling app), so the router never holds the payment. A failing target, router or pay rejects the whole group:
-CTR-MTX-16 holds with no residual. Every target (token's own entries, `account` key ops, `mandate`, `dex`, third-party
+CTR-MTX-0016 holds with no residual. Every target (token's own entries, `account` key ops, `mandate`, `dex`, third-party
 apps) goes through this one router; `target == relayfee` refused.
 
 ### 4.9 Upgrade authority
@@ -303,8 +303,8 @@ authority equals the token's: none.
 
 - `clients/clientkeys`: `src/near.js`, `src/algorand.js` — `MetaOp` encode and digest, NEP-413 / sign-bytes forms,
   passkey assertion assembly, `metaPayId`, `payLane`, `relayRef` per family, pay-meta refusal on mismatch, relay-fee
-  build in open mode with both intents in one prompt (CTR-MTX-27 Clients), refuse a native send to a UA id
-  (NET-ALL-21).
+  build in open mode with both intents in one prompt (CTR-MTX-0027 Clients), refuse a native send to a UA id
+  (NET-ALL-0021).
 - `clients/ua-rs`: `near` and `algorand` modules (op digest, `relay_ref`, UA-kind signing); `clients/ua-qt`
   invokables over them. The other `ua-*` language clients reproduce the new native kinds now (§8) and get NEAR /
   Algorand signing later (controller call).
@@ -339,7 +339,7 @@ contracts, adapter and clients.
 
 `docs/networks/near.md` (NET-NEAR-*) and `docs/networks/algorand.md` (NET-ALG-*) in the shape of `aptos.md`;
 `networks/README.md` (§1 rows to BUILT, §4 signing domains, §5 verifier primitives, §7 key lifecycle, §8
-head-of-line, §9 finality, §11 DEX differences, §12 availability); `contracts/metatx.md` CTR-MTX-26 / -27 family
+head-of-line, §9 finality, §11 DEX differences, §12 availability); `contracts/metatx.md` CTR-MTX-0026 / -0027 family
 tables and §12 per-family payers; `decisions.md` (each §0 row in full, status, commits); node docs (job API, submit
 lanes); `TODO.md`; `HANDOFF.md`.
 
@@ -395,5 +395,5 @@ method signature) are replaced by the tasks that deploy those contracts.
   https://dev.algorand.co/concepts/accounts/rekeying/ · Algorand Python (Puya) https://github.com/algorandfoundation/puya
   · AlgoKit localnet https://dev.algorand.co/algokit/
 - Repo: `docs/research/near-algorand.md`; `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2, §7.2, §9,
-  §10; `docs/superpowers/plans/2026-10-27-metatx-split.md` Task 16; `docs/contracts/metatx.md` CTR-MTX-03/-04/-10/-16/
-  -26/-27; `docs/networks/README.md` NET-ALL-01/-03/-04/-21/-22/-23/-26..-29, §11; `docs/networks/ton.md` NET-TON-09.
+  §10; `docs/superpowers/plans/2026-10-27-metatx-split.md` Task 16; `docs/contracts/metatx.md` CTR-MTX-0003/-0004/-0010/-0016/
+  -0026/-0027; `docs/networks/README.md` NET-ALL-0001/-0003/-0004/-0021/-0022/-0023/-0026..-0029, §11; `docs/networks/ton.md` NET-TON-0009.

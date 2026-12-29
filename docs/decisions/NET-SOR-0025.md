@@ -1,0 +1,14 @@
+### NET-SOR-0025 — Classical Zether on Soroban: its own track in this round
+- old: — · status: current · owner: yes · date: 2026-10-30 · normative: networks/soroban.md#NET-SOR-0025 · superseded-by: —
+
+**Rule.** Classical Zether (BLS12-381, `NormalZetherToken` / `WrappedZetherToken`) is ported to Soroban on the CAP-59 host functions in Part Z, branch `zether-soroban` after `ua-soroban`, with the proof bytes of `clients/zether-prover`; the verifier is measured first and a verify over the transaction budget is a STOP for the owner.
+**Why.** Owner 2026-10-30: classical Zether for Soroban too. One prover, two verifiers, shared vectors. The T0 model puts the transfer verifier at 536 M (one recipient) to 2,409 M (eight) instructions against the 400 M limit, so the real check (Z0) decides before any token code.
+**Cost if wrong.** A verifier that does not fit; the measurement decides.
+
+**Spec rows recorded here** (UA-Soroban spec §0):
+- **S13a — Classical Zether (not post-quantum)** (who: owner 2026-10-30 (in scope); the port design is a controller proposal, owner may override; status: specified, Part Z (`zether-soroban`), not built). Options: a later item; in this round. Choice and why: **in this round, its own track** (owner 2026-10-30: classical Zether for Soroban too). Classical Zether was never built on Soroban. Port the EVM classical Zether (BLS12-381, the `*_zether_bls12381` token kinds `NormalZetherToken` / `WrappedZetherToken`) to Soroban on the BLS12-381 host functions (CAP-59), with the same proof bytes as `clients/zether-prover` (one prover, two verifiers; shared vectors), feature parity with the EVM classical Zether token (shield / unshield, transfers incl. multi-recipient, auditor, disclosure) unless the measurement forces a cut; ciphertexts stay in contract state (never-lose rule). **Measure first** (T0): a verify that does not fit the per-transaction CPU / memory budget is a **STOP** for the owner (options: split the verification over transactions, a smaller range, Groth16 over a Zether-like circuit, wait for cheaper host functions). The Zether PoP kind 0x0141 is enabled on the Soroban registry together with the token (until then S3 keeps it off). Branch `zether-soroban` after `ua-soroban` (it needs the UA ledger and the registry). Cost if wrong: a verifier that does not fit; the measurement decides before any token code.
+
+**Rulings and changes (decided during the build):**
+- **Plan-F6** (controller): Z0 is the real measure-first check; T0's figure is an early estimate. **Plan-F7**: the Zether PoP kind 0x0141 is chain-checked once Z2 enables it (ZS-D8). **Plan-F8**: the Soroban Zether statement header is chain id 0, `chainUid` = the network id, a 32-byte token word; the EVM bytes are unchanged (ZS-D4). Status: specified, not built.
+
+**Source.** the UA-Soroban spec `superpowers/specs/2026-10-30-ua-soroban-design.md` and plan `superpowers/plans/2026-10-30-ua-soroban.md`; branch `ua-soroban`

@@ -7,7 +7,7 @@ import {IUALedger} from "../metatx/IUALedger.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 
-/// @title The prover views of every Zether token (CTR-ZTH-46): the statement a token will build at this block.
+/// @title The prover views of every Zether token (CTR-ZTH-0046): the statement a token will build at this block.
 /// @notice **UNAUDITED.** Stateless, no admin, no upgrade, one instance for every token on
 ///         every curve (as `ZetherDisclosure`). It reads the token's views (`verifier`, `registry`, `chainUid`,
 ///         `confidentialFee`, `minDecoyFee`, `maxDecryptableShielded`, `auditorKey`, `auditorMode`, `disclosureMode`, `accountState`)

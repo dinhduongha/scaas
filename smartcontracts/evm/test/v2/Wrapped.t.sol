@@ -16,7 +16,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Kind `WRAPPED` on `GovernanceLib` (CTR-TOK-22): flags valid for the kind, the rate role and the guardian as roles,
+/// Kind `WRAPPED` on `GovernanceLib` (CTR-TOK-0022): flags valid for the kind, the rate role and the guardian as roles,
 /// `disableFeature(RATE_ADJUSTABLE)` cancels a pending change, the single-asset ABI rule, the leg count, and
 /// `WrappedLib` writing only its own namespace.
 contract WrappedTest is V2Fixture {
@@ -190,7 +190,7 @@ contract WrappedTest is V2Fixture {
         t.disableWrap(address(usdt), "x", EnvKit.codeUidOf(address(t)));
     }
 
-    // ------------------------------------------------------------------ single-asset ABI (CTR-TOK-07)
+    // ------------------------------------------------------------------ single-asset ABI (CTR-TOK-0007)
 
     function test_singleAssetAbi_onlyWithExactlyOneLeg() public {
         (address[] memory us, uint256[] memory one) = _two();
@@ -218,7 +218,7 @@ contract WrappedTest is V2Fixture {
         assertEq(usdc.balanceOf(bob), 20);
     }
 
-    // ------------------------------------------------------------------ storage (CTR-TOK-24)
+    // ------------------------------------------------------------------ storage (CTR-TOK-0024)
 
     /// `WrappedLib` keeps the legs in `scaas.underlying`: leg i at `keccak256(i ‖ NS)` (+1 rate, +2 reserve);
     /// a wrap and a rate proposal write nothing in `scaas.token`.

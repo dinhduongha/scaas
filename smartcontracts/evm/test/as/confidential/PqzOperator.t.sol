@@ -14,7 +14,7 @@ import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
-/// Plan T32 (owner 2026-11-05, CTR-GOV-20; CTR-GOV-13, CTR-GOV-17, never lose ciphertext; I8), the row T31 left open: on
+/// Plan T32 (owner 2026-11-05, CTR-GOV-0020; CTR-GOV-0013, CTR-GOV-0017, never lose ciphertext; I8), the row T31 left open: on
 /// kinds 12 and 13 `operatorTransfer` moves public balances only. A PQZ UA holding a public (UA-ledger) balance and a
 /// shielded one is moved by an EOA holder of bit 22: its public balance moves, and the call reads and writes no slot of
 /// `scaas.pqz` (the fields, `totalShielded` among them; the subject's `Account`, its pending entries and `acc` words), by

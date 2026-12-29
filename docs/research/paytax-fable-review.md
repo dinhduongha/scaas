@@ -34,7 +34,7 @@ wallet, and the doc must say so).
 
 **F-02 (P1, §1 PT-1, §5.3 Books, §9 `integration.md`, §16 risk 2) — The ERP reconciliation rule marks a taxed invoice "final"
 on the gross amount while the payee may have received nothing.**
-`docs/integration.md:430-435` (and `metatx.md:555-560`, CTR-MTX-03's chain → client rule): `amount_settled = Σ amount` of
+`docs/integration.md:430-435` (and `metatx.md:555-560`, CTR-MTX-0003's chain → client rule): `amount_settled = Σ amount` of
 `PaymentSettled` matching `(token, payer, payee, entryRef)`; `≥ amount_base` ⇒ final. §5.3 keeps `UAPaymentSettled(from, to,
 value, …)` **gross** (tax included) and, in AMOUNT mode, accepts any `tax ≤ value` as signed (O6). A payer that signs
 `tax = value` produces a `UAPaymentSettled` for the full invoice amount; the ERP's rule sums it and closes the invoice; the
@@ -55,8 +55,8 @@ ungated) and the payment lands with no `PaymentMeta` log: the payer intended a p
 accountant, the "sales system" of O1) and gets none; the nonce is consumed, so the record can never be added. "A relayer can
 refuse or delay, never forge or alter" (AGENTS) is broken for the metadata half of a payment. The reverse (a relayer adding
 metadata the payer kept off chain) needs the preimage, which only a job that carries it has; Q8 keeps such jobs off the mesh.
-*Fix:* state the limitation in §3.3 and the docs (CTR-MTX-26 Change): the on-chain log of the metadata is the submitter's act;
-a payer who needs it on chain submits through its own node / gateway (`bus.scope = restricted`, INT-ERP-15) or checks the
+*Fix:* state the limitation in §3.3 and the docs (CTR-MTX-0026 Change): the on-chain log of the metadata is the submitter's act;
+a payer who needs it on chain submits through its own node / gateway (`bus.scope = restricted`, INT-ERP-0015) or checks the
 `PaymentMeta` log on the finalized range and re-issues the metadata by a 0-value… no: by a second payment is impossible on the
 same nonce, so the only remedy is **choosing the relayer**. Add a node rule in §7.1: a job whose `meta` is non-empty is sent
 only as `mtxPay` with that meta (never downgraded), and a `PaymentMeta`-less landing of such a job is reported to the client
@@ -70,7 +70,7 @@ in-flight PERCENT payment with `TaxMismatch`.**
 The payer signs `tax` at rate `r0` (O6: "computed once on `amount`"); the contract checks `tax == floor(value × effectiveRate)`
 at execution. `setTaxRate` with a lower value "applies at once", `setTaxClass` is immediate, and a pending increase matures at
 `eta`. A payment signed before and landing after any of these reverts `TaxMismatch` (the node's pre-check passed at submit).
-With INT-ERP-06's 300 s validity the window is small, but an issuer rate change at a month boundary hits every payment in the
+With INT-ERP-0006's 300 s validity the window is small, but an issuer rate change at a month boundary hits every payment in the
 queue, and a wallet-signed payment with a longer `validUntil` is dead. Nothing in §5, §6, §14 names this; the §14 negatives
 test the rate at `eta − 1` / `eta` but not a signed-before / landed-after payment.
 *Fix:* keep the strict equality (ruled) and (a) write the operational rule in §5.3: the node returns `TAX_MISMATCH` with
@@ -109,7 +109,7 @@ received `net`", derived from `PaymentTaxed`, not from the transfer log.
 feed row. (This is also why F-05's `from` matters.)
 
 **F-08 (P2, Q5 / §6.1) — `TAX` not in `_delayedRelaxBits()` is the wrong direction for a compliance control.**
-The regulated spec delays relaxations of 5–7 (CTR-GOV-09, §3.6) because *losing* a control is the harm a regulator cares about.
+The regulated spec delays relaxations of 5–7 (CTR-GOV-0009, §3.6) because *losing* a control is the harm a regulator cares about.
 Disabling `TAX`, revoking bit 23, or `setTaxRecipient` to the issuer's own UA (Q4) stops or redirects collection at once. The
 spec's reason ("harms no holder") takes the token holder's view, not the authority's. `revokeRole(23)` is not delayed either.
 *Fix:* put 23 in `_delayedRelaxBits()` (the `disableFeature` / `revokeRole` of bit 23 wait `grantDelay`, as 5–7), and add a
@@ -118,7 +118,7 @@ runbook row in the regulated spec's §3.6 table: "compromised `TAX` holder: at o
 
 **F-09 (P2, §6.2 Class, §6.3, §9) — `TaxClassSet(account, class)` publishes a party classification in clear, forever.**
 A class is "individual / foreign contractor / exempt" in every real policy. This is a stronger data-protection point than a
-`payNo` (architecture §10 item 1, ARCH-POS-04): it is set by the issuer, not chosen by the payer, and the payer is not warned.
+`payNo` (architecture §10 item 1, ARCH-POS-0004): it is set by the issuer, not chosen by the payer, and the payer is not warned.
 *Fix:* rule that class numbers are opaque (their meaning lives in the issuer's off-chain policy; `governance_bits.json` sentence
 for bit 23 says "the class is a number with no on-chain meaning"); wallets show the number and the resulting rate only.
 
@@ -193,7 +193,7 @@ self-describing.
 the regulated spec's mutant table treats a `_poolMove` caller as a bypass.**
 Regulated §2.2: `_poolMove` carries no hook because it carries decoy fees and forced transfers; risk 4 and mutant "MODERATE
 moved on `_poolMove`" guard against new callers. Q2's answer (no `F(payee)` on the tax leg, `_regFeeTo(r, tax)` at step 4)
-is right for the economics (the payee just received `value ≥ tax`; a frozen payee still receives, CTR-AS-05), but the
+is right for the economics (the payee just received `value ≥ tax`; a frozen payee still receives, CTR-AS-0005), but the
 regulated spec must list the tax leg among `_poolMove`'s sanctioned callers and I3 must be read as a per-call delta (the frozen
 payee's balance rises by `value − tax`).
 *Fix:* a Change line for the regulated spec §2.2 ("`_poolMove` callers: decoy fees, `forceTransfer`, the tax leg of
@@ -231,10 +231,10 @@ stack needs it).
 
 **F-24 (P3, §3.3)** — "Wallets warn **once**" is undefined (per install? per payee? per schema?). A one-time warning protects
 nobody after the first click. Recommend "once per payee per session, and the decoded fields always shown beside the typed
-data" (CTR-MTX-26's existing wallet rule).
+data" (CTR-MTX-0026's existing wallet rule).
 
 **F-25 (P3, §7.1, §16)** — Relay pricing of metadata bytes is not mentioned: a 2,048 B body costs the relayer ~33 k calldata
-gas plus the EIP-7976 floor, against a fee capped at 1 % of `value` (CTR-MTX-13). Small payments with large bodies are
+gas plus the EIP-7976 floor, against a fee capped at 1 % of `value` (CTR-MTX-0013). Small payments with large bodies are
 unprofitable to relay; the node's price model must count `payNo + body` bytes (NODE pricing row) or the operator note says
 meta jobs are restricted-scope only.
 
@@ -261,12 +261,12 @@ two signatures and a target that accepts the call twice.
 | Q | Verdict | Reason |
 |---|---|---|
 | Q1 kinds 8, 9 only | **Agree** | `mtxPay` exists on every kind (`NormalZetherToken is NormalToken, ZetherLayer`, both over `MetaTokenBase`), so a public pay on 10, 11 is taxable later without a rule change; O6's reason (amount hidden) applies to Zether as to PQZ; Zether ≠ PQZ is kept by naming 10–13 as "refuse bit 23" each. Add the four kinds to the `FeatureInvalidForKind(23)` test by name. |
-| Q2 tax leg on `_poolMove`, no `F(payee)` | **Agree**, with F-17 | Credits are never refused for a freeze (CTR-AS-05); the leg moves part of the same call's credit. The regulated spec must list the caller and the J5/I3 wording must follow. |
+| Q2 tax leg on `_poolMove`, no `F(payee)` | **Agree**, with F-17 | Credits are never refused for a freeze (CTR-AS-0005); the leg moves part of the same call's credit. The regulated spec must list the caller and the J5/I3 wording must follow. |
 | Q3 floor | **Agree** | One rule (`FeePolicy.compute`); F-06/F-27: say that ERPs will use AMOUNT. |
 | Q4 recipient change immediate | **Agree as ruled, with F-08 and F-15** | The payer is not harmed (same `tax`); the authority is. The runbook row and the delayed `disableFeature` / `revokeRole` of bit 23 are the mitigation that costs nothing. |
 | Q5 contract-only + `msig`, not delay-relaxed | **Half** | Contract-only with the `msig` rule: agree (RK-1). Not in `_delayedRelaxBits()`: **disagree** (F-08): disabling tax at once is the relaxation a regulator cares about. |
 | Q6 keep `mtxExecuteTransfer` for payments | **Agree, with F-10** | Tender's deposit and the node's batches use it; the node must say which entry it sends for an empty-meta pay. |
-| Q7 `bytes body` on chain | **Agree** | The contract never parses it; schema 4 is a ciphertext; a decoder per schema in every kind is the wrong trade. The CTR-MTX-29 Change line is needed (owner rule); write the exception as "the hash preimage of a commitment the contract never parses", which is the same class as the existing "kind-specific signature encodings" exception. |
+| Q7 `bytes body` on chain | **Agree** | The contract never parses it; schema 4 is a ciphertext; a decoder per schema in every kind is the wrong trade. The CTR-MTX-0029 Change line is needed (owner rule); write the exception as "the hash preimage of a commitment the contract never parses", which is the same class as the existing "kind-specific signature encodings" exception. |
 | Q8 no meta / tax on the mesh | **Agree** | A mesh body for meta would carry up to 2 KB per job and the stripping problem (F-03) gets worse with unknown relayers. |
 | Q9 factory `noticePeriod` | **Agree, with F-20** | No new config; the mechanics (read in the token, pass to the library; 0 on dev chains) must be written. |
 | Q10 legacy copy, repoint non-EVM consumers | **Agree on the mechanism, with F-12** | Fix the count (8 adapters, 2 `clientkeys` tests, `ua-qt`, 7 families, `ci_changes.py`) and version the label so the two formulas cannot be confused. |
@@ -278,12 +278,12 @@ Agree with every row. Missing rows:
 
 - **CTR-ACC (MandateWallet)**: `payWithFee` / `payWithFeeToUA` callers (F-01); the wallet's `refUsed` pay-once is the wallet's
   rule, unchanged.
-- **INT-ERP chain → client rule** (`integration.md` §7, `metatx.md` CTR-MTX-03's "Σ amount ⇒ final"): the taxed-payment
+- **INT-ERP chain → client rule** (`integration.md` §7, `metatx.md` CTR-MTX-0003's "Σ amount ⇒ final"): the taxed-payment
   reconciliation formula (F-02).
 - **NODE job-api "Pay-meta and relay-fee jobs"** (`job-api.md:148-158`): the `batch == payLane`, `nonce == 0` checks go, the job
   shape changes, `mtxPay` becomes a row (`guard.rs:1038` `NOT_ROWS`).
 - **Regulated spec §2.2 `_poolMove` callers and §9 mutants** (F-17).
-- **CTR-GOV-09 / regulated §3.6** if bit 23 joins `_delayedRelaxBits()` (F-08).
+- **CTR-GOV-0009 / regulated §3.6** if bit 23 joins `_delayedRelaxBits()` (F-08).
 
 ## Missing from the spec
 
@@ -310,30 +310,30 @@ Agree with every row. Missing rows:
 ## Checked and found sound
 
 - The commitment `keccak256(abi.encodePacked("scaas.pay.meta", salt, keccak256(abi.encode(payNo, schema, body))))` is
-  unambiguous (`abi.encode` of dynamic types is length-prefixed); the zero-salt refusal keeps CTR-MTX-03's brute-force
+  unambiguous (`abi.encode` of dynamic types is length-prefixed); the zero-salt refusal keeps CTR-MTX-0003's brute-force
   argument; `entryRef` stays unlinkable with a random salt.
 - Free lanes are safe against replay: every pay entry consumes `(from, batch, nonce)` in `MtxPipelineLib.preTransferUA`
   (`ERC20MetaTx.sol:250-259`); `UAReceiverFee` nests the whole `UAMetaTransfer` so RP2 (co-signature once) still holds
   (`MtxPipelineLib.sol:152-157`); `UAPayWithTax` nesting `payment` with `_structHash(t)` and canonical zeros follows the same
   pattern, so the unbound-`relayer` / `feeRecipient` vectors rule applies and the spec says to test it.
-- The receiver-fee shape after O3 (§2.3) keeps every term of CTR-MTX-06 except the two lane terms; the frozen-payee rule of the
+- The receiver-fee shape after O3 (§2.3) keeps every term of CTR-MTX-0006 except the two lane terms; the frozen-payee rule of the
   regulated spec (owner call 2) stays.
 - The `UARelayFee` change: `relayRef` (`MetaTokenBase.sol:312-314`, `MtxRelayFee.sol:76-78`) is untouched, so `relayref.json`
   is indeed unchanged; the router's `relayer = msg.sender` binding (`_relayHash`, line 320) still makes a non-router caller fail
   the signature; the new typehash moves `clients/zether-prover/src/typed.rs:41`, `scaas-node/src/typed.rs:151`,
   `clients/clientkeys/src/evm.js:153` as §7.2 lists.
 - Tax ordering: `_regFeeTo(r, tax)` before `_uaExecuteTransfer` costs no signature check on a refused recipient (regulated
-  F-09); `r ≠ t.to` before effects mirrors `FeeRecipientIsPayee`; the payer's fee basis `t.value` is CTR-MTX-13's basis; the
-  fee never goes to the payee (CTR-MTX-08) and the tax never goes to the payee (`TaxRecipientIsPayee`).
-- Bit 23 is the first free SCaaS-band bit after 22 (`GovernanceBits.sol:25`); 13 and 14 stay unused (CTR-GOV-14); plain kinds
-  refuse it by `_validBits()` (CTR-GOV-10 Change), so "+0" (CTR-GOV-11) holds by construction with no hook change (O7(1)).
+  F-09); `r ≠ t.to` before effects mirrors `FeeRecipientIsPayee`; the payer's fee basis `t.value` is CTR-MTX-0013's basis; the
+  fee never goes to the payee (CTR-MTX-0008) and the tax never goes to the payee (`TaxRecipientIsPayee`).
+- Bit 23 is the first free SCaaS-band bit after 22 (`GovernanceBits.sol:25`); 13 and 14 stay unused (CTR-GOV-0014); plain kinds
+  refuse it by `_validBits()` (CTR-GOV-0010 Change), so "+0" (CTR-GOV-0011) holds by construction with no hook change (O7(1)).
 - `erc7201:scaas.regulated` +5…+7 appended after the regulated spec's +0…+4: layout pin moves old → new as required.
 - Hedera: `hedera_kat.json` has no `mtxPay` row (checked), so "unchanged" holds; HIP-632 signs a digest, so the nested struct
   needs no Hedera change.
 - `RegulatedLib` is already in `Env.libs` for kinds 8–13 (regulated §6.1), so no `LinkClosure` change: correct.
 - The router's CREATE2 address moving again is consistent with regulated §6.1 (M-07) and reset 2.
 - The node's `max_pay_meta_bytes` (2,048, `adapter.rs:686`, `submit.rs:2134`) counting `payNo + body` is consistent with
-  Algorand's 507 B and NEAR's 2,048 B caps (CTR-MTX-26), each family keeping its own.
+  Algorand's 507 B and NEAR's 2,048 B caps (CTR-MTX-0026), each family keeping its own.
 - The task order (T37 → T40 serial on shared files; T41/T42 after the ABI; T43 beside) is right; MD-4 legacy copies first is
   consistent with "backup, do not delete".
 
@@ -350,7 +350,7 @@ What they change, judged against the code:
 `init`'s grant to `roles.issuer` (`ISSUER_BITS` gains 23, F-19) but note the consequence: `GovernanceLib.init` grants the one
 `roles.issuer` id every issuer bit set (`GovernanceLib.sol:119-122`), and 5–7 require a contract or `msig`; a token that wants
 a contract for FREEZE/PAUSE and an EOA for TAX cannot express it in `TokenConfig` and must `grantRole(23, eoa)` after creation
-(two calls under `grantDelay`, CTR-GOV-04). Write that in §6.1 and the disclosure. An EOA holder makes F-08 (immediate
+(two calls under `grantDelay`, CTR-GOV-0004). Write that in §6.1 and the disclosure. An EOA holder makes F-08 (immediate
 `setTaxRecipient`, no delayed relaxation) sharper: a single key redirects tax revenue at once; `LIMITED` grants do not bound
 `setTaxRecipient` (no scalar). Recommend at least `TaxRecipientSet` as a node alert of the same class as `OrderRecorded`.
 
@@ -363,7 +363,7 @@ already miss 60/70 M (accepted); the asked gas grows ~2–4 M more each. *Fix:* 
 the regulated hooks), with the stop rule; the levers inside the rulings, in order: one struct view `taxConfig()` returning
 `{taxRecipient, enabled}` and `taxRateOf` returning the struct (fewer selectors, M-07's pattern); the three stubs as thin
 `DELEGATECALL`s with no local decoding; the `PaymentTaxed` emit inside `RegulatedLib` (events emitted from a library carry
-the token's address under `DELEGATECALL`); and, if still over, the `_above64KiB` row for kind 13 with the reason (CTR-GOV-19
+the token's address under `DELEGATECALL`); and, if still over, the `_above64KiB` row for kind 13 with the reason (CTR-GOV-0019
 allows it on the SCaaS testnet). Do not plan a library split of the move (`_uaExecuteTransfer` is internal to the token).
 
 **B-2 (sound) — The confidential kinds' public pay path exists and is checked.** `NormalZetherToken is NormalToken,
@@ -382,7 +382,7 @@ PERCENT tax on a public pay.** The rule exists because `fee = v × p` with publi
 (`FeePolicy.sol:62-75`). On `mtxPayWithTax` the amount `t.value` is public calldata and is emitted in `UAPaymentSettled`; a
 PERCENT tax reveals nothing the payment did not. The code agrees: `requireConfidentialSafe` has no caller in `src/` (checked);
 the confidential rule is enforced by the `ABSOLUTE` fee class of the confidential selectors in `MtxPipelineLib._checkCall`
-(CTR-MTX-20), and a public `UAMetaTransfer` on a Zether kind already takes a PERCENT **fee** through `_checkTransfer`
+(CTR-MTX-0020), and a public `UAMetaTransfer` on a Zether kind already takes a PERCENT **fee** through `_checkTransfer`
 (`MtxPipelineLib.sol:238-245`). Keep PERCENT and AMOUNT on every regulated kind; state in §5.2 that the tax modes are the
 public fee modes' numbers and the confidential fee rule is out of scope because no confidential op carries a tax leg.
 

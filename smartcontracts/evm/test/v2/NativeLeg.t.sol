@@ -32,7 +32,7 @@ contract CoinReenterer {
 }
 
 /// W-Q: from `receive` (inside a guarded unwrap) calls every role, owner, rate and pay entry of the token and records
-/// whether each reverted `Reentrancy` (CTR-MTX-18: one guard over every entry point).
+/// whether each reverted `Reentrancy` (CTR-MTX-0018: one guard over every entry point).
 contract CoinReentersEveryEntry {
     WrappedToken public t;
     uint256 public refused;
@@ -79,7 +79,7 @@ contract CoinReentersEveryEntry {
     }
 }
 
-/// The native-coin leg (CTR-TOK-26): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
+/// The native-coin leg (CTR-TOK-0026): `address(0)`, payable wrap with `msg.value == amount`, CEI payout with all gas,
 /// balance mechanics on `address(this).balance`, forced coin is not reserve, no gasless native wrap.
 contract NativeLegTest is V2Fixture {
     uint256 constant ALICE_PK = 0xA11CE;

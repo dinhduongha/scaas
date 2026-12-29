@@ -49,7 +49,7 @@ Source column:
 
 | Property / power | Src | Who | Delay | Bounds | Lock / renounce | Ref |
 |---|---|---|---|---|---|---|
-| Code / implementation | IMPL | — | — | EIP-1167 clone of a release. **No proxy, no upgrade**; external libraries linked by address (`Env.libs`, code-hash pinned) | permanent; no migration path | Z2:metatx/MetaTokenBase.sol:21,53-66; spec:token-wrappers.md#CTR-TOK-25 |
+| Code / implementation | IMPL | — | — | EIP-1167 clone of a release. **No proxy, no upgrade**; external libraries linked by address (`Env.libs`, code-hash pinned) | permanent; no migration path | Z2:metatx/MetaTokenBase.sol:21,53-66; spec:token-wrappers.md#CTR-TOK-0025 |
 | `kind()` | IMPL | — | — | pure constant | — | Z2:metatx/NormalToken.sol:18-20 |
 | `FACTORY`, `CHAIN_UID` (EIP-712 salt) | IMPL (Env) | — | — | — | — | Z2:metatx/MetaTokenBase.sol:56-60 |
 | UA registry `_REGISTRY` (UA ledger on/off, 0 = off) | IMPL (Env.registry) | — | — | must name this chain's `chainUid` (checked at `initialize`) | a new registry generation needs a new env + release; existing tokens stay on theirs | Z2:metatx/ERC20MetaTx.sol:32-33; MetaTokenBase.sol:72-75 |
@@ -58,12 +58,12 @@ Source column:
 | `creator`, `version` | INIT (supplied by the factory) | — | — | — | never change | Z2:…MetaTokenBase.sol:70-82 |
 | `name`, `symbol`, `decimals` | INIT | — | — | none (`decimals` not checked against legs) | **no setter** | Z2:…MetaTokenBase.sol:103-112; WrappedLib.sol:83-86 |
 | `features` (bit set) | INIT, then POST (clear only) | owner (`disableFeature`) | immediate | only a set bit outside `lockedFeatures` and outside `ALWAYS_LOCKED`; must be valid for the kind; bits 5–8 refused `FeatureNotBuilt` | one-way: a bit can never be set again. Removes the power forever | Z2:metatx/AdminLib.sol:77-85,121-128,193-201 |
-| `lockedFeatures` | INIT | — | — | `⊆ features`; `PAYABLE` and `BURNABLE` are forced locked | never changes. Note: "locked" means the **power exists forever**, not that it is switched off | Z2:…AdminLib.sol:81,85; spec:token-wrappers.md#CTR-TOK-22 |
+| `lockedFeatures` | INIT | — | — | `⊆ features`; `PAYABLE` and `BURNABLE` are forced locked | never changes. Note: "locked" means the **power exists forever**, not that it is switched off | Z2:…AdminLib.sol:81,85; spec:token-wrappers.md#CTR-TOK-0022 |
 | Bit 0 `PAYABLE`: gates `mtxPay`, `uaPay`, `payWithFee`, `payWithFeeToUA`, `mtxPayReceiverFee`, `uaPayReceiverFee`, `supportsInterface(IERC20Payment)`. A `MetaTransfer` is never gated | INIT | — | — | all kinds | always locked (no role) | Z2:…MetaTokenBase.sol:149,210,272,321,345,378,396 |
 | Bit 1 `MINTABLE` → `mint`, `mintToUA` | INIT flag; POST action | `minter` role | immediate | **no cap, no rate limit** (spec: the cap belongs in the minter contract); public balance only | `disableFeature` if unlocked; otherwise revoke every minter and renounce the owner | Z2:metatx/NormalToken.sol:29-39 |
 | Bit 2 `BURNABLE` → holder `burn` (own balance) | INIT | holder | — | `NORMAL*` kinds | always locked | Z2:…NormalToken.sol:41-45 |
 | Bit 3 `RATE_ADJUSTABLE`, bit 4 `WRAP_DISABLEABLE` | INIT | see §5 | | `WRAPPED*` kinds | owner may `disableFeature` if unlocked | Z2:…AdminLib.sol:18-19,195 |
-| Bits 5 `FREEZE`, 6 `FORCE`, 7 `PAUSE`, 8 `ALLOWLIST` (regulated) | IMPL: refused | — | — | `FeatureNotBuilt` on the plain kinds, `FeatureInvalidForKind` on the confidential ones | not built | Z2:…AdminLib.sol:20-23,33-34,80; spec:asset-suite.md#CTR-AS-17 |
+| Bits 5 `FREEZE`, 6 `FORCE`, 7 `PAUSE`, 8 `ALLOWLIST` (regulated) | IMPL: refused | — | — | `FeatureNotBuilt` on the plain kinds, `FeatureInvalidForKind` on the confidential ones | not built | Z2:…AdminLib.sol:20-23,33-34,80; spec:asset-suite.md#CTR-AS-0017 |
 | `owner` | INIT (`TokenConfig.owner`; 0 = no administration ever) | — | — | — | — | Z2:…AdminLib.sol:91-94 |
 | `transferOwnership` → `acceptOwnership` | POST | owner, then the new owner | **no delay** (two-step only) | `transferOwnership(0)` cancels the pending transfer | — | Z2:…AdminLib.sol:130-143 |
 | `renounceOwnership` | POST | owner | immediate | — | owner = 0 forever; **role holders keep their roles** | Z2:…AdminLib.sol:145-151 |
@@ -72,7 +72,7 @@ Source column:
 | Initial roles (`minter`, `rateAdmin`, `guardian`) | INIT | — | — | each only for a set flag; `issuer` and `compliance` must be 0 | — | Z2:…AdminLib.sol:40-46,86-90 |
 | Meta-tx selector allowlist (`mtxSelectors`, `_mtxRule`, fee class) | IMPL (pure, per kind) | — | — | base `cancelNonce`; NORMAL adds `burn`; WRAPPED adds wrap/unwrap/addReserve/…ToUA; Zether/PQZ add their ops | — | Z2:metatx/MetaTxBase.sol:89-100,229-231; NormalToken.sol:47-66; WrappedToken.sol:177-213 |
 | UA allowlist (`_uaAllowed`) | IMPL | — | — | none on the base; `burn` / `unwrap`s | — | Z2:metatx/ERC20MetaTx.sol:456-462 |
-| Meta-tx fee (`mtxTransferWithFee`, `mtxExecuteWithFee`, pay) | per intent (signed) | signer | — | `MAX_FEE_PPM = 10_000` (1%) hard cap, PERCENT and FIXED alike; **no token-level fee setter, no protocol fee** | — | Z2:common/FeePolicy.sol:16-50; spec:metatx.md#CTR-MTX-08 |
+| Meta-tx fee (`mtxTransferWithFee`, `mtxExecuteWithFee`, pay) | per intent (signed) | signer | — | `MAX_FEE_PPM = 10_000` (1%) hard cap, PERCENT and FIXED alike; **no token-level fee setter, no protocol fee** | — | Z2:common/FeePolicy.sol:16-50; spec:metatx.md#CTR-MTX-0008 |
 | Receiver fee | per payment (co-signed by the payee) | payee | — | `0 < fee ≤ value` | — | Z2:…MetaTokenBase.sol:317-334 |
 | Trade fee (`mtxTrade`, `TradeOrder.fee`) | per order (signed) | signer | — | `≤ 1%` (`TradeLib.MAX_FEE_PPM`) | — | Z2:trade/TradeLib.sol:36,97 |
 | Pause / freeze / blacklist / clawback / rescue / sweep | — | — | — | **absent** (no such function; `_uaMove` comment: the regulated hooks are not built) | — | Z2:metatx/ERC20MetaTx.sol:464-468 |
@@ -89,7 +89,7 @@ Source column:
 | Property / power | Src | Who | Delay | Bounds | Lock / renounce | Ref |
 |---|---|---|---|---|---|---|
 | Legs (`underlying`, order) | INIT | — | — | 1–8, no duplicate, ERC-20 with readable decimals or native (`address(0)`, 18 or 8 decimals on Hedera); Hedera associates | **never added or removed** | Z2:metatx/WrappedLib.sol:80-127 |
-| Rate `num/den` per leg | INIT; POST with bit 3 | `rateAdmin` role (a contract): `proposeRate` → `executeRate` (the rate admin only); `cancelRate` | **timelock `rateDelay`**, then a 7-day execution window (`RATE_WINDOW`) | one pending change at a time; `|Δ| ≤ maxRateStepBps` against the current rate; `num, den ∈ [1, 2^96)`; `executeRate` needs collateral `≥ totalSupply()` (the pool counts in `totalSupply()` since plan 5h D19); a decrease is refused if any leg has wrap disabled | `disableFeature(RATE_ADJUSTABLE)` (owner, if unlocked) fixes the rates and drops the pending change; or revoke the rate admin and renounce the owner | Z2:…WrappedLib.sol:308-369; WrappedToken.sol:157-173; WrappedZetherToken.sol:99-107; WrappedPqzToken.sol:101-108; spec:token-wrappers.md#CTR-TOK-06 |
+| Rate `num/den` per leg | INIT; POST with bit 3 | `rateAdmin` role (a contract): `proposeRate` → `executeRate` (the rate admin only); `cancelRate` | **timelock `rateDelay`**, then a 7-day execution window (`RATE_WINDOW`) | one pending change at a time; `|Δ| ≤ maxRateStepBps` against the current rate; `num, den ∈ [1, 2^96)`; `executeRate` needs collateral `≥ totalSupply()` (the pool counts in `totalSupply()` since plan 5h D19); a decrease is refused if any leg has wrap disabled | `disableFeature(RATE_ADJUSTABLE)` (owner, if unlocked) fixes the rates and drops the pending change; or revoke the rate admin and renounce the owner | Z2:…WrappedLib.sol:308-369; WrappedToken.sol:157-173; WrappedZetherToken.sol:99-107; WrappedPqzToken.sol:101-108; spec:token-wrappers.md#CTR-TOK-0006 |
 | `rateDelay` | INIT | — | — | 2–30 days with bit 3, else 0 | never changes | Z2:…WrappedLib.sol:91-98; IFactoryToken.sol:49-53 |
 | `maxRateStepBps` | INIT | — | — | 1–1000 bps (≤ 10% per change) with bit 3, else 0 | never changes | same |
 | `RATE_WINDOW = 7 days` | IMPL | — | — | constant | — | Z2:…WrappedLib.sol:68-69 |
@@ -112,10 +112,10 @@ Source column:
 | `confidentialFee` (inner fee, to the named beneficiary) | INIT | — | — | `< 2^64`, `< maxShielded` | never changes | Z2:…ZetherLib.sol:158,174,384,582 |
 | `minDecoyFee` (was `multiLegFee`; the least per-leg `decoyFee`, 5h) | INIT | — | — | `< 2^64`; `confidentialFee + 16 · minDecoyFee` `< 2^64` and `< maxShielded` | never changes | 5h:…ZetherLib.sol `init` |
 | `auditorKey` | INIT | — | — | empty or a valid G1 point, not O | **no rotation** | Z2:…ZetherLib.sol:156-161,175 |
-| `auditorMode` NONE / FULL / OPTIONAL | INIT | — | — | key present ⇔ mode ≠ NONE | never changes | Z2:…ZetherLib.sol:164-171; spec:zether.md#CTR-ZTH-42 |
-| `disclosureMode` (storage mode) BUNDLE / COMPACT | INIT | — | — | ≤ 1 | never changes | Z2:…ZetherLib.sol:163,170; spec:zether.md#CTR-ZTH-38 |
+| `auditorMode` NONE / FULL / OPTIONAL | INIT | — | — | key present ⇔ mode ≠ NONE | never changes | Z2:…ZetherLib.sol:164-171; spec:zether.md#CTR-ZTH-0042 |
+| `disclosureMode` (storage mode) BUNDLE / COMPACT | INIT | — | — | ≤ 1 | never changes | Z2:…ZetherLib.sol:163,170; spec:zether.md#CTR-ZTH-0038 |
 | Rollover mode PUBLIC / OWNER_ONLY | POST | the account (its Zether key or `authRef` authority, signed) | immediate | per account; `modeNonce`, `validUntilBlock` | reversible | Z2:…ZetherLib.sol:318-367; ZetherTypes.sol:26-29 |
-| Regulated flags | IMPL | — | — | refused (`FeatureInvalidForKind`) | — | Z2:metatx/AdminLib.sol:198-199; spec:zether.md#CTR-ZTH-47 |
+| Regulated flags | IMPL | — | — | refused (`FeatureInvalidForKind`) | — | Z2:metatx/AdminLib.sol:198-199; spec:zether.md#CTR-ZTH-0047 |
 
 ## 7. PQZ layer (NORMAL_PQZ, WRAPPED_PQZ)
 
@@ -135,7 +135,7 @@ Source column:
 | Property / power | Src | Who | Delay | Bounds | Lock / renounce | Ref |
 |---|---|---|---|---|---|---|
 | Code; `FACTORY`; EIP-712 domain (`chainUid`); `SMART_KEY_ACCOUNT_IMPL` | IMPL (Env) | — | — | EIP-1167 clone, no proxy, no upgrade | permanent | Z2:dex/SCaaSDex.sol:85-89,118-128 |
-| `admin` | INIT (`DexConfig.admin`) | — | — | **0 accepted** (= no admin ever) | **no setter, no transfer, no renounce** (a Safe rotates its own signers) | Z2:…SCaaSDex.sol:135-146; spec:dex.md#CTR-DEX-03 |
+| `admin` | INIT (`DexConfig.admin`) | — | — | **0 accepted** (= no admin ever) | **no setter, no transfer, no renounce** (a Safe rotates its own signers) | Z2:…SCaaSDex.sol:135-146; spec:dex.md#CTR-DEX-0003 |
 | `relayerSharePpm`, `treasury` | INIT + POST | admin (`setFeeSplit`) | **immediate** | `ppm ≤ 10^6`; `treasury ∉ {0, DEX}` unless the share is 100% | while an admin exists | Z2:…SCaaSDex.sol:166-168,182-187 |
 | DEX fee **amount** | per order (signed) | signer | — | `⌈receiveFill·fee/10^6⌉`, `fee ≤ 1%` (`TradeLib.MAX_FEE_PPM`); the admin never sets an amount | — | Z2:trade/TradeLib.sol:36,97,126 |
 | Markets (`setMarket`) | POST | admin | immediate | also records each token's kind **at that call**: SCaaS iff registered and not deprecated. A later deprecation only takes effect at the next `setMarket` | — | Z2:…SCaaSDex.sol:148-164,195-200 |
@@ -143,7 +143,7 @@ Source column:
 | `listedOnly` | INIT + POST | admin (`setListedOnly`) | immediate | reversible; a leg's `LISTED_POOLS` asks the same | — | Z2:…SCaaSDex.sol:142,177-180 |
 | Forbidden interactions (the DEX, the puller, `mtxTrade`/`uaTrade`, `increaseAllowance`, Permit2 `approve`) | IMPL | — | — | constants | — | Z2:…SCaaSDex.sol:56-57,538-548 |
 | `DexPuller` | INIT (deployed by `initialize`) | — | — | no admin | — | Z2:…SCaaSDex.sol:143; dex/DexPuller.sol:23 |
-| Pause / sweep / upgrade / access to funds | — | — | — | **absent** (spec: "no timelock: nothing to wait for") | — | spec:dex.md#CTR-DEX-03 |
+| Pause / sweep / upgrade / access to funds | — | — | — | **absent** (spec: "no timelock: nothing to wait for") | — | spec:dex.md#CTR-DEX-0003 |
 
 ## 9. MandateWallet / HederaMandateWallet (not made by OpenFactory: deployed directly with `new`, no factory in src)
 
@@ -173,7 +173,7 @@ Source column:
 
 | Property / power | Src | Who | Delay | Bounds | Lock / renounce | Ref |
 |---|---|---|---|---|---|---|
-| `chainUid`, `generation` / `predecessor`, `hederaNative`, `verifyBudget`, `smartKeyAccountImpl`, `msig` on/off, kind table (verifier + cap per kind, 0 = disabled) | IMPL (constructor immutables) | — | — | caps `≤ verifyBudget`; gen 2 checks gen 1's chain and profile | **admin-free**: no owner, no setter | Z2:ua/UARegistry.sol:18-30,87-115,130-160; spec:accounts.md#CTR-UA-15 |
+| `chainUid`, `generation` / `predecessor`, `hederaNative`, `verifyBudget`, `smartKeyAccountImpl`, `msig` on/off, kind table (verifier + cap per kind, 0 = disabled) | IMPL (constructor immutables) | — | — | caps `≤ verifyBudget`; gen 2 checks gen 1's chain and profile | **admin-free**: no owner, no setter | Z2:ua/UARegistry.sol:18-30,87-115,130-160; spec:accounts.md#CTR-UA-0015 |
 | `register` / `cacheExpandedKey` | — | anyone | — | every field derived from `keyData`; a record never changes | — | Z2:…UARegistry.sol:299,330-362 |
 | Upgrade path | IMPL | — | — | a new generation contract with `predecessor`; tokens see it only through a new `Env` + release | existing tokens keep their registry | Z2:…UARegistry.sol:52-54 |
 
@@ -188,14 +188,14 @@ Source column:
 
 ## Absent powers (present in comparable systems)
 
-- **Blacklist / freeze** (absent): specced as flag 5 `FREEZE` (CTR-AS-05), refused `FeatureNotBuilt`.
+- **Blacklist / freeze** (absent): specced as flag 5 `FREEZE` (CTR-AS-0005), refused `FeatureNotBuilt`.
 - **Forced transfer / clawback / confiscation** (absent): flag 6 `FORCE` specced, not built. Never allowed on confidential kinds.
 - **Global pause of a token** (absent): flag 7 `PAUSE` specced, not built. The DEX has no pause either (delisting a market is the only stop).
 - **Receiver allowlist / KYC** (absent): flag 8 `ALLOWLIST` specced, not built.
 - **Supply cap / mint rate limit** (absent): left to the minter contract (NormalToken.sol:10-11).
 - **Rescue / sweep / skim of stray tokens** (absent): on tokens, the DEX and the wallets (the wallets' owner can `execute`).
 - **Upgradeable proxy / migration** (absent): clones only.
-- **Delayed ownership transfer / timelock on owner actions** (absent): spec CTR-TOK-22 names `AccessControlDefaultAdminRules` (delayed two-step) as the candidate, but the code has a two-step transfer with no delay.
+- **Delayed ownership transfer / timelock on owner actions** (absent): spec CTR-TOK-0022 names `AccessControlDefaultAdminRules` (delayed two-step) as the candidate, but the code has a two-step transfer with no delay.
 - **Registrar rotation, DEX admin rotation or renounce, MandateWallet owner transfer** (absent).
 - **Un-deprecate, Env revocation, DEX enable switch** (absent).
 - **Auditor key rotation (Zether/PQZ), metadata change, leg add/remove, wrap re-enable** (absent).

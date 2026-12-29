@@ -6,7 +6,7 @@ Status: controller analysis 2026-10-20 on two owner questions. Nothing is decide
 
 ## 1. The Zether key both signs and decrypts: is it a leak risk?
 
-Under CTR-UA-30 option (A) a classical Zether UA uses one secret `x` (public key `Y = [x]G`) for three things:
+Under CTR-UA-0030 option (A) a classical Zether UA uses one secret `x` (public key `Y = [x]G`) for three things:
 ElGamal decryption of its own balance (done locally by the wallet), the Σ-protocol inside every transfer / burn proof
 (it proves knowledge of `x`), and Schnorr signatures (`pop` at `register`, `zetherRollOverSigned`,
 `zetherSetRollOverMode`; zether.md §13).
@@ -20,7 +20,7 @@ Cryptographic answer: no extra leak from the reuse itself, given the rules alrea
 - Domain separation: Schnorr hashes `"SCAAS-ZETHER-SCHNORR-V1" ‖ R ‖ Y ‖ msg32` with `uaMessage(kind, purpose, …)`;
   the proofs use their own Fiat–Shamir transcripts, so a signature cannot be replayed as a proof part or the reverse.
 - The one known cross-scheme hazard is already blocked: a BLS key on the curve of `Y` is refused (publishing `[x]G2`
-  makes DDH on G1 decidable and breaks ElGamal privacy), and one key may serve one kind / one UA only (CTR-UA-10,
+  makes DDH on G1 decidable and breaks ElGamal privacy), and one key may serve one kind / one UA only (CTR-UA-0010,
   `keyOwner`).
 
 Operational risks (real, not caused by the reuse but by "one key does everything"):
@@ -35,7 +35,7 @@ Operational risks (real, not caused by the reuse but by "one key does everything
 
 Option for the owner: keep "self" mode as the default but keep an **optional** spending co-signer for Zether UAs
 (today's `authRef`: a passkey, HSM or msig UA must also sign `authDigest`), so a holder who wants it gets "leak = read
-only". Open question: CTR-UA-30 removes `authRef` for `pqz-mlwe`; the text does not say whether the Zether `authRef`
+only". Open question: CTR-UA-0030 removes `authRef` for `pqz-mlwe`; the text does not say whether the Zether `authRef`
 stays.
 
 ## 2. Does `pqzShield` need a proof?
@@ -47,7 +47,7 @@ PQZ can do the same. The PQZ encryption is additively homomorphic and a public a
 `Trivial(amount)` (no randomness, no noise); the contract already adds it (`PqzCt.addTrivial`), and `pqzRollOver` is
 already permissionless and computes `acc += Σ cts` on chain (`PqzLib.rollOver`). So:
 
-- Shield (signer's own UA only, as CTR-PQZ-06 2026-10-20 already rules): move `amount · shieldScale` from the signer's
+- Shield (signer's own UA only, as CTR-PQZ-0006 2026-10-20 already rules): move `amount · shieldScale` from the signer's
   public balance to `SHIELD_POOL`, append a **trivial pending entry** `(TRIVIAL, amount)` to the signer's own ordered
   queue (one slot, no blob, ≈ 26 k gas under the 5h layout D2).
 - Rollover (anyone): when it meets trivial entries it adds `Trivial(Σ amounts of the run)` to `acc` — zero noise, and
@@ -62,7 +62,7 @@ rollover; unwrap is the reverse.
 
 Why the design had a proof: before 2026-10-20 public amounts went to the shared integer `plainPending`, which only a
 debit could consume (as the trivial term), and anyone could shield into another account; counting such dust as pending
-slots let `pqzShield(victim, 1)` × 4096 lock a victim (CTR-PQZ-06). The 2026-10-20 ruling dropped `plainPending` and
+slots let `pqzShield(victim, 1)` × 4096 lock a victim (CTR-PQZ-0006). The 2026-10-20 ruling dropped `plainPending` and
 third-party shielding and made the shield a proven debit "so it lands in `acc` in one call". With shielding limited
 to one's own account, the dust attack is gone, so the trivial-entry path no longer needs that protection.
 
@@ -116,6 +116,6 @@ have the same shape; after 5h (D5: debits read `acc` from state, optional hint) 
 `(bytes payload, bytes proof, bytes authSig[, bytes hint])` with the layer's own payload. Points to settle: (1) the
 `*_ZETHER_PQZ` kinds (in the enum, not built) carry both layers, so they need a layer argument or the kind decides;
 (2) `mtx*` in this code base names relayed meta-transaction entry points (`mtxWrap`, `mtxSettle`, …), which fits since
-both layers are relayed through the envelope (CTR-PQZ-21); (3) the siblings follow the same scheme (`mtxWrapShield`,
+both layers are relayed through the envelope (CTR-PQZ-0021); (3) the siblings follow the same scheme (`mtxWrapShield`,
 `mtxUnshieldUnwrap`, `mtxConfidentialTransfer…`, `mtxRollOver`) and the events (`Shielded` / `Unshielded`) as one
 `IConfidentialToken` interface; (4) timing: with 5h, where the PQZ ABI changes anyway (test chains, no migration).

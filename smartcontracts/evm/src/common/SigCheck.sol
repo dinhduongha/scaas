@@ -4,16 +4,16 @@ pragma solidity ^0.8.24;
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 import {IERC1271} from "@openzeppelin/contracts/interfaces/IERC1271.sol";
 
-/// @title The one signature check of every SCaaS contract (CTR-MTX-25).
-/// @notice EOA ⇒ OpenZeppelin `ECDSA.tryRecover` (65 bytes, low-s, CTR-MTX-14). Contract ⇒ ERC-1271
+/// @title The one signature check of every SCaaS contract (CTR-MTX-0025).
+/// @notice EOA ⇒ OpenZeppelin `ECDSA.tryRecover` (65 bytes, low-s, CTR-MTX-0014). Contract ⇒ ERC-1271
 ///         `isValidSignature` by `staticcall` with a per-signer gas cap (50 000 by default; 400 000 only for
-///         `SmartKeyAccount` clones, CTR-ACC-05), at most 32 bytes of returndata read, and the EIP-150 rule of
-///         CTR-DEX-08: the caller must hold `cap·64/63 + GAS_MARGIN` gas, so a relayer cannot starve the call to
+///         `SmartKeyAccount` clones, CTR-ACC-0005), at most 32 bytes of returndata read, and the EIP-150 rule of
+///         CTR-DEX-0008: the caller must hold `cap·64/63 + GAS_MARGIN` gas, so a relayer cannot starve the call to
 ///         turn a valid signature into an invalid one. An EIP-7702 delegated EOA (code exactly `0xef0100‖address`)
-///         is an EOA (accounts.md CTR-UA-24, owner ruling 2026-10-30, superseding 2026-10-28): ECDSA by its own key
+///         is an EOA (accounts.md CTR-UA-0024, owner ruling 2026-10-30, superseding 2026-10-28): ECDSA by its own key
 ///         only, never ERC-1271 (its delegate's code never authorises), and never an authorised direct caller
 ///         (`requireNotDelegated`, `CallerDelegated`).
-/// @dev HIP-632 hook (P1c, CTR-TOK-23): `isValid` gains a `bool hedera` argument (the implementation's
+/// @dev HIP-632 hook (P1c, CTR-TOK-0023): `isValid` gains a `bool hedera` argument (the implementation's
 ///      `IS_HEDERA`); when it is set, `sig.length == 64` and `signer` has no code, the answer is HIP-632
 ///      `isAuthorizedRaw(signer, digest, sig)` (built: `HederaAccountAuth.asView()`; moved into `HederaLib` in
 ///      P1c) and nothing below runs. Every other signature on Hedera takes the EVM path unchanged. P1a has no
@@ -22,7 +22,7 @@ library SigCheck {
     uint256 internal constant ERC1271_GAS = 50_000;
     uint256 internal constant GAS_MARGIN = 5_000;
 
-    /// @notice The caller holds too little gas to give an ERC-1271 wallet its cap (EIP-150, CTR-DEX-08).
+    /// @notice The caller holds too little gas to give an ERC-1271 wallet its cap (EIP-150, CTR-DEX-0008).
     error SigCheckGasStarved(uint256 cap, uint256 gasLeft);
     /// @notice An EIP-7702 delegated EOA called directly where the caller is authority: its delegate's code is running
     ///         as the EOA, and an EOA must not run code (owner ruling 2026-10-30). Use a relayed, key-signed `mtx*`
@@ -30,7 +30,7 @@ library SigCheck {
     error CallerDelegated(address caller);
 
     /// @notice Code exactly `0xef0100 ‖ address` (23 bytes): an EIP-7702 delegation designator (EIP-3541: no deployed
-    ///         contract starts with `0xef`). The same rule on Hedera (HIP-1340, 7702 there, unverified: NET-ALL-83).
+    ///         contract starts with `0xef`). The same rule on Hedera (HIP-1340, 7702 there, unverified: NET-ALL-0083).
     function isDesignator(address a) internal view returns (bool d) {
         assembly ("memory-safe") {
             if eq(extcodesize(a), 23) {
@@ -52,7 +52,7 @@ library SigCheck {
         if (isDesignator(caller)) revert CallerDelegated(caller);
     }
 
-    /// @notice accounts.md CTR-UA-24, one rule for the address and the UA paths (owner ruling 2026-10-30, D1): no code
+    /// @notice accounts.md CTR-UA-0024, one rule for the address and the UA paths (owner ruling 2026-10-30, D1): no code
     ///         or the 23-byte EIP-7702 designator ⇒ ECDSA by the address's own key only (the delegate is never asked);
     ///         other code ⇒ ERC-1271 only.
     function isValid(address signer, bytes32 digest, bytes memory sig, uint256 cap1271) internal view returns (bool) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
-// CTR-GOV-33 (G-1 of the code review of 2026-11-24): the factory indexes an instance before its initializer runs, so
+// CTR-GOV-0033 (G-1 of the code review of 2026-11-24): the factory indexes an instance before its initializer runs, so
 // `registryFor` gives one answer for the whole creation transaction and one signature runs in one map only.
 
 import {GovRouterFixture} from "./GovRouter.t.sol";

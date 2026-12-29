@@ -227,7 +227,7 @@ pub struct ZetherLeg {
 }
 
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -774,7 +774,7 @@ impl super::Confidential {
                 let mut others = p.others;
                 let mut amounts = vec![];
                 if let Some((legs, decoys)) = &p.multi {
-                    // CTR-UA-29: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
+                    // CTR-UA-0029: the decoys drawn uniformly from the `0x0141` list (never the holder or a real recipient), then
                     // every leg's position shuffled; both draws by the facade's CSPRNG (`pickDecoys`), on public data only
                     let mut exclude = vec![hex(&ua)];
                     exclude.extend(legs.iter().map(|l| hex(&l.0)));

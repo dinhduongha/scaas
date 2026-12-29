@@ -1,4 +1,4 @@
-//! Relay-fee wrappers (spec §3.8 "Wrappers (atomic)", §2 rows 8–14; CTR-MTX-27; rulings R2, R6, T9 pre-flight a–f).
+//! Relay-fee wrappers (spec §3.8 "Wrappers (atomic)", §2 rows 8–14; CTR-MTX-0027; rulings R2, R6, T9 pre-flight a–f).
 //! `relay_fee_<entry>(entry arguments…, pay_op, pay_auth)` runs the body of the fee-less signed entry `mtx_<entry>`
 //! (which panics on a refusal, so nothing is paid), then the payer's routed pay: `routed_plan` with the token's own id
 //! as the marker (`pay_ref = ref`, `lane = payLane(ref)`, nonce 0, `relayer == Some(token)`: no plain entry can settle

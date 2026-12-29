@@ -34,7 +34,7 @@ contract PopEquationHarness {
     }
 }
 
-/// Set-auditor spec §4-§8, §13 (Zether rows; plan A2, CTR-ZTH-95): bit 32 `AUDITOR` replaces the auditor key after
+/// Set-auditor spec §4-§8, §13 (Zether rows; plan A2, CTR-ZTH-0095): bit 32 `AUDITOR` replaces the auditor key after
 /// `max(noticePeriod, grantDelay)` on the proposer's confirm within 7 days, with the new key's proof of possession over its
 /// `AuditorConsent`; each audited transfer at an epoch other than 0 records its epoch; `auditorKeyOf` answers the entry's key.
 /// Every refusal has a positive control and changes one thing.
@@ -468,7 +468,7 @@ contract ZetherAuditorTest is ZetherFixture {
         assertEq(refused, 8);
     }
 
-    /// CTR-GOV-28: a sibling word is refused, nothing written; a stranger is `MissingRole` first, whatever its word.
+    /// CTR-GOV-0028: a sibling word is refused, nothing written; a stranger is `MissingRole` first, whatever its word.
     function test_word_and_stranger() public {
         _go(1 days, 0);
         bytes memory pop = _popOf(X_B, 1);

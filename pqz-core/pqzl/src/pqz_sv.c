@@ -995,7 +995,7 @@ pqz_sv_setup (uint8_t op, const lnp_tbox_params_struct *P, polymat_t A, polymat_
         unsigned M, A, G, E, e2f, k = 0;
         if (op == PQZ_OP_TRANSFER || op == PQZ_REL_TX0)
           M = 1, A = op == PQZ_OP_TRANSFER;
-        else if (op == PQZ_REL_TXS || op == PQZ_REL_TXS0) /* K3-4: the leg's group 0, the sender's group 1 */
+        else if (op == PQZ_REL_TXS || op == PQZ_REL_TXS0) /* K3-0004: the leg's group 0, the sender's group 1 */
           M = 1, A = op == PQZ_REL_TXS, S->split = 1;
         else if (op == PQZ_OP_BURN)
           M = 0, A = 0, S->burn = 1;

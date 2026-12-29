@@ -16,7 +16,7 @@
 //!
 //! `accHint` is sent empty: the token reads `acc`'s slots (a stale or missing hint never reverts). ponytail: no hint, which
 //! costs a materialised PQZL op 1 0.5–0.9 M gas more (pq-zero-knowledge.md §7.2); send the packed stream when that matters.
-//! Decoys of an op 7 (CTR-UA-29, T26 B2-2, as Zether's): the caller names the real legs and a count of decoys; the SDK draws
+//! Decoys of an op 7 (CTR-UA-0029, T26 B2-2, as Zether's): the caller names the real legs and a count of decoys; the SDK draws
 //! the decoys uniformly from the registry line's `0x0142` lists (never the holder or a real recipient, amount 0), then
 //! shuffles every leg's position, both draws by the facade's CSPRNG (`pickDecoys`) on public data only; the facade refuses a
 //! leg count outside the set's built ones.
@@ -68,7 +68,7 @@ pub struct PqzLeg {
 }
 
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
@@ -570,7 +570,7 @@ impl super::Confidential {
                     no_verdict()
                 };
                 let auth = pqz_auth_message(op, &stmt)?;
-                // round 3t (CTR-PQZ-36): an `OFFCHAIN` debit names its proved fee word for the node
+                // round 3t (CTR-PQZ-0036): an `OFFCHAIN` debit names its proved fee word for the node
                 let mut extra = Map::new();
                 extra.insert("pqzVerdict".into(), verdict);
                 if offchain {
@@ -607,7 +607,7 @@ impl super::Confidential {
     }
 }
 
-/// The legs of an op 7 (CTR-UA-29, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
+/// The legs of an op 7 (CTR-UA-0029, T26 B2-2, as `zether::proved`): `decoys` drawn uniformly from the registry line's `0x0142`
 /// lists ([`crate::line::decoy_candidates`]), never the holder `ua` or a real recipient, of amount 0, then every leg's position
 /// shuffled; both draws by the facade's `pickDecoys` (its CSPRNG), on public data only.
 async fn drawn(

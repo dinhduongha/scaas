@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-20); at-set.sh calls this. UNAUDITED tooling.
+# Fixed lanes for the PQZ per-set runs (TODO 8g (4), ARCH-POS-0020); at-set.sh calls this. UNAUDITED tooling.
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] <set|others> [sensitive|list|modules|forge args ...]
 #   smartcontracts/evm/script/pqz/lanes.sh [--clean] mutants <command ...>
 # A lane is scratchpad/lanes/<set>/ (LANES_DIR overrides): smartcontracts/evm, smartcontracts/vectors, pqz-core/params/sets

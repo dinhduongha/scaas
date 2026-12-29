@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # vendor/: the third-party sources the repository builds, git-ignored, each fetched as an exact published package and
-# checked against its pins (owner 2026-11-26, ARCH-POS-24; vendor/README.md).
+# checked against its pins (owner 2026-11-26, ARCH-POS-0024; vendor/README.md).
 #   scripts/vendor.sh install [group...]   fetch every package of the groups (default core) whose directory is missing or
 #                                          fails its check; the archive's sha256 is checked before it is unpacked
 #   scripts/vendor.sh check [group...]     each installed directory against its pinned git tree id; exit 1 on a mismatch
@@ -104,7 +104,7 @@ crate() {
 
 # falcon-rs 0.4.0's feature `round3` is the published falcon-rs 0.3.1, a crates.io dependency (`falcon-round3`, `=0.3.1`):
 # the one step on this package points it at vendor/falcon-rs-0.3.1 (the audited tree), so cargo builds that copy and no
-# second one from the registry. One line added to Cargo.toml, nothing else edited (ARCH-POS-30, owner 2026-11-28).
+# second one from the registry. One line added to Cargo.toml, nothing else edited (ARCH-POS-0030, owner 2026-11-28).
 round3_path() { # package dir
     m=$1/Cargo.toml
     [ "$(grep -c '^\[dependencies\.falcon-round3\]$' "$m")" = 1 ] || die "ROUND3_DEP_MISSING: $m"

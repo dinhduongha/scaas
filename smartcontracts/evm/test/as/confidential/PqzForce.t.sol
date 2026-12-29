@@ -7,12 +7,12 @@ import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
-/// Plan T31 (regulated-kinds spec §3.3, §4.3; CTR-GOV-17, never lose ciphertext; I8): on kinds 12 and 13 `FORCE` moves the
+/// Plan T31 (regulated-kinds spec §3.3, §4.3; CTR-GOV-0017, never lose ciphertext; I8): on kinds 12 and 13 `FORCE` moves the
 /// subject's public balance only. A frozen PQZ UA holding a public (UA-ledger) balance and a shielded one is forced: its
 /// public balance moves to the beneficiary, and the call reads and writes no slot of `scaas.pqz` (the fields,
 /// `totalShielded` among them; the subject's `Account`, its pending entries and `acc` words), by state diff; `acc`, the
 /// pending entries, `totalShielded` and the pool are unchanged. Control: a shield to the subject touches those slots, so the
-/// diff sees them. `MODERATE` has no body (CTR-GOV-20); its replacement `operatorTransfer` is T32's.
+/// diff sees them. `MODERATE` has no body (CTR-GOV-0020); its replacement `operatorTransfer` is T32's.
 abstract contract PqzForceSuite is PqzRegFixture {
     uint256 internal constant PUBLIC = 50_000;
     address internal constant BENEFICIARY = address(0xBEE);

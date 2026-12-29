@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Operations (spec §13; CLI-SDK-08, CLI-SDK-09, CLI-SDK-18; plan T10): prepare → review → quote → sign → write ahead → send →
+//! Operations (spec §13; CLI-SDK-0008, CLI-SDK-0009, CLI-SDK-0018; plan T10): prepare → review → quote → sign → write ahead → send →
 //! follow. A module's `prepare_<op>` builds a [`Draft`] from its request's named fields; [`Op::prepare`] reads the lane nonce and
 //! the chain's time, builds the typed data with `scaas-ua`, and keeps an opaque [`Prepared`] in the SDK's table. `submit` signs
 //! exactly that value under its `scaas-ua` check, writes the row (state `signed`) to `sdk.state`, and returns the operation's id;
@@ -62,9 +62,9 @@ pub enum KeyRef {
     /// the stored key row `id` of seed `seed` (`AccountRow::Key`: a passkey `webauthn-p256` with its credential id, a
     /// secure-element `p256` key with its handle), signing through the `Authenticator` (`external`)
     Key { seed: String, id: String },
-    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-    /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+    /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
     Msig { ua: String, slots: Vec<MsigSlot> },
     /// a `bls12381-multi` (`0x0121`) group (plan Task 17): the seed's member key `ua_key(0x0121, account, index)` (EIP-2333:
     /// index 0) and the group's key data `d` (`0x` hex, spec 2026-11-19-bls12381-multi §2); the signer's id is the group's
@@ -284,7 +284,7 @@ pub(crate) fn evm(sdk: &Sdk, chain: &str) -> Result<(ChainProfile, u64, Arc<EvmP
     sdk.evm(chain)
 }
 
-/// A simulation's error: a revert keeps the endpoint's text (capped and cleaned by `scaas-rpc`, CLI-RPC-11: the decoded reason,
+/// A simulation's error: a revert keeps the endpoint's text (capped and cleaned by `scaas-rpc`, CLI-RPC-0011: the decoded reason,
 /// or the data's hex), so a write the chain refuses names its error (decision (161): a refused `updateMsig` was an empty
 /// `Revert`).
 pub(crate) fn sim(e: SimError) -> SdkError {
@@ -316,7 +316,7 @@ pub(crate) fn addr20(s: &str) -> Result<[u8; 20], SdkError> {
 }
 
 /// The lane view's calldata: `mtxNonce(address,uint256)` on `SmartKeyAccount`, `mtxNonce(bytes32,uint256)` elsewhere; a
-/// router op of a derived id (G1, CTR-GOV-33) `mtxNonceFor(address,bytes32,uint256)` with its `target`, the map of the
+/// router op of a derived id (G1, CTR-GOV-0033) `mtxNonceFor(address,bytes32,uint256)` with its `target`, the map of the
 /// registry the router checks it on.
 pub(crate) fn nonce_call(kind: &str, from: &[u8], batch: U256, target: Option<[u8; 20]>) -> Bytes {
     let derived = from.len() == 32 && from.get(..12).is_some_and(|h| h.iter().any(|b| *b != 0));
@@ -346,7 +346,7 @@ pub(crate) fn nonce_call(kind: &str, from: &[u8], batch: U256, target: Option<[u
     Bytes::from(d)
 }
 
-/// A router op's signed `target` (G1, CTR-GOV-33): the message's `target` word, read for its nonce map.
+/// A router op's signed `target` (G1, CTR-GOV-0033): the message's `target` word, read for its nonce map.
 pub(crate) fn gov_target(message: &serde_json::Value) -> Option<[u8; 20]> {
     message
         .get("target")
@@ -399,7 +399,7 @@ pub(crate) async fn final_number(pool: &EvmPool, p: &ChainProfile) -> Result<u64
     Ok(a.value)
 }
 
-/// `KindDisabled` where the chain profile disables `name` (owner 2026-11-22, ARCH-POS-18 confirmed): a UA kind's name, or
+/// `KindDisabled` where the chain profile disables `name` (owner 2026-11-22, ARCH-POS-0018 confirmed): a UA kind's name, or
 /// `pqz` for the PQZ token and key attachment; checked before anything is signed.
 pub(crate) fn kind_enabled(chain_profile: &ChainProfile, name: &str) -> Result<(), SdkError> {
     if chain_profile.disabled_kinds.iter().any(|k| k == name) {

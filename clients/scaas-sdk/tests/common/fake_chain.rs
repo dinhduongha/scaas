@@ -46,7 +46,7 @@ pub struct Chain {
     pub base_fee: u64,
     /// lane nonce by contract (lower-case `0x` hex): `mtxNonce` answers it for any `from` and lane
     pub nonces: HashMap<String, u64>,
-    /// a router's keyed nonce by contract (G1, CTR-GOV-33): `mtxNonceFor` answers it for any target, `from` and lane, a map of
+    /// a router's keyed nonce by contract (G1, CTR-GOV-0033): `mtxNonceFor` answers it for any target, `from` and lane, a map of
     /// its own (review D-1: one number for both views hid a follow that read the wrong one)
     pub nonces_for: HashMap<String, u64>,
     /// the first block whose state holds `nonces` (below it `mtxNonce` answers 0; review T26 B-11)

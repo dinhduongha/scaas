@@ -28,7 +28,7 @@ contract DeploySend is Script {
         _run(planFile, 0, type(uint256).max);
     }
 
-    /// Change (owner 2026-11-15, NET-EVM-11): the plan's transactions `[from, to)` only, a batch of `deploy.sh evm`, which
+    /// Change (owner 2026-11-15, NET-EVM-0011): the plan's transactions `[from, to)` only, a batch of `deploy.sh evm`, which
     /// runs this once per batch after every receipt of the batch before has status 1: each transaction of the batch is
     /// measured on this run's fork of the chain as it is after those (the batches before it on chain), then sent.
     function run(string calldata planFile, uint256 from, uint256 to) external {

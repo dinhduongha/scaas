@@ -100,7 +100,7 @@ export function buildPayMeta(op, salt, meta) {
   return { op, entry: "mtx_pay_meta", salt, meta, digest: digest(op), text: signText(digest(op)) };
 }
 
-/** A native ALGO transfer cannot target a UA id (NET-ALL-21). */
+/** A native ALGO transfer cannot target a UA id (NET-ALL-0021). */
 export function send(op, { native = false } = {}) {
   if (native && op.to.kind === 1)
     throw new NativeToUa("a native send cannot go to a UA id (NET-ALL-21): pay the token instead");

@@ -8,7 +8,7 @@
 //!   member ‖ be64(keyId)`, the KEK's info `label ‖ aad ‖ 0x01 ‖ keccak256(kemPk)` built below (`appkey`), P14's checks
 //!   (`KemCheck`).
 //! - **K3** [`AppKeys::pqchat_chain`] gives `ck_0` as a chain position; [`AppKeys::pqchat_advance`] walks `n ≤` [`WALK_MAX`]
-//!   steps in one call (`PqChatTooFar` past it, CLI-PQC-14). A position records its chain and counter; only a position of
+//!   steps in one call (`PqChatTooFar` past it, CLI-PQC-0014). A position records its chain and counter; only a position of
 //!   this scope advances, seals or opens, and the public MAC refuses it (spec §5.3 items 2, 3).
 //! - **K4** [`AppKeys::pqchat_open_envelope`] (`k_env`, the GCM-SIV open, the bounded decode: public fields) and
 //!   [`AppKeys::pqchat_open_message`] (`mk`, `n`, the GCM-SIV open with the §6.4 AAD, `unpad`, the canonical check by
@@ -38,7 +38,7 @@ pub const CHAIN: &[u8] = b"scaas/pqchat/v1/chain";
 pub const ENV: &[u8] = b"scaas/pqchat/v1/env";
 pub const INFO: &[u8] = b"scaas/pqchat/v1/info";
 pub const HINT: &[u8] = b"scaas/pqchat/v1/hint";
-/// CLI-PQC-14: the most steps one walk takes from a held position.
+/// CLI-PQC-0014: the most steps one walk takes from a held position.
 pub const WALK_MAX: u64 = 1 << 20;
 /// The largest padded plaintext opened or sealed here (a Matrix event's 65,536 B bound).
 pub const PT_MAX: usize = 65_536;

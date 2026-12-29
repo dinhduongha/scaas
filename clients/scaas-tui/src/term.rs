@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The terminal guard (CLI-TUI-10, CLI-TUI-16, spec §8): raw mode, the alternate screen and bracketed paste on entry; on every
+//! The terminal guard (CLI-TUI-0010, CLI-TUI-0016, spec §8): raw mode, the alternate screen and bracketed paste on entry; on every
 //! exit the process handles (quit, `SIGHUP`, `SIGTERM`, `Internal`, a panic) the cells overwritten with spaces in two full
 //! frames, the cursor homed, then the modes left. The panic hook restores, prints only the panic's location and aborts: no
 //! unwind, nothing drawn or read after. [`harden`] turns core dumps off (`RLIMIT_CORE` 0; Linux `PR_SET_DUMPABLE` 0). UNAUDITED.
@@ -55,10 +55,10 @@ pub fn enter() -> Result<(), Refused> {
     Ok(())
 }
 
-/// The scrollback purge (CSI 3 J): only after a reveal where the alternate screen was not confirmed, on consent (CLI-TUI-16).
+/// The scrollback purge (CSI 3 J): only after a reveal where the alternate screen was not confirmed, on consent (CLI-TUI-0016).
 pub const PURGE: &[u8] = b"\x1b[3J";
 
-/// OSC 52: `text` onto the clipboard (CLI-TUI-14; the App gives it public values only, and only when turned on).
+/// OSC 52: `text` onto the clipboard (CLI-TUI-0014; the App gives it public values only, and only when turned on).
 pub fn osc52(text: &str) -> Vec<u8> {
     use base64::Engine;
     let b = base64::engine::general_purpose::STANDARD.encode(text);
@@ -144,7 +144,7 @@ pub fn restore() {
     let _ = crossterm::terminal::disable_raw_mode();
 }
 
-/// The panic hook (CLI-TUI-10): restore, print only the location (the message may hold data), abort.
+/// The panic hook (CLI-TUI-0010): restore, print only the location (the message may hold data), abort.
 pub fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
         // held until the abort: another thread drawing blocks at its next write, so no frame follows the restore

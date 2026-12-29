@@ -2,7 +2,7 @@
 
 # Factory and deployer patterns in common smart contracts, compared with the SCaaS OpenFactory
 
-Written 2026-10-20 at the owner's request, after the rulings of 2026-10-19 / 20 on CTR-ZTH-20 (plan
+Written 2026-10-20 at the owner's request, after the rulings of 2026-10-19 / 20 on CTR-ZTH-0020 (plan
 `docs/superpowers/plans/2026-10-19-pqzl-fs3.md` Task 5g-Z). The question is general: **how does a factory supply the
 dependencies of an implementation or an instance** (system addresses and parameters: registries, chain identity,
 entry points, oracles, fee recipients, routers, verifiers), **who chooses them** (the factory, an admin, governance,
@@ -38,7 +38,7 @@ contracts already follow the "fixed at deployment" pattern: `SmartKeyAccountFact
 constructor with `chainUid` (as ERC-4337 factories do with the EntryPoint), and `UARegistry` takes its per-kind
 verifier table as immutable constructor arguments.
 
-Owner rulings 2026-10-19 / 20 (Task 5g-Z; decisions.md CTR-ZTH-20, CTR-TOK-15 / -16 / -17):
+Owner rulings 2026-10-19 / 20 (Task 5g-Z; decisions.md CTR-ZTH-0020, CTR-TOK-0015 / -0016 / -0017):
 
 - `OpenFactory` keeps a per-kind, versioned **`Env`**: the canonical dependencies of that kind (for the Zether kinds
   the transfer, burn and inner-product verifiers and the disclosure contract per curve; for the PQZ kinds the fixed
@@ -51,7 +51,7 @@ Owner rulings 2026-10-19 / 20 (Task 5g-Z; decisions.md CTR-ZTH-20, CTR-TOK-15 / 
   confidential kinds. Existing tokens never change. The registrar key is the trust root for code (multisig or UA
   `msig` recommended; a timelock for new versions an option for 22776).
 - Rejected: an admin-managed verifier allowlist (moves the trust to the admin without fixing the root), clients pinning
-  canonical addresses only (the earlier CTR-ZTH-20), `CREATE2` / codehash pins in a library.
+  canonical addresses only (the earlier CTR-ZTH-0020), `CREATE2` / codehash pins in a library.
 
 ```mermaid
 flowchart LR
@@ -143,7 +143,7 @@ a token with a forged verifier [inference].
   [UUPS](https://github.com/OpenZeppelin/openzeppelin-contracts/blob/v5.7.0/contracts/proxy/utils/UUPSUpgradeable.sol)
   (upgrade logic in the implementation): per-instance upgrades by an admin. [source]
 - SCaaS uses only plain clones: a token's code is fixed at creation and a new release reaches only tokens created
-  later. A beacon would turn the registrar into an owner of every token's code, which CTR-TOK-15 / -17 exclude.
+  later. A beacon would turn the registrar into an owner of every token's code, which CTR-TOK-0015 / -0017 exclude.
   [inference]
 
 ### 3.5 Compound III (Comet)
@@ -248,11 +248,11 @@ model (fixed address, changed only by a chain upgrade).
     the transaction is under the 128 KB pool limit. The factory route adds no new limit compared with a direct
     `0x4e59` deployment: the same EIP-3860 check applies to the factory's `CREATE2`. [estimate]
   - gas, **corrected 2026-10-27 (review C5-1)**: the old figure (code deposit 200 × 60,105 ≈ 12.0 M, ≈ 12.9 M in all,
-    "3.8 M to spare under 2^24") is the pre-Amsterdam schedule. Under EIP-8037 (Amsterdam, NET-EVM-06) the code deposit is
+    "3.8 M to spare under 2^24") is the pre-Amsterdam schedule. Under EIP-8037 (Amsterdam, NET-EVM-0006) the code deposit is
     state gas at 1,530 per byte, 61,519 B = 94.1 M for `WrappedPqzToken`, on top of about 4.1 M regular gas (measured,
     `PqzWrapped.t.sol`), and the transaction's gas may not exceed the block gas limit: a release needs
     `runtime × 1,530 + 2^24`, about 75.8 M (`NormalToken`) to 110.9 M (`WrappedPqzToken`), see
-    [NET-EVM-06](../networks/evm.md#NET-EVM-06). [measured]
+    [NET-EVM-0006](../networks/evm.md#NET-EVM-0006). [measured]
   - every `Env` entry kept as an `immutable` is inlined as a 32-byte `PUSH32` at each place the code reads it, so
     `WrappedPqzToken` (5,431 B under 65,536) has room for at most ≈ 170 such references [inference].
 
@@ -287,8 +287,8 @@ model (fixed address, changed only by a chain upgrade).
 - **Instance lifecycle**: Uniswap V2 / V3 / Aztec (immutable instances, new versions beside old ones), so a bad
   release cannot reach existing tokens, and a good fix cannot either: holders of a token on a deprecated version
   migrate by moving to a new token. [inference]
-- **Openness**: anyone may create from any non-deprecated version (CTR-TOK-15), with provenance for clients
-  (CTR-TOK-17); `createTokenUnregistered` for plain kinds is the V4-hook / Safe-singleton freedom, marked unvetted.
+- **Openness**: anyone may create from any non-deprecated version (CTR-TOK-0015), with provenance for clients
+  (CTR-TOK-0017); `createTokenUnregistered` for plain kinds is the V4-hook / Safe-singleton freedom, marked unvetted.
   [inference]
 
 ## 8. Gaps the industry covers that SCaaS does not (yet)

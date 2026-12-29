@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The endpoints screen: per chain profile its RPC policy and what it tolerates, then the RPC list and the gateway list apart; per
-//! endpoint its index, "decides" on the first, class, label, host or "label only", health. Never a URL (CLI-RPC-11). UNAUDITED.
+//! endpoint its index, "decides" on the first, class, label, host or "label only", health. Never a URL (CLI-RPC-0011). UNAUDITED.
 
 use super::layout::wrapped;
 use super::Look;

@@ -59,7 +59,7 @@ pub enum ExecuteMsg {
         payload: Binary,
         auth: Auth,
     },
-    /// CTR-MTX-26: the same signed `pay` op, plus `(salt, meta)` unsigned: `pay_ref == metaPayId(salt, meta)`,
+    /// CTR-MTX-0026: the same signed `pay` op, plus `(salt, meta)` unsigned: `pay_ref == metaPayId(salt, meta)`,
     /// `lane == payLane(pay_ref)`, `nonce == 0`; emits `payment_meta` before `payment_settled`.
     RelayPayMeta {
         payload: Binary,
@@ -286,7 +286,7 @@ pub fn execute(deps: DepsMut, env: Env, info: MessageInfo, msg: ExecuteMsg) -> S
     }
 }
 
-/// `pay_meta`: `(salt, meta)` of a `RelayPayMeta` (CTR-MTX-26), checked against the signed op before anything moves.
+/// `pay_meta`: `(salt, meta)` of a `RelayPayMeta` (CTR-MTX-0026), checked against the signed op before anything moves.
 fn relay(
     deps: DepsMut,
     env: Env,

@@ -303,7 +303,7 @@ async fn chain_topics() {
         pq.resolve_ref(&unlisted).await,
         RefState::Unverified(RefFault::Unlisted)
     );
-    // G5 (CTR-CHAT-31): a pinned contentHash names one version, rebuilt from state: bob's post at versions 1 and 2 (an edit)
+    // G5 (CTR-CHAT-0031): a pinned contentHash names one version, rebuilt from state: bob's post at versions 1 and 2 (an edit)
     // verifies; a hash of no version does not
     for v in [1, 2] {
         let pinned = PqEntryRef {
@@ -326,7 +326,7 @@ async fn chain_topics() {
         RefState::Unverified(RefFault::HashMismatch)
     );
 
-    // F6, G7 (CTR-CHAT-30): the feed's rows in one call, newest first, ranked over the window, the fold at the user's threshold
+    // F6, G7 (CTR-CHAT-0030): the feed's rows in one call, newest first, ranked over the window, the fold at the user's threshold
     let posts = List::Posts(tid.clone());
     let total = pq.page(&on, &posts, 0, 0).await.unwrap().total;
     let newest = pq.page_newest(&on, &posts, total, 2).await.unwrap();

@@ -423,13 +423,13 @@ async fn vault_on_anvil() {
         std::thread::sleep(Duration::from_millis(800));
         p.write(b"\x19");
     };
-    // the vault write's review (CLI-SDK-36): signed on this confirm, quoted from the gas rows or unquoted
+    // the vault write's review (CLI-SDK-0036): signed on this confirm, quoted from the gas rows or unquoted
     read(
         &mut p,
         "Ctrl-Y: sign, then send or review again",
         &["max cost", "unquoted: no gas row"],
     );
-    // CLI-PQV-18: sent at once within the reviewed quote, else a second review of the fresh one and its own confirm
+    // CLI-PQV-0018: sent at once within the reviewed quote, else a second review of the fresh one and its own confirm
     assert!(
         p.wait_until(Duration::from_secs(120), |b| {
             let s = rows_of(&screen(b)).join("\n");

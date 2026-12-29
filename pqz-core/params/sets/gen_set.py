@@ -110,7 +110,7 @@ def keccak256(data):
     return b"".join(a[i % 5][i // 5].to_bytes(8, "little") for i in range(4))
 
 
-# the retired ids (decisions CTR-PQZ-09): never a set's id; pqz-stmt's tests refuse them
+# the retired ids (decisions CTR-PQZ-0009): never a set's id; pqz-stmt's tests refuse them
 RETIRED = {
     "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v1": None,
     "scaas/pqz/lnp22/mlwe-d64k32-q42l4/v2": "2e07e6ed1fd303a08c89b3eab6e8423fdfb8f31202958dd682a0619313798c2f",
@@ -131,7 +131,7 @@ RETIRED |= {
         "scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v2",
     )
 }
-# the R0-fix ids (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-4b: T-35 / T-36; by chain reset only)
+# the R0-fix ids (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-0004b: T-35 / T-36; by chain reset only)
 RETIRED |= {
     lab: keccak256(lab.encode()).hex()
     for lab in (
@@ -149,7 +149,7 @@ RETIRED |= {
 def ids(name):
     """{"pqzl": (label, id), "pqzl_split": (label, id), "pqzh": (label, id)} of the set (no pqzh for a set without
     pqzh = true): keccak256 of set.toml's pqzl_id / pqzl_split_id / pqzh_id labels. pqzl_split is PQZL_SPLIT_ID, the id of
-    opening tokens (three-key spec K3-4: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's). A label
+    opening tokens (three-key spec K3-0004: R_TXS, burn / refresh, R_DS; OFFCHAIN only, never the precompile's). A label
     names the parameters it fixes (PQZL d64k<k>-q<log2q>, PQZH fq<log2q>-n<n>k<k>t<t> of [pqzh_preset]), so a label that
     no longer matches its set fails here"""
     t = load(name)
@@ -512,7 +512,7 @@ def specs(name):
         ("e2_t, ", "e2"),
     )
     spec("tx0", f"R_TX0 (auditor off): R_TX without e2_a; {tx_bits} bits", ks, Bs, 2, tx_bits, 64, ("e2_t, ", "e2"))
-    # PQZL_SPLIT_ID's op 1 (three-key spec K3-4, CTR-PQZ-04's split randomness): the leg's (r, e1) for u, v_t, v_a and
+    # PQZL_SPLIT_ID's op 1 (three-key spec K3-0004, CTR-PQZ-0004's split randomness): the leg's (r, e1) for u, v_t, v_a and
     # the sender's own (r_f, e1_f) for u_f, v_f; two randomness groups, the bits of R_TX
     ks2, Bs2 = debit(2)
     spec(
@@ -586,7 +586,7 @@ def lengths(k):
             "DISCLOSE-SENDER": 288 + 2 * pk + v,
             "DISCLOSE-RECEIVER": 288 + 2 * pk + v,
             "DISCLOSE-AUDITOR": 288 + 2 * pk + v,
-            # PQZL_SPLIT_ID's op 1 (three-key spec K3-4): TRANSFER / TRANSFER0 with u_f appended
+            # PQZL_SPLIT_ID's op 1 (three-key spec K3-0004): TRANSFER / TRANSFER0 with u_f appended
             "TRANSFER-SPLIT": h + 6 * pk + 4 * v,
             "TRANSFER-SPLIT0": h + 5 * pk + 3 * v,
         },
@@ -1213,7 +1213,7 @@ def main(argv):
 
 
 def selfcheck():
-    # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-09)
+    # Keccak-256, not SHA3-256: the retired PQZL v1..v3 / PQZH v1 ids (pqz_kat.py's keccak256, decisions CTR-PQZ-0009)
     for lab, h in RETIRED.items():
         assert h is None or keccak256(lab.encode()).hex() == h, lab
     assert keccak256(b"").hex() == "c5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470"
@@ -1230,7 +1230,7 @@ def selfcheck():
     )
     assert (c["BETA_S"], c["BETA_E"], c["ZETA"], c["INVZ3"]) == (36, 164, 3367489746414, 1030556764475)
     assert lengths(32)["stmt"]["TRANSFER"] == 83_072 and lengths(32)["bundle"] == 16_688
-    assert lengths(32)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32)["stmt"]["TRANSFER-SPLIT0"] == 82_944  # K3-4
+    assert lengths(32)["stmt"]["TRANSFER-SPLIT"] == 99_456 and lengths(32)["stmt"]["TRANSFER-SPLIT0"] == 82_944  # K3-0004
     # T-26: SET_DIGEST covers every constant; one edited constant (value, name or type), or a dropped one, fails; the
     # digest line itself and the comments do not count
     sol = sol_text(N2048)

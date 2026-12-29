@@ -18,7 +18,7 @@ export const SCRYPT = Object.freeze({ N: 2 ** 17, r: 8, p: 1, dkLen: 32 });
 const VERSION = 2;
 /** A vault id: a lower-case UUID v4. */
 export const VAULT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const PIN_N = Object.freeze([2 ** 15, 2 ** 16, 2 ** 17]); // CLI-SGN-21: the only N an envelope may carry
+const PIN_N = Object.freeze([2 ** 15, 2 ** 16, 2 ** 17]); // CLI-SGN-0021: the only N an envelope may carry
 const PRF_INFO = utf8ToBytes("scaas-clientkeys-vault-v1/prf");
 /** An error with the status name every client shares (`VaultOpen`, `VaultParams`, `VaultVersion`, `VaultFormat`, `Argument`;
  *  ua-rs-sign §8.1). */
@@ -26,7 +26,7 @@ const refuse = (code, message) => {
   throw Object.assign(new Error(message), { code });
 };
 const SEED_LENGTHS = Object.freeze([16, 20, 24, 28, 32]); // BIP-39 entropy of 12, 15, 18, 21, 24 words
-/** The key lock (user-profiles spec §7.4, CLI-UPR-24): an imported key under its own passphrase, a pin envelope only. */
+/** The key lock (user-profiles spec §7.4, CLI-UPR-0024): an imported key under its own passphrase, a pin envelope only. */
 const KEY_LOCKED = "native-import-locked:";
 const keyLocked = (vault) => typeof vault.label === "string" && vault.label.startsWith(KEY_LOCKED);
 
@@ -160,7 +160,7 @@ async function dekFrom(vault, { pin, prfOutput }) {
     }
   }
   const p = vault.pin;
-  // CLI-SGN-21: refuse a stored envelope outside the known parameters before scrypt runs (a crafted N would exhaust memory).
+  // CLI-SGN-0021: refuse a stored envelope outside the known parameters before scrypt runs (a crafted N would exhaust memory).
   if (!PIN_N.includes(p?.N) || p.r !== 8 || p.p !== 1) refuse("VaultParams", "Unsupported vault parameters.");
   const kek = await pinKey(pin, fromB64url(p.salt), { N: p.N, r: p.r, p: p.p, dkLen: 32 });
   try {

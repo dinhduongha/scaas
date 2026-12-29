@@ -18,7 +18,7 @@ import math
 
 MAX_TX_SIZE, NODE_GAS, EIP7825, BODY, PROXY, BLOCK = 1_048_576, 16_000_000, 1 << 24, 1_048_576, 2 << 20, 80_000_000
 PK, CT, U, V = 16_384, 16_512, 16_384, 128
-INLINE_MAX = 16  # CTR-PQZ-08
+INLINE_MAX = 16  # CTR-PQZ-0008
 SIG = 3_309  # ML-DSA-65
 OP1 = {("PQZL", 1): 5_409_000, ("PQZL", 0): 5_223_000, ("PQZH", 1): 4_225_000, ("PQZH", 0): 4_021_000}
 # (system, M, A) -> (proof bytes max, verify p99 ms); M = 1 row is the ratio base

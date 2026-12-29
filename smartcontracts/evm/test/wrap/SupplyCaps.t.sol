@@ -87,7 +87,7 @@ contract ReenterLeg {
     }
 }
 
-/// Round 3zc (spec 2026-11-13-burner-wrap-caps.md §3, §6; CTR-GOV-30), kind `WRAPPED` (the library every wrapped kind
+/// Round 3zc (spec 2026-11-13-burner-wrap-caps.md §3, §6; CTR-GOV-0030), kind `WRAPPED` (the library every wrapped kind
 /// shares): the counter `totalWrapped` on every wrap and unwrap path of this kind (exact deltas on a 3:1 leg, where the
 /// units an unwrap burns differ from those it names), the wrap cap `maxWrapSupply`, the two delayed setters under bit 31
 /// with their floors at the apply, and the views. The confidential and regulated kinds: `SupplyCapsKinds.t.sol`. UNAUDITED.

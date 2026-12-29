@@ -52,7 +52,7 @@ library EnvKit {
     }
 
     /// @dev The address of the caller's `k`-th CREATE from now (1: the next one). `configureChain` requires the router's
-    ///      `factory()` to be the factory (CTR-GOV-33, G-3), so a router built before its factory names this prediction:
+    ///      `factory()` to be the factory (CTR-GOV-0033, G-3), so a router built before its factory names this prediction:
     ///      `new GovernanceRouter(..., EnvKit.nextCreate(2))` then `EnvKit.factory(...)`, with no CREATE in between.
     function nextCreate(uint256 k) internal view returns (address) {
         return vm.computeCreateAddress(address(this), vm.getNonce(address(this)) + k - 1);
@@ -94,7 +94,7 @@ library EnvKit {
     }
 
     /// @dev A `ComplianceRegistry`'s `chainUid` read from its storage slot 1 (after `govRouter` and `_lastId` in slot 0), not
-    ///      by a call: the `chainUid_` argument of `setKycProvider` / `setCompliance` right after a `vm.prank` (CTR-GOV-28).
+    ///      by a call: the `chainUid_` argument of `setKycProvider` / `setCompliance` right after a `vm.prank` (CTR-GOV-0028).
     ///      `test_regUidOf_slot` (RegistryAdmin.t.sol) pins the slot.
     function regUidOf(address r) internal view returns (bytes32) {
         return vm.load(r, bytes32(uint256(1)));

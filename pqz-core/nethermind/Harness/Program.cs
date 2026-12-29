@@ -15,7 +15,7 @@ using Nethermind.Logging;
 using Nethermind.Pqz;
 using Nethermind.Serialization.Json;
 
-// P6f Task 4: the P/Invoke boundary harness (CTR-PQZ-10 "P/Invoke harness under the .NET host"), through
+// P6f Task 4: the P/Invoke boundary harness (CTR-PQZ-0010 "P/Invoke harness under the .NET host"), through
 // PqzPrecompile.Run / MlDsa*Precompile.Run, never the C ABI directly.
 //   Harness run   <ffiDir> <corpus.jsonl> <repoRoot> [--minutes N] [--threads 8] [--seed S]
 //   Harness fault <hooksDir> <corpus.jsonl> [variant] (test child: status 4 through PqzPrecompile.Run ⇒ exit 120;
@@ -506,7 +506,7 @@ static class Run
     {
         static bool V(JsonNode? v) => v!.GetValueKind() == System.Text.Json.JsonValueKind.String ? bool.Parse((string)v!) : (bool)v!;
         static byte[] H(string s) => Convert.FromHexString(s.StartsWith("0x") ? s[2..] : s);
-        static int Lvl(int pk) => pk == MlDsa.Pk44 ? 44 : pk == MlDsa.Pk65 ? 65 : 87; // 87: CTR-UA-39
+        static int Lvl(int pk) => pk == MlDsa.Pk44 ? 44 : pk == MlDsa.Pk65 ? 65 : 87; // 87: CTR-UA-0039
         List<(int, byte[], bool)> l = [];
         JsonObject ext = JsonNode.Parse(File.ReadAllText(Path.Combine(root, "smartcontracts/vectors/ua/pq_external.json")))!.AsObject();
         foreach (JsonNode? c in ext["eip8355"]!["cases"]!.AsArray())

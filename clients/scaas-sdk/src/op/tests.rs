@@ -3398,7 +3398,7 @@ async fn bls_multi_register_quote_by_n() {
     );
 }
 
-/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): a group registration goes to `kindHome(0x0121)` of the chain profile's
+/// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-0065): a group registration goes to `kindHome(0x0121)` of the chain profile's
 /// registry, which must be that registry: another home (the registry carries the kind verify-only) is `RegistrationVerifyOnly`,
 /// none `RegistrationKindDisabled`, nothing quoted or sent; control: the registry its own home quotes.
 #[tokio::test(flavor = "multi_thread")]
@@ -3579,7 +3579,7 @@ async fn resend_of_a_self_relay_to_the_gateways_posts_to_them() {
     assert_eq!(state::row(&t.sdk, &op).await.unwrap().path, "gateway");
 }
 
-/// Review T26 B-6 (CLI-RPC-09, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
+/// Review T26 B-6 (CLI-RPC-0009, spec §13.4): a send nothing accepted is not `sent`. Every gateway unreachable keeps the row
 /// `signed`, so `resume` posts it again; every gateway refusing is `sent` with `GivenUpByEveryNode` (the twin,
 /// `submit_returns_after_the_row_write`).
 #[tokio::test(flavor = "multi_thread")]
@@ -3668,7 +3668,7 @@ async fn resume_leaves_another_familys_row() {
     );
 }
 
-/// Review T26 B-7 (ARCH-POS-15, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
+/// Review T26 B-7 (ARCH-POS-0015, spec §4: a source that differs is not used): a gateway that cannot be read, or announces
 /// another `chain_uid`, is left out; the quote names the others and the operation is posted to them only. None left:
 /// refused. The twin: two good gateways both take it.
 #[tokio::test(flavor = "multi_thread")]
@@ -3712,7 +3712,7 @@ async fn a_gateway_down_or_of_another_chain_is_left_out() {
     assert_eq!(gateway_quote(&t, &p).await.gateways, vec![0, 1]);
 }
 
-/// Review T26 B-11 (CLI-RPC-09, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
+/// Review T26 B-11 (CLI-RPC-0009, owner 2026-11-17, T13 S7): under `strict_majority` a relayed operation's failed-for-good
 /// (`Consumed`, `Expired`) rests on the agreed read at the `finalized` block; a chain profile whose final block is a depth reads the
 /// finalized block again when its own read shows one. The nonce spent at the depth's block but not at `finalized`: in
 /// flight; spent at `finalized` too: `Consumed`. The twin under `failover` ends at the depth (one endpoint's basis).
@@ -3763,7 +3763,7 @@ async fn strict_majority_ends_a_failed_operation_at_the_finalized_block() {
     }
 }
 
-/// Review D-1 (G1, CTR-GOV-33): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
+/// Review D-1 (G1, CTR-GOV-0033): a router op of a derived id is followed on the map the router checks it on, `mtxNonceFor`, as
 /// prepare and submit read it. A UA administering targets of two generations: the router's one map (`mtxNonce`) at 5, the
 /// target's keyed map at 0. The op signed at keyed nonce 0 stays in flight while the keyed map is at 0, whatever the one map
 /// says, and is `Consumed` once the keyed map passes it.
@@ -3807,7 +3807,7 @@ async fn a_router_ops_follow_reads_the_target_keyed_nonce() {
     );
 }
 
-/// G1 (CTR-GOV-33): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
+/// G1 (CTR-GOV-0033): a router op of a derived id reads `mtxNonceFor(target, from, lane)`; a native id, another kind or no target
 /// `mtxNonce(bytes32,uint256)`.
 #[test]
 fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
@@ -3839,7 +3839,7 @@ fn a_router_ops_derived_lane_reads_the_target_keyed_nonce() {
     );
 }
 
-// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-18; owner 2026-11-28 (4)) ---
+// --- user-profiles plan W4: an operation marked `imported` (spec §10.1, §14; CLI-UPR-0018; owner 2026-11-28 (4)) ---
 
 /// The fake chain's JSON-RPC requests so far.
 fn reads(t: &T) -> usize {

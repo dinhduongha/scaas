@@ -6,7 +6,7 @@ import {MlDsa} from "./MlDsa.sol";
 import {PqUA} from "./PqUA.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title ML-DSA verify-only verifiers (spec 2026-11-19-registry-verify-only-kinds §2, §5, §9; CTR-UA-58, CTR-UA-68).
+/// @title ML-DSA verify-only verifiers (spec 2026-11-19-registry-verify-only-kinds §2, §5, §9; CTR-UA-0058, CTR-UA-0068).
 /// @notice A later registry generation carries an ML-DSA kind its predecessor enables **verify-only** with one of these: the
 ///         consumer checks of a predecessor's record through a precompile that did not exist when the holder was deployed
 ///         (owner (b), R3, R4, P2, P11, P20, M7; plan Task 9, owner C4: one file, a shared base, one contract per kind).
@@ -68,7 +68,7 @@ abstract contract MldsaVerifyOnly is IUAPopVerifier, IUAVerifyOnlyVerifier {
         return verify(keyData, message, sig);
     }
 
-    /// Key form 1: the holder's cached parts (`chunks`, the pointers its registry wrote from an authenticated key, CTR-UA-23 MD-10;
+    /// Key form 1: the holder's cached parts (`chunks`, the pointers its registry wrote from an authenticated key, CTR-UA-0023 MD-10;
     /// the registry passes only pointers read from the holder on the line of the deploy book, F13).
     function verifyCached(bytes calldata chunks, bytes32 message, bytes calldata sig) external view returns (bool) {
         MlDsa.Params memory P = _params();

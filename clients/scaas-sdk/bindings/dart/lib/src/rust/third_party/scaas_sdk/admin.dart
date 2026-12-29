@@ -255,7 +255,7 @@ abstract class Admin implements RustOpaqueInterface {
   /// `Argument` for another domain kind.
   Future<String> signPqzAuditorConsent({required AuditorConsent req});
 
-  /// Signs a rescue-vault operation (CTR-GOV-25): the typed data `scaas-ua` builds from the named fields
+  /// Signs a rescue-vault operation (CTR-GOV-0025): the typed data `scaas-ua` builds from the named fields
   /// (`rescue_vault_typed_data`, the vault's chain-neutral domain), signed by the admin's native EVM key; the review is the
   /// operation itself. `Argument`: `seq` 0, a zero rescuer, a new admin that is not a native UA, a key that is not an EVM key.
   Future<SignedRescue> signRescueVault({required RescueVault req});
@@ -393,7 +393,7 @@ class UaAcceptAdmin {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -445,7 +445,7 @@ class UaApproveDexRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -522,7 +522,7 @@ class UaApproveRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -608,7 +608,7 @@ class UaApproveTokenRelease {
   final String adminGeneration;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -679,7 +679,7 @@ class UaCancelGrant {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -730,7 +730,7 @@ class UaCancelNonce {
   final String batch;
   final String lane;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -776,7 +776,7 @@ class UaCancelNonceFor {
   final String target;
   final String lane;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -824,7 +824,7 @@ class UaCancelRate {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -872,7 +872,7 @@ class UaCreateDex {
   final String salt;
   final String config;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -931,7 +931,7 @@ class UaCreateInstance {
   final String salt;
   final String initCall;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -995,7 +995,7 @@ class UaCreateToken {
   final String salt;
   final String config;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1054,7 +1054,7 @@ class UaDeprecateDex {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1109,7 +1109,7 @@ class UaDeprecateRelease {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1169,7 +1169,7 @@ class UaDeprecateToken {
   final String version;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1224,7 +1224,7 @@ class UaDisableFeature {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1274,7 +1274,7 @@ class UaDisableWrap {
   final String leg;
   final String reason;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1326,7 +1326,7 @@ class UaEnableFeature {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1374,7 +1374,7 @@ class UaExecuteRate {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1421,7 +1421,7 @@ class UaForceTransfer {
   final String recordId;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1475,7 +1475,7 @@ class UaFreeze {
   final String refId;
   final String recordId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1531,7 +1531,7 @@ class UaGrantRole {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1584,7 +1584,7 @@ class UaMint {
   final String to;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1637,7 +1637,7 @@ class UaMintToUA {
   final String to;
   final String amount;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1692,7 +1692,7 @@ class UaOperatorTransfer {
   final String amount;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1751,7 +1751,7 @@ class UaPause {
   final String refId;
   final String until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1802,7 +1802,7 @@ class UaPqzCancelVerifier {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1847,7 +1847,7 @@ class UaPqzRevokeVerifier {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1893,7 +1893,7 @@ class UaPqzSetVerifier {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -1944,7 +1944,7 @@ class UaProposeRate {
   final String num;
   final String den;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2002,7 +2002,7 @@ class UaPublishClassEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2061,7 +2061,7 @@ class UaPublishDexEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2115,7 +2115,7 @@ class UaPublishTokenEnv {
   final String envVersion;
   final String env;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2175,7 +2175,7 @@ class UaRecordOrder {
   final String maxAmount;
   final String freezeUntil;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2238,7 +2238,7 @@ class UaRenounceAdmin {
   final String batch;
   final String target;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2284,7 +2284,7 @@ class UaRenounceRole {
   final String target;
   final String bit;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2333,7 +2333,7 @@ class UaRevokeApproval {
   final String target;
   final String key;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2383,7 +2383,7 @@ class UaRevokeOrder {
   final String recordId;
   final String reasonRef;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2436,7 +2436,7 @@ class UaRevokeRole {
   final String bit;
   final String account;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2489,7 +2489,7 @@ class UaSetAllowed {
   final List<String> accounts;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2543,7 +2543,7 @@ class UaSetAuditorKey {
   final String epoch;
   final String pop;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2600,7 +2600,7 @@ class UaSetAuditorUA {
   final String epoch;
   final String consent;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2655,7 +2655,7 @@ class UaSetChainEntries {
   final String target;
   final String entries;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2706,7 +2706,7 @@ class UaSetClassKindEnabled {
   final String kind;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2763,7 +2763,7 @@ class UaSetCompliance {
   final List<String> flags;
   final List<String> until;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2819,7 +2819,7 @@ class UaSetDenied {
   final List<String> accounts;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2872,7 +2872,7 @@ class UaSetExchangeTarget {
   final String exchangeTarget;
   final bool listed;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2925,7 +2925,7 @@ class UaSetFeeSplit {
   final String relayerSharePpm;
   final String treasury;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -2979,7 +2979,7 @@ class UaSetGrant {
   final String holder;
   final String terms;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3035,7 +3035,7 @@ class UaSetKycProvider {
   final String provider;
   final bool enabled;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3087,7 +3087,7 @@ class UaSetListedOnly {
   final String target;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3138,7 +3138,7 @@ class UaSetMarket {
   final String quote;
   final bool listed;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3193,7 +3193,7 @@ class UaSetMaxSupply {
   final String target;
   final String maxSupply;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3242,7 +3242,7 @@ class UaSetMaxWrapSupply {
   final String target;
   final String maxWrapSupply;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3291,7 +3291,7 @@ class UaSetProofStore {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3340,7 +3340,7 @@ class UaSetTaxRate {
   final String target;
   final String ratePpm;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3389,7 +3389,7 @@ class UaSetTaxRecipient {
   final String target;
   final String taxRecipient;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3439,7 +3439,7 @@ class UaSetTokenKindEnabled {
   final String kind;
   final bool on_;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3491,7 +3491,7 @@ class UaSetVerifierFee {
   final String target;
   final String next;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3543,7 +3543,7 @@ class UaSetWrapLimits {
   final bool wrapList;
   final bool unwrapList;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3603,7 +3603,7 @@ class UaSetWrapMember {
   final bool canWrap;
   final bool canUnwrap;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3658,7 +3658,7 @@ class UaTransferAdmin {
   final String target;
   final String newAdmin;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3708,7 +3708,7 @@ class UaUnfreeze {
   final String account;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 
@@ -3760,7 +3760,7 @@ class UaUnpause {
   final String target;
   final String refId;
 
-  /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+  /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
   final String? chainUid;
   final Envelope envelope;
 

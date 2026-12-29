@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The vault screens (plan T14 part A; spec §5.10; CLI-PQV-04, CLI-PQV-05, CLI-PQV-06, CLI-PQV-08, CLI-PQV-11, CLI-TUI-05,
-//! CLI-TUI-14, CLI-TUI-16): the view models and render functions over `pqvault-core`'s types with fixed data, and the App and
+//! The vault screens (plan T14 part A; spec §5.10; CLI-PQV-0004, CLI-PQV-0005, CLI-PQV-0006, CLI-PQV-0008, CLI-PQV-0011, CLI-TUI-0005,
+//! CLI-TUI-0014, CLI-TUI-0016): the view models and render functions over `pqvault-core`'s types with fixed data, and the App and
 //! Runner over a real `Sdk` (a memory store, the repository seed) and `pqvault-core` through a seam that plays the chain: the
 //! catalogue, the registry's KEM keys of the repository seed's vault UAs (as `pqvault-core`'s tests/devices.rs), every
 //! signature accepted, and the instance's item records kept as its calls write them (no transaction: `call` stands for the
@@ -200,7 +200,7 @@ fn ua_key(seed: &str) -> KeyRef {
 
 // ------------------------------------------------------------------ the view models and screens
 
-/// CLI-PQV-11: a vault the user did not create and has not accepted is drawn with its creator, admins and members (each
+/// CLI-PQV-0011: a vault the user did not create and has not accepted is drawn with its creator, admins and members (each
 /// member's key id) and offers accept and decline only: never an unlock (so never its items). The control: the same vault
 /// accepted offers the unlock and no accept.
 #[test]
@@ -241,7 +241,7 @@ fn pending_vault_shown_only() {
     assert!(v.ops().is_empty());
 }
 
-/// CLI-PQV-08: the label first on the list, an item and an empty list; the instance and where it came from on each
+/// CLI-PQV-0008: the label first on the list, an item and an empty list; the instance and where it came from on each
 /// (owner 2026-11-27): the catalogue, or `tui.toml` said as such.
 #[test]
 fn unaudited_label() {
@@ -269,7 +269,7 @@ fn unaudited_label() {
     assert!(FROM_CONFIG.contains("tui.toml") && FROM_CONFIG.contains("not the factory catalogue"));
 }
 
-/// CLI-PQV-04: a login's `password`, a `totp`'s `secret`, an `sshKey`'s `privateKey`, a card's number: drawn as the fixed
+/// CLI-PQV-0004: a login's `password`, a `totp`'s `secret`, an `sshKey`'s `privateKey`, a card's number: drawn as the fixed
 /// placeholder until revealed; the public fields drawn as they are. `Debug` of an item names none of them. The control: the
 /// revealed field's canary is on the frame (the check can see it).
 #[test]
@@ -290,7 +290,7 @@ fn item_secret_fields_hidden() {
     assert!(s.contains("ssh-ed25519 pub"), "a public key is public");
 }
 
-/// CLI-PQV-16 (review D-10): each field drawn by the kind `pqvault-core` gives it, with no secret table in the TUI: a
+/// CLI-PQV-0016 (review D-10): each field drawn by the kind `pqvault-core` gives it, with no secret table in the TUI: a
 /// `Secret` (here the custom field that declares itself secret) as the placeholder until its reveal; a `Plain` one (a custom
 /// field that does not, a note's body) as it is; an `Opaque` one (a field this client does not know) as the opaque mark,
 /// never decoded, never revealed. The controls: the secret custom field's canary appears on its reveal, the plain ones at
@@ -331,7 +331,7 @@ fn field_kinds_drawn() {
     assert!(!format!("{it:?}").contains("cnry"));
 }
 
-/// CLI-PQV-04, CLI-TUI-16: the reveal key shows that one field; a public field is never "revealed"; the clock starts at the
+/// CLI-PQV-0004, CLI-TUI-0016: the reveal key shows that one field; a public field is never "revealed"; the clock starts at the
 /// first tick and hides it at 30 s (and `tick` says so, for the overwrite); `hide` (a lock, a screen change, leaving) does
 /// the same. The App half is `reveal_hidden_by_the_app`.
 #[test]
@@ -461,7 +461,7 @@ impl vte::Perform for Scan {
     }
 }
 
-/// CLI-TUI-05: a title and a note holding U+202E, an OSC 52 sequence and `https://` are drawn escaped: no control byte on
+/// CLI-TUI-0005: a title and a note holding U+202E, an OSC 52 sequence and `https://` are drawn escaped: no control byte on
 /// the frame, no `://`; the frame's bytes as a terminal gets them hold no OSC (a VT parser over a crossterm backend's
 /// output). The control: the same text raw holds one.
 #[test]
@@ -579,7 +579,7 @@ fn vault_codes_have_messages() {
     }
 }
 
-/// CLI-TUI-04: an item reaches no log line and no `Debug`: the `--log` line of a `VaultItems` result and an item's `Debug`
+/// CLI-TUI-0004: an item reaches no log line and no `Debug`: the `--log` line of a `VaultItems` result and an item's `Debug`
 /// name no title or value. The control: the item's frame does draw its title.
 #[test]
 fn vault_item_not_logged() {
@@ -630,7 +630,7 @@ struct Chainstate {
     /// signatures asked
     signs: usize,
     catalogue: Vec<Addr>,
-    /// the quote before the signature has no gas row (CLI-SDK-36: `None`)
+    /// the quote before the signature has no gas row (CLI-SDK-0036: `None`)
     unquoted: bool,
     /// the fresh call's `max_cost` (wei; `None`: the reviewed one, 100000)
     fresh: Option<&'static str>,
@@ -1389,7 +1389,7 @@ fn value_of<'a>(f: &'a [ReviewField], name: &str) -> Option<&'a str> {
 
 // ------------------------------------------------------------------ the App and Runner
 
-/// CLI-PQV-06 through the TUI's vault holder: a 12-word seed set and a native key are `SeedNotPqRooted`, a classical kind
+/// CLI-PQV-0006 through the TUI's vault holder: a 12-word seed set and a native key are `SeedNotPqRooted`, a classical kind
 /// `UaKindNotPq`, before any call (pqvault-core's P1; its own tests prove no SDK call). A pending vault is refused by the TUI
 /// (`Pending`) before `unlock` is called; the control, the same state accepted, reaches pqvault-core (which refuses a vault
 /// with no epoch, `ChainUnverified`). `lock_all` leaves nothing unlocked.
@@ -1503,7 +1503,7 @@ async fn instance_from_the_catalogue_() {
     );
 }
 
-/// CLI-TUI-16, CLI-PQV-05: the vault passphrase in a secret field, the frame the same after 1 and 40 characters; a wrong one
+/// CLI-TUI-0016, CLI-PQV-0005: the vault passphrase in a secret field, the frame the same after 1 and 40 characters; a wrong one
 /// is `PassphraseWrong` by code on the form and nothing is sent (no call prepared, no signature, no write command); the
 /// right one lists the items by type and title.
 async fn vault_unlock_secret_field_() {
@@ -1544,7 +1544,7 @@ async fn vault_unlock_secret_field_() {
     assert!(!s.contains(PASS) && !s.contains(PASSWORD));
 }
 
-/// CLI-PQV-04, CLI-TUI-16 in the App: the reveal key `v` on the item's password shows it; the 30 s tick, another key of the
+/// CLI-PQV-0004, CLI-TUI-0016 in the App: the reveal key `v` on the item's password shows it; the 30 s tick, another key of the
 /// view, leaving the item, a screen change and the seed's lock each hide it with the cells overwritten; the lock closes the
 /// view.
 async fn reveal_hidden_by_the_app_() {
@@ -1600,7 +1600,7 @@ async fn reveal_hidden_by_the_app_() {
     assert!(matches!(d.app.accounts.view, View::List));
 }
 
-/// CLI-TUI-14: no key copies an item's field, with the clipboard on or off (the copy key is not offered on the items or an
+/// CLI-TUI-0014: no key copies an item's field, with the clipboard on or off (the copy key is not offered on the items or an
 /// item, even with a field revealed, and does nothing there); a public value, the vault id, copies only with the clipboard
 /// on.
 async fn no_copy_of_a_secret_() {
@@ -1733,7 +1733,7 @@ async fn save_conflict_merge_() {
     );
 }
 
-/// CLI-PQV-18: after the confirm, a vault write is sent on that confirm only when the fresh quote is within the reviewed one
+/// CLI-PQV-0018: after the confirm, a vault write is sent on that confirm only when the fresh quote is within the reviewed one
 /// (`Confirmed::within_review()`); a fresh `max_cost` above the reviewed one, or a review with no quote, opens a second
 /// review of the fresh call (what changed said, the reviewed figure beside it, its own quote asked) and nothing is sent
 /// before its own confirm (tests/e2e_vault.rs sends one on anvil). The control: the same cost is sent at once, with no
@@ -1968,7 +1968,7 @@ async fn vault_records_reviewed_() {
     }
 }
 
-/// CLI-TUI-16: the seed's lock, the idle deadline, hang-up (the exit's lock) and suspend leave no view model holding an
+/// CLI-TUI-0016: the seed's lock, the idle deadline, hang-up (the exit's lock) and suspend leave no view model holding an
 /// item value, a decrypted title or the passphrase, and the holder holds no unlocked vault and no opened version.
 async fn vault_locks_with_seed_() {
     let _h = HEAVY.lock().await;

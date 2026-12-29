@@ -284,7 +284,7 @@ fn reads(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
-/// Review F2 (CTR-UA-70): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
+/// Review F2 (CTR-UA-0070): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
 /// `holderOf(bytes32)` and `kindHome(uint16)`; every confidential word stays a storage read.
 fn only_line_calls(c: &Fake) {
     for r in log(c).iter().filter(|r| r["method"] == "eth_call") {
@@ -1473,7 +1473,7 @@ fn hex_of(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-/// Review F2 (CTR-UA-70): a holder whose `0x0141` record a predecessor holds, through the later generation the token binds, is
+/// Review F2 (CTR-UA-0070): a holder whose `0x0141` record a predecessor holds, through the later generation the token binds, is
 /// read where `holderOf` names it; control: with no answer the bound registry alone is read: `LegKeyMismatch`.
 #[tokio::test(flavor = "multi_thread")]
 async fn zether_holder_in_predecessor_read_at_holder() {
@@ -1516,7 +1516,7 @@ async fn zether_holder_in_predecessor_read_at_holder() {
     only_line_calls(&c);
 }
 
-/// The round's merge review A4 (CTR-UA-29, CTR-UA-70): the `0x0141` decoy list is read in the kind's home generation
+/// The round's merge review A4 (CTR-UA-0029, CTR-UA-0070): the `0x0141` decoy list is read in the kind's home generation
 /// (`kindHome(0x0141)` on the bound registry), not the bound registry's storage; control: a bound registry that is its own home
 /// (the fake's default) is read itself.
 #[tokio::test(flavor = "multi_thread")]

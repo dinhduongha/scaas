@@ -1,5 +1,5 @@
 #!/bin/bash
-# CTR-GEN-01: the forge libraries of smartcontracts/evm, pinned. Since TODO 8b-9 (4b) (ARCH-POS-24) they are packages of
+# CTR-GEN-0001: the forge libraries of smartcontracts/evm, pinned. Since TODO 8b-9 (4b) (ARCH-POS-0024) they are packages of
 # the root vendor/ (group core: openzeppelin-contracts 5.7.0, forge-std 1.17.0; their commits, sha256 and tree ids
 # are pinned in scripts/vendor.sh) and smartcontracts/evm/lib/<name> is a link to each; this wrapper keeps the old
 # command:

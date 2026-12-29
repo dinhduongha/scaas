@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The admin forms (plan T10, feature `admin`; spec §5.8, Q-T4; CLI-TUI-02): one form per `GovernanceRouter` entry of the
+//! The admin forms (plan T10, feature `admin`; spec §5.8, Q-T4; CLI-TUI-0002): one form per `GovernanceRouter` entry of the
 //! SDK's `admin` module (`admin_<struct>`), the router's creations with their CREATE3 address preview. The SDK lists no
 //! entry's fields (no `entries()` / `describe(entry)` on `dev`), so the TUI holds Q-T4's fallback (a): this table, a copy of
 //! the SDK's `router_ops!` list (struct, entry point, row, the CLI's name, each field and its type class), held equal to the

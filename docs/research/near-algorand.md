@@ -10,11 +10,11 @@ official document, specification, protocol source file or live network value; **
 reasoning; **[estimate]** a number this note computed from sources plus stated assumptions (sizes of SCaaS records
 that are not built are estimates).
 
-Baseline for the comparison: Solana [NET-SOL-34](../networks/solana.md#NET-SOL-34) (UA = registry record + key claims + an Account PDA that owns one
+Baseline for the comparison: Solana [NET-SOL-0034](../networks/solana.md#NET-SOL-0034) (UA = registry record + key claims + an Account PDA that owns one
 token account per mint; rent-exempt deposits, nothing expires), the UA model of `contracts/accounts.md` §1.6–1.8
 (kind table, immutable admin-free registry, `msig` structures with ≤ 16 members) and the PQZ sizes of
 `contracts/pq-zero-knowledge.md` §4.4 (ciphertext 16,512 B, public key 16,384 B, PQZL transfer proof 42,762 B,
-PQZH ≈ 231 KB; ciphertexts kept in state per CTR-PQZ-07 as changed 2026-10-19).
+PQZH ≈ 231 KB; ciphertexts kept in state per CTR-PQZ-0007 as changed 2026-10-19).
 
 ## 1. Result
 
@@ -47,7 +47,7 @@ the same code with its own network settings, which were not checked [inference].
 - Contracts authorise through `require_auth`; a contract implementing `__check_auth` is a **custom account**; a `G…`
   address authorises through the built-in account contract at the medium threshold
   ([authorization](https://developers.stellar.org/docs/learn/fundamentals/contract-development/authorization))
-  [source]. SCaaS uses both today ([soroban.md NET-SOR-01](../networks/soroban.md#NET-SOR-01)).
+  [source]. SCaaS uses both today ([soroban.md NET-SOR-0001](../networks/soroban.md#NET-SOR-0001)).
 - A classic account needs a minimum balance of **2 base reserves = 1 XLM** (base reserve 0.5 XLM), plus 0.5 XLM per
   subentry (trustline, signer, offer)
   ([lumens](https://developers.stellar.org/docs/learn/fundamentals/lumens)) [source]. Classic entries (accounts,
@@ -71,7 +71,7 @@ the instruction limit from 100 M to 400 M and the footprint from 200 to 400 entr
 
 Ledger close target 5 s (`ledgerTargetCloseTimeMilliseconds = 5000`) [source]. Calls are **synchronous**: a
 contract calls another inside the same host invocation and a failure reverts the whole transaction; one transaction
-carries one host function call [source: authorization page; soroban.md NET-SOR-06].
+carries one host function call [source: authorization page; soroban.md NET-SOR-0006].
 
 ### 2.3 Tokens and holder lists
 
@@ -120,7 +120,7 @@ Worked costs at today's floor rate, 5-second ledgers (1 year = 6,307,200 ledgers
 
 What happens to an idle holder [inference]: after ≤ 180 days from its last extension the balance is archived; after
 1, 5 or 10 years it is still in the hot archive and the next `pay` by or to that holder restores it automatically,
-paying ≈ 120 days of rent (the relayer pays and charges the subject, soroban.md NET-SOR-11). Nothing is lost under
+paying ≈ 120 days of rent (the relayer pays and charges the subject, soroban.md NET-SOR-0011). Nothing is lost under
 the current rules, but (a) every restore makes the transaction larger and costlier, (b) the rent rate is set by
 network-wide state size and could rise up to ≈ 10× (at 3 GB) or beyond, and (c) the hot archive is a protocol choice
 that a later CAP could change (earlier archival designs described validators dropping archived state and restores
@@ -132,7 +132,7 @@ account); a balance kept live continuously costs its keeper, a balance left to a
 Fee-bump transactions (CAP-15, protocol 13) let one account pay another transaction's fee; sponsored reserves
 (CAP-33, protocol 15) let one account pay another's classic reserves (account, trustline)
 ([protocol upgrades](https://stellar.org/protocol-upgrades)) [source]. Soroban authorization entries are already a
-contract-level meta-transaction (soroban.md NET-SOR-01). Contract-data rent is not covered by CAP-33: it is paid by
+contract-level meta-transaction (soroban.md NET-SOR-0001). Contract-data rent is not covered by CAP-33: it is paid by
 whoever submits the extension or the restoring transaction [inference].
 
 ### 2.6 Crypto for the UA kinds
@@ -232,7 +232,7 @@ user unregisters [inference].
 
 NEP-366 delegate actions (protocol-level since nearcore 1.32): the user signs a `SignedDelegateAction`, a relayer wraps
 it and pays the gas ([meta-tx](https://docs.near.org/protocol/transactions/meta-tx)) [source]. It uses the user's
-access-key nonce, so it is an account sequence, the ordering lock NET-ALL-02 avoids; SCaaS would keep its own
+access-key nonce, so it is an account sequence, the ordering lock NET-ALL-0002 avoids; SCaaS would keep its own
 contract-level lanes and use NEP-366 only where a native NEAR account must act [inference]. NEP-413 is the wallet
 `signMessage` (recipient + nonce) and is the natural format for the SCaaS signed op [source / inference].
 
@@ -270,7 +270,7 @@ with P-256 verified in wasm (RustCrypto `p256` 0.13.2, `ecdsa` verify; NEP-635 `
 **Verdict: PASS** — 42.27 Tgas burnt of 300 (run log `smartcontracts/near/runs/2026-10-28-p256-spike.txt`).
 
 **Harness.** `smartcontracts/near/spike-p256` `two_passkey(a, b, call)` (Borsh) runs
-`scaas_near_common::webauthn::verify` (NET-ALL-04: `type == "webauthn.get"`, challenge = b64url, origin ∈ origins,
+`scaas_near_common::webauthn::verify` (NET-ALL-0004: `type == "webauthn.get"`, challenge = b64url, origin ∈ origins,
 rpIdHash, UP flag, low-s, sha256 via the host) twice, then the largest wrapper's work (§3.8): `env::keccak256` over a
 4,096 B `call`, one 8-key account record (≈ 1.2 KB Borsh), one lane, two balances read + written, two NEP-297 logs.
 Passkey a = the repo's soft vector (`evm/test/vectors/webauthn_soft.json`, low-s form); passkey b = a fixed key
@@ -401,7 +401,7 @@ token, option 2 (ASA): a LogicSig contract account per UA whose program (with U 
 assertion; one group carries 16 × 2,048 B of arguments (16 × 16,384 B with the fee) and ≈ 179 k budget with inner
 calls, so a 16-member passkey `msig` (40,000 budget, ≈ 6 KB) fits in one group of ≈ 4 app calls plus budget top-ups.
 
-## 5. Solana storage costs (long form of NET-SOL-34)
+## 5. Solana storage costs (long form of NET-SOL-0034)
 
 ### 5.1 Rent today
 
@@ -436,7 +436,7 @@ rule); ≤ 20 MiB of new account data per transaction; 1.4 M CU per transaction;
 ### 5.3 Worked costs for the SCaaS accounts
 
 Sizes are borsh sizes of the built structs plus the 8-byte Anchor discriminator and the `owner_kind` byte of
-NET-SOL-34 (ed25519 keys, no guardian, no origins unless stated); the registry and approval layouts are not built,
+NET-SOL-0034 (ed25519 keys, no guardian, no origins unless stated); the registry and approval layouts are not built,
 so their sizes are estimates [estimate]. SOL = lamports / 10^9.
 
 | Account | Data bytes | Now (5,080) | Before SIMD-0437 (6,960) | After step 5 (696) | Payer / refund |
@@ -472,14 +472,14 @@ needs a 128-byte Groth16 validity proof, ≈ 100 k CU to verify plus ≈ 100 k C
 (≈ 292 k CU for a token transfer); per-transaction fees 5,000 lamports per tree, ≈ 300 per new leaf, 10,000 per new
 address ([considerations](https://www.zkcompression.com/learn/considerations),
 [trees](https://www.zkcompression.com/learn/merkle-trees-validity-proofs)) [source]. The programs are deployed on
-mainnet (RPC) [source]. Data availability then rests on history and indexers, the risk CTR-PQZ-07 ruled out for
+mainnet (RPC) [source]. Data availability then rests on history and indexers, the risk CTR-PQZ-0007 ruled out for
 ciphertexts [inference].
 
 ## 6. Comparison
 
 Native-unit costs; prices in fiat are left out on purpose. EVM: 20,000 gas for a new 32-byte slot plus 2,100 cold
 access ([EIP-2929](https://eips.ethereum.org/EIPS/eip-2929)); ciphertext write 2.6–8.8 M gas (pq-zero-knowledge.md
-CTR-PQZ-07). Sui: 100 storage units per byte at a governance-set price of 76 MIST per unit (≈ 0.0076 SUI per KB),
+CTR-PQZ-0007). Sui: 100 storage units per byte at a governance-set price of 76 MIST per unit (≈ 0.0076 SUI per KB),
 99 % rebated on deletion ([gas in Sui](https://docs.sui.io/concepts/tokenomics/gas-in-sui),
 [Sui storage](https://docs.sui.io/concepts/sui-architecture/sui-storage)). Aptos: 400,000 octas (0.004 APT) per new
 state slot plus 400 octas per byte (gas schedule v14+,
@@ -495,7 +495,7 @@ estimates]
 | Cosmos (CosmWasm) | forever | ≈ 2,000 + 30 × ≈ 60 B ≈ 4 k gas | ≈ 0.5 M gas | no | contract-internal ledger keyed by UA id | block gas |
 | Sui | forever | ≈ 0.001–0.002 SUI per object, 99 % rebate | ≈ 0.125 SUI, 99 % rebate | no | `Account<T>` per subject | 128 KB transaction (not re-checked) |
 | Aptos | forever | ≈ 0.004–0.005 APT, refundable | ≈ 0.070 APT, refundable | no | `Account` object per subject | 64 KiB transaction (gas schedule) |
-| Solana | forever (rent collection disabled) | 0.00149 SOL (ATA, live rate), refundable | 0.0846 SOL, refundable | no | Account PDA + ATAs (NET-SOL-34) | 1,232 B legacy / 4,096 B v1 |
+| Solana | forever (rent collection disabled) | 0.00149 SOL (ATA, live rate), refundable | 0.0846 SOL, refundable | no | Account PDA + ATAs (NET-SOL-0034) | 1,232 B legacy / 4,096 B v1 |
 | **Soroban** | **archived after ≤ 180 days**, restorable | ≈ 0.10 XLM / year live, or ≈ 0.033 XLM per restore | ≈ 8.4 XLM / year | **yes (rent)** | `C…` custom account per UA | 132,096 B, 400 M instructions |
 | **NEAR** | forever | 0.00125 NEAR deposit | ≈ 0.166 NEAR deposit | no | sub-account per UA or internal ledger | 1 PGas, 1.5 MiB |
 | **Algorand** | forever | 0.0185 ALGO (box) or 0.1 ALGO (ASA) | ≈ 6.62 ALGO | no | box record; LogicSig account for ASA | 16 × 2,048 B args, ≈ 179 k budget |
@@ -523,7 +523,7 @@ fits (Algorand ≈ 8,000 + 4 × 7,400 budget for four pairs, with budget top-ups
 Against the owner's order (EVM, Cosmos, Sui, Aptos, Solana first because balances persist) [inference]:
 
 - **Solana** stays in the first group: rent collection is disabled, deposits are one-time and refundable, and the live
-  rate fell 27 % (6,960 → 5,080 lamports per byte), with a further 7× cut planned. NET-SOL-34's figures need the new
+  rate fell 27 % (6,960 → 5,080 lamports per byte), with a further 7× cut planned. NET-SOL-0034's figures need the new
   rate (done in networks/solana.md alongside this note).
 - **NEAR** is the strongest new candidate: a refundable deposit per byte like Aptos / Sui, no TTL, a large compute and
   transaction budget, ed25519 / secp256k1 / P-256 / BN254 / BLS12-381 on mainnet and ML-DSA-65 keys. Costs: async

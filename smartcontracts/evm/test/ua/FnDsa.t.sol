@@ -46,7 +46,7 @@ contract FnHarness {
     }
 }
 
-/// `fndsa512` (CTR-UA-23) and `fndsa1024` (CTR-UA-40): SHAKE (FIPS 202), the shared NTT table, the NIST round-3 Falcon-512 KATs
+/// `fndsa512` (CTR-UA-0023) and `fndsa1024` (CTR-UA-0040): SHAKE (FIPS 202), the shared NTT table, the NIST round-3 Falcon-512 KATs
 /// published with EIP-8052 and the NIST round-3 Falcon-1024 KATs, rebuilt as padded signatures, the SCaaS UA vectors, malformed
 /// encodings, the verifier's kind.
 contract FnDsaTest is PqVectors {
@@ -75,7 +75,7 @@ contract FnDsaTest is PqVectors {
         _uaVector("fndsa512", address(new FndsaVerifier(PqUA.FNDSA512)), PqUA.FNDSA512);
     }
 
-    /// CTR-UA-40: the `fndsa1024` row of pq_kat.json (clientkeys, noble 0.7.1) and its mutations through the verifier.
+    /// CTR-UA-0040: the `fndsa1024` row of pq_kat.json (clientkeys, noble 0.7.1) and its mutations through the verifier.
     function test_kat_fndsa1024() public {
         _uaVector("fndsa1024", address(new FndsaVerifier(PqUA.FNDSA1024)), PqUA.FNDSA1024);
     }
@@ -133,7 +133,7 @@ contract FnDsaTest is PqVectors {
         return address(new FndsaVerifier(kind));
     }
 
-    /// CTR-UA-40: the NIST round-3 Falcon-1024 KATs (falcon1024-KAT.rsp of Falcon-Round3.zip, both SHA-256 pinned by
+    /// CTR-UA-0040: the NIST round-3 Falcon-1024 KATs (falcon1024-KAT.rsp of Falcon-Round3.zip, both SHA-256 pinned by
     /// pq-external.mjs) rebuilt as padded 1,280-byte signatures; the rows whose compressed s2 exceeds 1,239 B have no padded form
     /// (count 82). Every pinned check, a set padding byte, the Falcon-512 header and the Falcon-512 verifier refuse.
     function test_falcon1024_nistKat() public {

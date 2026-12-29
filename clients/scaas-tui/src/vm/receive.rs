@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Receive (spec §5.4, CLI-TUI-08 (8)): the row's id (`AccountInfo::id_text`: the UA of a UA or key row, the address of a
+//! Receive (spec §5.4, CLI-TUI-0008 (8)): the row's id (`AccountInfo::id_text`: the UA of a UA or key row, the address of a
 //! native row, the watched id) whole, in groups of four characters for reading aloud, eight groups a line, never shortened;
 //! for an unverified row (a locked seed's) the SDK's code `AccountUnverified` instead, and no id. UNAUDITED.
 

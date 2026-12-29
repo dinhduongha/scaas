@@ -12,7 +12,7 @@ q = 2^54 − 327; a full PQZL set for customers since plan 5h Task 8d part 1b, o
   "unknown proofSystemId (zero word)" rows), `negative.json` has "another set's proofSystemId (n2304-kmax4096 PQZL)"
   rows (plan 5h Task 8d part 2a, review 8d1b M2): a real foreign id, decoder rejects (`ProofSystemId`); n2304's
   current `…/v5` id since the R0 fix round (m7; was its retired `…/v4`).
-- **The set's own proofSystemId** (`set.json`; decisions CTR-PQZ-09), since the R0 review fix (2026-10-25): PQZL
+- **The set's own proofSystemId** (`set.json`; decisions CTR-PQZ-0009), since the R0 review fix (2026-10-25): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k44-q54l4/v5")` = `0xa801f5c4…8e8aa9`; the retired ids (this set's v4
   `0x9d23a0de…bd53a3`, PQZL v2 / v3, PQZH v1) only in `negative.json`'s "retired … proofSystemId" rows (all on the
   PQZL inputs here).

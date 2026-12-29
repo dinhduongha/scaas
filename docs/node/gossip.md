@@ -29,10 +29,10 @@ outbound rustls client).
 
 ## <a id="scope"></a>1. Scope
 
-<a id="scope"></a><a id="NODE-GSP-01"></a>**NODE-GSP-01** — **Gossip is required alongside the pull bus.** The pull bus
+<a id="scope"></a><a id="NODE-GSP-0001"></a>**NODE-GSP-0001** — **Gossip is required alongside the pull bus.** The pull bus
 is no longer "transport v1, libp2p later"; it is the **admitted-peer** transport (consortium/private); libp2p gossipsub v1.1 is the **open-mesh** transport. Same
 envelope, same store, same `accept()`, same dedup/tombstones, same policy table. Admission on the open mesh = scoring +
-limits ([NODE-GSP-08](#NODE-GSP-08)), not an allowlist. The model is an open relayer mesh in the style of 0x-mesh:
+limits ([NODE-GSP-0008](#NODE-GSP-0008)), not an allowlist. The model is an open relayer mesh in the style of 0x-mesh:
 validate before forwarding, any relayer may race to land. The pull bus keeps what gossip cannot give: cursor catch-up
 and a single export function for private data. Two transports to operate, behind one pipeline.
 
@@ -40,29 +40,29 @@ In scope:
 
 1. **Three carriers, one pipeline.** (a) libp2p **QUIC** (default), (b) libp2p **TCP + Noise + yamux**, (c) the
    **HTTPS mTLS pull bus**. Gossip (open mesh) runs over (a)/(b); the pull bus runs over (c) **and** over (a) as a
-   libp2p request-response protocol carrying the same pages ([NODE-GSP-02](#NODE-GSP-02)). All carriers feed the same
+   libp2p request-response protocol carrying the same pages ([NODE-GSP-0002](#NODE-GSP-0002)). All carriers feed the same
    `accept()`, the same store, the same dedup, the same scheduler.
 2. **Four gossip payloads**: intents (`scaas-intent/1.2` envelopes), landed hints, DEX book traffic (orders, cancels,
    book state), node announces.
 3. **Open admission**: Kademlia discovery + bootstrap list, gossipsub v1.1 peer scoring, graylist/ban, per-peer and
    per-origin rate limits replace the allowlist **for the open mesh only**; the allowlist (SPKI pins) stays for the pull
    bus.
-4. **Anti-entropy** for late joiners and healed partitions (`/scaas/sync/1`, [NODE-GSP-13](#NODE-GSP-13)).
-5. **PQ key exchange** on QUIC and HTTPS; Ed25519 authentication everywhere ([NODE-GSP-03](#NODE-GSP-03)).
-6. Admin API, metrics and app screens for gossip ([NODE-ADM-01](admin-auth.md#NODE-ADM-01)).
+4. **Anti-entropy** for late joiners and healed partitions (`/scaas/sync/1`, [NODE-GSP-0013](#NODE-GSP-0013)).
+5. **PQ key exchange** on QUIC and HTTPS; Ed25519 authentication everywhere ([NODE-GSP-0003](#NODE-GSP-0003)).
+6. Admin API, metrics and app screens for gossip ([NODE-ADM-0001](admin-auth.md#NODE-ADM-0001)).
 
 Non-goals:
 
 | Out | Why |
 |---|---|
-| Private-visibility or private-chain data on any gossip topic | [NODE-MESH-06](mesh.md#NODE-MESH-06)/[NODE-MESH-12](mesh.md#NODE-MESH-12) unchanged; [private isolation](#private-isolation) proves it |
+| Private-visibility or private-chain data on any gossip topic | [NODE-MESH-0006](mesh.md#NODE-MESH-0006)/[NODE-MESH-0012](mesh.md#NODE-MESH-0012) unchanged; [private isolation](#private-isolation) proves it |
 | Private gossip topics among a consortium | gossipsub re-forwards to any subscriber; origin-only serving cannot hold. Consortium exchange is the pull bus, over HTTPS or QUIC |
 | NAT traversal (relay v2, DCUtR, AutoNAT), mDNS, WebRTC/WebTransport, browser nodes | nodes are servers; a NAT'ed node is a DHT client with outbound connections only. Wallets use the gateway |
 | Gossipsub peer exchange (PX) | discovery is Kademlia; PX is an eclipse vector with no gain here |
-| Rewards, stake, PoW, lottery | [NODE-MESH-05](mesh.md#NODE-MESH-05) unchanged; scoring is a network control, not an economy |
+| Rewards, stake, PoW, lottery | [NODE-MESH-0005](mesh.md#NODE-MESH-0005) unchanged; scoring is a network control, not an economy |
 | Zether intents on gossip | needs `W = 0` + single-flight design; gossip removes only the latency objection |
 | Cross-home matching of **home-bound** orders | a bound order is settled only by its home; network-wide liquidity is the per-market **relayer-unbound** mode ([dex-venue.md#gossip](dex-venue.md#gossip)) |
-| ML-DSA / hybrid signatures | libp2p has no ML-DSA key type; seam only ([NODE-GSP-03](#NODE-GSP-03)) |
+| ML-DSA / hybrid signatures | libp2p has no ML-DSA key type; seam only ([NODE-GSP-0003](#NODE-GSP-0003)) |
 | Compression (snappy) of gossip payloads | ≤ 32 KiB messages at ~10 msg/s; decompression bombs are a cost with no gain |
 
 ## <a id="architecture"></a>2. Architecture
@@ -108,14 +108,14 @@ flowchart LR
 `src/mesh/` keeps the transport-neutral parts; `src/gossip/` holds the swarm task, validator, scoring glue, announce,
 hints, sync and the DEX replica. The swarm runs in **one tokio task** that owns the `Swarm`; every store or RPC call it
 needs goes through `spawn_blocking`/a bounded channel, so the event loop never blocks on I/O
-([NODE-GSP-07](#NODE-GSP-07)).
+([NODE-GSP-0007](#NODE-GSP-0007)).
 
 ```toml
 [identity]
-key = { file = "/etc/scaas/node.key" }      # Ed25519 PKCS#8 PEM (NODE-GSP-05); SecretSource like [keys]
+key = { file = "/etc/scaas/node.key" }      # Ed25519 PKCS#8 PEM (NODE-GSP-0005); SecretSource like [keys]
 
 [transport]
-quic  = true                                # default carrier (NODE-GSP-02)
+quic  = true                                # default carrier (NODE-GSP-0002)
 tcp   = true                                # TCP + Noise + yamux, open-mesh gossip only
 https = true                                # pull bus on [mesh] bind
 
@@ -129,18 +129,18 @@ listen   = ["/ip4/0.0.0.0/udp/4001/quic-v1", "/ip4/0.0.0.0/tcp/4001"]
 external = ["/dns4/node.example.net/udp/4001/quic-v1"]   # announced + DHT server mode; empty = DHT client
 bootstrap = ["/dns4/boot1.example.net/udp/4001/quic-v1/p2p/12D3KooW…"]
 direct = []                                 # explicit gossipsub peers (multiaddr with /p2p/), e.g. partners
-allow_private_addrs = false                 # network-learned addresses only (NODE-GSP-09)
+allow_private_addrs = false                 # network-learned addresses only (NODE-GSP-0009)
 max_established = 50                        # in 30, out 20 (numbers)
 ```
 
 All other numbers of [numbers](#numbers) have defaults in code and are overridable under `[gossip.limits]` /
-`[gossip.score]`. Toml-only ([NODE-STO-03](store.md#NODE-STO-03)): `[identity]`, `[transport]`, `[gossip]`
+`[gossip.score]`. Toml-only ([NODE-STO-0003](store.md#NODE-STO-0003)): `[identity]`, `[transport]`, `[gossip]`
 listen/external/bootstrap/direct/allow_private_addrs. Hot from the store: per-chain/per-policy/per-market `gossip`
 switches, `exclusive_ms`, `gossip_trusted`, bans.
 
 ## <a id="transport"></a>3. Transport
 
-<a id="transport"></a><a id="NODE-GSP-02"></a>**NODE-GSP-02** — **Carriers are selectable in `[transport]`**: `quic`
+<a id="transport"></a><a id="NODE-GSP-0002"></a>**NODE-GSP-0002** — **Carriers are selectable in `[transport]`**: `quic`
 (default on), `tcp` (Noise, default on), `https` (default on). Open-mesh gossip runs on `quic` and `tcp`. The pull bus
 runs on `https` **and** on `quic` as request-response protocol `/scaas/bus/1.2` with the same two operations
 (`policy`, `intents?since`) and the same `may_export`. **Admitted peers (any class) are served only over `https` or
@@ -148,7 +148,7 @@ runs on `https` **and** on `quic` as request-response protocol `/scaas/bus/1.2` 
 the bus over QUIC (not over gossip topics) keeps origin-only serving and the cursor discipline; one connection per peer
 serves both bus and gossip. A partner without QUIC/UDP egress uses HTTPS.
 
-<a id="NODE-GSP-03"></a>**NODE-GSP-03** — **PQ key exchange, classical identity, one crypto library** (replacing the earlier "ring provider
+<a id="NODE-GSP-0003"></a>**NODE-GSP-0003** — **PQ key exchange, classical identity, one crypto library** (replacing the earlier "ring provider
 explicit, no aws-lc-rs" choice; the ring provider has no ML-KEM group). One
 process-wide rustls `CryptoProvider` = **`aws-lc-rs`** with **X25519MLKEM768** (codepoint `0x11EC`); installed once at
 start and passed explicitly to every rustls builder. **QUIC and the HTTPS bus offer only X25519MLKEM768** (no classical
@@ -157,7 +157,7 @@ open-mesh gossip, i.e. data that is public by definition. Identity and every sig
 protects **confidentiality against harvest-now-decrypt-later only**; a future quantum adversary could forge identities
 *live*, not retroactively. Seam: every new signed message names its algorithm in its domain tag ([wire](#wire)) and the
 announce reserves `pq_pubkey`. `aws-lc-rs` is also the node's JWS verification library
-([NODE-ADM-03](admin-auth.md#NODE-ADM-03)): one crypto library node-wide (rustls ≥ 0.23.27 ships the hybrid group in
+([NODE-ADM-0003](admin-auth.md#NODE-ADM-0003)): one crypto library node-wide (rustls ≥ 0.23.27 ships the hybrid group in
 `aws-lc-rs`; ring has no ML-KEM). Two providers compiled in make `ServerConfig::builder()` panic, so every config is
 built with `builder_with_provider`. `aws-lc-sys` is C + cmake: one long first build; a third-party node must speak
 X25519MLKEM768 on QUIC or fall back to TCP (open mesh only).
@@ -206,8 +206,8 @@ is under a hybrid ML-KEM key exchange.**
 
 ## <a id="identity"></a>4. Identity
 
-<a id="identity"></a><a id="NODE-GSP-05"></a>**NODE-GSP-05** — **One node key** (Ed25519, 32-byte seed) is: the
-`hub.sig` key, the self-signed TLS cert key of the HTTPS bus ([NODE-MESH-03](mesh.md#NODE-MESH-03)), the libp2p
+<a id="identity"></a><a id="NODE-GSP-0005"></a>**NODE-GSP-0005** — **One node key** (Ed25519, 32-byte seed) is: the
+`hub.sig` key, the self-signed TLS cert key of the HTTPS bus ([NODE-MESH-0003](mesh.md#NODE-MESH-0003)), the libp2p
 identity (`PeerId` = identity-multihash of the protobuf Ed25519 public key; QUIC's libp2p-TLS cert and Noise
 static-key signature are made with it). Config `[identity] key` (replaces the never-built `[mesh] key`). The canonical id everywhere in envelopes, store and admin API stays `peer_id =
 SHA-256(SPKI DER)`; `PeerId ↔ peer_id` is a pure function of the public key. Config: `[identity] key`. One thing to
@@ -235,14 +235,14 @@ All prefixes are distinct and none is a prefix of another, so no signature is va
 
 ## 5. Names
 
-<a id="names"></a><a id="NODE-GSP-04"></a>**NODE-GSP-04** — **Wire names use `scaas` and topics use the `chain_key`**:
+<a id="names"></a><a id="NODE-GSP-0004"></a>**NODE-GSP-0004** — **Wire names use `scaas` and topics use the `chain_key`**:
 envelope `scaas-intent/1.2`, `hub_msg` domain tag `scaas-hub/v1` (12 bytes), protocol ids `/scaas/…`, topics below,
 env `SCAAS_*`, metrics `scaas_*`, store/key paths `/var/lib/scaas`, `/etc/scaas`. Topics carry the **`chain_key`**
 (`evm:100`), not CAIP-2: every wire object already keys on `chain_key`.
 
 ## <a id="wire"></a>6. Wire
 
-<a id="wire"></a><a id="NODE-GSP-06"></a>**NODE-GSP-06** — **The gossip wire is the bus JSON, with a content
+<a id="wire"></a><a id="NODE-GSP-0006"></a>**NODE-GSP-0006** — **The gossip wire is the bus JSON, with a content
 message-id.** Every gossip payload is the **same UTF-8 JSON** as on the pull bus, one object per message, kind
 determined by the topic and by `spec`. New kinds are signed over **fixed binary messages** like `hub_msg`, never over
 JSON. No CBOR, no protobuf. gossipsub runs **`ValidationMode::Anonymous`** (StrictNoSign: no `from`, `seqno`,
@@ -257,7 +257,7 @@ Topics (gossipsub `IdentTopic`):
 | Topic | Payload `spec` | Who publishes | Subscribed when |
 |---|---|---|---|
 | `/scaas/intent/1.2/<chain_key>` | `scaas-intent/1.2` | origin only ([intents](#intents)); everyone else forwards via gossipsub | chain known, `profile = public`, `chain.gossip = 1` |
-| `/scaas/hint/1/<chain_key>` | `scaas-hint/1` | lander only ([NODE-GSP-11](#NODE-GSP-11)) | same as the intent topic |
+| `/scaas/hint/1/<chain_key>` | `scaas-hint/1` | lander only ([NODE-GSP-0011](#NODE-GSP-0011)) | same as the intent topic |
 | `/scaas/dex/1/<chain_key>/<dex>/<base>/<quote>` | `scaas-dex/1` | home (book, head), anyone (route) | market known and `dex_market.gossip = 1`, chain public |
 | `/scaas/announce/1` | `scaas-announce/1` | every node, its own | always (gossip on) |
 
@@ -331,9 +331,9 @@ Protocols over libp2p connections:
 | Protocol | Kind | Carrier | Purpose |
 |---|---|---|---|
 | `/scaas/meshsub/1.2.0`, `/1.1.0` | gossipsub | QUIC, TCP | topics above |
-| `/scaas/kad/1.0.0` | Kademlia | QUIC, TCP | [NODE-GSP-09](#NODE-GSP-09) |
-| `/scaas/sync/1` | request-response, JSON | QUIC, TCP | [NODE-GSP-13](#NODE-GSP-13) (public data only) |
-| `/scaas/bus/1.2` | request-response, JSON | **QUIC only** | bus `policy` / `intents?since` for admitted peers ([NODE-GSP-02](#NODE-GSP-02)) |
+| `/scaas/kad/1.0.0` | Kademlia | QUIC, TCP | [NODE-GSP-0009](#NODE-GSP-0009) |
+| `/scaas/sync/1` | request-response, JSON | QUIC, TCP | [NODE-GSP-0013](#NODE-GSP-0013) (public data only) |
+| `/scaas/bus/1.2` | request-response, JSON | **QUIC only** | bus `policy` / `intents?since` for admitted peers ([NODE-GSP-0002](#NODE-GSP-0002)) |
 | `/ipfs/id/1.0.0`, `/ipfs/ping/1.0.0` | identify, ping | QUIC, TCP | standard |
 
 `/scaas/bus/1.2` request `{"op": "policy"}` or `{"op": "intents", "since": n, "limit": n}`; responses are
@@ -348,7 +348,7 @@ denies a TCP connection for any `PeerId` in the bus peer table, and the swarm di
 
 ### 6.1 Sync
 
-<a id="sync"></a><a id="NODE-GSP-13"></a>**NODE-GSP-13** — **Anti-entropy protocol** `/scaas/sync/1` (libp2p
+<a id="sync"></a><a id="NODE-GSP-0013"></a>**NODE-GSP-0013** — **Anti-entropy protocol** `/scaas/sync/1` (libp2p
 request-response, JSON codec): `intents` (stored gossip-eligible rows, cursor = store `seq`), `announces`, `book` (one
 market, one home/claimant, after `home_seq`). Items are the same signed objects and go through the same validator
 (without gossip forwarding). Triggered on first contact and on reconnection (≤ 1 per peer per 60 s, ≤ 3 peers at once)
@@ -363,7 +363,7 @@ budget of 2 MiB/s. gossipsub only caches ~6 heartbeats; the cursor catch-up of t
 
 ## <a id="validation"></a>7. Validation
 
-<a id="validation"></a><a id="NODE-GSP-07"></a>**NODE-GSP-07** — **Validation pipeline and the Reject rule.** gossipsub
+<a id="validation"></a><a id="NODE-GSP-0007"></a>**NODE-GSP-0007** — **Validation pipeline and the Reject rule.** gossipsub
 `validate_messages()`; every message is held until the node reports `Accept` (forward), `Reject` (drop + P4 penalty)
 or `Ignore` (drop, no penalty). **Reject only for faults decidable from the message bytes alone** — size,
 non-canonical encoding, spec major, digest, signatures **over a public key carried in the message**, topic/chain
@@ -388,11 +388,11 @@ reported within 5 s ⇒ Ignore (before it ages out of mcache).
 | V1 shape | payload ≤ cap; UTF-8 JSON object; **canonical bytes** and `hop_count = 0`; spec major known | Reject; unknown major, or minor above ours ⇒ Ignore |
 | V2 topic | `chain_key` in payload = topic's | Reject; chain unknown to us or family we do not run ⇒ Ignore |
 | V3 dedup | in-memory `seen_intent` (`intent_id`, TTL = `valid_until + clock_skew_secs`, ≤ 262 144 entries ≈ 16 MiB, evicting the soonest-expiring), then store row / `(intent_id, body_hash)` tombstone | Ignore |
-| V4 crypto | digest recompute, EVM sig low-s, `hub.pubkey ↔ hub.id`, `hub.sig`, family signature ([NODE-MESH-16](mesh.md#NODE-MESH-16)) | Reject (only if minor ≤ ours) |
+| V4 crypto | digest recompute, EVM sig low-s, `hub.pubkey ↔ hub.id`, `hub.sig`, family signature ([NODE-MESH-0016](mesh.md#NODE-MESH-0016)) | Reject (only if minor ≤ ours) |
 | V4 clock | `EXPIRED`, `VALID_TOO_LONG`, `FUTURE_PUBLISHED` | Ignore |
 | V5 isolation | envelope `visibility = private` | Reject + metric. Our `chain_profile(chain) = private` (config) ⇒ Ignore + metric |
 | V6 origin limits | per `hub.id` 10/s, per `from` 10/min (EVM `from`, decoded subject otherwise) — charged **only on the first sight of an `intent_id`** (after V3), so replays cannot spend an honest origin's bucket | Ignore |
-| V7 policy (L3) | `support = none` or `!may_submit` ⇒ forward, **do not store**; a denylisted party ⇒ Ignore, not forwarded ([NODE-OPS-14](ops.md#NODE-OPS-14)); otherwise continue | Accept |
+| V7 policy (L3) | `support = none` or `!may_submit` ⇒ forward, **do not store**; a denylisted party ⇒ Ignore, not forwarded ([NODE-OPS-0014](ops.md#NODE-OPS-0014)); otherwise continue | Accept |
 | V8 freshness | node has RPC for the chain and `gossip_rpc_checks = true`: one batched read of subject nonce `n_s`. `nonce < n_s` ⇒ stale; `n_s ≤ nonce ≤ n_s + 16` ⇒ fresh (pipelined nonces pass); `nonce > n_s + 16` ⇒ Ignore. Balance (EVM) is **advisory**: short ⇒ Accept, do not store. RPC error, timeout 500 ms or the per-chain V8 budget exhausted ⇒ Accept | stale ⇒ Ignore |
 | store | INSERT `source = 'gossip'`, `source_peer` = propagation source `peer_id`, **`hop_count = 1`**. `gossip_max_rows` full ⇒ evict the gossip row with the lowest effective fee, then the oldest (never `gateway`/`job`/`peer` rows) | Accept |
 
@@ -419,14 +419,14 @@ Other kinds:
   the announce cap is reached ([numbers](#numbers)).
 - **dex**: [dex-venue.md#gossip](dex-venue.md#gossip).
 
-<a id="NODE-GSP-15"></a>**NODE-GSP-15** — **UA intents are verified natively before gossip.** For a `ua` intent the node
+<a id="NODE-GSP-0015"></a>**NODE-GSP-0015** — **UA intents are verified natively before gossip.** For a `ua` intent the node
 reads the registry record once (cached), recomputes the id and verifies every single-key kind and every structure with
 the shared kind library; only ERC-1271 kinds go to simulation; a failed check is `Ignore` (no penalty)
 ([mesh.md#ua-intents](mesh.md#ua-intents)).
 
 ## <a id="numbers"></a>8. Numbers
 
-<a id="numbers"></a><a id="NODE-GSP-08"></a>**NODE-GSP-08** — **Peer scoring and limits** are the numbers below, all
+<a id="numbers"></a><a id="NODE-GSP-0008"></a>**NODE-GSP-0008** — **Peer scoring and limits** are the numbers below, all
 configuration, **all arbitrary** except where a source is cited. Score thresholds gossip −10 / publish −50 / graylist
 −80; one Reject on the intent topic graylists a fresh peer for ~3 min (other topics: no graylist); **auto-ban 1 h only
 after ≥ 2 Reject-class events within 1 h** (store `gossip_ban`); admitted bus peers are never auto-banned (gossipsub-level
@@ -450,10 +450,10 @@ gossipsub:
 | publish / forward queue timeouts | 5 s / 1 s | slow peers lose messages, not our RAM |
 | `flood_publish` | true | origin latency on a small mesh |
 | `prune_backoff / unsubscribe_backoff` | 60 s / 10 s | |
-| PX (`do_px`) | off | [NODE-GSP-09](#NODE-GSP-09) |
+| PX (`do_px`) | off | [NODE-GSP-0009](#NODE-GSP-0009) |
 | IDONTWANT (v1.2) | on when both peers speak 1.2 | saves duplicate large intents |
 | protocols | explicit `ProtocolId` list `/scaas/meshsub/1.2.0`, `/scaas/meshsub/1.1.0` | a bare `protocol_id_prefix` may also emit `/1.0.0` (verify) |
-| authenticity | `MessageAuthenticity::Anonymous` **with** `ValidationMode::Anonymous` | [NODE-GSP-06](#NODE-GSP-06) |
+| authenticity | `MessageAuthenticity::Anonymous` **with** `ValidationMode::Anonymous` | [NODE-GSP-0006](#NODE-GSP-0006) |
 
 Score (rust-libp2p computes P4 as `weight × counter²` and multiplies every topic term by `topic_weight`; positive topic
 contributions are capped by `topic_score_cap`):
@@ -496,7 +496,7 @@ in the pinned version). Kad: k = 20, α = 3, record/provider TTL 48 h, republish
 
 ### 8.1 Discovery
 
-<a id="discovery"></a><a id="NODE-GSP-09"></a>**NODE-GSP-09** — **Own Kademlia DHT with a dial filter.** Protocol
+<a id="discovery"></a><a id="NODE-GSP-0009"></a>**NODE-GSP-0009** — **Own Kademlia DHT with a dial filter.** Protocol
 **`/scaas/kad/1.0.0`** (its own DHT, never the IPFS one); bootstrap multiaddrs are **toml-only** (dial targets); DHT
 server mode only when `[gossip] external` is set, else client; provider records `SHA-256("scaas-provider/1" ‖
 chain_key)` per subscribed chain. **Network-learned addresses** (DHT, identify, announces) are dialed only if global
@@ -546,7 +546,7 @@ forces `gossip = 0`), `chain.exclusive_ms` (default 7000), `dex_market.gossip`/`
 
 ### 9.1 Exclusivity
 
-<a id="exclusivity"></a><a id="NODE-GSP-10"></a>**NODE-GSP-10** — **Exclusivity over gossip, with automatic trust.**
+<a id="exclusivity"></a><a id="NODE-GSP-0010"></a>**NODE-GSP-0010** — **Exclusivity over gossip, with automatic trust.**
 *Origin side*: the eligible set ([mesh.md#exclusivity](mesh.md#exclusivity)) adds gossip peers that (a) have a live
 announce advertising `submit` for `(chain, token_of, selector)`, **and** (b) are in the admin list `gossip_trusted.assign
 = 1` **or** have ≥ `assign_min_landed = 3` **credited** landings in 7 days (one `peer_id` per lane, intents not
@@ -590,17 +590,17 @@ until = published_at + chain.exclusive_ms / 1000            # default 7 000 ms; 
 
 ### 9.2 Scoring
 
-<a id="scoring"></a><a id="NODE-GSP-16"></a>**NODE-GSP-16** (open) — Sybil resistance of forward scoring is not solved:
+<a id="scoring"></a><a id="NODE-GSP-0016"></a>**NODE-GSP-0016** (open) — Sybil resistance of forward scoring is not solved:
 forward scores are not built; the exclusivity credit counts only landings of intents the peer did not originate, from
 ≥ 3 distinct subjects — a partial answer.
 
 ## <a id="hints"></a>10. Hints
 
-<a id="hints"></a><a id="NODE-GSP-11"></a>**NODE-GSP-11** — **Landed hints only trigger a chain read** (this closes the earlier "no receipt gossip in v1" with
+<a id="hints"></a><a id="NODE-GSP-0011"></a>**NODE-GSP-0011** — **Landed hints only trigger a chain read** (this closes the earlier "no receipt gossip in v1" with
 no new trust). Hints are
 published only by the node whose lane landed the intent; processed only from signers with ≥ 1 credited landing or
 `gossip_trusted`, on their own RPC budget; a hint is **a trigger for the consumption read
-([NODE-LANE-09](submit-lanes.md#NODE-LANE-09)), never a state change**. Our row/job changes state only from the chain
+([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009)), never a state change**. Our row/job changes state only from the chain
 read (subject nonce moved + classification). A hint never cancels, bumps or gap-fills our job by itself. Nodes without
 RPC for the chain ignore hints. Hints exist only for rows that pass `may_gossip`. Zero new trust: the proof is on chain,
 the hint only saves the wait. Cost: one nonce read per hinted intent (deduped, rate-limited).
@@ -627,7 +627,7 @@ the hint only saves the wait. Cost: one nonce read per hinted intent (deduped, r
 
 ## <a id="announce"></a>11. Announce
 
-<a id="announce"></a><a id="NODE-GSP-12"></a>**NODE-GSP-12** — **Signed, versioned announces.** `scaas-announce/1`,
+<a id="announce"></a><a id="NODE-GSP-0012"></a>**NODE-GSP-0012** — **Signed, versioned announces.** `scaas-announce/1`,
 signed by the node key, `version` strictly increasing, `expires_at ≤ issued_at + 24 h`, re-published every 10 min and
 on change; carries the public policy (the `/v1/mesh/policy` shape filtered as for an **open** peer), fees, chains,
 lanes with **proof of possession**, DEX homes, client endpoints. It **replaces `/policy` for gossip peers**; `/policy`
@@ -696,7 +696,7 @@ Each step is a unit test and E-G5 is the end-to-end check.
 
 ## 13. Crates
 
-<a id="crates"></a><a id="NODE-GSP-14"></a>**NODE-GSP-14** — **Gossip crates and resource budget**: `libp2p` **0.56.x**
+<a id="crates"></a><a id="NODE-GSP-0014"></a>**NODE-GSP-0014** — **Gossip crates and resource budget**: `libp2p` **0.56.x**
 pinned, `default-features = false`, features below; `rustls` with `aws_lc_rs` + `prefer-post-quantum`; reqwest switched
 to its no-provider rustls feature. Gossip subsystem budget: ≤ 64 MiB added RSS at 50 peers, < 5 % of one core at 200
 msg/s validated. The node runs small; the box runs one heavy job at a time.
@@ -704,7 +704,7 @@ msg/s validated. The node runs small; the box runs one heavy job at a time.
 | Crate | Status | Use |
 |---|---|---|
 | `libp2p = { version = "=0.56.x", default-features = false, features = ["tokio", "quic", "tcp", "noise", "yamux", "dns", "gossipsub", "kad", "identify", "ping", "request-response", "json", "macros", "ed25519"] }` | **new** | swarm. `allow_block_list` and `connection_limits` behaviours from the facade. Verify the newest 0.56 patch and exact feature names when the build starts; MSRV ≤ our 1.97.1 |
-| `rustls` features `aws_lc_rs`, `prefer-post-quantum`, `std`, `logging` (no default features) | direct | [NODE-GSP-03](#NODE-GSP-03) |
+| `rustls` features `aws_lc_rs`, `prefer-post-quantum`, `std`, `logging` (no default features) | direct | [NODE-GSP-0003](#NODE-GSP-0003) |
 | `tokio-rustls` `default-features = false, features = ["aws_lc_rs"]` | direct | HTTPS bus |
 | `hyper-util` 0.1, `rustls-webpki` 0.103 | in lock; direct deps | serving axum over TLS (`TowerToHyperService`); SPKI extraction |
 | `ed25519-dalek`, `sha2` | direct already | `hub.sig`, `peer_id`; the PEM key is parsed by hand (fixed PKCS#8 prefix, no `pkcs8` feature) |
@@ -785,4 +785,4 @@ Bus cases E1–E12 ([mesh.md#tests](mesh.md#tests)) also run with the bus over Q
 ## <a id="limitations"></a>15. Limitations
 
 <a id="limitations"></a>Not built in v1: NAT traversal; ML-DSA (or hybrid) identities and payload signatures (seam in
-[NODE-GSP-03](#NODE-GSP-03)); forward scoring ([NODE-GSP-16](#NODE-GSP-16)); Zether on gossip.
+[NODE-GSP-0003](#NODE-GSP-0003)); forward scoring ([NODE-GSP-0016](#NODE-GSP-0016)); Zether on gossip.

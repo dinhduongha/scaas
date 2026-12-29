@@ -21,55 +21,55 @@ not peer-reviewed; [vendor] a project's or company's own documentation, specific
 | Topic | Finding | Evidence | Contract change | Recommendation |
 |---|---|---|---|---|
 | Where `x` enters | Decryption, the `x` lines of each Σ proof (`A_y`, `A_bal`, `z_x`), every Zether Schnorr and the `RECEIVER_X` / `AUDITOR` openings: all **linear** in `x`. Non-linear uses (HKDF of `x` for `s`, `t_j`, memo and cache keys, EIP-2333 path 7) are client-side and unchecked on chain | [repo] | — | §3 |
-| (C) Threshold decryption | Shamir shares of `x`, partial decryptions `[x_i]D` with a DLEQ proof, Lagrange in the exponent, then the existing BSGS. One round. Textbook since 1989 | [paper] | none | build, with the auditor of CTR-ZTH-41 first |
+| (C) Threshold decryption | Shamir shares of `x`, partial decryptions `[x_i]D` with a DLEQ proof, Lagrange in the exponent, then the existing BSGS. One round. Textbook since 1989 | [paper] | none | build, with the auditor of CTR-ZTH-0041 first |
 | (D) Threshold proving | Only `z_x` and the `k_x` parts of `A_y`, `A_bal` need the shares: a FROST-style threshold Schnorr with nonces on two bases. The Bulletproofs hold no `x` and are built by one coordinator in the clear | [repo] [inference] | none | prototype now, cryptographic review before value |
 | Does the joint proof verify unchanged? | **Yes.** Same statement, transcript, wire format and verifier; no new `proofSystemId`, no new on-chain vectors. A script on real BLS12-381 checks E1–E8 on a 3-of-5 joint proof; **a 3-of-5 joint proof in the exact wire format passes the real native verifier `zether-cli verifyTransfer` (§5.10)** | [repo] | none | add a forge test with a joint proof (§5.10) |
 | Balance privacy inside the quorum | Not achievable: whoever builds BP#2 needs `b'` in the clear, and a threshold decryption yields `[b]G`, whose small log anyone holding it can find. Only the coordinator must learn it | [inference] | — | choose who coordinates |
 | PoP, owner ops, UA-ledger writes | FROST with a SCaaS Zether ciphersuite (as ua-rs's FROST-bn254 one) gives a plain Zether Schnorr; registry and tokens verify it unchanged. BLS threshold does not apply | [repo] [inference] | none | reuse frost-core |
-| Auditor key (CTR-ZTH-41) | Threshold decryption of `C_aud_j` plus a threshold Chaum–Pedersen `AUDITOR` opening; both verify unchanged | [repo] [inference] | none | first deliverable |
+| Auditor key (CTR-ZTH-0041) | Threshold decryption of `C_aud_j` plus a threshold Chaum–Pedersen `AUDITOR` opening; both verify unchanged | [repo] [inference] | none | first deliverable |
 | Viewing key `<use> = 8` | An independent ElGamal key from the same seed; it cannot read the account. Zether has no view / spend split: `x` does both | [repo] | — | do not present it as a viewing key of the account |
-| msig on chain | For classical Zether **the proof alone spends** (CTR-UA-16): no on-chain `msig` gates a Zether spend today, unlike PQZ (CTR-PQZ-12). A threshold key is the only cryptographic quorum | [repo] | none for (D) | prefer (D) over a contract hook |
+| msig on chain | For classical Zether **the proof alone spends** (CTR-UA-0016): no on-chain `msig` gates a Zether spend today, unlike PQZ (CTR-PQZ-0012). A threshold key is the only cryptographic quorum | [repo] | none for (D) | prefer (D) over a contract hook |
 | Interim | A k-of-n backup of `x`, the twin of PQZ T16a: fixes loss, not the single holder | [repo] [inference] | none | reuse T16a's code once it lands |
-| **Overall** | (C) is ready to build; (D) is feasible with no contract change and is mostly engineering plus one review | | **none** | (C) now with CTR-ZTH-29, (D) prototype next |
+| **Overall** | (C) is ready to build; (D) is feasible with no contract change and is mostly engineering plus one review | | **none** | (C) now with CTR-ZTH-0029, (D) prototype next |
 
 ## 2. Today: one holder of `x`
 
 **What `x` is.** A Zether account is the UA `keccak256(TAG_ZETHER_BLS12381 ‖ Y)` with `Y = [x]G`; "the Zether key is the UA,
 with no authority record: the proof alone spends, every other write is a Schnorr signature by `x`"
-([CTR-UA-16](../contracts/accounts.md#CTR-UA-16), owner ruling CTR-UA-30) [repo]. The same `x` also decrypts every balance,
-seeds the per-transfer randomness `s` and `t_j` and the sender memo key ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30),
-[CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)), and keys the device balance cache (`HKDF(x, "scaas-zether-balance-cache-v1")`,
+([CTR-UA-0016](../contracts/accounts.md#CTR-UA-0016), owner ruling CTR-UA-0030) [repo]. The same `x` also decrypts every balance,
+seeds the per-transfer randomness `s` and `t_j` and the sender memo key ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030),
+[CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)), and keys the device balance cache (`HKDF(x, "scaas-zether-balance-cache-v1")`,
 ua-rs facade on branch `ua-rs-sign`) [repo]. Wallets derive it on EIP-2333 path `m/12381/<coin>/<account>/7`
-([CLI-SGN-10](../clients/signers-clientkeys.md#CLI-SGN-10)) [repo].
+([CLI-SGN-0010](../clients/signers-clientkeys.md#CLI-SGN-0010)) [repo].
 
 **No `msig` gate for classical Zether.** The premise "the `msig` authorises, the operator proves" is the PQZ model:
-[CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12) makes the PQZ key an attribute of a PQ signing UA, and every PQZ
+[CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012) makes the PQZ key an attribute of a PQ signing UA, and every PQZ
 debit also carries `requireAuthorized(from, PURPOSE_ZETHER_AUTH, …)` [repo]. Classical Zether dropped its `authRef` in UA-6
-(the migration table under [CTR-UA-22](../contracts/accounts.md#CTR-UA-22): "a threshold or multisig holder is an `msig` UA …
+(the migration table under [CTR-UA-0022](../contracts/accounts.md#CTR-UA-0022): "a threshold or multisig holder is an `msig` UA …
 that owns its own funds"), and `zether-bls12381` is SIGNING, not MEMBER, so it cannot even be an `msig` member
-([CTR-UA-14](../contracts/accounts.md#CTR-UA-14)) [repo]. A proof may also be submitted directly (`ZTX_V1_DIRECT`, binding 0),
-bypassing any envelope an `msig` signed ([CTR-ZTH-34](../contracts/zether.md#direct-calls)) [repo]. So whoever holds `x` today:
+([CTR-UA-0014](../contracts/accounts.md#CTR-UA-0014)) [repo]. A proof may also be submitted directly (`ZTX_V1_DIRECT`, binding 0),
+bypassing any envelope an `msig` signed ([CTR-ZTH-0034](../contracts/zether.md#direct-calls)) [repo]. So whoever holds `x` today:
 
 1. **sees** every balance and every incoming amount;
 2. **spends alone**: nothing on chain asks for a second party;
-3. **is a single point of loss**: no key rotation ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), no recovery path in the
+3. **is a single point of loss**: no key rotation ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), no recovery path in the
    protocol (the older research row U1 of [03-zether-crypto.md](03-zether-crypto.md) already named "MPC custody, shard `x`" as
    the way out) [repo].
 
-**What the docs already plan.** [CTR-ZTH-41](../contracts/zether.md#CTR-ZTH-41) (owner): the auditor key "should be a k-of-n
+**What the docs already plan.** [CTR-ZTH-0041](../contracts/zether.md#CTR-ZTH-0041) (owner): the auditor key "should be a k-of-n
 threshold key … `x_a` is split off chain by a DKG … No contract change; the prover / CLI protocol follows with
-[CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)" [repo]; [zether-disclosure.md](zether-disclosure.md) records it as "docs only: no
+[CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)" [repo]; [zether-disclosure.md](zether-disclosure.md) records it as "docs only: no
 threshold decryption or threshold DLEQ protocol exists in the prover" [repo].
-[CLI-SGN-32](../clients/signers-clientkeys.md#CLI-SGN-32) (owner, PLANNED): an auditor `y_audit` as a 3-of-5 threshold ElGamal
+[CLI-SGN-0032](../clients/signers-clientkeys.md#CLI-SGN-0032) (owner, PLANNED): an auditor `y_audit` as a 3-of-5 threshold ElGamal
 key, and B2B settlement with Zether using "`x` split Shamir 2-of-3, of which the platform holds **one share** — it cannot spend
 alone" [repo]. That last property holds only if no party ever reassembles `x`, which is exactly (D) below.
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) (owner) narrows a key oracle to `zk_mul_by_x`, `zk_nonce_commit`,
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) (owner) narrows a key oracle to `zk_mul_by_x`, `zk_nonce_commit`,
 `zk_response` and a chain-witnessed `elgamal_decrypt` [repo]; §8 shows these are exactly the per-share operations a threshold
 group needs.
 
-*Aside for the owner (not a finding of this note):* CLI-SGN-32 says "the memo key derives from `D^x`"; the current memo key is
-`HKDF(seed_zether, …)` with `seed_zether = x` ([CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)) and there is no AEAD memo
-(CTR-ZTH-12). The phrase looks older than the rule [inference].
+*Aside for the owner (not a finding of this note):* CLI-SGN-0032 says "the memo key derives from `D^x`"; the current memo key is
+`HKDF(seed_zether, …)` with `seed_zether = x` ([CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)) and there is no AEAD memo
+(CTR-ZTH-0012). The phrase looks older than the rule [inference].
 
 ## 3. The secret surface
 
@@ -77,7 +77,7 @@ group needs.
 
 | # | Use of `x` | Formula (zether.md, zether-prover) | Linear in `x`? | With shares |
 |---|---|---|---|---|
-| 1 | Decryption, balance check | `[b]G = C − [x]D`, then BSGS ([CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)) | yes (`[x]D`); the log is public work | partial `[x_i]D` + DLEQ, Lagrange (§4) |
+| 1 | Decryption, balance check | `[b]G = C − [x]D`, then BSGS ([CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)) | yes (`[x]D`); the log is public work | partial `[x_i]D` + DLEQ, Lagrange (§4) |
 | 2 | Public key, UA id | `Y = [x]G`, `UA = keccak256(TAG ‖ Y)` | yes | DKG output `Y = Σ C_i0` (§6) |
 | 3 | Σ transfer, multi, burn | `A_y = [k_x]G`, `A_bal = [k_b]G + [k_x]B`, `z_x = k_x + c·x` (§8.1, §8.2, §11) | yes | two-base threshold Schnorr (§5) |
 | 4 | Other Σ responses | `z_v, z_s, z_b, z_gv, z_gb, z_vj, z_tj` | no `x` | coordinator |
@@ -85,8 +85,8 @@ group needs.
 | 6 | Bulletproofs | `A, S, T1, T2, L_j, R_j, τ_x, μ, t̂, a, b` over `(v, γ_v)`, `(b', γ_b)` (§9) | no `x`; non-linear in `b'` (bits) | coordinator, in the clear (§5.4) |
 | 7 | Fiat–Shamir | `c, y, z, x, w, u_j` from the keccak transcript (§5) | public hash | coordinator computes, holders recompute `c` |
 | 8 | Schnorr: PoP, owner ops, UA-ledger writes | `R = [k]G`, `e = H(tag ‖ R ‖ Y ‖ msg)`, `z = k + e·x` (§13) | yes | FROST (§6) |
-| 9 | `RECEIVER_X` / `AUDITOR` openings | DLEQ: `A1 = [k]G`, `A2 = [k]B`, `z = k + e·x` ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) | yes | two-base threshold Schnorr (§7) |
-| 10 | `s`, `t_j`, memo key | `HKDF-SHA256(x, "ZTX/s/v2" ‖ …)` etc. ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30), [CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)) | **no** | a group seed `σ` in its place; the contract never checks how `s` was made |
+| 9 | `RECEIVER_X` / `AUDITOR` openings | DLEQ: `A1 = [k]G`, `A2 = [k]B`, `z = k + e·x` ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) | yes | two-base threshold Schnorr (§7) |
+| 10 | `s`, `t_j`, memo key | `HKDF-SHA256(x, "ZTX/s/v2" ‖ …)` etc. ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030), [CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)) | **no** | a group seed `σ` in its place; the contract never checks how `s` was made |
 | 11 | Balance-cache key | `HKDF(x, "scaas-zether-balance-cache-v1")` | **no** | each member's own key, or `σ` |
 | 12 | Hedged nonces | `k = SHA-512("ZETHER-NONCE-v1" ‖ secrets ‖ rng32 ‖ i) mod r` (`nonce.rs`) | **no**, local | each holder hedges with its own share; never deterministic (§5.7) |
 | 13 | Key derivation | EIP-2333 `m/12381/<coin>/<account>/7` from a BIP-39 seed | **no** | impossible for a group key: DKG or a dealer (§6) |
@@ -131,15 +131,15 @@ flowchart LR
    and fits a key set up by one organisation. Either way the result is one ordinary key `Y` [inference].
 2. **Partial decryption.** For a ciphertext `(C, D)` read from chain state, holder `i` returns `P_i = [x_i]D` with a
    Chaum–Pedersen proof `log_G Y_i = log_D P_i` [paper] — the same DLEQ `ZetherDisclosure` already checks
-   ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) [repo].
+   ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) [repo].
 3. **Combine.** For any t valid shares `S`: `[x]D = Σ_{i∈S} λ_i P_i` (Lagrange coefficients at 0), `[b]G = C − [x]D`, then
    the existing client BSGS or, with a balance cache, the one-point check `[b]G == C − [x]D`
-   ([CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)) [repo]. A bad share fails its DLEQ and names its holder (robustness with
+   ([CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)) [repo]. A bad share fails its DLEQ and names its holder (robustness with
    t honest responders) [paper].
 
 ### 4.2 Who learns the balance
 
-The **combiner** learns `[b]G` and so `b` (balances are `≤ 2^54`, [CTR-ZTH-26](../contracts/zether.md#CTR-ZTH-26)). It can be
+The **combiner** learns `[b]G` and so `b` (balances are `≤ 2^54`, [CTR-ZTH-0026](../contracts/zether.md#CTR-ZTH-0026)). It can be
 the requesting member's own device (each holder encrypts its `P_i` to the requester), or every member at once: the shares and
 their DLEQ proofs can be broadcast, and each member verifies and combines for itself. No holder learns `b` from its own share
 [inference]. Compared with Zcash, Penumbra and Monero (§5.5), where each participant holds a full viewing key, a t-of-n Zether
@@ -149,7 +149,7 @@ group is stricter: viewing needs t holders every time [inference].
 
 A holder must never answer for a caller-chosen `D`, only for `acc` / `pending` of the group's UA or a stored leg
 (`transferEntry`), read by the holder itself or proven with the `ChainWitness` of
-[CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [repo]. Two reasons:
+[CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [repo]. Two reasons:
 
 - **Policy.** Any ciphertext under `Y` decrypts the same way; an open service would decrypt whatever is handed to it.
 - **Static Diffie–Hellman.** An oracle `P ↦ [x]P` lets an attacker build `[x^d]G` by feeding outputs back, and Cheon's
@@ -168,7 +168,7 @@ A holder must never answer for a caller-chosen `D`, only for `acc` / `pending` o
 | Rounds | 1 (request, answer) | — |
 | Group work | 3 scalar multiplications (`P_i`, `A1`, `A2`) | t DLEQ checks (4 each), one t-term MSM, then BSGS or the cache check |
 | Bytes out | `P_i` 128 B + DLEQ 288 B = **416 B** per ciphertext | — |
-| Frequency | one `acc` per `accSeq`, one per `pending` read or credit | BSGS dominates (seconds to minutes at 2^54, [CTR-ZTH-19](../contracts/zether.md#CTR-ZTH-19)); the cache avoids it |
+| Frequency | one `acc` per `accSeq`, one per `pending` read or credit | BSGS dominates (seconds to minutes at 2^54, [CTR-ZTH-0019](../contracts/zether.md#CTR-ZTH-0019)); the cache avoids it |
 
 [inference; point and scalar sizes from zether.md §3]. No timing was measured.
 
@@ -225,7 +225,7 @@ Holders `S` (t of n) and one **coordinator**, who may itself be a holder:
    `γ`s, nothing of `x`).
 5. **Round 2.** The coordinator sends the statement, every commitment, and optionally an opening `(v, s)` of `C_out`. Each holder
    checks the statement (it can rebuild it from chain through `ZetherStatements`,
-   [CTR-ZTH-46](../contracts/zether.md#CTR-ZTH-46)) and its policy, recomputes `ρ_i` and `c` itself, and answers **once**:
+   [CTR-ZTH-0046](../contracts/zether.md#CTR-ZTH-0046)) and its policy, recomputes `ρ_i` and `c` itself, and answers **once**:
    `z_i = d_i + ρ_i·e_i + λ_i·c·x_i`, then deletes `d_i, e_i`.
 6. **Assemble.** For each holder: `[z_i]G == R_i + [λ_i·c]Y_i` and `[z_i]B == R'_i + [λ_i·c]([x_i]D_acc − [s]Y_i)`; the term
    `[x_i]D_acc` is the round-1 decryption share, so both bases are checkable and a failure names the holder (identifiable abort).
@@ -286,7 +286,7 @@ The range proofs prove `v` and `b'` in `[0, 2^64)` over `V_v = [v]G + [γ_v]Hb` 
 **Answer.** `b'` must be known in the clear to the coordinator, and to nobody else: holders answer with `z_i` and never need `v`
 or `b'` unless their policy asks for `v` (they can check an opening). Hiding the balance from **every** party is not achievable at
 reasonable cost in Zether [inference]. The choice is **who coordinates**: a member's device, the platform if it holds a share
-(CLI-SGN-32), or an enclave of [CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31) [repo].
+(CLI-SGN-0032), or an enclave of [CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031) [repo].
 
 ### 5.5 Precedents for "threshold spend, coordinator sees amounts"
 
@@ -306,17 +306,17 @@ pattern without a second key, and viewing still needs t holders (§4.2) [inferen
 ### 5.6 What changes on the client
 
 - **`s`, `t_j` and the memo key.** These are `HKDF(seed_zether, …)` with `seed_zether = x` today (a controller ruling pending the
-  owner, [CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30)) [repo]. A group has no `x` to hash. The contract never checks how `s`
+  owner, [CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030)) [repo]. A group has no `x` to hash. The contract never checks how `s`
   or `t_j` were chosen and reads the memo only for its length and salt [repo], so a **group seed `σ`** (32 random bytes made at
   key setup and sealed to every holder) can take the place of `x` in the same HKDF formulas with no on-chain change. Whoever
   holds `σ` can open the group's **outgoing** transfers (`SENDER_S`, `SENDER_CP`) and rebuild them from storage
-  ([CTR-ZTH-50](../contracts/zether.md#CTR-ZTH-50)), without the shares [inference].
+  ([CTR-ZTH-0050](../contracts/zether.md#CTR-ZTH-0050)), without the shares [inference].
 - **The prover API.** `prove_*_core` computes `z_x = k_x + c·x` inside; a threshold build needs it split into "commitments with
   external `A_y`, `A_bal` parts → `c` and the Bulletproofs" and "insert `z_x`" [repo, `zether.rs`] [inference].
 - **Roll-over mode.** A public `mtxRollOver` changes `acc` and `accSeq`, which voids the round-1 shares and nonces and refuses the
   proof as `StaleAccSeq` ([rollover](../contracts/zether.md#rollover)) [repo]. Threshold sessions take longer than one device's
   proof, so a group account is better in `OWNER_ONLY`, where each roll-over is one threshold Schnorr
-  ([CTR-ZTH-16](../contracts/zether.md#CTR-ZTH-16)) [inference]. Expiry: a `validUntilBlock` that covers the rounds
+  ([CTR-ZTH-0016](../contracts/zether.md#CTR-ZTH-0016)) [inference]. Expiry: a `validUntilBlock` that covers the rounds
   ([expiry](../contracts/zether.md#valid-until)).
 
 ### 5.7 Pitfalls
@@ -324,7 +324,7 @@ pattern without a second key, and viewing still needs t holders (§4.2) [inferen
 | Pitfall | What goes wrong | Guard |
 |---|---|---|
 | ROS / concurrent sessions | Two-round Schnorr schemes with one nonce per party have no security proof (Drijvers et al.) and fall in polynomial time once more than about `log p` sessions run concurrently (the ROS attack) [paper] | FROST's two nonces and binding factors; here `ρ_i` must hash **every** input of `c` other than the holders' nonces: the statement and all the coordinator's commitments, including `K_b`. A coordinator that can vary any free input of `c` without changing `ρ_i` reopens the attack [inference] |
-| Nonce reuse | Two answers with one nonce and two challenges give `x_i` | nonces from a fresh RNG, stored, used once, deleted on use or abort (the remove-not-get rule of CLI-SGN-31) [repo] |
+| Nonce reuse | Two answers with one nonce and two challenges give `x_i` | nonces from a fresh RNG, stored, used once, deleted on use or abort (the remove-not-get rule of CLI-SGN-0031) [repo] |
 | Deterministic nonces | Fine for one signer, unsafe for several: a coordinator replays one message with different co-signer commitments and gets two answers on one nonce (MuSig-DN explains this) [paper] | never derive the round-1 nonce from `(share, message)` alone; the prover's hedged `Nonces` (which degrades to deterministic on a dead RNG) must not be reused as is [repo] [inference] |
 | Biased nonces | A few biased bits per nonce leak the key by lattice reduction (Breitner–Heninger) [paper] | full-width nonces reduced from 512 bits, as `hashToScalar` and `Nonces` already do [repo] |
 | Quorum change mid-session | A nonce answered under two Lagrange sets leaks the share | a session is bound to its set `S`; any change restarts with new nonces [inference] |
@@ -429,11 +429,11 @@ range proofs need no MPC).
 
 - **Key.** A DKG (or a dealer) gives `Y`; the UA is `keccak256(TAG_ZETHER_BLS12381 ‖ Y)` as for any key. A group key is not
   derivable from anyone's seed (row 13). An existing single-key UA cannot become a group UA: no rotation
-  ([CTR-UA-13](../contracts/accounts.md#CTR-UA-13)), so the path is a new group UA and a confidential transfer from the old one,
+  ([CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013)), so the path is a new group UA and a confidential transfer from the old one,
   signed by the old holder [repo].
 - **PoP.** `register(0x0141, Y, attrs0, pop, "")` takes a Zether Schnorr over
   `uaMessage(0x0141, PURPOSE_POP_V2, typed registration)`, portable and relayable by anyone
-  ([CTR-UA-07](../contracts/accounts.md#CTR-UA-07), [registry](../contracts/zether.md#registry)) [repo]. A FROST signature by the
+  ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007), [registry](../contracts/zether.md#registry)) [repo]. A FROST signature by the
   group over that message is an ordinary Zether Schnorr: `ZetherSchnorrBls12381Verifier` cannot tell it from one signer's. The DKG's
   own proofs of knowledge stop rogue keys inside the group; the registry's PoP does the rest [inference].
 - **Owner ops and UA-ledger writes.** `mtxRollOverSigned`, `mtxSetRollOverMode` and every `ua*` write of the group UA are the
@@ -451,20 +451,20 @@ range proofs need no MPC).
 
 ## 7. Auditor and viewing keys
 
-**The threshold auditor (CTR-ZTH-41).** The owner rule asks for `Y_a` to stay one key with `x_a` split by a DKG, "so decrypting or an
+**The threshold auditor (CTR-ZTH-0041).** The owner rule asks for `Y_a` to stay one key with `x_a` split by a DKG, "so decrypting or an
 `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens)" [repo]. Both parts are covered:
 
 - reading leg `j`: threshold decryption (§4) of `(C_aud_j, D_aud_j)`; the leg's own `t_j` keeps legs apart
-  ([CTR-ZTH-30](../contracts/zether.md#CTR-ZTH-30)) [repo];
+  ([CTR-ZTH-0030](../contracts/zether.md#CTR-ZTH-0030)) [repo];
 - proving it: the `AUDITOR` opening is the DLEQ `log_G Y_a == log_{D_aud_j}(C_aud_j − [v]G)` with challenge
-  `e = H("SCAAS-ZETHER-DISCLOSE-V2" ‖ … ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2)` ([CTR-ZTH-40](../contracts/zether.md#CTR-ZTH-40)) [repo]; with
+  `e = H("SCAAS-ZETHER-DISCLOSE-V2" ‖ … ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2)` ([CTR-ZTH-0040](../contracts/zether.md#CTR-ZTH-0040)) [repo]; with
   two-base FROST nonces on `G` and `D_aud_j` the group produces `(A1, A2, z)` that `ZetherDisclosure.verifyTransferAmount`
   accepts unchanged (checked by the script of §5.8) [inference]. The view stays free and nothing is attested on chain
-  ([CTR-ZTH-39](../contracts/zether.md#CTR-ZTH-39)) [repo].
+  ([CTR-ZTH-0039](../contracts/zether.md#CTR-ZTH-0039)) [repo].
 
 The auditor of a FULL token can rebuild exact balances by bookkeeping ([zether-disclosure.md](zether-disclosure.md) R2) [repo]; a
 threshold auditor keeps that power but needs k members to use it [inference]. The disclosure CLI
-([CTR-ZTH-29](../contracts/zether.md#CTR-ZTH-29)) verifies a threshold opening exactly like a single one.
+([CTR-ZTH-0029](../contracts/zether.md#CTR-ZTH-0029)) verifies a threshold opening exactly like a single one.
 
 **The `<use> = 8` key.** zether-prover's `USE_DISCLOSURE = 8`, exposed by the ua-rs facade as `USE_VIEWING`, derives a second,
 **independent** scalar on `m/12381/<coin>/<account>/8` [repo]. Balances are encrypted under `Y = [x]G` of path 7, so the path-8
@@ -494,9 +494,9 @@ verified decryption per `accSeq` gives every member the balance at the cost of o
 - **ua-rs facade** (`ua-rs-sign`): a share handle in the wallet arena next to today's `ZetherKey` handle, `secret_mul` from
   `scaas-ct` for share multiplications, the FROST machinery of T3c with the Zether ciphersuite of §6, and the sealed container
   (T8 / T9) to deliver shares and `σ` to members' own single-key UA KEM keys, as T16a does for PQZ seeds [repo] [inference].
-- **The key oracle** ([CLI-SGN-31](../clients/signers-clientkeys.md#CLI-SGN-31)) maps one to one: `zk_mul_by_x` → the partial
+- **The key oracle** ([CLI-SGN-0031](../clients/signers-clientkeys.md#CLI-SGN-0031)) maps one to one: `zk_mul_by_x` → the partial
   decryption with its DLEQ; `zk_nonce_commit(bases)` → two nonces on `G` and `D_acc`; `zk_response(nonce_id, challenge)` →
-  `z_i`, with the binding factor and `λ_i` added; its single-use rule stays. A t-of-n group of such oracles is the CLI-SGN-32
+  `z_i`, with the binding factor and `λ_i` added; its single-use rule stays. A t-of-n group of such oracles is the CLI-SGN-0032
   2-of-3 without anyone reassembling `x` [inference].
 - **The node** stays keyless and unchanged: it never sees a share, a nonce or a session; the finished proof is an ordinary job,
   direct or relayed ([decisions.md](../decisions.md) on relayer blindness) [repo]. The holders' session transport is outside the
@@ -510,7 +510,7 @@ On chain, an `msig` cannot gate a classical Zether spend (§2). Three ways to co
    enforces it by verifying a proof that only t holders together can make. The group's `msig` (if any) keeps its own public
    funds and identity.
 2. **Holder policy on the envelope.** Holders answer only for a statement whose `envelopeBinding` is a UA envelope signed by the
-   organisation's `msig` (`uaExecute` / named entries, [CTR-ZTH-34](../contracts/zether.md#direct-calls)) [repo]. The chain then
+   organisation's `msig` (`uaExecute` / named entries, [CTR-ZTH-0034](../contracts/zether.md#direct-calls)) [repo]. The chain then
    shows the `msig` signature on every relayed spend, but a DIRECT proof by t colluding holders still passes: this is an extra
    off-chain check, never the guard.
 3. **An on-chain hook** (a Zether `authRef` naming an `msig`, removed in UA-6): a contract and registry change for little gain
@@ -519,13 +519,13 @@ On chain, an `msig` cannot gate a classical Zether spend (§2). Three ways to co
 ### 8.3 Membership changes
 
 A group UA can keep its `Y` across a membership change by **resharing** (proactive secret sharing; dynamic committees as in
-CHURP) [paper], which an `msig` cannot do (a membership change is a new UA there, [CTR-UA-13](../contracts/accounts.md#CTR-UA-13))
+CHURP) [paper], which an `msig` cannot do (a membership change is a new UA there, [CTR-UA-0013](../contracts/accounts.md#CTR-UA-0013))
 [repo]. The catch: t holders of the **old** sharing who kept their shares can still rebuild `x`. Until resharing has its own
 review, a new group UA plus one transfer is the clean path [inference].
 
 ### 8.4 Compared with today and with the PQZ backup
 
-| | Today: one holder | (A′) k-of-n backup of `x` | (C) only | (D) with (C) | PQZ today (CTR-PQZ-12 + T16a) |
+| | Today: one holder | (A′) k-of-n backup of `x` | (C) only | (D) with (C) | PQZ today (CTR-PQZ-0012 + T16a) |
 |---|---|---|---|---|---|
 | Who can read the balance | the holder | the holder (and any k members who rebuild) | t holders together | the session's coordinator, or t holders | the operator |
 | Who can spend alone | the holder | the holder | the holder of `x` (a prover still needs it) | **nobody**: t holders | nobody (`msig` signs on chain), but only the operator can prove |
@@ -546,14 +546,14 @@ key it must come with (D).
 | Build now? | **Yes**: threshold ElGamal with DLEQ is decades old | **Yes, as a prototype**: every step is linear; no library does the two-base Zether Σ |
 | Needs research | none for the scheme; the chain-state rule is a design point | a written security argument for FROST with an extended message and two-base nonces, then an outside review; hiding `b` from every party is research and not recommended |
 | Contract impact | none | none (same verifier, transcript, `proofSystemId`, on-chain vectors) |
-| Client rule changes | the chain-state-only rule | `s`, `t_j` and memo key from `σ` for group UAs (CTR-ZTH-30 / -50 wording); `OWNER_ONLY` roll-over advised |
+| Client rule changes | the chain-state-only rule | `s`, `t_j` and memo key from `σ` for group UAs (CTR-ZTH-0030 / -0050 wording); `OWNER_ONLY` roll-over advised |
 | Prototype estimate | **4–7 agent-days**: Zether FROST ciphersuite and DKG 1–2, decryption shares and combine 1–2, threshold `AUDITOR` opening 1, tests with negative controls and vectors 1–2 | **7–10 agent-days** on top of (C): prover split 1–2, two-base sessions for single, multi and burn 2–3, PoP and owner ops via FROST 1, `σ` derivation and recovery 1, native and forge verification of joint proofs 1–2, mutants 1 |
-| First target | the CTR-ZTH-41 auditor, delivered with the CTR-ZTH-29 CLI | the CLI-SGN-32 B2B 2-of-3 account |
+| First target | the CTR-ZTH-0041 auditor, delivered with the CTR-ZTH-0029 CLI | the CLI-SGN-0032 B2B 2-of-3 account |
 
 Estimates are [inference] for an agent working in this repository, excluding the outside review. The (A′) backup is about 1–2
 agent-days once T16a has landed.
 
-**Suggested order** [inference]: (A′) with or after T16a → (C) for the auditor with CTR-ZTH-29 → (D) prototype → review → any use
+**Suggested order** [inference]: (A′) with or after T16a → (C) for the auditor with CTR-ZTH-0029 → (D) prototype → review → any use
 with value. Scheduling is the owner's.
 
 ### Open questions for the owner
@@ -566,13 +566,13 @@ plan task or contract change follows from this note until the owner asks.
 
 
 1. **Should an organisation's Zether account be a threshold group (D) rather than one holder?** *Recommendation:* yes for
-   organisation accounts; it is the only way a classical Zether spend can need more than one party, and CLI-SGN-32's 2-of-3
+   organisation accounts; it is the only way a classical Zether spend can need more than one party, and CLI-SGN-0032's 2-of-3
    already assumes it.
 2. **The group seed `σ` for `s`, `t_j` and the memo key.** Seal `σ` to every holder, so any holder can open and rebuild the group's
-   outgoing transfers? *Recommendation:* yes; extend the CTR-ZTH-30 / CTR-ZTH-50 wording to "`x`, or `σ` for a group key" (an
+   outgoing transfers? *Recommendation:* yes; extend the CTR-ZTH-0030 / CTR-ZTH-0050 wording to "`x`, or `σ` for a group key" (an
    owner ruling, since `seed_zether = x` is a pending controller ruling).
 3. **Who coordinates and so learns the balance?** *Recommendation:* the initiating member's device by default; the platform only
-   where it holds a share (CLI-SGN-32); never the node.
+   where it holds a share (CLI-SGN-0032); never the node.
 4. **Interim (A′): a k-of-n backup of a single holder's `x`, as T16a for PQZ?** *Recommendation:* yes, after T16a, same code,
    warning not refusal as T16a.
 5. **An on-chain `msig` gate for Zether spends?** *Recommendation:* no contract change; the threshold key is the gate, and an
@@ -583,7 +583,7 @@ plan task or contract change follows from this note until the owner asks.
 8. **Roll-over mode for group accounts.** *Recommendation:* `OWNER_ONLY` by default (one threshold Schnorr per roll-over).
 9. **Review before value.** *Recommendation:* an outside cryptographic review of the two-base threshold Σ and of the binding
    factor before mainnet 22776 or any customer use; it is UNAUDITED until then.
-10. **CLI-SGN-32 wording** ("the memo key derives from `D^x`", §2 aside). *Recommendation:* correct it in a docs pass; not part of
+10. **CLI-SGN-0032 wording** ("the memo key derives from `D^x`", §2 aside). *Recommendation:* correct it in a docs pass; not part of
     this note.
 11. **Forge check of a joint proof (new, 2026-11-06).** Allow a test-only forge test in `smartcontracts/evm/test/` that reads
     a jointly produced proof (a copy of `joint_transfer_bls12381.json` under `test/vectors/`) and calls the Solidity
@@ -591,9 +591,9 @@ plan task or contract change follows from this note until the owner asks.
 
 ## 10. Sources
 
-Repository [repo]: [zether.md](../contracts/zether.md) (§3, §5, §8, §9, §9.1, §13, CTR-ZTH-16/19/26/29/30/34/39/40/41/46/50),
-[accounts.md](../contracts/accounts.md) (CTR-UA-07/13/14/16/22), [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md)
-(CTR-PQZ-12), [signers-clientkeys.md](../clients/signers-clientkeys.md) (CLI-SGN-10/31/32), [zether-disclosure.md](zether-disclosure.md),
+Repository [repo]: [zether.md](../contracts/zether.md) (§3, §5, §8, §9, §9.1, §13, CTR-ZTH-0016/0019/0026/0029/0030/0034/0039/0040/0041/0046/0050),
+[accounts.md](../contracts/accounts.md) (CTR-UA-0007/0013/0014/0016/0022), [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md)
+(CTR-PQZ-0012), [signers-clientkeys.md](../clients/signers-clientkeys.md) (CLI-SGN-0010/0031/0032), [zether-disclosure.md](zether-disclosure.md),
 [03-zether-crypto.md](03-zether-crypto.md) (U1), [pq-mpc-threshold.md](pq-mpc-threshold.md);
 `clients/zether-prover/src/{zether.rs,bulletproofs.rs,nonce.rs,keys.rs,schnorr.rs,api.rs}`;
 `smartcontracts/evm/src/zether/{ZetherTranscript.sol,ZetherLib.sol,ZetherLayer.sol}`; branch `ua-rs-sign`:

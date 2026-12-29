@@ -6,7 +6,7 @@ RPC nodes (no chain):
 
 The probe's contract under test: `probe(nodes, block_gas_limit, book=None) -> (cap, rows)`. Each node is a callable
 `accepts(gas) -> bool` (an `eth_call` of a cheap call with that gas limit). Every step asks every node and takes the strict
-majority (owner ARCH-POS-15); no strict majority -> `GEN_TX_CAP_NODES`. `eth_call` at 2^24 and 2^24 + 1: both accepted, a
+majority (owner ARCH-POS-0015); no strict majority -> `GEN_TX_CAP_NODES`. `eth_call` at 2^24 and 2^24 + 1: both accepted, a
 binary search up to the block gas limit; 2^24 + 1 refused, the cap is 2^24. No cap found (every gas up to the block limit
 accepted) -> `GEN_TX_CAP_UNKNOWN` unless the book holds an owner-set value; a book value other than the probe's ->
 `GEN_TX_CAP_MISMATCH`. UNAUDITED tooling."""

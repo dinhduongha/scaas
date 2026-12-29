@@ -1,0 +1,12 @@
+### CLI-UPR-0014 — The instance lock is an OS advisory lock held for the open profile's life
+- old: — · status: current · owner: no · date: 2026-11-27 · normative: clients/scaas-sdk.md#CLI-UPR-0014 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-sdk.md](../clients/scaas-sdk.md#CLI-UPR-0014).) A non-blocking exclusive lock on `instance.lock`, the mechanism FileStore's item locks use; released by the OS at any process end; nothing written into it, so no stale lock and no race; local filesystems only; Web Locks in a browser. When built, clients share the root and the index, never an open profile (CLI-SDK-0017's shared directory, SDK spec §6.3).
+**Status.** BUILT (plan UP6, UP8; commits aa921c1f7, d5da2f025); SPECIFIED: the CLI's side (wave 2); Web Locks with the browser store PLANNED. UNAUDITED.
+**Why.** A PID or time stamp in a lock file needs a stale-lock rule, and every such rule races.
+**Cost if wrong.** A crash leaves a profile that cannot open, or two instances both judge a lock stale.
+**Source.** Controller call 2026-11-27; [spec](../superpowers/specs/2026-11-27-user-profiles.md) §9, §16 Q-UP3, Q-UP4.
+
+Change (owner 2026-11-27, spec §16 Q-UP3 and Q-UP4, relayed by the coordinator; owner: yes; status: SPECIFIED): old, a read-only second instance and app extensions were open; new, a second instance is refused (`ProfileInUse`) even when it only reads; an app extension (iOS AutoFill, Android autofill) is refused while the app has the profile open, for now. Why: a second lock class would need every write path audited; an extension channel would be a local side channel CLI-UPR-0006 excludes. Source: owner ruling 2026-11-27: Q-UP3 and Q-UP4 as recommended; [spec](../superpowers/specs/2026-11-27-user-profiles.md) §16.
+
+Change (controller call 2026-11-27, the Fable review of `06d9843d5`, G7, G11 (A-14, B-10, C-11); owner: no, owner may veto; status: SPECIFIED): old, the lock was "taken before the envelope is read" for every open; new, opening by id takes the non-blocking `try_lock` first; the hidden search reads without a lock and locks only its single match, re-reading its envelope under the lock. Why: a search that locked every candidate would block other instances, and one that did not contradicted the rule. Source: controller call 2026-11-27 on the Fable review of the user-profiles spec at `06d9843d5`; [spec](../superpowers/specs/2026-11-27-user-profiles.md) §19.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T8 on the SDK's fake chain and the fake Matrix server (CLI-PQC-05, spec §6, Fable K8): the event's bounds; rooms
+//! Plan T8 on the SDK's fake chain and the fake Matrix server (CLI-PQC-0005, spec §6, Fable K8): the event's bounds; rooms
 //! created without Matrix encryption and bound by the creator's `create`; events of a room no session binds ignored; a room
 //! the account had joined before, or that another session holds, not used (shown with the reason); invites only to Matrix
 //! ids bound to their UA and only once the epoch is complete at home; removals only by an admin of the parent by the

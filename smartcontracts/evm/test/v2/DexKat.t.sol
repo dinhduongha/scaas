@@ -16,7 +16,7 @@ import {plainEnv, Catalogue} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// KAT of the DEX side (CTR-DEX-16, -18, -02) on a real `SCaaSDex` clone on chain 22779 with its real `chain_uid`:
+/// KAT of the DEX side (CTR-DEX-0016, -0018, -0002) on a real `SCaaSDex` clone on chain 22779 with its real `chain_uid`:
 /// `dex_order_kat.json` holds an outside-token maker order as a `DexOrder` in the DEX domain "SCaaS Dex", a SCaaS taker
 /// order in its token's domain (ua-mtx-merge T6, R12: a `UATradeOrder`, shape 1, the signer's address zero-padded and its
 /// signature in `auth`; `taker_order_abi` is its 13 words, the same bytes as the address-shaped order), the `mtxSettle` calldata of one settlement between them, and the DEX-side

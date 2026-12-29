@@ -1,6 +1,6 @@
 //! `webauthn-p256` (spec §3 row 1). Key data `x ‖ y ‖ rpIdHash` (96); `sig` = `abi.encode(bytes authenticatorData,
 //! bytes clientDataJSON, bytes32 r, bytes32 s)` (the EVM encoding). The clientDataJSON grammar is EVM's
-//! `WebAuthnClientData.parse` (NET-ALL-04) plus "no `topOrigin`" (NET-SOR-13); **no origin compare** (accounts.md
+//! `WebAuthnClientData.parse` (NET-ALL-0004) plus "no `topOrigin`" (NET-SOR-0013); **no origin compare** (accounts.md
 //! "Passkey id without origin"). The `SmartKeyAccount` parser is not reused: it compares an origin.
 use soroban_sdk::{crypto::Hash, panic_with_error, Bytes, BytesN, Env};
 

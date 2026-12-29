@@ -121,7 +121,7 @@ abstract contract PayRigBase is Test {
     }
 }
 
-/// @notice Pay-meta-tax spec §3 (T37; CTR-MTX-26 Change, PT-2) as plan T83 changes it (owner 2026-11-09): `PayMeta { salt,
+/// @notice Pay-meta-tax spec §3 (T37; CTR-MTX-0026 Change, PT-2) as plan T83 changes it (owner 2026-11-09): `PayMeta { salt,
 ///         payNo, save, schema, body }` is the required last parameter of every pay entry; a non-zero salt; schema 0 iff the
 ///         body is empty; `payNo` a `bytes32`, never parsed (0 = none, recommended a right-aligned UUIDv7); no `save` without
 ///         a `payNo`; `entryRef == metaPayId(meta)` under `scaas.pay.meta.v3`; `PaymentMeta(payId, payNo, save, schema,
@@ -283,7 +283,7 @@ contract PayMetaTest is PayRigBase {
         }
     }
 
-    /// `PAYABLE` gates `mtxPay` (CTR-TOK-22); the bit is always locked, so it is cleared in storage.
+    /// `PAYABLE` gates `mtxPay` (CTR-TOK-0022); the bit is always locked, so it is cleared in storage.
     function test_mtxPay_requiresPayable() public {
         for (uint256 i; i < toks.length; ++i) {
             address t = toks[i];

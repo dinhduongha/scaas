@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `scaas`: the command line over `scaas-sdk` (CLI-SDK-17; spec §20; plan T22). One command per SDK call
+//! `scaas`: the command line over `scaas-sdk` (CLI-SDK-0017; spec §20; plan T22). One command per SDK call
 //! (`scaas <group> <call> --flag value…`, the call's own name with `-` for `_`), named flags read into the SDK's own types, JSON
 //! (`--json`) or a table out. Operations print the review and the quote and ask before anything is submitted; secrets come
 //! only from a file descriptor (`--<name>-fd N`, one descriptor per secret) or the terminal without echo, never from argv or
-//! the environment. Every command runs inside one user profile of the root it shares with the TUI and the app (CLI-UPR-16:
+//! the environment. Every command runs inside one user profile of the root it shares with the TUI and the app (CLI-UPR-0016:
 //! `--profile`, `--profile-name-fd` or `--profile-hidden`, else "default", never `last`; one instance per profile). No logic of
 //! its own. UNAUDITED.
 //!
@@ -38,7 +38,7 @@ use zeroize::Zeroizing;
 
 /// The largest output of one command (1 MiB): above it `OutputTooLarge`, nothing printed.
 pub const OUTPUT_MAX: usize = 1 << 20;
-/// How long a command waits for its operation's send to be reported (as CLI-TUI-09's bounded wait at quit).
+/// How long a command waits for its operation's send to be reported (as CLI-TUI-0009's bounded wait at quit).
 const SEND_WAIT_MS: u64 = 30_000;
 /// The secrets that are bytes (a key, a signature), read as `0x` + hex.
 const BINARY_SECRETS: &[&str] = &["secret", "key", "sig", "signature1", "signature2"];
@@ -188,7 +188,7 @@ pub struct Cx {
     stdin: std::io::StdinLock<'static>,
     fds: Vec<(String, String)>,
     /// the descriptors read in this process, by number (review E-16: `3` and `03` are one): one descriptor per secret
-    /// (CLI-UPR-16), so a second read is refused
+    /// (CLI-UPR-0016), so a second read is refused
     read_fds: HashSet<u32>,
 }
 
@@ -222,7 +222,7 @@ impl Cx {
     }
 
     /// Secret `name` (`--<name>-fd N` after or before the command, else the terminal without echo); never argv, never the
-    /// environment. One descriptor per secret (CLI-UPR-16, owner 2026-11-28): a descriptor this process read once is never
+    /// environment. One descriptor per secret (CLI-UPR-0016, owner 2026-11-28): a descriptor this process read once is never
     /// read again (`SecretFdReused`, nothing read). The profile passphrase is read once, at the profile's open.
     pub fn secret(&mut self, name: &str) -> Result<Arc<SecretBytes>, Fail> {
         if let Some(p) = self
@@ -328,7 +328,7 @@ impl Cx {
         Ok(s.trim().to_string())
     }
 
-    /// The one reveal of a seed's words (CLI-SDK-04): the typed word `reveal`, never answered by `--yes`; no answer (no
+    /// The one reveal of a seed's words (CLI-SDK-0004): the typed word `reveal`, never answered by `--yes`; no answer (no
     /// terminal in a session) keeps them hidden.
     pub fn typed_reveal(&mut self) -> bool {
         eprint!("type `reveal` to show the words once, anything else to keep them hidden: ");
@@ -350,7 +350,7 @@ impl Cx {
         }
     }
 
-    /// `{"op": id, "state": …}` once the SDK reports the send of `op` (CLI-SDK-18: in flight until a chain fact); the process
+    /// `{"op": id, "state": …}` once the SDK reports the send of `op` (CLI-SDK-0018: in flight until a chain fact); the process
     /// waits for it, at most [`SEND_WAIT_MS`], so an exit never cuts a send short (a row not yet sent is sent again by `op
     /// resume` or the next start).
     pub async fn sent(&self, op: String) -> Out {
@@ -808,7 +808,7 @@ struct Match {
 }
 
 /// Opens the profile the options name and says which on stderr (`profile: <name>`, `profile: hidden`, and that an
-/// unprotected one has no passphrase) (CLI-UPR-16, spec §13); then the seeds of `--unlock`.
+/// unprotected one has no passphrase) (CLI-UPR-0016, spec §13); then the seeds of `--unlock`.
 async fn open_profile(cx: &mut Cx) -> Result<(), Fail> {
     let up = if cx.g.profile_hidden {
         eprintln!("profile: hidden");

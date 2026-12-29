@@ -765,7 +765,7 @@ fn entries_account() {
     refusals("account", "CancelNonce");
 }
 
-/// T8e (CTR-ACC-01): the counterfactual `SmartKeyAccount`, the EIP-1167 clone by CREATE2 under
+/// T8e (CTR-ACC-0001): the counterfactual `SmartKeyAccount`, the EIP-1167 clone by CREATE2 under
 /// `keccak256(abi.encode(firstKey, guardian))`, against the forge-pinned row (`SmartKeyAccount.t.sol`
 /// `test_pinned_create2_vector`; clientkeys `predictAccount` reads the same file); one change at a time moves it.
 #[test]
@@ -871,7 +871,7 @@ fn entries_router() {
     table_both_ways("gov_router");
     assert_eq!(
         vector_pairs("gov_router"),
-        // set-auditor (CTR-GOV-31): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-33 Change: 62 -> 63, `UACancelNonceFor`
+        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
         63,
         "every GovernanceRouter pair of typed_ops.json"
     );

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chat view's models (plan T14 part B1, spec §5.10, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
+//! The chat view's models (plan T14 part B1, spec §5.10, CLI-TUI-0031; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
 //! row's chat over the one Matrix client of `scaas-matrix` (its login, its rooms, a room's timeline, the device's SAS
 //! verification, the recovery key) and, beside it and never mixed with it, the row's PqChat sessions (plan B2: found from
 //! contract state, a pending one previewed, accepted or declined; an accepted one opened, its timeline read, a message
 //! written; a session created, reviewed and confirmed).
 //! Two row kinds (G1): a Matrix room is never offered a PqChat action and a PqChat session never a Matrix one. Pending PqChat
 //! sessions are previewed before the Matrix invites are listed. Matrix bodies, names and ids are untrusted text, drawn inert
-//! by `crate::ui::chat` (CLI-TUI-05). No Matrix logic, no cryptography: every call is `scaas-matrix`'s, run by the Runner.
+//! by `crate::ui::chat` (CLI-TUI-0005). No Matrix logic, no cryptography: every call is `scaas-matrix`'s, run by the Runner.
 //! UNAUDITED.
 
 use crate::input::Action;
@@ -26,11 +26,11 @@ pub const ITEMS_MAX: usize = 1024;
 pub const TEXT: usize = 4096;
 /// The device name a login gives the homeserver (visible to it and to every user listing the account's devices).
 pub const DEVICE: &str = "scaas-tui";
-/// The login form's fields: the password is a secret field (CLI-TUI-16).
+/// The login form's fields: the password is a secret field (CLI-TUI-0016).
 pub const HOMESERVER: &str = "homeserver";
 pub const USER: &str = "user";
 pub const PASSWORD: &str = "password";
-/// The recovery form's one field: a secret field, never drawn (CLI-TUI-16).
+/// The recovery form's one field: a secret field, never drawn (CLI-TUI-0016).
 pub const RECOVERY_KEY: &str = "recovery key";
 /// The compose form's field.
 pub const MESSAGE: &str = "message";
@@ -39,7 +39,7 @@ pub const SENT: &str = "sent (the room's encryption: classical)";
 pub const RECOVERED: &str = "the recovery key opened this device's secret storage";
 pub const NOT_SIGNED_IN: &str = "not signed in to Matrix: o, then Sign in";
 
-/// The compose form's chain-spend field of an acceptance (CLI-PQC-06: each chain store costs gas on every message).
+/// The compose form's chain-spend field of an acceptance (CLI-PQC-0006: each chain store costs gas on every message).
 pub const CHAIN_SPEND: &str = "pay gas per message";
 /// A tree commit's form (plan B2c): the leaves under review acknowledged (the path-less delta §6.2, F-3: a commit over them
 /// is refused without it).

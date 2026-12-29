@@ -3,7 +3,7 @@
 # PQZ for arbitrary circuits: what general-purpose post-quantum zero knowledge would take (estimate, no code)
 
 Written 2026-10-15 at the owner's question: if PQZ were made general-purpose, like a zkEVM, what would it take and
-cost? PQZ (Post-Quantum Zero-knowledge, decisions.md CTR-PQZ-01) today proves a **fixed set of relations**: each
+cost? PQZ (Post-Quantum Zero-knowledge, decisions.md CTR-PQZ-0001) today proves a **fixed set of relations**: each
 operation (`R_REG`, `R_TX`, `R_TX0`, `R_BURN`, `R_DS`, `R_DR`, and the multi-recipient `R_TXM` in progress) has its own
 hand-written constraint system. "General-purpose" means proving **any program or circuit** a user supplies. Nothing
 here is built or measured; every figure is an estimate. Tags: **[measured]** from our runs, **[estimate]** /

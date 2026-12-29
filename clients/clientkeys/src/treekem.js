@@ -59,7 +59,7 @@ export function treeScope(prefix, { infoKey, typed, purpose }) {
   });
 }
 /** PqChat's instance: `scaas/pqchat/v1/tree/…`, mode 0's `infoKey` above K (spec §5), its records signed as every PqChat
- *  record (`typed` under DS_C, PURPOSE_PQCHAT; CTR-CHAT-03). */
+ *  record (`typed` under DS_C, PURPOSE_PQCHAT; CTR-CHAT-0003). */
 export const PQCHAT_TREE = treeScope("scaas/pqchat/v1/tree", {
   infoKey: pc.infoKey,
   typed: (name, s) => (tr.TREE_TYPES[name] ? tr.treeTyped(name, s) : pc.typed(name, s)),
@@ -481,7 +481,7 @@ const keptExit = ({ treeId, ...r }) => r;
 /** A model of one home's state for a tree session (spec §6, §7): the records with their signatures, the pieces, the exits kept
  *  under each epoch, the leaves' `joinEpoch` and wrap index, the node keys, `gone` and the key periods. `kems`: `"<ua>/<keyId>"`
  *  → `{ kemPk, sig }` (the registry's `kemKeyAt`), `uaRecords`: ua → its registry record `{ kind, keyData }`, an updated
- *  `msig`'s with `versions` (its `msigAt` answers, CTR-UA-74; an `msig`'s members by their own). The
+ *  `msig`'s with `versions` (its `msigAt` answers, CTR-UA-0074; an `msig`'s members by their own). The
  *  contract's checks are pqchat-tree.js's `applyCommit` and the pieces' hashes; the model lands what it is given, as an
  *  endpoint that lies would serve it. */
 export function newHome({ genesis, sig, kems, uaRecords }) {
@@ -661,7 +661,7 @@ const notVerifiable = (e) => {
   if (e?.code === "UANotVerifiable") refuse("UANotVerifiable");
 };
 /** A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each holder
- *  kind, an `msig` by its kept members over its structure at the version its `signature` (the tag) names (CTR-UA-74, the reader
+ *  kind, an `msig` by its kept members over its structure at the version its `signature` (the tag) names (CTR-UA-0074, the reader
  *  rule: the reader's `uaRecordOf` gives its `versions`; never another version), WebAuthn. Returns every `[msig, version]` the
  *  signature names (C-4, R-1: the signer's tag and each signing `msig` member slot's, `uv.namedVersions`; none for a single key),
  *  for the walk's order check (step 6). */
@@ -681,7 +681,7 @@ function verified(sc, rd, struct, record, signer, sig, read) {
   if (v === null) corrupt(read);
   return v;
 }
-/** CTR-UA-74 step 6: each `[msig, v]` a record names (`verified`: its signer's and each signing `msig` member's) against `floor`
+/** CTR-UA-0074 step 6: each `[msig, v]` a record names (`verified`: its signer's and each signing `msig` member's) against `floor`
  *  (the versions before its slot), raised into `slot` (versions ≥ 1 only); one below: a lying read. */
 const versionUp = (floor, slot, named, read) => {
   for (const [ua, v] of named) {
@@ -797,7 +797,7 @@ function walk(sc, rd, pin = null, keep = []) {
   const kept = (n) => keep === "all" || n === a.n0 || n === head || keep.includes(n);
   let tree;
   let gone = new Map();
-  // CTR-UA-74 step 6: per `msig` the highest version its records named so far (never below the pin's)
+  // CTR-UA-0074 step 6: per `msig` the highest version its records named so far (never below the pin's)
   let versions = new Map();
   if (pin) {
     if (pin.treeId !== treeId || head < pin.epoch) refuse("TreeCheckpoint");
@@ -944,7 +944,7 @@ function commitAt(sc, rd, a, n) {
  *  from verified data (C-3); a leave by a UA live at `h`; a removal by an admin of `h`, of UAs live at `h` or in its admins;
  *  nobody gone before `h`. Together (B2-6): no UA exits twice under one head (A-4), the leaves they owe fit one commit (C21),
  *  and the last admin with a leaf goes by a removal only when no member keeps a leaf (C24 read with C38). Each signer's structure
- *  version at or above `versions` before them (CTR-UA-74 step 6), which they raise. */
+ *  version at or above `versions` before them (CTR-UA-0074 step 6), which they raise. */
 function exitsAt(sc, rd, a, h, tree, gone, versions) {
   const out = [];
   const floor = new Map(versions);
@@ -1031,7 +1031,7 @@ const recordHash = (a, n) =>
 /** The checkpoint at epoch `n` of a walk (C26, the spec check sc-F-3): the treeId, the number, the hash of the record that won
  *  there, the public tree after its commit with its no-return sets, the `gone` register before its exits (`[ua, kind, epoch]`),
  *  the exits applied at it (`[ua, kind]`) and, before its exits, each `msig`'s highest structure version its records named
- *  (`[ua, version]`, versions ≥ 1 only; CTR-UA-74 step 6), each list sorted. `n` an epoch the walk kept. */
+ *  (`[ua, version]`, versions ≥ 1 only; CTR-UA-0074 step 6), each list sorted. `n` an epoch the walk kept. */
 export function pinAt(a, n) {
   const byUa = (x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : x[1] - y[1]);
   return {

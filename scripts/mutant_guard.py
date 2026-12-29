@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""The mutant runners' guard (ARCH-POS-23, owner 2026-11-24): a hung mutant blocks nothing and corrupts nothing. The shared runners
+"""The mutant runners' guard (ARCH-POS-0023, owner 2026-11-24): a hung mutant blocks nothing and corrupts nothing. The shared runners
 (clients/scaas-sdk/runs/mutants_lib.py, clients/scaas-rpc/runs/mutants_lib.py, runs/mutants_lib.py, the ua-rs-native and
 bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and the standalone ones still run use it:
   refuse_dirty(files, root)  before the first mutant: a target file that differs from HEAD is a leftover mutation of a run

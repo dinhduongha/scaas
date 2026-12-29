@@ -34,12 +34,12 @@ note differs from a component doc or an owner ruling, the component doc or the r
   of the token goes into the token, through the regulated hooks (`_regPre`, `_regMove`, `_regFeeTo`), before the EVM
   freeze. Everything else goes into separate contracts that work with any token through `mtx*` calls and payments. These
   can be added after the freeze as new catalogue entries. §3 turns the principle into three tests and adds three
-  consequences: in-token features exist only on the regulated kinds (CTR-GOV-03); they are not useful on the confidential
+  consequences: in-token features exist only on the regulated kinds (CTR-GOV-0003); they are not useful on the confidential
   kinds 10–13, because a holder can shield to escape them; and kind 13 has no bytes left for them.
 - **Four items of the first answer conflict with owner rulings that already exist** (§3.3). SNAPSHOT in the token is
-  ruled out by CTR-AS-11 ("no balance checkpoints in tokens"). SPLIT as a scale factor and interest through an index are
-  ruled out by CTR-AS-12 and asset-suite §1 ("balances never rebase"). The vesting vault was replaced by one
-  `VestingGrant` clone per grant (CTR-AS-10). Redemption at maturity is already an `ExchangeOffer`. Only the transfer
+  ruled out by CTR-AS-0011 ("no balance checkpoints in tokens"). SPLIT as a scale factor and interest through an index are
+  ruled out by CTR-AS-0012 and asset-suite §1 ("balances never rebase"). The vesting vault was replaced by one
+  `VestingGrant` clone per grant (CTR-AS-0010). Redemption at maturity is already an `ExchangeOffer`. Only the transfer
   stop at maturity is left for the token. This note follows those rulings; §9 asks the owner only to confirm them.
 - **What goes into the token before the freeze** (on kinds 8 and 9; refused on 10–13): LOCKUP, TRANSFER_LIMIT,
   OWNERSHIP_CAP, CLASS_CAP (an aggregate cap for a holder class, such as a foreign-ownership room), HOLDER_CAP,
@@ -63,7 +63,7 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 | Id + feature | Real-world analogue | Mechanism | Where | Freeze | Priority |
 |---|---|---|---|---|---|
 | [A1](#a1) LOCKUP | IPO lock-up, holding period of restricted securities | Locked amount per account until a date; only on units given to the holder. | token | before | P1 |
-| [A2](#a2) VESTING | Employee equity grants, investor token unlocks | One `VestingGrant` clone per grant, permissionless `release()` (CTR-AS-10: not a vault). | separate (exists, SPECIFIED) | after | E / P2 (build) |
+| [A2](#a2) VESTING | Employee equity grants, investor token unlocks | One `VestingGrant` clone per grant, permissionless `release()` (CTR-AS-0010: not a vault). | separate (exists, SPECIFIED) | after | E / P2 (build) |
 | [A3](#a3) CLAWBACK | Malus and claw-back clauses, bad leaver | `VestingGrant` option `clawbackUntil` for unreleased units; released units only by `FORCE` with a record. | separate | after | P3 |
 | [A4](#a4) TERM_DEPOSIT | Bank time deposit, certificate of deposit | A vault clone per product; early withdrawal pays principal minus a penalty; the issuer funds interest. | separate | after | P2 |
 | [A5](#a5) NOTICE_ACCOUNT | Bank notice account | A4's vault with `requestWithdraw`, claimable after the notice (ERC-7540 request and claim). | separate | after | P3 |
@@ -74,11 +74,11 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 
 | Id + feature | Real-world analogue | Mechanism | Where | Freeze | Priority |
 |---|---|---|---|---|---|
-| [B1](#b1) SNAPSHOT / record date | Record date of a dividend or a meeting | The node indexes balances at the record block; in-token checkpoints ruled out (CTR-AS-11). | node | — | R in token; node builder E |
-| [B2](#b2) DISTRIBUTION | Dividends, coupons | `Distribution`: a pull claim per Merkle leaf, `sweep` after expiry (CTR-AS-11). | separate (exists, SPECIFIED) | after | E / P2 (build) |
+| [B1](#b1) SNAPSHOT / record date | Record date of a dividend or a meeting | The node indexes balances at the record block; in-token checkpoints ruled out (CTR-AS-0011). | node | — | R in token; node builder E |
+| [B2](#b2) DISTRIBUTION | Dividends, coupons | `Distribution`: a pull claim per Merkle leaf, `sweep` after expiry (CTR-AS-0011). | separate (exists, SPECIFIED) | after | E / P2 (build) |
 | [B3](#b3) WITHHOLDING | Dividend withholding tax | Leaves computed net off chain, plus one leaf per tax authority; no contract change. | node / clients | — | P2 (client work) |
 | [B4](#b4) BONUS, stock dividend, DRIP | Bonus issue, stock dividend, dividend reinvestment | The minter mints into a `Distribution` of the same token; DRIP is a new claim option. | separate (exists; DRIP option new) | after | E; DRIP P3 |
-| [B5](#b5) SPLIT / reverse split | Stock split, reverse split | Migration to a new token through an `ExchangeOffer` (CTR-AS-12); no scale factor. | separate (exists) | after | E; scale factor R |
+| [B5](#b5) SPLIT / reverse split | Stock split, reverse split | Migration to a new token through an `ExchangeOffer` (CTR-AS-0012); no scale factor. | separate (exists) | after | E; scale factor R |
 | [B6](#b6) RIGHTS ISSUE | Pre-emptive subscription right, renounceable or not | A `Distribution` of a rights token, then a `RightsOffer` taking rights plus cash. | separate | after | P3 |
 | [B7](#b7) BUYBACK / TENDER | Fixed-price tender, Dutch-auction tender, open-market repurchase | Fixed price: `ExchangeOffer` with `capIn`; open market: a DEX bid; Dutch auction: a new clone. | exists; Dutch separate | after | E / P3 |
 | [B8](#b8) MATURITY | A bond stops trading at maturity | After `maturityAt`, only burn or a send to the redemption `ExchangeOffer`; `accelerate` only earlier. | token | before | P1 |
@@ -86,7 +86,7 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 | [B10](#b10) SINKING FUND | The issuer retires part of an issue each year | A DEX bid or a funded `ExchangeOffer`; the schedule is a `VestingGrant` into the offer. | exists (composition) | after | E (template P3) |
 | [B11](#b11) CONVERSION | Convertible notes, preferred into common, warrants | Voluntary: `ExchangeOffer`; mandatory: B8 stop, then claim; warrants: B6's two-input contract. | exists / B6's contract | after | E / P3 |
 | [B12](#b12) MERGER, spin-off, name change | Merger, exchange offer, spin-off | Merger: `ExchangeOffer` old → new; spin-off: `Distribution`; names are immutable, so migration or disclosure. | exists | after | E |
-| [B13](#b13) VOTING / proxy | Shareholder meeting, proxy vote | The owner deferred it (not now); it would need in-token checkpoints, reopening CTR-AS-11. | — | — | P3 / R today |
+| [B13](#b13) VOTING / proxy | Shareholder meeting, proxy vote | The owner deferred it (not now); it would need in-token checkpoints, reopening CTR-AS-0011. | — | — | P3 / R today |
 
 **C. Banking and payments** ([§4.3](#43-c-banking-and-payments))
 
@@ -96,16 +96,16 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 | [C2](#c2) ESCROW with arbiter; LC; guarantee | Escrow agent, documentary credit (UCP 600), demand guarantee (URDG 758) | `ArbiterEscrow`: the arbiter honours or refuses presented document hashes; at expiry funds return to the buyer. | separate | after | P2 |
 | [C3](#c3) TRANSFER_LIMIT | AML velocity rule, daily bank transfer limit, e-money wallet tiers | Window counter per account; the limit per tier comes from `ComplianceRegistry` flags, table fixed at creation. | token | before | P1 |
 | [C4](#c4) CHARGEBACK window | Card chargeback, consumer right of withdrawal | `SettlementEscrow` holds a payment for a window; the payer may dispute; an arbiter decides. | separate (a mode of C2) | after | P3 |
-| [C5](#c5) INTEREST / DEMURRAGE | Savings rate, negative rate, holding fee | A vault whose share price rises or falls with funded interest; no index in the token (CTR-AS-12). | separate | after | P3; in-token index R |
+| [C5](#c5) INTEREST / DEMURRAGE | Savings rate, negative rate, holding fee | A vault whose share price rises or falls with funded interest; no index in the token (CTR-AS-0012). | separate | after | P3; in-token index R |
 | [C6](#c6) INHERITANCE | Payable-on-death beneficiary, dormant account, executor | UA guardian recovery and `SmartKeyAccount`; an optional `HeirSwitch` on the §5 pattern; court orders by `FORCE`. | separate / accounts | after | P3 |
-| [C7](#c7) STANDING ORDERS | Bank standing order | `MandateWallet`: a delegate pays approved payees within caps; the node runs the schedule (CTR-ACC-06). | exists (BUILT) | — | E |
+| [C7](#c7) STANDING ORDERS | Bank standing order | `MandateWallet`: a delegate pays approved payees within caps; the node runs the schedule (CTR-ACC-0006). | exists (BUILT) | — | E |
 | [C8](#c8) SWEEP / cash pooling | Zero- or target-balancing sweep, notional pooling | A `MandateWallet` per subsidiary paying the master; the node computes the excess; optional `keepAtLeast`. | exists + node; option separate | after | P3 |
 | [C9](#c9) SUB-ACCOUNTS | Sub-accounts, virtual accounts | Several UA ids per subject, or a `MandateWallet` per purpose, plus `entryRef` / `PayMeta`. | exists | — | E |
 | [C10](#c10) PAYMENT SPLIT | Marketplace commission, agent's fee, revenue sharing | A `PaymentSplitter` clone with fixed recipients and ppm shares; paid out or claimed. | separate | after | P2 |
 | [C11](#c11) MULTI-CURRENCY BASKET | Currency basket | `WRAPPED` with 1–8 legs at fixed or adjustable rates. | exists (BUILT) | — | E |
 | [C12](#c12) SHARED FUND | Pocket money, per diem, stipend | `StipendFund` (§5): pooled money, a daily draw quota per member with capped carry-over. | separate | after | P2 |
 | [C13](#c13) OVERDRAFT / credit line | Overdraft, credit line | Lending is out of scope; at most a lender-funded escrow with the §5 quota as drawdown limit. | separate | after | P3 |
-| [C14](#c14) DORMANT / unclaimed property | Escheat of unclaimed property | Only `FORCE` against a record moves balances (CTR-TOK-10), so escheat is a recorded order. | exists | — | E |
+| [C14](#c14) DORMANT / unclaimed property | Escheat of unclaimed property | Only `FORCE` against a record moves balances (CTR-TOK-0010), so escheat is a recorded order. | exists | — | E |
 
 **D. Compliance** ([§4.4](#44-d-compliance))
 
@@ -124,7 +124,7 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 | [D11](#d11) PARTITIONS / tranches | ERC-1410 partitions, share classes | One balance per holder per token; a class is its own token, moved by `ExchangeOffer`. | — (R in token) | — | R; P3 as a future multi-token kind |
 | [D12](#d12) DOCUMENTS | Prospectus and notices (ERC-1643) | `termsHash` and `documentHash` exist; a versioned list is a small separate `DocumentRegistry`. | separate | after | P3 |
 | [D13](#d13) TRANSFER RESTRICTION CODES | ERC-1404 `detectTransferRestriction` | A `canTransfer(from, to, value)` view on kinds 8 and 9 that returns a reason code. | token (view) | before | P1 |
-| [D14](#d14) LOYALTY EXPIRY | Expiring loyalty points | Ruled out on balances (CTR-AS-14); expiry is the end of the redemption offer. | — | — | R |
+| [D14](#d14) LOYALTY EXPIRY | Expiring loyalty points | Ruled out on balances (CTR-AS-0014); expiry is the end of the redemption offer. | — | — | R |
 
 **E. Funds** ([§4.5](#45-e-funds))
 
@@ -168,19 +168,19 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
 
 | Rule | Where it is stated | What it means for this catalogue |
 |---|---|---|
-| One rule on every chain | AGENTS.md "Rules that do not bend"; NET-ALL-17 (the asset suite per family must satisfy every rule or amend it) | No feature has an L1 / L2 or chain-kind variant. A feature can differ **by kind** (bit 8 `ALLOWLIST` is already refused on 10–13), never by chain. |
-| Explicit named parameters | CTR-MTX-29; AGENTS.md | Every entry below has named, typed parameters. There is no packed `bytes` of settings. The only `bytes` values are a proof, a ciphertext, a key, a signature, or a `PayMeta.body`. |
-| Every state-changing `mtx*` is relayable, with a fee of 0 too | AGENTS.md; CTR-MTX-30 (one signed entry per operation); CTR-GOV-15 (governance through the `GovernanceRouter`, fee mode `NONE`) | Every new operation has one `mtx<Op>(UAEnvelope, …, UASig)`. Governance powers are relayed by the router; the governed contract has no `mtx` twin. |
-| No EIP-7702 | CTR-UA-24 | Members, funders, holders and lienholders sign with their own keys. No delegated EOA code. |
-| Nothing deployed is upgraded | CTR-TOK-10, CTR-TOK-18, CTR-AS-15 | A new feature means a new release in the factory's catalogue, or a new contract. A token never gains a feature after creation; it can only lose one (`disableFeature`). |
-| Ciphertexts stay in state | AGENTS.md "Never lose ciphertext"; CTR-PQZ-23 | No feature reads, moves or replaces a shielded balance. |
-| Confidential kinds act on public balances only | CTR-GOV-13, CTR-GOV-17 | On 10–13 a control can see only public balances and public names. Every limit is escaped by shielding (§3.4). |
-| Kind 13 size: "reduce, never `_above64KiB`" | owner 2026-11-06 (regulated-kinds spec §6.2); CTR-GOV-19 | `WrappedPqzRegulatedToken` measures 62,285 B after T32. That leaves 2,227 B under the 64,512 B stop line, and group 3e alone needs +2.3 to +4.0 KB there (pay-meta-tax spec §6.4). Kind 13 has no room for a new feature. |
-| A plain transfer stays "+0"; one regulated implementation per kind, never per feature | CTR-GOV-03, CTR-GOV-11 | In-token features go only into the regulated kinds 8–13, as new bits of the one implementation per kind. They never go into kinds 0–5. |
-| Bit bands | CTR-GOV-10, CTR-GOV-14 | Bits 0–127 belong to SCaaS and bits 128–255 to each application. Bits 0–12 and 15–22 are allocated, and 23 `TAX` is SPECIFIED. Bits 13 and 14 are never reused. |
+| One rule on every chain | AGENTS.md "Rules that do not bend"; NET-ALL-0017 (the asset suite per family must satisfy every rule or amend it) | No feature has an L1 / L2 or chain-kind variant. A feature can differ **by kind** (bit 8 `ALLOWLIST` is already refused on 10–13), never by chain. |
+| Explicit named parameters | CTR-MTX-0029; AGENTS.md | Every entry below has named, typed parameters. There is no packed `bytes` of settings. The only `bytes` values are a proof, a ciphertext, a key, a signature, or a `PayMeta.body`. |
+| Every state-changing `mtx*` is relayable, with a fee of 0 too | AGENTS.md; CTR-MTX-0030 (one signed entry per operation); CTR-GOV-0015 (governance through the `GovernanceRouter`, fee mode `NONE`) | Every new operation has one `mtx<Op>(UAEnvelope, …, UASig)`. Governance powers are relayed by the router; the governed contract has no `mtx` twin. |
+| No EIP-7702 | CTR-UA-0024 | Members, funders, holders and lienholders sign with their own keys. No delegated EOA code. |
+| Nothing deployed is upgraded | CTR-TOK-0010, CTR-TOK-0018, CTR-AS-0015 | A new feature means a new release in the factory's catalogue, or a new contract. A token never gains a feature after creation; it can only lose one (`disableFeature`). |
+| Ciphertexts stay in state | AGENTS.md "Never lose ciphertext"; CTR-PQZ-0023 | No feature reads, moves or replaces a shielded balance. |
+| Confidential kinds act on public balances only | CTR-GOV-0013, CTR-GOV-0017 | On 10–13 a control can see only public balances and public names. Every limit is escaped by shielding (§3.4). |
+| Kind 13 size: "reduce, never `_above64KiB`" | owner 2026-11-06 (regulated-kinds spec §6.2); CTR-GOV-0019 | `WrappedPqzRegulatedToken` measures 62,285 B after T32. That leaves 2,227 B under the 64,512 B stop line, and group 3e alone needs +2.3 to +4.0 KB there (pay-meta-tax spec §6.4). Kind 13 has no room for a new feature. |
+| A plain transfer stays "+0"; one regulated implementation per kind, never per feature | CTR-GOV-0003, CTR-GOV-0011 | In-token features go only into the regulated kinds 8–13, as new bits of the one implementation per kind. They never go into kinds 0–5. |
+| Bit bands | CTR-GOV-0010, CTR-GOV-0014 | Bits 0–127 belong to SCaaS and bits 128–255 to each application. Bits 0–12 and 15–22 are allocated, and 23 `TAX` is SPECIFIED. Bits 13 and 14 are never reused. |
 | No in-place rollback | [architecture.md §2](../architecture.md) ("Three properties") | A reversal is a new compensating transaction: a refund, a release from escrow, or a forced transfer against a record. Chargebacks below are built that way. |
-| No personal data on chain; market-neutral | [architecture.md §10](../architecture.md#data-protection); ARCH-POS-04 | Beneficiaries, delivery addresses, invoice numbers and travel-rule data go on chain as salted commitments only. Country examples (Vietnam's foreign-ownership room) are examples, never protocol. |
-| Balances never rebase; no checkpoints in tokens | CTR-AS-11, CTR-AS-12 (owner) | No scale factor, no interest index and no checkpoint is kept in a token's balances. |
+| No personal data on chain; market-neutral | [architecture.md §10](../architecture.md#data-protection); ARCH-POS-0004 | Beneficiaries, delivery addresses, invoice numbers and travel-rule data go on chain as salted commitments only. Country examples (Vietnam's foreign-ownership room) are examples, never protocol. |
+| Balances never rebase; no checkpoints in tokens | CTR-AS-0011, CTR-AS-0012 (owner) | No scale factor, no interest index and no checkpoint is kept in a token's balances. |
 
 ## 3. Where a feature lives
 
@@ -193,7 +193,7 @@ EVM freeze; "—" where the question does not arise. *Priority*: as in §4 (P1, 
    a **SEPARATE** contract, which works with every kind 0–13 (for 10–13, public units). Examples are hold and capture,
    vesting, distribution, and the shared fund of §5.
 3. **Can it be computed off chain from finalized events, by anyone, with the same result?** If yes, it belongs to the
-   **NODE** and the clients. Examples are the snapshot for a record date (CTR-AS-11), the cap table (asset-suite §9) and
+   **NODE** and the clients. Examples are the snapshot for a record date (CTR-AS-0011), the cap table (asset-suite §9) and
    accrued interest for pricing.
 
 ```mermaid
@@ -212,25 +212,25 @@ flowchart TD
 
 A new bit inside a token is new code in the regulated implementation of that kind. After the freeze it can still come, but
 only as a new release of kinds 8 and 9, in the factory's catalogue (`deployImplementation(kind, version, …)`), with an
-add-on audit. Tokens created earlier never get it (CTR-TOK-10). A separate contract needs no token change at all: it is new
+add-on audit. Tokens created earlier never get it (CTR-TOK-0010). A separate contract needs no token change at all: it is new
 code and can be audited on its own. That is the whole cost asymmetry behind the principle.
 
 ### 3.3 Owner rulings that the first answer did not follow
 
 | First answer | Existing rule | What this note does |
 |---|---|---|
-| SNAPSHOT / record date in the token (checkpoints, +20–40 k gas per transfer) | **CTR-AS-11 (owner):** "Merkle distribution off a node-indexed snapshot, no balance checkpoints in tokens"; asset-suite §1 lists "balance checkpoints in any token" as not covered | Keeps the node-indexed snapshot. In-token SNAPSHOT is marked "ruled out" (§4.2 B1). It is needed only for on-chain voting, which the owner postponed. §9 Q9 asks the owner to confirm. |
-| SPLIT / reverse split / bonus as a global scale factor | **CTR-AS-12 (owner):** a split is a migration to a new token through an `ExchangeOffer`; "a scaled view is rejected" | Uses the migration. A bonus issue is a `Distribution` of newly minted units. |
-| Interest or demurrage through an index | asset-suite §1: "rebasing, scaled balances … on-chain coupon schedules, interest accrual" not covered; CTR-AS-12 "balances never rebase" | Interest goes into a separate vault whose share price grows (ERC-4626 style: the balance does not move, the price does), or into funded coupon distributions. |
-| A separate `VestingVault` | **CTR-AS-10 (owner):** one EIP-1167 clone per grant, "not a vault"; it replaced the earlier `IVestingVault` | Uses `VestingGrant` (SPECIFIED) and adds claw-back as an extension. |
-| MATURITY / redemption at par in the token | CTR-AS-12 / CTR-AS-13: bond redemption at maturity is an `ExchangeOffer` (non-closable, burn) | Redemption stays in the offer. What only the token can do is **stop transfers** after maturity (§4.2 B8). |
-| Expiring loyalty points | asset-suite §7 (CTR-AS-14): "Points and vouchers do not expire on chain (balances never change); expiry is the end of the issuer's redemption offer" | Expiry stays the end of the redemption offer. Per-lot and inactivity expiry are ruled out (§4.4 D14). |
+| SNAPSHOT / record date in the token (checkpoints, +20–40 k gas per transfer) | **CTR-AS-0011 (owner):** "Merkle distribution off a node-indexed snapshot, no balance checkpoints in tokens"; asset-suite §1 lists "balance checkpoints in any token" as not covered | Keeps the node-indexed snapshot. In-token SNAPSHOT is marked "ruled out" (§4.2 B1). It is needed only for on-chain voting, which the owner postponed. §9 Q9 asks the owner to confirm. |
+| SPLIT / reverse split / bonus as a global scale factor | **CTR-AS-0012 (owner):** a split is a migration to a new token through an `ExchangeOffer`; "a scaled view is rejected" | Uses the migration. A bonus issue is a `Distribution` of newly minted units. |
+| Interest or demurrage through an index | asset-suite §1: "rebasing, scaled balances … on-chain coupon schedules, interest accrual" not covered; CTR-AS-0012 "balances never rebase" | Interest goes into a separate vault whose share price grows (ERC-4626 style: the balance does not move, the price does), or into funded coupon distributions. |
+| A separate `VestingVault` | **CTR-AS-0010 (owner):** one EIP-1167 clone per grant, "not a vault"; it replaced the earlier `IVestingVault` | Uses `VestingGrant` (SPECIFIED) and adds claw-back as an extension. |
+| MATURITY / redemption at par in the token | CTR-AS-0012 / CTR-AS-0013: bond redemption at maturity is an `ExchangeOffer` (non-closable, burn) | Redemption stays in the offer. What only the token can do is **stop transfers** after maturity (§4.2 B8). |
+| Expiring loyalty points | asset-suite §7 (CTR-AS-0014): "Points and vouchers do not expire on chain (balances never change); expiry is the end of the issuer's redemption offer" | Expiry stays the end of the redemption offer. Per-lot and inactivity expiry are ruled out (§4.4 D14). |
 | Escrow with an arbiter | asset-suite §1: separate, "[tender.md](../contracts/tender.md)"; tender.md does not specify it | Kept as a separate contract (§4.3 C2). |
 
 ### 3.4 The confidential kinds 10–13
 
 On a confidential kind, any per-account limit can be escaped. The holder shields its public units, sends them by a proof
-transfer that names no recipient (CTR-GOV-17: no check reads `yTo` or a ring member), and the recipient unshields them.
+transfer that names no recipient (CTR-GOV-0017: no check reads `yTo` or a ring member), and the recipient unshields them.
 An ownership cap, a holder cap, a velocity limit or a lockup on public balances therefore bounds nothing that a holder
 cares to protect. The only sites where a limit can bite are the shield and wrap-shield entries (`_regPayer`). The
 precedent is bit 8 `ALLOWLIST`, which is outside `_validBits()` of kinds 10–13. **Recommendation: every new
@@ -256,7 +256,7 @@ rule on every chain" holds. It also costs kind 13 no bytes, if the new hook is a
 A new feature needs one of two kinds of bit. A **parameter bit** has no holder: it is configured at creation and can only
 be disabled, like `ALLOWLIST` and `DENYLIST`. A **power bit** has a holder, who acts within its `Grant` (`WHOLE` or
 `LIMITED`), like `FREEZE` and `TAX`. A power that can partly freeze a holder must be bounded like `FREEZE`: a maximum
-duration, a cooldown, or the holder's consent. Otherwise it is a freeze under another name, and CTR-AS-05's bounds would be
+duration, a cooldown, or the holder's consent. Otherwise it is a freeze under another name, and CTR-AS-0005's bounds would be
 bypassed. Every bit number below is "TBD in the SCaaS band 0–127". The free bits are 24 and up (and 13 and 14 are never
 reused).
 
@@ -288,16 +288,16 @@ Gas figures use the pre-EIP-8037 schedule [est.]; on Amsterdam, state creation m
 <a id="a2"></a>**A2 VESTING** — cliff, linear or step, revocable or irrevocable.
 - *Analogue:* employee equity grants, investor token unlocks, streaming payroll.
 - *Mechanism:* `VestingGrant`, one clone per grant, funded counterfactually, with a permissionless `release()`
-  (CTR-AS-10). This matches the market designs: OpenZeppelin `VestingWallet`, Sablier Lockup (linear, dynamic, tranched;
+  (CTR-AS-0010). This matches the market designs: OpenZeppelin `VestingWallet`, Sablier Lockup (linear, dynamic, tranched;
   cancelable or not), and Hedgey (revocable plans).
-- *Bit:* none. The grantor is a party fixed at creation (CTR-GOV-14).
+- *Bit:* none. The grantor is a party fixed at creation (CTR-GOV-0014).
 - *Where:* EXISTS (SPECIFIED). *Conf.:* public units only. *Freeze / priority:* after the freeze, **E / P2** (build).
 
 <a id="a3"></a>**A3 CLAWBACK of vested grants** — take back vested, or even released, units for cause.
 - *Analogue:* malus and claw-back clauses ("bad leaver"), forfeiture on a breach of non-compete.
 - *Mechanism:* for units not yet released, a `VestingGrant` option `clawbackUntil` with a `clawbackAuthority` fixed at
   creation, who may reclaim vested but unreleased units before that date. For units already released, there is no
-  token-level power: the claw-back goes through `FORCE` against a recorded order (CTR-AS-04), which is the due-process
+  token-level power: the claw-back goes through `FORCE` against a recorded order (CTR-AS-0004), which is the due-process
   path.
 - *Bit:* none (a party fixed at creation). *Where:* SEPARATE, as an extension of `VestingGrant` in a new `AssetFactory`
   version. *Conf.:* public units only. *Priority:* **P3**.
@@ -334,15 +334,15 @@ no separate entry.
 <a id="b1"></a>**B1 SNAPSHOT / record date**
 - *Analogue:* the record date of a dividend or a meeting.
 - *Mechanism as ruled:* the node indexes balances at the record block deterministically, and anyone can recompute it
-  (CTR-AS-11). The `Distribution` root is published with at least one hour of review before claims open. On a chain with
+  (CTR-AS-0011). The `Distribution` root is published with at least one hour of review before claims open. On a chain with
   atomic settlement, a transfer is settled in its own block, so ex-date and record date coincide at the record block (the
   T+1 gap between them in securities markets does not exist).
 - *In-token checkpoints* (OpenZeppelin removed `ERC20Snapshot` in Contracts 5.0 and points to `ERC20Votes`
-  checkpoints instead; Polymesh keeps checkpoints in the chain): **RULED OUT** by CTR-AS-11. They would be needed only
+  checkpoints instead; Polymesh keeps checkpoints in the chain): **RULED OUT** by CTR-AS-0011. They would be needed only
   for on-chain voting or for trustless entitlement without the review window.
 - *Where:* NODE. *Priority:* **R** (in token); the node snapshot builder is **E**.
 
-<a id="b2"></a>**B2 DISTRIBUTION** of dividends and coupons — `Distribution` (CTR-AS-11): a pull claim per Merkle leaf, `sweep` after
+<a id="b2"></a>**B2 DISTRIBUTION** of dividends and coupons — `Distribution` (CTR-AS-0011): a pull claim per Merkle leaf, `sweep` after
 `expiry`. EXISTS (SPECIFIED). **E / P2** (build).
 
 <a id="b3"></a>**B3 WITHHOLDING on distributions**
@@ -356,7 +356,7 @@ no separate entry.
 token. DRIP is a claim option ("cash or units"), as two leaves per holder of which the claim takes one: a new
 `Distribution` option, **P3**.
 
-<a id="b5"></a>**B5 SPLIT / reverse split** — a migration through an `ExchangeOffer` (CTR-AS-12). EXISTS. A scale factor is **R**.
+<a id="b5"></a>**B5 SPLIT / reverse split** — a migration through an `ExchangeOffer` (CTR-AS-0012). EXISTS. A scale factor is **R**.
 
 <a id="b6"></a>**B6 RIGHTS ISSUE**
 - *Analogue:* a pre-emptive subscription right, renounceable (tradable) or not, with a subscription price and window, and
@@ -370,7 +370,7 @@ token. DRIP is a claim option ("cash or units"), as two leaves per holder of whi
 
 <a id="b7"></a>**B7 BUYBACK / TENDER**
 - *Analogue:* a fixed-price tender offer, a Dutch-auction tender, open-market repurchase.
-- *Mechanism:* fixed price is an `ExchangeOffer` with `capIn`; open market is a DEX bid (CTR-AS-12). A Dutch-auction
+- *Mechanism:* fixed price is an `ExchangeOffer` with `capIn`; open market is a DEX bid (CTR-AS-0012). A Dutch-auction
   tender (holders bid prices; the clearing price is the lowest price that fills the target) is a new clone, close to the
   sealed-bid tender in [tender.md](../contracts/tender.md) but with holders as bidders.
 - *Where:* EXISTS (fixed price), SEPARATE (Dutch). *Priority:* **E / P3**.
@@ -380,7 +380,7 @@ token. DRIP is a claim option ("cash or units"), as two leaves per holder of whi
   due date.
 - *Mechanism:* a creation-time `maturityAt`. After it, every send is refused except a burn and a transfer to the token's
   named redemption offer (`redemptionOffer`, an address in `RegulatedParams`). Redemption itself stays the
-  non-closable `ExchangeOffer` (CTR-AS-13). An issuer power `accelerate(uint64 newMaturity)` may only make the date
+  non-closable `ExchangeOffer` (CTR-AS-0013). An issuer power `accelerate(uint64 newMaturity)` may only make the date
   **earlier**, bounded by a notice (`newMaturity ≥ now + noticePeriod`). This serves a full call (B9), an event of
   default (§6.1), and a sukuk dissolution event (§6.1).
 - *Bit:* a parameter bit MATURITY, plus a power bit ACCELERATE (issuer, contract-only, delayed relax as 5–7), both TBD in
@@ -414,7 +414,7 @@ spin-off is a `Distribution` of the new token. A name change cannot happen: name
 migration or a disclosure. **E**.
 
 <a id="b13"></a>**B13 VOTING / proxy** — the owner deferred it, not now (regulated-kinds spec §1, non-goals). If it comes, it needs in-token
-checkpoints, which would reopen CTR-AS-11. **P3 / R today**.
+checkpoints, which would reopen CTR-AS-0011. **P3 / R today**.
 
 **ISO 15022 event types against the catalogue.** ISO 15022 lists corporate actions by event indicator (`:22F::CAEV`).
 The rows below are the common ones; the full list is in the ISO 15022 data field dictionary and the ISO 20022 corporate
@@ -503,7 +503,7 @@ action event types, which this note did not reproduce in full.
   be built on the §5 pattern. A court-ordered transfer of a deceased holder's units uses `FORCE` with a record.
 - *Where:* SEPARATE / accounts. *Priority:* **P3**.
 
-<a id="c7"></a>**C7 STANDING ORDERS** — `MandateWallet` (BUILT, CTR-ACC-06): a delegate pays within per-payment and per-period caps to
+<a id="c7"></a>**C7 STANDING ORDERS** — `MandateWallet` (BUILT, CTR-ACC-0006): a delegate pays within per-payment and per-period caps to
 approved payees, and the node runs the schedule. **E**.
 
 <a id="c8"></a>**C8 SWEEP / cash pooling**
@@ -531,7 +531,7 @@ approved payees, and the node runs the schedule. **E**.
 <a id="c13"></a>**C13 OVERDRAFT / credit line** — lending is out of scope; at most a credit line is an escrow funded by the lender with
 the §5 quota as the drawdown limit. **P3**.
 
-<a id="c14"></a>**C14 DORMANT / unclaimed property** — no role moves balances except `FORCE` against a record (CTR-TOK-10), so an
+<a id="c14"></a>**C14 DORMANT / unclaimed property** — no role moves balances except `FORCE` against a record (CTR-TOK-0010), so an
 escheat is a recorded order. **E** (no new feature).
 
 ### 4.4 D. Compliance
@@ -541,7 +541,7 @@ escheat is a recorded order. **E** (no new feature).
   (§6.6).
 - *Mechanism:* on every credit, `balanceAfter(to) ≤ cap`, where cap is either an absolute amount or ppm of
   `totalSupply`, chosen at creation. Pass-through contracts (the DEX, escrows, offers) are exempt by
-  `ELIGIBLE_CONTRACT`, which the registry already defines (CTR-AS-16). Mint counts as a credit. A later fall in
+  `ELIGIBLE_CONTRACT`, which the registry already defines (CTR-AS-0016). Mint counts as a credit. A later fall in
   `totalSupply` never forces a holder down: the cap is checked on receipt only.
 - *Bit:* a parameter bit OWNERSHIP_CAP, TBD in the SCaaS band 0–127. *Where:* TOKEN. *Conf.:* refused on 10–13.
 - *Size / gas:* the receiver's balance is already in the write path of `_update`, so there is no new read. ppm needs
@@ -551,7 +551,7 @@ escheat is a recorded order. **E** (no new feature).
 - *Analogue:* a foreign-ownership limit. **Example only:** Vietnam's listed companies have a foreign-ownership room
   ("room ngoại", Decree 155/2020/ND-CP under the Securities Law 54/2019/QH14, often 49% or a sector limit), tracked across
   all foreign holders on HOSE / HNX. Other examples: a REIT's concentration rule, a limit on non-accredited holders.
-  SCaaS takes no country position (ARCH-POS-04): the class is any registry flag the issuer chooses.
+  SCaaS takes no country position (ARCH-POS-0004): the class is any registry flag the issuer chooses.
 - *Mechanism:* a token-wide counter `classHeld` = the sum of balances of accounts holding flag `classFlag`. Every move
   between an in-class and an out-of-class account adjusts it, and a credit to an in-class account is refused when
   `classHeld + value > classCap`. **Staleness:** an attestation can change while the holder keeps its balance (a holder
@@ -573,7 +573,7 @@ escheat is a recorded order. **E** (no new feature).
 
 <a id="d4"></a>**D4 SENDER_DENYLIST** — blackout windows and sender-side classes.
 - *Analogue:* insider-trading blackout windows before results; a class lock-in; "this investor may not sell".
-- *Mechanism:* the registry check is receiver-only today (CTR-GOV-18: "a denied account can still send"). The new rule is
+- *Mechanism:* the registry check is receiver-only today (CTR-GOV-0018: "a denied account can still send"). The new rule is
   that a **sender** must hold none of `senderDeniedFlags`. A blackout is an attestation of flag `BLACKOUT` with
   `validUntil` = the window's end, written by an attester: it needs no new per-account storage in the token. Burn and
   unwrap stay open, as with `DENYLIST`.
@@ -611,19 +611,19 @@ fund's per-member payee list. In the token: no. **E**.
 
 <a id="d9"></a>**D9 FORCE-MAJEURE freeze per asset class**
 - *Analogue:* a market-wide halt, a circuit breaker.
-- *Mechanism:* per token, `PAUSE` (≤ 7 d, cooldown, CTR-AS-06). A cross-token switch read by many tokens would add a call
+- *Mechanism:* per token, `PAUSE` (≤ 7 d, cooldown, CTR-AS-0006). A cross-token switch read by many tokens would add a call
   per transfer and create one key that halts every asset: rejected. A class-wide halt is venue policy: the node halts
-  markets on `Paused` (NODE-DEX-11) and an operator pauses each token.
+  markets on `Paused` (NODE-DEX-0011) and an operator pauses each token.
 - *Where:* EXISTS + NODE. *Priority:* **E**.
 
 <a id="d10"></a>**D10 Roles: transfer agent, registrar, corporate-actions agent**
 - *Analogue:* a registered transfer agent keeps the cap table and runs corporate actions (Securitize is an SEC-registered
   transfer agent; Polymesh names a corporate-actions agent per asset).
-- *Mapping:* the transfer agent holds the issuer bits 5–7 and the compliance bit 10 as contracts or `msig` (CTR-AS-03);
+- *Mapping:* the transfer agent holds the issuer bits 5–7 and the compliance bit 10 as contracts or `msig` (CTR-AS-0003);
   the registrar is the `ComplianceRegistry` admin or attester; the corporate-actions agent is the `admin` of
   `Distribution` / `ExchangeOffer` clones. The cap table is node-indexed (asset-suite §9). **E**.
 
-<a id="d11"></a>**D11 PARTITIONS / tranches** (ERC-1410, ERC-7518 on ERC-1155) — one balance per holder per token (CTR-AS-12's "raw
+<a id="d11"></a>**D11 PARTITIONS / tranches** (ERC-1410, ERC-7518 on ERC-1155) — one balance per holder per token (CTR-AS-0012's "raw
 amounts" reasoning). A class or tranche is its own token, and moving between classes is an `ExchangeOffer`. A
 partition-style lockup is A1. In the token: **R** (by design, not by a ruling): **P3** only as a future multi-token kind.
 
@@ -635,7 +635,7 @@ moving units, returning a reason code. `canReceive` exists; a combined `canTrans
 uint8)` on kinds 8 and 9 serves wallets and the DEX venue pre-check. **P1** (a view only; +200 B [est.]).
 
 <a id="d14"></a>**D14 LOYALTY EXPIRY** — per-lot expiry (FIFO lots per holder) costs a list per account. Inactivity expiry needs a burn by
-a role, which CTR-TOK-10 forbids. Both are **R** (asset-suite §7): expiry is the end of the redemption offer.
+a role, which CTR-TOK-0010 forbids. Both are **R** (asset-suite §7): expiry is the end of the redemption offer.
 
 ### 4.5 E. Funds
 
@@ -811,13 +811,13 @@ The top-up changed no quota: deposits and quotas are independent.
   continues (a pause is about safety, not a cut). Bounded like `PAUSE` (≤ 7 days, a cooldown) in COMMITTED mode;
   unbounded in MANAGED mode.
 - `drain()` by the owner: the whole balance to the immutable `drainTo`, at once, in both modes. The destination is fixed
-  at creation, as `rescueTo` is (CTR-GOV-06), so a stolen owner key can only send the money back to the funders' own
+  at creation, as `rescueTo` is (CTR-GOV-0006), so a stolen owner key can only send the money back to the funders' own
   account.
 
 ### 5.8 Relayed withdrawals, payments and reconciliation
 
 - A member withdraws by `mtxWithdraw(MetaTxLib.UAEnvelope e, bytes32 to, uint256 amount, bytes32 entryRef,
-  IUARegistry.UASig auth, PayMeta meta)`, fee mode `NONE`, relayable at fee 0 (AGENTS.md; CTR-MTX-30). `PayMeta` is last,
+  IUARegistry.UASig auth, PayMeta meta)`, fee mode `NONE`, relayable at fee 0 (AGENTS.md; CTR-MTX-0030). `PayMeta` is last,
   after `UASig`, as group 3e's rule O2 sets for pay entries. The direct form is `withdraw(bytes32 to, uint256 amount,
   bytes32 entryRef, PayMeta meta)`.
 - `to` is explicit and may be the member or a third party: a child pays a shop straight from the fund within its quota.
@@ -825,7 +825,7 @@ The top-up changed no quota: deposits and quotas are independent.
 - The fund pays through the token's `payWithFee(to, amount, NONE, 0, 0, entryRef, meta)` (or `payWithFeeToUA` for a
   derived `to`), as `MandateWallet` does. The payment event therefore carries the member's `entryRef` and the `PayMeta`
   commitment, and the ERP or family app reconciles it like any payment. `entryRef` is single-use per fund (`refUsed`).
-- Manager operations are governance powers relayed through the `GovernanceRouter` (no `mtx` twin on the fund, CTR-GOV-15).
+- Manager operations are governance powers relayed through the `GovernanceRouter` (no `mtx` twin on the fund, CTR-GOV-0015).
   Their bits are TBD in the SCaaS band 0–127, because this is a SCaaS catalogue contract (for example a member-admin
   power and a pause power). `drain` belongs to the owner.
 - Node rows: the fund's `mtxSelectors()` and allow-lists in `typed.rs` / `guard.rs`, kept equal both ways, as for every
@@ -834,7 +834,7 @@ The top-up changed no quota: deposits and quotas are independent.
 ### 5.9 Confidential and regulated payout tokens
 
 - **Confidential kinds 10–13.** The fund holds and pays **public** balances only. A contract cannot hold a PQZ key
-  (CTR-PQZ-12: only a PQ signer holds one) and should not hold a Zether key. Funders unshield (or pay publicly) into the
+  (CTR-PQZ-0012: only a PQ signer holds one) and should not hold a Zether key. Funders unshield (or pay publicly) into the
   fund; a member receives public units and shields them itself, with `mtxShield` from its own account. No ciphertext is
   read or written by the fund.
 - **Regulated tokens 8–13.** The fund is a native id with code: it can be frozen or forced like any account. A withdrawal
@@ -858,7 +858,7 @@ The top-up changed no quota: deposits and quotas are independent.
   write).
 - **Reentrancy of the payout token.** Write the quota and `refUsed` first, then pay (checks-effects-interactions), under
   `nonReentrant`. Any ERC-20 may be held. A token with transfer hooks (ERC-777 style) could re-enter; a fee-on-transfer
-  token pays less than `amount`. Refuse fee-on-transfer and rebasing tokens, following CTR-TOK-11. Use the bounded token
+  token pays less than `amount`. Refuse fee-on-transfer and rebasing tokens, following CTR-TOK-0011. Use the bounded token
   call pattern (`TokenCall`) with a safe-transfer check.
 - **Time.** A validator's timestamp drift of seconds is irrelevant at day granularity. `uint32` days last for millions of
   years.
@@ -927,10 +927,10 @@ Government and corporate bonds, zero-coupon bonds, floating-rate notes, amortisi
 
 | Need | Entry | In token? |
 |---|---|---|
-| Coupons | B2 `Distribution` per coupon date (CTR-AS-11); `INTR` | separate |
+| Coupons | B2 `Distribution` per coupon date (CTR-AS-0011); `INTR` | separate |
 | Zero-coupon | no coupon; B8 MATURITY + redemption `ExchangeOffer` at par | B8 token |
 | Floating-rate note: rate fixing from an oracle | **NEW F1 RATE_FIXING:** the coupon rate per period = an attested reference rate + margin, via E5 `AttestedFeed`; the leaf amounts are computed off chain from the attested fixing and checked by anyone | separate |
-| Amortising bonds | **NEW F2 AMORTISATION:** principal repaid in parts. Balances never rebase (CTR-AS-12), so a "pool factor" is not applied to balances. Each instalment is a cash `Distribution` of principal; the outstanding face per unit is the published, attested factor; the final instalment is the redemption offer. (`PRED`) | separate |
+| Amortising bonds | **NEW F2 AMORTISATION:** principal repaid in parts. Balances never rebase (CTR-AS-0012), so a "pool factor" is not applied to balances. Each instalment is a cash `Distribution` of principal; the outstanding face per unit is the published, attested factor; the final instalment is the redemption offer. (`PRED`) | separate |
 | Call and put | B9 | B8 token + offers |
 | Sinking fund | B10 | separate |
 | Default and recovery | B8 `accelerate` (acceleration on default; `DFLT`), coupons stop (no more distributions), recovery payments as `Distribution` (`LIQU`), a restructuring as `ExchangeOffer` old → new | B8 token |
@@ -955,7 +955,7 @@ Gold, silver, oil, agricultural goods, carbon credits.
 | Grade and quality | one token per grade or specification (fungible within a grade); attributes in `termsHash` and the attested certificates | creation-time |
 | Lot or serial tracking; the fungibility question | **unallocated** (a pool, fungible, the bar list attested) suits ERC-20. **Allocated** (a holder owns specific bars or lots) is not fungible: that needs the non-fungible kinds (ERC-721 / 1155, PLANNED). Recommendation: fungible pool per grade + attested lot list; allocated lots wait for the non-fungible kinds | — |
 | Carbon credits: retirement (burn) with certificate and beneficiary | **NEW G3 RETIREMENT:** a `RetirementRegistry`. The holder transfers units to it with `beneficiaryRef` (a commitment to the beneficiary, or a public name the beneficiary chose), `purposeRef` and the claimed vintage; the registry burns them (holder burn of its own balance, `BURNABLE`) and emits `Retired(retirementId, …)`, which is the certificate. The registry keeps the record in state. Retirement on the origin registry (bridged credits) is off chain, as registries such as Verra record serial, vintage and beneficiary. Double counting is prevented only if the bridge retires at the origin | separate |
-| Expiry and vintage | one token per project and vintage (vintage = fungibility boundary); compliance-period validity is the acceptance window of G3 or an `ExchangeOffer`, never an expiry of balances (CTR-AS-14) | creation-time |
+| Expiry and vintage | one token per project and vintage (vintage = fungibility boundary); compliance-period validity is the acceptance window of G3 or an `ExchangeOffer`, never an expiry of balances (CTR-AS-0014) | creation-time |
 | Oil, agricultural goods | warehouse receipts (G1), delivery (G2), perishables: the receipt's storage period is a B8 MATURITY after which only redemption or burn is possible; receipts are pledged to banks (A6) | B8 token |
 
 **In the token before the freeze:** B8 (perishable receipts). Everything else is separate.
@@ -1018,7 +1018,7 @@ Nothing here goes into the token. **P3**, and only after an owner decision.
 | | waterfall / reverse waterfall (excess above the limit sent to a linked bank account; a shortfall pulled from it) | **NEW M1 OVERFLOW_REDIRECT** would redirect the excess of a credit to a linked account in the token: a credit that changes its own destination breaks every integrator's accounting (the DEX, offers). Recommendation: refuse in the token (D1), and do the waterfall in the wallet or the node (pre-split the payment) | node / wallet |
 | | offline caps | device-side secure hardware, outside the chain; out of scope | — |
 | Vouchers, gift cards | purpose-bound money: only to approved merchants | **NEW M2 PURPOSE_BOUND:** transfers are allowed only issuer → anyone, anyone → a holder of flag `MERCHANT`, merchant → issuer (redemption), plus burn. ALLOWLIST cannot express it (it checks every receiver, so consumers could not receive). In the token: one flag test of the receiver and one of the sender against the issuer id, in the existing registry call | token |
-| | expiry | the end of the redemption `ExchangeOffer` (CTR-AS-14) | separate (exists) |
+| | expiry | the end of the redemption `ExchangeOffer` (CTR-AS-0014) | separate (exists) |
 | Loyalty points | point-of-sale issuance | `OPERATOR_TRANSFER` (bit 22) `LIMITED` grants for clerks; the minter contract for campaigns | token (exists, regulated kinds) |
 | | expiry | D14: ruled out on balances; the redemption offer's end | — |
 | Payroll and allowances | salary streams, per diem, family allowance, withholding | A2 `VestingGrant` streams, C7 mandates, §5 `StipendFund`, C10 splits, group 3e TAX on payment | separate |
@@ -1142,8 +1142,8 @@ Each question has a recommendation; none blocks the current branch.
 | Q6 | Notice on adverse changes: MANAGED (at once) or COMMITTED (every adverse action waits `noticePeriod`, only the drain to `drainTo` is immediate) | both modes, chosen at creation; a family uses MANAGED |
 | Q7 | Does the quota accrue while the fund is paused or a member suspended? | yes: a pause is about safety; a cut goes through `setRate` |
 | Q8 | May a member pay a third party directly from the fund? | yes, `to` explicit, with an optional per-member payee list |
-| Q9 | The first answer put SNAPSHOT in the token; CTR-AS-11 says no balance checkpoints in tokens | keep CTR-AS-11 (node-indexed snapshot); revisit only with voting |
-| Q10 | The first answer put SPLIT as a scale factor and interest as an index in the token; CTR-AS-12 says balances never rebase | keep CTR-AS-12: splits by migration, interest in vaults |
+| Q9 | The first answer put SNAPSHOT in the token; CTR-AS-0011 says no balance checkpoints in tokens | keep CTR-AS-0011 (node-indexed snapshot); revisit only with voting |
+| Q10 | The first answer put SPLIT as a scale factor and interest as an index in the token; CTR-AS-0012 says balances never rebase | keep CTR-AS-0012: splits by migration, interest in vaults |
 | Q11 | New transfer-gating bits on the confidential kinds 10–13? | refuse them (`FeatureInvalidForKind`), as bit 8: shielding escapes them and kind 13 has no bytes |
 | Q12 | Who may set a LOCKUP? | only on units given to the holder (`mintLocked`, `transferLocked`) or by the holder itself; never on units already held |
 | Q13 | TRANSFER_LIMIT: per-account values set by an admin, or tiers from registry flags? | tiers from registry flags with a creation-time table, so the limit is not a hidden freeze power |
@@ -1154,14 +1154,14 @@ Each question has a recommendation; none blocks the current branch.
 
 ## 10. Sources
 
-Repository (read for this note): [token-wrappers.md §4](../contracts/token-wrappers.md#CTR-TOK-22) (the bit table, the
-grant record); [asset-suite.md](../contracts/asset-suite.md) (CTR-AS-10 to CTR-AS-15, §1 scope, §7 templates);
-[mandates.md](../contracts/mandates.md) (CTR-ACC-06); the specs
+Repository (read for this note): [token-wrappers.md §4](../contracts/token-wrappers.md#CTR-TOK-0022) (the bit table, the
+grant record); [asset-suite.md](../contracts/asset-suite.md) (CTR-AS-0010 to CTR-AS-0015, §1 scope, §7 templates);
+[mandates.md](../contracts/mandates.md) (CTR-ACC-0006); the specs
 [2026-11-05-regulated-kinds.md](../superpowers/specs/2026-11-05-regulated-kinds.md),
 [2026-11-05-pay-meta-tax.md](../superpowers/specs/2026-11-05-pay-meta-tax.md),
 [2026-11-06-attested-verify.md](../superpowers/specs/2026-11-06-attested-verify.md);
 [architecture.md](../architecture.md) (§2 "no in-place rollback", §10 data protection); [decisions.md](../decisions.md)
-(CTR-GOV-03, -10, -11, -13, -14, -15, -17, -19, -20, CTR-MTX-29, -30, ARCH-POS-04, NET-ALL-17);
+(CTR-GOV-0003, -0010, -0011, -0013, -0014, -0015, -0017, -0019, -0020, CTR-MTX-0029, -0030, ARCH-POS-0004, NET-ALL-0017);
 `smartcontracts/evm/src/wallet/MandateWallet.sol`; `smartcontracts/evm/src/governance/GovernanceLib.sol` (`_debit`) and
 `IGovernance.sol` (`GrantTerms`, `Grant`); `smartcontracts/evm/runs/2026-11-04-ua-mtx-merge-regulated-sizes.txt` (the T32
 size rows).
@@ -1201,7 +1201,7 @@ Web (consulted 2026-11-06; vendor pages are the vendors' own framing):
 - Tokenised-securities platforms: [Securitize, SEC-registered transfer agent](https://www.finextra.com/pressarticle/79561/securitize-becomes-an-sec-registered-transfer-agent);
   [DS Protocol compliance service](https://medium.com/securitize/ds-protocol-the-compliance-service-b6fe472d625d);
   [Polymath on ERC-1400](https://info.polymath.network/blog/erc-1400-a-library-of-interoperable-security-token-standards).
-- Ownership limits (example only, ARCH-POS-04): [Decree 155 key changes](https://www.globalcompliancenews.com/2021/07/20/vietnam-key-changes-introduced-by-decree-no-155-that-impact-public-ma-transactions-06072021/);
+- Ownership limits (example only, ARCH-POS-0004): [Decree 155 key changes](https://www.globalcompliancenews.com/2021/07/20/vietnam-key-changes-introduced-by-decree-no-155-that-impact-public-ma-transactions-06072021/);
   [Government portal: foreign investors max 49%](https://en.baochinhphu.vn/foreign-investors-to-hold-max-49-of-public-joint-stock-company-stake-111319.htm).
 - Travel rule: [Elliptic, what is the travel rule](https://www.elliptic.co/blockchain-basics/what-is-the-travel-rule).
 - Bonds: [Dirty price](https://en.wikipedia.org/wiki/Dirty_price); [Clean price](https://en.wikipedia.org/wiki/Clean_price).

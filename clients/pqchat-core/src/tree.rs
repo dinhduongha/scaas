@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqChat's tree mode (`groupMode = 1`; CLI-PQC-17; spec 2026-11-23-pqchat-treekem §8, §10, §11, §15; plan T6a, T6b): the home's
+//! PqChat's tree mode (`groupMode = 1`; CLI-PQC-0017; spec 2026-11-23-pqchat-treekem §8, §10, §11, §15; plan T6a, T6b): the home's
 //! views read through the port by `scaas-ua`'s names ([`PqChat::tree_view`]) and the registry's records through the SDK, the
 //! creation in one transaction with one wrap per member key (owner 2026-11-25), a commit built and signed by `scaas-ua` and
 //! sent in C37's order, the exits, and the replay from state alone with its checkpoint (the pin) kept in the store. The
@@ -33,7 +33,7 @@ const MOVED_MAX: usize = 3;
 const LEAF_PAGE: u64 = 64;
 const RANGE_PAGE: u64 = 256;
 
-/// The home's views a tree session reads (CLI-PQC-13: every one feeds a decryption or chooses a key or a recipient).
+/// The home's views a tree session reads (CLI-PQC-0013: every one feeds a decryption or chooses a key or a recipient).
 pub const TREE_READS: &[&str] = &[
     "IPqChat.epochCount",
     "IPqChat.epochSig",
@@ -67,7 +67,7 @@ pub const TREE_READS: &[&str] = &[
     "IUARegistry.registrationOf",
 ];
 
-/// A tree exit built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it, [`PqChat::dispatch`] calls it.
+/// A tree exit built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it, [`PqChat::dispatch`] calls it.
 pub type TreeExitWrite = Prepared<RecordWrite>;
 
 /// A tree session to create: the creator and a few members (each at the KEM version it holds now), the admins, the info
@@ -85,7 +85,7 @@ pub struct CreateTree {
     pub path_refresh_bound: Option<u32>,
 }
 
-/// A tree session built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it into a [`TreeCreated`].
+/// A tree session built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it into a [`TreeCreated`].
 pub type TreeCreateWrite = Prepared<TreeCreate>;
 
 /// A tree creation's facts for its review and what its confirm sends: the session's ids, `K_0`'s handle, `createSession`'s
@@ -199,7 +199,7 @@ pub struct TreeState {
     pub head: u64,
     /// no UA that is not gone holds a live leaf (C38): nothing more is written
     pub closed: bool,
-    /// the head was not confirmed by a strict majority of at least 3 named endpoints (C26, CLI-PQC-17): a device with no
+    /// the head was not confirmed by a strict majority of at least 3 named endpoints (C26, CLI-PQC-0017): a device with no
     /// verified tree keeps no pin then; the app shows the head "unconfirmed"
     pub unconfirmed: bool,
     /// the store's pin was a twin: a strict majority served the walk's record at its number, and it replaced the pin (C26,
@@ -220,7 +220,7 @@ pub struct TreeBuilt {
     pub review: Vec<(String, String)>,
 }
 
-/// A tree commit built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it into a [`TreeBuilt`].
+/// A tree commit built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it into a [`TreeBuilt`].
 pub type TreeWrite = Prepared<TreeCommitWrite>;
 
 /// A tree commit's facts for its review (its plan, the head's confirmation, the Adds left, the review's lines) and what its
@@ -794,7 +794,7 @@ impl PqChat {
 
     /// A registry record a tree call missed, read through the port at the chain's registry (trusted) and put in `reads` by
     /// the SDK's converters: a KEM key with its kept signature, a UA's registration, an `msig`'s accepted slots and its
-    /// structure at a version (codex-1, CTR-UA-74).
+    /// structure at a version (codex-1, CTR-UA-0074).
     async fn registry_view(
         &self,
         s: &SessionRef,
@@ -982,7 +982,7 @@ impl PqChat {
     /// its head agreed (R2-D-3), and nothing is pinned before; a conflict at the pinned number (the store's, or `from`'s on a
     /// resume: R2-C-6) is settled by the majority's record there (the pin replaced, `pin_replaced`; a resume then walks from
     /// the cold tree), else `TreeConflict` ("conflicting head"). Neither the reads nor the pin depend on any opening
-    /// (ARCH-POS-13). A key in no period of the session: `NotMember`.
+    /// (ARCH-POS-0013). A key in no period of the session: `NotMember`.
     pub async fn tree_state(
         &self,
         s: &SessionRef,
@@ -1095,7 +1095,7 @@ impl PqChat {
             })
             .unwrap_or_default();
         let head = ids.len().saturating_sub(1) as u64;
-        // ARCH-POS-13: the majority read is made until a majority confirmed the head (R2-D-3), public facts only
+        // ARCH-POS-0013: the majority read is made until a majority confirmed the head (R2-D-3), public facts only
         // the head confirmed by its number and its id (the path-less review's D-10: a twin at the same number after a failed
         // pin write is asked again)
         let confirmed: Option<(u64, String)> = items
@@ -1194,7 +1194,7 @@ impl PqChat {
         }
     }
 
-    /// Epoch `epoch_id` of a followed tree session opened for messages (the mode branch at "obtain `K`", CLI-PQC-17): its
+    /// Epoch `epoch_id` of a followed tree session opened for messages (the mode branch at "obtain `K`", CLI-PQC-0017): its
     /// `K` from the replay (`followed` only; else `EpochIncomplete`, nothing sent), its members the roster's UAs, its author
     /// and admins its record's, its parent the epoch before it. The crate keeps it as a tree epoch (C-3, D-7, D-8 of the T4-T9 review): its info is the info in
     /// force there from the replay (none held, or held flagged: `TreeInfoMissing` when the app sends), a send under it that
@@ -2197,7 +2197,7 @@ mod tests {
         assert!(!closed_of(&pin(json!([]), json!([]))));
     }
 
-    /// Every view the tree mode reads is marked trusted (CLI-PQC-13) in the crate's one table.
+    /// Every view the tree mode reads is marked trusted (CLI-PQC-0013) in the crate's one table.
     #[test]
     fn tree_reads_are_trusted() {
         for item in TREE_READS {

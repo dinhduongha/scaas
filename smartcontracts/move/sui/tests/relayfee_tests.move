@@ -1,4 +1,4 @@
-/// CTR-MTX-27 on Sui (spec §7.2): the static wrappers of `scaas::relayfee`. Signatures from `gen_vectors.py`
+/// CTR-MTX-0027 on Sui (spec §7.2): the static wrappers of `scaas::relayfee`. Signatures from `gen_vectors.py`
 /// (`rf_<entry>_pay`: Alice pays 10 SUI, valid until 2000 s, relayer = the `RelayFee` marker, salt 0x51…0x54).
 #[test_only]
 module scaas::relayfee_tests;

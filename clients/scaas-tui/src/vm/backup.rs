@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The new seed's backup (spec §5.3, CLI-TUI-15): the typed gate, its warning, the words once, the purge offer, the three-word
+//! The new seed's backup (spec §5.3, CLI-TUI-0015): the typed gate, its warning, the words once, the purge offer, the three-word
 //! check. The words come from the SDK's `SeedBackup::reveal` as a `SecretBytes`, read only inside the draw of the reveal frame
 //! (`ui::backup::reveal`).
 //! UNAUDITED.
@@ -7,7 +7,7 @@
 /// The word the gate asks for.
 pub const GATE_WORD: &str = "reveal";
 
-/// The environment variables that make a session look remote or multiplexed (CLI-TUI-15): hints, not a guarantee.
+/// The environment variables that make a session look remote or multiplexed (CLI-TUI-0015): hints, not a guarantee.
 pub const REMOTE_VARS: [&str; 4] = ["SSH_CONNECTION", "SSH_TTY", "TMUX", "STY"];
 
 /// Whether one of [`REMOTE_VARS`] is set (`set` answers for a name).

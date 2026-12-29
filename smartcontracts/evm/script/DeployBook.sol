@@ -4,7 +4,7 @@ pragma solidity ^0.8.20;
 import {Script} from "forge-std/Script.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 
-/// @notice NET-EVM-13 (owner 2026-11-10): a chain's deployment books are named by its key: `deployments/<key>.json` its
+/// @notice NET-EVM-0013 (owner 2026-11-10): a chain's deployment books are named by its key: `deployments/<key>.json` its
 ///         book (a Hedera chain's from `DeployHedera.s.sol`, its only deploy), `<key>-<what>.json` a companion (the
 ///         release list `-releases`, `-t66b-releases`, the e2e books `-zether-e2e`, `-pqz`, …). The key
 ///         comes from `chain-uids.json` by (chainId, chain_uid); a chain not in the table needs `DEPLOY_NAME`
@@ -17,7 +17,7 @@ abstract contract DeployBook is Script {
     string private constant TABLE = "./chain-uids.json";
 
     /// @notice `CHAIN_UID` env (chain-uids.json), default block 0's hash as the RPC reports it; either way it must
-    ///         equal that hash (CTR-GEN-05). BLOCKHASH only sees the 256 blocks before the current one, and a script
+    ///         equal that hash (CTR-GEN-0005). BLOCKHASH only sees the 256 blocks before the current one, and a script
     ///         runs at the head, so roll to block 1: the fork database then fetches block 0 from the RPC at any head.
     function _chainUid() internal returns (bytes32 u) {
         uint256 head = block.number;
@@ -40,7 +40,7 @@ abstract contract DeployBook is Script {
     }
 
     /// @notice This chain's key, name and network: the `chain-uids.json` row with (block.chainid, `uid`), else
-    ///         `DEPLOY_NAME`. NET-ALL-25: a second row of that pair is `CHAIN_PAIR_TAKEN`; a chain with no row whose
+    ///         `DEPLOY_NAME`. NET-ALL-0025: a second row of that pair is `CHAIN_PAIR_TAKEN`; a chain with no row whose
     ///         genesis is a private row's (a chain SCaaS runs, `private`) is `CHAIN_UID_PRIVATE` (a fork of ours is a new
     ///         chain with its own genesis). `script/deploybook.py` checks the whole table on every read.
     function _bookKey(bytes32 uid)
@@ -126,7 +126,7 @@ abstract contract DeployBook is Script {
         return DeployBook(address(this)).bookKinds(_bookTable());
     }
 
-    /// @notice NET-ALL-25, the table at `path` as read, whole (review P3-2; `deploybook.py table()` is the twin): every row
+    /// @notice NET-ALL-0025, the table at `path` as read, whole (review P3-2; `deploybook.py table()` is the twin): every row
     ///         says `private` (`CHAIN_ROW_PRIVATE`), no two rows share the pair (chainId, chainUid) (`CHAIN_PAIR_TAKEN`), and
     ///         a private chain's genesis is in no other row (`CHAIN_UID_PRIVATE`); returns the rows. External and called
     ///         through `this` (a static call, never broadcast): each cheatcode call copies the whole table into memory, so
@@ -199,7 +199,7 @@ abstract contract DeployBook is Script {
         (home, other) = (vm.parseJsonStringArray(j, ".homeChainKinds"), vm.parseJsonStringArray(j, ".otherKinds"));
     }
 
-    /// @notice NET-ALL-25 (C18), the deploy gate: a kind keeping or checking records bound to `chain_uid` without the chain
+    /// @notice NET-ALL-0025 (C18), the deploy gate: a kind keeping or checking records bound to `chain_uid` without the chain
     ///         id (`homeChain` records, the registry's portable `UAMsigUpdate` and scoped keys; the table's `homeChainKinds`,
     ///         the one list) is refused on a chain whose `chain_uid` another
     ///         row shares, `HOME_CHAIN_SHARED_GENESIS`; a kind of `otherKinds` passes; a name on neither list is `KIND_UNKNOWN`. `deploybook.py kind_check` is the twin.

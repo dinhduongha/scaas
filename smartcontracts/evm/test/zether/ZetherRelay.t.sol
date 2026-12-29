@@ -19,7 +19,7 @@ import {Erc7739Kit} from "../helpers/Erc7739Kit.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// @notice Zether through the one meta-transaction base (CTR-ZTH-34): every confidential op is an allowlisted self-call
+/// @notice Zether through the one meta-transaction base (CTR-ZTH-0034): every confidential op is an allowlisted self-call
 ///         of `mtxExecute` whose statement carries the envelope binding (`ZTX_V1_RELAYED`); a direct call proves with
 ///         `ZTX_V1_DIRECT` and binding 0. The outer fee is the base's step 6, `ABSOLUTE`, from the signer's public
 ///         balance; the inner fee stays `confidentialFee` to a beneficiary UA.
@@ -272,7 +272,7 @@ contract ZetherRelayTest is ZetherFixture {
         _direct(tok, t, carol.ua); // the same proof as a direct call passes
     }
 
-    /// CTR-ZTH-07: `PERCENT` is refused on every confidential op (`ABSOLUTE` class), before the call.
+    /// CTR-ZTH-0007: `PERCENT` is refused on every confidential op (`ABSOLUTE` class), before the call.
     function test_percentFeeRefused() public {
         (MetaTxLib.MetaTransaction memory m,) = _relayedSingle(7, 25);
         m.mode = RR | PCT;
@@ -298,7 +298,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertTrue(_holds(tok, alice, 500, true));
     }
 
-    /// CTR-ZTH-23: a fee to the token itself would be stuck; the base refuses every transfer to the token.
+    /// CTR-ZTH-0023: a fee to the token itself would be stuck; the base refuses every transfer to the token.
     function test_feeToTheTokenRefused() public {
         (MetaTxLib.MetaTransaction memory m,) = _relayedSingle(7, 25);
         m.mode = RR | RF | FIX;
@@ -312,7 +312,7 @@ contract ZetherRelayTest is ZetherFixture {
         tok.executeMetaTransaction(m, sig);
     }
 
-    /// CTR-MTX-19: the published allowlist; the roll-over functions, `mint` and the trade entries are refused.
+    /// CTR-MTX-0019: the published allowlist; the roll-over functions, `mint` and the trade entries are refused.
     function test_allowlistPinned() public {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = tok.mtxSelectors();
         bytes4[11] memory want = [
@@ -398,7 +398,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertEq(tok.mtxNonce(MetaTxLib.pad(payer), 4), 2);
     }
 
-    /// An ERC-1271 signer (CTR-ZTH-21, the base's cap) relays its own shield.
+    /// An ERC-1271 signer (CTR-ZTH-0021, the base's cap) relays its own shield.
     function test_contractSignerRelaysItsShield() public {
         uint256 ownerPk = 0x0DD;
         Mock1271Wallet w = new Mock1271Wallet(vm.addr(ownerPk));
@@ -413,7 +413,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertTrue(_holds(tok, bob, 3, false));
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay their own shield in
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay their own shield in
     /// ERC-7739 `TypedDataSign` over the token's `MetaTransaction`; the raw digest is refused.
     function test_erc7739RealWallets_relayShield() public {
         (address ska, address mw) = Erc7739Kit.wallets(0x7739, ZUID);
@@ -443,7 +443,7 @@ contract ZetherRelayTest is ZetherFixture {
         assertEq(tok.balanceOf(w), 0, "positive control: the ERC-7739 shield ran");
     }
 
-    /// The envelope binding and digest equal the Rust prover's (`envelope.json`, CTR-ZTH-06/36) through the spec
+    /// The envelope binding and digest equal the Rust prover's (`envelope.json`, CTR-ZTH-0006/0036) through the spec
     /// formulas, and the fixture's client-side `_addrBinding` (what `executeMetaTransaction` binds) is that formula.
     /// ua-mtx-merge T4, meaning: the token no longer answers the address binding (its `envelopeBinding` view is the UA
     /// one, R35); the relayed tests below settle proofs bound to `_addrBinding` through `executeMetaTransaction`.

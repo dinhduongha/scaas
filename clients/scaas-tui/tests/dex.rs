@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The DEX (plan T9; spec §5.7; CLI-TUI-02, CLI-TUI-05, CLI-TUI-08 (8), CLI-SGN-35): the App driven headless; the SDK's calls
+//! The DEX (plan T9; spec §5.7; CLI-TUI-0002, CLI-TUI-0005, CLI-TUI-0008 (8), CLI-SGN-0035): the App driven headless; the SDK's calls
 //! made by the Runner over a real `Sdk` on the SDK's fake chain and gateways (`clients/scaas-sdk/tests/common/fake_chain.rs`,
 //! `fake_http.rs`, by `#[path]`; local only), set up as the SDK's own DEX tests do (`clients/scaas-sdk/tests/dex.rs`: the
 //! vector rows' contracts, a factory cataloguing the SCaaS token, both DEXes listed, the rows' key imported). Only in a build
@@ -553,7 +553,7 @@ async fn min_fill_as_signed() {
     }
 }
 
-/// CLI-SGN-35: a DEX off the chain profile's list is the SDK's `DexNotListed`, before anything is read; the form shows it by code
+/// CLI-SGN-0035: a DEX off the chain profile's list is the SDK's `DexNotListed`, before anything is read; the form shows it by code
 /// and no review opens. Control: the listed DEX opens the review.
 #[tokio::test(flavor = "multi_thread")]
 async fn unlisted_dex_refused_by_code() {
@@ -575,7 +575,7 @@ async fn unlisted_dex_refused_by_code() {
     assert!(t.app.review().is_some());
 }
 
-/// CLI-TUI-08 (8): the review shows the DEX and the pair's tokens each with its address whole and its mark (`listed VND`
+/// CLI-TUI-0008 (8): the review shows the DEX and the pair's tokens each with its address whole and its mark (`listed VND`
 /// for the chain profile's token, `unlisted` for the other), as the SDK's review gives them.
 #[tokio::test(flavor = "multi_thread")]
 async fn pair_marked_on_review() {
@@ -696,7 +696,7 @@ async fn reads_fail_over() {
     assert!(text.contains("notread:EndpointAllFailed"), "{text}");
 }
 
-/// CLI-TUI-05: a venue's answer is drawn through the filters: an escape, a look-alike letter and `https://` in a market's
+/// CLI-TUI-0005: a venue's answer is drawn through the filters: an escape, a look-alike letter and `https://` in a market's
 /// name from a gateway are drawn as escapes and a broken scheme, never as the characters. Control: the plain part is drawn.
 #[tokio::test(flavor = "multi_thread")]
 async fn dex_read_text_inert() {

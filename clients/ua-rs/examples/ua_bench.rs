@@ -67,7 +67,7 @@ fn proc_line(file: &str, key: &str) -> Option<String> {
     Some(line.split_once(':')?.1.trim().to_owned())
 }
 
-/// `n` runs of `f(i)`: one JSON line. CTR-PQZ-18's budgets are p95, so the line has it beside p50.
+/// `n` runs of `f(i)`: one JSON line. CTR-PQZ-0018's budgets are p95, so the line has it beside p50.
 fn item(name: &str, n: usize, mut f: impl FnMut(usize)) {
     let start = LIVE.load(Relaxed);
     PEAK.store(start, Relaxed);

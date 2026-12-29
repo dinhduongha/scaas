@@ -49,7 +49,7 @@ impl Cosmos {
                 error: v.get("error").cloned().unwrap_or(v),
             });
         }
-        // review T26 B-10 (CLI-RPC-07): an answer without its `result` is the endpoint's malformed answer, never a null result
+        // review T26 B-10 (CLI-RPC-0007): an answer without its `result` is the endpoint's malformed answer, never a null result
         match v.get("result").filter(|r| !r.is_null()) {
             Some(r) => Ok(r.clone()),
             None => Err(FamilyError::Failure(EndpointFailure::new(

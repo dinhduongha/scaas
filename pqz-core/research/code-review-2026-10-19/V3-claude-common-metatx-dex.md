@@ -179,7 +179,7 @@ third-party spender.
 - An indexer crediting `account` with `minted` is wrong on both counts. The `Transfer` events are correct.
 
 **f. Guard coverage.**
-- These functions are not `nonReentrant`, although CTR-MTX-18 says one guard covers every entry point:
+- These functions are not `nonReentrant`, although CTR-MTX-0018 says one guard covers every entry point:
   - `payWithFee`, `payWithFeeToUA` (`metatx/MetaTokenBase.sol:364-394`);
   - `mint` / `mintToUA` (`metatx/NoUnderlyingToken.sol:30-39`);
   - the admin, role and rate functions (`metatx/MetaTokenBase.sol:126-132`, `metatx/UnderlyingToken.sol:152-172`).
@@ -231,13 +231,13 @@ third-party spender.
   still indexes the token under the genuine underlying (`factory/OpenFactory.sol:256-262`), and the DEX classifies
   it `KIND_SCAAS` (`dex/SCaaSDex.sol:190-195`).
 - Spec-disclosed, so not re-reported as a finding: `docs/contracts/token-wrappers.md` §2.2 "each leg's admin key can
-  take the whole basket" and CTR-TOK-16/17 "provenance, not gatekeeping".
+  take the whole basket" and CTR-TOK-0016/0017 "provenance, not gatekeeping".
 - Note for the owner: this is the same pattern as V1-02. The index and `isToken` say "made here from a registered
   implementation", not "safe legs".
 
 *Other creator inputs:*
 - `owner`, `roles`, `initialHolder`: flag-checked in `metatx/AdminLib.sol:77-95`; `rateAdmin` must be a contract.
-- `DexConfig.admin` / `treasury`: `dex/SCaaSDex.sol:131-140, 177-182`; admin by spec, with no setter (CTR-DEX-03).
+- `DexConfig.admin` / `treasury`: `dex/SCaaSDex.sol:131-140, 177-182`; admin by spec, with no setter (CTR-DEX-0003).
 
 *Unregistered implementations:*
 - `createTokenUnregistered` (`factory/OpenFactory.sol:111-116`) bypasses the Zether / PQZ gates and the leg index's
@@ -296,9 +296,9 @@ A lying router can only fail the plan.
 - The 1 % cap applies to both PERCENT and FIXED.
 - `_callFee` (`ERC20MetaTx.sol:242-252`):
   - ABSOLUTE + PERCENT is refused at step 3 (`MetaTxBase.sol:199-201`);
-  - ABSOLUTE + FIXED takes the signed amount, uncapped (CTR-MTX-20);
+  - ABSOLUTE + FIXED takes the signed amount, uncapped (CTR-MTX-0020);
   - a fee to `UA_POOL` reverts.
-- The typed path (`ERC20MetaTx.sol:212-226`) checks the payee ≠ fee recipient (CTR-MTX-08) and the balance
+- The typed path (`ERC20MetaTx.sol:212-226`) checks the payee ≠ fee recipient (CTR-MTX-0008) and the balance
   `value + fee` before any move.
 
 **UA ledger** (`ERC20MetaTx.sol:278-288, 413-487`)
@@ -316,7 +316,7 @@ A lying router can only fail the plan.
 - `NoUnderlyingToken.sol:48-66`: `cancelNonce`, `burn`.
 - `UnderlyingToken.sol:181-212`: static lengths match the ABI (36 / 100 / 68 / 132 / 68 / 100 / 132); the UA
   allowlist holds only unwraps.
-- No `approve`, `transfer` or `transferFrom` is allowlisted (CTR-TOK-01).
+- No `approve`, `transfer` or `transferFrom` is allowlisted (CTR-TOK-0001).
 
 **Receiver-pays** (`MetaTokenBase.sol:306-350`)
 - The payer's envelope must bind the relayer, and runs on the pay lane, nonce 0.

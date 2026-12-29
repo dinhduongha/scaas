@@ -7,7 +7,7 @@ ruled** (R12–R25; §12 maps each question to its ruling): the limits apply to 
 recommended. Plan: group 3l of [`2026-11-04-ua-mtx-merge.md`](../plans/2026-11-04-ua-mtx-merge.md); the build runs later in its
 own worktree. No gas or size figure here was measured: **[estimate]** is arithmetic over
 measured inputs, **[measured]** is quoted from a run already committed. Rules read: [token-wrappers.md](../../contracts/token-wrappers.md)
-(CTR-TOK-04, -05, -07, -20, -22, -24, -26), [decisions.md](../../decisions.md) (CTR-GOV-09 to -12, -17 to -19, CTR-TOK-30), the
+(CTR-TOK-0004, -0005, -0007, -0020, -0022, -0024, -0026), [decisions.md](../../decisions.md) (CTR-GOV-0009 to -0012, -0017 to -0019, CTR-TOK-0030), the
 governance spec [2026-11-02-governance.md](2026-11-02-governance.md) §1.6, the T66b spec
 [2026-11-09-t66b-library-organisation.md](2026-11-09-t66b-library-organisation.md) §3.4, §4.2, §4.6, §11, the pay-meta-tax spec
 [2026-11-05-pay-meta-tax.md](2026-11-05-pay-meta-tax.md) Q9 (which notice period), and the sources `WrappedLib`,
@@ -86,11 +86,11 @@ ruled (a):** the shielded id is not always the public id; this is disclosed (§1
 
 **Kinds and tokens (R12).** **Hybrid tokens** of the six kinds that hold a reserve: `WRAPPED` (1), `WRAPPED_ZETHER` (3),
 `WRAPPED_PQZ` (5), `WRAPPED_REGULATED` (9), `WRAPPED_ZETHER_REGULATED` (11), `WRAPPED_PQZ_REGULATED` (13). A hybrid both mints and
-wraps: its issuer mints a supply under `maxSupply ≠ 0` (with `MINTABLE`, CTR-GOV-12) and users wrap and unwrap the underlying (the
+wraps: its issuer mints a supply under `maxSupply ≠ 0` (with `MINTABLE`, CTR-GOV-0012) and users wrap and unwrap the underlying (the
 owner's example: a kVND CBDC on a public chain, 100 billion minted, citizens wrapping and unwrapping). A pure-wrap token
 (`maxSupply = 0`) never gets the limits: its creation with bit 25, 26 or 27 is refused (`WrapControlNeedsHybrid`, §2), so it reads
-nothing new. Within a hybrid every leg count is covered, one leg or up to eight (CTR-TOK-07), the native-coin leg included
-(CTR-TOK-26). The normal kinds 0, 2, 4, 8, 10, 12 have no reserve and are untouched; kind 8's W module holds only the
+nothing new. Within a hybrid every leg count is covered, one leg or up to eight (CTR-TOK-0007), the native-coin leg included
+(CTR-TOK-0026). The normal kinds 0, 2, 4, 8, 10, 12 have no reserve and are untouched; kind 8's W module holds only the
 regulated powers and does not change.
 
 **Paths.** Every entry that moves underlying into or out of the reserve against wrapped units counts, direct or relayed. A
@@ -102,7 +102,7 @@ inside the body covers the direct entry, its named `mtx*` form, `mtxExecute` wit
 | wrap | `wrap(uint256)`, `wrap(address,uint256)`; `mtxWrap`, `mtxWrapLeg`; `mtxExecute` / `mtxBatch` items (1, 3, 5, 9, 11, 13) | W (`mtx*` forms in W, `mtxExecute` / `mtxBatch` in P; both self-call into W) | wrap, the received underlying | the subject: the direct caller, or the signer | the same id |
 | wrap into a UA | `wrapToUA`, `mtxWrapToUA` (all six) | W | wrap | the payer (the subject) | `to`, the UA credited (R14) |
 | wrap-shield | `mtxWrapShield`, direct and relayed (3, 5, 11, 13) | Z (3, 11), Q (5, 13) | wrap | the payer (the subject) | `toUA`, the shielded receiver |
-| the DEX's wrap order | `mtxWrapOrder(address, UAWrapOrder, UASig)` (CTR-TOK-20; all six) | T | wrap, `o.amount` (= received) | `o.from`, the order's signer; never `msg.sender`, the submitter | `o.destination`, or `o.from` when 0 |
+| the DEX's wrap order | `mtxWrapOrder(address, UAWrapOrder, UASig)` (CTR-TOK-0020; all six) | T | wrap, `o.amount` (= received) | `o.from`, the order's signer; never `msg.sender`, the submitter | `o.destination`, or `o.from` when 0 |
 | unwrap | `unwrap(uint256,address)`, `unwrap(uint256,address,uint256)`, `unwrap(address,uint256,address,uint256)`; `mtxUnwrap`, `mtxUnwrapLeg`; `mtxExecute` / `mtxBatch` items, a derived UA's included | W | unwrap, the underlying paid out (`out`) | the subject: the caller, or the signer's id (a derived UA, never `UA_POOL`) | the same id |
 | unwrap into a UA | `unwrapToUA`, `mtxUnwrapToUA` (all six) | W | unwrap | the subject | the same id |
 | unshield-unwrap | `mtxUnshieldUnwrap`, direct and relayed (3, 5, 11, 13) | Z, Q | unwrap | the proof's sender: Zether `ZetherLib.uaOf(b.yFrom)`, PQZ `b.fromUA`; never the envelope's `from` or the submitter, since anyone may submit another account's proof | the same id |
@@ -113,13 +113,13 @@ nothing else (§3). The relayed forms must count: otherwise a signature would by
 underlying in; their net credit goes to the id that receives the units, so a holder who wraps into its own UA or its own shielded
 balance can unwrap it later (R14). The wrap order counts on `o.from` because the order's signer is the depositor; the submitter
 only relays and takes `fee` in units minted to it, with no net credit. The unshield-unwrap counts on the proof's sender, as
-FREEZE already reads it on the regulated confidential kinds (CTR-GOV-17); both ids are public on that path today (a Zether burn
+FREEZE already reads it on the regulated confidential kinds (CTR-GOV-0017); both ids are public on that path today (a Zether burn
 names its account, a PQZ burn its `fromUA`), so the limits leak nothing new. **The shielded id is not always the public id
 (Fable P2-5, Q17):** a Zether account's id is `uaOf(y)`, derived from its key, and a PQZ account's is its `fromUA`; each equals
 the id that wrapped only when the same id wrapped (a wrap-shield to `toUA`, or a `wrapToUA` into that registered UA). A native
 address that wraps publicly, shields and then unshield-unwraps is refused under the net rule (its Zether or PQZ id has `b = 0`),
 and the reverse likewise; a fresh confidential key is a fresh id (Sybil, R10). The wallet reads `wrapQuotaOf` for both ids and
-offers the path of the id that holds the entitlement; tests pin both refusals; Q17 is ruled (a), owner 2026-11-10: disclosed, no new rule. The DEX's `mtxExchange` (CTR-DEX-20) and every trade of
+offers the path of the id that holds the entitlement; tests pin both refusals; Q17 is ruled (a), owner 2026-11-10: disclosed, no new rule. The DEX's `mtxExchange` (CTR-DEX-0020) and every trade of
 wrapped units against the underlying on a market move no reserve and are not unwraps.
 
 ## 2. The model — SPECIFIED
@@ -130,7 +130,7 @@ wrapped units against the underlying on a market move no reserve and are not unw
 one slot). The amount that counts is the underlying that moved: on a wrap the measured `received` (a fee-on-transfer leg counts
 what arrived; a wrap order's `received == o.amount`; a native leg's `msg.value`); on an unwrap the `out` the reserve pays
 (`UnderlyingTransferMismatch` makes the reserve's drop exactly `out`; a fee-on-transfer recipient may get less, `out` still
-counts). Counting in the leg's underlying, not in wrapped units, keeps a limit stable across a rate change (CTR-TOK-04) and makes
+counts). Counting in the leg's underlying, not in wrapped units, keeps a limit stable across a rate change (CTR-TOK-0004) and makes
 R4 literal: "the underlying they wrapped".
 
 **A limit's two parts.** `perUser` bounds one id per window, `tokenWide` all ids together per window; each part is off at 0
@@ -193,9 +193,9 @@ holders' entitlements count on, up to its grant and the unwrap limits.
 `canUnwrap` may unwrap). The wrapper is the payer of §1, the unwrapper the holder of §1. Membership is a byte per id written by
 the holders of bit 26 at once both ways; the lists' on and off are the owner's (§6). Lists are valid on the confidential kinds
 too: the payer of a wrap-shield and the sender of an unshield-unwrap are public, unlike the decoy receivers that rule
-`ALLOWLIST` out on those kinds (CTR-GOV-17).
+`ALLOWLIST` out on those kinds (CTR-GOV-0017).
 
-**Feature bits (R20).** Three new SCaaS bits (band 0–127, CTR-GOV-10), the next free numbers at this commit; the build takes the
+**Feature bits (R20).** Three new SCaaS bits (band 0–127, CTR-GOV-0010), the next free numbers at this commit; the build takes the
 next free ones if another spec takes these first:
 
 | Bit | Name | Type | Kinds | Holder | Meaning |
@@ -208,7 +208,7 @@ All three join `WRAPPED_BITS`; 26 and 27 join `WRAPPED_ROLES`; 27 joins the six 
 hybrid takes them (R12):** `WrappedLib.initToken`, beside today's `MaxSupplyInvalid` check, refuses any of the three when
 `maxSupply == 0` with `WrapControlNeedsHybrid(uint8 bit)`; bit 27 goes with them because it exempts from a rule only bit 25 sets. Features
 only lose bits after creation, so a token created without 25 and 26 can never limit anyone, which a holder reads at a glance (the
-reasoning of CTR-GOV-18). Bits 26 and 27 stay out of `_delayedRelaxBits`: a compromised lister is revoked at once (the reason bit
+reasoning of CTR-GOV-0018). Bits 26 and 27 stay out of `_delayedRelaxBits`: a compromised lister is revoked at once (the reason bit
 23 is not delayed, pay-meta-tax Q5), and a revoked redeemer loses its exemption at once. Disabling 25, 26 or 27 is refused while
 a control under it is on or, for 27, while it has holders (`WrapControlActive`), so a relaxation cannot skip §6's delay through
 `disableFeature`, and an unwrap tightening for every redeemer at once needs the revokes, each visible.
@@ -300,7 +300,7 @@ relaxation applies at once.
 
 ## 3. Mint, burn and the other paths that do not count — SPECIFIED
 
-- **The hybrid's issuer mint** (`mint`, `mintToUA`, bit 1, CTR-GOV-12): **does not count and credits no `net`.** No underlying
+- **The hybrid's issuer mint** (`mint`, `mintToUA`, bit 1, CTR-GOV-0012): **does not count and credits no `net`.** No underlying
   enters; the mint is bounded by `maxSupply` and by the minter's grant (`GovernanceUse.use(MINTABLE, …, amount)`: budget and
   window). A minted unit is exactly what R4 keeps from redeeming against the depositors' reserve. Ruled (R12).
 - **Burn by roles:** none exists on the wrapped kinds (`BURNABLE` is not in `WRAPPED_BITS`). `FORCE` and `OPERATOR_TRANSFER`
@@ -326,7 +326,7 @@ refusal is atomic either way: the order fixes only which named error a caller se
 
 | Step | Wrap (W, Z/Q wrap-shield, T wrap order) | Unwrap (W) | Unshield-unwrap (Z, Q) |
 |---|---|---|---|
-| 1 | relayed: envelope, `_regPre` (9, 11, 13: P unless pause-open, F(from)), signature, allowlist, nonce | the same; unwraps are in the pause-open set (CTR-AS-06) | relayed: the same |
+| 1 | relayed: envelope, `_regPre` (9, 11, 13: P unless pause-open, F(from)), signature, allowlist, nonce | the same; unwraps are in the pause-open set (CTR-AS-0006) | relayed: the same |
 | 2 | `_regPayer` (wrapToUA, wrap-shield) / `_regSender(o.from)` (wrap order to another id) | — | `_regZetherSender` (Zether), `_regName`, the payee check |
 | 3 | leg: `NativeNotGasless` (order), `WrapDisabledFor`, `WrapPausedForRateChange`, `WrapOrderInvalid` | `quoteUnwrap`: recipient, `out`, `UnwrapTooSmall`, `UnwrapBelowMin`, `InsufficientReserve`, `burned` | `quoteTo` (the same quote) |
 | 4 | **wrapper list** (before the pull) | **unwrapper list, the four parts, the entitlement (a would-be refusal reads the redeemer role): checked, not written** | **the same check, before the proof**: a refusal costs the relayer the cheap prefix |
@@ -470,8 +470,8 @@ is the factory's `noticePeriod()`** (the owner's word "notice period", which pay
 
 **Holder protection on unwrap (R13).** Applied at once, an unwrap tightening would let the owner stop redemptions instantly (a
 token-wide unwrap cap of one quantum, the unwrapper list on with no members, the net rule on, a one-day decay): a pause of unwrap,
-which the repository refuses elsewhere (unwrap from a disabled leg stays open, CTR-TOK-07; on the regulated kinds "unwrap is never
-paused", CTR-GOV-17). Hence the asymmetry: tightening the unwrap side waits the notice, so holders can exit first; relaxing it
+which the repository refuses elsewhere (unwrap from a disabled leg stays open, CTR-TOK-0007; on the regulated kinds "unwrap is never
+paused", CTR-GOV-0017). Hence the asymmetry: tightening the unwrap side waits the notice, so holders can exit first; relaxing it
 applies at once; the wrap side stays as R6 rules, since a wrap stop traps nobody. The disclosure states it. A call that both
 tightens the unwrap side and relaxes the wrap side waits once, for both.
 
@@ -497,9 +497,9 @@ with the bits on, every limit off, both lists off, the net rule and the decay of
 Tokens of earlier releases never get limits: nothing deployed is upgraded, and every chain is test-only (no migration).
 
 **Hard stop vs limit (R18).** An amount of 0 means no limit, so a stop is the existing powers': wrap — `disableWrap(u)` (bit 4, the
-guardian, one-way per leg, CTR-TOK-07) and, on 9, 11, 13, `PAUSE` (bit 7: the mint's P stops every wrap and wrap-shield); unwrap —
+guardian, one-way per leg, CTR-TOK-0007) and, on 9, 11, 13, `PAUSE` (bit 7: the mint's P stops every wrap and wrap-shield); unwrap —
 no stop on the public kinds by design, `FREEZE` (bit 5) stops one account's burn and so its unwrap, `PAUSE` stops the
-unshield-unwrap on 11 and 13 (CTR-GOV-17). The nearest thing to an unwrap stop the limits give is one quantum or a one-day decay,
+unshield-unwrap on 11 and 13 (CTR-GOV-0017). The nearest thing to an unwrap stop the limits give is one quantum or a one-day decay,
 an unwrap tightening that waits the notice (R13). No new stop is added.
 
 ## 7. Errors, events, views — SPECIFIED
@@ -558,7 +558,7 @@ the three views; the redeemer read is `GovernanceLib`'s role read (internal, no 
 entries (T66b §4.2; `script/modules/entries.json`, faces regenerated); the `disableFeature` refusal goes where `_disableFeatureBody`
 already is (A on 1, 3, 5; W on 9, 11, 13).
 
-**Growth [estimate]; lines from CTR-GOV-19's Change: module 33,780 B (57 M) / 35,570 B (60 M), release 33,594 / 35,386 B, library
+**Growth [estimate]; lines from CTR-GOV-0019's Change: module 33,780 B (57 M) / 35,570 B (60 M), release 33,594 / 35,386 B, library
 33,903 / 35,694 B.** Sizes now [measured, T66b build]:
 
 | Contract | Now (B) | Adds | After [estimate] | Margin to the 57 M line |
@@ -592,9 +592,9 @@ the existing role machinery.
 - **Node.** `typed.rs` gains the two router rows (with the referenced struct types); the router's `CALL_TABLE` rows in `guard.rs`
   equal the router's table, both directions. The tokens' `mtxSelectors()` and `_uaAllowed` do not change (governance is not on
   the generic allow-list), so no token row moves. A simulation revert with `WrapLimitExceeded`, `WrapCapExceeded`,
-  `UnwrapAboveNetWrapped`, `WrapperNotListed` or `UnwrapperNotListed` is a named refusal of the class of NODE-LANE-09: the job
+  `UnwrapAboveNetWrapped`, `WrapperNotListed` or `UnwrapperNotListed` is a named refusal of the class of NODE-LANE-0009: the job
   stays `queued` with `error = WRAP_LIMIT_REFUSED: <named error>`, never `dead` while the payload may still land (a window ends, a
-  member is added, a redeemer is granted, a later wrap raises the entitlement); expiry or the attempt cap ends it (NODE-LANE-14);
+  member is added, a redeemer is granted, a later wrap raises the entitlement); expiry or the attempt cap ends it (NODE-LANE-0014);
   no grief score. `WrapControlNeedsHybrid` (a creation refusal, permanent) is **not** in the class (Fable P3). The first call of a
   delayed `mtxSetWrapLimits` lands and changes nothing: the job's result says "proposed, `eta`" from `WrapLimitsProposed`, so an
   operator does not read `landed` as applied (`job-api.md`, T101). The node runs the simulation before any submission, so the client sees the name before a transaction exists;
@@ -629,7 +629,7 @@ All **[estimate]**, from Amsterdam's prices as measured in this repository (a ne
 | unshield-unwrap | the check twice (before the proof, warm in the payout) ≈ +0.3 k over an unwrap |
 | `setWrapLimits` | ≈ 30–60 k per leg written, plus `ctl` on every leg (≤ 8 slot writes) |
 
-A plain `transfer` and `mtxTransfer` gain no read on any kind (CTR-GOV-11; `PlusZero.t.sol` unchanged). The wrap and unwrap pins of
+A plain `transfer` and `mtxTransfer` gain no read on any kind (CTR-GOV-0011; `PlusZero.t.sol` unchanged). The wrap and unwrap pins of
 every wrapped kind move by the argument words even when off; the commit carries old → new.
 
 ## 11. Tests, mutants, pins, on-chain rows — SPECIFIED

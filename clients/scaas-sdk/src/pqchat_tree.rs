@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PqChat's TreeKEM mode at the SDK (spec 2026-11-23-pqchat-treekem §8, §10, §13, §15; CLI-PQC-17; plan T5): thin calls over
+//! PqChat's TreeKEM mode at the SDK (spec 2026-11-23-pqchat-treekem §8, §10, §13, §15; CLI-PQC-0017; plan T5): thin calls over
 //! `scaas-ua`'s tree (`wallet::tree`, PqChat's scope `PQCHAT_TREE`): the creation, a commit prepared, reviewed and signed, the
 //! exits, the replay and its resumption, the registry's KEM records with their kept signatures (codex-1), and the plan of a
 //! commit's transactions in C37's order and of a creation in one transaction. The home's views come from the caller
-//! ([`PqTreeReads`]; `pqchat-core` reads them through its port, CLI-PQC-13): each call is a function of the reads it is given
+//! ([`PqTreeReads`]; `pqchat-core` reads them through its port, CLI-PQC-0013): each call is a function of the reads it is given
 //! and names the reads it misses ([`PqTreeStep::Need`]). No tree logic of its own, no key byte out of `scaas-ua`, no
 //! "rejoin" call. UNAUDITED.
 use crate::app_core::{AppCore, AppInnerSig, AppKey, AppMemberSig, AppUaSig};
@@ -1279,7 +1279,7 @@ impl AppCore {
 // ------------------------------------------------------------------ the plan (spec §13, C37; codex-r2-9, codex-r3-12)
 
 impl AppCore {
-    /// How many of `chain`'s endpoints are named (R13: a changed tree info needs a strict majority of at least 3; CLI-RPC-06).
+    /// How many of `chain`'s endpoints are named (R13: a changed tree info needs a strict majority of at least 3; CLI-RPC-0006).
     pub fn named_endpoints(&self, chain: &str) -> Result<usize, SdkError> {
         let (chain_profile, _, _) = crate::op::evm(&self.sdk, chain)?;
         Ok(chain_profile
@@ -1450,7 +1450,7 @@ pub struct PqTreePlan {
 
 /// Whether a home view's read error says the record is not stored: the first endpoint's revert (a view that refuses), or
 /// a failover over endpoints that all failed whose kept revert is the contract's `PqChatUnknown()` (R2-C-4 of the T4-T9
-/// re-check: a failover endpoint's revert is no verdict alone, CLI-RPC-04, but the record unknown to every endpoint that
+/// re-check: a failover endpoint's revert is no verdict alone, CLI-RPC-0004, but the record unknown to every endpoint that
 /// answered is the contract's answer); never a transport failure.
 pub fn record_unknown(e: &SdkError) -> bool {
     match e {
@@ -1572,7 +1572,7 @@ pub fn plan_commit(
     pieces(g, l, s, record)
 }
 
-/// The safety margin of a batch of Adds split into several commits (owner 2026-11-27, CTR-CHAT-27): each commit is planned
+/// The safety margin of a batch of Adds split into several commits (owner 2026-11-27, CTR-CHAT-0027): each commit is planned
 /// within each limit less `limit / SPLIT_MARGIN_DIV` (2.5 %: 419,430 gas at a 2^24 cap), so the documented worst case (a cold
 /// tree of 511 targets, 32 admins, 4,124 B of info, ML-DSA-87) takes at most 16 Adds per commit (16,310,179 regular gas by
 /// the rows, 17 ask 16,464,358 against 16,357,786).
@@ -2119,7 +2119,7 @@ mod tests {
         }
     }
 
-    /// Owner 2026-11-27 (CTR-CHAT-27): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
+    /// Owner 2026-11-27 (CTR-CHAT-0027): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
     /// the margin; 16 Adds one commit; a cap too small for one Add refuses it by name.
     #[test]
     fn a_batch_of_adds_over_the_cap_is_split() {
@@ -2364,10 +2364,10 @@ mod tests {
         }
     }
 
-    /// B-5 = C-7 of the review: every signer kind the contract accepts has a verify row (ARCH-POS-18, never a kind refused
+    /// B-5 = C-7 of the review: every signer kind the contract accepts has a verify row (ARCH-POS-0018, never a kind refused
     /// for want of a row); a kind with none is refused by its own name, not as a size.
     /// R2-D-7 of the T4-T9 re-check: the kinds walked are `scaas-ua`'s (`KINDS`, every derived kind), so a kind added there
-    /// without a row turns this test red. Named apart: the `msig` structure (an `msig` author is planned, CLI-PQC-02) and
+    /// without a row turns this test red. Named apart: the `msig` structure (an `msig` author is planned, CLI-PQC-0002) and
     /// `zether-bls12381` (0x0141, a SIGNING kind with no measured row yet: its commit is held to the quote alone, C-7; its row
     /// is left for the owner, the walk found it).
     #[test]

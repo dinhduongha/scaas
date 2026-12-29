@@ -68,7 +68,7 @@ interface IWrapOrderT6 {
         returns (uint256);
 }
 
-/// T6: a SCaaS token leg is a `UATradeOrder` (CTR-DEX-26 shape 1), native or derived, through the token's merged
+/// T6: a SCaaS token leg is a `UATradeOrder` (CTR-DEX-0026 shape 1), native or derived, through the token's merged
 /// `mtxTrade`; `TradeOrder` stays for outside legs (`DexOrder`, shape 0); a registry only for a derived seller (C, R9).
 /// The `UADexBase` book plus `D`, a SCaaS token with no registry (alice 1e6), listed against `C` (no registry, bob 1e6).
 contract DexScaasLegsTest is UADexBase {

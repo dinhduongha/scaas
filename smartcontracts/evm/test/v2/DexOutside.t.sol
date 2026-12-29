@@ -235,7 +235,7 @@ contract ReenterPowers {
     }
 }
 
-/// Outside-token legs (CTR-DEX-18, -22, -08, -02): the same `TradeOrder` signed in the DEX's domain as `DexOrder`, the
+/// Outside-token legs (CTR-DEX-0018, -0022, -0008, -0002): the same `TradeOrder` signed in the DEX's domain as `DexOrder`, the
 /// token's checks run by the DEX on its own state, the fill pulled through the `DexPuller` under the party's allowance
 /// to the puller, `ESCROW` refused, cancels per DEX, the ERC-1271 cap by codehash, a bounded `MatchFailed` reason, a
 /// starved signature check reverting the whole call, conservation catching inexact tokens.
@@ -655,7 +655,7 @@ contract DexOutsideTest is Test {
     }
 
     /// F1 (5g review of W-O): a token call that runs out of gas (pull, payout or balance read) still gives an EMPTY
-    /// `MatchFailed` reason, the node's `out_of_gas` (NODE-DEX-06), not `SafeERC20FailedOperation`; the other
+    /// `MatchFailed` reason, the node's `out_of_gas` (NODE-DEX-0006), not `SafeERC20FailedOperation`; the other
     /// settlement settles. The starved one goes second so that the 1/64 `mtxSettle` keeps can still emit its event.
     function test_starvedOutsideTokenCall_isAnEmptyMatchFailed() public {
         ForgeStarvedERC20 fg = new ForgeStarvedERC20();
@@ -696,7 +696,7 @@ contract DexOutsideTest is Test {
         }
     }
 
-    // ------------------------------------------------------------------ ERC-1271 (CTR-DEX-08)
+    // ------------------------------------------------------------------ ERC-1271 (CTR-DEX-0008)
 
     /// The DEX exposes the `SmartKeyAccount` implementation it was built with, as the tokens do (the deploy compares).
     function test_smartKeyAccountImpl_isExposed() public view {
@@ -714,7 +714,7 @@ contract DexOutsideTest is Test {
         assertEq(a.balanceOf(address(w)), 1000);
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallets, a `SmartKeyAccount` clone and a `MandateWallet` (50 k cap), sign an
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallets, a `SmartKeyAccount` clone and a `MandateWallet` (50 k cap), sign an
     /// outside order in ERC-7739 `TypedDataSign` over `DexOrder` (nesting `TradeOrder`, implicit); the raw digest is refused.
     function test_erc7739RealWallets_outsideMaker() public {
         uint256 pk = 0x7739;
@@ -777,7 +777,7 @@ contract DexOutsideTest is Test {
         dex.mtxInvalidateNonces(work, 1, 5, hex"00");
     }
 
-    /// m8 (CTR-DEX-08): a submitter that leaves too little gas for a capped ERC-1271 check reverts the whole call, even
+    /// m8 (CTR-DEX-0008): a submitter that leaves too little gas for a capped ERC-1271 check reverts the whole call, even
     /// when another settlement in it succeeded; with enough gas the same call settles both.
     function test_starvedSigCheck_revertsTheWholeCall() public {
         address clone = Clones.clone(work);
@@ -824,7 +824,7 @@ contract DexOutsideTest is Test {
         _hostileMaker(address(new Bomb1271()));
     }
 
-    // ------------------------------------------------------------------ cancels (CTR-DEX-02, CTR-DEX-18)
+    // ------------------------------------------------------------------ cancels (CTR-DEX-0002, CTR-DEX-0018)
 
     /// `CancelDexOrder` nests the `DexOrder` (TS-D19): the wallet's JSON is the digest; `pulled` stays keyed by the order
     /// digest. The pre-C6 `CancelOrder(bytes32 orderHash)`, the only change, is a skipped item; the nested one closes it.

@@ -239,7 +239,7 @@ contract Gov is OnchainBase {
     /// T11 adds the router steps), one KYC provider `a2` (its native id).
     function _compliance() internal {
         vm.broadcast(k1);
-        cr = new ComplianceRegistry(_pad(iss), address(gr), bookUid); // this chain's word (CTR-GOV-27)
+        cr = new ComplianceRegistry(_pad(iss), address(gr), bookUid); // this chain's word (CTR-GOV-0027)
         _book(address(cr), "ComplianceRegistry");
         require(address(cr).codehash == _dep("compliance_registry").codehash, "compliance code");
         _skaExec(
@@ -257,7 +257,7 @@ contract Gov is OnchainBase {
         uint64[] memory f2 = new uint64[](1);
         uint64[] memory u2_ = new uint64[](1);
         (w2[0], f2[0], u2_[0]) = (_pad(a2), 1, uint64(vu + 30 days));
-        bytes32 ru = cr.chainUid(); // the registry's word (CTR-GOV-28)
+        bytes32 ru = cr.chainUid(); // the registry's word (CTR-GOV-0028)
         vm.broadcast(k2);
         cr.setCompliance(w2, f2, u2_, ru); // a KYC provider's row
         IFactoryToken.TokenConfig memory c = _cfg("oGC8", 1 << GovernanceBits.PAYABLE | 1 << GovernanceBits.KYC); // round 3s
@@ -271,7 +271,7 @@ contract Gov is OnchainBase {
         IERC20(tc).transfer{gas: 500_000}(a3, 10); // to an attested holder
         vm.broadcast(k1);
         IERC20(tc).transfer{gas: 500_000}(a2, 10); // to the KYC provider's own row
-        // group 3s (CTR-GOV-24, spec §5.2, §15 T8): KYC off (grantDelay 0: at once; a1 the admin) and on again, at once; the
+        // group 3s (CTR-GOV-0024, spec §5.2, §15 T8): KYC off (grantDelay 0: at once; a1 the admin) and on again, at once; the
         // attested receiver still receives
         vm.startBroadcast(k1);
         IGovernance(tc).disableFeature(GovernanceBits.KYC, IMetaTx(tc).chainUid());
@@ -280,7 +280,7 @@ contract Gov is OnchainBase {
         vm.stopBroadcast();
     }
 
-    /// Round 3r (CTR-GOV-23, spec §7 "Matrix"): the registry's admin moves from `iss` to the derived secp256k1 UA (the
+    /// Round 3r (CTR-GOV-0023, spec §7 "Matrix"): the registry's admin moves from `iss` to the derived secp256k1 UA (the
     /// two-step transfer, its signed `mtxAcceptAdmin`); then its admin ops are that UA's router ops, sent by key 2 at fee 0: a
     /// KYC provider (key 3's native id) enabled and an admin row written.
     function _complianceRouter() internal {
@@ -291,7 +291,7 @@ contract Gov is OnchainBase {
         vm.broadcast(k2);
         gr.mtxAcceptAdmin(e, address(cr), s);
         require(cr.admin() == uaD && cr.pendingAdmin() == bytes32(0), "registry: the derived UA is the admin");
-        bytes32 ru = cr.chainUid(); // the registry's word, signed and forwarded (CTR-GOV-28)
+        bytes32 ru = cr.chainUid(); // the registry's word, signed and forwarded (CTR-GOV-0028)
         (e, s) = _auth(
             d,
             _ty("UASetKycProvider", "bytes32 provider,bool enabled,bytes32 chainUid"),
@@ -333,7 +333,7 @@ contract Gov is OnchainBase {
         IFactoryToken.TokenConfig memory r = _cfg("oG0r", 1 << GovernanceBits.PAYABLE);
         (r.initialSupply, r.initialHolder) = (1_000, a1);
         t0r = _create(IOpenFactory.TokenKind.NORMAL, r, "NormalToken");
-        bytes32 w0 = IMetaTx(t0).chainUid(); // the token's chain word: the admin ops sign and forward it (CTR-GOV-28)
+        bytes32 w0 = IMetaTx(t0).chainUid(); // the token's chain word: the admin ops sign and forward it (CTR-GOV-0028)
         Sg memory o = _eoa(k1);
         MetaTxLib.UAEnvelope memory e;
         IUARegistry.UASig memory s;
@@ -407,7 +407,7 @@ contract Gov is OnchainBase {
         vm.broadcast(k2);
         gr.mtxCancelGrant(e, t0d, GovernanceBits.MINTABLE, _pad(a3), wd, s);
         // ownership: transfer, accept by the new owner, renounce
-        bytes32 tu = IMetaTx(t0r).chainUid(); // the token's chain word (CTR-GOV-27)
+        bytes32 tu = IMetaTx(t0r).chainUid(); // the token's chain word (CTR-GOV-0027)
         (e, s) = _auth(o, _ty("UATransferAdmin", "bytes32 newAdmin,bytes32 chainUid"), t0r, abi.encode(uaD, tu));
         vm.broadcast(k2);
         gr.mtxTransferAdmin(e, t0r, uaD, tu, s);
@@ -451,7 +451,7 @@ contract Gov is OnchainBase {
         c.rate = IFactoryToken.RateConfig(2 days, 100);
         c.maxSupply = 1e15;
         t1 = _create(IOpenFactory.TokenKind.WRAPPED, c, "WrappedToken");
-        bytes32 w1 = IMetaTx(t1).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 w1 = IMetaTx(t1).chainUid(); // the token's chain word (CTR-GOV-0028)
         Sg memory o = _eoa(k1);
         Sg memory ra = _skaSg(iss, pkI);
         MetaTxLib.UAEnvelope memory e;
@@ -485,7 +485,7 @@ contract Gov is OnchainBase {
         );
         vm.broadcast(k2);
         gr.mtxDisableWrap(e, t1, address(u), why, w1, s);
-        bytes32 w0 = IMetaTx(t0).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 w0 = IMetaTx(t0).chainUid(); // the token's chain word (CTR-GOV-0028)
         (e, s) = _auth(
             o, _ty("UADisableFeature", "uint8 bit,bytes32 chainUid"), t0, abi.encode(GovernanceBits.MINTABLE, w0)
         );
@@ -493,7 +493,7 @@ contract Gov is OnchainBase {
         gr.mtxDisableFeature(e, t0, GovernanceBits.MINTABLE, w0, s);
     }
 
-    // ------------------------------------------------------------------ round 3zc (CTR-GOV-30): the two cap ops by UA signature
+    // ------------------------------------------------------------------ round 3zc (CTR-GOV-0030): the two cap ops by UA signature
 
     string constant MAXS_F = "uint256 maxSupply,bytes32 chainUid";
     string constant MAXW_F = "uint256 maxWrapSupply,bytes32 chainUid";
@@ -735,7 +735,7 @@ contract Gov is OnchainBase {
         require(!IRegulatedToken(t).isFrozen(_pad(a2)), "revoke ends the record freeze");
         _skaExec(iss, pkI, t, abi.encodeCall(IRegulatedToken.setTaxRate, (uint32(1_000), IMetaTx(t).chainUid())));
         _skaExec(iss, pkI, t, abi.encodeCall(IRegulatedToken.setTaxRecipient, (_pad(a1), IMetaTx(t).chainUid())));
-        bytes32 tu = IMetaTx(t).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 tu = IMetaTx(t).chainUid(); // the token's chain word (CTR-GOV-0028)
         vm.broadcast(k1);
         IGovernance(t).grantRole(GovernanceBits.OPERATOR_TRANSFER, _pad(a1), tu); // any holder (bit 22)
         vm.broadcast(k1);
@@ -757,7 +757,7 @@ contract Gov is OnchainBase {
         IWrappedToken(t9).wrap(100_000);
         IERC20(t9).transfer(a2, 1_000);
         vm.stopBroadcast();
-        bytes32 w9 = IMetaTx(t9).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 w9 = IMetaTx(t9).chainUid(); // the token's chain word (CTR-GOV-0028)
         Sg memory is_ = _skaSg(iss, pkI);
         Sg memory cm = _skaSg(cmp, pkC);
         Sg memory o = _eoa(k1);
@@ -832,7 +832,7 @@ contract Gov is OnchainBase {
         gr.mtxFreeze{gas: SKA_SIG_GAS}(e, t9, _pad(a1), r3, 0, w9, s);
     }
 
-    /// Group 3s (CTR-GOV-24, spec §5.3, §6.2): the router ops of the lists, signed by a UA admin: a kind-9 token whose admin
+    /// Group 3s (CTR-GOV-0024, spec §5.3, §6.2): the router ops of the lists, signed by a UA admin: a kind-9 token whose admin
     /// and issuer seat (the list bits 8, 9) are the registered secp256k1 UA `uaD`, relayed by k2 at fee 0: `mtxSetAllowed`,
     /// `mtxSetDenied` (written while off), then `mtxEnableFeature` of both lists, at once.
     function _listsRouter() internal {
@@ -846,7 +846,7 @@ contract Gov is OnchainBase {
         (l[0], l[1]) = (_pad(a1), _pad(a2));
         bytes32[] memory d = new bytes32[](1);
         d[0] = _pad(address(0xDE41ED));
-        bytes32 wl = IMetaTx(tl).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 wl = IMetaTx(tl).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             du,
             _ty("UASetAllowed", "bytes32[] accounts,bool on,bytes32 chainUid"),
@@ -881,7 +881,7 @@ contract Gov is OnchainBase {
     function _negListsRouter() internal {
         bytes32[] memory l = new bytes32[](1);
         l[0] = _pad(a3);
-        bytes32 wl = IMetaTx(tl).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 wl = IMetaTx(tl).chainUid(); // the token's chain word (CTR-GOV-0028)
         (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) = _auth(
             _eoa(k1),
             _ty("UASetAllowed", "bytes32[] accounts,bool on,bytes32 chainUid"),
@@ -902,7 +902,7 @@ contract Gov is OnchainBase {
         IUARegistry.UASig memory s;
         bytes32 oid = _ref();
         uint64 fu = uint64(block.timestamp + 1 days);
-        bytes32 w9 = IMetaTx(t9).chainUid(); // the token's chain word (CTR-GOV-28)
+        bytes32 w9 = IMetaTx(t9).chainUid(); // the token's chain word (CTR-GOV-0028)
         (e, s) = _auth(
             cm,
             _ty(
@@ -950,7 +950,7 @@ contract Gov is OnchainBase {
         vm.broadcast(k1);
         dex = f.createDex(1, init, _salt("dex"));
         _book(dex, "SCaaSDex");
-        bytes32 wx = IMetaTx(dex).chainUid(); // the DEX's chain word (CTR-GOV-28)
+        bytes32 wx = IMetaTx(dex).chainUid(); // the DEX's chain word (CTR-GOV-0028)
         Sg memory o = _eoa(k1);
         MetaTxLib.UAEnvelope memory e;
         IUARegistry.UASig memory s;
@@ -1368,7 +1368,7 @@ contract Gov is OnchainBase {
         _chainWords();
     }
 
-    /// @dev CTR-GOV-27, CTR-GOV-28 (owner 2026-11-13): a sibling chain's word refused by name, each family's own-word call
+    /// @dev CTR-GOV-0027, CTR-GOV-0028 (owner 2026-11-13): a sibling chain's word refused by name, each family's own-word call
     ///      above its control: the ComplianceRegistry (a KYC provider's `setCompliance`; control `_compliance`), the router
     ///      ops (the registry admin's `mtxSetKycProvider`, control `_complianceRouter`; a holder's `mtxRenounceRole` on
     ///      `tl`, where the UA uaD holds bit 8 as issuer, control the renounce in `_plain`), the Step 5 factory's direct admin

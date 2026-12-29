@@ -192,7 +192,7 @@ contract RatesTest is V2Fixture {
         adm.exec(address(big), abi.encodeCall(WrappedToken.executeRate, (EnvKit.codeUidOf(address(big)))));
     }
 
-    /// D4/D5 (CTR-TOK-06): renouncing the role leaves the rate and the pending change; `disableFeature` cancels it.
+    /// D4/D5 (CTR-TOK-0006): renouncing the role leaves the rate and the pending change; `disableFeature` cancels it.
     function test_renounceRoleKeepsThePendingChange_disableFeatureCancelsIt() public {
         _propose(101, 100);
         vm.expectEmit(address(t));

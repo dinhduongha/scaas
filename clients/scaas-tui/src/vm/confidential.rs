@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The confidential tokens (plan T8; spec §5.6; CLI-TUI-03, ARCH-POS-13): Zether (feature `zether`) and PQZ (feature `pqz`),
+//! The confidential tokens (plan T8; spec §5.6; CLI-TUI-0003, ARCH-POS-0013): Zether (feature `zether`) and PQZ (feature `pqz`),
 //! kept apart: each its own view of an account row (opened from its operations list), its own operations (shield, transfer,
 //! unshield, roll over: the SDK's `prepare_*`, each a form, a review, a confirm, an activity row) and its own balance read.
 //! A family whose SDK feature is off does not exist in the build. A decrypted balance is drawn for the holder only, kept in
 //! `vm::Held` (forgotten at the seed's lock) and read by nothing the TUI does: no automatic rollover, no read again, no
-//! command, no timing (CLI-TUI-03). The proof runs inside the SDK's prepare; while it runs the form says so and takes no key
+//! command, no timing (CLI-TUI-0003). The proof runs inside the SDK's prepare; while it runs the form says so and takes no key
 //! (the SDK reports no state of its own for it). UNAUDITED.
 
 use super::ops::Op;

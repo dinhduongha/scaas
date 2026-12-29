@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The accounts screen (spec §5.4): `account accounts` per seed, in the seed list's order, each row with its marks first
 //! (`unverified` for a locked seed's rows, `delegated` from `account marks` on the chosen chain), its name, kind and id whole;
-//! the selection follows the row's id, never its index (CLI-TUI-08 (7)); `/` filters the rows by a substring of their drawn
-//! (inert) text, Esc clears it (CLI-TUI-18). From a row: its balances on the chosen chain ([`super::balances`]) and its
+//! the selection follows the row's id, never its index (CLI-TUI-0008 (7)); `/` filters the rows by a substring of their drawn
+//! (inert) text, Esc clears it (CLI-TUI-0018). From a row: its balances on the chosen chain ([`super::balances`]) and its
 //! receive view ([`super::receive`]). The chains are the EVM chain profiles in use; with none, the screens say so. UNAUDITED.
 
 use super::balances::Bal;
@@ -38,7 +38,7 @@ impl Mark {
     }
 }
 
-/// The warning under a delegated row (CLI-SDK-31), in lines that fit the narrowest list.
+/// The warning under a delegated row (CLI-SDK-0031), in lines that fit the narrowest list.
 pub const DELEGATED: [&str; 2] = [
     "EIP-7702 delegation: code runs for this address;",
     "the SDK builds no transaction to clear it",

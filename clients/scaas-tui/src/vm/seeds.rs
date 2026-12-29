@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The seed list (spec §5.3): `vault seeds` as rows keyed by the seed's id, each with its marks as words (CLI-TUI-07); the
-//! selection follows the id, never the index (CLI-TUI-08 (7)). The dialogs over it (plan T3): generate, import, unlock, a hidden
+//! The seed list (spec §5.3): `vault seeds` as rows keyed by the seed's id, each with its marks as words (CLI-TUI-0007); the
+//! selection follows the id, never the index (CLI-TUI-0008 (7)). The dialogs over it (plan T3): generate, import, unlock, a hidden
 //! set, remove, and the backup's gate, reveal, purge and check ([`Dialog`]), each a form of [`Field`]s. UNAUDITED.
 
 use crate::input::secret::{Field, Sec, WORD};
@@ -225,7 +225,7 @@ pub enum Kind {
     Hidden,
     /// the seed's label typed; for a seed whose backup is pending, typed a second time
     Remove,
-    /// the typed word `reveal` (CLI-TUI-15)
+    /// the typed word `reveal` (CLI-TUI-0015)
     Gate,
     /// three words of the new seed, at the SDK's positions
     Check,
@@ -373,12 +373,12 @@ impl Form {
 #[derive(Debug, Clone)]
 pub enum Dialog {
     Form(Form),
-    /// the new seed's words, once (CLI-TUI-15)
+    /// the new seed's words, once (CLI-TUI-0015)
     Reveal {
         seed: String,
         words: Sec,
     },
-    /// after the reveal, where the alternate screen was not confirmed: the scrollback purge offered (CLI-TUI-16)
+    /// after the reveal, where the alternate screen was not confirmed: the scrollback purge offered (CLI-TUI-0016)
     Purge {
         seed: String,
     },
@@ -386,7 +386,7 @@ pub enum Dialog {
     Review {
         seed: String,
     },
-    /// a prepared value refused before its review (CLI-TUI-09): its lane or `payNo` has the operations `ops` in flight;
+    /// a prepared value refused before its review (CLI-TUI-0009): its lane or `payNo` has the operations `ops` in flight;
     /// wait (back to `form`), resend or cancel the first
     Blocked {
         seed: String,
@@ -422,7 +422,7 @@ impl Dialog {
         }
     }
 
-    /// Leaving it overwrites the cells (CLI-TUI-16): the reveal, or a form with a secret field.
+    /// Leaving it overwrites the cells (CLI-TUI-0016): the reveal, or a form with a secret field.
     pub fn secret(&self) -> bool {
         match self {
             Dialog::Form(f) => f.has_secret() || f.kind == Kind::Check,

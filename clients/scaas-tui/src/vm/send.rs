@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The send and pay forms (spec §5.5; CLI-TUI-02, CLI-TUI-09): one text field per named field of the SDK's request, `Transfer`
+//! The send and pay forms (spec §5.5; CLI-TUI-0002, CLI-TUI-0009): one text field per named field of the SDK's request, `Transfer`
 //! (the transfer on ids, `mtxExecuteTransfer`) and `Pay` (`mtxPay` with its `PayMeta`), read here into the request as typed.
 //! The signer is the account row the form opened on; a fee may be 0 and is never filled by the TUI; the path is `auto` (the
 //! default), `gateway` or `self-relay` with a payer, a native EVM account of the same seed. UNAUDITED.
@@ -56,7 +56,7 @@ pub struct Ctx {
     /// the seed's key-locked EVM imports not open in this session, by index: listed, never chosen, until unlocked
     pub locked: Vec<u32>,
     pub path: SubmitPath,
-    /// the payer picker (CLI-TUI-13): each payer's native balance on `chain` as read (wei, or the code of a failed read;
+    /// the payer picker (CLI-TUI-0013): each payer's native balance on `chain` as read (wei, or the code of a failed read;
     /// absent while it is read)
     pub balances: BTreeMap<String, Result<String, &'static str>>,
     /// the balances were asked (once per form)
@@ -72,7 +72,7 @@ pub struct Ctx {
 pub enum Req {
     Transfer(Transfer),
     Pay(Pay),
-    /// the lane's cancel (`UACancelNonce`): a new operation on its own lane, reviewed like any other (CLI-TUI-03)
+    /// the lane's cancel (`UACancelNonce`): a new operation on its own lane, reviewed like any other (CLI-TUI-0003)
     Cancel(CancelNonce),
     /// plan T7 (`super::ops`): the token kinds' entries
     Burn(w::Burn),
@@ -97,7 +97,7 @@ pub enum Req {
     Smart(SmartOp, Smart),
     /// a UA key's registration, its writes self-relayed by the payer (a split one gives two)
     Register(Register),
-    /// the EVM native send of a value (no calldata: CLI-TUI-08 (8))
+    /// the EVM native send of a value (no calldata: CLI-TUI-0008 (8))
     Native(w::NativeSend),
     /// plan T8 (`super::confidential`): Zether's and PQZ's operations and balance reads (a read prepares nothing)
     #[cfg(feature = "zether")]
@@ -389,7 +389,7 @@ pub fn payer_balance(f: &mut Form, id: &str, chain: &str, r: Result<String, &'st
     }
 }
 
-/// The seed's imports read for the open form `f` of `seed` (owner 2026-11-30, CLI-TUI-13): each EVM import open in this
+/// The seed's imports read for the open form `f` of `seed` (owner 2026-11-30, CLI-TUI-0013): each EVM import open in this
 /// session joins the payers (after the derived ones, by its address), each key-locked one not open is listed by its index
 /// and never chosen; another network's are not payers. The addresses whose balances are now to be read.
 pub fn imported(f: &mut Form, seed: &str, rows: &[scaas_sdk::vault::ImportedRow]) -> Vec<String> {
@@ -525,7 +525,7 @@ pub(crate) fn envelope(f: &Form) -> Result<Envelope, &'static str> {
         valid_until: needed(f, VALID)?.parse().map_err(|_| NUMBER)?,
         mode: needed(f, MODE)?.parse().map_err(|_| NUMBER)?,
         relayer: optional(f, RELAYER),
-        // CLI-TUI-09, spec §5.5: the fee as typed, 0 included; never a default
+        // CLI-TUI-0009, spec §5.5: the fee as typed, 0 included; never a default
         fee: needed(f, FEE)?,
         fee_recipient: optional(f, RECIPIENT),
     })

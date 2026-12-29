@@ -30,7 +30,7 @@ import {
 } from "./helpers";
 
 const FILE = join(__dirname, "..", "vectors", "ton-vectors.json");
-// CTR-MTX-26 shared vectors (`[{name, schema, salt, meta, payId, payLane}]`, hex), read by every family.
+// CTR-MTX-0026 shared vectors (`[{name, schema, salt, meta, payId, payLane}]`, hex), read by every family.
 const PAYMETA: { name: string; salt: string; meta: string; payId: string; payLane: string }[] = JSON.parse(
   readFileSync(join(__dirname, "..", "..", "vectors", "metatx", "legacy", "ua-mtx-merge", "paymeta.json"), "utf8"),
 );
@@ -161,7 +161,7 @@ async function build() {
       }),
     )
     .endCell();
-  // Pay-meta (CTR-MTX-26): the `params` cell and the `PaymentMeta` event of the first shared vector.
+  // Pay-meta (CTR-MTX-0026): the `params` cell and the `PaymentMeta` event of the first shared vector.
   const pmRow = PAYMETA[0];
   const pmMeta = snakeCell(bytes(pmRow.meta));
   const pmParams = payMetaParams(BigInt(pmRow.salt), pmMeta);
@@ -171,7 +171,7 @@ async function build() {
     )
     .endCell();
   const code = walletInit.init!.code;
-  // Relay fee (CTR-MTX-27): ref of a call with refs two levels down, the escrow key, and the router's message bodies.
+  // Relay fee (CTR-MTX-0027): ref of a call with refs two levels down, the escrow key, and the router's message bodies.
   const { bc, admin, newToken, mint, walletOf } = await setup();
   const laneToken = await newToken("L");
   await mint(laneToken, admin.address, 1n);

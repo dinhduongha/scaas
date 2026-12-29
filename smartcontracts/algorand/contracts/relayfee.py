@@ -1,9 +1,9 @@
-"""SCaaS relay-fee router on Algorand (near-algorand T15; spec §4.8, §2 rows 8–15, CTR-MTX-16 / CTR-MTX-27; rulings R2,
+"""SCaaS relay-fee router on Algorand (near-algorand T15; spec §4.8, §2 rows 8–15, CTR-MTX-0016 / CTR-MTX-0027; rulings R2,
 R3, T15 pre-flight (a)–(j), Ruling T15-salt). Stateless but for its creation salt (one global uint, no method writes
 it): no box, no local state, no admin.
 
 A payer pays a relayer for one call on any app (the token's own entries, `account` key ops, `mandate`, `dex`, third-party
-apps) in one atomic group — no escrow, no refund, no residual (CTR-MTX-16):
+apps) in one atomic group — no escrow, no refund, no residual (CTR-MTX-0016):
 
     [Payment → router (optional)] [Payment → target app (optional)] [target call, sender = executor] [router.relay] …
 

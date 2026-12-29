@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed
@@ -43,22 +43,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -94,29 +94,29 @@ a library or a module (DELEGATECALL) must keep behaviour; say so when it does no
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 /
   70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
@@ -145,16 +145,16 @@ alone.
 **Primitives and every implementation (paths under `T/`; find any implementation this list misses and name it):**
 - **ML-DSA-44 / -65 / -87** (kinds 0x0130, 0x0131, 0x0134; FIPS 204, empty context, `pq_msg = keccak256(TAG(kind) ||
   ua_msg)`): Solidity `smartcontracts/evm/src/ua/MlDsa.sol`, `MlDsaVerifyOnly.sol`, `PqNtt.sol`, `Shake.sol`, `PqUA.sol`; the
-  cached expanded key (CTR-PQZ-28) `clients/ua-rs/src/mldsa_cache.rs`, `smartcontracts/vectors/ua/gen_mldsa_cache.mjs`; the
+  cached expanded key (CTR-PQZ-0028) `clients/ua-rs/src/mldsa_cache.rs`, `smartcontracts/vectors/ua/gen_mldsa_cache.mjs`; the
   precompile `pqz-core/nethermind/Nethermind.Pqz/MlDsaPrecompile.cs`, `MlDsaKat.cs` (.NET `System.Security.Cryptography.MLDsa`,
   EIP-8355 layout, addresses `0x...5caa0012` to `...0014`); Soroban `smartcontracts/soroban/contracts/ua-registry/src/verify.rs`
-  (host `ml_dsa_44_verify`, `ml_dsa_65_verify`; `mldsa87` refused there until the Soroban round: check against ARCH-POS-18);
+  (host `ml_dsa_44_verify`, `ml_dsa_65_verify`; `mldsa87` refused there until the Soroban round: check against ARCH-POS-0018);
   `ua-rs` `src/pq.rs` (crate `ml-dsa` =0.1.1), `src/wallet/pqsign.rs` (hedged signing); clientkeys `src/pq.js`
   (`@noble/post-quantum` 0.7.1 `ml_dsa44` / `ml_dsa65` / `ml_dsa87`), `src/uakey.js`, `src/ua-verify.js`
 - **Falcon / FN-DSA** (`fndsa512` 0x0132, `fndsa1024` 0x0135; round-3 specification v1.2, padded form; FIPS 206 risk accepted,
-  CTR-UA-40 Q1): Solidity `src/ua/FnDsa.sol` (pure Solidity on every EVM chain, no precompile: CTR-UA-40); `ua-rs`
+  CTR-UA-0040 Q1): Solidity `src/ua/FnDsa.sol` (pure Solidity on every EVM chain, no precompile: CTR-UA-0040); `ua-rs`
   `src/falcon.rs` routing natively to the vendored PQClean `vendor/pqclean-falcon-seeded` (repository root) and on
-  `wasm32-unknown-unknown` to falcon-rs 0.3.1 (`fpemu`) through `src/falcon/soft.rs` (CLI-UAL-66; `build.rs`, `Cargo.toml`;
+  `wasm32-unknown-unknown` to falcon-rs 0.3.1 (`fpemu`) through `src/falcon/soft.rs` (CLI-UAL-0066; `build.rs`, `Cargo.toml`;
   the falcon-rs tree itself is audited as code in unit `vendor-falcon-rs`: read here the routing and the key, signature and
   verdict parity of the two paths, tests `tests/fndsa_vrfy.rs`, `tests/fndsa/`);
   clientkeys `src/pq.js` (`falcon512padded`, `falcon1024padded`); Soroban: the kind tag in `ua-registry/src/digest.rs` (say
@@ -191,14 +191,14 @@ alone.
 - **Purposes and domains**: `src/ua/UAKinds.sol` (`uaMessage(kind, purpose, typedDigest)`, `TAG(kind)`, the purpose
   constants, `uaAuthDigest`), `src/common/SaltedEIP712.sol`; `ua-rs` `src/wallet/uasig.rs`, `src/wallet/eip712.rs`; clientkeys
   `src/ua.js`, `src/ua-verify.js`; the node's kind rules (`scaas-node/src/guard.rs`); the verifier service's
-  `purpose_pqz_verdict` (`scaas-pqz-verifier/src/lib.rs`); the `msig` version tag inside the signature object (CTR-UA-74:
+  `purpose_pqz_verdict` (`scaas-pqz-verifier/src/lib.rs`); the `msig` version tag inside the signature object (CTR-UA-0074:
   not signed, bound by the registry's equality check, in no digest)
 
 **Specifications and standards to read first:**
 - FIPS 204, FIPS 205, Falcon round-3 v1.2, RFC 8032, SEC 1, RFC 6979, BIP-340, BIP-327, RFC 9591, RIP-7212 / EIP-7951,
   WebAuthn L3, RFC 9380, EIP-2537, EIP-8355
 - `T/docs/contracts/accounts.md` (the kind table), `T/docs/clients/signers-clientkeys.md`, `T/pqz-core/nethermind/README.md`;
-  decisions CTR-UA-14, -24, -36, -39, -40, -74, CTR-PQZ-28, ARCH-POS-18, CLI-UAL-66
+  decisions CTR-UA-0014, -0024, -0036, -0039, -0040, -0074, CTR-PQZ-0028, ARCH-POS-0018, CLI-UAL-0066
 
 **Invariants to check (beyond section 5; each a finding when it fails):**
 1. Each verifier accepts exactly its standard's valid signatures for the bound message and key, and the signer produces
@@ -220,7 +220,7 @@ alone.
    never a fallback); `CtSwap` branch-free for every field it is implemented for; the result equal to arkworks' plain
    multiplication on the crate's tests; every caller passes secrets only through it (list any `* scalar` on a secret that
    bypasses it).
-7. **Falcon on wasm32** (added 2026-11-26; CLI-UAL-66): a seed gives the same Falcon key pair, and a fixed `(sk, msg, rnd)`
+7. **Falcon on wasm32** (added 2026-11-26; CLI-UAL-0066): a seed gives the same Falcon key pair, and a fixed `(sk, msg, rnd)`
    the same signature, natively (PQClean) and on wasm32 (falcon-rs `fpemu`), and both give PQClean's verdict on every FN-DSA
    vector row; the stated exception (FR-1 of the falcon-rs record: another, equally valid signature with probability about
    2^-39 per signature) is the only one; header and length checks equal; the routing cannot pick falcon-rs natively or
@@ -253,20 +253,20 @@ alone.
 - `T/pqz-core/runs/gate/3zh-g2-<set>-summary.txt` for the four sets
 - `T/clients/runs/2026-11-26-ua-rs-wasm-fndsa-summary.txt` (Falcon on wasm32), `2026-11-26-clientkeys-group-verify-summary.txt`
 
-**Also accepted for this unit (do not report):** `fndsa1024` on Falcon round-3 v1.2 (CTR-UA-40 Q1); `crypto-bigint`
+**Also accepted for this unit (do not report):** `fndsa1024` on Falcon round-3 v1.2 (CTR-UA-0040 Q1); `crypto-bigint`
  RUSTSEC-2026-0387 through `frost-secp256k1` =3.0.0 (known, `deny.toml`); an `msig` with no `pop` unusable until accepted
- (CTR-UA-37).
+ (CTR-UA-0037).
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CTR-UA-14, -39, -40, CTR-PQZ-28 and the kind table, read for each implementation. |
+| 1 | Conformance | CTR-UA-0014, -0039, -0040, CTR-PQZ-0028 and the kind table, read for each implementation. |
 | 2 | Cryptography | **Leads this dimension for its family, read vertically.** Section 8's invariants 1-6 for each primitive, every implementation against its standard and against each other. |
 | 3 | Security | Kind confusion, a signature valid for two purposes or chains, a verifier that reads an empty precompile return as true, a group signature replayed across sessions. |
-| 4 | Rules that do not bend | Maximal support (ARCH-POS-18): a kind missing a precompile or host function verifies in software or is refused only with the owner's confirmation (`mldsa87` on Soroban; Falcon on wasm32 now keys, signs and verifies, CLI-UAL-66); one rule on every chain; no EIP-7702. |
+| 4 | Rules that do not bend | Maximal support (ARCH-POS-0018): a kind missing a precompile or host function verifies in software or is refused only with the owner's confirmation (`mldsa87` on Soroban; Falcon on wasm32 now keys, signs and verifies, CLI-UAL-0066); one rule on every chain; no EIP-7702. |
 | 5 | Secrets and privacy | N/A for verifiers (public data); for signers: keys, nonces and seeds only in the arena, never in an error or log. |
 | 6 | Robustness and denial of service | Short or oversized keys and signatures in every parser; the worst-case verify gas (Falcon decode, SLH-DSA, ML-DSA uncached about 19.0 M against 2^24). |
 | 7 | Failure handling | A malformed signature refused by name or `false` in every layer, never an exception mapped to success. |
@@ -275,7 +275,7 @@ number (section 9).
 | 10 | Performance and cost | Verify gas per kind and chain against the docs; sign time on mobile and wasm. |
 | 11 | Interfaces and misuse | Signer APIs that take a caller RNG where the spec forbids it; a verify API that skips the length check. |
 | 12 | Tests | KATs and negative rows per kind read by every implementation; malleability and small-order rows; mutants of each check. |
-| 13 | Operations and the supply chain | Library pins (`ml-dsa` =0.1.1, `slh-dsa` =0.2.0-rc.5, `ed25519-dalek` =2.2.0, `k256` / `p256` =0.14.0, `frost-*` =3.0.0, `@noble/*` 2.4.0, `@noble/post-quantum` 0.7.1, the vendored PQClean Falcon and falcon-rs 0.3.1, both installed and checked by `scripts/vendor.sh`, ARCH-POS-24), their advisories and licences. |
+| 13 | Operations and the supply chain | Library pins (`ml-dsa` =0.1.1, `slh-dsa` =0.2.0-rc.5, `ed25519-dalek` =2.2.0, `k256` / `p256` =0.14.0, `frost-*` =3.0.0, `@noble/*` 2.4.0, `@noble/post-quantum` 0.7.1, the vendored PQClean Falcon and falcon-rs 0.3.1, both installed and checked by `scripts/vendor.sh`, ARCH-POS-0024), their advisories and licences. |
 
 ## 9. Report format (Markdown, English)
 
@@ -312,5 +312,5 @@ security
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

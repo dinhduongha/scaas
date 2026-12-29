@@ -91,7 +91,7 @@ class MetaOp(arc4.Struct, frozen=True):
 class Order(arc4.Struct, frozen=True):
     """A DEX order (T14, NEAR's `Order` of Task 8 in ARC-4, 88 B): signed through its trade leg, op 1 with `to = relayer
     =` the DEX app address, `amount = sell_amount`, `extra = sha256(ARC-4(order))`. Fill-or-kill: a fill moves the
-    whole `sell_amount` and pays at least `min_buy` of `buy_token`. `relayer`: the settle submitter (CTR-DEX-09), zero
+    whole `sell_amount` and pays at least `min_buy` of `buy_token`. `relayer`: the settle submitter (CTR-DEX-0009), zero
     = any. `expiry` in seconds; no leg moves after it."""
 
     sell_token: arc4.UInt64  # token app ids
@@ -109,7 +109,7 @@ def digest(o: MetaOp) -> Bytes32:
 
 @subroutine
 def text(d: Bytes32) -> Bytes:
-    """NET-ALL-23 first build: `"scaas.metaop.v1:" ‖ hex(digest)` (lower-case)."""
+    """NET-ALL-0023 first build: `"scaas.metaop.v1:" ‖ hex(digest)` (lower-case)."""
     out = Bytes(LABEL + b":")
     for i in urange(0, 32, 4):  # 4 digest bytes → 8 nibbles, one per byte → ASCII, in uint64 (no lookup table)
         x = op.extract_uint32(d.bytes, i)

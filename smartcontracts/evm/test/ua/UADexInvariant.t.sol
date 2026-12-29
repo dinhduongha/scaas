@@ -247,7 +247,7 @@ contract UADexHandler is Test {
     }
 }
 
-/// DEX conservation with UA handlers (CTR-DEX-16 step 5 on CTR-DEX-26 legs): between calls the DEX holds nothing of
+/// DEX conservation with UA handlers (CTR-DEX-0016 step 5 on CTR-DEX-0026 legs): between calls the DEX holds nothing of
 /// either token; per token `balanceOf(UA_POOL) == Σ balanceOfUA` (the payouts and refunds by `transferToUA` keep the
 /// UA ledger whole) and `totalSupply == Σ native holders`.
 contract UADexInvariantTest is UADexBase {

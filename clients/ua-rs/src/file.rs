@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The file object's sizes (CLI-UAL-65; decisions CLI-SDK-33 (35): the generic file seal is the core's, whatever the store):
+//! The file object's sizes (CLI-UAL-0065; decisions CLI-SDK-0033 (35): the generic file seal is the core's, whatever the store):
 //! `bucket(size)` is the smallest power of two that is at least `max(2^16, size + 8)`, in integers, up to the platform's
 //! in-memory cap ([`CAP`]: 2^30 B on 64-bit targets, 2^27 B on wasm32, since one-shot AES-GCM holds the whole object); the
 //! object is exactly `bucket + 16` B. The seal and the open are `wallet::AppKeys::seal_file` / `open_file` (feature
@@ -38,7 +38,7 @@ pub fn object_len(size: u64, cap: u64) -> Option<u64> {
 pub const B64URL: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
 /// The 32 bytes of an Arweave id: exactly 43 canonical base64url characters (the last one of `AEIMQUYcgkosw048`), else
-/// `None` (the form a `file` content's `ar://` url names, CLI-UAL-65; `arweave::id_bytes` is this).
+/// `None` (the form a `file` content's `ar://` url names, CLI-UAL-0065; `arweave::id_bytes` is this).
 pub fn ar_id(id: &str) -> Option<[u8; 32]> {
     let s = id.as_bytes();
     if s.len() != 43 || !b"AEIMQUYcgkosw048".contains(s.get(42)?) {
@@ -78,7 +78,7 @@ pub enum ObjectError {
     HashMismatch,
 }
 
-/// The reader's check before decryption (CLI-UAL-65): the exact length, then SHA-256 equal to `ct_sha256`.
+/// The reader's check before decryption (CLI-UAL-0065): the exact length, then SHA-256 equal to `ct_sha256`.
 pub fn check_object(
     object: &[u8],
     size: u64,

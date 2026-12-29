@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Accounts, balances, tokens, receive (plan T4; spec §5.4, §9; CLI-TUI-05, CLI-TUI-07, CLI-TUI-08 (7) (8), CLI-TUI-18): the
+//! Accounts, balances, tokens, receive (plan T4; spec §5.4, §9; CLI-TUI-0005, CLI-TUI-0007, CLI-TUI-0008 (7) (8), CLI-TUI-0018): the
 //! App driven with fixed results (no network), its frames on ratatui's `TestBackend` and, for the escape scan, through
 //! crossterm's byte path into a buffer scanned by `vte`. Goldens per screen.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]

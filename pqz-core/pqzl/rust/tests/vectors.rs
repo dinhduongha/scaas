@@ -251,7 +251,7 @@ fn enc_group_seed_eq_shake() {
     }
 }
 
-/// The leg seed of an opening token (spec K3-4): SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) || toUA ||
+/// The leg seed of an opening token (spec K3-0004): SHAKE256("SCAAS-PQZ-ENC-LEG-V1" || seed_enc || be4(0) || toUA ||
 /// keccak256(pk_t))[0..32); each input moves it.
 #[test]
 fn enc_leg_seed_eq_shake() {
@@ -403,7 +403,7 @@ fn negative_rows_reject() {
     // n2048-kmax1024 409 -> 427 (+ 16, padding + 3 - 1: M1-off, M1-on, M2-off in, M4-off out), n2304-kmax4096 410 -> 428
     // (+ 16, padding + 2: M1-on, M2-on), n2560-kmax16384 410 -> 425 (+ 16, padding + 2 - 3: BURN, M4-on in; REFRESH,
     // TRANSFER0, TRANSFER out), n2816-kmax65536 428 -> 441 (+ 16, padding - 3: M1-off, REGISTER, TRANSFER0 out).
-    // Split rows (negative.json split_rows, three-key spec K3-4): + 44 at a PQZH set, + 42 at n2816-kmax65536: per split
+    // Split rows (negative.json split_rows, three-key spec K3-0004): + 44 at a PQZH set, + 42 at n2816-kmax65536: per split
     // form (TRANSFER-SPLIT, TRANSFER-SPLIT0) length +- 1, op 2..5, zero / PQZL / [PQZH] id, auditorOn, u_f = q, u_f, v_f
     // and v_t bit flips, u / u_f swapped, 5 proof edits (19, 20 with PQZH) plus the coder-padding row (every set's split
     // proofs end below 0x80: + 1 each), and TRANSFER / TRANSFER0 under PQZL_SPLIT_ID (+ 2)

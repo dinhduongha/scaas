@@ -173,7 +173,7 @@ const reseals = [
 // seed's entropy.
 const vaultText = async (label, secret, id, pin = PASS) =>
   JSON.stringify(await withStream(`ks.${id}.${label}`, () => createVault(secret, { label, pin, id })));
-// user-profiles spec §7.4 (CLI-UPR-24): a key-locked import is sealed under its own passphrase, a pin envelope only
+// user-profiles spec §7.4 (CLI-UPR-0024): a key-locked import is sealed under its own passphrase, a pin envelope only
 const KEY_PASS = "own key-lock 9 ünï";
 const emptyManifest = utf8ToBytes(
   '{"v":1,"entries":[],"natives":[],"kem":[],"imports":[],"importedUas":[],"pqzHeld":[],"backupGeneration":0,"backupSenders":[]}',

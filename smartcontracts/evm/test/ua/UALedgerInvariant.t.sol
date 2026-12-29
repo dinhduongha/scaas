@@ -21,7 +21,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 /// `mtxTransfer` / `mtxTransferWithFee`, `mtxBatchTransfer`; any side native or derived, with or without a fee) on the NORMAL
 /// clone and on the 1:1 WRAPPED clone `wrp`, plus wrap, wrap→UA and the burn under a derived UA (`unwrap` through
 /// `mtxExecute` or the named `mtxUnwrap`, optionally with a fee after the self-call), and the `UA_POOL` `transferFrom` refusal.
-/// UA-5a (CTR-UA-28, CTR-UA-26, CTR-MTX-05): `wrapToUA` on `wrp` and on the native-leg `wrpN`, `mintToUA`,
+/// UA-5a (CTR-UA-0028, CTR-UA-0026, CTR-MTX-0005): `wrapToUA` on `wrp` and on the native-leg `wrpN`, `mintToUA`,
 /// `payWithFeeToUA`, `burn` under a derived UA, wraps of the ledger-leg `wrpL` (leg `tok` at 3/2, wrapped by this
 /// handler, a contract; `wrap` or `wrapToUA`), `unwrapToUA` from `wrpL` (direct by a native, or under `uaExecute` by a
 /// UA), `mtxPayWithPayeeFee`. On `wrpL` the handler checks minted ⌊a·n/d⌋, out ⌊w·d/n⌋, burned ⌈out·n/d⌉ and the reserve
@@ -583,7 +583,7 @@ contract UALedgerHandler is Test {
 /// native-leg `wrpN` 1:1): `totalSupply == Σ balanceOf(native incl. UA_POOL)`, `balanceOf(UA_POOL) == Σ balanceOfUA`, replaying
 /// `Transfer` logs equals `balanceOf` for every native holder (`UA_POOL` included), replaying `UATransfer` logs equals
 /// `balanceOfUA` for every tracked UA; `UATransfer` iff a side is derived (checked per call by the handler); `wrp` and
-/// `wrpN` backed 1:1 by their leg; `wrpL`'s leg balance equal to its reserve and the wrapper solvent (CTR-TOK-05) over
+/// `wrpN` backed 1:1 by their leg; `wrpL`'s leg balance equal to its reserve and the wrapper solvent (CTR-TOK-0005) over
 /// `unwrapToUA`'s pay-outs into `tok`'s UA ledger.
 contract UALedgerInvariantTest is UALedgerBase {
     UALedgerHandler internal h;
@@ -635,7 +635,7 @@ contract UALedgerInvariantTest is UALedgerBase {
         assertEq(wrpN.totalSupply(), address(wrpN).balance, "1:1 backing");
     }
 
-    /// CTR-TOK-05 on the ledger leg: the leg balance covers the reserve, the reserve covers the supply.
+    /// CTR-TOK-0005 on the ledger leg: the leg balance covers the reserve, the reserve covers the supply.
     function invariant_ledgerLegSolvent() public view {
         (,, uint256 reserve,,) = wrpL.legOf(address(tok));
         assertGe(tok.balanceOf(address(wrpL)), reserve, "leg balance >= reserve");

@@ -168,7 +168,7 @@ pub const PQZ_KEY_TOPICS: [B256; 7] = [
     IPqzToken::PqzRolledOver::SIGNATURE_HASH,
 ];
 
-/// CTR-UA-65 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line as the indexer reads it, from the start
+/// CTR-UA-0065 (spec 2026-11-19-registry-verify-only-kinds §12): the chain's registry line as the indexer reads it, from the start
 /// check ([`crate::config::read_ua_line`]): every generation (`UARegistered`) and the generations that enable `0x0142` (the PQZ
 /// homes, whose key-version events it reads).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -366,7 +366,7 @@ pub const PQZ_VERIFIER_TOPICS: [B256; 11] = [
     IPqzEvents::ConfidentialTransferMulti::SIGNATURE_HASH,
     IPqzEvents::Unshielded::SIGNATURE_HASH,
     IPqzToken::ProofStoreSet::SIGNATURE_HASH,
-    // round 3t (CTR-PQZ-36): the verifier fee's proposal (an alert: the hostage notice, T29) and its change
+    // round 3t (CTR-PQZ-0036): the verifier fee's proposal (an alert: the hostage notice, T29) and its change
     IPqzToken::VerifierFeeProposed::SIGNATURE_HASH,
     IPqzToken::VerifierFeeSet::SIGNATURE_HASH,
 ];
@@ -590,7 +590,7 @@ pub type PqzHealth = std::collections::HashMap<String, Value>;
 
 /// Group 3f (spec §11.1, C8): the health signal. Per token, from its rows in order: `pqz_last_verdict_at` (the block of the last
 /// joined `PqzVerified`), `pqz_verifier_epoch` (the last verdict's, a transfer's or a revocation's) and `pqz_verifier_revoked`;
-/// round 3t (CTR-PQZ-36, spec §10): `pqz_verifier_fee`, the fee the last `VerifierFeeSet` wrote (`null` until one is seen);
+/// round 3t (CTR-PQZ-0036, spec §10): `pqz_verifier_fee`, the fee the last `VerifierFeeSet` wrote (`null` until one is seen);
 /// stamped on the token's verified op rows and verifier rows, kept in `state` for the next range.
 pub fn pqz_health(state: &mut PqzHealth, rows: &mut [Value]) {
     const KEYS: [&str; 4] = [
@@ -666,7 +666,7 @@ pub const REGULATED_TOPICS: [B256; 14] = [
     IGovernance::RelaxProposed::SIGNATURE_HASH,
     IGovernance::FeatureDisabled::SIGNATURE_HASH,
     IGovernance::RoleRevoked::SIGNATURE_HASH,
-    // round 3s (CTR-GOV-24): the lists and the enable
+    // round 3s (CTR-GOV-0024): the lists and the enable
     IGovernance::FeatureEnabled::SIGNATURE_HASH,
     IRegulatedToken::AllowedSet::SIGNATURE_HASH,
     IRegulatedToken::DeniedSet::SIGNATURE_HASH,
@@ -861,7 +861,7 @@ fn regulated_event(log: &Log, topic0: B256, v: &mut Value) -> bool {
     true
 }
 
-/// CTR-MTX-26 / -27 indexer join, one rule for every family (T17, controller ruling 2026-10-28, owner may override).
+/// CTR-MTX-0026 / -0027 indexer join, one rule for every family (T17, controller ruling 2026-10-28, owner may override).
 /// Each family's decoder emits, next to `PaymentSettled`, `PaymentMeta` (`contract` = the token, `entry_ref` = the
 /// payId, `meta` hex, `from` when the event names it) and `RelayFeePaid` (`contract` = the router, `entry_ref` = `ref`,
 /// `token`, `from` = the payer, `to` = the payee, `amount`, `target`). Only the expected token's `PaymentSettled`
@@ -987,7 +987,7 @@ pub fn pay_filter(from: u64, to: u64, mut addrs: Vec<Address>, router: Option<Ad
 }
 
 /// [`pay_filter`] with every generation of the chain's registry line (`ua_registries`), whose `UARegistered` and PQZ
-/// key-version events ([`PQZ_KEY_TOPICS`]) it reads too (CTR-UA-65).
+/// key-version events ([`PQZ_KEY_TOPICS`]) it reads too (CTR-UA-0065).
 pub fn pay_filter_with(
     from: u64,
     to: u64,
@@ -1098,7 +1098,7 @@ pub async fn step(
     step_with(chain, external_pull, router, &Line::default()).await
 }
 
-/// [`step`] reading the registry line's events too (group 3g, CTR-UA-65).
+/// [`step`] reading the registry line's events too (group 3g, CTR-UA-0065).
 pub async fn step_with(
     chain: &Chain,
     external_pull: &ExternalPull,
@@ -2812,7 +2812,7 @@ mod tests {
         .encode_log_data()
     }
 
-    /// CTR-UA-65 (F9, W2): the filter reads every generation of the line and `UARegistered`; `UARegistered` is kept from every
+    /// CTR-UA-0065 (F9, W2): the filter reads every generation of the line and `UARegistered`; `UARegistered` is kept from every
     /// generation, the PQZ key-version events only from the generations that enable `0x0142`, a token's events never from a
     /// registry, nothing from an address off the line.
     #[test]

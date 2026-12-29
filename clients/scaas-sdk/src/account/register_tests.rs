@@ -838,7 +838,7 @@ fn registry_write_shapes() {
     );
 }
 
-/// The round's merge review A3 (§12, CTR-UA-65): a registry write goes where it belongs on the bound registry's line: a key
+/// The round's merge review A3 (§12, CTR-UA-0065): a registry write goes where it belongs on the bound registry's line: a key
 /// write (`setKemKey`, `acceptMembership`, `updateMsig`) to the UA's holder, a PQZ write to its PQZ home (the holder where
 /// it has none), `registerMsig` to the bound registry, a registration of a kind the bound registry carries verify-only
 /// refused (`RegistrationVerifyOnly`); a UA no generation holds yet the bound registry. F2 (review A-7): the line is read

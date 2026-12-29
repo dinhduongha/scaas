@@ -388,7 +388,7 @@ contract EccVerifiersTest is Test {
         );
     }
 
-    /// Owner 2026-10-30 (CTR-UA-33): the blob is accepted only as `abi.encode(authenticatorData, clientDataJSON, r, s)`,
+    /// Owner 2026-10-30 (CTR-UA-0033): the blob is accepted only as `abi.encode(authenticatorData, clientDataJSON, r, s)`,
     /// byte for byte. The canonical rule is the verifier's first check (`_fields`, before any field or the signature),
     /// and every malformed blob below that Solidity's lenient `abi.decode` reads at all decodes to the canonical blob's
     /// own fields — a lenient decoder would accept it — so only the rule refuses it.

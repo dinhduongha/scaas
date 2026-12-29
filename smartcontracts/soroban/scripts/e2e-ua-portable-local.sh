@@ -48,7 +48,7 @@ pids=()
 down() {
     [ ${#pids[@]} -eq 0 ] || kill "${pids[@]}" 2>/dev/null || true
     "$QS" down
-    # the anvils' books (NET-EVM-13: e2e_ua_portable_soroban.rs deploys each with DEPLOY_NAME=local-<chain id>-testnet)
+    # the anvils' books (NET-EVM-0013: e2e_ua_portable_soroban.rs deploys each with DEPLOY_NAME=local-<chain id>-testnet)
     rm -f "$ROOT/smartcontracts/evm/deployments/local-$a-testnet.json" "$ROOT/smartcontracts/evm/deployments/local-$b-testnet.json"
 }
 echo "== quickstart"

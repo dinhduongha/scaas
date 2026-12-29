@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T15i (ARCH-POS-13 "never a decryption oracle"; spec no-decryption-oracle §1, §4.12, §5): the oracle harness.
+//! ua-rs-sign T15i (ARCH-POS-0013 "never a decryption oracle"; spec no-decryption-oracle §1, §4.12, §5): the oracle harness.
 //! PQZ encryption is IND-CPA, not CCA: a query with `u` the unit polynomial at polynomial `j` and `v_i = ⌈Δ/2⌉ + off` decrypts
 //! at window `w` to `M_i = [s_j[16w + i] ≤ off]`, so 8·K queries (off 0 and −1, four windows, K polynomials) recover `s`
 //! exactly (research `pqz-threshold-decrypt-prove` §12.1, N3b; the Python reference `pqz_threshold_c1.py` on `ua-mtx-merge`).
@@ -772,7 +772,7 @@ fn unpack_lanes(stored: &[u8]) -> Vec<u64> {
         .collect()
 }
 
-/// T21 O5 (b) (ARCH-POS-13 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
+/// T21 O5 (b) (ARCH-POS-0013 on the three-key handle, spec §14.18): the 2·K crafted queries, laid out wherever a ciphertext enters
 /// `pqz3k::PqzKeyHandle` (a class-2 handle of the holder's wallet): as the debit's own part with a tag that is not the holder's,
 /// as an unaccepted window entry, and as a credit through `check` (an opening op 1 blob holding the query as `u ‖ v_t` at the op 1
 /// offsets, a junk opening). Each is refused (`OwnTag`, `Window`) or a skip, and the PQZ seed is never used. A release build has

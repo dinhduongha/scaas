@@ -304,7 +304,7 @@ async fn tui_pay_on_anvil() {
         "",
         "",
         "self-relay",
-        // the payer: the picker's default (CLI-TUI-13), the seed's native account whose balance on anvil is above 0
+        // the payer: the picker's default (CLI-TUI-0013), the seed's native account whose balance on anvil is above 0
         "",
     ]
     .map(String::from);

@@ -73,7 +73,7 @@ class Probe(arc4.ARC4Contract):
         spender_app: Application,
         mbr: UInt64,
     ) -> None:
-        """`approve` sent from `owner`, an account rekeyed to this app (CTR-TOK-01: still not an app)."""
+        """`approve` sent from `owner`, an account rekeyed to this app (CTR-TOK-0001: still not an app)."""
         call = itxn.ApplicationCall(
             app_id=token,
             sender=owner,

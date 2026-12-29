@@ -19,7 +19,7 @@ No P0 or P1 in the live PQZH verification path; every round-1 finding of reports
 3. **B-F2 — P2 (backup)** — overlong varints (`enc.rs:221`, verifier `rel.rs:475`): `01` ↔ `81 00`, proof
    malleable without the witness.
 4. **B-F3 — P2 (backup)** — hiding masks seeded from `rnd32` alone (`rel.rs:496`, `config.rs:252`, `whirpcs.rs:78`),
-   violates CTR-PQZ-19.
+   violates CTR-PQZ-0019.
 5. **A-F2 — P3** — `dot_int` skips zero secret coefficients (`ring.rs:70`; callers `ring.rs:93/106/115`,
    `cs.rs:480/554`); sign branch `cs.rs:485`; secret centring `ring.rs:82`; `Fq::from_i64` remainder `fq.rs:78`.
 6. **A-Note — P3** — the live prover wipes nothing (`cs.rs:401/438`, `ligero.rs:165/279/285/335`), SHAKE state and

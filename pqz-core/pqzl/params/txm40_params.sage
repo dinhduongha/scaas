@@ -1,4 +1,4 @@
-# R_TXM, M = 4 legs, G = 1 randomness group(s) of <= 4 legs, auditor off (CTR-PQZ-24): no pk_a / v_{a,j}, row 5 skipped (P6-ANON plan §3, D4, D5; Track L1).
+# R_TXM, M = 4 legs, G = 1 randomness group(s) of <= 4 legs, auditor off (CTR-PQZ-0024): no pk_a / v_{a,j}, row 5 skipped (P6-ANON plan §3, D4, D5; Track L1).
 # s1 = s_f, e_f, (r_g, e1_g) for g < 1 (32 polys each), e2_j of the 4 legs (one exact-l2 block per leg, 1 poly, bound 64: owner 2026-10-15, X-1), e2_f
 # (1 poly), 18 binary polys (1109 used bits: d_j per leg, d', M, c, e_T).
 # M = 1 is R_TX / R_TX0 (tx_params.sage / tx0_params.sage); this spec is the sketch params/anon/txm4_params.sage without the auditor.
@@ -7,7 +7,7 @@ name = "pqz_txm40"
 q_fixed = 2^42 - 215
 pqz_L = 4
 log2q = 42
-pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-03 target), checked by e_s1_proof.sage
+pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-0003 target), checked by e_s1_proof.sage
 d = 64
 
 m1 = 32 * 4 + 4 + 1 + 18

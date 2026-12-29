@@ -212,7 +212,7 @@ pub fn pad(c: &[u8]) -> Result<Zeroizing<Vec<u8>>, Bad> {
     Ok(pad_to(c, *n))
 }
 
-/// `sealedInfo`'s padding (spec §6.4, CLI-PQV-09): to 1,024 B, else the next power of two, at most 16,384 B.
+/// `sealedInfo`'s padding (spec §6.4, CLI-PQV-0009): to 1,024 B, else the next power of two, at most 16,384 B.
 pub fn pad_info(c: &[u8]) -> Result<Zeroizing<Vec<u8>>, Bad> {
     let need = c.len() + 4;
     if need > BUCKET_MAX {

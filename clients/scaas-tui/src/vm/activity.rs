@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The activity list (spec §5.5 "Follow", CLI-TUI-03, CLI-TUI-09): one row per operation, its state the SDK's (`op state`,
+//! The activity list (spec §5.5 "Follow", CLI-TUI-0003, CLI-TUI-0009): one row per operation, its state the SDK's (`op state`,
 //! `Event::OpState`), in words; in flight is never drawn as an end, never "failed" or "dead". Rows come from `submit` (with
 //! what the review showed and the request, for resend), from `wallet history`'s operations per account and chain (another
 //! process, a restart), and from the sends of `op resume` at open, which are listed first. The selection follows the row's
-//! id (CLI-TUI-08 (7)); events change rows, never the selection. A lane or `payNo` with an operation in flight is busy
+//! id (CLI-TUI-0008 (7)); events change rows, never the selection. A lane or `payNo` with an operation in flight is busy
 //! ([`Activity::blocking`]): a row whose chain, account or lane is not known blocks every lane of its account (fail closed).
 //! UNAUDITED.
 
@@ -38,7 +38,7 @@ pub struct Row {
     pub again: Option<(String, Req, SubmitPath)>,
     /// sent by `op resume` at open: listed first
     pub resumed: bool,
-    /// signed, its send not reported yet: quit waits for it (CLI-TUI-09)
+    /// signed, its send not reported yet: quit waits for it (CLI-TUI-0009)
     pub sending: bool,
     /// an `op state` read is out
     pub reading: bool,
@@ -109,7 +109,7 @@ pub fn lane_of(s: &Shown) -> (String, Option<String>, Option<String>) {
 pub struct Activity {
     /// in display order: the rows `op resume` sent at open first
     pub rows: Vec<Row>,
-    /// the selected row's operation id (selection by id, CLI-TUI-08 (7))
+    /// the selected row's operation id (selection by id, CLI-TUI-0008 (7))
     pub selected: Option<String>,
     /// `op resume` runs, or its sends' events are still coming: an `OpState` of an operation the list does not hold is one
     /// it sent
@@ -257,7 +257,7 @@ impl Activity {
     }
 
     /// The in-flight operations that make a new one on `chain`, signed by `from` on lane `batch` or with `pay_no`, a second
-    /// one (CLI-TUI-09). A row whose chain, account or lane is not known counts for every lane (fail closed).
+    /// one (CLI-TUI-0009). A row whose chain, account or lane is not known counts for every lane (fail closed).
     pub fn blocking(
         &self,
         chain: &str,
@@ -334,8 +334,8 @@ impl Activity {
     }
 }
 
-/// A state in words (CLI-TUI-07): an end, or `in flight:` and the SDK's detail; never "failed" or "dead" while it may land.
-/// A row's state in words, by its class (CLI-TUI-03): a registry write or a native send (an entry not `mtx*`) ends on its
+/// A state in words (CLI-TUI-0007): an end, or `in flight:` and the SDK's detail; never "failed" or "dead" while it may land.
+/// A row's state in words, by its class (CLI-TUI-0003): a registry write or a native send (an entry not `mtx*`) ends on its
 /// own transaction's facts, so its revert and replacement are said as that transaction's ends; a relayed operation's by
 /// [`word`].
 pub fn word_of(r: &Row, s: &OpState) -> &'static str {

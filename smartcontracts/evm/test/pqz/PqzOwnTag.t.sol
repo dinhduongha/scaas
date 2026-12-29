@@ -10,7 +10,7 @@ import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {SSTORE2} from "../../src/common/SSTORE2.sol";
 import {UACall} from "../ua/UACall.sol";
 
-/// Group 3h, T59 (spec 2026-11-06-pqz-proof-path §3, §11.1; CTR-PQZ-34 draft): every own debit's blob ends `… ‖ P(v_f) ‖ ownTag ‖
+/// Group 3h, T59 (spec 2026-11-06-pqz-proof-path §3, §11.1; CTR-PQZ-0034 draft): every own debit's blob ends `… ‖ P(v_f) ‖ ownTag ‖
 /// kv(8·n) ‖ u8(n)` (C5, R2), `rOf` the one reader of the tail, `memoHash = keccak256(memo ‖ ownTag)` (C3). The PQZ precompile is
 /// mocked (`PqzFixture`). UNAUDITED.
 contract PqzOwnTagTest is PqzFixture {
@@ -283,7 +283,7 @@ contract PqzOwnTagTest is PqzFixture {
 
     // ----- what the tail leaves unchanged -----
 
-    /// `transferEntry` and `transferCiphertextHash` keep their values: `R`, `keccak256(R)` (CTR-PQZ-23's sender recovery), on both
+    /// `transferEntry` and `transferCiphertextHash` keep their values: `R`, `keccak256(R)` (CTR-PQZ-0023's sender recovery), on both
     /// storage forms; a commit-reveal entry `keccak256(R) ‖ memo`.
     function test_transferEntry_unchanged() public {
         _shield(alice, 10);

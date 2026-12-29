@@ -7,7 +7,7 @@
 //! nhiều cặp một tx: lỗi một cặp hoàn tác cả tx Soroban.
 //!
 //! UA legs (spec §5.3, SOR-D10): an order's `maker` and `destination` are `Holder`s and it names its `relayer`
-//! (NET-SOR-10), whose authority every `settle` needs. A UA maker's leg is pulled by the sell token's `ua_trade` over the
+//! (NET-SOR-0010), whose authority every `settle` needs. A UA maker's leg is pulled by the sell token's `ua_trade` over the
 //! UA's signature of the `ua_trade` digest; that signature is not consumed, so it fills partially without re-signing,
 //! bounded by `filled[order_hash]` here and by the token's own `UaPulled`. Every leg is pulled into the DEX, then paid
 //! to the other order's `destination` (`transfer`, or `transfer_to_ua` for a UA) and the fee recipient.
@@ -278,7 +278,7 @@ impl Dex {
         {
             panic_with_error!(&env, Error::TokenMismatch);
         }
-        // NET-SOR-10: each order's relayer submits it (once when both name the same one).
+        // NET-SOR-0010: each order's relayer submits it (once when both name the same one).
         maker.relayer.require_auth();
         if taker.relayer != maker.relayer {
             taker.relayer.require_auth();

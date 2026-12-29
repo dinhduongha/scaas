@@ -6,7 +6,7 @@ description: Use when starting, resuming or closing a round of the SCaaS AI audi
 # SCaaS AI audit
 
 The plan is `docs/audit/README.md`, the units are in `docs/audit/INDEX.md`, and the prompts are in `docs/audit/prompts/`. The
-rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any difference, the README wins.
+rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any difference, the README wins.
 
 ## Start a round
 
@@ -67,7 +67,7 @@ rules are ARCH-POS-14 and ARCH-POS-22. This skill is the procedure; on any diffe
    - Only the units whose scope files changed rerun, reading the tag→fix diff plus the unit.
    - An unchanged unit keeps its result as "unchanged since `<SHA>`".
 4. **Gates and label.**
-   - Run the gates at the four sets, then update ARCH-POS-14's audit-rounds table.
+   - Run the gates at the four sets, then update ARCH-POS-0014's audit-rounds table.
    - Relabel the covered code `AI-AUDITED (<models of the round, from the ledger>)`. It is never "independent" or "external".
    - Code changed after its round is `UNAUDITED` again.
 

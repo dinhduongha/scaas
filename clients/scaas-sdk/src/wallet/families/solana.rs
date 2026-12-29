@@ -7,7 +7,7 @@
 //! (the program spends any token account the PDA owns, solana.md). Each answer names its context slot; a set naming two slots
 //! is read again once with `minContextSlot` = the later one, then refused (rule 3). Solana reads no past slot, so under
 //! `strict_majority` another endpoint reads the set with `minContextSlot` = the answering endpoint's slot and the sets are
-//! compared (decisions CLI-SDK-15's Change of 2026-11-21, T24.solana). Holder and mints are base58 of 32 bytes; Solana has no UA
+//! compared (decisions CLI-SDK-0015's Change of 2026-11-21, T24.solana). Holder and mints are base58 of 32 bytes; Solana has no UA
 //! ledger, so a `0x` id is `Argument`.
 use super::{amount, malformed, read_set, u256_dec};
 use crate::wallet::{Balances, TokenBalance};

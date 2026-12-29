@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `account` (spec §7, CLI-SDK-07; plan T9): the account rows of a seed, their UA ids and the restore scan. Every row names its
+//! `account` (spec §7, CLI-SDK-0007; plan T9): the account rows of a seed, their UA ids and the restore scan. Every row names its
 //! seed; a UA key is `(seed, kind, account, index)` and its UA is the one `scaas-ua` derives; one account index per wallet (a new
-//! wallet takes the next free index, so no two wallets share one); the EIP-2333 kinds at index 0 only (CLI-UAL-15). Every change
+//! wallet takes the next free index, so no two wallets share one); the EIP-2333 kinds at index 0 only (CLI-UAL-0015). Every change
 //! rewrites the seed's index MAC (the seed unlocked). A watch row holds no key and signs nothing. UNAUDITED.
 #[cfg(feature = "evm")]
 mod line;
@@ -74,7 +74,7 @@ pub struct AccountInfo {
     /// The seed is unlocked and its index MAC verified at unlock (spec §6.2); a locked seed's rows are unverified.
     pub verified: bool,
     /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-    /// transaction, so it cannot offer to clear it (CLI-SDK-31).
+    /// transaction, so it cannot offer to clear it (CLI-SDK-0031).
     pub delegated: bool,
 }
 
@@ -213,7 +213,7 @@ impl Account {
     }
 
     /// The account index a new wallet of seed `seed` takes: one past the highest a UA row uses (0 for none). One index per
-    /// wallet, for every attribute it registers (CLI-SDK-07).
+    /// wallet, for every attribute it registers (CLI-SDK-0007).
     pub async fn next_account(&self, seed: String) -> Result<u32, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -222,7 +222,7 @@ impl Account {
     }
 
     /// Adds the UA key `kind` of wallet `account` at `index` to seed `seed` (unlocked: `WalletLocked`), its UA the one
-    /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-15, `scaas-ua`'s
+    /// `scaas-ua` derives; the MAC rewritten. `Argument`: an EIP-2333 kind at an index other than 0 (CLI-UAL-0015, `scaas-ua`'s
     /// rule), a kind with no UA of its own, a name empty, above 64 bytes or with a control or format (`Cf`, bidi) character;
     /// `AccountExists`: the same key twice.
     pub async fn add_ua(&self, req: AddUa) -> Result<AccountInfo, SdkError> {

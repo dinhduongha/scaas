@@ -120,7 +120,7 @@ pub async fn session_at(
 
 /// A session record of `by` with `nonce` at `home`, members `members` (with `by`), whose `sealedInfo` is its info with one
 /// space after the first brace ([`info_spaced`], under the session's own `K`): signed by `by` through the SDK's generic
-/// record entry and prepared at `home`. What K5 refuses. Mutant 11's fixture since CLI-PQC-15 (3b1eeae0d): a read that
+/// record entry and prepared at `home`. What K5 refuses. Mutant 11's fixture since CLI-PQC-0015 (3b1eeae0d): a read that
 /// changes an honest record's `sealedInfo` fails that record's kept signature first, so only a record its author signed
 /// with that info reaches the info check.
 pub async fn session_info_spaced(

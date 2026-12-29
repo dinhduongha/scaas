@@ -4,7 +4,7 @@
 //! A separately operated trust role: a token in `OFFCHAIN` mode names this verifier's UA, and the verifier signs a
 //! `PqzVerdict` (spec §5) for a proof only when pqz-ffi, byte for byte the precompile, answers `…01` on the statement the
 //! token's own view rebuilds from state, and every key that statement names passes spec §6 (3g KV-12). It verifies
-//! public bytes only and decrypts nothing (ARCH-POS-13). A refusal is a named error, never a signature.
+//! public bytes only and decrypts nothing (ARCH-POS-0013). A refusal is a named error, never a signature.
 
 pub mod abi;
 pub mod chain;
@@ -35,7 +35,7 @@ pub use pqz_ffi::{Word, INVALID, VALID};
 /// pqz-ffi's verdict on a precompile input `u8(op) ‖ be32(len) ‖ statement ‖ proof`; in production [`offchain`].
 pub type Pqz = Arc<dyn Fn(&[u8]) -> Result<Word, pqz_ffi::Error> + Send + Sync>;
 
-/// The production [`Pqz`] (three-key spec K3-4): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
+/// The production [`Pqz`] (three-key spec K3-0004): `pqz_offchain::verify_offchain`, the precompile's verifiers plus
 /// `PQZL_SPLIT_ID` (an opening token's split transfer, which the precompile never serves), with the precompile's answers:
 /// `…01` / `…00`, a revert over `MAX_INPUT`, a fault of this node as `NodeFault`. Op 6 (self-test) is `…00` here.
 pub fn offchain(input: &[u8]) -> Result<Word, pqz_ffi::Error> {
@@ -87,7 +87,7 @@ pub fn statement_lengths() -> Vec<usize> {
         Form::Transfer0.stmt_len(),
         Form::Burn.stmt_len(),
         Form::DiscloseSender.stmt_len(),
-        // the three-key model (K3-4): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
+        // the three-key model (K3-0004): an opening token's split transfer, `u_f` appended (`PQZL_SPLIT_ID`)
         Form::TransferSplit.stmt_len(),
         Form::TransferSplit0.stmt_len(),
     ];
@@ -111,7 +111,7 @@ pub fn body_limit() -> usize {
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub bind: SocketAddr,
-    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-15: failover; one request's reads from one
+    /// the chain's JSON-RPC endpoints, one or more, asked in order (ARCH-POS-0015: failover; one request's reads from one
     /// node at one block)
     pub rpc_urls: Vec<String>,
     /// the chain served; every RPC endpoint must answer it at start, every request must name it
@@ -131,14 +131,14 @@ pub struct Config {
     pub rate_per_minute: u32,
     /// release (implementation) address → parameter set
     pub releases: BTreeMap<Address, String>,
-    /// CLI-RPC-12: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
+    /// CLI-RPC-0012: `failover` (the default: one node answers a whole request, every `rpc_urls` endpoint a node the operator
     /// trusts) or `strict_majority` (two endpoints or more: every chain read of a request agreed by ⌊n/2⌋ + 1 of them at one
     /// block, by hash, before the proof is checked)
     #[serde(default)]
     pub rpc_policy: RpcPolicy,
 }
 
-/// The chain reads' policy (CLI-RPC-12).
+/// The chain reads' policy (CLI-RPC-0012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RpcPolicy {
@@ -287,9 +287,9 @@ pub struct DisclosureArgs {
     pub key_version: u64,
 }
 
-/// One request's reads: one node at one block (ARCH-POS-15), from `chain` (the RPC, or under `strict_majority` a recorder of
+/// One request's reads: one node at one block (ARCH-POS-0015), from `chain` (the RPC, or under `strict_majority` a recorder of
 /// one node's reads, then the agreed reads replayed); `reads_only`: the first pass of an agreed request, which runs no proof
-/// and signs nothing (every read happens before the proof is checked, CLI-RPC-12).
+/// and signs nothing (every read happens before the proof is checked, CLI-RPC-0012).
 #[derive(Clone, Copy)]
 struct At<'a> {
     node: usize,
@@ -316,7 +316,7 @@ struct Read {
     result: Result<Bytes, Bytes>,
 }
 
-/// Every read of one request from one node, in order; compared whole (CLI-RPC-05).
+/// Every read of one request from one node, in order; compared whole (CLI-RPC-0005).
 #[derive(Clone, Debug)]
 struct Reads {
     registry: Address,
@@ -662,7 +662,7 @@ impl Plan {
     }
 }
 
-/// The key class of an `OFFCHAIN` token (CTR-PQZ-37): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
+/// The key class of an `OFFCHAIN` token (CTR-PQZ-0037): its keys are scoped records, scope the token with `pqzOwnKey` (class 3),
 /// else 0 (class 2).
 #[derive(Clone, Copy)]
 struct Scope {
@@ -742,7 +742,7 @@ pub struct Service {
     valid_secs: u64,
     work: Semaphore,
     keys: Mutex<Keys>,
-    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-12)
+    /// `rpc_policy = "strict_majority"`: the crate's pool over the nodes (CLI-RPC-0012)
     strict: Option<scaas_rpc::pool::Pool>,
 }
 
@@ -962,7 +962,7 @@ impl Service {
         }
     }
 
-    /// CLI-RPC-12 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
+    /// CLI-RPC-0012 under `strict_majority`: every node runs the request's reads (a reads-only pass, pinned by hash to the block of
     /// `Depth(1)`, no proof, nothing signed); ⌊n/2⌋ + 1 equal complete sets of reads stand (`scaas_rpc::pool::Pool::agree`);
     /// then the request runs today's checks in today's order on the agreed values, no node asked again. No majority is
     /// `RPC_NO_MAJORITY`, nothing signed.
@@ -1035,9 +1035,9 @@ impl Service {
         }
     }
 
-    /// ARCH-POS-15: node by node in the configured order, each at its latest block, every read of one request from that one
+    /// ARCH-POS-0015: node by node in the configured order, each at its latest block, every read of one request from that one
     /// node at that one block; the next node starts over only when an RPC does not answer (a revert is an answer).
-    // ponytail: failover only; ARCH-POS-15's strict-majority agreement option is not built (no decryption here)
+    // ponytail: failover only; ARCH-POS-0015's strict-majority agreement option is not built (no decryption here)
     async fn on_nodes<'s, T, F, Fut>(&'s self, f: F) -> Result<T, Refusal>
     where
         F: Fn(At<'s>) -> Fut,
@@ -1081,7 +1081,7 @@ impl Service {
                 format!("the token's epoch is {}", cfg.pqzVerifierEpoch),
             ));
         }
-        // the token's id (K3-4: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
+        // the token's id (K3-0004: PQZL_SPLIT_ID with the opening, PQZL_ID without), the statement's word 32 the same
         let psid = self.read(at, t.at, IPqzToken::proofSystemIdCall {}).await?;
         let want = if cfg.pqzOpening {
             stmt::PQZL_SPLIT_ID
@@ -1106,7 +1106,7 @@ impl Service {
             })?;
         let rebuilt = Bytes::abi_decode(&out)
             .map_err(|e| refuse("CHAIN_READ_FAILED", format!("statement view: {e}")))?;
-        // round 3t (CTR-PQZ-36, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
+        // round 3t (CTR-PQZ-0036, Fable P3-4: one source): the fee word the proof was built over (word 256) against the view's,
         // by name before the byte compare; the fee is the token's, not this service's policy
         if rebuilt.get(256..288) != st.get(256..288) {
             let w = |b: &[u8]| {
@@ -1195,7 +1195,7 @@ impl Service {
         .await
     }
 
-    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-43), else its
+    /// The current version of `ua`'s key: on an `OFFCHAIN` token its scoped record of the token's scope (CTR-UA-0043), else its
     /// registry key.
     async fn current(&self, at: At<'_>, ua: B256, scope: Option<Scope>) -> Result<u64, Refusal> {
         Ok(match scope {
@@ -1355,7 +1355,7 @@ impl Service {
             return Err(refuse("POP_HASH", format!("{ua} version {version}")));
         }
         let message = match scope {
-            // K3-3: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
+            // K3-0003: what `storePqzScopedPop` checks, `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(…))`
             Some(s) => {
                 let d = IUARegistry::pqzScopedKeyDigestCall {
                     ua,

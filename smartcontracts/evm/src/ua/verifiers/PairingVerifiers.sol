@@ -5,7 +5,7 @@ import {IUAPopVerifier} from "../IUAVerifier.sol";
 import {UAKinds} from "../UAKinds.sol";
 import {CurveSigs} from "../../common/CurveSigs.sol";
 
-/// @title A UA verifier that answers false instead of reverting (accounts.md §1.9, CTR-UA-17).
+/// @title A UA verifier that answers false instead of reverting (accounts.md §1.9, CTR-UA-0017).
 /// @notice `verify` / `verifyPop` (and a kind's `verifyMinimal`) run `check` through an external self-call capped at `CHECK_GAS` under `try`, so a
 ///         revert inside a curve helper (off-curve, non-canonical or out-of-subgroup point: the precompile fails and
 ///         `G1Bn254` / `G1Bls12381` / `Bls12381` revert) or an out-of-gas inside it becomes `false`. The cap matters: a

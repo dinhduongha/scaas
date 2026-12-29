@@ -1,5 +1,5 @@
 //! Typed EIP-712 digests of every Zether op a Zether key signs or relays (typed-signing C7, TS-D14 / TS-D17 / TS-D19): the
-//! struct of a merged entry (`UAZetherTransferSingle`, `UAZetherUnshield`, `UARollOver`, ...; ua-mtx-merge CTR-MTX-30: one
+//! struct of a merged entry (`UAZetherTransferSingle`, `UAZetherUnshield`, `UARollOver`, ...; ua-mtx-merge CTR-MTX-0030: one
 //! signed entry per operation, the address forms in legacy/ua-mtx-merge/), the wraps' address structs and the owner statements
 //! (`ZetherRollOver`, `ZetherSetRollOverMode`), hashed in the token's own domain ("SCaaS ZetherToken", "1", chainId, token, chainUid). `args` and `proof` enter the struct
 //! as the contract hashes them: a nested struct by its struct hash, `bytes` by its keccak.
@@ -18,7 +18,7 @@ type R<T> = Result<T, String>;
 
 /// Every typed op the Zether token kinds take (the rows of `typed_ops.json` with a `zether` domain).
 pub const OPS: [(&str, &str); 29] = [
-    // set-auditor (CTR-ZTH-95, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
+    // set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's consent, signed by its proof of possession (`auditorPop`)
     ("AuditorConsent", "AuditorConsent(address token,bytes32 auditor,uint32 epoch,bytes32 chainUid)"),
     ("UABurn", "UABurn(bytes32 from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),
     ("Wrap", "Wrap(address from,uint256 amount,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"),

@@ -5,7 +5,7 @@ import {IPqGroupTree} from "./IPqGroupTree.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title A group's ratchet tree, for any contract that keeps one (owner 2026-11-23, CTR-CHAT-26: the two layers; also for other
+/// @title A group's ratchet tree, for any contract that keeps one (owner 2026-11-23, CTR-CHAT-0026: the two layers; also for other
 ///        systems that use a tree): RFC 9420's array layout and tree hash over registry KEM keys, the key admission check of
 ///        scheme 1, the live tree and the no-return sets (R16) of each group, in an ERC-7201 namespace of the inheritor.
 /// @notice App-agnostic: no record type, no domain, no error of its own. The inheritor fixes, by the hooks below, the namespace
@@ -95,7 +95,7 @@ abstract contract PqGroupTree {
         bytes32[] admins; // the live admin list
     }
 
-    /// @dev A staged commit's landed pieces (CTR-CHAT-27 §7): the hash of the targets the walk expects (4 B each, packed),
+    /// @dev A staged commit's landed pieces (CTR-CHAT-0027 §7): the hash of the targets the walk expects (4 B each, packed),
     ///      the list's blob, the node keys' blob, each ciphertext's slot (`pointer | offset << 160`); 0 = not landed.
     struct Staged {
         bytes32 targetsHash;

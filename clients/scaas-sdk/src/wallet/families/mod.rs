@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The non-EVM families' balance reads (spec §8.7; plan T24; decisions CLI-SDK-15's Change of 2026-11-21): one `balances`
+//! The non-EVM families' balance reads (spec §8.7; plan T24; decisions CLI-SDK-0015's Change of 2026-11-21): one `balances`
 //! entry, picked by the chain profile's `family`. Each family reads the native balance and every listed token's at **one** height it
 //! calls final, through its own `scaas-rpc` client (no transport here), bounded: an amount is a decimal string of at most 78
-//! digits within a U256, else the endpoint's `AnswerMalformed`. ARCH-POS-15 by [`read_set`]: failover through the family
+//! digits within a U256, else the endpoint's `AnswerMalformed`. ARCH-POS-0015 by [`read_set`]: failover through the family
 //! client; under `strict_majority` the other endpoints read the set at the height the answering endpoint read it at, and a
 //! strict majority must agree (`EndpointNoMajority`). UNAUDITED.
 // a build with no family feature reads EVM only: the shared helpers below stay unused there
@@ -137,7 +137,7 @@ pub(crate) fn u256_dec(s: &str) -> Option<String> {
     (t.len() < 78 || (t.len() == 78 && t <= U256_MAX)).then(|| t.to_string())
 }
 
-/// ARCH-POS-15 for one read set: `first(i)` reads endpoint `i`'s final height and the set at it, through the family client's
+/// ARCH-POS-0015 for one read set: `first(i)` reads endpoint `i`'s final height and the set at it, through the family client's
 /// failover (each endpoint's identity, none behind the head endpoint 0 showed); under `strict_majority` every other endpoint
 /// (its identity checked) reads the set at that height with `at(j, height)`, and the answering endpoint with those agreeing
 /// must be a strict majority of the list.
@@ -201,7 +201,7 @@ where
 }
 
 /// [`read_set_pinned`] with the index of the endpoint whose answer stands (review T26 B-2: a status is decisive under
-/// `failover` only when endpoint 0 gave it and is not `discovered`, CLI-RPC-09).
+/// `failover` only when endpoint 0 gave it and is not `discovered`, CLI-RPC-0009).
 pub(crate) async fn read_set_from<V, P, F, Fut, G, Gut>(
     client: &Client,
     probe: &P,
@@ -280,7 +280,7 @@ mod tests {
     }
 }
 
-/// The gateways of `chain` that announce the chain profile's chain for its `chain_uid` (`GET /v1/gateway`, NODE-GW-05), by their
+/// The gateways of `chain` that announce the chain profile's chain for its `chain_uid` (`GET /v1/gateway`, NODE-GW-0005), by their
 /// index in the chain profile's list: on EVM its `chain` is the chain profile's chain id, on another family its `family` the chain profile's.
 /// One that cannot be read, or announces another chain or none, is left out (spec §4: a source that differs is not used;
 /// review T26 B-7, and its sibling on Soroban's `/v1/ops`); none left: `ChainProfileMismatch` when one announced another, else

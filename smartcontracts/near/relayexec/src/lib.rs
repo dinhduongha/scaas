@@ -1,4 +1,4 @@
-//! SCaaS NEAR relay executor (spec §3.8 step 4, §2 row 11; CTR-MTX-27 "The executor"): the router never calls a target
+//! SCaaS NEAR relay executor (spec §3.8 step 4, §2 row 11; CTR-MTX-0027 "The executor"): the router never calls a target
 //! itself, so a forwarded call can never be a token entry with the router as predecessor (the payer-named relayer of
 //! every router-bound payment). Only the router calls it; it has no admin, no keys (§3.9) and holds nothing above its
 //! own storage stake:

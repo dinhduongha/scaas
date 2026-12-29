@@ -13,7 +13,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `View`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
-/// `msig_structure(members, threshold)` (spec §7): the members sorted by id (CTR-UA-09: strictly), the threshold at least 1 and
+/// `msig_structure(members, threshold)` (spec §7): the members sorted by id (CTR-UA-0009: strictly), the threshold at least 1 and
 /// at most the total weight, every weight at least 1; `Argument` otherwise (one id twice included). The registry checks the
 /// rest (kinds, registered members, the bound).
 Future<MsigStructureArgs> msigStructure({
@@ -24,7 +24,7 @@ Future<MsigStructureArgs> msigStructure({
   threshold: threshold,
 );
 
-/// `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+/// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 class AcceptMembership {
   final String chain;
   final String ua;
@@ -53,7 +53,7 @@ class AcceptMembership {
           payer == other.payer;
 }
 
-/// One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+/// One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 class MsigMemberArgs {
   final int kind;
   final String id;
@@ -79,7 +79,7 @@ class MsigMemberArgs {
 }
 
 /// `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-/// minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+/// minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 class MsigRegister {
   final String chain;
   final MsigStructureArgs structure;
@@ -115,7 +115,7 @@ class MsigSlotState {
   final int weight;
   final bool enabled;
 
-  /// accepted (CTR-UA-37; never cleared, whether enabled or not)
+  /// accepted (CTR-UA-0037; never cleared, whether enabled or not)
   final bool accepted;
 
   /// `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
@@ -171,7 +171,7 @@ class MsigState {
   /// the weight of the slots enabled and accepted
   final int activeWeight;
 
-  /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+  /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
   final bool active;
 
   const MsigState({
@@ -218,7 +218,7 @@ class MsigStructureArgs {
   static Future<MsigStructureArgs> default_() =>
       ScaasSdk.instance.api.scaasSdkAccountMsigMsigStructureArgsDefault();
 
-  /// The UA of this structure registered as a new `msig` (`keccak256(TAG(msig) ‖ keyData)`, CTR-UA-44 MM-1).
+  /// The UA of this structure registered as a new `msig` (`keccak256(TAG(msig) ‖ keyData)`, CTR-UA-0044 MM-1).
   Future<String> ua() =>
       ScaasSdk.instance.api.scaasSdkAccountMsigMsigStructureArgsUa(that: this);
 
@@ -253,7 +253,7 @@ class MsigUpdatePlan {
           warnings == other.warnings;
 }
 
-/// `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+/// `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
 /// new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
 /// **stored** structure, sent by `payer`.
 class UpdateMsig {

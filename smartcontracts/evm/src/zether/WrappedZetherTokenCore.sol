@@ -24,7 +24,7 @@ import {IZetherToken, IZetherWrappedToken} from "./IZetherToken.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title Kind `WRAPPED_ZETHER` (CTR-TOK-21): the wrapper of 1–8 legs with the Zether layer (CTR-ZTH-44).
+/// @title Kind `WRAPPED_ZETHER` (CTR-TOK-0021): the wrapper of 1–8 legs with the Zether layer (CTR-ZTH-0044).
 /// @notice **UNAUDITED.** Any chain with EIP-2537 (BLS12-381). The legs, rates, reserves, `wrap`/`unwrap`,
 ///         `mtxWrap` and the rate and guardian roles are `WrappedToken`'s (`WrappedLib`); the layer adds
 ///         `mtxWrapShield` (a leg's underlying straight into a shielded balance, minted to the pool) and
@@ -33,12 +33,12 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 ///         invariant: `Σ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply()` (the shielded value is public units in `SHIELD_POOL`, D19), by
 ///         construction (a wrap-shield mints `minted`, a multiple of the scale, to the pool, an unshield-unwrap burns
 ///         `amount·shieldScale` from it and pays `⌊amount·shieldScale·den/num⌋`, worth at most what it removes), and
-///         `executeRate` checks it. Flags: `PAYABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE` (CTR-ZTH-47). Never on Hedera.
+///         `executeRate` checks it. Flags: `PAYABLE`, `RATE_ADJUSTABLE`, `WRAP_DISABLEABLE` (CTR-ZTH-0047). Never on Hedera.
 abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
     bytes32 private constant WRAP_SHIELD_TYPEHASH = keccak256(
         "WrapShield(address from,address underlying,uint256 amountIn,bytes32 toUA,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
-    // The typehashes of the unshield-unwrap entries are `ZetherWrappedLib`'s (CTR-ZTH-94).
+    // The typehashes of the unshield-unwrap entries are `ZetherWrappedLib`'s (CTR-ZTH-0094).
 
     /// @dev The factory's append (`OpenFactory.deployTokenImplementation`, chain-neutral spec §2.1): its address; no
     ///      `implArgs`. The env (Hedera off) is checked by `validateEnv` (`ZetherLib`).
@@ -60,7 +60,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
     }
 
     function _validBits() internal pure virtual override(GovernanceBaseCore, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_BITS | GovernanceBits.AUDITOR_BITS; // bit 32 (CTR-GOV-31)
+        return GovernanceBits.WRAPPED_BITS | GovernanceBits.AUDITOR_BITS; // bit 32 (CTR-GOV-0031)
     }
 
     /// @dev `WrappedToken`'s masks, restated for the second base.
@@ -86,7 +86,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         );
     }
 
-    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-45)
+    // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-0045)
 
     /// @notice Pulls `amountIn` of leg `underlying` (native: `msg.value`) and credits the public-equivalent `minted`
     ///         (the leg's rate on the measured delta) as `minted / shieldScale` shielded units to `toUA`, minting `minted`
@@ -122,7 +122,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
     /// @notice The unshield proof (`x.amount` and `x.recipient` in the statement; a direct call also binds
     ///         `x.underlying` and `x.minOut`), then leg `x.underlying` pays `⌊amount·shieldScale·den/num⌋ ≥ minOut` from
     ///         its reserve to `x.recipient` — an address, or a derived UA through the leg's `transferToUA`
-    ///         (`UALegNotLedger` otherwise, CTR-ZTH-51) — burning `amount·shieldScale` from `SHIELD_POOL`.
+    ///         (`UALegNotLedger` otherwise, CTR-ZTH-0051) — burning `amount·shieldScale` from `SHIELD_POOL`.
     ///         The leg first (cheap), the proof and the debit, then the payout from the leg's reserve (CEI: the debit
     ///         before the one outside call).
     function _mtxUnshieldUnwrapBody(
@@ -141,7 +141,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         bytes32 holder = ZetherTypes.UA.unwrap(ZetherLib.uaOf(b.yFrom));
         // the leg's quote before the proof: on a hybrid an empty reserve is ordinary (spec §5.4), a wrap limit likewise
         WrappedLib.quoteTo(i, x.recipient, wrapped, x.minOut, holder);
-        // the binding and the proof: `ZetherWrappedLib`, from this call's own arguments (CTR-ZTH-94)
+        // the binding and the proof: `ZetherWrappedLib`, from this call's own arguments (CTR-ZTH-0094)
         uint256 fee = abi.decode(
             _lib(address(ZetherWrappedLib), ZetherWrappedLib.unshieldUnwrap.selector, abi.encode(_env())), (uint256)
         );
@@ -152,7 +152,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
 
     /// @notice The signed form over `UAZetherUnshieldUnwrap` (R35: native and derived ids), the `Unwrap` leg a nested
     ///         struct; `ZetherWrappedLib` builds the struct's words and the op's call from this call's own arguments
-    ///         (CTR-ZTH-94).
+    ///         (CTR-ZTH-0094).
     function _mtxUnshieldUnwrapBody(
         MetaTxLib.UAEnvelope calldata e,
         IZetherToken.ZetherBurn calldata b,
@@ -171,7 +171,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         WrappedLib.rescue(asset);
     }
 
-    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-06); restated for the second base.
+    /// @notice As `WrappedToken` (also cancels a pending rate change, CTR-TOK-0006); restated for the second base.
     function _disableFeatureBody(uint8 bit) internal virtual override(GovernanceBaseCore, WrappedTokenCore) {
         _wrapControlsOff(bit); // group 3l
         bool applied = GovernanceLib.disableFeature(bit, _govSubject(), _delayedRelaxBits());
@@ -219,10 +219,10 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         return ZetherLayer._uaEnvelopeBinding(m);
     }
 
-    // ------------------------------------------------------------------ allowlist (CTR-MTX-19, CTR-ZTH-34)
+    // ------------------------------------------------------------------ allowlist (CTR-MTX-0019, CTR-ZTH-0034)
 
     /// @notice `WrappedToken`'s first six, then the Zether ops and the two underlying paths, each `ABSOLUTE`, then
-    ///         `WrappedToken`'s UA-5a two (`wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`, CTR-UA-28).
+    ///         `WrappedToken`'s UA-5a two (`wrapToUA` `ABSOLUTE`, `unwrapToUA` `AMOUNT(1)`, CTR-UA-0028).
     function _mtxSelectorsBody()
         internal
         pure
@@ -247,7 +247,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         return WrappedTokenCore._mtxRule(sel);
     }
 
-    /// @notice `WrappedToken`'s UA allowlist, the Zether ops and `mtxUnshieldUnwrap` (CTR-ZTH-51, UA-5c, as
+    /// @notice `WrappedToken`'s UA allowlist, the Zether ops and `mtxUnshieldUnwrap` (CTR-ZTH-0051, UA-5c, as
     ///         `NormalZetherToken`); not `mtxWrapShield` (a UA wrap-shields in two signed steps, `mtxWrapOrder` then
     ///         `mtxShield`).
     function _uaAllowed(bytes4 sel) internal view virtual override(UAMetaTxBaseCore, WrappedTokenCore) returns (bool) {

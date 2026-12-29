@@ -1,0 +1,5 @@
+### NET-SOR-0009 — pay_ref one-shot per (from, pay_ref)
+- old: CR-R3-3(rule), R8-9 · status: current · owner: no · date: 2026-10-07 · normative: networks/soroban.md#NET-SOR-0009 · superseded-by: —
+
+**Why.** With a global key, a stranger's 0- or 1-unit `pay(attacker, receiver, …, victim_ref)` burns the victim's ref and blocks the victim's signed payment; booking already sums settlements per `entry_ref` and receiver, so a stranger's payment with someone else's ref is only money in (same direction as Cosmos, which never locks `pay_ref`, and the EVM `MetaToken`). SPECIFIED (as built the key is global, `token/src/lib.rs:203-209`, and `check_amount` accepts 0, `:113-117`). Tests: a third party `pay(self, x, 0, victim_ref)` ⇒ `NonPositiveAmount`; `pay(self, x, 1, victim_ref)` does not block the victim's `pay`; the same `from` paying the same `pay_ref` twice (two signatures) ⇒ `RefUsed`; `pay_under_mandate` cannot be burnt by a third party.
+**Source.** [history/specs/2026-10-03-blockchain-round3-design.md](../history/specs/2026-10-03-blockchain-round3-design.md) line 658; [history/specs/2026-10-03-net-soroban.md](../history/specs/2026-10-03-net-soroban.md) line 224.

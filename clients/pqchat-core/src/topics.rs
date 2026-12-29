@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Public topics (topics spec P33–P46, CTR-CHAT-15 to CTR-CHAT-18): create (with `openReplies` true, D19), update, writers,
+//! Public topics (topics spec P33–P46, CTR-CHAT-0015 to CTR-CHAT-0018): create (with `openReplies` true, D19), update, writers,
 //! post, reply, edit, vote, each built from named fields by the SDK's `prepare_pqchat_topic*` entries for the user's review and
-//! signed only on the confirm (CLI-SDK-36, [`crate::confirm`]); relayed by the chain's gateways by default, fee 0, or the
-//! payer's own transaction (CLI-PQC-18 F3, [`Path`]). A record that replaces a value is built at `seq == stored + 1` and an
+//! signed only on the confirm (CLI-SDK-0036, [`crate::confirm`]); relayed by the chain's gateways by default, fee 0, or the
+//! payer's own transaction (CLI-PQC-0018 F3, [`Path`]). A record that replaces a value is built at `seq == stored + 1` and an
 //! edit at `versionCount + 1`, both read from the instance's state. Rights are the contract's: the crate checks none of its
 //! own and the simulation refuses what the contract refuses. Every list is paged from state, newest first by
 //! [`PqChat::page_newest`] (G7), its rows read by `entryRows` and ranked over a window of 256 ids by [`rank`] (F6), each
 //! folded at the user's threshold, never dropped. A `ref` is shown unverified until [`PqChat::resolve_ref`] reads its chain:
 //! the factory lists its instance, the referenced entry's topic names that instance as its home (Fable P3-4), and a pinned
-//! `contentHash` is the typed digest of one of its versions rebuilt from state by the SDK (G5, CTR-CHAT-31). An `msig`
+//! `contentHash` is the typed digest of one of its versions rebuilt from state by the SDK (G5, CTR-CHAT-0031). An `msig`
 //! author: `MsigAuthorPlanned`.
 //! Nothing here is encrypted; bodies are public, untrusted Markdown (rendered by the front-end, P46).
 use crate::confirm::{Path, Prepared, RecordWrite};
@@ -25,15 +25,15 @@ use serde_json::{json, Value};
 
 /// The most versions of a referenced entry [`PqChat::resolve_ref`] reads to find a pinned `contentHash`, newest first.
 pub const REF_VERSIONS_MAX: u64 = 64;
-/// The ids a window sort scores (CLI-PQC-18 F6): the newest 256 of a list (Top, Controversial), the first 256 replies of a
+/// The ids a window sort scores (CLI-PQC-0018 F6): the newest 256 of a list (Top, Controversial), the first 256 replies of a
 /// parent (Best).
 pub const WINDOW: u64 = 256;
 /// The fold's default (F6): an entry whose `down − up` is 5 or more is folded, never dropped; the user's setting replaces it.
 pub const FOLD_DEFAULT: u64 = 5;
-/// The most ids one `entryRows` call takes (`PqChat.ENTRY_ROWS_MAX`, CTR-CHAT-30).
+/// The most ids one `entryRows` call takes (`PqChat.ENTRY_ROWS_MAX`, CTR-CHAT-0030).
 pub const ROWS_MAX: usize = 64;
 
-/// The store item of a draft (CLI-PQC-18 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`). Each id
+/// The store item of a draft (CLI-PQC-0018 F5): a reply to `parent`'s in `topic_id`, or a post's (`parent` `None`). Each id
 /// `0x` and 64 hex digits (any case), else `Argument` (review C-5 (a): a name in the part's manifest, as the chain's `bytes32`).
 fn draft_key(topic_id: &str, parent: Option<&str>) -> Result<String, PqChatError> {
     let id = |s: &str| {
@@ -68,7 +68,7 @@ pub struct At {
     pub instance: String,
 }
 
-/// A topic write built for the review, unsigned (CLI-SDK-36): [`PqChat::confirm`] signs it into a
+/// A topic write built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it into a
 /// [`crate::confirm::SignedWrite`], [`PqChat::dispatch`] sends it by its path.
 pub type TopicWrite = Prepared<RecordWrite>;
 
@@ -116,7 +116,7 @@ pub enum RefFault {
     OtherHome,
     /// `contentHash` is pinned and none of the newest [`REF_VERSIONS_MAX`] versions read is it: an older version may be
     HashUnchecked,
-    /// `contentHash` is pinned and no version of the entry is it (every version read, CTR-CHAT-31)
+    /// `contentHash` is pinned and no version of the entry is it (every version read, CTR-CHAT-0031)
     HashMismatch,
 }
 
@@ -149,11 +149,11 @@ pub struct Entry {
     pub media_type: String,
     pub body: Vec<u8>,
     pub version_count: u64,
-    /// the block time the original landed (CTR-CHAT-29)
+    /// the block time the original landed (CTR-CHAT-0029)
     pub posted_at: u64,
-    /// the latest edit's block time, 0 before one (CTR-CHAT-29)
+    /// the latest edit's block time, 0 before one (CTR-CHAT-0029)
     pub edited_at: u64,
-    /// the latest version's nonce (CTR-CHAT-31)
+    /// the latest version's nonce (CTR-CHAT-0031)
     pub nonce: u64,
 }
 
@@ -162,11 +162,11 @@ pub struct Entry {
 pub struct Version {
     pub media_type: String,
     pub body: Vec<u8>,
-    /// this version's nonce (CTR-CHAT-31)
+    /// this version's nonce (CTR-CHAT-0031)
     pub nonce: u64,
-    /// the original's block time (CTR-CHAT-29)
+    /// the original's block time (CTR-CHAT-0029)
     pub posted_at: u64,
-    /// this version's block time, 0 for version 1 (CTR-CHAT-29)
+    /// this version's block time, 0 for version 1 (CTR-CHAT-0029)
     pub edited_at: u64,
 }
 
@@ -177,7 +177,7 @@ pub struct Page {
     pub total: u64,
 }
 
-/// One feed row as `entryRows` gives it (CTR-CHAT-30): an entry without its body, its votes, the viewer's vote and its direct
+/// One feed row as `entryRows` gives it (CTR-CHAT-0030): an entry without its body, its votes, the viewer's vote and its direct
 /// reply count; `folded` by the caller's threshold (F6: shown as "hidden by your filter", never dropped).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EntryRow {
@@ -203,7 +203,7 @@ pub struct EntryRow {
     pub folded: bool,
 }
 
-/// A window sort (CLI-PQC-18 F6), each deterministic: the same rows give the same order on every client, ties by the lower
+/// A window sort (CLI-PQC-0018 F6), each deterministic: the same rows give the same order on every client, ties by the lower
 /// list index. New and Old are no window: [`PqChat::page_newest`] and [`PqChat::page`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rank {
@@ -254,7 +254,7 @@ fn no_ref() -> PqEntryRef {
 
 impl PqChat {
     /// `record` (the argument `name` of `item`) prepared for `me`'s signature on the user's confirm: its review, and on the
-    /// payer's path the SDK's quote of the call before the signature; nothing signed (CLI-SDK-36).
+    /// payer's path the SDK's quote of the call before the signature; nothing signed (CLI-SDK-0036).
     #[allow(clippy::too_many_arguments)]
     async fn topic_write(
         &self,
@@ -394,7 +394,7 @@ impl PqChat {
             .await
     }
 
-    /// The draft of a post (`parent` `None`) or of a reply to `parent` in `topic_id` (CLI-PQC-18 F5): local only, kept in
+    /// The draft of a post (`parent` `None`) or of a reply to `parent` in `topic_id` (CLI-PQC-0018 F5): local only, kept in
     /// the user profile's sealed store, never synced or sent. `Argument` on a store that is not sealed.
     pub async fn draft(
         &self,
@@ -755,7 +755,7 @@ impl PqChat {
         if r.content_hash.eq_ignore_ascii_case(ZERO32) {
             return Ok(None);
         }
-        // G5 (CTR-CHAT-31): the version the hash pins, rebuilt from state, newest first
+        // G5 (CTR-CHAT-0031): the version the hash pins, rebuilt from state, newest first
         let want = r.content_hash.to_ascii_lowercase();
         let first = e.version_count.saturating_sub(REF_VERSIONS_MAX - 1).max(1);
         for v in (first..=e.version_count).rev() {
@@ -829,7 +829,7 @@ impl PqChat {
         Ok(p)
     }
 
-    /// `entryRows(ids, viewer)` (CTR-CHAT-30) in calls of at most [`ROWS_MAX`] ids: one row per id in the order given, each
+    /// `entryRows(ids, viewer)` (CTR-CHAT-0030) in calls of at most [`ROWS_MAX`] ids: one row per id in the order given, each
     /// folded when its `down − up` reaches `fold_at` (the user's setting; `None`: nothing folds). An answer with another number
     /// of rows is refused.
     pub async fn entry_rows(

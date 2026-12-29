@@ -23,7 +23,7 @@ import {Eip8355Allowed} from "./UARegistryPq.t.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// The UA ledger with PQ signers (P6c; accounts.md CTR-UA-26, §1.16): pq_signatures.json's `metatx3` rows — the
+/// The UA ledger with PQ signers (P6c; accounts.md CTR-UA-0026, §1.16): pq_signatures.json's `metatx3` rows — the
 /// metatx3.json structs and domain, one row per PQ kind — on a `NORMAL` clone at the vector token address, context A,
 /// the real PQ verifiers (ML-DSA on its cached expanded key). Every digest is recomputed by the token, every auth passes
 /// `requireAuthorized` under `metatx`, every `UAMetaTransfer` row executes. Gas of `mtxExecuteTransfer` per kind is logged.
@@ -46,8 +46,8 @@ contract UAMetaTx3PqTest is UARegistryBase {
             UARegistry.KindConfig(0x0131, address(new MldsaVerifier(0x0131, address(0), "", "")), 5_950_000, false, 0);
         c[2] = UARegistry.KindConfig(0x0132, address(new FndsaVerifier(0x0132)), 2_500_000, false, 0);
         c[3] = UARegistry.KindConfig(0x0133, address(new SlhdsaVerifier()), 1_400_000, false, 0);
-        c[4] = UARegistry.KindConfig(0x0134, _ml87(pj), 250_000, false, 0); // CTR-UA-39: precompile only, the cap a provisional estimate
-        c[5] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0); // CTR-UA-40, provisional cap
+        c[4] = UARegistry.KindConfig(0x0134, _ml87(pj), 250_000, false, 0); // CTR-UA-0039: precompile only, the cap a provisional estimate
+        c[5] = UARegistry.KindConfig(0x0135, address(new FndsaVerifier(0x0135)), 5_250_000, false, 0); // CTR-UA-0040, provisional cap
         reg = _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, c);
         for (uint256 i; i < 6; ++i) {
             string memory k = string.concat(".kinds[", vm.toString(i), "].");
@@ -167,7 +167,7 @@ contract UAMetaTx3PqTest is UARegistryBase {
             );
             ++n;
         }
-        assertEq(n, 6); // + fndsa1024 (CTR-UA-40)
+        assertEq(n, 6); // + fndsa1024 (CTR-UA-0040)
     }
 
     /// `UAMetaTransfer` rows: a payment with a FIXED fee from each PQ UA to a native payee, executed.
@@ -193,7 +193,7 @@ contract UAMetaTx3PqTest is UARegistryBase {
             assertEq(tok.balanceOfUA(t.from), 0);
             ++n;
         }
-        assertEq(n, 6); // + fndsa1024 (CTR-UA-40)
+        assertEq(n, 6); // + fndsa1024 (CTR-UA-0040)
         assertEq(tok.balanceOf(address(0x5409)), 6 * 100_000_000);
         assertEq(tok.balanceOf(address(0xFEE)), 6 * 100_000);
         assertEq(tok.balanceOf(MetaTxLib.UA_POOL), 0);

@@ -45,7 +45,7 @@ abstract class Op implements RustOpaqueInterface {
     required BlsMultiPart part_,
   });
 
-  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-18; owner
+  /// The user's word to follow an operation imported with a profile (user-profiles spec §10.1, §14; CLI-UPR-0018; owner
   /// 2026-11-28): its row, marked `imported` at the import, becomes `sent`, so [`Op::state`] reads its chain facts and
   /// [`Op::resend`] may send it again at the user's request (a self-relay of it only by [`Op::resend_imported`]: the row
   /// keeps `imported`, review B-2); this call reads and sends nothing. `Argument`: no such
@@ -118,7 +118,7 @@ abstract class Op implements RustOpaqueInterface {
   /// its gas the quote's or, where more, the simulation's with the margin (G3's rule: above `Limits::max_gas`
   /// `SignedGasAboveCap`, above the chain's per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`), then
   /// sent; returns the transaction's id. A registration is not an operation row: it holds no lane, and a repeat lands
-  /// the identical record or reverts (CTR-UA-07). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
+  /// the identical record or reverts (CTR-UA-0007). `SubmitPathNone` for another path; the quote's caps as [`Op::submit`].
   Future<String> registerBlsMulti({
     required String chain,
     required String keyData,
@@ -317,9 +317,9 @@ sealed class KeyRef with _$KeyRef {
   const factory KeyRef.key({required String seed, required String id}) =
       KeyRef_Key;
 
-  /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-  /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+  /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+  /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+  /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
   const factory KeyRef.msig({
     required String ua,
     required List<MsigSlot> slots,

@@ -5,7 +5,7 @@ import {IOpenFactory} from "./IOpenFactory.sol";
 import {IAdmin} from "../governance/IAdmin.sol";
 
 /// @title `OpenFactoryLib`: `OpenFactory`'s router checks at `configureChain`, out of its runtime (the owner's split,
-///        pre-approved 2026-11-24 and recorded 2026-11-25 in `decisions.md`'s CTR-GOV-33 Change, used when the code review's
+///        pre-approved 2026-11-24 and recorded 2026-11-25 in `decisions.md`'s CTR-GOV-0033 Change, used when the code review's
 ///        G-3 took the factory over its size line; size lever 1,
 ///        `docs/research/evm-size-levers.md` §4).
 /// @notice An external library: no storage, no `msg.sender`, no state change (`view`), so the call's context is the
@@ -19,7 +19,7 @@ library OpenFactoryLib {
 
     /// @notice The router's code is the admin's hash `codeHash` (not 0, not `keccak256("")`), its `chainUid()` this
     ///         chain's, its `registry()` an account with code (0 included in "no code"), its `smartKeyCloneHash()` its
-    ///         registry's, its `factory()` the factory `self` (CTR-GOV-33, G-3: else G1 is off); a call that answers no
+    ///         registry's, its `factory()` the factory `self` (CTR-GOV-0033, G-3: else G1 is off); a call that answers no
     ///         word fails closed.
     function checkRouter(address r, bytes32 codeHash, bytes32 chainUid_, address self) external view {
         if (codeHash == bytes32(0) || codeHash == keccak256("") || r.codehash != codeHash) {

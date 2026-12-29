@@ -5,7 +5,7 @@
 Research of 2026-11-27 for the owner, who asked (2026-11-27): scaas-app gets a Tauri v2 + React front-end whose React UI also runs
 on the **web** and as a **browser extension** (Manifest V3; Chrome, Firefox, Safari) over the SDK's wasm build. What is the secure
 architecture, and what dApp-connection API does SCaaS offer? Nothing here is built, specified or ruled; every recommendation is a
-proposal for the owner. The SDK, its JS binding and `ua-rs` are **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)).
+proposal for the owner. The SDK, its JS binding and `ua-rs` are **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)).
 External sources were read on 2026-11-27 (each cited with its URL); the wallets' source was read on GitHub at their default branch
 of that day, for ideas only: no code is copied.
 
@@ -34,21 +34,21 @@ installed desktop or Safari containing app by native messaging, keys in the nati
 
 ## 0. What exists today in the repository
 
-- **The JS binding** (BUILT, [CLI-SDK-12](../clients/scaas-sdk.md#CLI-SDK-12), `clients/scaas-sdk/src/wasm.rs`,
+- **The JS binding** (BUILT, [CLI-SDK-0012](../clients/scaas-sdk.md#CLI-SDK-0012), `clients/scaas-sdk/src/wasm.rs`,
   `src/wasm/js.rs`): wasm-bindgen exports of the SDK's module objects (`vault`, `account`, `wallet`, `op`, `confidential`, `dex`,
   `admin`), every call a `Promise`, records as plain JS objects, secrets and prepared values as numbered handles released by the
   app; a secret crosses only by `secret_write` / `secret_read`. A JS value is refused above 128 levels of nesting and with a key the
   record does not know (review T26 C-3, C-6), before any lift. The SDK opens over the app's JS store (`get`, `put_if`, `delete`,
   `lock`, `unlock`) and the app's JS authenticator (`create_passkey`, `get_assertion` with a PRF output, `platform_secret`,
   `p256_generate`, `p256_sign`). wasm threads are refused at compile time: the platform traits hold JS objects.
-- **The SDK's rules a provider must keep:** secrets never leave the SDK ([CLI-SDK-02](../clients/scaas-sdk.md#CLI-SDK-02)); one entry
+- **The SDK's rules a provider must keep:** secrets never leave the SDK ([CLI-SDK-0002](../clients/scaas-sdk.md#CLI-SDK-0002)); one entry
   point per signed struct, prepare then review then submit, decoded calls only unless the `opaque-calls` build marker, fee 0 accepted
-  and never replaced, no EIP-7702 ([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)); `submit` returns an id once the row is
-  written, send results are events ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)); an operation ends only on a chain fact
-  ([CLI-SDK-18](../clients/scaas-sdk.md#CLI-SDK-18)); chain profiles are pinned data, never what an endpoint says
-  ([CLI-SDK-15](../clients/scaas-sdk.md#CLI-SDK-15)). An EVM key signs only an EVM transaction (`wallet/native_evm.rs`: types 0, 1,
+  and never replaced, no EIP-7702 ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)); `submit` returns an id once the row is
+  written, send results are events ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)); an operation ends only on a chain fact
+  ([CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018)); chain profiles are pinned data, never what an endpoint says
+  ([CLI-SDK-0015](../clients/scaas-sdk.md#CLI-SDK-0015)). An EVM key signs only an EVM transaction (`wallet/native_evm.rs`: types 0, 1,
   2; 3 and 4 `TxTypeRefused`); no call signs a caller's digest with a UA key
-  ([CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29)).
+  ([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029)).
 - **Not in the JS binding:** the app-core surface (`app_core.rs`: app keys, records, KEM wrap, `prepare_app_record`,
   `prepare_pqvault_record`); `binding_list.rs` and `wasm/js.rs` name none of it. `pqchat-core` builds for wasm32 as a check and has no
   JS binding; `pqvault-core` has no wasm32 build.
@@ -57,12 +57,12 @@ installed desktop or Safari containing app by native messaging, keys in the nati
   ([user profiles §7.2, §7.5, §13](../superpowers/specs/2026-11-27-user-profiles.md)).
 - **`scaas-rpc`** compiles for wasm32 in CI and is not run there; in a browser the fetch follows a redirect before the crate sees it,
   so an endpoint with a credential is refused ([scaas-rpc](../clients/scaas-rpc.md), header and
-  [CLI-RPC-02](../clients/scaas-rpc.md#CLI-RPC-02)).
+  [CLI-RPC-0002](../clients/scaas-rpc.md#CLI-RPC-0002)).
 - **The SCaaS app SPA** ([clients/app](../clients/app.md), SPECIFIED, not built) already specifies the browser rules this note reuses:
   the CSP with `'wasm-unsafe-eval'`, Trusted Types, the frame check, no secret in the bundle
-  ([§12](../clients/app.md#security)), the pinned supply chain ([CLI-APP-15](../clients/app.md#CLI-APP-15)), the URL guard that dials
-  only configured origins ([CLI-APP-19](../clients/app.md#CLI-APP-19)), and no server of its own
-  ([CLI-APP-03](../clients/app.md#CLI-APP-03)). Its key worker runs clientkeys; this note assumes the scaas-app UI signs through
+  ([§12](../clients/app.md#security)), the pinned supply chain ([CLI-APP-0015](../clients/app.md#CLI-APP-0015)), the URL guard that dials
+  only configured origins ([CLI-APP-0019](../clients/app.md#CLI-APP-0019)), and no server of its own
+  ([CLI-APP-0003](../clients/app.md#CLI-APP-0003)). Its key worker runs clientkeys; this note assumes the scaas-app UI signs through
   the SDK only (one signer, `ua-rs`), so the two browser front-ends should not keep two signers (§7.6).
 
 ## 1. Manifest V3 constraints
@@ -198,7 +198,7 @@ the service worker with host permissions are not [M5][C7].
   Levenshtein distance and a default tolerance of 3 (`fastest-levenshtein`, `DEFAULT_TOLERANCE = 3` in
   `packages/phishing-controller`) [W4]; Phantom's public blocklist has `blocklist`, `fuzzylist` and `whitelist` files, checks
   locally, and says the fuzzy list is not in use [W5]. A downloaded blocklist is a third-party feed: optional, local check only, its
-  host an allow-listed origin (CLI-APP-19's rule), never a URL query with the visited origin.
+  host an allow-listed origin (CLI-APP-0019's rule), never a URL query with the visited origin.
 
 ### 2.4 Clickjacking of the approval UI
 
@@ -228,9 +228,9 @@ on approval [E4].
 | `eth_requestAccounts`, `wallet_requestPermissions {eth_accounts}` | the accounts the user picks for this origin (native EOAs; a UA's EVM address only where a UA has one) |
 | `eth_accounts`, `eth_chainId`, `wallet_getPermissions` | from the origin's grant |
 | `wallet_switchEthereumChain {chainId}` | only to a chain in the user's chain profiles |
-| `wallet_addEthereumChain` | refused (4200): a profile is pinned data and an RPC list from a dApp is attacker-chosen ([CLI-SDK-15](../clients/scaas-sdk.md#CLI-SDK-15), ARCH-POS-15) |
-| `eth_sendTransaction` | `Wallet::prepare_native_send` (types 0 and 2; `authorizationList` or type 4 refused, [CLI-SGN-40](../clients/signers-clientkeys.md#CLI-SGN-40)); the calldata decoded in the review where the ABI is known, else marked undecoded (§7.5 item 3) |
-| `personal_sign`, `eth_signTypedData_v4` | not offered for UA keys ([CLI-SGN-29](../clients/signers-clientkeys.md#CLI-SGN-29)); for a native EOA only if the owner adds an entry (the SDK has none: an EVM key signs only transactions) |
+| `wallet_addEthereumChain` | refused (4200): a profile is pinned data and an RPC list from a dApp is attacker-chosen ([CLI-SDK-0015](../clients/scaas-sdk.md#CLI-SDK-0015), ARCH-POS-0015) |
+| `eth_sendTransaction` | `Wallet::prepare_native_send` (types 0 and 2; `authorizationList` or type 4 refused, [CLI-SGN-0040](../clients/signers-clientkeys.md#CLI-SGN-0040)); the calldata decoded in the review where the ABI is known, else marked undecoded (§7.5 item 3) |
+| `personal_sign`, `eth_signTypedData_v4` | not offered for UA keys ([CLI-SGN-0029](../clients/signers-clientkeys.md#CLI-SGN-0029)); for a native EOA only if the owner adds an entry (the SDK has none: an EVM key signs only transactions) |
 | `eth_sign`, `eth_signTransaction` | refused (4200) |
 | `eth_decrypt`, `eth_getEncryptionPublicKey` | refused (4200); MetaMask deprecated both on 2022-06-27 as "not as secure as they could be" [W6]; see §6 |
 | `wallet_sendCalls` | not in the first version; `wallet_getCapabilities` reports `atomic: unsupported` on every chain, never `ready` (`ready` means a 7702 upgrade, which SCaaS never builds) |
@@ -243,7 +243,7 @@ reason the Wallet Standard gives too [E6]); a per-origin switch can set it for o
 
 A relayed `mtx*` operation is not a transaction from the user's account: the subject signs a typed struct, a gateway (or the holder)
 pays the gas. `eth_sendTransaction` cannot carry it, and `eth_signTypedData_v4` would hand the dApp a signature over a struct it
-chose with a UA key, which CLI-SGN-29 forbids and which loses the SDK's review. So the provider adds `scaas_*` methods on the same
+chose with a UA key, which CLI-SGN-0029 forbids and which loses the SDK's review. So the provider adds `scaas_*` methods on the same
 EIP-1193 object, each mapping to **one** SDK entry, each taking one object of named fields, none taking packed bytes, none returning
 a signature. The wallet prepares, shows the SDK's review (every field with its source, every token with its listed mark), and on the
 user's confirm calls `submit`; the dApp receives the operation id and then chain facts.
@@ -262,7 +262,7 @@ user's confirm calls `submit`; the dApp receives the operation id and then chain
 | `scaas_confidentialTransfer` | `{chain, token, from, to, amount, fee, validUntil, path}` | the `confidential` module's entry (PQZ or Zether; the SDK encrypts and proves) | `{operationId}`, only after the user's click (§6) |
 | `scaas_msigPropose`, `scaas_msigApprove` | the operation's fields and `{msig, slot}` | `account::msig` | `{operationId}` or the proposal id |
 | `scaas_appRecord` | `{chain, app, path, fields}` for an app namespace this origin was granted | `prepare_app_record` (not in the JS binding yet, §7.5 item 1) | `{operationId}` |
-| `scaas_operationStatus` | `{operationId}` | the operation row and its follow | `InFlight` with detail, or `Landed` / `Consumed` / `Expired` with `basis` ([CLI-SDK-18](../clients/scaas-sdk.md#CLI-SDK-18)) |
+| `scaas_operationStatus` | `{operationId}` | the operation row and its follow | `InFlight` with detail, or `Landed` / `Consumed` / `Expired` with `basis` ([CLI-SDK-0018](../clients/scaas-sdk.md#CLI-SDK-0018)) |
 | event `scaas_operationChanged` | — | the SDK's subscription | the same as above, for operations this origin started |
 | `scaas_revokePermissions` | `{methods?}` | — (router) | — |
 
@@ -274,9 +274,9 @@ Rules of the surface (proposal):
   lane nonce, PqChat and PqVault records (the wallet's own app cores), profile and vault calls. They stay in the wallet's UI.
 - **Fee 0 relayed.** `fee` defaults to `"0"`, `path` is `"gateway"` (a gateway of the profile, chosen by the wallet; the dApp may
   name one by its profile id, never by URL) or `"self"` (the holder's native account pays). The review says who pays the gas; the
-  SDK never replaces a fee of 0 ([CLI-SDK-08](../clients/scaas-sdk.md#CLI-SDK-08)); a gateway that refuses fee 0 shows as a send
+  SDK never replaces a fee of 0 ([CLI-SDK-0008](../clients/scaas-sdk.md#CLI-SDK-0008)); a gateway that refuses fee 0 shows as a send
   event, not as a refusal of the request, and the user may then self-relay. The relayer and fee recipient stay unbound (zero) unless
-  the struct binds them, as `ua-rs` checks ([CLI-UAL-13](../clients/ua-libraries.md#CLI-UAL-13)).
+  the struct binds them, as `ua-rs` checks ([CLI-UAL-0013](../clients/ua-libraries.md#CLI-UAL-0013)).
 - **Every write is reviewed.** No grant lets a dApp skip the review in this version; session keys or spending caps without a
   prompt are a later design and need the owner.
 - **Answers carry no secret and no signature.** The signed body is public once sent, but returning it to the dApp before it lands
@@ -298,12 +298,12 @@ chains; proposal: not in the first version, revisit when a second family ships i
   `wallet-standard:app-ready` (`packages/core/wallet/src/register.ts`) [E6]; Solana features include `solana:signTransaction`,
   `solana:signAndSendTransaction`, `solana:signMessage`, `solana:signOffchainMessage` and `solana:signIn` [E7]. A SCaaS Solana
   operation is an off-chain message of kind 1 ([clients/app §4](../clients/app.md), the Solana row), so `solana:signMessage` and
-  `solana:signOffchainMessage` with dApp bytes must be refused for UA keys (CLI-SGN-29) and the SCaaS operations offered as
+  `solana:signOffchainMessage` with dApp bytes must be refused for UA keys (CLI-SGN-0029) and the SCaaS operations offered as
   namespaced features (`scaas:transfer`, …) with the same named fields. The Wallet Standard's own design text lists
   encryption and decryption among its scope [E6]: no SCaaS wallet offers a decrypt feature (§6).
 - **Soroban, Cosmos, GRAM:** each has its own dApp convention (Freighter, Keplr-style, TON Connect,
   [clients/app §5](../clients/app.md)); the SDK builds EVM and Soroban operations today and the other families after the freeze
-  ([CLI-SDK-09](../clients/scaas-sdk.md#CLI-SDK-09)), so they wait.
+  ([CLI-SDK-0009](../clients/scaas-sdk.md#CLI-SDK-0009)), so they wait.
 
 ### 3.5 Permission model per origin
 
@@ -326,7 +326,7 @@ key operation. Hidden profiles never show their accounts to an origin granted wh
   extension returns `results.first` / `second` for the salts given, `evalByCredential` at `get()`, and `prf: {}` from an authenticator
   without it [M9].
 - **Signing without a seed in JS:** a passkey-signed account (the SDK's `create_passkey_key`, the P-256 kinds of
-  [signers-clientkeys](../clients/signers-clientkeys.md#CLI-SGN-23)): the key stays in the authenticator; a compromised page can
+  [signers-clientkeys](../clients/signers-clientkeys.md#CLI-SGN-0023)): the key stays in the authenticator; a compromised page can
   still ask the user for an assertion over a bad operation, so the page's integrity (§4.3) remains the bound.
 - **Eviction:** Safari may evict an origin's data under storage pressure or after ITP inactivity unless the origin is in
   persistent mode, which WebKit grants by heuristics such as being a Home Screen web app [B1]. So a web-only seed must always have
@@ -343,7 +343,7 @@ holder for another site: it exposes no provider to other origins (no `postMessag
 The origin's server, its CDN and its TLS key can change the code at every load. SRI checks subresources against hashes in the page
 (`sha256` / `sha384` / `sha512`; cross-origin needs CORS) [M10]; it does not protect the HTML that carries the hashes. Proposals:
 
-- the app's pinned supply chain as specified ([CLI-APP-15](../clients/app.md#CLI-APP-15)): exact pins, lockfile allow-list,
+- the app's pinned supply chain as specified ([CLI-APP-0015](../clients/app.md#CLI-APP-0015)): exact pins, lockfile allow-list,
   `--ignore-scripts`, no runtime CDN; SRI on every script and the wasm, and the `Integrity-Policy` header requiring it [M10];
 - a **reproducible bundle**: the release names the commit, the toolchain pins and the sha-384 of `index.html`, every asset and the
   wasm; anyone can rebuild and compare;
@@ -360,30 +360,30 @@ should still be reproducible, and its update is the store's channel (a risk stat
 
 - **The list.** Every chain read goes through the SDK's `scaas-rpc` list from the chain profile: failover by default, one endpoint
   answering a whole read; the strict-majority option; a read that feeds a decryption never from a discovered endpoint unless under
-  the majority with at least three ([ARCH-POS-15](../decisions.md#ARCH-POS-15),
-  [CLI-RPC-06](../clients/scaas-rpc.md#CLI-RPC-06)); writes send the same signed bytes to the gateways that announce the profile's
-  `chain_uid` ([CLI-RPC-08](../clients/scaas-rpc.md#CLI-RPC-08)). The JS config already carries the endpoint class and policy
+  the majority with at least three ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md),
+  [CLI-RPC-0006](../clients/scaas-rpc.md#CLI-RPC-0006)); writes send the same signed bytes to the gateways that announce the profile's
+  `chain_uid` ([CLI-RPC-0008](../clients/scaas-rpc.md#CLI-RPC-0008)). The JS config already carries the endpoint class and policy
   (`ClassDef`, `PolicyDef` in `wasm.rs`).
 - **CORS, web build.** Public RPC endpoints must send CORS headers for the web origin; a scaas-node gateway serves the web build only
   when its operator lists that origin in `gateway_cors_origins` (exact list, no `*`, `GET, POST`, `Content-Type` only, no
-  credentials; only with gateway auth `none`, [NODE-GW-04](../node/gateway.md#NODE-GW-04)). A web build at a new origin therefore
+  credentials; only with gateway auth `none`, [NODE-GW-0004](../node/gateway.md#NODE-GW-0004)). A web build at a new origin therefore
   depends on each operator's list; that is the node's open rule, not a defect.
 - **CORS, extension.** Fetches from the service worker, the offscreen document and the event page with host permissions are not
   bound by the same-origin policy; content scripts are [C7]. Proposal: no fetch from content scripts; host permissions requested at
   run time (`optional_host_permissions`) for each endpoint origin the user's profiles name, so the install asks for none.
-- **Credentials.** None in an end-user build ([CLI-APP-03](../clients/app.md#CLI-APP-03)); `scaas-rpc` already refuses an endpoint
+- **Credentials.** None in an end-user build ([CLI-APP-0003](../clients/app.md#CLI-APP-0003)); `scaas-rpc` already refuses an endpoint
   with `auth` on wasm32 because the browser follows redirects first. The browser's `fetch` can refuse redirects itself
   (`redirect: "error"`, the app's URL guard), which the wasm transport should use (§7.5 item 4).
 - **Origin guard.** The app's URL guard (only configured origins, `credentials: "omit"`, `redirect: "error"`, no WebSocket unless
-  configured; [CLI-APP-19](../clients/app.md#CLI-APP-19)) applies in the key host and the UI as written.
+  configured; [CLI-APP-0019](../clients/app.md#CLI-APP-0019)) applies in the key host and the UI as written.
 - **Privacy.** Every RPC endpoint learns the addresses the wallet reads; dApp read calls proxied by the wallet go to the wallet's
   endpoints, so a dApp cannot point the wallet at its own node.
 
-## 6. ARCH-POS-13: a dApp must never learn anything from a decryption
+## 6. ARCH-POS-0013: a dApp must never learn anything from a decryption
 
 The rule: no wallet decrypts a ciphertext chosen by anyone other than the key holder and lets that party learn anything about the
 result: plaintext, success or failure, an error code, timing, or a later action
-([ARCH-POS-13](../decisions.md#ARCH-POS-13)). A dApp is such a party. An attacker can deploy an `OFFCHAIN` token whose own verifier
+([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)). A dApp is such a party. An attacker can deploy an `OFFCHAIN` token whose own verifier
 admits crafted ciphertexts, send one to the user, and then ask the user's wallet, through its dApp, to show or spend that balance.
 
 Proposal:
@@ -393,14 +393,14 @@ Proposal:
 2. **No decryption triggered by a dApp request before the user acts.** `scaas_confidentialTransfer` opens the approval window
    without reading or decrypting anything; the window then reads the balance from the user's trusted list (named or default
    endpoints, or the majority) and decrypts under the SDK's rules (the reading layer's check that the ciphertext is chain state, the
-   sealed opening on shared-key `OFFCHAIN` tokens, [CLI-SGN-51](../clients/signers-clientkeys.md#CLI-SGN-51)).
+   sealed opening on shared-key `OFFCHAIN` tokens, [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051)).
 3. **One answer for every non-success, only after the user's action.** Declined, insufficient balance, a ciphertext that did not
    open, a token not in the reviewed list: the dApp gets 4001 when the user closes the window, and nothing earlier. The window shows
    the reason to the user only. No timer, no retry, no event to the origin depends on the decryption.
 4. **Tokens.** By default a dApp may request confidential operations only on the profile's reviewed tokens; an unlisted
    confidential token is refused before any read (a public fact, so its refusal leaks nothing).
 5. **After submit** the dApp sees only what the chain shows to everyone (`Landed`, `Consumed`, `Expired`).
-6. **KEM records** (PqChat, PqVault): the hybrid KEM is outside ARCH-POS-13 (its Change of 2026-11-13), but dApps get no record
+6. **KEM records** (PqChat, PqVault): the hybrid KEM is outside ARCH-POS-0013 (its Change of 2026-11-13), but dApps get no record
    access anyway (§3.2), so no KEM decapsulation is reachable from a page.
 
 ## 7. Recommendation
@@ -457,7 +457,7 @@ sequenceDiagram
 
 | Adversary | Wants | Bound (proposal) |
 |---|---|---|
-| a malicious dApp page | a signature over bytes it chose; a decryption; to pass as another origin | no UA digest or raw sign (CLI-SGN-29); typed entries reviewed by the user; origin from `port.sender`; no decrypt method; §6 |
+| a malicious dApp page | a signature over bytes it chose; a decryption; to pass as another origin | no UA digest or raw sign (CLI-SGN-0029); typed entries reviewed by the user; origin from `port.sender`; no decrypt method; §6 |
 | a phishing look-alike origin | the user's approval | exact-origin grants, ASCII + Unicode display, first-visit mark, allow-list and similarity warning, optional local blocklist |
 | clickjacking and DoubleClickjacking | a click on confirm | own window, `frame-ancestors 'none'`, not web-accessible, confirm after focus delay and an in-window gesture, no Enter default |
 | a request flood | fatigue approvals | one pending request per origin, rate limit, block from the window |
@@ -496,7 +496,7 @@ sequenceDiagram
    and its behaviour under CORS failures (a CORS refusal is a transport failure, the next endpoint).
 5. **An origin label on operation rows** (display and history only, supplied by the host), so the wallet can show which site
    started an operation and route its events back.
-6. **A dApp sign-in that fits CLI-SGN-29**: a tagged, typed sign-in struct (domain, URI, chain, nonce, issued-at, expiry) as its
+6. **A dApp sign-in that fits CLI-SGN-0029**: a tagged, typed sign-in struct (domain, URI, chain, nonce, issued-at, expiry) as its
    own entry, or the owner's ruling that sign-in uses a native EOA only. Today neither exists.
 7. **`memory_protection` on wasm32** reported as none, and a lock-on-idle hook the host can call (`lock_all` exists).
 8. **Stable request records for providers**: the `scaas_*` params as SDK records generated to TS types, so the provider, the
@@ -559,4 +559,4 @@ Read on 2026-11-27.
 - [X1] Security Affairs, "DoubleClickjacking allows clickjacking on major websites" (2025-01-02), <https://securityaffairs.com/172572/hacking/doubleclickjacking-clickjacking-on-major-websites.html>
 - [X2] Cloudflare, "Cloudflare verifies code WhatsApp Web serves users" (2022-03-10), <https://blog.cloudflare.com/cloudflare-verifies-code-whatsapp-web-serves-users/>
 - LavaMoat (per-package policy, SES, scuttling; used by MetaMask's build), <https://github.com/LavaMoat/LavaMoat>: an idea for the extension's own
-  build (a policy per dependency) beside CLI-APP-15's allow-list.
+  build (a policy per dependency) beside CLI-APP-0015's allow-list.

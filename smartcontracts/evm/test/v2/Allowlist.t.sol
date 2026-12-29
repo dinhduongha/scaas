@@ -38,7 +38,7 @@ contract ReenteringERC20 is MockERC20 {
     }
 }
 
-/// CTR-MTX-19 per kind: the published allowlist is pinned, every listed selector runs through `mtxExecute` and
+/// CTR-MTX-0019 per kind: the published allowlist is pinned, every listed selector runs through `mtxExecute` and
 /// the alias (so it is `nonReentrant` — `_selfCall` fails closed otherwise), everything else is refused at step 3.
 contract AllowlistTest is Test {
     bytes32 internal constant UID = 0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464;
@@ -54,14 +54,14 @@ contract AllowlistTest is Test {
     WrappedToken internal multi;
     MockERC20 internal u;
     MockERC20 internal u2;
-    /// UA-5a (CTR-UA-28): the wrappers run the UA ledger on a stub registry (every derived id a `p256` UA); `ledgered`
+    /// UA-5a (CTR-UA-0028): the wrappers run the UA ledger on a stub registry (every derived id a `p256` UA); `ledgered`
     /// is a one-leg 1:1 wrapper of `pts`, a SCaaS ledger token, so `unwrapToUA` can pay out.
     StubUARegistry internal stub;
     NormalToken internal pts;
     WrappedToken internal ledgered;
     bytes32 internal constant UA = keccak256("scaas.allowlist.ua");
 
-    /// The test plays the factory: it registered no token, so the leg check (CTR-GOV-05, spec §6.1) reads every leg as an
+    /// The test plays the factory: it registered no token, so the leg check (CTR-GOV-0005, spec §6.1) reads every leg as an
     /// outside leg and asks it nothing.
     function isRegisteredToken(address) external pure returns (bool) {
         return false;
@@ -118,7 +118,7 @@ contract AllowlistTest is Test {
         );
         one[0] = address(pts);
         ledgered.initialize(nid(address(this)), 1, abi.encode(wrappedInit(one, r1, r1, 6, cfg, address(0), address(0))));
-        pts.mint(address(this), 10e6, EnvKit.codeUidOf(address(pts))); // this fixture is a contract, so it may approve (CTR-TOK-01)
+        pts.mint(address(this), 10e6, EnvKit.codeUidOf(address(pts))); // this fixture is a contract, so it may approve (CTR-TOK-0001)
         pts.approve(address(ledgered), 10e6);
         ledgered.wrap(10e6);
         ledgered.transfer(alice, 10e6);

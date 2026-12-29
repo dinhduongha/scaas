@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! A profile's settings (spec §5, §7.7, §10.1; CLI-UPR-26, CLI-TUI-06, CLI-TUI-12, CLI-TUI-14): [`ProfileSettings`], the item
+//! A profile's settings (spec §5, §7.7, §10.1; CLI-UPR-0026, CLI-TUI-0006, CLI-TUI-0012, CLI-TUI-0014): [`ProfileSettings`], the item
 //! `settings` of part `sdk`, as plain data. This crate holds its storage, the §7.7 rule ([`weakens`]) and the import's filter
 //! ([`review`], [`filter`]), so an app's build without the SDK has them; what the settings mean for a chain profile (and the
-//! refusals of CLI-TUI-06 when they are applied) is the SDK's.
+//! refusals of CLI-TUI-0006 when they are applied) is the SDK's.
 //!
 //! - **Canonical JSON**, the fields in the struct's order, `rev` first (the store's revision, `rev_of`); a missing field takes
 //!   its default; an unknown field is refused.
@@ -44,22 +44,22 @@ pub struct ProfileSettings {
     /// the idle lock in seconds; `None`: off
     #[serde(default)]
     pub idle_lock_s: Option<u64>,
-    /// the clipboard opt-in (CLI-TUI-14), off by default
+    /// the clipboard opt-in (CLI-TUI-0014), off by default
     #[serde(default)]
     pub clipboard: bool,
-    /// credentials by reference (a file or an environment variable, never a value; CLI-TUI-06); never exported
+    /// credentials by reference (a file or an environment variable, never a value; CLI-TUI-0006); never exported
     #[serde(default)]
     pub credentials: Vec<CredentialRef>,
 }
 
-/// One chain profile's settings (CLI-TUI-06).
+/// One chain profile's settings (CLI-TUI-0006).
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ChainSettings {
     /// named endpoints appended to the profile's lists (`first`: put before them, "decides")
     #[serde(default)]
     pub endpoints: Vec<Endpoint>,
-    /// the RPC policy strengthened from `failover` to `strict_majority` (CLI-RPC-05); `false`: the build's
+    /// the RPC policy strengthened from `failover` to `strict_majority` (CLI-RPC-0005); `false`: the build's
     #[serde(default)]
     pub strict_majority: bool,
     /// lowered caps of this chain profile
@@ -85,7 +85,7 @@ pub enum EndpointList {
     Verifiers,
 }
 
-/// Caps lowered below the build's, as decimal strings (wei) and a gas count (CLI-TUI-12); `None`: the build's.
+/// Caps lowered below the build's, as decimal strings (wei) and a gas count (CLI-TUI-0012); `None`: the build's.
 #[derive(Clone, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Caps {
@@ -94,7 +94,7 @@ pub struct Caps {
     pub max_cost: Option<String>,
 }
 
-/// A credential of one endpoint by its label: a file or an environment variable named here, never its value (CLI-TUI-06).
+/// A credential of one endpoint by its label: a file or an environment variable named here, never its value (CLI-TUI-0006).
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CredentialRef {
@@ -383,7 +383,7 @@ pub fn filter(s: &ProfileSettings, confirmed: &[u32]) -> ProfileSettings {
     walk(s, |id, _, kept| kept || confirmed.contains(&id))
 }
 
-/// The CLI's overlay (`overlay.json`, CLI-TUI-06): lowered caps and credentials by reference.
+/// The CLI's overlay (`overlay.json`, CLI-TUI-0006): lowered caps and credentials by reference.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Overlay {

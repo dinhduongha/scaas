@@ -118,7 +118,7 @@ public class StoreException extends java.lang.Exception {
     }
     
     /**
-     * owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+     * owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
      */
     public static class ProfileBusy extends StoreException {
       public ProfileBusy() {

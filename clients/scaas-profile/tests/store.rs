@@ -653,7 +653,7 @@ fn anchor(v: &Value) -> Anchor {
     serde_json::from_value(v.clone()).unwrap()
 }
 
-/// Pinned format 8: the anchor row built from its files equals its bytes; every compare row (CLI-UPR-28) gives its verdict.
+/// Pinned format 8: the anchor row built from its files equals its bytes; every compare row (CLI-UPR-0028) gives its verdict.
 #[test]
 fn anchor_rows() {
     let v = rows();
@@ -797,8 +797,8 @@ fn raw_part_bound_to_its_part() {
     assert_eq!(p.get(SESSION).unwrap().unwrap().0.as_slice(), b"chat");
 }
 
-/// Review F-3 (spec §7.2, CLI-PQC-09): an older raw item put back fails closed on read as on write (`ProfileRollback`):
-/// pqchat-core holds no other source of truth, so a put-back consent or counter is never served. Review H-2 (CTR-CHAT-12):
+/// Review F-3 (spec §7.2, CLI-PQC-0009): an older raw item put back fails closed on read as on write (`ProfileRollback`):
+/// pqchat-core holds no other source of truth, so a put-back consent or counter is never served. Review H-2 (CTR-CHAT-0012):
 /// `accept_rollback` refuses part `pqchat` (`Argument`), so a counter is never re-anchored below what was used; the item
 /// stays refused and its manifest entry unchanged. Twins: the untouched item reads; part `sdk`'s face reads its old copy
 /// and accepts (`g5_old_item_put_back`).
@@ -830,7 +830,7 @@ fn raw_old_item_put_back_fails_closed() {
     assert_eq!(&c.get_raw(PQCHAT, "twin").unwrap().unwrap().0[..], b"t");
 }
 
-/// Review A-6 = F-12 (plan W1 call 1, CLI-UPR-19): one face per part. Part `pqchat` is the raw face's alone: `put_if` and
+/// Review A-6 = F-12 (plan W1 call 1, CLI-UPR-0019): one face per part. Part `pqchat` is the raw face's alone: `put_if` and
 /// `delete` there are `Argument`, nothing written; the raw face reaches no other part (`Argument`); a name with a tombstone
 /// (a manifest sealed by hand, as `delete_raw_unread` leaves one; controller 2026-11-29 call 5) is absent: a raw write at its
 /// tombstone's rev is `StoreConflict`, nothing written, and its first write (`expected` 0) is stored above it.
@@ -934,7 +934,7 @@ fn raw_writer_inside_another_waits_for_the_lock() {
     assert_eq!((&pt[..], rev), (&b"a"[..], 1));
 }
 
-/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-19): the raw face's delete removes an item at its
+/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-0019): the raw face's delete removes an item at its
 /// stored rev (else `StoreConflict`, nothing removed) and leaves no tombstone (part `pqchat` holds none): the name leaves the
 /// manifest and its file goes; a name written again starts at 1. An absent item at 0: nothing. Another part: `Argument`.
 #[test]
@@ -966,7 +966,7 @@ fn raw_delete_leaves_no_tombstone() {
     assert_eq!(&p.get("draft:b").unwrap().unwrap().0[..], b"twin");
 }
 
-/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-19): part `pqchat`'s per-session pruned-epoch
+/// Review C-1 = F-1 (controller 2026-11-28 call 3; spec §7.2, CLI-UPR-0019): part `pqchat`'s per-session pruned-epoch
 /// watermark. `prune(session, epoch)` removes every item `e/<session>/<n>/…` with `n` at or below `epoch` (manifest entry and
 /// file), keeps the watermark in the sealed manifest, and refuses those names from then on (`Argument` on read, write and
 /// delete): an old file of a pruned item put back is refused, never read as live. The watermark only rises, is one entry per
@@ -1059,7 +1059,7 @@ fn pruned_epochs_are_gone_and_refused() {
     p.put("one-more", 0, b"x").unwrap();
 }
 
-/// Controller 2026-11-29 call 5 (spec §7.2, CLI-UPR-19): the raw face's unread delete. A rolled-back `prefs/x` (an older copy
+/// Controller 2026-11-29 call 5 (spec §7.2, CLI-UPR-0019): the raw face's unread delete. A rolled-back `prefs/x` (an older copy
 /// put back) is removed without being opened and leaves a tombstone at its last rev, so the old bytes put back read as rolled
 /// back (`ProfileRollback`), before and after the rebuild; the rebuilt item (`expected` 0) is stored above the tombstone and
 /// takes its place (the part keeps one entry per name). A rolled-back `sessions` the same; an item only on disk (above its

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The crate's store (spec §7, CLI-PQC-09): a cache with no secret and no source of truth, behind a small interface the app
+//! The crate's store (spec §7, CLI-PQC-0009): a cache with no secret and no source of truth, behind a small interface the app
 //! implements. Items are keyed apart, each with its own revision; a write replaces one item at its expected revision, and
 //! the crate retries a changed item at most three times (`StoreConflict`). The app keeps the storage encrypted at rest under
 //! its own store key and out of backups; the crate holds no key. With user profiles (feature `user-profile`) the store is the
@@ -41,7 +41,7 @@ pub enum StoreFault {
     Argument,
 }
 
-/// The store name of an item of epoch `e` (user-profiles spec §7.2, CLI-PQC-09): `e/<session>/<epoch number>/<rest>`, so
+/// The store name of an item of epoch `e` (user-profiles spec §7.2, CLI-PQC-0009): `e/<session>/<epoch number>/<rest>`, so
 /// [`PqChatStore::prune`] removes it with its epoch.
 pub fn epoch_item(e: &Epoch, rest: &str) -> String {
     format!("e/{}/{}/{rest}", e.session_id, e.epoch)
@@ -54,7 +54,7 @@ fn epoch_of(key: &str) -> Option<(&str, u64)> {
 }
 
 /// Whether `key` is an item the crate rebuilds from other data, the only items [`Items::delete_unread`] takes (controller
-/// 2026-11-29 call 5, CLI-PQC-09), a closed list: `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
+/// 2026-11-29 call 5, CLI-PQC-0009), a closed list: `sessions` (rebuilt from the chain by recovery, `sessionsOf` /
 /// `latestEpoch`) and `prefs/<session>` (the defaults). Never `device`, a counter or an [`epoch_item`]: a rolled-back one of
 /// those stays fail closed (a new anchor at [`crate::PqChat::start_device`], or a fresh user profile).
 pub fn rebuilt(key: &str) -> bool {
@@ -72,7 +72,7 @@ pub trait PqChatStore: Send + Sync {
     /// `Ok(false)` when the item's revision is another, nothing written. A fault keeps the old item.
     fn replace(&self, key: &str, expected: u64, value: &[u8]) -> Result<bool, StoreFault>;
     /// Removes the item `key` if its revision is `expected` (0: absent, nothing removed); `Ok(false)` when it is another. The
-    /// default: `Io` (a store that cannot remove; only a sealed store's drafts are removed, CLI-PQC-18 F5).
+    /// default: `Io` (a store that cannot remove; only a sealed store's drafts are removed, CLI-PQC-0018 F5).
     fn delete(&self, _key: &str, _expected: u64) -> Result<bool, StoreFault> {
         Err(StoreFault::Io)
     }
@@ -92,7 +92,7 @@ pub trait PqChatStore: Send + Sync {
     fn pruned(&self, _session: &str) -> Result<Option<u64>, StoreFault> {
         Ok(None)
     }
-    /// Whether the items are sealed in the user profile's store (CLI-PQC-18 F5: drafts are kept there only). Default false.
+    /// Whether the items are sealed in the user profile's store (CLI-PQC-0018 F5: drafts are kept there only). Default false.
     fn sealed(&self) -> bool {
         false
     }
@@ -342,7 +342,7 @@ impl Items<'_> {
 
 impl crate::PqChat {
     /// After a store call on the [`rebuilt`] item `key` failed with `e`: a `ProfileRollback` deletes it unread (controller
-    /// 2026-11-29 call 5, CLI-PQC-09), tells the app (`Event::ItemReset`), and the caller goes on from its absence:
+    /// 2026-11-29 call 5, CLI-PQC-0009), tells the app (`Event::ItemReset`), and the caller goes on from its absence:
     /// `sessions` is rebuilt from the chain by recovery ([`crate::PqChat::sessions`], every session asked again as on a fresh
     /// device), `prefs/<session>` starts from the defaults. Any other error is returned as it is; another item is `Argument`
     /// ([`Items::delete_unread`]'s list).

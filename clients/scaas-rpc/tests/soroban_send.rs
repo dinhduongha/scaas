@@ -2,7 +2,7 @@
 //! Plan 2026-11-17-scaas-sdk T30.soroban and T41.soroban (spec §27.3 (c), §27.5 (d)): the bounded `SorobanTransactionData` and
 //! auth entry readers against clientkeys' rows (smartcontracts/vectors/native/soroban-tx.json), an oversized and a too-deep
 //! input refused beside their controls; `simulateTransaction`, `getLedgerEntries`, `getFeeStats` and `getTransaction` read
-//! within their forms; `sendTransaction` per CLI-RPC-08: the id local before any request, the same bytes to every endpoint, an
+//! within their forms; `sendTransaction` per CLI-RPC-0008: the id local before any request, the same bytes to every endpoint, an
 //! endpoint answering another id not accepting, `DUPLICATE` accepted, a refusal kept with its reason, `Sent` with one accepted,
 //! else `Rejected`.
 #![cfg(feature = "soroban")]

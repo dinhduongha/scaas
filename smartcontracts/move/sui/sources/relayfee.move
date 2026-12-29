@@ -1,8 +1,8 @@
-/// CTR-MTX-27 on Sui (spec §7.2): a token fee to the relayer for one fee-less signed entry of this package.
+/// CTR-MTX-0027 on Sui (spec §7.2): a token fee to the relayer for one fee-less signed entry of this package.
 /// Move has no dynamic call, so each wrapped entry has a static wrapper `relay_<entry>` that runs the entry by
 /// name and then the payer's router payment (`meta::pay_routed`) in the same transaction: any abort of either
 /// aborts both. Wrapped today: `meta::manage`, `mandate::revoke_with_sig`, `dex::cancel`,
-/// `dex::invalidate_nonces`; a new target is a new wrapper in a new package (NET-SUI-15: the package is immutable).
+/// `dex::invalidate_nonces`; a new target is a new wrapper in a new package (NET-SUI-0015: the package is immutable).
 ///
 /// `ref = keccak256("scaas.relayfee" ‖ network ‖ package ‖ keccak256(call) ‖ salt)`: `network` = the paying
 /// account's network bytes (the root's), `package` = this package's original id (32 bytes), `call` = BCS of the

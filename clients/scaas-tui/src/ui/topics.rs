@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The public topics screens (plan T14 part C, spec §5.10, CLI-TUI-31; feature `pqchat`): a list (topics, an author's entries,
+//! The public topics screens (plan T14 part C, spec §5.10, CLI-TUI-0031; feature `pqchat`): a list (topics, an author's entries,
 //! a topic's writers) with its page by the crate's cursor; a topic (its name, owner, about, who may reply) with its posts and
 //! the replies opened under them, each with its author, depth and version count; an entry with its place, its `ref` and its
 //! standing, its score (up and down, never combined), the user's vote and its versions. Every title, body and id is untrusted
-//! text drawn inert (CLI-TUI-05): a Markdown body is shown as its text, line by line, never rendered. Scrolled from the
+//! text drawn inert (CLI-TUI-0005): a Markdown body is shown as its text, line by line, never rendered. Scrolled from the
 //! level's top, following the selection unless a page key moved the view. UNAUDITED.
 
 use super::layout::{scroll, wrapped};
@@ -91,7 +91,7 @@ pub fn utc(secs: u64) -> String {
     )
 }
 
-/// An entry's times (CTR-CHAT-29): when it was posted, and the `edited` mark with the latest edit's time once edited.
+/// An entry's times (CTR-CHAT-0029): when it was posted, and the `edited` mark with the latest edit's time once edited.
 fn times(e: &Entry) -> String {
     let posted = format!("posted {}", utc(e.posted_at));
     if e.edited_at == 0 {

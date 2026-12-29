@@ -110,7 +110,7 @@ pub async fn check(State(auth): State<Auth>, req: Request, next: Next) -> Respon
                 return deny("bad nonce");
             }
             let (parts, body) = req.into_parts();
-            // the route's own cap (NODE-GW-08): a job submission's, else every other route's
+            // the route's own cap (NODE-GW-0008): a job submission's, else every other route's
             let cap = if parts.uri.path() == "/v1/op" {
                 crate::gateway::OP_BODY_MAX
             } else {
@@ -224,7 +224,7 @@ mod tests {
         assert_eq!(status(&app, health).await, StatusCode::OK);
     }
 
-    /// NODE-GW-08: the HMAC check reads a job submission's body up to `OP_BODY_MAX`, every other route's up to `BODY_MAX`;
+    /// NODE-GW-0008: the HMAC check reads a job submission's body up to `OP_BODY_MAX`, every other route's up to `BODY_MAX`;
     /// one byte above is refused unread (positive control at each bound).
     #[tokio::test]
     async fn hmac_reads_each_route_up_to_its_cap() {

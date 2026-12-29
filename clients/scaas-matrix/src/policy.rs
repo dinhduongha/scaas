@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The crate's rules as plain values, testable without a server: the privacy settings and their defaults (CLI-MTX-05), the
-//! room kinds and their filter (CLI-MTX-06), the homeserver URL rule (CLI-MTX-04) and the bounded decode of the crate's own
-//! records (CLI-MTX-09).
+//! The crate's rules as plain values, testable without a server: the privacy settings and their defaults (CLI-MTX-0005), the
+//! room kinds and their filter (CLI-MTX-0006), the homeserver URL rule (CLI-MTX-0004) and the bounded decode of the crate's own
+//! records (CLI-MTX-0009).
 use crate::MatrixError;
 use matrix_sdk::ruma::RoomId;
 use serde::{Deserialize, Serialize};
@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 use std::net::IpAddr;
 use url::{Host, Url};
 
-/// The privacy settings of one profile, kept in its encrypted store. Every default is off (CLI-PQC-19 G2).
+/// The privacy settings of one profile, kept in its encrypted store. Every default is off (CLI-PQC-0019 G2).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Settings {
     /// read receipts as `m.read` (public) instead of `m.read.private`
@@ -18,7 +18,7 @@ pub struct Settings {
     pub typing: bool,
 }
 
-/// Which kind a room is (CLI-PQC-19 G1).
+/// Which kind a room is (CLI-PQC-0019 G1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RoomKind {
     /// an ordinary Matrix room, classical end-to-end encryption at most
@@ -60,7 +60,7 @@ pub const PAGE_MAX: u32 = 100;
 
 /// The rooms of a profile marked PqChat. `pqchat`: rooms the user's own sessions use (created, joined or used by the transport
 /// for a bound session), kept after a leave, at most [`MARKS_MAX`]. `held`: invites held unanswered for pending sessions someone
-/// else describes (CLI-PQC-08), at most [`HELD_MAX`], the oldest dropped past it, released by `hold(room, false)`; a stranger's
+/// else describes (CLI-PQC-0008), at most [`HELD_MAX`], the oldest dropped past it, released by `hold(room, false)`; a stranger's
 /// sessions fill only this set. Only a room id (at most 255 printable ASCII bytes) is marked.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Marks {

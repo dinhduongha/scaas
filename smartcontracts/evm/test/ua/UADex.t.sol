@@ -28,7 +28,7 @@ contract UARouter {
     }
 }
 
-/// The SCaaSDex fixture with UA ledgers on (CTR-DEX-26): a factory on context A whose `NORMAL` implementation is bound to
+/// The SCaaSDex fixture with UA ledgers on (CTR-DEX-0026): a factory on context A whose `NORMAL` implementation is bound to
 /// the UA registry `REG_L`; `A` (alice 1e6) and `B` (bob 1e6) listed, the outside `usdc` (dave, approved to the puller)
 /// listed against `A`, `C` a SCaaS token with the ledger off listed against `A`. `uaP` holds 100 k A, `uaB` 100 k B.
 abstract contract UADexBase is UALedgerBase {
@@ -194,7 +194,7 @@ abstract contract UADexBase is UALedgerBase {
     }
 }
 
-/// dex.md CTR-DEX-26 (UA-5b): tagged legs in one book — UA and native orders match each other; a SCaaS leg is a
+/// dex.md CTR-DEX-0026 (UA-5b): tagged legs in one book — UA and native orders match each other; a SCaaS leg is a
 /// `UATradeOrder` (shape 1, ua-mtx-merge T6, R12: a native signer's `_natLeg` too) sold through the token's merged
 /// `mtxTrade`; derived parties are paid and refunded by `transferToUA`; self-trade over ids; `UAVerifyGas` reverts the
 /// whole call; `mtxTrade` is refused in interactions; conservation unchanged.
@@ -256,7 +256,7 @@ contract UADexTest is UADexBase {
         assertTrue(_settle(_s(_uaLeg(address(A), t, 500), ml)));
         assertEq(B.balanceOfUA(uaP), 1000);
         assertEq(A.balanceOfUA(uaB), 500);
-        // the maker rests; its second fill carries no valid auth: pulled[h] ≠ 0 (CTR-DEX-15 step 4)
+        // the maker rests; its second fill carries no valid auth: pulled[h] ≠ 0 (CTR-DEX-0015 step 4)
         t.nonce = 2;
         ml.sig = hex"00";
         assertTrue(_settle(_s(_uaLeg(address(A), t, 500), ml)));

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Attachments (plan T10b; owner 2026-11-21 O9 (b) and 2026-11-22, two new calls and an app id for PqChat; UA-7 §6.4.1 with its
-//! 2026-11-21 Change; CLI-PQC-02): a `file` content sent and read. The crate holds no file key and no cryptography: the SDK's
+//! 2026-11-21 Change; CLI-PQC-0002): a `file` content sent and read. The crate holds no file key and no cryptography: the SDK's
 //! `seal_for_arweave` (under PqChat's app id, [`crate::APP_ID`]) frames the file to its power-of-two bucket and seals it
 //! under a fresh key handle, `pqchat_seal_file_message` enters that key into the content inside `scaas-ua`, and
 //! `pqchat_open_file` checks the object's length and `ctSha256` before any decryption, reading the key from the opened
 //! content inside `scaas-ua`. The signed item is returned for the app to post and keep (`ArweaveFiles::upload_file`,
 //! `keep_up`); the crate posts nothing to Arweave. The reader fetches the object on its user's action only, with
 //! [`PqChat::file_info`]'s `url`, `size` and `ctSha256` (`ArweaveFiles::fetch_file`); a failed file is shown on the device only and
-//! nothing sent depends on it (ARCH-POS-13).
+//! nothing sent depends on it (ARCH-POS-0013).
 use crate::content::Content;
 use crate::model::hex;
 use crate::reads::SessionRef;

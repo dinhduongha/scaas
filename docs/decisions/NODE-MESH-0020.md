@@ -1,0 +1,5 @@
+### NODE-MESH-0020 — Node is a capability matrix, not modes
+- old: UD:§21.4 · status: current · owner: yes · date: 2026-08-31 · normative: node/README.md#NODE-MESH-0020 · superseded-by: —
+
+**Why.** Capabilities combine freely; fixed modes would need a second implementation. The earlier "Mode 1 / mode 2" split suggested a global enum, while there are three independent axes (ingest, pool, submit) and submit varies per `(chain, contract)`: a node may submit on one chain and only forward for another. The gateway shape is the old "mode 1". The research shapes "private pool" and "private relayer" (a private-mempool pair) showed that the mesh needs a pull mode next to gossip, with an explicit peer allowlist instead of discovery; the bus pull with pinned peers is that mode (the research table had called the mesh module "ingest + pool" and assumed gossip). Two queues shared the name "pool": the mesh-facing intent queue and the submit job queue, which exists even when nothing is pooled; the research note named "relay-pool" described the second. The store is now the mesh-facing queue.
+**Source.** [research/_USER-DECISIONS.md](../research/_USER-DECISIONS.md) line 1394.

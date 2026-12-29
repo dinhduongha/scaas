@@ -4,7 +4,7 @@
 //! `0x0103` BIP-340 over `ua_msg`, `aux` 32 bytes from the OS RNG; `0x0108` ECDSA secp256k1 over `ua_msg` with no prehash,
 //! RFC 6979, low-s, `r ‖ s ‖ v` (v ∈ {27, 28}). Native keys: secp256k1 `r ‖ s ‖ v` or ed25519 over the key-proof digest or a
 //! raw digest behind [`AllowRawDigest`]. A UA key signs only the `ua_msg` it builds itself from a purpose of `PURPOSES` (or
-//! `pop` v2) and its own kind (CLI-SGN-29). Every operation reads its secret through `Handle::with`, under the store's read
+//! `pop` v2) and its own kind (CLI-SGN-0029). Every operation reads its secret through `Handle::with`, under the store's read
 //! guard with the generation check (spec §8.2). The PQ kinds sign through `pqsign` (T3b), the pairing kinds through
 //! `pairing` (T3c). UNAUDITED.
 use super::signer::{AllowRawDigest, KeyRef, SigRole, SignRequest, Signer};
@@ -18,7 +18,7 @@ use sha2::{Digest, Sha256};
 
 const KEY_PROOF_PREFIX: &[u8] = b"scaas-subject-key-proof-v1";
 
-/// The raw-message bound (CLI-UAL-44; spec 2026-11-17-ua-rs-native §8): Aptos's 64 KiB transaction limit plus its prefix, with
+/// The raw-message bound (CLI-UAL-0044; spec 2026-11-17-ua-rs-native §8): Aptos's 64 KiB transaction limit plus its prefix, with
 /// room; Solana's 1,232-byte and Hedera's 6 KiB limits lie below.
 pub const MAX_RAW_MESSAGE: usize = 131_072;
 /// The off-chain envelopes a SCaaS family verifies (Solana OCMS v1, Aptos AIP-62 `fullMessage`): never through the raw path, so
@@ -161,7 +161,7 @@ pub(super) fn seal_request(kind: u16, digest: &[u8; 32]) -> Result<SignRequest> 
     ))
 }
 
-/// CTR-UA-46: the request of a single key over app `app_id`'s portable record, `uaMessage(kind, app_purpose(app_id), digest)`, role
+/// CTR-UA-0046: the request of a single key over app `app_id`'s portable record, `uaMessage(kind, app_purpose(app_id), digest)`, role
 /// `Pop` (the registry's `requirePortableApp` checks it with the kind's `verifyPop`, as every portable record); `app_id` 0 refused.
 pub(super) fn app_request(kind: u16, app_id: &[u8; 32], digest: &[u8; 32]) -> Result<SignRequest> {
     Ok(request(
@@ -247,7 +247,7 @@ impl UaKey {
         self.sign_ua_msg(&self.ua_request(purpose, digest)?, None)
     }
 
-    /// CTR-UA-46: the signature of `uaMessage(kind, app_purpose(app_id), digest)`, app `app_id`'s portable record (role `Pop`).
+    /// CTR-UA-0046: the signature of `uaMessage(kind, app_purpose(app_id), digest)`, app `app_id`'s portable record (role `Pop`).
     pub fn sign_ua_app(&self, app_id: &[u8; 32], digest: &[u8; 32]) -> Result<Vec<u8>> {
         self.sign_ua_msg(&app_request(self.kind, app_id, digest)?, None)
     }
@@ -343,20 +343,20 @@ impl NativeKey {
         sign_key_proof_by(self, challenge)
     }
 
-    /// A raw 32-byte digest, only with the marker value (CLI-SGN-40).
+    /// A raw 32-byte digest, only with the marker value (CLI-SGN-0040).
     pub fn sign_digest(&self, digest: &[u8; 32], allow: AllowRawDigest) -> Result<Vec<u8>> {
         sign_digest_by(self, digest, allow)
     }
 
-    /// A native chain's message (1 to [`MAX_RAW_MESSAGE`] bytes), only with the marker value (CLI-UAL-44): Ed25519 (RFC 8032) and
+    /// A native chain's message (1 to [`MAX_RAW_MESSAGE`] bytes), only with the marker value (CLI-UAL-0044): Ed25519 (RFC 8032) and
     /// sr25519 keys; `Argument` for a secp256k1 or Taproot key, an empty or over-long message, or one that starts with an off-chain
     /// envelope a SCaaS family verifies (`0xff ‖ "solana offchain"`, `"APTOS\n"`). The caller builds it in-process from its own
-    /// encoder's transaction (CLI-SGN-54).
+    /// encoder's transaction (CLI-SGN-0054).
     pub fn sign_message(&self, message: &[u8], allow: AllowRawDigest) -> Result<Vec<u8>> {
         sign_message_by(self, message, allow)
     }
 
-    /// NEAR (spec §8.1, CLI-UAL-63 (13)): ed25519 over `sha256(tx_borsh)`, the Borsh `Transaction` the app's encoder made.
+    /// NEAR (spec §8.1, CLI-UAL-0063 (13)): ed25519 over `sha256(tx_borsh)`, the Borsh `Transaction` the app's encoder made.
     /// `Argument` for a NEP-461 tagged payload: first four bytes, little-endian, at or above 2^30 (2^30 to 2^31 − 1 on-chain
     /// actions such as a NEP-366 delegate action, 2^31 and up off-chain messages such as NEP-413; T13 C6). A `Transaction` starts
     /// with its `signer_id`'s Borsh length, at most 64.
@@ -406,7 +406,7 @@ impl NativeKey {
     }
 
     /// The envelope calls' common part: this key's network only, 1 to [`MAX_RAW_MESSAGE`] bytes, the built bytes signed as the
-    /// scheme's message (no GRAM / TON call: CLI-UAL-63 (14)).
+    /// scheme's message (no GRAM / TON call: CLI-UAL-0063 (14)).
     fn envelope(
         &self,
         network: Network,
@@ -431,7 +431,7 @@ pub fn sign_key_proof_by(key: &dyn Signer, challenge: &[u8]) -> Result<Vec<u8>> 
     })
 }
 
-/// [`NativeKey::sign_digest`] by any [`Signer`] (spec §9.4), only with the marker value (CLI-SGN-40).
+/// [`NativeKey::sign_digest`] by any [`Signer`] (spec §9.4), only with the marker value (CLI-SGN-0040).
 pub fn sign_digest_by(key: &dyn Signer, digest: &[u8; 32], _: AllowRawDigest) -> Result<Vec<u8>> {
     key.sign_request(&SignRequest::RawDigest { digest: *digest })
 }
@@ -447,7 +447,7 @@ pub fn sign_message_by(key: &dyn Signer, message: &[u8], _: AllowRawDigest) -> R
 
 /// The raw-message checks of [`sign_message_by`]: 1 to [`MAX_RAW_MESSAGE`] bytes, no SCaaS off-chain envelope. No first-byte rule
 /// beyond the envelopes: on an Ed25519 or sr25519 key `0x05` or `0x19 0x01` is chain data (a Substrate call of pallet 5, a Solana
-/// message with five signers), and no secp256k1 key reaches this call (CLI-UAL-63 (11) withdrawn, T13 C1).
+/// message with five signers), and no secp256k1 key reaches this call (CLI-UAL-0063 (11) withdrawn, T13 C1).
 fn message_ok(message: &[u8]) -> Result<()> {
     if message.is_empty()
         || message.len() > MAX_RAW_MESSAGE

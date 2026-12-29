@@ -5,13 +5,13 @@
 Research of 2026-11-25 for the owner, who asked for research on ways past TreeKEM's limit, for
 example each add or remove bumping a version and members fetching the new key themselves. Nothing here is built, specified or
 ruled. Every design below is a proposal, and all of it is **UNAUDITED** cryptographic design
-([ARCH-POS-14](../decisions.md#ARCH-POS-14)). The rules this note works from are the TreeKEM spec
+([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)). The rules this note works from are the TreeKEM spec
 [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md) (cited "spec §n", its rulings R1–R16 and
-calls C1–C40) and [`contracts/pqchat.md`](../contracts/pqchat.md) (CTR-CHAT-05 to -27). Background on TreeKEM against flat
+calls C1–C40) and [`contracts/pqchat.md`](../contracts/pqchat.md) (CTR-CHAT-0005 to -0027). Background on TreeKEM against flat
 wraps is in [`2026-11-23-treekem-pqchat.md`](2026-11-23-treekem-pqchat.md) ("note §n").
 
 Tags: **[F]** a fact with its source. A gas figure tagged [F] is one of the plan T3d rows measured with forge, with the
-verify's gas added from `accounts.md` ([CTR-CHAT-27](../contracts/pqchat.md#CTR-CHAT-27), "Measured"); forge does not enforce
+verify's gas added from `accounts.md` ([CTR-CHAT-0027](../contracts/pqchat.md#CTR-CHAT-0027), "Measured"); forge does not enforce
 2^24, so a [F] regular figure says nothing about the cap. **[E]** an estimate made for this note: paper arithmetic on the
 measured rows, no run. No gas was measured or calibrated for this note. **[I]** an inference. **[B]** background from the
 literature, cited from memory and not re-read for this note; check it before relying on it.
@@ -31,7 +31,7 @@ literature, cited from memory and not re-read for this note; check it before rel
 ## 1. Summary
 
 - **The cap counts KEM keys, not people.** `TREE_LEAVES_MAX` = 256 leaves, and one UA holds up to 8 keys
-  (`KEYS_PER_UA_MAX`, CTR-CHAT-24). A tree of 256 leaves is 32 to 256 people [F, spec §12].
+  (`KEYS_PER_UA_MAX`, CTR-CHAT-0024). A tree of 256 leaves is 32 to 256 people [F, spec §12].
 - **No single row fixes 256.** At 256 every piece of a commit fits a 60 M block, with about 10 M to spare on the dearest
   transaction (the completion at its bounds, 50.3 M asked [F]). A one-record creation already stops at about 192 keys [F],
   so 256 is reached by Adds. Doubling to 512 keeps every piece inside a block on paper. Two rows come close to a limit: the
@@ -53,7 +53,7 @@ literature, cited from memory and not re-read for this note; check it before rel
   still inside each commit's acceptance (option c1). That needs a counter per subtree, a target list per subtree, a
   sparse walk, and a change bound that shrinks with depth. C7 / R12 still hold as worded.
 - **Rejected:** a key server (it breaks the node-holds-no-keys rule, contract authorization and state-only recovery). An
-  optimistic commit with a fraud challenge (it is the opposite of C7 and of CTR-CHAT-08's slot rule). A validity proof
+  optimistic commit with a fraud challenge (it is the opposite of C7 and of CTR-CHAT-0008's slot rule). A validity proof
   for now (pairing SNARKs are not PQ, a hash-based proof costs more than the check it replaces at these sizes, and it
   leaves the dominant ciphertext bytes untouched). A federation of sessions run only by clients (room-level rights would
   rest on clients alone).
@@ -77,7 +77,7 @@ and its regular gas is under 2^24 = 16,777,216 (EIP-7825; Nethermind enforces it
 on every chain and no assumption of a bigger block. On a smaller chain the planner refuses, by name, exactly the
 operation that does not fit (spec §13, codex-r2-9).
 
-**The measured rows at 256 [F]** (plan T3d, `test/pqchat/PqChatTreeGas.t.sol`, CTR-CHAT-27 "Measured"):
+**The measured rows at 256 [F]** (plan T3d, `test/pqchat/PqChatTreeGas.t.sol`, CTR-CHAT-0027 "Measured"):
 
 | Piece | Regular | Asked | Margin at a 60 M block or 2^24 |
 |---|---:|---:|---|
@@ -147,7 +147,7 @@ The model per extra level, at 32 changes:
 - **512 holds on paper with the constants and one buffer changed.** The dearest transaction keeps about 5 M of block. One
   row straddles the regular cap: the record at its bounds signed with ML-DSA-87. If the measurement puts it over, the
   lever is the controller's `TREE_CHANGES_MAX` (C10). 24 changes take about 0.8 to 1.6 M off the record and about 3 M
-  off the completion [E]. No kind is disabled for this: ML-DSA-87 stays an author ([ARCH-POS-18](../decisions.md#ARCH-POS-18)).
+  off the completion [E]. No kind is disabled for this: ML-DSA-87 stays an author ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)).
 - **Past 512, three things fail together:** the list piece, the completion at 32 changes, and the O(N) part of the
   acceptance. Each has a fix, and all three fixes are option c1.
 - **The change bound has to scale with depth.** At depth 12 with 16 changes the completion has 96 per-Add slots, 143
@@ -169,10 +169,10 @@ The idea has three precise readings. They differ in where the new key lives and 
 
 **(a1) A flat epoch per change: today's mode 0.** A "version" is an epoch. An add or a remove is a `rekey`: a new random
 `K` wrapped once to each member key. Each member then fetches its own wrap from state (`wrapAt`), which is already a pull
-model, and recovery is from state alone (CTR-CHAT-07, -14).
+model, and recovery is from state alone (CTR-CHAT-0007, -0014).
 
-- **The contract checks** the signature, the rights (CTR-CHAT-09), the member list, the KEM keys, one child per parent
-  (CTR-CHAT-08), each wrap against its signed hash, and the exits (CTR-CHAT-10, -20). It does not check that a wrap
+- **The contract checks** the signature, the rights (CTR-CHAT-0009), the member list, the KEM keys, one child per parent
+  (CTR-CHAT-0008), each wrap against its signed hash, and the exits (CTR-CHAT-0010, -0020). It does not check that a wrap
   opens to `K`: clients check that, as in every mode.
 - **The ceiling [F, I].** `PqChatEpoch`, like `PqChatSession`, signs `members` and `wrapHashes`: 128 B per key, kept in state
   on an `sstore2` home, landed whole. The session record at 192 keys asks 59.5 M [F]. A flat `rekey` record has the same
@@ -207,10 +207,10 @@ and hands it to members it authenticates.
 
 - **Rejected [I].** The service holds subject keys, which the node never may ("the node never holds subject funds or
   keys"). Its member check becomes the only guard on who reads, against "authorization lives in contracts". `K` is not
-  in state, against state-only recovery (CTR-CHAT-14). And it decrypts and serves on request, the shape that
-  [ARCH-POS-13](../decisions.md#ARCH-POS-13) forbids.
+  in state, against state-only recovery (CTR-CHAT-0014). And it decrypts and serves on request, the shape that
+  [ARCH-POS-0013](../decisions/ARCH-POS-0013.md) forbids.
 - **The variant with wraps off chain** (ciphertexts in a store, hashes on chain) breaks "never lose ciphertext"
-  (CTR-CHAT-05).
+  (CTR-CHAT-0005).
 
 ### (b) A tree of trees: sharded subgroups
 
@@ -327,14 +327,14 @@ in-memory walk, showing that a signed value is wrong. A successful challenge und
 
 - It is the opposite of C7 / R12 ("a wrong value is never staged and never becomes an epoch, so no client ever has to
   reject an accepted commit"). Clients would again have to treat an accepted commit as provisional.
-- A wrong commit that took the slot must be undone. That reverses CTR-CHAT-08's "the first child to complete takes the
+- A wrong commit that took the slot must be undone. That reverses CTR-CHAT-0008's "the first child to complete takes the
   slot", and every child built on it falls too: an epoch reorganisation inside a session, which the forward walk and the
   pins (C25, C26) do not model.
 - The window is counted in blocks, and its safety assumes challengers get included in time: an assumption about a chain.
 - A non-interactive fraud proof is the same walk the direct check runs. If it fits one transaction the direct check fits
   too, so the gain needs an interactive bisection, with bonds held in a contract for the challengers.
 
-**Verdict.** Rejected. It would need the owner to reopen R12 / C7 and CTR-CHAT-08.
+**Verdict.** Rejected. It would need the owner to reopen R12 / C7 and CTR-CHAT-0008.
 
 ### (f) A validity proof of the tree update
 
@@ -355,10 +355,10 @@ contract verifies a succinct proof.
 
 ### (g) Hybrid: a tree up to 256, then mode 0 or a new session
 
-- **In-session switch:** impossible without the owner. `groupMode` is fixed at creation (R3, CTR-CHAT-25).
+- **In-session switch:** impossible without the owner. `groupMode` is fixed at creation (R3, CTR-CHAT-0025).
 - **A successor session:** an admin's new session, of either mode, with the members carried over and a link kept in
   `sealedInfo` (private; the contract sees none). It must be a user's action: no write of a tree session is automatic
-  (C22) and clients react to nothing on their own (CLI-PQC-07).
+  (C22) and clients react to nothing on their own (CLI-PQC-0007).
 - **Gas:** a creation of N wraps.
 - **Rules:** every rule holds.
 - **But on a 60 M chain mode 0 stops near 192 keys** (option a1), so moving above 256 to mode 0 gains nothing until mode
@@ -406,7 +406,7 @@ session (`postMessage`, kept in state). There is no contract change at all.
 | c1 decomposed checks | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | R8; C10 by depth (controller); the commit typehash |
 | c2 multi-transaction checks | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ~ (acceptance becomes a sequence) | R8; R12's reading |
 | d 512 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | R8; maybe C10 (controller) |
-| e optimistic | ✓ | ✓ | ✓ | ✗ (a window in blocks) | ~ | ~ (epochs undone) | ✓ | ✗ | R12 / C7, CTR-CHAT-08 |
+| e optimistic | ✓ | ✓ | ✓ | ✗ (a window in blocks) | ~ | ~ (epochs undone) | ✓ | ✗ | R12 / C7, CTR-CHAT-0008 |
 | f validity proof | ✓ | ✓ | ✓ | ✓ | ✓ (if the proof is PQ) | ✓ | ✓ | ✓ if sound | a new proof system |
 | g hybrid | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | none (a successor session), R3 for an in-place switch |
 | h client federation | ✓ | ✓ | ✓ | ✓ | ✗ (room level) | ~ | ✓ | per session only | not proposed |
@@ -461,7 +461,7 @@ Not recommended: (a3), (e), (f) for now, (h); (c2) only if (c1) falls short.
 - Spec [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md): R8, R12, C6, C7, C10, C14,
   C21, C24, C37 (§1, §2), §4, §8 (acceptance, pieces, completion), §9, §10 (recovery), §13 (bounds and gas, the
   inclusion rows), §16.
-- [`contracts/pqchat.md`](../contracts/pqchat.md): CTR-CHAT-05, -07, -08, -09, -10, -14, -20, -24, -25, -26, -27
+- [`contracts/pqchat.md`](../contracts/pqchat.md): CTR-CHAT-0005, -0007, -0008, -0009, -0010, -0014, -0020, -0024, -0025, -0026, -0027
   (the T3d measured rows), §17 (`PqGroupTree`).
 - Code at this worktree: `smartcontracts/evm/src/pqgroup/PqGroupTree.sol` (`_walkInit`, `_walkPath`, `_walkHash`,
   `_treeApply`, `Node.keyAt`), `src/pqchat/PqChatCore.sol` (the bounds), `src/pqchat/PqChatTree.sol` (the list landing
@@ -494,7 +494,7 @@ measured.
 - **Per member joining [E].** One Welcome wrap (1,688 B, about 2.6 M state gas, kept in state by "never lose ciphertext")
   plus its leaf and about one new parent's slots: about 3-4 M gas. 100,000 members: about 350-400 G gas in all, paid as they
   join.
-- **Throughput.** One child per parent slot (CTR-CHAT-08) serialises commits: at most about one commit per block or two.
+- **Throughput.** One child per parent slot (CTR-CHAT-0008) serialises commits: at most about one commit per block or two.
   With 32 changes a commit, 100,000 joins take on the order of 3,000 commits. Contention between members racing for the
   slot grows with the group; a proposals-and-committer model (members post cheap Add / Remove / Update proposals, an admin
   or a committer role commits them in batches, as RFC 9420 allows) bounds it.
@@ -504,7 +504,7 @@ measured.
   the commits it walks: O(log n) per epoch, no full-tree download; state-only recovery holds.
 - **Security.** Unchanged in kind, larger in scale: any of 100,000 devices that leaks reads the group until it is
   removed or commits (post-compromise security per device still holds); membership (the UAs at the leaves) is public on
-  chain as today; nothing decrypts a ciphertext someone else chose (ARCH-POS-13).
+  chain as today; nothing decrypts a ciphertext someone else chose (ARCH-POS-0013).
 - **Work.** A new base beside `PqGroupTree` (left as reviewed), new body modules and a new PqChat release in the factory's
   catalogue (contracts are immutable), a new spec with its rulings, node rows and allow-lists, ua-rs, clientkeys,
   pqchat-core, SDK, bindings, vectors, gas table, mutants, a Fable review and audit units: the size of the 256-leaf TreeKEM
@@ -519,7 +519,7 @@ the same everywhere; a group grown off chain past the contract's bound cannot mo
 about 13 node keys and 13 ciphertexts (about 42 KB, about 65 M gas, two or three transactions), a join about 3-4 M gas,
 5,000 joins about 17-20 G gas in all; the incremental check is still needed (a 16,383-node walk does not fit a
 transaction). Open: depth 13 or 14; whether the off-chain checker is the arbiter of order (it can refuse, delay or show
-different heads, never forge a signed record; clients compare heads over several endpoints, ARCH-POS-15).
+different heads, never forge a signed record; clients compare heads over several endpoints, ARCH-POS-0015).
 
 **Owner, 2026-11-25: 4,096 leaves on chain** (depth 12; 4,096 people at one key each, about 2,000 at two). [E] A commit
 there carries about 12 node keys and 12 path ciphertexts (about 38 KB kept in state), about 65-70 M gas over two
@@ -547,9 +547,9 @@ blanked path until those members commit once. Larger groups: the off-chain quest
 **18** (262,144 leaf positions); **later, after the freeze, with the ledger service's spec** (the owner asked whether it can wait, as it does
 not touch the contracts — yes: contracts already refuse modes 2-255 with `PqChatModeUnsupported`, the mode reuses mode 1's
 records and typehashes with `groupMode` = 2, the node never sees it; the work is the ledger service and the clients, depth a
-parameter). To do now: reserve the value 2 for it in decisions.md beside CTR-CHAT-25. Open for that spec: whether the
+parameter). To do now: reserve the value 2 for it in decisions.md beside CTR-CHAT-0025. Open for that spec: whether the
 ledger service orders commits (signed heads, an append-only log with signed checkpoints, clients comparing heads over at
-least three endpoints, ARCH-POS-15), the change bound at depth 18, proposals and a committer role against slot contention.
+least three endpoints, ARCH-POS-0015), the change bound at depth 18, proposals and a committer role against slot contention.
 
 ### Anchoring an off-chain group on chain (controller's proposals, 2026-11-25; not specified, not measured)
 

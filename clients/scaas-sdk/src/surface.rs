@@ -17,7 +17,7 @@ pub struct EntryPoint {
 pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-30, PLANNED).
+/// decisions CLI-SDK-0030, PLANNED).
 pub const PLANNED: &[(&str, &str)] = &[("PqzRollOver", "pqz")];
 
 /// Every typed entry point.

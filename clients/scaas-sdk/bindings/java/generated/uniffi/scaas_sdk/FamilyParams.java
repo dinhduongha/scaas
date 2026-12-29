@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
  */
 public sealed interface FamilyParams {
   
@@ -25,7 +25,7 @@ public sealed interface FamilyParams {
     /**
      * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
      * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * (NET-APT-0005), as `0x` + 64 lowercase hex (AIP-40's long form)
      */
   record Aptos(
     java.lang.Byte chainId, 
@@ -76,7 +76,7 @@ public sealed interface FamilyParams {
   }
   
     /**
-     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side

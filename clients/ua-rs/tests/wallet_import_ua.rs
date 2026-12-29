@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T20c (owner 2026-11-08, the CLI-SGN-29 Change): an imported native key registers its own derived kind
+//! ua-rs-sign T20c (owner 2026-11-08, the CLI-SGN-0029 Change): an imported native key registers its own derived kind
 //! (`Wallet::imported_ua_key`), `secp256k1` 0x0108 for a secp256k1 secret, `ed25519` 0x0102 for an ed25519 seed, and no other;
 //! against smartcontracts/vectors/ua/{keys,sign,seal}.json `imported` (written by clientkeys) and the both-ways fixture
 //! rs_vault.json (tests/wallet_vault.rs writes its backup with an imported UA). Spec §8.3. UNAUDITED.
@@ -172,7 +172,7 @@ fn keys_json_imported_rows() {
     );
 }
 
-/// The handle has no KEM key (not a holder, CTR-UA-32) and the wallet's own native keys stay their network's (no call
+/// The handle has no KEM key (not a holder, CTR-UA-0032) and the wallet's own native keys stay their network's (no call
 /// makes a UA of them).
 #[test]
 fn imported_ua_holds_no_kem_key() {

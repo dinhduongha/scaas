@@ -190,7 +190,7 @@ async fn the_clients_bodies_reach_the_nodes_handlers() {
     }
 }
 
-/// NODE-GW-02: the client's HMAC passes `gwauth`; a secret one byte off is `bad signature` (401); the control reaches the handler.
+/// NODE-GW-0002: the client's HMAC passes `gwauth`; a secret one byte off is `bad signature` (401); the control reaches the handler.
 #[tokio::test]
 async fn the_hmac_signer_passes_gwauth() {
     let secret = b"0123456789abcdef0123".to_vec();

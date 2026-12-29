@@ -1,0 +1,9 @@
+### CTR-MTX-0029 — Every parameter is explicit
+- old: — · status: current · owner: yes · date: 2026-10-31 · normative: contracts/metatx.md#CTR-MTX-0029 · superseded-by: —
+
+**Rule.** "Every parameter is explicit, as in a REST / JSON / RPC API — no packed / opaque `bytes` that bundle several fields"; genuine cryptographic blobs stay `bytes` "but as their own named parameter"; the statement and digest bytes the verifiers hash stay byte-identical; what is stored is what the packed bytes were (never lose ciphertext).
+**Why.** The owner's rule of 2026-10-31, applied to the contracts (Zether, PQZ, registry, `UASig`, `DexLeg`), the node (NODE-JOB-0020) and every family (NET-ALL-0084 row 20). Exceptions by ruling: packed `register` (owner 2026-10-31), `bytes auth` on `uaExecute` / `uaBatch` / `uaShield`, kind-specific signature encodings. Status: built.
+**Cost if wrong.** Larger calldata for the typed forms (measured per op, `evm-size-levers.md`, the C4 overhead log).
+**Source.** owner 2026-10-31; plan `superpowers/plans/2026-10-31-typed-signing.md` (TS-D17, Appendix X).
+Change (owner 2026-11-04, `ua*` / `mtx*` merge; status: SPECIFIED, not built): the exception "`uaExecute` / `uaBatch` / `uaShield` keep `bytes auth`" is reversed by [CTR-MTX-0030](../contracts/metatx.md#CTR-MTX-0030) (spec row R47): the merged `mtxExecute`, `mtxBatch` and `mtxShield` take `UASig`. The Rule text and `contracts/metatx.md` are rewritten by the build.
+Change (2026-11-10, ua-mtx-merge T19; pay-meta-tax spec §10; status: BUILT on branch `ua-mtx-merge`, UNAUDITED): owner Q7 (O16): `PayMeta.body` of schemas 2 and 3 holds several fields in `bytes` on chain, a commitment preimage never parsed (the class of the kind-specific signature encodings); named fields in node JSON and every client (T42 `9e3cf553`: the node builds the body from named fields, a hex body `HEX_ARGS_REFUSED`).

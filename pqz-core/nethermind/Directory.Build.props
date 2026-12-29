@@ -2,7 +2,7 @@
   <!-- P6f: every project here builds against the base image's assemblies (ref/, ref.sh). Tools that run outside the
        node (tests, harness, calibration) copy them into their output; the plugin never does. -->
   <PropertyGroup>
-    <!-- ARCH-POS-30 exception (deps round 2026-11-29): net10.0, runtime >= 10.0.15 (owner floor). .NET follows the LTS
+    <!-- ARCH-POS-0030 exception (deps round 2026-11-29): net10.0, runtime >= 10.0.15 (owner floor). .NET follows the LTS
          line: major 10 (LTS) until the next LTS; patch level the newest 10.0.x, never below 10.0.15 (owner 2026-11-29).
          The plugin compiles against and loads into the assemblies of the pinned Nethermind image (ref.sh); that image
          still runs 10.0.13 (no stable Nethermind image ships >= 10.0.15 yet: the hold beside BASE in the Dockerfile). -->

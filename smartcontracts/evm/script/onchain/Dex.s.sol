@@ -198,7 +198,7 @@ contract Dex is OnchainBase {
         IFactoryToken.TokenConfig memory c = _base("Onchain Dex R", "oDR");
         c.admin = _pad(a1);
         (c.initialSupply, c.initialHolder) = (1e12, a2);
-        // no control set at creation; group 3s (CTR-GOV-24): a1's issuer seat holds the list bits 8, 9 (off, enableable), so
+        // no control set at creation; group 3s (CTR-GOV-0024): a1's issuer seat holds the list bits 8, 9 (off, enableable), so
         // the token carries its terms (the `enableable` predicate); `_admin` lists the parties and switches the allow list on
         c.roles.issuer = _pad(a1);
         c.reg.termsHash = keccak256("onchain dex terms");
@@ -413,7 +413,7 @@ contract Dex is OnchainBase {
         dex.mtxHybridVia{gas: G}(p, address(exec), abi.encode(int256(0)));
     }
 
-    // ------------------------------------------------------------------ CLOSED_MARKETS, bit 29 (CTR-DEX-32)
+    // ------------------------------------------------------------------ CLOSED_MARKETS, bit 29 (CTR-DEX-0032)
 
     /// dexC and dexO are created closed (bit 29 at creation; open is the default). dexC lists A / B only and stays closed: in
     /// one batch the unlisted A / W fails (`MarketNotListed`, MatchFailed) and the listed A / B settles; its refusals on the
@@ -481,7 +481,7 @@ contract Dex is OnchainBase {
         dex = main;
     }
 
-    // ------------------------------------------------------------------ the settle outcome rule, measured payouts (CTR-DEX-16)
+    // ------------------------------------------------------------------ the settle outcome rule, measured payouts (CTR-DEX-0016)
 
     /// On dexO (open: no market listed there). SCaaS against SCaaS, exact (nothing measured): a1 1000 A for >= 1900 B at
     /// 0.3 %, a2 2000 B for 1000 A at 0.1 %: a1 credited 1994 B, a2 999 A. An outside fee-on-transfer maker (a3 sells 2000
@@ -570,7 +570,7 @@ contract Dex is OnchainBase {
         (p.outsideSell, p.outsideFloor) = (600, 1080);
     }
 
-    // ------------------------------------------------------------------ CTR-GOV-27, CTR-GOV-28: the chain word
+    // ------------------------------------------------------------------ CTR-GOV-0027, CTR-GOV-0028: the chain word
 
     /// A sibling chain's word refused by name, each with an own-word control: a token kind (kind 8, `R`: a1's own
     /// `renounceRole(9, own word)` runs, `renounceRole(8, sibling)` is refused) and the DEX (`disableFeature(29, own word)`
@@ -808,7 +808,7 @@ contract Dex is OnchainBase {
     // ------------------------------------------------------------------ negatives (eth_call on the final state)
 
     function _negatives() internal {
-        // an unlisted market refuses only on a closed DEX (CTR-DEX-32: open by default): `_closedMarkets` lists it on dexC
+        // an unlisted market refuses only on a closed DEX (CTR-DEX-0032: open by default): `_closedMarkets` lists it on dexC
         // the cancelled order filled again
         ITradeToken.UATradeOrder memory c = cancelled;
         _neg(

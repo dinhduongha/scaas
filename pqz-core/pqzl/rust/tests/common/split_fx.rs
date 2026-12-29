@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The split transfer fixture (R_TXS / R_TXS0, three-key spec K3-4), shared by tests/split.rs and tests/wipe.rs: keys,
+//! The split transfer fixture (R_TXS / R_TXS0, three-key spec K3-0004), shared by tests/split.rs and tests/wipe.rs: keys,
 //! T, the leg from `enc_leg_seed`'s seed, the sender's own ciphertext, the statement and the witness.
 #![allow(dead_code)]
 use pqzl::{enc_leg_seed, enc_seed, keygen, Enc, Key, N, PROOF_SYSTEM_SPLIT_ID};

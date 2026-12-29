@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! PqVault's records (spec §5.2), their ids and nonce scopes (§5.3), the wrap hash, the item AAD (§6.4) and the typed data each
-//! record is signed as (CTR-PQV-03, CTR-PQV-17): the byte formats of `smartcontracts/vectors/pqvault/records.json`, reproduced
+//! record is signed as (CTR-PQV-0003, CTR-PQV-0017): the byte formats of `smartcontracts/vectors/pqvault/records.json`, reproduced
 //! by `tests/vectors.rs`. The JSON of a record is the contract's named fields (`0x` hex, an integer as a decimal string), the
 //! form the SDK's `read_app` answers and `prepare_app_call` takes. No key here. UNAUDITED.
 use alloy::primitives::keccak256;
@@ -134,7 +134,7 @@ pub struct VaultCreate {
     pub pass_kdf: Num,
     pub pass_salt: B32,
     pub sealed_info: Bytes,
-    /// owner 2026-11-23 (controller call for PqVault, CTR-PQV-18): 0 flat wraps, the only mode this release accepts; last
+    /// owner 2026-11-23 (controller call for PqVault, CTR-PQV-0018): 0 flat wraps, the only mode this release accepts; last
     pub group_mode: Num,
 }
 
@@ -468,7 +468,7 @@ pub fn sig_json(s: &UaSig) -> Value {
     })
 }
 
-/// A `UASig` from a view's JSON (bounded: 16 members per level, CTR-UA-37's structure caps).
+/// A `UASig` from a view's JSON (bounded: 16 members per level, CTR-UA-0037's structure caps).
 pub fn sig_of(v: &Value) -> Option<UaSig> {
     let b = |x: &Value| unhex(x.as_str()?, BYTES_MAX);
     let n = |x: &Value| {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `pqz-offchain`: the off-chain verifier's entry (three-key spec K3-4; UNAUDITED). See `Cargo.toml` for why it is a
+//! `pqz-offchain`: the off-chain verifier's entry (three-key spec K3-0004; UNAUDITED). See `Cargo.toml` for why it is a
 //! crate of its own.
 
 use std::panic::catch_unwind;

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the DEX side of `TradeOrder` for SCaaS tokens (CTR-DEX-16, -17, -11, -03, -24): a new `SCaaSDex`
+**Goal:** Build the DEX side of `TradeOrder` for SCaaS tokens (CTR-DEX-0016, -0017, -0011, -0003, -0024): a new `SCaaSDex`
 implementation that `OpenFactory.createDex` clones, settling one taker against many makers per settlement through the
 tokens' `mtxTrade` (P2a), paying every party, splitting each fee between the submitter and the treasury, and ending every
 settlement with the DEX's balances unchanged. The built DEX is kept as `SCaaSDexV1` for the node until P5.
@@ -18,8 +18,8 @@ are P2b-2; the exchange path is P2c.
 **Tech Stack:** Solidity 0.8.37 (`osaka`), Foundry (forge 1.3.5), OpenZeppelin 5.2.0 (`ReentrancyGuardTransient`,
 `Math`, `Clones`), forge-std 1.16.2; `scaas-node` e2e (anvil) as the deploy check.
 
-**Spec:** `docs/contracts/dex.md` CTR-DEX-16, -17, -11, -03, -24, -19, -14 (DEX side for Path B), §10 invariants, §13,
-§14; `docs/contracts/token-wrappers.md` CTR-TOK-25 (factory); TODO.md §00 P2.
+**Spec:** `docs/contracts/dex.md` CTR-DEX-0016, -0017, -0011, -0003, -0024, -0019, -0014 (DEX side for Path B), §10 invariants, §13,
+§14; `docs/contracts/token-wrappers.md` CTR-TOK-0025 (factory); TODO.md §00 P2.
 
 ## Global Constraints
 
@@ -51,7 +51,7 @@ are P2b-2; the exchange path is P2c.
 ## Rulings (docs vs code) and defaults taken
 
 - **G1 — P2b is split:** P2b-1 (this plan: SCaaS legs), P2b-2 (outside legs: `DexOrder`, `DexPuller`, DEX-side
-  `mtxCancelOrders`/`mtxInvalidateNonces`, `checkOrder`, CTR-DEX-08 ERC-1271 cap), P2c (exchange path,
+  `mtxCancelOrders`/`mtxInvalidateNonces`, `checkOrder`, CTR-DEX-0008 ERC-1271 cap), P2c (exchange path,
   `setExchangeTarget`, `setListedOnly`). A market with an outside token can be listed (its kind is recorded) but a
   settlement with it reverts `OutsideLegNotBuilt(token)`.
 - **G2 — The built DEX becomes `SCaaSDexV1`** (`git mv`, contract and its two test files renamed) and stays deployed by the
@@ -99,11 +99,11 @@ pragma solidity ^0.8.24;
 
 import {ITradeToken} from "../trade/ITradeToken.sol";
 
-/// @title The DEX side of `TradeOrder` (CTR-DEX-16, -17, -11, -03, -24): one taker against many makers per settlement,
+/// @title The DEX side of `TradeOrder` (CTR-DEX-0016, -0017, -0011, -0003, -0024): one taker against many makers per settlement,
 ///        every leg pulled into the DEX through its token's `mtxTrade`, every party, fee share and refund paid in the
 ///        same call, and the DEX's balance of every token unchanged at the end.
 interface ISCaaSDex {
-    /// @notice Written once by `initialize` (CTR-DEX-24). `relayerSharePpm` of every fee goes to the submitter, the
+    /// @notice Written once by `initialize` (CTR-DEX-0024). `relayerSharePpm` of every fee goes to the submitter, the
     ///         rest to `treasury`. `listedOnly` belongs to the exchange path (P2c).
     struct DexConfig {
         address admin;
@@ -186,7 +186,7 @@ import {ITradeToken} from "../trade/ITradeToken.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {SaltedEIP712} from "../common/SaltedEIP712.sol";
 
-/// @title `SCaaSDex` (CTR-DEX-16, -17, -11, -03, -24): an EIP-1167 clone made by `OpenFactory.createDex`.
+/// @title `SCaaSDex` (CTR-DEX-0016, -0017, -0011, -0003, -0024): an EIP-1167 clone made by `OpenFactory.createDex`.
 /// @notice One settlement = one taker against 1..n makers at each maker's signed price (rounded in the maker's favour).
 ///         Every leg is pulled into the DEX through its sell token's `mtxTrade` (Path A: the exact fill, the token
 ///         checks every signed bound; Path B, `ESCROW`: the whole amount, the DEX checks the matched part and refunds
@@ -236,7 +236,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
-    // ------------------------------------------------------------------ init and admin (CTR-DEX-24, CTR-DEX-03)
+    // ------------------------------------------------------------------ init and admin (CTR-DEX-0024, CTR-DEX-0003)
 
     function initialize(address, uint64, DexConfig calldata cfg) external {
         if (msg.sender != FACTORY) revert NotFactory();
@@ -296,7 +296,7 @@ contract SCaaSDex is ISCaaSDex, SaltedEIP712, ReentrancyGuardTransient {
     function factory() external view returns (address) { return FACTORY; }
     function chainUid() external view returns (bytes32) { return CHAIN_UID; }
 
-    // ------------------------------------------------------------------ settle (CTR-DEX-16)
+    // ------------------------------------------------------------------ settle (CTR-DEX-0016)
 
     /// @notice Each settlement atomic; at least one must succeed, else the call reverts (the relayer's simulation
     ///         catches it).
@@ -420,7 +420,7 @@ index 363064d..7b4e356 100644
  import {IFactoryToken} from "./IFactoryToken.sol";
 +import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
  
- /// @title The one token factory of a chain (CTR-TOK-03, CTR-TOK-25): an append-only catalogue of implementations per
+ /// @title The one token factory of a chain (CTR-TOK-0003, CTR-TOK-0025): an append-only catalogue of implementations per
  ///        kind, EIP-1167 clones by `CREATE2` initialised in the same call, no power over any token it created.
 @@ -40,6 +41,13 @@ interface IOpenFactory {
      /// @notice `NORMAL*` 0 legs, `WRAPPED*` 1–8.
@@ -429,7 +429,7 @@ index 363064d..7b4e356 100644
 +    error DexVersionUnknown(uint64 version);
 +    error DexVersionAlreadyRegistered(uint64 version, address existing);
 +
-+    /// @notice DEX catalogue (CTR-DEX-24): append-only, versions from 1; the implementation must answer
++    /// @notice DEX catalogue (CTR-DEX-0024): append-only, versions from 1; the implementation must answer
 +    ///         `factory() == this` and `chainUid() == chainUid`.
 +    event DexImplementationRegistered(uint64 indexed version, address indexed implementation, address registrar);
 +    event DexCreated(address indexed dex, address indexed creator, uint64 version, address implementation, address admin);
@@ -444,9 +444,9 @@ index 363064d..7b4e356 100644
 +    function registerDexImplementation(uint64 version, address implementation) external;
 +    function dexImplementationOf(uint64 version) external view returns (address);
 +    function latestDexVersion() external view returns (uint64);
-+    /// @notice An `SCaaSDex` clone, `initialize(cfg)` in the same call (CTR-DEX-24).
++    /// @notice An `SCaaSDex` clone, `initialize(cfg)` in the same call (CTR-DEX-0024).
 +    function createDex(uint64 version, ISCaaSDex.DexConfig calldata cfg, bytes32 salt) external returns (address dex);
-+    /// @notice Advisory (clients and the node); tokens never consult it (CTR-DEX-19).
++    /// @notice Advisory (clients and the node); tokens never consult it (CTR-DEX-0019).
 +    function isDex(address dex) external view returns (bool);
 +    function dexVersionOf(address dex) external view returns (uint64);
  }
@@ -464,7 +464,7 @@ index 634464a..9e78774 100644
 +import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
  import {ITokenAdmin} from "../metatx/ITokenAdmin.sol";
  
- /// @title `OpenFactory` (CTR-TOK-03, CTR-TOK-25): the one token factory of a chain.
+ /// @title `OpenFactory` (CTR-TOK-0003, CTR-TOK-0025): the one token factory of a chain.
 @@ -32,6 +33,9 @@ contract OpenFactory is IOpenFactory {
      mapping(address => Info) private _info;
      mapping(address => mapping(address => address[])) private _wrappers;
@@ -479,7 +479,7 @@ index 634464a..9e78774 100644
          return _byUnderlying[underlying][index];
      }
  
-+    // ------------------------------------------------------------------ DEX (CTR-DEX-24)
++    // ------------------------------------------------------------------ DEX (CTR-DEX-0024)
 +
 +    function registerDexImplementation(uint64 version, address implementation) external {
 +        if (msg.sender != registrar) revert NotRegistrar();
@@ -539,7 +539,7 @@ import {ITradeToken} from "../../src/trade/ITradeToken.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {UID_, normalInit} from "./helpers/V2Fixture.sol";
 
-/// `SCaaSDex` as a factory clone (CTR-DEX-24) settling SCaaS legs (CTR-DEX-16, -17, -11): one taker against many makers,
+/// `SCaaSDex` as a factory clone (CTR-DEX-0024) settling SCaaS legs (CTR-DEX-0016, -0017, -0011): one taker against many makers,
 /// every leg pulled through its token's `mtxTrade`, every party paid in the same call, the fee split, conservation.
 contract DexTest is Test {
     uint256 constant ALICE_PK = 0xA11CE;
@@ -765,7 +765,7 @@ contract DexTest is Test {
         dex.settleOne(s, relayer);
     }
 
-    // ------------------------------------------------------------------ factory and admin (CTR-DEX-24, CTR-DEX-03)
+    // ------------------------------------------------------------------ factory and admin (CTR-DEX-0024, CTR-DEX-0003)
 
     function test_createDex_registry_andInitializeOnce() public {
         assertTrue(f.isDex(address(dex)));
@@ -847,7 +847,7 @@ index 0b04445..0ee989c 100644
  import {NormalToken} from "../src/metatx/NormalToken.sol";
 +import {SCaaSDex} from "../src/dex/SCaaSDex.sol";
  
- /// @title Shared deploy steps (CTR-GEN-05, CTR-GEN-06, NET-EVM-05): `chain_uid` from the RPC, the deterministic CREATE2
+ /// @title Shared deploy steps (CTR-GEN-0005, CTR-GEN-0006, NET-EVM-0005): `chain_uid` from the RPC, the deterministic CREATE2
  ///        deployer, the token factory with its implementations, the `chainUid()` gate.
 @@ -39,10 +40,10 @@ abstract contract DeployBase is Script {
          require(u != bytes32(0), "RPC gave no block 0 hash");
@@ -868,7 +868,7 @@ index 0b04445..0ee989c 100644
          _gate(address(none));
          vm.serializeAddress("deploy", "token_factory", address(f));
          vm.serializeAddress("deploy", "implementation_normal", address(none));
-+        // The DEX implementation (CTR-DEX-24): clones come from `createDex`; registered as DEX version 1.
++        // The DEX implementation (CTR-DEX-0024): clones come from `createDex`; registered as DEX version 1.
 +        SCaaSDex dexImpl = new SCaaSDex{salt: salt}(address(f), uid);
 +        if (register) f.registerDexImplementation(1, address(dexImpl));
 +        _gate(address(dexImpl));
@@ -888,10 +888,10 @@ index 0b04445..0ee989c 100644
 
 **Model:** Sonnet, effort medium.
 
-- `docs/contracts/dex.md`: CTR-DEX-16/17/11/03/24 "Transitional (BUILT, P2b-1)" notes (what is built; G1 outside legs and
+- `docs/contracts/dex.md`: CTR-DEX-0016/0017/0011/0003/0024 "Transitional (BUILT, P2b-1)" notes (what is built; G1 outside legs and
   G3 Path A/B division; the error names; G5 registry names; G2 `SCaaSDexV1`); §13 rewritten for the two contracts; §14
   forge rows that are now built. Net ≤ 0 lines. Component docs: "controller ruling, pending the owner", no G-ids.
-- `docs/contracts/token-wrappers.md` CTR-TOK-25 (`createDex` built with the G5 names) — net ≤ 0 lines.
+- `docs/contracts/token-wrappers.md` CTR-TOK-0025 (`createDex` built with the G5 names) — net ≤ 0 lines.
 - `docs/networks/evm.md`/`docs/contracts/README.md`: deploy JSON key `dex_implementation`.
 - `TODO.md`: P2b-1 done; P2b-2 and P2c open (list); MT-4 `SCaaSDex` domain salted (built for the new DEX).
   `HANDOFF.md`: new top section (state, built, G1–G7, sizes, next = P2b-2 plan).

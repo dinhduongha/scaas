@@ -1291,7 +1291,7 @@ async fn a_second_app_core_is_kept_apart() {
     );
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
+/// Owner 2026-11-22 (CLI-PQV-0015 (1)): KEM key rotation and an `msig` admin with a native member, V10e's rows. B stores
 /// KEM key version 1 through the SDK's `prepare_set_kem_key` (the registry's `setKemKey` check); A wraps the next epoch to it
 /// (`member_key` reads `kemKeyOf`); B opens the old epoch by its version-0 key and the new one by version 1, and reads every
 /// item. Then, in both modes, an `msig` M of A's UA and A's native EVM key (threshold 2, both slots accepted at registration)
@@ -1514,7 +1514,7 @@ async fn kem_rotation_and_msig_admin() {
         "both slots accepted"
     );
     say("msig admin registered");
-    // CLI-PQV-15 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
+    // CLI-PQV-0015 controller call 3: a slot not accepted signs nothing on this path (`MsigSlotInactive`), beside its twins: the
     // accepted slot signs, and the same slot signs once it accepts
     {
         use scaas_sdk::account::AcceptMembership;
@@ -1787,7 +1787,7 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
     )
 }
 
-/// Controller call 2026-11-22 (CLI-PQV-15, F2): PqVault's dedicated path on a registry line of two generations (its own
+/// Controller call 2026-11-22 (CLI-PQV-0015, F2): PqVault's dedicated path on a registry line of two generations (its own
 /// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
 /// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native

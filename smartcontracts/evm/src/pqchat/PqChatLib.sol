@@ -8,7 +8,7 @@ import {UAKinds} from "../ua/UAKinds.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 
 /// @title `PqChatLib`: the signed-record step of `PqChat`'s `createSession`, `rekey` and `postMessage` (owner 2026-11-28:
-///        the release's size split is an external library, linked; CTR-CHAT-32).
+///        the release's size split is an external library, linked; CTR-CHAT-0032).
 /// @notice Each function takes its entry's calldata as the entry received it (`PqChat` forwards `msg.data` under this
 ///         function's selector by `DELEGATECALL`, nothing appended), so it decodes the same record from the same bytes. It
 ///         checks the signer's portable signature over the record's typed digest under `PURPOSE_PQCHAT` (P7) against the

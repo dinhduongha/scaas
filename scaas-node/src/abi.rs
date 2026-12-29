@@ -9,21 +9,21 @@ use alloy::sol;
 use alloy::sol_types::SolInterface;
 
 sol! {
-    /// `MetaTxLib.MetaTransaction` (CTR-MTX-15): the signed call of one of the contract's own allowlisted functions.
+    /// `MetaTxLib.MetaTransaction` (CTR-MTX-0015): the signed call of one of the contract's own allowlisted functions.
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct MetaTransaction {
         address from; bytes data; uint256 batch; uint256 nonce; uint256 validUntil; uint32 mode;
         address relayer; uint256 fee; address feeRecipient;
     }
 
-    /// `MetaTxLib.MetaTransfer` (CTR-MTX-23): a token transfer (`entryRef = 0`) or payment.
+    /// `MetaTxLib.MetaTransfer` (CTR-MTX-0023): a token transfer (`entryRef = 0`) or payment.
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct MetaTransfer {
         address from; address to; uint256 value; bytes32 entryRef; uint256 batch; uint256 nonce; uint256 validUntil;
         uint32 mode; address relayer; uint256 fee; address feeRecipient;
     }
 
-    /// `MetaTxLib.UAMetaTransaction` (CTR-UA-19/26): `MetaTransaction` with `from` as an id (a native address
+    /// `MetaTxLib.UAMetaTransaction` (CTR-UA-0019/0026): `MetaTransaction` with `from` as an id (a native address
     /// zero-padded, or a registered SIGNING UA), signed under the UA purpose `metatx`.
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct UAMetaTransaction {
@@ -31,7 +31,7 @@ sol! {
         address relayer; uint256 fee; address feeRecipient;
     }
 
-    /// `MetaTxLib.UAMetaTransfer` (CTR-UA-26): `MetaTransfer` on the UA ledger, `from` and `to` ids.
+    /// `MetaTxLib.UAMetaTransfer` (CTR-UA-0026): `MetaTransfer` on the UA ledger, `from` and `to` ids.
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct UAMetaTransfer {
         bytes32 from; bytes32 to; uint256 value; bytes32 entryRef; uint256 batch; uint256 nonce; uint256 validUntil;
@@ -46,7 +46,7 @@ sol! {
         bytes32 salt; bytes32 payNo; bool save; uint16 schema; bytes body;
     }
 
-    /// `ITradeToken.TradeOrder` (CTR-DEX-13): signed in the sell token's domain (a `DexOrder` for an outside token).
+    /// `ITradeToken.TradeOrder` (CTR-DEX-0013): signed in the sell token's domain (a `DexOrder` for an outside token).
     #[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
     struct TradeOrder {
         address from; address receiveToken; uint256 amount; uint256 receiveAmount; uint256 minFill; uint256 fee;
@@ -58,7 +58,7 @@ sol! {
     #[derive(Debug, PartialEq, Eq)]
     struct TradeFill { uint256 sellFill; uint256 receiveFill; uint256 dexFee; address submitter; }
 
-    /// `ITradeToken.UATradeOrder` (CTR-DEX-25): `TradeOrder` with `from` / `destination` as ids (a native address
+    /// `ITradeToken.UATradeOrder` (CTR-DEX-0025): `TradeOrder` with `from` / `destination` as ids (a native address
     /// zero-padded, or a SIGNING UA), signed under the UA purpose `trade`. The same 13 ABI words in the same order.
     #[derive(Debug, PartialEq, Eq)]
     struct UATradeOrder {
@@ -76,21 +76,21 @@ sol! {
     #[derive(Debug, PartialEq, Eq)]
     struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
 
-    /// `ISCaaSDex.DexLeg` (CTR-DEX-26, typed-signing C6): one order in one settlement, explicit fields; `shape` 0 reads
+    /// `ISCaaSDex.DexLeg` (CTR-DEX-0026, typed-signing C6): one order in one settlement, explicit fields; `shape` 0 reads
     /// `order` + `sig`, 1 reads `uaOrder` + `auth`, the other pair stays zero; `fill` = its sell fill in this call.
     #[derive(Debug, PartialEq, Eq)]
     struct DexLeg {
         address sellToken; uint8 shape; TradeOrder order; UATradeOrder uaOrder; bytes sig; UASig auth; uint256 fill;
     }
 
-    /// `ISCaaSDex.ExchangeLeg` (CTR-DEX-20, -26): an exchange-path order, tagged as `DexLeg`.
+    /// `ISCaaSDex.ExchangeLeg` (CTR-DEX-0020, -0026): an exchange-path order, tagged as `DexLeg`.
     #[derive(Debug, PartialEq, Eq)]
     struct ExchangeLeg {
         address sellToken; uint8 shape; TradeOrder order; UATradeOrder uaOrder; bytes sig; UASig auth; uint256 sellFill;
         uint256 receiveFill;
     }
 
-    /// `ISCaaSDex.ExchangePlan` / `Interaction` (CTR-DEX-20): the exchange path's argument shapes.
+    /// `ISCaaSDex.ExchangePlan` / `Interaction` (CTR-DEX-0020): the exchange path's argument shapes.
     #[derive(Debug, PartialEq, Eq)]
     struct ExchangePlan { bytes32 ref; ExchangeLeg[] legs; address[] extraTokens; }
     #[derive(Debug, PartialEq, Eq)]
@@ -99,7 +99,7 @@ sol! {
     #[derive(Debug, PartialEq, Eq)]
     struct HybridPlan { bytes32 ref; DexLeg taker; DexLeg[] makers; uint256 outsideSell; uint256 outsideFloor; address[] extraTokens; }
 
-    /// `ITradeToken.LiquidityToken` / `LiquidityOrder` and `ISCaaSDex.LiquidityPlan` (CTR-DEX-30): one signed order in the DEX's
+    /// `ITradeToken.LiquidityToken` / `LiquidityOrder` and `ISCaaSDex.LiquidityPlan` (CTR-DEX-0030): one signed order in the DEX's
     /// domain, every field named; `int24` ticks sign-extended.
     #[derive(Debug, PartialEq, Eq)]
     struct LiquidityToken { address token; uint256 amount; }
@@ -112,11 +112,11 @@ sol! {
     #[derive(Debug, PartialEq, Eq)]
     struct LiquidityPlan { bytes32 ref; LiquidityOrder order; UASig auth; uint256[] pull; uint256 positionId; address[] extraTokens; }
 
-    /// An outside-token order (CTR-DEX-18): the `TradeOrder` signed in the DEX's domain with its sell token.
+    /// An outside-token order (CTR-DEX-0018): the `TradeOrder` signed in the DEX's domain with its sell token.
     #[derive(Debug, PartialEq, Eq)]
     struct DexOrder { address sellToken; TradeOrder order; }
 
-    /// One taker against one or more makers (CTR-DEX-16); `ref` is the submitter's (the venue's trade tag).
+    /// One taker against one or more makers (CTR-DEX-0016); `ref` is the submitter's (the venue's trade tag).
     #[derive(Debug, PartialEq, Eq)]
     struct Settlement { bytes32 ref; DexLeg taker; DexLeg[] makers; }
 
@@ -128,7 +128,7 @@ sol! {
     struct CancelDexOrder { DexOrder order; }
     struct InvalidateNonces { address from; uint256 batch; uint256 minNonce; }
 
-    /// A token's DEX-only liquidity pull (CTR-DEX-30): never a job; its selector is the ERC-165 id the pre-check asks.
+    /// A token's DEX-only liquidity pull (CTR-DEX-0030): never a job; its selector is the ERC-165 id the pre-check asks.
     #[derive(Debug)]
     interface ILiquidityPull {
         function mtxLiquidityPull(LiquidityOrder o, UASig auth, uint256 amount, address submitter) external;
@@ -161,7 +161,7 @@ sol! {
         function puller() external view returns (address);
         function marketListed(address a, address b) external view returns (bool);
         function tokenKind(address token) external view returns (uint8);
-        /// CTR-DEX-32: the exchange path's known-token check on a closed DEX; its factory and `features()` (bit 29
+        /// CTR-DEX-0032: the exchange path's known-token check on a closed DEX; its factory and `features()` (bit 29
         /// `CLOSED_MARKETS`), which the venue reads
         function tokenKnown(address token) external view returns (bool);
         function factory() external view returns (address);
@@ -170,7 +170,7 @@ sol! {
         function SMART_KEY_ACCOUNT_IMPL() external view returns (address);
         event LegSettled(bytes32 indexed ref, bytes32 indexed orderHash, address indexed from, address destination,
             uint256 sold, uint256 received, uint256 dexFee, uint256 refund, uint256 relayerShare, uint256 treasuryShare);
-        /// `LegSettled` of a shape-1 leg (CTR-DEX-26): `from` and `destination` are ids.
+        /// `LegSettled` of a shape-1 leg (CTR-DEX-0026): `from` and `destination` are ids.
         event UALegSettled(bytes32 indexed ref, bytes32 indexed orderHash, bytes32 indexed from, bytes32 destination,
             uint256 sold, uint256 received, uint256 dexFee, uint256 refund, uint256 relayerShare, uint256 treasuryShare);
         event MatchFailed(bytes32 indexed ref, bytes reason);
@@ -283,7 +283,7 @@ sol! {
         error PayRecordAmount(uint256 amount);
     }
 
-    /// `IUALedger` (CTR-UA-18/19/26): the UA ledger of every SCaaS token, off while `registry()` is 0 (a derived side then reverts
+    /// `IUALedger` (CTR-UA-0018/0019/0026): the UA ledger of every SCaaS token, off while `registry()` is 0 (a derived side then reverts
     /// `UALedgerOff`). Its signed entries are `IMtxIds`: they run for a native id at `registry() == 0` (ua-mtx-merge C, R9).
     #[derive(Debug)]
     interface IUALedger {
@@ -306,7 +306,7 @@ sol! {
         error UAUnauthorized(bytes32 ua);
     }
 
-    /// The merged entries on ids (ua-mtx-merge, CTR-MTX-30) the node relays and reads on a token, the router and the mandate
+    /// The merged entries on ids (ua-mtx-merge, CTR-MTX-0030) the node relays and reads on a token, the router and the mandate
     /// wallets (`UAMetaTxBase`, `IUALedgerViews`, `IERC20MetaTx`, `IMetaTokenV2`, `ITradeToken`): one form for a native id (an
     /// address zero-padded, its own key, no registry) and a derived UA; one nonce map. `SmartKeyAccount` keeps `IToken`'s
     /// address entries (`mtxNonce(address)`).
@@ -325,7 +325,7 @@ sol! {
         function mtxInvalidateNonces(bytes32 from, uint256 batch, uint256 newMin, UASig auth) external;
     }
 
-    /// `RelayFeeRouter` (CTR-MTX-27, ua-mtx-merge T2 / R28): a token fee to the relayer for a fee-less call; `from` and `payee` ids
+    /// `RelayFeeRouter` (CTR-MTX-0027, ua-mtx-merge T2 / R28): a token fee to the relayer for a fee-less call; `from` and `payee` ids
     /// (one `relay`, the old `uaRelay` under this name; the address `relay` is in `legacy/ua-mtx-merge/abi.rs`).
     #[derive(Debug)]
     interface IRelayFeeRouter {
@@ -339,7 +339,7 @@ sol! {
         error RelayTargetNoCode(address target);
     }
 
-    /// A service of the contract kind `service` (proposed NODE-JOB-25, spec 2026-11-09-service-pull §3.1, §8): each entry's
+    /// A service of the contract kind `service` (proposed NODE-JOB-0025, spec 2026-11-09-service-pull §3.1, §8): each entry's
     /// selector, its `<Op>`'s EIP-712 `encodeType`, the token it pulls (0: `<Op>` names it in `address token`); its domain is
     /// ERC-5267 `eip712Domain()` (`IToken`'s).
     #[derive(Debug)]
@@ -353,7 +353,7 @@ sol! {
         function getL1Fee(bytes _data) external view returns (uint256);
     }
 
-    /// `UARegistry`'s five writes (accounts.md §1.8, UA-8; CTR-UA-07: anyone may relay them): the call-table rows on
+    /// `UARegistry`'s five writes (accounts.md §1.8, UA-8; CTR-UA-0007: anyone may relay them): the call-table rows on
     /// `ua_registry`, and `register` / `registerMsig`'s `pqzPop` for the split rule ([`crate::guard::UA_REGISTER_SPLIT`]).
     /// typed-signing R1 (TS-D10 … TS-D12): the explicit ABI — `registerMsig` with a typed structure and `MemberSig[]`,
     /// `KemKey`, `UASig`; a hash-committed KEM key is filled by `setKemKey(ua, 0, kem, UASig())`. R1b (TS-D13):
@@ -373,7 +373,7 @@ sol! {
         struct BlsMultiKey { bytes aggKey; uint16 threshold; BlsMultiMember[] members; }
         function register(uint16 kind, bytes keyData, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function registerMsig(MsigStructure structure, UAAttrs attrs, MemberSig[] pop, bytes pqzPop) external returns (bytes32);
-        /// CTR-UA-44: an `msig`'s structure update on this registry (`version` = stored + 1, signed by a quorum of the stored structure).
+        /// CTR-UA-0044: an `msig`'s structure update on this registry (`version` = stored + 1, signed by a quorum of the stored structure).
         function updateMsig(bytes32 ua, uint64 version, MsigStructure structure, uint256 enabled, uint64 validUntilBlock, MemberSig[] sigs,
             bytes32 chainUid_) external;
         function registerWebAuthn(WebAuthnKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
@@ -388,7 +388,7 @@ sol! {
         function pqzKeyOf(bytes32 ua) external view returns (uint64 version, address ptr, bytes32 pqzPopHash, bool proven);
         function pqzKeyAt(bytes32 ua, uint64 version) external view returns (address ptr, bytes32 pqzPopHash, bool proven);
         function pqzKeyLatest(bytes32 ua) external view returns (uint64);
-        // the three-key model (K3-3, CTR-UA-43): scoped records, scope 0 (class 2) or the token (class 3); `openKem` the opening
+        // the three-key model (K3-0003, CTR-UA-0043): scoped records, scope 0 (class 2) or the token (class 3); `openKem` the opening
         // KEM key (present iff the scope's tokens have the opening on)
         function setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash, KemKey openKem,
             uint64 validUntilBlock, UASig sig) external;
@@ -401,19 +401,19 @@ sol! {
         event UAPqzKeyCurrent(bytes32 indexed ua, uint64 indexed version);
         event UAPqzScopedKeyCurrent(bytes32 indexed ua, address indexed scope, uint64 indexed version);
         function acceptMembership(bytes32 ua, MemberSig memberSig) external;
-        /// A derived id's authorization under a purpose (CTR-UA-07): reverts `UAUnauthorized(ua)` when it is not one; the venue
+        /// A derived id's authorization under a purpose (CTR-UA-0007): reverts `UAUnauthorized(ua)` when it is not one; the venue
         /// asks it for a derived seller's order, as the token's `authorize` does.
         function requireAuthorized(bytes32 ua, bytes32 purposeTag, bytes32 digest, UASig auth) external view;
-        /// NODE-JOB-29 (CTR-UA-23, owner 2026-11-15): one part of an ML-DSA key's expanded-key cache, derived on chain from `pk`;
+        /// NODE-JOB-0029 (CTR-UA-0023, owner 2026-11-15): one part of an ML-DSA key's expanded-key cache, derived on chain from `pk`;
         /// open to anyone (PERMISSIONLESS). Without a precompile `register` needs every part first, else `UAKeyNotCached(ua)`.
         function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32);
         function expandedKeyOf(bytes32 ua) external view returns (address[3] memory);
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         error UAKeyNotCached(bytes32 ua);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
-        /// has a precompile): NODE-JOB-29's `UA_KEY_NOT_CACHEABLE`.
+        /// has a precompile): NODE-JOB-0029's `UA_KEY_NOT_CACHEABLE`.
         error UAKeyCache(uint16 kind);
-        // spec 2026-11-19-registry-verify-only-kinds §11 (CTR-UA-65, CTR-UA-70): the line's identity and walks, read at start and
+        // spec 2026-11-19-registry-verify-only-kinds §11 (CTR-UA-0065, CTR-UA-0070): the line's identity and walks, read at start and
         // by the guard; `UAVerifyOnly` the registration of a kind this generation carries for the consumer checks only
         function chainUid() external view returns (bytes32);
         function generation() external view returns (uint8);
@@ -428,7 +428,7 @@ sol! {
             uint8 checkedPop, uint8 checkedPqzPop, uint8 checkedKem);
     }
 
-    /// Set-auditor (spec §8, CTR-GOV-31): the refusals of bit 32's setters on both confidential families (`IConfidentialToken`'s
+    /// Set-auditor (spec §8, CTR-GOV-0031): the refusals of bit 32's setters on both confidential families (`IConfidentialToken`'s
     /// four, Zether's two): `AuditorNotReady` stays `queued` ([`crate::guard`]), every other one `dead` by name.
     #[derive(Debug)]
     interface IAuditorSetter {
@@ -450,7 +450,7 @@ sol! {
         address feeRecipient;
     }
 
-    /// The router's bit-32 ops (CTR-GOV-31), decoded to read a held confirm's subject, target and value (closing review C2).
+    /// The router's bit-32 ops (CTR-GOV-0031), decoded to read a held confirm's subject, target and value (closing review C2).
     #[derive(Debug)]
     interface IAuditorRouter {
         function mtxSetAuditorKey(UAEnvelope e, address target, bytes newKey, uint32 epoch, bytes pop, bytes32 chainUid,
@@ -482,8 +482,8 @@ sol! {
             uint32 pqzVerifierEpoch; uint64 validUntil; }
         #[derive(PartialEq, Eq)]
         struct PqzSignedVerdict { PqzVerdict pqzVerdict; UASig sig; }
-        // round 3t (CTR-PQZ-36): + the verifier fee, its immutable cap, a live pending increase and its `eta`; the three-key model
-        // (CTR-PQZ-37): + the key class, `pqzOwnKey` and `pqzOpening` (words 11 and 12)
+        // round 3t (CTR-PQZ-0036): + the verifier fee, its immutable cap, a live pending increase and its `eta`; the three-key model
+        // (CTR-PQZ-0037): + the key class, `pqzOwnKey` and `pqzOpening` (words 11 and 12)
         struct PqzVerifyConfig { uint8 pqzVerifyMode; bytes32 verifier; bool fixed_; uint32 pqzVerifierEpoch; bytes32 pending;
             uint64 eta; uint64 noticePeriod; uint64 verifierFee; uint64 verifierFeeMax; uint64 verifierFeePending; uint64 verifierFeeEta;
             bool pqzOwnKey; bool pqzOpening; }
@@ -512,14 +512,14 @@ sol! {
         error PqzVerdictRequired();
         error PqzVerdictRejected();
         error PqzVerdictMismatch(uint8 field);
-        // ---- the three-key model (CTR-PQZ-40, -41): a form refused with the opening on, the public rollover there, the marks
+        // ---- the three-key model (CTR-PQZ-0040, -0041): a form refused with the opening on, the public rollover there, the marks
         error OpUnsupported();
         error RollOverSignedOnly();
         error SkipRange(uint256 index);
         error SkipTrivial(uint256 index);
         event PqzSkipped(bytes32 indexed ua, uint64 indexed keyVersion, uint64 index);
-        // ---- round 3t (CTR-PQZ-36, verifier fee spec §7, §10): the admin's setter, its events and refusals
-        function setVerifierFee(uint64 next, bytes32 chainUid_) external; // CTR-GOV-28: + the chain word
+        // ---- round 3t (CTR-PQZ-0036, verifier fee spec §7, §10): the admin's setter, its events and refusals
+        function setVerifierFee(uint64 next, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function confidentialFee() external view returns (uint256);
         event VerifierFeeProposed(uint64 current, uint64 next, uint64 eta);
         event VerifierFeeSet(uint64 previous, uint64 next);
@@ -543,7 +543,7 @@ sol! {
         event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     }
 
-    /// `MandateWallet` errors (CTR-ACC-06/07, CTR-ACC-12 in the merged form: ids): a job's revert reason names them, so the
+    /// `MandateWallet` errors (CTR-ACC-0006/0007, CTR-ACC-0012 in the merged form: ids): a job's revert reason names them, so the
     /// client re-reads `epoch(token)` and re-signs on `StaleEpoch`.
     #[derive(Debug)]
     interface IMandateWallet {
@@ -563,7 +563,7 @@ sol! {
     }
 
     /// `IRegulatedToken` (regulated-kinds spec §3.1; kinds 8-13): the controls, the views the venue's pre-check reads
-    /// (NODE-DEX-11), the events the indexer and the venue watch, and the errors the node names. Every function of the
+    /// (NODE-DEX-0011), the events the indexer and the venue watch, and the errors the node names. Every function of the
     /// interface is here: [`regulated_interface_id`] is their XOR, as `type(IRegulatedToken).interfaceId`.
     #[derive(Debug)]
     interface IRegulatedToken {
@@ -587,7 +587,7 @@ sol! {
         event TaxRecipientSet(bytes32 indexed taxRecipient);
         event PaymentTaxed(bytes32 indexed entryRef, bytes32 indexed payee, bytes32 indexed taxRecipient, bytes32 from,
             uint8 taxMode, uint256 tax, bytes32 digest);
-        /// Round 3s (spec 2026-11-10-token-lists.md §6.1, CTR-GOV-24): one event per account of a list edit.
+        /// Round 3s (spec 2026-11-10-token-lists.md §6.1, CTR-GOV-0024): one event per account of a list edit.
         event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
         event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
         error Frozen(bytes32 account);
@@ -629,7 +629,7 @@ sol! {
         error TaxExceedsAmount(uint256 tax, uint256 amount);
         error TaxMismatch(uint256 expected, uint256 got);
         error TaxRecipientIsPayee();
-        // the Change of CTR-GOV-28 in round 3zb + 3zc (O6): every role holder's direct entry takes the token's chain word last
+        // the Change of CTR-GOV-0028 in round 3zb + 3zc (O6): every role holder's direct entry takes the token's chain word last
         function freeze(bytes32 account, bytes32 ref, bytes32 recordId, bytes32 chainUid_) external;
         function unfreeze(bytes32 account, bytes32 ref, bytes32 chainUid_) external;
         function forceTransfer(bytes32 recordId, uint256 amount, bytes32 chainUid_) external;
@@ -648,7 +648,7 @@ sol! {
         function setAllowed(bytes32[] accounts, bool on, bytes32 chainUid_) external;
         function setDenied(bytes32[] accounts, bool on, bytes32 chainUid_) external;
         function listFlagsOf(bytes32 account) external view returns (uint8);
-        function enableFeature(uint8 bit, bytes32 chainUid_) external; // CTR-GOV-28: + the chain word
+        function enableFeature(uint8 bit, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function regulatedConfig() external view returns (RegulatedConfig);
         function freezeOf(bytes32 account) external view returns (FreezeState);
         function isFrozen(bytes32 account) external view returns (bool);
@@ -656,7 +656,7 @@ sol! {
         function order(bytes32 recordId) external view returns (OrderRecord);
     }
 
-    /// A body module's group (T66b §4.5): the liquidity mark of a DEX is a module of group 11 (CTR-DEX-30, spec §11).
+    /// A body module's group (T66b §4.5): the liquidity mark of a DEX is a module of group 11 (CTR-DEX-0030, spec §11).
     #[derive(Debug)]
     interface IModuleGroup {
         function moduleGroup() external view returns (uint8);
@@ -682,7 +682,7 @@ sol! {
         error WrapSubjectZero();
     }
 
-    /// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.4-§3.6, §4): the wrapped kinds' supply-cap refusals, decoded
+    /// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.4-§3.6, §4): the wrapped kinds' supply-cap refusals, decoded
     /// by name ([`supply_cap_refusal`]): a wrap or a mint above a cap, a cap setter's floors at its apply, the shape refusals.
     #[derive(Debug)]
     interface ISupplyCaps {
@@ -708,7 +708,7 @@ sol! {
 
     /// `IComplianceRegistry` (regulated-kinds spec §5; round 3r, spec 2026-11-10-admin-not-owner §5.3.1: the KYC provider): the
     /// two reads `canReceive` makes, read by the venue to compute `R` with `scaas_ua::regulated::can_receive` and to know the
-    /// receiver's compliance row `validUntil` (NODE-DEX-11, `ATTESTATION_SHORTER`); its events and errors, decoded by name.
+    /// receiver's compliance row `validUntil` (NODE-DEX-0011, `ATTESTATION_SHORTER`); its events and errors, decoded by name.
     #[derive(Debug)]
     interface IComplianceRegistry {
         event KycProviderSet(bytes32 indexed provider, uint32 indexed providerId, bool enabled);
@@ -727,7 +727,7 @@ sol! {
     }
 
     /// `IOpenFactory.infoOf` (factory index spec §8.6): the record of a contract the chain's factory made, read for the generic
-    /// factory-class rule (`guard::Rule::FactoryClass`; `PqChat` is class 3, topics spec P45; `PqVault` class 4, CTR-PQV-13); no owner since round 3r R1.
+    /// factory-class rule (`guard::Rule::FactoryClass`; `PqChat` is class 3, topics spec P45; `PqVault` class 4, CTR-PQV-0013); no owner since round 3r R1.
     #[derive(Debug)]
     interface IOpenFactory {
         struct Created {
@@ -735,7 +735,7 @@ sol! {
             uint64 createdBlock; uint64 createdAt;
         }
         function infoOf(address c) external view returns (Created memory);
-        /// CTR-DEX-18 / CTR-DEX-32: a token is SCaaS iff the factory made it from a registered release (`version != 0`).
+        /// CTR-DEX-0018 / CTR-DEX-0032: a token is SCaaS iff the factory made it from a registered release (`version != 0`).
         function versionOf(address token) external view returns (uint8 kind, uint64 version);
         /// Owner 2026-11-12: a generic release (`mtxCreateInstance` is checked against it before the simulation).
         struct ReleaseId { uint16 contractClass; uint16 kind; uint64 version; }
@@ -746,7 +746,7 @@ sol! {
         function classReleaseOf(ReleaseId calldata id) external view returns (ClassRelease memory);
     }
 
-    /// The chain's `GovernanceRouter` under G1 (CTR-GOV-33): a derived subject's nonce for an op on `target` is keyed by the
+    /// The chain's `GovernanceRouter` under G1 (CTR-GOV-0033): a derived subject's nonce for an op on `target` is keyed by the
     /// registry the router checks it on (`registryFor(target)`), so the node reads it here, not with `mtxNonce`.
     #[derive(Debug)]
     interface IGovRouterNonce {
@@ -824,7 +824,7 @@ pub fn own_list_refusal(reason: &str, subject: alloy::primitives::B256) -> Optio
     (a == subject).then_some(code)
 }
 
-/// Group 3l (wrap limits spec §9, NODE-LANE-09's class): a wrap or an unwrap a wrap limit refuses at simulation. A window ends,
+/// Group 3l (wrap limits spec §9, NODE-LANE-0009's class): a wrap or an unwrap a wrap limit refuses at simulation. A window ends,
 /// a member is added, a redeemer is granted or a later wrap raises the entitlement, so the payload may still land: the job stays
 /// `queued` with `WRAP_LIMIT_REFUSED: <named error>`, never `dead` (expiry or the attempt cap ends it), and no grief score.
 /// `WrapControlNeedsHybrid` (a creation refusal, permanent) is not in the class. `reason` is a `decode_revert` string.
@@ -840,7 +840,7 @@ pub fn wrap_limit_refusal(reason: &str) -> Option<&'static str> {
     LIFTABLE.into_iter().find(|n| *n == name)
 }
 
-/// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §4's verdict table): a supply-cap refusal by name and whether a later
+/// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §4's verdict table): a supply-cap refusal by name and whether a later
 /// block may lift it (`true`: a wrap or a mint above a cap, which an unwrap or a cap change lifts; a setter's floor at its apply,
 /// which supply or the other setter lifts; `false`: the shape refusals `MaxSupplyInvalid`, `MaxWrapSupplyInvalid`, never). The
 /// node keeps a liftable one `queued` with `SUPPLY_CAP_REFUSED: <named error>`. `reason` is a `decode_revert` string.
@@ -901,7 +901,7 @@ pub const PROOF_STORE_LOG: u8 = 1;
 /// verifier's next epoch, an `eta` reached, a registration: back in the queue, never `dead`) or never (`false`: the op's own
 /// shape, a fixed verifier, the wrong mode). `reason` is a `decode_revert` string.
 pub fn pqz_verdict_refusal(reason: &str) -> Option<(&'static str, bool)> {
-    // round 3t (CTR-PQZ-36): the fee setter's `VerifierFeeNotReady` / `VerifierFeePending` liftable, `VerifierFeeAboveMax` /
+    // round 3t (CTR-PQZ-0036): the fee setter's `VerifierFeeNotReady` / `VerifierFeePending` liftable, `VerifierFeeAboveMax` /
     // `VerifierFeeSame` final
     const LIFTABLE: [&str; 9] = [
         "PqzVerdictMismatch",
@@ -945,7 +945,7 @@ pub fn pqz_refusal(reason: &str) -> Option<PqzRefusal> {
 }
 
 sol! {
-    /// CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §6, §8; plan T4): `IPqChat`'s and `IPqChatTreeViews`' records and views the
+    /// CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §6, §8; plan T4): `IPqChat`'s and `IPqChatTreeViews`' records and views the
     /// node's whole-set guard reads (`crate::tree_set`), copied from `smartcontracts/evm/src/pqchat/` and `pqgroup/IPqGroupTree.sol`.
     #[derive(Debug, PartialEq, Eq)]
     struct TreeAdd { uint32 leaf; bytes32 ua; uint64 keyId; bytes32 via; bytes32 kemHash; }
@@ -1141,7 +1141,7 @@ mod tests {
 
     #[test]
     fn regulated_interface_id_is_the_xor_of_its_functions() {
-        // CTR-GOV-28: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
+        // CTR-GOV-0028: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
         // 3zb + 3zc (the twelve regulated entries take the holder's chain word): 0xbf2cb59a -> 0xc28996b2, the forge artifact's
         // methodIdentifiers XORed
         assert_eq!(regulated_interface_id(), [0xc2, 0x89, 0x96, 0xb2]);
@@ -1444,7 +1444,7 @@ mod tests {
 
     /// The node's reader of `smartcontracts/vectors/governance/regulated_kat.json` (regulated-kinds spec §7; forge writes it
     /// from a real kind-8 token): every refused transition's `error.data`, the contract's own bytes, decodes to the error its
-    /// `sig` names; the `R` rows are what `scaas_ua::regulated::can_receive` answers (the venue's pre-check, NODE-DEX-11); the
+    /// `sig` names; the `R` rows are what `scaas_ua::regulated::can_receive` answers (the venue's pre-check, NODE-DEX-0011); the
     /// `recordId` rows are `record_id`'s.
     #[test]
     fn regulated_kat_rows_read_by_the_node() {

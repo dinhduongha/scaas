@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Bitcoin reads (SDK plan T36's read part; decisions CLI-SDK-32's Change of 2026-11-21, Q-D4 both): Esplora REST for an address's
+//! Bitcoin reads (SDK plan T36's read part; decisions CLI-SDK-0032's Change of 2026-11-21, Q-D4 both): Esplora REST for an address's
 //! UTXOs, history, a transaction's status and the fee estimates; Bitcoin Core JSON-RPC for the cross-checks
 //! ([`cross_check`]: Esplora's tip hash at its height equals Core's, and every UTXO to spend is unspent in Core with the same
 //! value and script, else [`BitcoinCrossCheck`] by name). Two endpoint lists, each with its own credentials (Core's
 //! `authorization` header is the app's own `EndpointAuth::Header`). The network identity of both is the block-0 hash; Esplora's
 //! head is its tip height. Every answer is bounded (16 MiB, depth 64 by the family client; a text answer 80 bytes; at most
 //! [`UTXO_MAX`] UTXOs, [`PAGE_MAX`] history entries); amounts are satoshis as `u64` up to 21·10^14. The address is the caller's
-//! (`ua-rs`'s segwit form, CLI-SGN-52), refused unless it is 14 to 90 lower-case bech32 characters. No key, no signing
-//! (CLI-RPC-01). UNAUDITED.
+//! (`ua-rs`'s segwit form, CLI-SGN-0052), refused unless it is 14 to 90 lower-case bech32 characters. No key, no signing
+//! (CLI-RPC-0001). UNAUDITED.
 use crate::family::{Client, FamilyError};
 use crate::pool::{BlockChoice, Probe};
 use crate::{EndpointFailure, FailureKind};

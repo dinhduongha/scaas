@@ -878,7 +878,7 @@ sealed class PayBody with _$PayBody {
       PayBody_Ciphertext;
 }
 
-/// A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+/// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 class PayMeta {
   /// `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
   /// the same pay lane, however its ids and amounts are spelt)
@@ -1021,7 +1021,7 @@ class PayWithTax {
           envelope == other.envelope;
 }
 
-/// `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+/// `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 class PayeeFee {
   final KeyRef signer;
   final String chain;
@@ -1129,7 +1129,7 @@ class Payment {
           relayer == other.relayer;
 }
 
-/// `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+/// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 /// gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 class RelayFee {
   final KeyRef signer;

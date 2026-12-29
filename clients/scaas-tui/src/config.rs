@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The TUI's files (spec §10, CLI-TUI-06, CLI-TUI-12): `$XDG_CONFIG_HOME/scaas/tui.toml` (the session's settings and lower
+//! The TUI's files (spec §10, CLI-TUI-0006, CLI-TUI-0012): `$XDG_CONFIG_HOME/scaas/tui.toml` (the session's settings and lower
 //! caps) and the endpoint overlay `$XDG_CONFIG_HOME/scaas/endpoints.toml` (named endpoints added to a chain profile, a stronger
 //! policy, credentials by file or environment variable name). Every file is bounded (64 KiB) and parsed with unknown fields
 //! refused; a refusal names its code and where, never a value from the file (no URL, no credential). UNAUDITED.
@@ -48,7 +48,7 @@ pub enum Keymap {
     Vim,
 }
 
-/// Lower caps only (CLI-TUI-12): decimal wei, gas.
+/// Lower caps only (CLI-TUI-0012): decimal wei, gas.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Caps {
@@ -65,7 +65,7 @@ pub struct TuiConfig {
     pub idle_secs: u64,
     pub colour: bool,
     pub ascii: bool,
-    /// CLI-TUI-14: public values by OSC 52, off by default
+    /// CLI-TUI-0014: public values by OSC 52, off by default
     pub clipboard: bool,
     pub keymap: Keymap,
     pub default_chain_profile: Option<String>,
@@ -187,7 +187,7 @@ struct OverlayProfile {
     gateways: Vec<OverlayEndpoint>,
 }
 
-/// How the endpoints screen shows an added endpoint (CLI-TUI-06): its host, or its label only.
+/// How the endpoints screen shows an added endpoint (CLI-TUI-0006): its host, or its label only.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Show {

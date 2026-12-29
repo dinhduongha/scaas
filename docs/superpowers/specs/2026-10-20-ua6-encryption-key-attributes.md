@@ -4,19 +4,19 @@
 (U1–U20) are controller proposals inside the owner's rulings and stand until the owner overrides them. Implementation
 plan: [`2026-10-20-ua6-encryption-key-attributes.md`](../plans/2026-10-20-ua6-encryption-key-attributes.md).
 
-**Inputs.** Owner rulings in [decisions.md](../../decisions.md): **CTR-UA-30** and its two Change lines of 2026-10-20
+**Inputs.** Owner rulings in [decisions.md](../../decisions.md): **CTR-UA-0030** and its two Change lines of 2026-10-20
 (UA = the actor that signs and answers for a write; the PQZ key is an attribute of a PQ signer, supplied in `register`,
 immutable, one UA per key; the Zether key is the UA, "self" mode; `authRef` removed entirely, Zether included);
-**CTR-ZTH-32** Change 2026-10-20 (classical Zether on BLS12-381 only; the bn254 line to `legacy/`); CTR-UA-29 (per-kind
-index), CTR-UA-10 / -14 / -16 / -17, CTR-PQZ-06 Change lines of 2026-10-20 (fees to the public UA-ledger balance; the
-four transfer flows; proof-free shield), CTR-PQZ-12 / -13. Research: [`ua-identity.md`](../../research/ua-identity.md)
+**CTR-ZTH-0032** Change 2026-10-20 (classical Zether on BLS12-381 only; the bn254 line to `legacy/`); CTR-UA-0029 (per-kind
+index), CTR-UA-0010 / -0014 / -0016 / -0017, CTR-PQZ-0006 Change lines of 2026-10-20 (fees to the public UA-ledger balance; the
+four transfer flows; proof-free shield), CTR-PQZ-0012 / -0013. Research: [`ua-identity.md`](../../research/ua-identity.md)
 (§6 minimal design, §7 migration list; §8 superseded by §9), [`shield-and-key-reuse.md`](../../research/shield-and-key-reuse.md)
 §1 (leaked `x` = full loss, accepted). Normative text today: [accounts.md](../../contracts/accounts.md) §1.6–§1.8,
-[zether.md](../../contracts/zether.md) §13, CTR-ZTH-51, [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §6,
+[zether.md](../../contracts/zether.md) §13, CTR-ZTH-0051, [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §6,
 §7.2, §7.10.
 
 **Dependency.** Plan Task 5h ([spec](2026-10-20-pqz-state-redesign.md), [plan](../plans/2026-10-20-pqz-state-redesign.md);
-being updated in parallel for the `K_MAX = 16,384` ruling and the proof-free shield). CTR-UA-30 orders UA-6 **before**
+being updated in parallel for the `K_MAX = 16,384` ruling and the proof-free shield). CTR-UA-0030 orders UA-6 **before**
 5h; the `R_REG` message change of UA-6 reaches SCaaS testnet together with 5h's `proofSystemId` bump (the "16k" id, which
 also carries the B-1 transcript fix) in the roll-out of plan fs3 Task 13 (§9).
 
@@ -26,7 +26,7 @@ also carries the B-1 transcript fix) in the roll-out of plan fs3 Task 13 (§9).
 `src/zether/ZetherLib.sol` (`rollOverSigned` 335, `setRollOverMode` 357, `_check` 604, `registeredOn` 597),
 `src/zether/ZetherTypes.sol`, `src/ua/verifiers/PairingVerifiers.sol` (`ZetherSchnorrBn254Verifier` 116),
 `src/metatx/ERC20MetaTx.sol` (`_checkTo` 426), `clients/ua-rs/src/lib.rs`, `smartcontracts/vectors/ua/`,
-`smartcontracts/vectors/pqz/statement_register.json`, `pqz-core/stmt/src/lib.rs`, `docs/node/gateway.md` NODE-GW-03.
+`smartcontracts/vectors/pqz/statement_register.json`, `pqz-core/stmt/src/lib.rs`, `docs/node/gateway.md` NODE-GW-0003.
 
 ## 1. Summary
 
@@ -60,15 +60,15 @@ removed: mapping(bytes32 ua => bytes32) _authRef
   separate mapping costs one cold SLOAD only on the PQZ paths that need it.
 - **PQZ key storage:** SSTORE2 of the key bytes, as `keyPtr` today (16,384 B now; 20,608 B after the 16k parameter set,
   still under EIP-170 for the data contract). The registry does **not** hard-code the length: `PqzKeyVerifier.verifyPop`
-  already refuses any key that is not exactly `PqzCt.PK` bytes with every coefficient `< q` (CTR-PQZ-13 change
+  already refuses any key that is not exactly `PqzCt.PK` bytes with every coefficient `< q` (CTR-PQZ-0013 change
   2026-10-16), so the registry stays unchanged when 5h changes `PK`.
-- **Uniqueness (CTR-UA-30 (4)):** the PQZ key claims `keyHash = keccak256(GROUP("pqz-mlwe") ‖ pqzKey)` in the existing
+- **Uniqueness (CTR-UA-0030 (4)):** the PQZ key claims `keyHash = keccak256(GROUP("pqz-mlwe") ‖ pqzKey)` in the existing
   `_keyOwner` map, read through the predecessor as today; a second registration with the same key reverts
   `UAKeyInUse(keyHash, owner)` whichever kind (single key or `msig`) tries it. The group name `pqz-mlwe` and its tag stay,
   so the keyHash bytes are those of today.
-- **Immutability:** `_pqzKey[ua]` is written only inside `register`. Ids keep their derivation (CTR-UA-30 (1)), so the
+- **Immutability:** `_pqzKey[ua]` is written only inside `register`. Ids keep their derivation (CTR-UA-0030 (1)), so the
   PQZ key is **not** in the id: a PQ signer registered without a PQZ key can never get one (a new signing key is a new
-  UA, CTR-UA-13). Wallets register the PQZ key with the signer from the start.
+  UA, CTR-UA-0013). Wallets register the PQZ key with the signer from the start.
 
 ## 3. `register` per kind (U2–U5)
 
@@ -79,7 +79,7 @@ function register(uint16 kind, bytes calldata keyData, bytes calldata pop, bytes
 
 | Kind | `keyData` | `pop` | `pqzKey` | `pqzPop` |
 |---|---|---|---|---|
-| native ids | no registration (CTR-UA-06) | — | — | — |
+| native ids | no registration (CTR-UA-0006) | — | — | — |
 | classical single key 0x0100–0x0108, group 0x0110–0x0113 | as today | as today, over `uaMessage(kind, POP, popDigest(ua, 0))` (bytes unchanged) | empty (`UAPqzHolder` otherwise) | empty |
 | `zether-bls12381` 0x0141 | `Y` (128 B) | Zether Schnorr by `x` over `uaMessage(0x0141, POP, popDigest(ua, 0))` | empty | empty |
 | `slhdsa128s` 0x0133 | `pk` (32 B) | as today | empty (U3) | empty |
@@ -93,7 +93,7 @@ function register(uint16 kind, bytes calldata keyData, bytes calldata pop, bytes
 holders: the same selector for every kind (node gateway, clients), and the argument slots of the removed
 `(authRef, authPop)` pair are reused. A separate `registerWithPqzKey` was rejected: two entry points for one record.
 
-**U3 — the holder set** (CTR-UA-30 (3), CTR-PQZ-12): single-key holders are `mldsa44`, `mldsa65` and `fndsa512` (the
+**U3 — the holder set** (CTR-UA-0030 (3), CTR-PQZ-0012): single-key holders are `mldsa44`, `mldsa65` and `fndsa512` (the
 owner's list; `fndsa512` registers only where the chain enables its verifier, so "later" needs no registry change);
 `slhdsa128s` is **not** a direct holder (not in the owner's list; a 7,856-byte signature and a ≈ 1.4 M gas cap on every
 spend) but counts as PQ weight inside an `msig`, as built (`_isPq` = 0x0130–0x0133). An `msig` holds a PQZ key iff the
@@ -168,14 +168,14 @@ function verifyCap(uint16 kind) external view returns (uint64);   // verifyCap(0
 `recordOf` returns the pointer (as `Record.keyPtr`): the token copies the key straight into its statement buffer with
 `EXTCODECOPY`, and returning 16–20 KB of `bytes` through a call would copy it twice. Wallets read the key with
 `eth_getCode(pqzKey)` minus the leading `STOP` byte (as the SSTORE2 convention of `keyOf`). The event carries the pointer
-(20 B) instead of today's 16 KB `pk` (≈ 0.13 M gas of log data saved); the bytes are in state (CTR-PQZ-07's rule).
+(20 B) instead of today's 16 KB `pk` (≈ 0.13 M gas of log data saved); the bytes are in state (CTR-PQZ-0007's rule).
 `keyOf(ua)` keeps returning the signer's own stored key (ML-DSA `pk`, Zether `Y`, …). No `pqzKeyOf(bytes)` view: one
 pointer read serves every reader.
 
 **Kind table.** The registry's slot 12 (`zether-bn254`) goes; slot 18 (today `pqz-mlwe`) stays, now meaning "PQZ key
 verifier and its cap" (`KindConfig(0x0142, PqzKeyVerifier, cap)` at deploy). The generation rule keeps 0x0142 in at most
 one generation per chain (its keyHash group `pqz-mlwe`, `_groupInPredecessor`), because gen 1 cannot see a key claimed
-in gen 2. On every chain but the SCaaS testnet slot 18 is 0: a `pqzKey` reverts `UAKindDisabled(0x0142)` (CTR-PQZ-01).
+in gen 2. On every chain but the SCaaS testnet slot 18 is 0: a `pqzKey` reverts `UAKindDisabled(0x0142)` (CTR-PQZ-0001).
 
 ## 4. How PQZ tokens find the key (U7)
 
@@ -193,12 +193,12 @@ in gen 2. On every chain but the SCaaS testnet slot 18 is 0: a `pqzKey` reverts 
 - The `authDigest` covers the header ids, so the signer's ML-DSA / `msig` signature binds `fromUA`, the recipients and
   their keys (unchanged argument). Purpose `zether-auth` keeps its bytes (no vector churn).
 - The auditor (`auditorUA`) must be a holder (it gets a signing UA it may never use); every credited leg must be a holder
-  (`AccountNotRegistered`). Fees go to the beneficiary's **public UA-ledger balance** (CTR-PQZ-06 change 2026-10-20), so
+  (`AccountNotRegistered`). Fees go to the beneficiary's **public UA-ledger balance** (CTR-PQZ-0006 change 2026-10-20), so
   the beneficiary is any UA-ledger receiver (5h builds that); it needs no PQZ key.
-- `pqzShield` (proof-free per the latest CTR-PQZ-06 change) burns the signer's public balance and credits a holder's
+- `pqzShield` (proof-free per the latest CTR-PQZ-0006 change) burns the signer's public balance and credits a holder's
   accumulator; shielding to another account requires that account to be a holder.
 - A leaked PQZ secret is a read-only breach (spends need the signer's signature); for an `msig` holder the PQZ secret is
-  one view / prove key held by an operator, every spend needs the m-of-n (CTR-UA-30 (3)). This replaces the
+  one view / prove key held by an operator, every spend needs the m-of-n (CTR-UA-0030 (3)). This replaces the
   `survivesEncKeyLeak` wording for PQZ.
 
 ## 5. Zether "self" mode without `authRef` (U8, U9)
@@ -210,11 +210,11 @@ in gen 2. On every chain but the SCaaS testnet slot 18 is 0: a `pqzKey` reverts 
 | `register` PoP | Schnorr by `x` over `popDigest(ua, authRef)` | over `popDigest(ua, 0)` (bytes as today's self accounts) |
 | UA-ledger writes of the Zether UA's public balance (`ua*`, `uaExecute(zetherShield)`, trade) | impossible (Zether never signs through `requireAuthorized`, never a UA-ledger receiver) | Schnorr by `x` through `requireAuthorized` under the write's purpose; the Zether UA receives on the UA ledger (U8) |
 
-**U8 — the Zether kind joins SIGNING, not MEMBER.** CTR-UA-30 (2) puts the Zether account's public balance and its
+**U8 — the Zether kind joins SIGNING, not MEMBER.** CTR-UA-0030 (2) puts the Zether account's public balance and its
 confidential account under one id; spending that public balance is a UA-ledger write the Zether UA must sign, and by the
 owner's definition a key that signs a write is a UA. So `zether-bls12381` joins the SIGNING set: `requireAuthorized`
 accepts it for every purpose (the verifier is `ZetherSchnorrBls12381Verifier`, `auth.keyData` empty as a stored kind),
-`_checkTo` accepts it as a UA-ledger receiver, and parity (CTR-UA-27) applies. It stays **out of MEMBER** (a hot key the
+`_checkTo` accepts it as a UA-ledger receiver, and parity (CTR-UA-0027) applies. It stays **out of MEMBER** (a hot key the
 wallet holds in software for every balance read, shield-and-key-reuse.md §1 risk 2; keeping it out of `msig`s is the
 smaller change) and out of the PQZ holder set. Domain separation is unchanged: Schnorr hashes
 `"SCAAS-ZETHER-SCHNORR-V1" ‖ R ‖ Y ‖ uaMessage(kind, purpose, digest)`; proofs have their own transcripts. **Owner
@@ -226,7 +226,7 @@ every proof-covered entry point (`zetherTransfer`, `…Compact`, `…NoBundle`, 
 call (the `_authRef` read and the `authSig` calldata saved per spend; `kindOf(from)` replaces the call; U18 measures it). Kept rejected alternative: keep the argument and require it
 empty.
 
-**Removed** (CTR-UA-30 Change 2026-10-20): the `authRef` field and `authPop`; purpose `authref`
+**Removed** (CTR-UA-0030 Change 2026-10-20): the `authRef` field and `authPop`; purpose `authref`
 (`PURPOSE_AUTHREF`, the tag `scaas.ua.purpose.authref.v1`, the `_coSign` step); error `UAAuthRef`;
 `requireZetherAuthorized`, `_zetherAuthorized`, `_zetherOwner`, `_zetherViaPredecessor`; `_checkAuthRef`,
 `_checkPqzAuthRef` (rewritten as the U3 holder rule); the "BLS UA on the curve of `Y`" refusal (it constrained the
@@ -237,13 +237,13 @@ becomes a wallet derivation rule, already true for the separate derivation trees
 
 ## 6. `zether-bn254` to `legacy/` (U10)
 
-Per CTR-ZTH-32 (2026-10-20): `UAKinds.ZETHER_BN254`, its name / tag / group rows, `ZetherSchnorrBn254Verifier`
+Per CTR-ZTH-0032 (2026-10-20): `UAKinds.ZETHER_BN254`, its name / tag / group rows, `ZetherSchnorrBn254Verifier`
 (`PairingVerifiers.sol` 116), registry slot 12, `ZetherTypes.KIND_ZETHER_BN254` / `TAG_ZETHER_BN254` and the length
 switch in `toUA` / `kindOf`, `DeployBase` steps, the bn254 rows of `kinds.json` / `signatures.json`, the bn254 Zether
 key vectors (`r33_keys.json` rows) and the client kind rows move to `smartcontracts/evm/legacy/ua6/` and the clients'
 legacy folders (backup, not delete). The `bn254-g1` group stays (`schnorr-bn254`, `musig2-bn254`, `frost-bn254`).
 
-**Split with 5h.** CTR-ZTH-32 says "built with UA-6 (kind) and plan Task 5h (tokens)". The Zether fixture registers
+**Split with 5h.** CTR-ZTH-0032 says "built with UA-6 (kind) and plan Task 5h (tokens)". The Zether fixture registers
 bn254 accounts (`ZetherFixture._deploy(useBls = false)`, used by most Zether suites), so the kind cannot leave while the bn254 token line
 still runs. Proposal: **UA-6 moves the whole bn254 Zether line** (kind, Schnorr verifier, the bn254 token verifier
 instances and `proofSystemId`, deploy steps, fixtures switched to `useBls = true`, bn254 KATs and prover-cross tests to
@@ -252,31 +252,31 @@ If the parallel 5h update keeps it, whichever branch lands second drops its copy
 
 ## 7. Per-kind index and decoys (U11)
 
-Each UA stays in its kind's list (`uaCount(kind)`, CTR-UA-29), `msig` included. A holder is **also** appended to the list
+Each UA stays in its kind's list (`uaCount(kind)`, CTR-UA-0029), `msig` included. A holder is **also** appended to the list
 of key `0x0142` — the "PQZ-capable" list — read with the same `uaCount(0x0142)`, `uaAt(0x0142, i)`,
 `uaPage(0x0142, …)`. Reason: PQZ decoy legs need recipients with a PQZ key; the `mldsa65` list mixes holders and
 non-holders and the `msig` list is mostly classical, so a wallet would otherwise filter by one `recordOf` per candidate,
 and a per-kind filter leaks which kind the real recipient is. One list across kinds gives one anonymity set per chain.
 `Record.index` keeps the kind-list position (`uaIndex`); the PQZ list has no reverse index (no reader needs one). Cost
-≈ +27 k gas per holder registration (one more append, as measured for CTR-UA-29). Generations: the `0x0142` list lives
+≈ +27 k gas per holder registration (one more append, as measured for CTR-UA-0029). Generations: the `0x0142` list lives
 in the generation that enables 0x0142 (one per chain, §3.2). Classical Zether decoys keep using the `0x0141` list.
 
-The decoy rule of CTR-UA-29's 2026-10-19 Change ("at most a fixed share per `authRef` group", threat S30) loses its
+The decoy rule of CTR-UA-0029's 2026-10-19 Change ("at most a fixed share per `authRef` group", threat S30) loses its
 `authRef` clause: with one key per UA there is no on-chain grouping left to cap; the rule keeps "active in the token
 within the look-back window, weighted by recency, never registered after the wallet's sync point". S30's text records
 that a sybil decoy set now costs one PQ registration per decoy (≈ 5 M gas, free on the SCaaS testnet: bounded by node sponsorship
-quotas, CTR-UA-25).
+quotas, CTR-UA-0025).
 
 ## 8. UA ledger and public balances (U12)
 
-- **PQZ:** the public balance, the fees of CTR-PQZ-06 (2026-10-20), the source of `pqzShield` and the target of an
+- **PQZ:** the public balance, the fees of CTR-PQZ-0006 (2026-10-20), the source of `pqzShield` and the target of an
   unshield to oneself all live under the signing UA's id in the token's UA ledger, spent by that UA's ML-DSA / `msig`
   signature like any UA-ledger balance. No second id, no `authRef` hop.
 - **Zether:** the public balance of a Zether account sits under its Zether UA id (U8), spendable by Schnorr with `x`;
-  `uaExecute(zetherShield)` signed by the Zether UA shields its own public units. CTR-ZTH-51's "a PQ UA holder needs no
+  `uaExecute(zetherShield)` signed by the Zether UA shields its own public units. CTR-ZTH-0051's "a PQ UA holder needs no
   classical key to use a Zether token" still holds for the public side (a PQ UA may pay a shield into any Zether
   account); the confidential side of classical Zether is classical by nature.
-- `_checkTo` (`ERC20MetaTx` 426) needs no code change beyond `UAKinds.isSigning`; CTR-UA-14 / -27's "a Zether kind never
+- `_checkTo` (`ERC20MetaTx` 426) needs no code change beyond `UAKinds.isSigning`; CTR-UA-0014 / -0027's "a Zether kind never
   receives" is deleted.
 
 ## 9. `R_REG`, `proofSystemId` and the 5h dependency (U13)
@@ -286,7 +286,7 @@ parameters), `PqzKeyVerifier`, the precompile and `statement_register.json` (whi
 do not change. Only the **pre-image** of the message changes (signer id instead of the PQZ id, keyHash instead of
 `authRef`), which is registry and client code. Consequences:
 
-- No `proofSystemId` of its own: the change "rides the 16k bump" (CTR-UA-30) in the sense that the SCaaS testnet gets the new
+- No `proofSystemId` of its own: the change "rides the 16k bump" (CTR-UA-0030) in the sense that the SCaaS testnet gets the new
   registry when fs3 Task 13 resets it with the K_MAX = 16,384 / B-1 id; until then the SCaaS testnet keeps today's registry.
 - The constructor probe of `PqzKeyVerifier` (the pinned self-test vector with its fixed message) is untouched.
 - 5h changes `PqzCt.PK` (20,608 B); the registry follows automatically (U1: no length in the registry).
@@ -322,7 +322,7 @@ holder PoP rows over `h ≠ 0`; bn254 Zether rows to legacy), `metatx3.json` (a 
 statement vectors unchanged (§4, §9); `pqz_kat.py` reruns as the check. Generators: clientkeys
 `scripts/ua-vectors.mjs`, `scripts/ua-sig-vectors.mjs`; every library passes the same files.
 
-**U17 — size gate.** `scripts/size_gate.py` on `UARegistry` (over EIP-170 since CTR-UA-29, 25,602 B; allowed on the test
+**U17 — size gate.** `scripts/size_gate.py` on `UARegistry` (over EIP-170 since CTR-UA-0029, 25,602 B; allowed on the test
 chains' 64 KiB) and the Zether / PQZ token implementations and libraries; expected to shrink (`requireZetherAuthorized`,
 the co-sign and the authRef checks go; the holder rule and one mapping come). No size work (owner: wait for
 Glamsterdam); the baseline ratchets down where it shrinks.
@@ -358,7 +358,7 @@ owner 2026-10-15). Other dev chains: `DeployBase` redeploys on their next reset.
 
 ## 11. Owner questions (blocking only)
 
-**Q1 — may a Zether UA sign every write?** CTR-UA-30 (2) and its Change line name three Schnorr-signed writes
+**Q1 — may a Zether UA sign every write?** CTR-UA-0030 (2) and its Change line name three Schnorr-signed writes
 (`zetherRollOverSigned`, `zetherSetRollOverMode`, `pop`) and put the public balance under the Zether id. Spending that
 balance (and parity: trade, mandates, receiver fees) needs the Zether key to sign through `requireAuthorized` under every
 purpose, which U8 proposes (SIGNING, not MEMBER). The alternative — Zether keys sign only the three writes, the public
@@ -376,6 +376,6 @@ U15 (route limit) are controller proposals the owner may override after the fact
 - **Registration size.** A holder registration carries ≈ 49 KB (PQZL) to ≈ 210 KB (PQZH) of calldata in one
   transaction: fine on the SCaaS testnet (64 KiB code, 2^24 gas); the gateway limit (U15) and the PQZH path need care.
 - **Hot Zether key now signs public writes** (U8): a leaked `x` already lost the confidential balance; the public
-  balance under the same id goes with it. Accepted by CTR-UA-30's Change line; wallets show it.
+  balance under the same id goes with it. Accepted by CTR-UA-0030's Change line; wallets show it.
 - **Sybil decoys** (§7): without `authRef` groups nothing on chain ties decoys to one owner; the wallet rule and the
   node's registration quotas bound it.

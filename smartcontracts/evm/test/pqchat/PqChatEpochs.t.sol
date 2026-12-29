@@ -474,7 +474,7 @@ contract PqChatEpochsTest is PqChatBase {
         _send(ms, v + 1, st, en, _updSigs(ms, lo, hi, typed));
     }
 
-    /// Both slots of the 2-of-2 `msig` over the update digest `typed` (each under `member`, CTR-UA-44).
+    /// Both slots of the 2-of-2 `msig` over the update digest `typed` (each under `member`, CTR-UA-0044).
     function _updSigs(bytes32 ms, uint16 lo, uint16 hi, bytes32 typed)
         internal
         view
@@ -500,7 +500,7 @@ contract PqChatEpochsTest is PqChatBase {
         p.updateMsig(ms, v, st, en, uint64(block.number + 100), q, chainUidA);
     }
 
-    /// A-1 of the Fable fix check (CTR-UA-74 "What a consumer keeps", controller call 2026-11-26): an `msig` admin's mode-0
+    /// A-1 of the Fable fix check (CTR-UA-0074 "What a consumer keeps", controller call 2026-11-26): an `msig` admin's mode-0
     /// epoch record signed at version 0 lands at home; after `updateMsig` the home's bytes copied verbatim to the replica are
     /// `UAUnauthorized`, the copy with the replica registry's current tag lands there under another `sigHash`. The fixture's
     /// two instances share one registry, so one update is the home's and the replica's. A-2: a new record after the update is
@@ -651,7 +651,7 @@ contract PqChatEpochsTest is PqChatBase {
         _rekey(chat, e, ew); // the control
     }
 
-    // ----- E-3 in mode 0 (CTR-CHAT-10, CTR-CHAT-20; Change 2026-11-24; owner: "Yes, both modes") -----
+    // ----- E-3 in mode 0 (CTR-CHAT-0010, CTR-CHAT-0020; Change 2026-11-24; owner: "Yes, both modes") -----
 
     /// A plain rekey of the head by `author` (nonce `n`, epoch `number`), all three members kept.
     function _plain(PqChat c, bytes32 author, uint64 n, uint64 number, bytes32 parent) internal returns (bytes32) {
@@ -924,7 +924,7 @@ contract PqChatEpochsTest is PqChatBase {
 
     // ----- A-13, A-14 (the re-review of 2026-11-25): the replica walk's bound, the flags read at home -----
 
-    /// A-14: a member removed at the head leaves no more (`removedOf` at the head, CTR-CHAT-10); another member's leave of the
+    /// A-14: a member removed at the head leaves no more (`removedOf` at the head, CTR-CHAT-0010); another member's leave of the
     /// same head lands (the control).
     function test_a14_removedAtTheHeadLeavesNoMore() public {
         _remove(chat, _rm(sid, 1, _list(ids[2]), ids[0], 7));
@@ -957,7 +957,7 @@ contract PqChatEpochsTest is PqChatBase {
         c.remove(r, sig);
     }
 
-    /// A-13 (plan T11; CTR-CHAT-20's replica rule): a replica chain e1..e17 of plain rekeys that keep `ids[2]`, with a
+    /// A-13 (plan T11; CTR-CHAT-0020's replica rule): a replica chain e1..e17 of plain rekeys that keep `ids[2]`, with a
     /// removal's flag on epoch 0 (copied before the chain or after it, `first`). A drop of `ids[2]` by a member that is no
     /// admin from e16 (the flag 16 epochs above) is stored as a plain rekey; from e17 (17 above) it is `PqChatNotAdmin`.
     function _replicaWalkBound(bool first) internal {

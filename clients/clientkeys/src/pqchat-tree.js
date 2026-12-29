@@ -387,7 +387,7 @@ export const TREE_TYPEHASH = Object.freeze(
 );
 
 export const treeStructHash = (name, s) => hashStruct(TREE_TYPES, name, s);
-/** `typed(s) = keccak256(0x1901 ‖ DS_C ‖ hashStruct(s))`, as every PqChat record (CTR-CHAT-03). */
+/** `typed(s) = keccak256(0x1901 ‖ DS_C ‖ hashStruct(s))`, as every PqChat record (CTR-CHAT-0003). */
 export const treeTyped = (name, s) => keccak_256(concatBytes(Uint8Array.of(0x19, 0x01), DS_C, treeStructHash(name, s)));
 /** What the signer signs: `uaMessage(kind, PURPOSE_PQCHAT, typed(s))`. */
 export const treeSignedDigest = (kind, name, s) => uaMessage(kind, PURPOSE_PQCHAT, treeTyped(name, s));

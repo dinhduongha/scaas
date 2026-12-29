@@ -1,0 +1,5 @@
+### CLI-UPR-0031 — Each profile has its own Matrix: its logins, session, store, crypto keys and device id; nothing Matrix-side is shared between profiles
+- old: — · status: superseded · owner: yes · date: 2026-11-27 · normative: — · superseded-by: CLI-UPR-0029
+
+It said: a profile's Matrix logins, session, store, crypto keys and device id are its own and sealed in it; no Matrix state is shared between profiles; one `scaas-matrix` client per open profile, closed first at a switch. Folded into [CLI-UPR-0029](CLI-UPR-0029.md), which links [CLI-PQC-0020](CLI-PQC-0020.md) for it (controller call 2026-11-27: one rule in one place; CLI-PQC-0020 already states it; the id is not reused).
+**Source.** Owner ruling 2026-11-27 (chat, through the controller): each profile has its own Matrix logins, session, store, crypto keys and device id, sealed in that profile; nothing Matrix-side is shared; one `scaas-matrix` client per open profile, closed first at a switch; [spec](../superpowers/specs/2026-11-27-user-profiles.md) §1 O14.

@@ -314,7 +314,7 @@ fn log(c: &Fake) -> Vec<Value> {
         .collect()
 }
 
-/// Review F2 (CTR-UA-70): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
+/// Review F2 (CTR-UA-0070): the reading layers' only `eth_call`s are the line's address reads on the bound registry,
 /// `holderOf(bytes32)` and `kindHome(uint16)`; every confidential word stays a storage read.
 fn only_line_calls(c: &Fake) {
     for r in log(c).iter().filter(|r| r["method"] == "eth_call") {
@@ -1111,7 +1111,7 @@ async fn debit_setup(offchain: bool) -> (Arc<Sdk>, String, Fake, W, W, Arc<Memor
     (s, seed, c, a, b, store)
 }
 
-/// Submits `p` through the gateway (NODE-GW-08: a PQZ debit fits the job submission's body cap, P-T16-8); the job (`op`) the
+/// Submits `p` through the gateway (NODE-GW-0008: a PQZ debit fits the job submission's body cap, P-T16-8); the job (`op`) the
 /// gateway received, equal to the operation's row in the store, its body within `OP_BODY_MAX`.
 async fn relay(
     s: &Arc<Sdk>,
@@ -1345,7 +1345,7 @@ async fn pqz_transfer_multi_pairs() {
     }
 }
 
-/// T26 B2-2 (CTR-UA-29, as Zether's): an op 7's decoys are the SDK's draw from the registry line's `0x0142` lists, never the
+/// T26 B2-2 (CTR-UA-0029, as Zether's): an op 7's decoys are the SDK's draw from the registry line's `0x0142` lists, never the
 /// caller's: with `decoys: 1` the SDK reads the line, and a line holding no one but the holder and the recipient refuses the
 /// draw; the control without a decoy prepares.
 #[tokio::test(flavor = "multi_thread")]
@@ -1871,7 +1871,7 @@ async fn pqz_balance_all_versions() {
     assert_eq!(all.versions[0].block, all.versions[1].block);
 }
 
-/// Review F2 (CTR-UA-70, accounts.md "Off-chain readers"): a holder whose key records a predecessor holds, read through the later
+/// Review F2 (CTR-UA-0070, accounts.md "Off-chain readers"): a holder whose key records a predecessor holds, read through the later
 /// generation the token binds, is read at the PQZ home `holderOf` names, never the bound registry's storage alone. Control: with
 /// no `holderOf` answer (a registry before the line) the bound registry is read and the moved records are not found. The
 /// words module calls `eth_call` only in its two line reads.
@@ -1925,7 +1925,7 @@ async fn pqz_holder_in_predecessor_read_at_home() {
     );
 }
 
-/// Review F2 (CTR-UA-70): the token's verifier UA whose record a predecessor holds is read where `holderOf` names it; control:
+/// Review F2 (CTR-UA-0070): the token's verifier UA whose record a predecessor holds is read where `holderOf` names it; control:
 /// with no answer the bound registry alone is read and its signature is refused (`VerdictRefused`).
 #[tokio::test(flavor = "multi_thread")]
 async fn verdict_verifier_in_predecessor_read_at_holder() {
@@ -1962,7 +1962,7 @@ async fn verdict_verifier_in_predecessor_read_at_holder() {
     only_line_calls(&c);
 }
 
-/// The round's merge review A4 (CTR-UA-70): a debit's recipient whose key records a predecessor holds is read at its PQZ home
+/// The round's merge review A4 (CTR-UA-0070): a debit's recipient whose key records a predecessor holds is read at its PQZ home
 /// (`holderOf` of the recipient on the bound registry); control: with no answer the bound registry alone is read, and the
 /// recipient's key is missing there: refused before anything is signed.
 #[tokio::test(flavor = "multi_thread")]

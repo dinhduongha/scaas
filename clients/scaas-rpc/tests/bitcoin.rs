@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! SDK plan T36's read part (decisions CLI-SDK-32 Q-D4: Esplora for balances and history, Bitcoin Core for sends and
-//! cross-checks; CLI-SDK-33 (32)): `scaas_rpc::bitcoin`. Fixtures under `tests/fixtures/bitcoin/`:
+//! SDK plan T36's read part (decisions CLI-SDK-0032 Q-D4: Esplora for balances and history, Bitcoin Core for sends and
+//! cross-checks; CLI-SDK-0033 (32)): `scaas_rpc::bitcoin`. Fixtures under `tests/fixtures/bitcoin/`:
 //! - `esplora_*`: answers recorded on 2026-11-22 from the public Blockstream Esplora of Bitcoin testnet3 (read-only), for two
 //!   `ua-rs` addresses of `smartcontracts/vectors/native/native.json`: `bip39_abandon_trezor`'s `m/84'/1'/0'/0/0`
 //!   (`tb1qfwxz…agrr`, one UTXO) and `bip39_abandon`'s `m/84'/1'/0'/0/0` (`tb1q6rz2…vkl`, no UTXO, two history pages);
 //! - `core_*`: answers recorded the same day from a local regtest `bitcoind` 28.1 (Docker, 1 GB, 1 CPU, stopped and removed
-//!   after; controller call CLI-SDK-33 (32)), JSON-RPC 2.0: block 0, the count, the tip's hash, a height above the tip (-8), an
+//!   after; controller call CLI-SDK-0033 (32)), JSON-RPC 2.0: block 0, the count, the tip's hash, a height above the tip (-8), an
 //!   unspent coinbase paying the same `ua-rs` key's script (`0014 4b8c…c96e`) and an output the regtest wallet spent (null).
 //!
 //! The cross-check tests join the two: a fake Core answering in the recorded shapes with Esplora's testnet3 values (its block 0,
@@ -218,7 +218,7 @@ async fn esplora_reads_the_recorded_answers() {
     assert_eq!(e.fee_estimates(0).await.unwrap(), vec![(1, 2007)]);
 }
 
-/// CLI-RPC-03: an Esplora of another network (its block 0 regtest's) is refused before its reads. Control: testnet3's.
+/// CLI-RPC-0003: an Esplora of another network (its block 0 regtest's) is refused before its reads. Control: testnet3's.
 #[tokio::test]
 async fn esplora_of_another_network_is_refused() {
     fn regtest_zero(p: &str) -> Option<(u16, Vec<u8>)> {
@@ -349,7 +349,7 @@ async fn esplora_answers_out_of_form_are_refused() {
     assert_eq!(e.utxos(0, FUNDED).await.unwrap().len(), 1, "control");
 }
 
-/// ARCH-POS-15's failover over Esplora: one down and one of another network are passed over.
+/// ARCH-POS-0015's failover over Esplora: one down and one of another network are passed over.
 #[tokio::test]
 async fn esplora_failover_passes_one_down_and_another_network() {
     fn regtest_zero(p: &str) -> Option<(u16, Vec<u8>)> {

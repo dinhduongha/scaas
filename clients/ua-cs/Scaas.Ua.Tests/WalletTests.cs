@@ -788,7 +788,7 @@ public class WalletTests : IDisposable
         var req = JsonNode.Parse(tv.GetProperty("request").GetRawText())!.AsObject();
         req.Remove("key");
         req.Remove("includeWitness");
-        // ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+        // ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
         Assert.Equal("UAArgument", Code(() => k.Call("checkBalance", new JsonObject { ["acc"] = req["acc"]!.DeepClone(), ["balance"] = req["balance"]!.DeepClone() }.ToJsonString())));
         Assert.Equal("UAArgument", Code(() => k.Call("proveTransfer", req.ToJsonString())));
         Assert.Equal("UAArgument", Code(() => k.Call("pop", "{\"key\":{\"seed\":\"0x11\"}}")));
@@ -831,7 +831,7 @@ public class WalletTests : IDisposable
         return res;
     }
 
-    /// <summary>T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders
+    /// <summary>T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders
     /// are r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
     /// tests/facade_zether_state.rs counts the key's uses); every <c>vectors</c>-only raw form refused by the release library.</summary>
     [Fact]
@@ -861,7 +861,7 @@ public class WalletTests : IDisposable
         foreach (var c in raw) Assert.Equal("UAArgument", Code(() => alice.Call(c, "{}")));
     }
 
-    /// <summary>T15g (ARCH-POS-13): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in
+    /// <summary>T15g (ARCH-POS-0013): <c>balance</c> on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in
     /// COMMANDS; the forge keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's
     /// psid UAPqzSetMismatch, both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every
     /// <c>vectors</c>-only raw form refused.</summary>
@@ -940,7 +940,7 @@ public class WalletTests : IDisposable
         Assert.Contains(Convert.ToHexString(Keep(w.PqzKey(0, 0)).PublicKey()), pks);
     }
 
-    /// <summary>P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is
+    /// <summary>P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is
     /// UAVaultOpen beside its control; <c>SealPqKey</c>'s vault carries the path's label and opens.</summary>
     [Fact]
     public void PqzLeafRows()
@@ -1001,7 +1001,7 @@ public class WalletTests : IDisposable
         Assert.Equal("UAArgument", Code(() => k.Call("proveRegister", req.ToJsonString())));
         req.Remove("seed32");
         var e = JsonDocument.Parse(k.Call("enc", new JsonObject { ["pks"] = new JsonArray(Hx(pk)), ["values"] = new JsonArray(123456) }.ToJsonString())).RootElement;
-        // ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+        // ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
         Assert.Equal("UAArgument", Code(() => k.Call("dec", new JsonObject { ["ct"] = S(e, "u") + e.GetProperty("vs")[0].GetString()![2..] }.ToJsonString())));
         var box = k.SealBalanceCache(Utf8("{\"v\":1}"));
         Assert.Equal(Utf8("{\"v\":1}"), k.OpenBalanceCache(box));

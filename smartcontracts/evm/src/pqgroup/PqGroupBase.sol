@@ -8,7 +8,7 @@ import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 
-/// @title The key-group code `PqChat` and `PqVault` share (CTR-PQV-12, owner 2026-11-17 V3; pqvault spec §4.2): epochs in chunks,
+/// @title The key-group code `PqChat` and `PqVault` share (CTR-PQV-0012, owner 2026-11-17 V3; pqvault spec §4.2): epochs in chunks,
 ///        their wraps, the home-instance slot, the list checks, the nonce bitmap, the SSTORE2 blobs and the clone's env read.
 /// @notice No state of its own: each contract reaches its own ERC-7201 namespace through the storage hooks (`_epochs`, `_childOf`,
 ///         `_nonces`, `_chain`), decodes its own records (`_lists`) and raises its own named errors (`_fail`); its events are the
@@ -145,9 +145,9 @@ abstract contract PqGroupBase {
         if (ep.sessionId == 0) _fail(F_UNKNOWN, uint256(epochId), 0);
     }
 
-    /// @dev C9 in mode 0 and PqVault (CTR-CHAT-10, CTR-CHAT-20, CTR-PQV-06; Change 2026-11-24, E-3): the epoch an exit naming
+    /// @dev C9 in mode 0 and PqVault (CTR-CHAT-0010, CTR-CHAT-0020, CTR-PQV-0006; Change 2026-11-24, E-3): the epoch an exit naming
     ///      `epochId` acts on, `at`, and the named epoch's number. At home `epochId` is complete and of the session, so the head
-    ///      or an ancestor of it (CTR-CHAT-08: every complete epoch is on the home's chain), at most `EXIT_LAG_MAX` below the
+    ///      or an ancestor of it (CTR-CHAT-0008: every complete epoch is on the home's chain), at most `EXIT_LAG_MAX` below the
     ///      head (`F_EXIT_LAG`), and `at` is the head (the last of `epochsOf`, else epoch 0); in a replica it is `epochId`.
     function _exitAt(bytes32 sessionId, bytes32 epochId)
         internal
@@ -258,7 +258,7 @@ abstract contract PqGroupBase {
     }
 
     /// @dev `ua` left `pe` or was removed from it; in a replica also at an ancestor at most `EXIT_LAG_MAX` above it, where the
-    ///      home may have applied an exit that named it (CTR-CHAT-20, the spec check sc-E-4), among the epochs stored here.
+    ///      home may have applied an exit that named it (CTR-CHAT-0020, the spec check sc-E-4), among the epochs stored here.
     function _flagged(Epoch storage pe, bytes32 ua) internal view returns (bool) {
         if (pe.left[ua] || pe.removedOf[ua]) return true;
         if (_epochs()[pe.sessionId].home) return false;
@@ -291,7 +291,7 @@ abstract contract PqGroupBase {
 
     /// @dev The author of a stored epoch record, its second field (`abi.encode(record, sigHash)`: the record's offset, the
     ///      trailer, the record's first field, then `author`); `PqChat` overrides it for the blobs that keep a signature
-    ///      (CTR-CHAT-23).
+    ///      (CTR-CHAT-0023).
     function _authorOf(Epoch storage ep) internal view virtual returns (bytes32) {
         return _word(ep.record, 96);
     }
@@ -374,7 +374,7 @@ abstract contract PqGroupBase {
 
     /// @dev P11: `wraps` as indices `first..` of `epochId`, each against its signed hash, then its shape and its member's
     ///      `ua` / `keyId` (3C-D6), stored once; packed as many per blob as the limit holds, one slot each (pointer | offset
-    ///      << 160). Counts nothing: the caller owns `landed` (a tree epoch counts its pieces, CTR-CHAT-27 C20).
+    ///      << 160). Counts nothing: the caller owns `landed` (a tree epoch counts its pieces, CTR-CHAT-0027 C20).
     function _storeWraps(
         bytes32 epochId,
         Epoch storage ep,

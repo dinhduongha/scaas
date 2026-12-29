@@ -204,7 +204,7 @@ impl Token {
         Self::ua_nonce(env, ua, lane) > 0
     }
 
-    /// A native holder pays into the UA ledger (CTR-UA-28): native `from` → pool, `UaBalance(to)` up.
+    /// A native holder pays into the UA ledger (CTR-UA-0028): native `from` → pool, `UaBalance(to)` up.
     pub fn transfer_to_ua(env: Env, from: Address, to: BytesN<32>, amount: i128) {
         not_pool(&env, &from);
         from.require_auth();
@@ -334,7 +334,7 @@ impl Token {
         UaMetaTransactionExecuted { from, digest }.publish(&env);
     }
 
-    /// One-shot per `(ua, pay_ref)`: nonce 0 of lane `pay_lane(pay_ref)` (S7, CTR-MTX-26).
+    /// One-shot per `(ua, pay_ref)`: nonce 0 of lane `pay_lane(pay_ref)` (S7, CTR-MTX-0026).
     #[allow(clippy::too_many_arguments)]
     pub fn ua_pay(
         env: Env,
@@ -368,7 +368,7 @@ impl Token {
         );
     }
 
-    /// `ua_pay` with `pay_ref = meta_pay_id(salt, meta)`; `PaymentMeta` before the settlement (CTR-MTX-26).
+    /// `ua_pay` with `pay_ref = meta_pay_id(salt, meta)`; `PaymentMeta` before the settlement (CTR-MTX-0026).
     #[allow(clippy::too_many_arguments)]
     pub fn ua_pay_meta(
         env: Env,

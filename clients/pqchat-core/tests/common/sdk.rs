@@ -395,7 +395,7 @@ fn members_json(e: &Epoch) -> Vec<Value> {
 }
 
 /// `e` stored at `contract` as `sessionOf` / `epochOf` answer it (the SDK's named JSON); the instance keeps no signatures
-/// (`sigStore` `none`, CTR-CHAT-23: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
+/// (`sigStore` `none`, CTR-CHAT-0023: these records carry stand-in hashes; `tests/signed.rs` serves signed rows).
 pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     if e.epoch == 0 {
@@ -437,7 +437,7 @@ pub fn put_record(net: &FakeNet, contract: &str, e: &Epoch) {
 }
 
 /// `contract` in the factory's listing as class `class`, version `version`; it keeps no signatures (`sigStore` `none`,
-/// CTR-CHAT-23) unless a test serves another setting after this.
+/// CTR-CHAT-0023) unless a test serves another setting after this.
 pub fn list(net: &FakeNet, contract: &str, class: u16, version: u64) {
     net.answer(contract, "IPqChat.sigStore", json!({}), json!({"0": "0"}));
     let i = json!({"addr": contract, "creatorId": hex(&[0; 32]), "contractClass": class.to_string(), "kind": "0",

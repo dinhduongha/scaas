@@ -1,7 +1,7 @@
 #!/bin/sh
 # pqz-ffi (P6e Task 7): every check in one job under scripts/capped:
 #   scripts/capped pqz-core/ffi/run.sh <label>           -> ffi/runs/<label>-*.txt / .jsonl
-#   PQZL=rust|c scripts/capped pqz-core/ffi/run.sh <label>    the PQZL backend (CTR-PQZ-09) explicitly, alone
+#   PQZL=rust|c scripts/capped pqz-core/ffi/run.sh <label>    the PQZL backend (CTR-PQZ-0009) explicitly, alone
 #                                                           (--no-default-features --features pqzl-<backend>)
 # tests (native, release, feature prove; the crate's unit tests without it), the verify-only cdylib and its symbol
 # scans, the C smoke test against pqz_ffi.h, the wasm32 builds and the native = wasm32 digest diff, the browser wallet's

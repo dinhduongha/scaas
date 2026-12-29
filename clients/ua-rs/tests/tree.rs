@@ -543,7 +543,7 @@ struct Epoch {
     removals: Vec<Value>,
 }
 
-/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-74).
+/// `msigAt(ua, version)` answers: `(ua, version)` → `(structure, enabled)` (CTR-UA-0074).
 type MsigVersions = BTreeMap<([u8; 32], u64), (Vec<u8>, [u8; 32])>;
 
 struct Home {
@@ -558,7 +558,7 @@ struct Home {
     /// the registry's KEM records (`kemKeyAt` serves `{kemPk, sig}` of each, C-1)
     kems: BTreeMap<([u8; 32], u64), KemRecord>,
     ua_keys: BTreeMap<[u8; 32], (u16, Vec<u8>)>,
-    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-74)
+    /// an updated `msig`'s structures by version, `msigAt` (CTR-UA-0074)
     msig: MsigVersions,
     log: Vec<String>,
     /// the contract's `treeOf.owed`: the live leaves of the UAs gone at the head, owed by the next commit
@@ -1123,7 +1123,7 @@ const EXPLICIT_INFO: &[&str] = &[
     "pathless-own-behind/epoch-2",
 ];
 
-/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-74): `msigAt` of each version they hold, its structure and
+/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-0074): `msigAt` of each version they hold, its structure and
 /// enabled word.
 fn currents(v: &Value) -> MsigVersions {
     v["signers"]

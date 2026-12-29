@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The migration of the CLI's single store into "default" (spec §12; CLI-UPR-11), at start, under the root lock and the legacy
+//! The migration of the CLI's single store into "default" (spec §12; CLI-UPR-0011), at start, under the root lock and the legacy
 //! store's `keystore.lock` (the SDK `FileStore`'s lock of item `keystore`, which a running old binary holds while it writes).
 //!
 //! - **When**: a legacy item (`keystore`, `keystore.prev`, `sdk.state`) at the source and no profile directory under `p/`; once
@@ -16,7 +16,7 @@
 //!   legacy items in an unprotected `g0/` only under `migration: pending`, and §7.3 / §12 seal them there; clearing it at the
 //!   end of the move would make the moved keystore `ProfileFormat` and leave it out of the seal.
 //! - The CLI has no keychain item (its anchor is the file `keystore.head`): re-naming keychain items is the app's (wave 2).
-//! - The overlay (`overlay.json`, CLI-TUI-06) moves last into `g0/settings` (UP10): its `limits` the caps of every chain
+//! - The overlay (`overlay.json`, CLI-TUI-0006) moves last into `g0/settings` (UP10): its `limits` the caps of every chain
 //!   profile, each credential a credential reference of its chain profile (every overlay field maps); written, then removed
 //!   at the source. An overlay that does not parse (or above 64 KiB) is reported (`ProfileDamaged`) and left. It counts only
 //!   beside legacy items or a pending migration: an overlay alone starts nothing.

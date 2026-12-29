@@ -20,7 +20,7 @@ import {UACall} from "../ua/UACall.sol";
 
 /// @notice The whole life of a `NORMAL_ZETHER` token (a factory clone, the real verifier, real proofs from the test
 ///         prover), on BLS12-381 (the only classical Zether curve since UA-6): shield from the public balance, transfer,
-///         roll-over, unshield into public units; replay protection; `chainUid` in every digest (CTR-ZTH-36);
+///         roll-over, unshield into public units; replay protection; `chainUid` in every digest (CTR-ZTH-0036);
 ///         disclosure.
 abstract contract ZetherNormalSuite is ZetherFixture {
     function setUp() public {
@@ -118,8 +118,8 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         console2.log(bls ? "bls12-381" : "bn254", "mtxRollOver no-op gas", g0 - gasleft());
     }
 
-    /// CTR-ZTH-35: the caller's public units, exactly `amount · shieldScale`; shield to anyone registered; the cap.
-    /// D19 (CTR-ZTH-51): `SHIELD_POOL` is neither a payee nor a spender; no external path reaches it.
+    /// CTR-ZTH-0035: the caller's public units, exactly `amount · shieldScale`; shield to anyone registered; the cap.
+    /// D19 (CTR-ZTH-0051): `SHIELD_POOL` is neither a payee nor a spender; no external path reaches it.
     function test_shieldPool_neitherPayeeNorSpender() public {
         _fund(tok, alice, 5); // the pool now holds 5 x scale
         _public(tok, address(this), 3 * SCALE);
@@ -174,9 +174,9 @@ abstract contract ZetherNormalSuite is ZetherFixture {
 
     // ------------------------------------------------------------------ the statement (zether.md §7)
 
-    /// The token's statement carries the 15-word header with `chainUid` at word 3 (CTR-ZTH-36), the token, the
-    /// binding tag, the salt at word 13 (CTR-ZTH-30) and `memoHash` at word 14 (0 off commit-reveal and on an unshield,
-    /// CTR-ZTH-50); the view and the token build the very same bytes (a proof of the view's statement passes); a salt
+    /// The token's statement carries the 15-word header with `chainUid` at word 3 (CTR-ZTH-0036), the token, the
+    /// binding tag, the salt at word 13 (CTR-ZTH-0030) and `memoHash` at word 14 (0 off commit-reveal and on an unshield,
+    /// CTR-ZTH-0050); the view and the token build the very same bytes (a proof of the view's statement passes); a salt
     /// changed after proving is refused.
     function test_statementHeaderCarriesChainUid() public {
         _fund(tok, alice, 500);
@@ -282,7 +282,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         );
     }
 
-    /// CTR-ZTH-36: a mode or roll-over signature under another chain's domain (a captured signature from a re-created
+    /// CTR-ZTH-0036: a mode or roll-over signature under another chain's domain (a captured signature from a re-created
     /// chain, whose counters restarted: `salt` is `chainUid`) is refused.
     function test_rollOverAndModeDigestsCarryChainUid() public {
         uint64 until = uint64(block.number + 50);
@@ -350,7 +350,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         tok.mtxRollOverSigned(alice.ua, 1, until, rs);
     }
 
-    /// CTR-ZTH-17: a signature that names no new credit is refused (it would be a reusable no-op ticket).
+    /// CTR-ZTH-0017: a signature that names no new credit is refused (it would be a reusable no-op ticket).
     function test_rollOverSignedWithoutNewCreditIsRejected() public {
         uint64 until = uint64(block.number + 50);
         tok.mtxSetRollOverMode(
@@ -585,7 +585,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         // the auditor opens C_aud
         bytes memory au = _cpOpening(X_AUD, ref, 123, ITransferDisclosure.OpeningKind.AUDITOR);
         assertTrue(_vta(ref, 123, ITransferDisclosure.OpeningKind.AUDITOR, au));
-        // the sender opens the leg by Chaum-Pedersen on `s`, without handing `s` over (CTR-ZTH-40)
+        // the sender opens the leg by Chaum-Pedersen on `s`, without handing `s` over (CTR-ZTH-0040)
         bytes memory cp = _cpOpening(t.s, ref, 123, ITransferDisclosure.OpeningKind.SENDER_CP);
         assertTrue(_vta(ref, 123, ITransferDisclosure.OpeningKind.SENDER_CP, cp));
         assertFalse(_vta(ref, 124, ITransferDisclosure.OpeningKind.SENDER_CP, cp));
@@ -608,7 +608,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         assertEq(address(tok.disclosure()), address(dis), "canonical disclosure from the token");
     }
 
-    /// CTR-ZTH-36: the disclosure challenge carries `chainUid`; an opening made without it fails.
+    /// CTR-ZTH-0036: the disclosure challenge carries `chainUid`; an opening made without it fails.
     function test_disclosureChallengeCarriesChainUid() public {
         _fund(tok, alice, 500);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
@@ -654,7 +654,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         return addmod(mulmod(hi, (type(uint256).max % r) + 1, r), lo, r);
     }
 
-    /// CTR-ZTH-42, single format: the token has an auditor, the sender leaves it out (`C_aud = O`, statement `Y_a = O`).
+    /// CTR-ZTH-0042, single format: the token has an auditor, the sender leaves it out (`C_aud = O`, statement `Y_a = O`).
     function test_singleAuditorOptOut() public {
         _fund(tok, alice, 500);
         tok.mtxRollOver(ZetherTypes.UA.unwrap(alice.ua), 1);
@@ -867,7 +867,7 @@ abstract contract ZetherNormalSuite is ZetherFixture {
         );
     }
 
-    /// U8 (CTR-UA-30 (2), CTR-ZTH-51): the Zether UA's public balance lives on the UA ledger under the same id: it
+    /// U8 (CTR-UA-0030 (2), CTR-ZTH-0051): the Zether UA's public balance lives on the UA ledger under the same id: it
     /// receives by `transferToUA` and by a UA transfer, signs a `UAMetaTransfer`, and shields its own public units with
     /// `uaExecute(mtxShield)` (Schnorr by `x` under `metatx`).
     function test_UA6_zetherUaSignsMetaTxAndShields() public {

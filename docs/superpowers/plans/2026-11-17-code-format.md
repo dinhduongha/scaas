@@ -91,17 +91,17 @@ way (owner 2026-11-17: every setting goes into the config):
 ## Bundled: `setAuditor` on one governance bit (owner 2026-11-17)
 
 Owner 2026-11-17: since formatting forces a long re-run anyway, build `setAuditor` now, on one bit, and
-bundle it with the formatting so the gates run once. This replaces the "no setter" Change of CTR-ZTH-41 (2026-11-17) for the
-built setter; CTR-ZTH-09 changes with it.
+bundle it with the formatting so the gates run once. This replaces the "no setter" Change of CTR-ZTH-0041 (2026-11-17) for the
+built setter; CTR-ZTH-0009 changes with it.
 
 | Item | Proposal (controller calls, owner may override) |
 |---|---|
 | Bit | **32 `AUDITOR`**, the next free bit of the global table (`smartcontracts/vectors/governance/governance_bits.json`: 0–31 allocated, 13 and 14 never reused) |
 | Power | the holder replaces the auditor key of a confidential token: the Zether auditor key, the PQZ auditor UA; on the confidential kinds and their regulated twins only, refused (`FeatureInvalidForKind`) elsewhere |
-| Mode | `auditorMode` stays immutable (CTR-ZTH-49, CTR-PQZ-24): a NONE token never gains an auditor; FULL and OPTIONAL keep one, so the new key is never empty |
+| Mode | `auditorMode` stays immutable (CTR-ZTH-0049, CTR-PQZ-0024): a NONE token never gains an auditor; FULL and OPTIONAL keep one, so the new key is never empty |
 | Delay | never delay-relaxed, like `TAX`; the change takes effect after the governance delay that applies to the bit, announced by an event first, so holders can leave before it reads their later amounts |
 | History | every operation records the auditor key version it encrypted to (PQZ already writes the auditor's version in the operation tail; Zether gains an auditor version counter and keeps every earlier key), so a disclosure of an old operation checks against the key of its time |
-| Entries | the token's direct entry (admin and chain word rules of CTR-GOV-27 / CTR-GOV-28) and a router `mtx*` op with its typed struct; node rows, `ua-rs` / clientkeys builders, vectors |
+| Entries | the token's direct entry (admin and chain word rules of CTR-GOV-0027 / CTR-GOV-0028) and a router `mtx*` op with its typed struct; node rows, `ua-rs` / clientkeys builders, vectors |
 | Size | `WrappedPqzToken` and the regulated kinds are near the 64 KiB line: count bytes first; a module split is asked of the owner before it is made |
 | Risk, stated | a bit holder can move every later amount's readability to a key of its choice; the delay, the event and an `msig` holder are the guard |
 

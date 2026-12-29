@@ -1,4 +1,4 @@
-// CTR-MTX-27 (metatx split T18): a token fee for a fee-less call through `RelayFeeRouter`. `relayref.json` is written by
+// CTR-MTX-0027 (metatx split T18): a token fee for a fee-less call through `RelayFeeRouter`. `relayref.json` is written by
 // forge (test/metatx/RelayFeeRouter.t.sol `test_relayRefVectors`) against the router itself.
 import { test } from "node:test";
 import assert from "node:assert/strict";

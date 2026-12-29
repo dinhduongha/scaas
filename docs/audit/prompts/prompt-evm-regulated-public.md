@@ -6,7 +6,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -42,22 +42,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -86,29 +86,29 @@ must keep behaviour; say so when it does not.
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -128,13 +128,13 @@ The regulated public kinds (Normal and Wrapped regulated tokens), their shared b
 
 **Specifications and rules to read first:**
 - `T/docs/contracts/asset-suite.md` (section 2), spec `T/docs/superpowers/specs/2026-11-05-regulated-kinds.md`, `2026-11-05-pay-meta-tax.md`
-- decisions CTR-AS-07, -17; CTR-GOV-03, -16, -17, -20, -28, -29, -30; the F-01 Change (an `msig` counts as a contract for bits 5-7, 10, 21)
+- decisions CTR-AS-0007, -0017; CTR-GOV-0003, -0016, -0017, -0020, -0028, -0029, -0030; the F-01 Change (an `msig` counts as a contract for bits 5-7, 10, 21)
 
 **Invariants to check (beyond section 5):**
-1. CTR-GOV-03: one implementation per kind; a plain transfer stays +0 (no new read on the hot path).
+1. CTR-GOV-0003: one implementation per kind; a plain transfer stays +0 (no new read on the hot path).
 2. FREEZE, FORCE, PAUSE, ALLOWLIST, DENYLIST (flags 5-9) apply on every path that moves value, the `mtx*` and UA paths included; none can be bypassed through another entry, a module or a wrap / unwrap.
-3. Compliance keyed by `bytes32` (CTR-AS-07), the hook on the UA ledger; the KYC provider and the compliance setters carry `chainUid`.
-4. Contract-only bits held only by contracts or `msig` as ruled; every direct role-holder entry carries `chainUid` (CTR-GOV-28); the router ops sign the word.
+3. Compliance keyed by `bytes32` (CTR-AS-0007), the hook on the UA ledger; the KYC provider and the compliance setters carry `chainUid`.
+4. Contract-only bits held only by contracts or `msig` as ruled; every direct role-holder entry carries `chainUid` (CTR-GOV-0028); the router ops sign the word.
 5. Tax recipient / rate and operator transfer within the grant terms; `BURNER` only burns the holder's own balance within its grant.
 
 **Prior reports (do not re-report what they list as fixed; give the closure table):**
@@ -148,21 +148,21 @@ The regulated public kinds (Normal and Wrapped regulated tokens), their shared b
 - `T/smartcontracts/evm/runs/2026-11-15-3zh-core-g2.txt`, `2026-11-15-burner-wrap-caps.txt`, `2026-11-15-pqz-three-keys-round/summary.txt`, `2026-11-13-fix3-chainuid/summary.txt`, `2026-11-14-msig-members/mutants.txt`, `2026-11-15-3zh-mldsa.txt`
 - `T/smartcontracts/evm/size-baseline.json` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
 number (section 9).
 
 | # | Dimension | What to hunt in this unit |
 |---|---|---|
-| 1 | Conformance | CTR-AS-07, -17, CTR-GOV-03, -16, -17, -20, -28 to -30 and the F-01 Change against `src/regulated/` (the public kinds); spec `2026-11-05-regulated-kinds.md`, `2026-11-05-pay-meta-tax.md`; `asset-suite.md` §2 BUILT rows with tests. |
+| 1 | Conformance | CTR-AS-0007, -0017, CTR-GOV-0003, -0016, -0017, -0020, -0028 to -0030 and the F-01 Change against `src/regulated/` (the public kinds); spec `2026-11-05-regulated-kinds.md`, `2026-11-05-pay-meta-tax.md`; `asset-suite.md` §2 BUILT rows with tests. |
 | 2 | Cryptography | Typehash and domain of every regulated typed op (compliance setters, KYC provider, tax, operator transfer) and their binding to `chainUid`; the router ops signing the word; no other cryptography in this unit. |
 | 3 | Security | Leads within the unit: flags 5-9 (FREEZE, FORCE, PAUSE, ALLOWLIST, DENYLIST) on every path that moves value, `mtx*` and UA paths, modules, wrap / unwrap; role rights per bit, contract-only bits held only by contracts or `msig`; `BURNER` only on the holder's own balance; grants and `grantDelay`; front-running a compliance change. |
-| 4 | Rules that do not bend | Relayable `mtx*` with fee 0; explicit parameters; no 7702 path in role checks; one rule on every chain; nothing upgradable (one implementation per kind, CTR-GOV-03). |
-| 5 | Secrets and privacy | Compliance keyed by `bytes32` (CTR-AS-07): what the registry reveals about holders; business identifiers in clear in tax and pay records (ARCH-POS-17). |
+| 4 | Rules that do not bend | Relayable `mtx*` with fee 0; explicit parameters; no 7702 path in role checks; one rule on every chain; nothing upgradable (one implementation per kind, CTR-GOV-0003). |
+| 5 | Secrets and privacy | Compliance keyed by `bytes32` (CTR-AS-0007): what the registry reveals about holders; business identifiers in clear in tax and pay records (ARCH-POS-0017). |
 | 6 | Robustness and denial of service | Allow / deny lists without bound, a compliance hook that reverts for everyone, tax rounding that blocks small transfers. |
 | 7 | Failure handling | Named errors; no partial transfer after a compliance refusal; reentrancy through the compliance registry or the KYC provider. |
 | 8 | Consistency across languages and layers | The regulated typehashes equal `T/smartcontracts/vectors/typed/` and `ua-rs` `regulated.rs`, clientkeys `regulated.js`; the regulated selectors in the node's allow-lists both ways. |
-| 9 | Contract specifics | Module split (R) and its routing; layout pins; typehash pins; the size gate (`WrappedRegulatedToken`); a plain transfer +0 (CTR-GOV-03) by the gas pins. |
+| 9 | Contract specifics | Module split (R) and its routing; layout pins; typehash pins; the size gate (`WrappedRegulatedToken`); a plain transfer +0 (CTR-GOV-0003) by the gas pins. |
 | 10 | Performance and cost | Hot-path gas: no new read on a plain transfer; compliance read cost per transfer. |
 | 11 | Interfaces and misuse | N/A beyond the typed entries; say if a regulated control can be set without the `chainUid` word. |
 | 12 | Tests | Each flag's refusal on each value path has a test; the F-01 bits (5-7, 10, 21) for `msig`; mutants of the flag checks. |
@@ -202,5 +202,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The public topics' view models (plan T14 part C, spec §5.10; owner 2026-11-26, CLI-TUI-31; feature `pqchat`): the crate's
+//! The public topics' view models (plan T14 part C, spec §5.10; owner 2026-11-26, CLI-TUI-0031; feature `pqchat`): the crate's
 //! paged lists (every topic, a topic owner's, an author's entries, a topic's writers), a topic's posts with the replies the
 //! user opens under them (the crate's tree: each reply's parent, to the depth the contract keeps), an entry's versions, its
 //! score and the user's vote, and a cross-chain `ref` unverified until `pqchat-core`'s `resolve_ref` answers. No topic logic,
-//! no cryptography, no signer: every read and record is `pqchat-core`'s through the SDK. Rows are selected by id (CLI-TUI-08
+//! no cryptography, no signer: every read and record is `pqchat-core`'s through the SDK. Rows are selected by id (CLI-TUI-0008
 //! (7)): a page read again or reordered keeps the selection on the same id. Bodies are public, untrusted Markdown, drawn as
-//! inert text by `crate::ui::topics` (CLI-TUI-05). The view is one of an account row's (as T9's DEX), so a lock of the row's
+//! inert text by `crate::ui::topics` (CLI-TUI-0005). The view is one of an account row's (as T9's DEX), so a lock of the row's
 //! seed closes it. UNAUDITED.
 
 use super::ops::Op;
@@ -29,7 +29,7 @@ pub const ROWS_MAX: usize = 1024;
 pub const PUBLIC: &str = "Public topics (pqchat-core): public, untrusted text (UNAUDITED)";
 /// Where the instance came from.
 pub const FROM_CATALOGUE: &str = "the newest PqChat instance the factory lists (class 3)";
-/// A relayed write's outcome (CLI-PQC-21): a queue is not a landing.
+/// A relayed write's outcome (CLI-PQC-0021): a queue is not a landing.
 pub const RELAYED: &str =
     "relayed: a gateway queued the signed record (a queue is not a landing: Enter reads it again)";
 pub const NOT_QUEUED: &str =

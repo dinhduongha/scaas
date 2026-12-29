@@ -34,14 +34,14 @@ interface IInnerProductBound {
     function innerProduct() external view returns (address);
 }
 
-/// @title The confidential layer of the `*_ZETHER` kinds (CTR-ZTH-44, CTR-TOK-24), in the ERC-7201 namespace
+/// @title The confidential layer of the `*_ZETHER` kinds (CTR-ZTH-0044, CTR-TOK-0024), in the ERC-7201 namespace
 ///        `scaas.zether`: statements, verifier calls, account updates, roll-over, shield / unshield, disclosure entries.
 /// @notice **UNAUDITED.** External library: the token keeps the ERC-20 side (it moves the
 ///         public units a shield takes into `SHIELD_POOL` and pays out of it what an unshield gives; D19) and the entry points
 ///         (`ZetherLayer`); the logic runs here by `DELEGATECALL`, so `address(this)` is the token. One implementation
 ///         for every curve: points are `bytes`, the group operations and the proofs go through the release's verifier
 ///         immutables. The statement builders are `internal` so that `ZetherStatements` builds the very same bytes from
-///         the token's views (CTR-ZTH-46), all from the explicit parameters (TS-D17): a point's `abi.encode` is its 128
+///         the token's views (CTR-ZTH-0046), all from the explicit parameters (TS-D17): a point's `abi.encode` is its 128
 ///         bytes, so the statement and the stored record are what the packed payload gave. Byte layout:
 ///         `docs/contracts/zether.md` §7, §11, §12.
 library ZetherLib {
@@ -67,7 +67,7 @@ library ZetherLib {
         /// @dev Both modes share the verifier's slot (the offsets of the fields below are unchanged).
         ZetherTypes.DisclosureMode disclosureMode;
         ZetherTypes.AuditorMode auditorMode;
-        /// @dev Bit 32 (set-auditor spec §6, CTR-ZTH-95): the replacements of the auditor key so far, slot 0 byte 22 (read
+        /// @dev Bit 32 (set-auditor spec §6, CTR-ZTH-0095): the replacements of the auditor key so far, slot 0 byte 22 (read
         ///      with `auditorMode` by every transfer, no extra storage read).
         uint32 auditorEpoch;
         uint256 shieldScale;
@@ -80,9 +80,9 @@ library ZetherLib {
         mapping(ZetherTypes.UA => Account) acct;
         /// @dev The record `R = salt ‖ B_1 ‖ … ‖ B_M` (BUNDLE, the single format), inline in state.
         mapping(bytes32 => bytes) entries;
-        /// @dev Commit-reveal (HASH): the SSTORE2 pointer of `R` (CTR-ZTH-38, review C0-3: the ciphertext stays in state).
+        /// @dev Commit-reveal (HASH): the SSTORE2 pointer of `R` (CTR-ZTH-0038, review C0-3: the ciphertext stays in state).
         mapping(bytes32 => address) entryPtrs;
-        /// @dev Next to every commitment: the sender memo (CTR-ZTH-50), as given.
+        /// @dev Next to every commitment: the sender memo (CTR-ZTH-0050), as given.
         mapping(bytes32 => bytes) memos;
         /// @dev The least per-leg `decoyFee` of a multi-recipient transfer (owner 2026-10-20), immutable.
         uint256 minDecoyFee;
@@ -100,14 +100,14 @@ library ZetherLib {
 
     /// @notice The token's immutables a call needs, and the statement's binding: `(ZTX_V1_DIRECT, 0)` for a direct
     ///         call, `(ZTX_V1_RELAYED, binding)` inside a merged signed entry or `mtxExecute` (the UA envelope's binding,
-    ///         CTR-ZTH-51, R35) or `executeMetaTransaction` (the address one, CTR-ZTH-06), `(ZTX_V1_DIRECT, unwrapBinding)`
+    ///         CTR-ZTH-0051, R35) or `executeMetaTransaction` (the address one, CTR-ZTH-0006), `(ZTX_V1_DIRECT, unwrapBinding)`
     ///         for a direct `mtxUnshieldUnwrap`.
     struct Env {
         address registry;
         bytes32 chainUid;
         bytes32 tag;
         bytes32 binding;
-        /// @dev The release's burn verifier (CTR-ZTH-20): the unshield proofs. The transfer verifier is read from the
+        /// @dev The release's burn verifier (CTR-ZTH-0020): the unshield proofs. The transfer verifier is read from the
         ///      clone's code (`_ver`: shield and roll-over use its group operations without an `Env`).
         IZetherBurnVerifier burnVer;
         /// @dev The token's EIP-712 domain: the owner digests (TS-D19) are typed under it.
@@ -154,7 +154,7 @@ library ZetherLib {
         /// @dev Multi-recipient only: the sender's per-leg `decoyFee`.
         uint256 decoyFee;
         uint64 sendCounter;
-        /// @dev The salt (CTR-ZTH-30, header word 13) and, on commit-reveal, `keccak256(memo)` (CTR-ZTH-50, header word
+        /// @dev The salt (CTR-ZTH-0030, header word 13) and, on commit-reveal, `keccak256(memo)` (CTR-ZTH-0050, header word
         ///      14); both 0 for an unshield.
         bytes16 salt;
         bytes32 memoHash;
@@ -203,7 +203,7 @@ library ZetherLib {
     );
     bytes32 private constant TH_UNWRAP =
         keccak256("Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)");
-    /// @dev The typehashes of the signed entries whose builders live here (CTR-ZTH-94; moved from `ZetherLayer`, unchanged);
+    /// @dev The typehashes of the signed entries whose builders live here (CTR-ZTH-0094; moved from `ZetherLayer`, unchanged);
     ///      the address forms' (`ZetherTransfer…`, `ZetherUnshield`) are in legacy/ua-mtx-merge/ (R35).
     bytes32 private constant UA_TRANSFER_SINGLE_TYPEHASH = keccak256(
         "UAZetherTransferSingle(bytes32 from,ZetherSingle args,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherSingle(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 yTo,G1 cOut,G1 dOut,G1 cDeb,G1 cAud)"
@@ -217,13 +217,13 @@ library ZetherLib {
     bytes32 private constant UA_UNSHIELD_TYPEHASH = keccak256(
         "UAZetherUnshield(bytes32 from,ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)ZetherBurn(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom)"
     );
-    /// @dev The `Env` a forwarded call carries after the token's own arguments (CTR-ZTH-94, `ZetherLayer._lib`): six words.
+    /// @dev The `Env` a forwarded call carries after the token's own arguments (CTR-ZTH-0094, `ZetherLayer._lib`): six words.
     uint256 private constant ENV_BYTES = 192;
     /// @dev The statement format's maximum, not a gas bound: under EIP-7825's 2^24 regular gas only `M` ≤ 6–8 (by form)
     ///      executes (zether.md §19); the chain refuses the rest and the prover takes 6–8 by form.
     uint256 private constant MAX_RECIPIENTS = 16;
     uint256 private constant MAX_TOTAL_SHIELDED = 1 << 54;
-    /// @dev `2^n_v` (n_v = 64, CTR-ZTH-18): the bound of `confidentialFee`.
+    /// @dev `2^n_v` (n_v = 64, CTR-ZTH-0018): the bound of `confidentialFee`.
     uint256 private constant VALUE_BOUND = 1 << 64;
 
     function $() internal pure returns (ZetherStorage storage s) {
@@ -232,7 +232,7 @@ library ZetherLib {
 
     // ------------------------------------------------------------------ init
 
-    /// @notice The Zether kinds' checks of an instance env (CTR-ZTH-20; the constructor's before chain-neutral releases, now
+    /// @notice The Zether kinds' checks of an instance env (CTR-ZTH-0020; the constructor's before chain-neutral releases, now
     ///         `validateEnv`, which the factory calls once per release and chain): four deps (`ENV_ZETHER_*`), never Hedera,
     ///         a registry with code; the two verifiers and the disclosure with code, of one proof system, the inner-product
     ///         verifier fixed inside both, and each verifier in its role (review 5g-Z2 P2-2): two addresses, the transfer
@@ -277,16 +277,16 @@ library ZetherLib {
         return IZetherVerifier(ChainEnvCode.dep(ENV_ZETHER_TRANSFER));
     }
 
-    /// @notice The kind's `_init` (every chain, CTR-ZTH-02 superseded 2026-10-31): `v` the release's transfer verifier (CTR-ZTH-20, running
+    /// @notice The kind's `_init` (every chain, CTR-ZTH-0002 superseded 2026-10-31): `v` the release's transfer verifier (CTR-ZTH-0020, running
     ///         on this chain: `VerifierUnsupportedOnThisChain`), scale, cap `≤ 2^54`, inner fee `< 2^64` and `< cap`,
     ///         `minDecoyFee < 2^64` with `confidentialFee + 16 · minDecoyFee` `< 2^64` and `< cap` (16 legs at most; no
     ///         chain-level floor, owner 2026-10-20),
     ///         auditor key empty or a valid point `≠ O` of the verifier's curve; `cap · scale` must not overflow;
-    ///         `disclosureMode` BUNDLE or COMPACT (CTR-ZTH-48), `auditorMode` NONE without a key, FULL or OPTIONAL with
-    ///         one (CTR-ZTH-49).
+    ///         `disclosureMode` BUNDLE or COMPACT (CTR-ZTH-0048), `auditorMode` NONE without a key, FULL or OPTIONAL with
+    ///         one (CTR-ZTH-0049).
     function init(IFactoryToken.ConfidentialConfig memory c, IZetherVerifier v) public {
         // group 3f (PQZ verifier mode spec §3, §9): the PQZ verifier fields are another kind's (Zether ≠ PQZ); group 3h (pqz-proof-path
-        // spec §4.1, C8): `proofStore` too, in the same check (no Zether body moves); round 3t (CTR-PQZ-36): the verifier fee
+        // spec §4.1, C8): `proofStore` too, in the same check (no Zether body moves); round 3t (CTR-PQZ-0036): the verifier fee
         // and its cap too
         if (
             c.pqzVerifyMode != 0 || c.pqzVerifierUA != 0 || c.pqzVerifierFixed || c.proofStore != 0
@@ -338,7 +338,7 @@ library ZetherLib {
         s.p = p;
     }
 
-    /// @notice CTR-GOV-31, after `GovernanceLib.init` wrote `features` and `admin`: bit 32 needs an auditor (a NONE token never
+    /// @notice CTR-GOV-0031, after `GovernanceLib.init` wrote `features` and `admin`: bit 32 needs an auditor (a NONE token never
     ///         gains one: `BadAuditorMode(0)`) and an admin (its holders have no `Roles` seat: `FeatureNeedsAdmin(32)`). The PQZ
     ///         kinds' `PqzStateLib.init` makes the same check.
     function auditorBitAtInit(uint8 auditorMode) internal view {
@@ -348,7 +348,7 @@ library ZetherLib {
         if (g.admin == 0) revert IGovernance.FeatureNeedsAdmin(GovernanceBits.AUDITOR);
     }
 
-    /// @notice `NormalZetherToken`'s init from the factory's raw `initArgs`, part 1 (CTR-ZTH-94, size lever 1 as
+    /// @notice `NormalZetherToken`'s init from the factory's raw `initArgs`, part 1 (CTR-ZTH-0094, size lever 1 as
     ///         `ZetherWrappedLib.init`): `legs`, `rate` and `maxSupply` must be empty, `reg` too on a plain kind, the metadata
     ///         and the token's `kind` are written; returns what the token hands `GovernanceLib.init`, so this library holds no
     ///         DELEGATECALL (`LinkClosure`).
@@ -386,7 +386,7 @@ library ZetherLib {
         return (cfg.initialHolder, cfg.initialSupply);
     }
 
-    /// @notice `mtxSelectors()` of `NormalZetherToken` (CTR-MTX-19, CTR-ZTH-34): `cancelNonce` (base), `burn(uint256)`
+    /// @notice `mtxSelectors()` of `NormalZetherToken` (CTR-MTX-0019, CTR-ZTH-0034): `cancelNonce` (base), `burn(uint256)`
     ///         `AMOUNT(0)`, then the Zether ops, each `ABSOLUTE`.
     function normalSelectors() public pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         uint8 abs = MtxPipelineLib.FEE_CLASS_ABSOLUTE;
@@ -426,7 +426,7 @@ library ZetherLib {
     /// @notice The single-recipient format (BUNDLE tokens only): checks, the proof (the only authority), then
     ///         `acc_f −= (C_deb + [fee]G, D_out)`, `pend_t += (C_out, D_out)`, `totalShielded -= fee` (the fee is paid in public units by the layer), `sendCounter_f++`;
     ///         the record `salt ‖ B` stored in full.
-    ///         Forwarded (CTR-ZTH-94): the arguments of `mtxConfidentialTransferSingle` as the token got them, then its
+    ///         Forwarded (CTR-ZTH-0094): the arguments of `mtxConfidentialTransferSingle` as the token got them, then its
     ///         `Env`.
     function transferSingle(IZetherToken.ZetherSingle calldata t, bytes calldata proof)
         public
@@ -471,10 +471,10 @@ library ZetherLib {
         );
     }
 
-    /// @notice `M` recipients, one proof (CTR-ZTH-37/38): `acc_f −= (C_deb + [fee]G, D_out)` with `fee = txFee + M ·
+    /// @notice `M` recipients, one proof (CTR-ZTH-0037/0038): `acc_f −= (C_deb + [fee]G, D_out)` with `fee = txFee + M ·
     ///         decoyFee`, every `pend_tj += (C_out_j, D_out)`, `totalShielded -= fee`, `sendCounter_f++` once; the record by
-    ///         `mode` (the stored form, CTR-ZTH-38), which a `COMPACT` token allows only as HASH. Returns `Paid`: `txFee`
-    ///         to the beneficiary and `decoyFee` to each leg, decoys included (owner 2026-10-20). Forwarded (CTR-ZTH-94):
+    ///         `mode` (the stored form, CTR-ZTH-0038), which a `COMPACT` token allows only as HASH. Returns `Paid`: `txFee`
+    ///         to the beneficiary and `decoyFee` to each leg, decoys included (owner 2026-10-20). Forwarded (CTR-ZTH-0094):
     ///         the arguments of `mtxConfidentialTransfer` / `…Compact` as the token got them, then `abi.encode(mode, Env)`.
     function transferMulti(IZetherToken.ZetherMulti calldata t, bytes calldata proof)
         public
@@ -543,8 +543,8 @@ library ZetherLib {
     /// @notice The unshield statement (zether.md §8.2, built name `burn`): checks, the proof (the only authority), then
     ///         `acc_f.C −= [amount + fee]G`, `totalShielded -= fee` (the fee is paid in public units by the layer), `sendCounter_f++`, `totalShielded −= amount`. The token
     ///         then pays `amount · shieldScale` public-equivalent units to `recipient` (a padded address or a derived UA,
-    ///         CTR-ZTH-51: the statement's recipient word either way) from the pool or a leg's underlying. Forwarded
-    ///         (CTR-ZTH-94): the arguments of `mtxUnshield` as the token got them, then its `Env`.
+    ///         CTR-ZTH-0051: the statement's recipient word either way) from the pool or a leg's underlying. Forwarded
+    ///         (CTR-ZTH-0094): the arguments of `mtxUnshield` as the token got them, then its `Env`.
     function unshield(IZetherToken.ZetherBurn calldata b, uint256 amount, bytes32 recipient, bytes calldata proof)
         public
         returns (uint256)
@@ -599,7 +599,7 @@ library ZetherLib {
         }
     }
 
-    /// @notice CTR-ZTH-16/17: `lastRolledPendingSeq < expectedPendingSeq ≤ pendingSeq`, signed by the account (a Schnorr
+    /// @notice CTR-ZTH-0016/0017: `lastRolledPendingSeq < expectedPendingSeq ≤ pendingSeq`, signed by the account (a Schnorr
     ///         by `x` through `registry.requireAuthorized` under `zether-owner`, UA-6 U9) over the typed `ZetherRollOver`
     ///         in the token's domain (TS-D19), with `accSeq`.
     function rollOverSigned(
@@ -647,7 +647,7 @@ library ZetherLib {
         emit IZetherToken.RollOverModeChanged(ua, mode);
     }
 
-    // ------------------------------------------------------------------ signed entries (TS-D14, TS-D16, CTR-ZTH-94)
+    // ------------------------------------------------------------------ signed entries (TS-D14, TS-D16, CTR-ZTH-0094)
 
     /// @notice What a signed `mtxConfidentialTransfer…` entry signs and runs, from its own arguments as the token got them
     ///         (`ZetherLayer._namedZUA`): the typehash, the words its struct hashes (TS-D17: `args` and `proof` by hash)
@@ -805,7 +805,7 @@ library ZetherLib {
         return keccak256(abi.encode(TAG_UNWRAP, u, minOut));
     }
 
-    /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-36); `sendCounter` before the increment.
+    /// @notice `entryRef` (zether.md §12) with `chainUid` (CTR-ZTH-0036); `sendCounter` before the increment.
     function entryRefOf(Ctx memory c, ZetherTypes.UA from, uint64 counter) internal view returns (bytes32) {
         return keccak256(abi.encode(TAG_ENTRY, block.chainid, c.chainUid, c.token, from, uint256(counter)));
     }
@@ -912,9 +912,9 @@ library ZetherLib {
     // ------------------------------------------------------------------ internals
 
     /// @dev The 512-byte header (zether.md §7, `…/v3`): `chainUid` at word 3, the salt at word 13 (16 zero bytes ‖ salt,
-    ///      CTR-ZTH-30), `memoHash` at word 14 (CTR-ZTH-50), `validUntilBlock` at word 15 (review C0-9): all are in what
+    ///      CTR-ZTH-0030), `memoHash` at word 14 (CTR-ZTH-0050), `validUntilBlock` at word 15 (review C0-9): all are in what
     ///      the sender proves and signs, so a relayer can neither alter nor drop them. `recipient` (word 12) is a padded
-    ///      address or a derived UA (CTR-ZTH-51).
+    ///      address or a derived UA (CTR-ZTH-0051).
     function _header(
         Ctx memory c,
         bytes32 op,
@@ -1031,7 +1031,7 @@ library ZetherLib {
 
     /// @dev The proof is the spending authority (knowledge of `x`; UA-6 U9: no registry call, `from` registered by
     ///      `kindOf` in the prepare step): a transfer on the transfer verifier `c.ver`, a burn on the burn verifier
-    ///      `c.burnVer`, both immutables of the implementation (CTR-ZTH-20); their range proofs on the inner-product
+    ///      `c.burnVer`, both immutables of the implementation (CTR-ZTH-0020); their range proofs on the inner-product
     ///      verifier each of them fixes.
     function _check(Ctx memory c, Prepared memory pp, bytes calldata proof, bytes32 op) private view {
         bool ok = op == OP_TRANSFER
@@ -1040,7 +1040,7 @@ library ZetherLib {
         if (!ok) revert IZetherToken.ProofRejected();
     }
 
-    /// @dev The inner fee leaves the shielded set (D19, CTR-ZTH-51): `totalShielded -= fee`; the layer then moves
+    /// @dev The inner fee leaves the shielded set (D19, CTR-ZTH-0051): `totalShielded -= fee`; the layer then moves
     ///      `fee · shieldScale` public units from `SHIELD_POOL` to the beneficiary's public balance (no `pend_ben`).
     function _payFee(ZetherStorage storage s, Prepared memory pp) private {
         if (pp.fee != 0) s.totalShielded -= pp.fee;
@@ -1084,7 +1084,7 @@ library ZetherLib {
         emit IConfidentialToken.RolledOver(ZetherTypes.UA.unwrap(ua), a.accSeq, 0, 0);
     }
 
-    // ------------------------------------------------------------------ the auditor's replacement (bit 32, CTR-ZTH-95)
+    // ------------------------------------------------------------------ the auditor's replacement (bit 32, CTR-ZTH-0095)
 
     /// @notice Bit 32 `AUDITOR`'s body (set-auditor spec §5.1), after the token's `_holderOnChain(32)` and `use(32)`:
     ///         `setAuditorKey`'s arguments as the token got them, then `abi.encode(caller, delay, Env)` (`delay` =
@@ -1194,7 +1194,7 @@ library ZetherLib {
     }
 
     /// @dev BUNDLE: the record `R` inline in state; HASH (commit-reveal): `R` by SSTORE2 (the slot holds the pointer), the
-    ///      sender memo next to it, `R` also in `TransferBundles` (CTR-ZTH-38, CTR-ZTH-50, review C0-3). Every mode keeps
+    ///      sender memo next to it, `R` also in `TransferBundles` (CTR-ZTH-0038, CTR-ZTH-0050, review C0-3). Every mode keeps
     ///      `R` in state.
     function _storeRecord(
         ZetherStorage storage s,
@@ -1228,7 +1228,7 @@ library ZetherLib {
         }
     }
 
-    /// @dev `Y_a` of the statement (CTR-ZTH-42) by the token's auditor mode: `NONE` takes every `C_aud_j = O` (`Y_a = O`);
+    /// @dev `Y_a` of the statement (CTR-ZTH-0042) by the token's auditor mode: `NONE` takes every `C_aud_j = O` (`Y_a = O`);
     ///      `FULL` every `C_aud_j ≠ O` (the key); `OPTIONAL` either, all or nothing across the legs (a mix reverts).
     function _auditorPoint(Ctx memory c, uint256 nOff, uint256 m) private pure returns (bytes memory) {
         if (c.auditorMode == ZetherTypes.AuditorMode.NONE) {

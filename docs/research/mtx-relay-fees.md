@@ -21,19 +21,19 @@ arrangement on chain, as an option.
 ## 1. What exists today
 
 - **`mtxPay(from, to, amount, payId, validUntil, mode, relayer, fee, feeRecipient, sig)`**
-  ([CTR-MTX-10](../contracts/metatx.md#CTR-MTX-10)): a `MetaTransfer` with `entryRef = payId`, lane
+  ([CTR-MTX-0010](../contracts/metatx.md#CTR-MTX-0010)): a `MetaTransfer` with `entryRef = payId`, lane
   `payLane(payId) = keccak256("scaas.pay.lane" ‖ payId)`, nonce 0, so each request is paid at most once
-  ([CTR-MTX-04](../contracts/metatx.md#CTR-MTX-04)). `payId` is 32 random bytes and carries no information on purpose
-  ([CTR-MTX-03](../contracts/metatx.md#CTR-MTX-03): unlinkable, cannot be brute-forced from invoice numbers). Its UA twin
+  ([CTR-MTX-0004](../contracts/metatx.md#CTR-MTX-0004)). `payId` is 32 random bytes and carries no information on purpose
+  ([CTR-MTX-0003](../contracts/metatx.md#CTR-MTX-0003): unlinkable, cannot be brute-forced from invoice numbers). Its UA twin
   is `uaPay`. The only on-chain trace is `PaymentSettled(from, to, value, feeAmount, feeRecipient, entryRef)`.
 - **Relayer fee inside a token's own mtx call.** Every token mtx call has `fee` / `feeRecipient`; with
   `feeRecipient = 0` the fee goes to `msg.sender` (`ERC20MetaTx.sol:216, :400`). This pays the relayer only for calls
   **of the token itself**; a call on another contract (PqChat, `UARegistry`, `MandateWallet`) has fee mode `NONE`.
-- **The service-bound payment of Tender** ([CTR-TND-01](../contracts/tender.md#CTR-TND-01)) is the pattern §3 builds
+- **The service-bound payment of Tender** ([CTR-TND-0001](../contracts/tender.md#CTR-TND-0001)) is the pattern §3 builds
   on: the payer signs a `MetaTransfer` with `to = tender`, `entryRef = keccak256(DEPOSIT_TAG, chainid, tender, tenderId,
   commitment)` and `MODE_RESTRICT_RELAYER` with `relayer = tender`. The tender calls `token.mtxExecuteTransfer(t, sig)`
   inside `commitBid`, so the deposit cannot be spent outside that bid, and the bid cannot be made without the deposit.
-- **No allowance from an EOA** on a SCaaS token ([CLI-SGN-36](../decisions.md#cli-sgn-36--no-eoa-approve-of-a-scaas-token-a-scaas-underlying-is-wrapped-by-signature)):
+- **No allowance from an EOA** on a SCaaS token ([CLI-SGN-0036](../decisions/CLI-SGN-0036.md)):
   every payment below is a signed mtx transfer, never `approve` + `transferFrom`.
 
 ## 2. Part A — metadata of a payment id
@@ -42,7 +42,7 @@ arrangement on chain, as an option.
 payer's signature, all without breaking `payId`'s unlinkability.
 
 **Proposal A1: the payment id commits to its metadata, with no typehash change.** **Adopted** (owner 2026-10-26) as
-[CTR-MTX-26](../contracts/metatx.md#CTR-MTX-26), BUILT (metatx-split).
+[CTR-MTX-0026](../contracts/metatx.md#CTR-MTX-0026), BUILT (metatx-split).
 
 ```text
 salt  = 32 bytes from a CSPRNG
@@ -66,7 +66,7 @@ There are then two ways to use it:
 | 3 | an on-chain call that the payment is bound to: `(chainid, target, callHash)` (§3) | yes |
 | 4 | any of the above, encrypted to the payee: a KEM wrap to the payee's ML-KEM-1024 + X25519 key in `UARegistry` (UA-8 P7) ‖ AES-256-GCM | ciphertext only |
 
-**Privacy.** Publishing a plain `meta` publishes it forever: CTR-MTX-03's warning about business identifiers applies
+**Privacy.** Publishing a plain `meta` publishes it forever: CTR-MTX-0003's warning about business identifiers applies
 to the meta, not to `payId` (the salt protects that). Schema 4 or off-chain use keeps it private.
 
 **Wallet display.** EIP-712 wallets show `entryRef` as an opaque 32-byte value. A connector or `clientkeys` can
@@ -94,11 +94,11 @@ PqChat `postMessage(record, sig)`, `createSession`, a UA-8 `UARegistry` write, a
 - **R3, X unchanged:** C and X keep no token logic; C stays chain-independent (UA-7 / UA-8 rulings).
 - **R4, never locked:** the payment is optional. C can always be submitted without it (by A itself, or by a relayer
   that does not charge).
-- **R5:** no EOA allowance (CLI-SGN-36); relayable; one rule on every chain.
+- **R5:** no EOA allowance (CLI-SGN-0036); relayable; one rule on every chain.
 
 ### B1 (recommended): a stateless router, Tender's pattern generalised
 
-**Adopted** (owner 2026-10-26) as [CTR-MTX-27](../contracts/metatx.md#CTR-MTX-27), BUILT (metatx-split). The spec adds an
+**Adopted** (owner 2026-10-26) as [CTR-MTX-0027](../contracts/metatx.md#CTR-MTX-0027), BUILT (metatx-split). The spec adds an
 unprivileged executor for the target call (a `callData` could otherwise execute another router-bound payment) and
 limits the scope to all-or-nothing SCaaS targets.
 
@@ -143,7 +143,7 @@ paid by a new payment on B. The record itself does not change.
   - one external call;
   - the token's transfer path, ≈ 50 k warm (`mtxPay` 53,868 measured, metatx.md);
   - the payer's signature check: ECDSA ≈ 3 k, ERC-1271 up to its cap, a UA ML-DSA ≈ 6–19 M (accounts.md §1.6);
-  - the pay lane's first-use slot (+17 k, CTR-MTX-03);
+  - the pay lane's first-use slot (+17 k, CTR-MTX-0003);
   - `PaymentSettled` and `RelayFeePaid`.
 - Against a stored PqChat message (≈ 2.1–2.4 M gas, UA-7 C6b), an ECDSA payer adds ≈ 3 %. A PQ-signing UA payer
   roughly doubles the cost, because C already carries one PQ signature. That is the reason for B2 / B3.
@@ -161,7 +161,7 @@ the message's author: `ref` binds the exact call, not who wrote it. That gives t
   service.
 
 Sponsoring messages that do not exist yet (a budget instead of one signature per message) needs a standing
-authorisation with caps, as `MandateWallet` gives for payments ([CTR-ACC-06](../contracts/mandates.md#CTR-ACC-06)).
+authorisation with caps, as `MandateWallet` gives for payments ([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)).
 That is open question 7 in §5.
 
 ### Alternatives
@@ -175,7 +175,7 @@ That is open question 7 in §5.
   record's authorisation), saves the second PQ signature but makes that record chain-bound (no copy). It stays an open
   question for PQ payers.
 - **B4, pay-and-call in the token (ERC-1363 `transferAndCall` style):** the token calls the target after the payment.
-  **Not proposed:** it adds a new outbound call to every token implementation (re-entry surface, CTR-MTX-18) and
+  **Not proposed:** it adds a new outbound call to every token implementation (re-entry surface, CTR-MTX-0018) and
   bytecode to each of them, and the target must trust the token. B1 gives the same result with no token change.
 - **Analogues outside SCaaS:**
   - ERC-4337 token paymasters: the user pays gas in an ERC-20 to a paymaster, inside the 4337 stack, usually through an
@@ -279,7 +279,7 @@ sequenceDiagram
    |---|---|
    | Soroban, Solana, Cosmos (CosmWasm) | a router contract / program that invokes the target, then the token's relay pay (cross-contract call, CPI, sub-messages with reply), atomic as on EVM |
    | Sui, Aptos | a Move entry function in the router module that calls the target's entry and the token's `relay_pay` in one transaction; the pay function checks the reference and the router as relayer |
-   | GRAM (TON) | **no cross-contract atomicity:** the payment goes into the router's escrow; it is released to the relayer when the target's confirmation message arrives, and refunded to the payer on a bounce or after a timeout (as the GRAM DEX escrow, NET-TON-03) |
+   | GRAM (TON) | **no cross-contract atomicity:** the payment goes into the router's escrow; it is released to the relayer when the target's confirmation message arrives, and refunded to the payer on a bounce or after a timeout (as the GRAM DEX escrow, NET-TON-0003) |
 
    Hedera: the EVM shape.
 7. **Sponsoring calls not yet signed (a budget): not now** (owner 2026-10-26, after the explanation). The router

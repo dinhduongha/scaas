@@ -12,7 +12,7 @@ pqzl, pqzh (the ids of the library's set: PQZ_SET, default n2304-kmax4096, from 
 gen_set.py's) or a hex prefix of the proofSystemId; --selftest also takes selftestGas from the calibration file (every
 other price stays). Refuses a calibration file with other than one schedule, one that lacks a row of the replaced ops
 / id that the last schedule has (that shape would become a miss), and a duplicate row (review W-F, 2026-10-19).
---mldsa87 (CTR-UA-39, owner 2026-11-04) also sets the optional key mldsa87Gas, which activates MLDSA87 at 0x...5caa0014 from
+--mldsa87 (CTR-UA-0039, owner 2026-11-04) also sets the optional key mldsa87Gas, which activates MLDSA87 at 0x...5caa0014 from
 that schedule on, to MLDSA87_GAS: calibrated 2026-11-15 (TODO 3zd, ../runs/2026-11-15-mldsa87-calib.txt). --mldsa (owner
 2026-11-15) sets all three ML-DSA keys, each calibrated by the same passes (MLDSA65_GAS: owner 2026-11-15, TODO 3zg).
 add-schedule.py --check runs the self-check. Run with python3 -I."""
@@ -30,7 +30,7 @@ IDS = {
     k: "0x" + _SJ[f"{k}_id"] for k in ("pqzl", "pqzh") if f"{k}_id" in _SJ
 }  # review R4-C3: the set's ids, not v3 / v1
 KEY = lambda r: (r["op"], r["id"].lower(), r["stmtLen"], r.get("legs"), r.get("auditorOn"))
-# CTR-UA-39 Q4, TODO 3zd (owner 2026-11-15): Calibrate in the calib image, two passes 135,000 / 123,000, the larger
+# CTR-UA-0039 Q4, TODO 3zd (owner 2026-11-15): Calibrate in the calib image, two passes 135,000 / 123,000, the larger
 # (../runs/2026-11-15-mldsa87-calib.txt); the plugin's MlDsa.Calibrated87Gas. Was the PROVISIONAL estimate 102,000.
 MLDSA87_GAS = 135_000
 # owner 2026-11-15: ML-DSA-44 from the same passes, the higher (59,000 / 58,000; was 49,000, P6f 2026-10-15), the plugin's

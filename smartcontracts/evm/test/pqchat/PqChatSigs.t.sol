@@ -7,7 +7,7 @@ import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 import {PqChat} from "../../src/pqchat/PqChat.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// CTR-CHAT-23 (owner 2026-11-23): the signature-storage setting of an instance, fixed at `initialize`. `none` (0) keeps a record
+/// CTR-CHAT-0023 (owner 2026-11-23): the signature-storage setting of an instance, fixed at `initialize`. `none` (0) keeps a record
 /// and its `sigHash` only, as before; `sstore2` (2) keeps the signature after them in the record's own blob, read by the `*Sig`
 /// views; any other value is refused. The signature is checked at write in both modes, as before.
 contract PqChatSigsTest is PqChatBase {

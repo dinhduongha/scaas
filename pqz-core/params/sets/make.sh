@@ -26,7 +26,7 @@
 #   gate    PQZ_SET=<set> pqz-core/gate.sh (run alone; label = the set, an interrupted gate resumes)
 # Environment: PQZ_TOOLS = a directory with the pinned checkouts lk (leaky-LWE-Estimator 0a9caf8), le
 # (lattice-estimator 53da598), lz (LaZer 3330e48) (e_s1, codegen); unset: the vendor/ packages of the same commits
-# (ARCH-POS-24: scripts/vendor.sh install kat research); PQZ_WORK = a work directory for the KAT build
+# (ARCH-POS-0024: scripts/vendor.sh install kat research); PQZ_WORK = a work directory for the KAT build
 # (LaZer / HEXL clones, the static lazer_dump; never committed). Heavy steps run under scripts/capped (never wrap
 # this script in timeout); docker containers carry their own --memory / --cpus. No timing is measured here.
 set -u

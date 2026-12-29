@@ -4,10 +4,10 @@ pragma solidity ^0.8.24;
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title The regulated kinds 8-13 (CTR-GOV-03, regulated-kinds spec §3.1): the controls as direct entries, the views, the
+/// @title The regulated kinds 8-13 (CTR-GOV-0003, regulated-kinds spec §3.1): the controls as direct entries, the views, the
 ///        errors and events. A regulated kind answers `type(IRegulatedToken).interfaceId` in ERC-165 (M-10); kinds 0-5 do not.
 /// @notice **UNAUDITED.** Every entry is `nonReentrant` and gated by `GovernanceUse.use(bit, subject, scalar)`; a relayed
-///         holder comes through the `GovernanceRouter` (G19: no `mtx*` twin here). Ids are `bytes32` UA ids (CTR-GOV-01).
+///         holder comes through the `GovernanceRouter` (G19: no `mtx*` twin here). Ids are `bytes32` UA ids (CTR-GOV-0001).
 interface IRegulatedToken {
     /// @notice `regulatedConfig()`: the hot slot, the flags and the terms in one struct (fewer selectors, spec §3.1).
     struct RegulatedConfig {
@@ -47,7 +47,7 @@ interface IRegulatedToken {
         bytes32 recordId;
     }
 
-    /// @notice A recorded order (CTR-AS-04, spec §2.3); `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`.
+    /// @notice A recorded order (CTR-AS-0004, spec §2.3); `recordId = keccak256(abi.encode(orderId, subject, beneficiary))`.
     struct OrderRecord {
         bytes32 subject;
         bytes32 beneficiary;
@@ -88,7 +88,7 @@ interface IRegulatedToken {
         bytes32 digest
     );
 
-    /// @notice Round 3s (spec 2026-11-10-token-lists.md §6.1, CTR-GOV-24): one event per account of `setAllowed` /
+    /// @notice Round 3s (spec 2026-11-10-token-lists.md §6.1, CTR-GOV-0024): one event per account of `setAllowed` /
     ///         `setDenied`, `by` the subject (0 for init's row of the initial holder).
     event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
     event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
@@ -136,7 +136,7 @@ interface IRegulatedToken {
     error PauseTooLong(uint64 until);
     error PauseCooldown(uint64 until);
     error ForceTargetRefused(bytes32 account);
-    /// @notice `operatorTransfer`'s refusals of CTR-GOV-08 (CTR-GOV-20; spec §3.1's `ModerateTargetRefused`, read for bit
+    /// @notice `operatorTransfer`'s refusals of CTR-GOV-0008 (CTR-GOV-0020; spec §3.1's `ModerateTargetRefused`, read for bit
     ///         22): `from == to`, 0, `pad(UA_POOL)`, `pad(SHIELD_POOL)` or the token on either side, a native `from` with code.
     error OperatorTargetRefused(bytes32 account);
     /// @notice `forceTransfer(…, 0)` and `operatorTransfer(…, 0, …)` (F-08). Not in spec §3.1's list (plan T28).
@@ -150,7 +150,7 @@ interface IRegulatedToken {
     function unfreeze(bytes32 account, bytes32 ref, bytes32 chainUid_) external;
     /// @notice Bit 6, issuer, scalar `amount`: the subject's public balance to the record's beneficiary.
     function forceTransfer(bytes32 recordId, uint256 amount, bytes32 chainUid_) external;
-    /// @notice Bit 7, issuer (CTR-AS-06).
+    /// @notice Bit 7, issuer (CTR-AS-0006).
     function pause(bytes32 ref, uint64 until, bytes32 chainUid_) external;
     function unpause(bytes32 ref, bytes32 chainUid_) external;
     /// @notice Bit 10, compliance.
@@ -165,7 +165,7 @@ interface IRegulatedToken {
     ) external;
     /// @notice Bit 10, compliance; with `RECORD` disabled the role alone (T8).
     function revokeOrder(bytes32 recordId, bytes32 reasonRef, bytes32 chainUid_) external;
-    /// @notice Bit 22, any holder, scalar `amount` (CTR-GOV-20): public balances only.
+    /// @notice Bit 22, any holder, scalar `amount` (CTR-GOV-0020): public balances only.
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_) external;
 
     /// @notice Bit 23, any holder (pay-meta-tax spec §6.2): the one PERCENT rate, `<= 10^6` ppm; a decrease at once, an
@@ -200,7 +200,7 @@ interface IRegulatedToken {
     /// @notice `ALLOWED` (1) | `DENIED` (2).
     function listFlagsOf(bytes32 account) external view returns (uint8);
     /// @notice Round 3s (spec §5.2): the admin switches on 8, 9 or 28 at once; 8 and 9 never go off again. `NotAdmin`, then
-    ///         `chainUid_` not the token's chain word (`ChainUidMismatch`, CTR-GOV-28).
+    ///         `chainUid_` not the token's chain word (`ChainUidMismatch`, CTR-GOV-0028).
     function enableFeature(uint8 bit, bytes32 chainUid_) external;
 
     function regulatedConfig() external view returns (RegulatedConfig memory);

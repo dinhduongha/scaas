@@ -6162,7 +6162,7 @@ public func FfiConverterTypeSecretBytes_lower(_ value: SecretBytes) -> UInt64 {
 
 
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 public protocol SeedBackupProtocol: AnyObject, Sendable {
     
@@ -6183,7 +6183,7 @@ public protocol SeedBackupProtocol: AnyObject, Sendable {
     
 }
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 open class SeedBackup: SeedBackupProtocol, @unchecked Sendable {
     fileprivate let handle: UInt64
@@ -7658,7 +7658,7 @@ public func FfiConverterTypeWallet_lower(_ value: Wallet) -> UInt64 {
 
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
 public struct AcceptMembership: Equatable, Hashable {
     public var chain: String
@@ -7750,7 +7750,7 @@ public struct AccountInfo: Equatable, Hashable {
     public var verified: Bool
     /**
      * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-     * transaction, so it cannot offer to clear it (CLI-SDK-31).
+     * transaction, so it cannot offer to clear it (CLI-SDK-0031).
      */
     public var delegated: Bool
 
@@ -7771,7 +7771,7 @@ public struct AccountInfo: Equatable, Hashable {
          */verified: Bool, 
         /**
          * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-         * transaction, so it cannot offer to clear it (CLI-SDK-31).
+         * transaction, so it cannot offer to clear it (CLI-SDK-0031).
          */delegated: Bool) {
         self.id = id
         self.seed = seed
@@ -8996,7 +8996,7 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var chainId: UInt64?
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
      */
     public var chainUid: String
     public var rpc: [EndpointConfig]
@@ -9037,14 +9037,14 @@ public struct ChainProfile: Equatable, Hashable {
     public var maxValidSecs: UInt64?
     /**
      * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-     * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+     * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
      * empty: no verdict on this chain (`VerdictRefused`)
      */
     public var verifiers: [EndpointConfig]
     public var verifierPolicy: Policy
     /**
-     * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-     * signed (CLI-SGN-35, `DexNotListed`)
+     * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+     * signed (CLI-SGN-0035, `DexNotListed`)
      */
     public var dexes: [ListedDex]
     /**
@@ -9065,16 +9065,16 @@ public struct ChainProfile: Equatable, Hashable {
      */
     public var l1Fee: L1Fee?
     /**
-     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
      * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
      * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
      * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
      */
     public var disabledKinds: [String]
     /**
-     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
      * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-     * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+     * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
      * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     public var pinnedReads: Bool
@@ -9089,7 +9089,7 @@ public struct ChainProfile: Equatable, Hashable {
          * EVM and Hedera
          */chainId: UInt64?, 
         /**
-         * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+         * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
          */chainUid: String, rpc: [EndpointConfig], rpcPolicy: Policy, 
         /**
          * scaas-node gateways; empty: no gateway path on this chain
@@ -9117,12 +9117,12 @@ public struct ChainProfile: Equatable, Hashable {
          */maxValidSecs: UInt64?, 
         /**
          * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-         * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+         * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
          * empty: no verdict on this chain (`VerdictRefused`)
          */verifiers: [EndpointConfig], verifierPolicy: Policy, 
         /**
-         * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-         * signed (CLI-SGN-35, `DexNotListed`)
+         * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+         * signed (CLI-SGN-0035, `DexNotListed`)
          */dexes: [ListedDex], 
         /**
          * the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
@@ -9139,15 +9139,15 @@ public struct ChainProfile: Equatable, Hashable {
          * `Sdk::open` on another family)
          */l1Fee: L1Fee?, 
         /**
-         * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+         * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
          * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
          * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
          * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
          */disabledKinds: [String], 
         /**
-         * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+         * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
          * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-         * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+         * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
          * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
          */pinnedReads: Bool = true) {
         self.key = key
@@ -9903,7 +9903,7 @@ public func FfiConverterTypeDeriveFromSignature_lower(_ value: DeriveFromSignatu
 
 
 /**
- * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 public struct EndpointConfig: Equatable, Hashable {
@@ -10264,7 +10264,7 @@ public func FfiConverterTypeGasBase_lower(_ value: GasBase) -> RustBuffer {
 
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
  * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
  * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */
@@ -10716,7 +10716,7 @@ public struct GasVerify: Equatable, Hashable {
      */
     public var perItem: GasPerItem?
     /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
      * check on any registry (every row before the line)
      */
     public var line: GasLine
@@ -10737,7 +10737,7 @@ public struct GasVerify: Equatable, Hashable {
          * the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
          */perItem: GasPerItem?, 
         /**
-         * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+         * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
          * check on any registry (every row before the line)
          */line: GasLine) {
         self.signer = signer
@@ -11592,7 +11592,7 @@ public func FfiConverterTypeLimits_lower(_ value: Limits) -> RustBuffer {
 
 
 /**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
  */
 public struct LiquidityOrder: Equatable, Hashable {
     public var signer: KeyRef
@@ -11818,8 +11818,8 @@ public func FfiConverterTypeLiquidityToken_lower(_ value: LiquidityToken) -> Rus
 
 
 /**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
  */
 public struct ListedDex: Equatable, Hashable {
     /**
@@ -12089,7 +12089,7 @@ public func FfiConverterTypeMsigLeafValue_lower(_ value: MsigLeafValue) -> RustB
 
 
 /**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
 public struct MsigMemberArgs: Equatable, Hashable {
     public var kind: UInt16
@@ -12151,7 +12151,7 @@ public func FfiConverterTypeMsigMemberArgs_lower(_ value: MsigMemberArgs) -> Rus
 
 /**
  * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
  */
 public struct MsigRegister: Equatable, Hashable {
     public var chain: String
@@ -12224,7 +12224,7 @@ public struct MsigSlotState: Equatable, Hashable {
     public var weight: UInt16
     public var enabled: Bool
     /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
      */
     public var accepted: Bool
     /**
@@ -12236,7 +12236,7 @@ public struct MsigSlotState: Equatable, Hashable {
     // declare one manually.
     public init(kind: UInt16, id: String, weight: UInt16, enabled: Bool, 
         /**
-         * accepted (CTR-UA-37; never cleared, whether enabled or not)
+         * accepted (CTR-UA-0037; never cleared, whether enabled or not)
          */accepted: Bool, 
         /**
          * `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
@@ -12326,7 +12326,7 @@ public struct MsigState: Equatable, Hashable {
      */
     public var activeWeight: UInt32
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     public var active: Bool
 
@@ -12349,7 +12349,7 @@ public struct MsigState: Equatable, Hashable {
          * the weight of the slots enabled and accepted
          */activeWeight: UInt32, 
         /**
-         * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+         * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
          */active: Bool) {
         self.ua = ua
         self.first = first
@@ -13388,7 +13388,7 @@ public func FfiConverterTypePay_lower(_ value: Pay) -> RustBuffer {
 
 
 /**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
  */
 public struct PayMeta: Equatable, Hashable {
     /**
@@ -13647,7 +13647,7 @@ public func FfiConverterTypePayWithTax_lower(_ value: PayWithTax) -> RustBuffer 
 
 
 /**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
  */
 public struct PayeeFee: Equatable, Hashable {
     public var signer: KeyRef
@@ -14457,7 +14457,7 @@ public func FfiConverterTypePqzTransfer_lower(_ value: PqzTransfer) -> RustBuffe
 
 /**
  * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
  * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
  */
 public struct PqzTransferMulti: Equatable, Hashable {
@@ -15322,7 +15322,7 @@ public func FfiConverterTypeRegistrationState_lower(_ value: RegistrationState) 
 
 
 /**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
  * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
  */
 public struct RelayFee: Equatable, Hashable {
@@ -17135,7 +17135,7 @@ public func FfiConverterTypeTokenInfo_lower(_ value: TokenInfo) -> RustBuffer {
 
 
 /**
- * A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+ * A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
  * `receive_token`, each settlement at least `min_fill` unless it closes the order.
  */
 public struct TradeOrder: Equatable, Hashable {
@@ -17143,7 +17143,7 @@ public struct TradeOrder: Equatable, Hashable {
     public var chain: String
     public var sellToken: String
     /**
-     * a DEX of the chain profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-0035)
      */
     public var dex: String
     public var receiveToken: String
@@ -17180,7 +17180,7 @@ public struct TradeOrder: Equatable, Hashable {
     // declare one manually.
     public init(signer: KeyRef, chain: String, sellToken: String, 
         /**
-         * a DEX of the chain profile's list (CLI-SGN-35)
+         * a DEX of the chain profile's list (CLI-SGN-0035)
          */dex: String, receiveToken: String, amount: String, receiveAmount: String, minFill: String, 
         /**
          * the DEX fee rate the order accepts on what it receives, in millionths (at most 10,000)
@@ -17390,7 +17390,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17402,7 +17402,7 @@ public struct UaAcceptAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17483,7 +17483,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17495,7 +17495,7 @@ public struct UaApproveDexRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17601,7 +17601,7 @@ public struct UaApproveRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17613,7 +17613,7 @@ public struct UaApproveRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, envVersion: String, initSelector: String, interfaceId: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17728,7 +17728,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
     public var adminGeneration: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17740,7 +17740,7 @@ public struct UaApproveTokenRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, envVersion: String, initcodeHash: String, implArgsHash: String, factory: String, adminGeneration: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17840,7 +17840,7 @@ public struct UaCancelGrant: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17852,7 +17852,7 @@ public struct UaCancelGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -17932,7 +17932,7 @@ public struct UaCancelNonce: Equatable, Hashable {
     public var batch: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -17944,7 +17944,7 @@ public struct UaCancelNonce: Equatable, Hashable {
          * the lane, decimal
          */batch: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18019,7 +18019,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
     public var target: String
     public var lane: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18031,7 +18031,7 @@ public struct UaCancelNonceFor: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, lane: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18108,7 +18108,7 @@ public struct UaCancelRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18120,7 +18120,7 @@ public struct UaCancelRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18197,7 +18197,7 @@ public struct UaCreateDex: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18209,7 +18209,7 @@ public struct UaCreateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18297,7 +18297,7 @@ public struct UaCreateInstance: Equatable, Hashable {
     public var salt: String
     public var initCall: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18309,7 +18309,7 @@ public struct UaCreateInstance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, salt: String, initCall: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18402,7 +18402,7 @@ public struct UaCreateToken: Equatable, Hashable {
     public var salt: String
     public var config: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18414,7 +18414,7 @@ public struct UaCreateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, salt: String, config: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18502,7 +18502,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18514,7 +18514,7 @@ public struct UaDeprecateDex: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18598,7 +18598,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18610,7 +18610,7 @@ public struct UaDeprecateRelease: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18699,7 +18699,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
     public var version: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18711,7 +18711,7 @@ public struct UaDeprecateToken: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, version: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18795,7 +18795,7 @@ public struct UaDisableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18807,7 +18807,7 @@ public struct UaDisableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18886,7 +18886,7 @@ public struct UaDisableWrap: Equatable, Hashable {
     public var leg: String
     public var reason: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18898,7 +18898,7 @@ public struct UaDisableWrap: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, reason: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -18979,7 +18979,7 @@ public struct UaEnableFeature: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -18991,7 +18991,7 @@ public struct UaEnableFeature: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19068,7 +19068,7 @@ public struct UaExecuteRate: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19080,7 +19080,7 @@ public struct UaExecuteRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19156,7 +19156,7 @@ public struct UaForceTransfer: Equatable, Hashable {
     public var recordId: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19168,7 +19168,7 @@ public struct UaForceTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19251,7 +19251,7 @@ public struct UaFreeze: Equatable, Hashable {
     public var refId: String
     public var recordId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19263,7 +19263,7 @@ public struct UaFreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, recordId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19348,7 +19348,7 @@ public struct UaGrantRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19360,7 +19360,7 @@ public struct UaGrantRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19515,7 +19515,7 @@ public struct UaMint: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19527,7 +19527,7 @@ public struct UaMint: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19609,7 +19609,7 @@ public struct UaMintToUa: Equatable, Hashable {
     public var to: String
     public var amount: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19621,7 +19621,7 @@ public struct UaMintToUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, to: String, amount: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19705,7 +19705,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
     public var amount: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19717,7 +19717,7 @@ public struct UaOperatorTransfer: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, to: String, amount: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19805,7 +19805,7 @@ public struct UaPause: Equatable, Hashable {
     public var refId: String
     public var until: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19817,7 +19817,7 @@ public struct UaPause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, until: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19897,7 +19897,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19909,7 +19909,7 @@ public struct UaPqzCancelVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -19983,7 +19983,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -19995,7 +19995,7 @@ public struct UaPqzRevokeVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20070,7 +20070,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20082,7 +20082,7 @@ public struct UaPqzSetVerifier: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20162,7 +20162,7 @@ public struct UaProposeRate: Equatable, Hashable {
     public var num: String
     public var den: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20174,7 +20174,7 @@ public struct UaProposeRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, leg: String, num: String, den: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20261,7 +20261,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20273,7 +20273,7 @@ public struct UaPublishClassEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20361,7 +20361,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20373,7 +20373,7 @@ public struct UaPublishDexEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20456,7 +20456,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
     public var envVersion: String
     public var env: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20468,7 +20468,7 @@ public struct UaPublishTokenEnv: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, envVersion: String, env: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20557,7 +20557,7 @@ public struct UaRecordOrder: Equatable, Hashable {
     public var maxAmount: String
     public var freezeUntil: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20569,7 +20569,7 @@ public struct UaRecordOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, orderId: String, documentHash: String, subject: String, beneficiary: String, maxAmount: String, freezeUntil: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20661,7 +20661,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
     public var batch: String
     public var target: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20673,7 +20673,7 @@ public struct UaRenounceAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20748,7 +20748,7 @@ public struct UaRenounceRole: Equatable, Hashable {
     public var target: String
     public var bit: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20760,7 +20760,7 @@ public struct UaRenounceRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20838,7 +20838,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
     public var target: String
     public var key: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20850,7 +20850,7 @@ public struct UaRevokeApproval: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, key: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -20929,7 +20929,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
     public var recordId: String
     public var reasonRef: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -20941,7 +20941,7 @@ public struct UaRevokeOrder: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, recordId: String, reasonRef: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21023,7 +21023,7 @@ public struct UaRevokeRole: Equatable, Hashable {
     public var bit: String
     public var account: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21035,7 +21035,7 @@ public struct UaRevokeRole: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, account: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21117,7 +21117,7 @@ public struct UaSetAllowed: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21129,7 +21129,7 @@ public struct UaSetAllowed: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21212,7 +21212,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
     public var epoch: String
     public var pop: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21224,7 +21224,7 @@ public struct UaSetAuditorKey: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newKey: String, epoch: String, pop: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21310,7 +21310,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
     public var epoch: String
     public var consent: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21322,7 +21322,7 @@ public struct UaSetAuditorUa: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAuditor: String, epoch: String, consent: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21406,7 +21406,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
     public var target: String
     public var entries: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21418,7 +21418,7 @@ public struct UaSetChainEntries: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, entries: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21498,7 +21498,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21510,7 +21510,7 @@ public struct UaSetClassKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, contractClass: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21596,7 +21596,7 @@ public struct UaSetCompliance: Equatable, Hashable {
     public var flags: [String]
     public var until: [String]
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21608,7 +21608,7 @@ public struct UaSetCompliance: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], flags: [String], until: [String], 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21693,7 +21693,7 @@ public struct UaSetDenied: Equatable, Hashable {
     public var accounts: [String]
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21705,7 +21705,7 @@ public struct UaSetDenied: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, accounts: [String], on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21787,7 +21787,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
     public var exchangeTarget: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21799,7 +21799,7 @@ public struct UaSetExchangeTarget: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, exchangeTarget: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21881,7 +21881,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
     public var relayerSharePpm: String
     public var treasury: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21893,7 +21893,7 @@ public struct UaSetFeeSplit: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, relayerSharePpm: String, treasury: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -21976,7 +21976,7 @@ public struct UaSetGrant: Equatable, Hashable {
     public var holder: String
     public var terms: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -21988,7 +21988,7 @@ public struct UaSetGrant: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, bit: String, holder: String, terms: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22073,7 +22073,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
     public var provider: String
     public var enabled: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22085,7 +22085,7 @@ public struct UaSetKycProvider: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, provider: String, enabled: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22166,7 +22166,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
     public var target: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22178,7 +22178,7 @@ public struct UaSetListedOnly: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22258,7 +22258,7 @@ public struct UaSetMarket: Equatable, Hashable {
     public var quote: String
     public var listed: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22270,7 +22270,7 @@ public struct UaSetMarket: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, base: String, quote: String, listed: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22354,7 +22354,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
     public var target: String
     public var maxSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22366,7 +22366,7 @@ public struct UaSetMaxSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22444,7 +22444,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
     public var target: String
     public var maxWrapSupply: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22456,7 +22456,7 @@ public struct UaSetMaxWrapSupply: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, maxWrapSupply: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22534,7 +22534,7 @@ public struct UaSetProofStore: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22546,7 +22546,7 @@ public struct UaSetProofStore: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22624,7 +22624,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
     public var target: String
     public var ratePpm: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22636,7 +22636,7 @@ public struct UaSetTaxRate: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, ratePpm: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22714,7 +22714,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
     public var target: String
     public var taxRecipient: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22726,7 +22726,7 @@ public struct UaSetTaxRecipient: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, taxRecipient: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22805,7 +22805,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
     public var kind: String
     public var on: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22817,7 +22817,7 @@ public struct UaSetTokenKindEnabled: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, kind: String, on: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22898,7 +22898,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
     public var target: String
     public var next: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -22910,7 +22910,7 @@ public struct UaSetVerifierFee: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, next: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -22991,7 +22991,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
     public var wrapList: Bool
     public var unwrapList: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23003,7 +23003,7 @@ public struct UaSetWrapLimits: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, legs: String, netUnwrap: Bool, wrapList: Bool, unwrapList: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23092,7 +23092,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
     public var canWrap: Bool
     public var canUnwrap: Bool
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23104,7 +23104,7 @@ public struct UaSetWrapMember: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, canWrap: Bool, canUnwrap: Bool, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23188,7 +23188,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
     public var target: String
     public var newAdmin: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23200,7 +23200,7 @@ public struct UaTransferAdmin: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, newAdmin: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23279,7 +23279,7 @@ public struct UaUnfreeze: Equatable, Hashable {
     public var account: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23291,7 +23291,7 @@ public struct UaUnfreeze: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, account: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23372,7 +23372,7 @@ public struct UaUnpause: Equatable, Hashable {
     public var target: String
     public var refId: String
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     public var chainUid: String?
     public var envelope: Envelope
@@ -23384,7 +23384,7 @@ public struct UaUnpause: Equatable, Hashable {
          * the lane, decimal
          */batch: String, target: String, refId: String, 
         /**
-         * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+         * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
          */chainUid: String?, envelope: Envelope) {
         self.signer = signer
         self.chain = chain
@@ -23727,7 +23727,7 @@ public func FfiConverterTypeUnwrapToUa_lower(_ value: UnwrapToUa) -> RustBuffer 
 
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
  * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
  * **stored** structure, sent by `payer`.
  */
@@ -25134,7 +25134,7 @@ public func FfiConverterTypeZetherTransfer_lower(_ value: ZetherTransfer) -> Rus
 
 /**
  * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
  * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
  * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
  * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -25725,7 +25725,7 @@ public func FfiConverterTypeAuthError_lower(_ value: AuthError) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
  * read at the `finalized` block, or endpoint 0's alone under `failover`.
  */
 
@@ -26488,7 +26488,7 @@ public func FfiConverterTypeFamily_lower(_ value: Family) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
  */
 
 public enum FamilyParams: Equatable, Hashable {
@@ -26503,7 +26503,7 @@ public enum FamilyParams: Equatable, Hashable {
     /**
      * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
      * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * (NET-APT-0005), as `0x` + 64 lowercase hex (AIP-40's long form)
      */
     case aptos(chainId: UInt8, package: String
     )
@@ -26527,7 +26527,7 @@ public enum FamilyParams: Equatable, Hashable {
     case sui(graphql: [EndpointConfig], graphqlPolicy: Policy
     )
     /**
-     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -26956,7 +26956,7 @@ public enum InFlight: Equatable, Hashable {
      */
     case simRefused
     /**
-     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
      * until the user's word, `Op::follow_imported`
      */
     case imported
@@ -27096,9 +27096,9 @@ public enum KeyRef: Equatable, Hashable {
     case key(seed: String, id: String
     )
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-     * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
      */
     case msig(ua: String, slots: [MsigSlot]
     )
@@ -27420,7 +27420,7 @@ public func FfiConverterTypeMsigSlotValue_lower(_ value: MsigSlotValue) -> RustB
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+ * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 
@@ -27787,7 +27787,7 @@ public func FfiConverterTypePresence_lower(_ value: Presence) -> RustBuffer {
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 
 public enum RescueOp: Equatable, Hashable {
@@ -28012,7 +28012,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case SignerNotAccountKey(message: String)
     
     /**
-     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+     * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
      * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
      */
     case PqzOpeningUnsupported(message: String)
@@ -28062,7 +28062,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+     * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
      */
     case RegistrationVerifyOnly(message: String)
     
@@ -28078,13 +28078,13 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-     * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+     * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
      */
     case DexNotListed(message: String)
     
     /**
      * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-     * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+     * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
      */
     case PqzAuditorNative(message: String)
     
@@ -28135,7 +28135,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-     * off (NODE-SPN-05; CLI-SDK-21).
+     * off (NODE-SPN-0005; CLI-SDK-0021).
      */
     case PayerUnavailable(message: String)
     
@@ -28156,17 +28156,17 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     /**
      * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-     * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+     * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
      */
     case ArweaveItem(message: String)
     
     /**
-     * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+     * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
      */
     case FileTooLarge(message: String)
     
     /**
-     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+     * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
      */
     case FileHashMismatch(message: String)
     
@@ -28241,7 +28241,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case Ua(message: String)
     
     /**
-     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+     * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
      */
     case Rpc(message: String)
     
@@ -29114,7 +29114,7 @@ public enum SmartCall: Equatable, Hashable {
     case transfer(token: String, to: String, amount: String
     )
     /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
     case initiateRecovery(account: String, key: SubjectKeyArgs
     )
@@ -29312,7 +29312,7 @@ public enum StoreError: Swift.Error, Equatable, Hashable, Foundation.LocalizedEr
     case ProfileRollback
     case ProfileDamaged
     /**
-     * owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+     * owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
      */
     case ProfileBusy
     case ProfilePartFull

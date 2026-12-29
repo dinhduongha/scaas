@@ -13,11 +13,11 @@ import {FeeMode} from "../common/FeePolicy.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 
-/// @title The wallet of ONE payer with limited delegated payment (CTR-ACC-06, CTR-ACC-07, CTR-ACC-12), on `UAMetaTxBase`.
+/// @title The wallet of ONE payer with limited delegated payment (CTR-ACC-0006, CTR-ACC-0007, CTR-ACC-0012), on `UAMetaTxBase`.
 /// @notice The payer (`owner`) keeps its key; a delegate (the platform's custody key, or an agent key) may pay only
 ///         within the mandate the owner set per token, every limit checked here on chain: per payment, per period,
 ///         approved payees, an expiry, and an `entryRef` that pays once per wallet. No allowance: the funds sit in the
-///         wallet, which pays by `payWithFee` (a native payee) or `payWithFeeToUA` (a derived one, CTR-UA-28) as
+///         wallet, which pays by `payWithFee` (a native payee) or `payWithFeeToUA` (a derived one, CTR-UA-0028) as
 ///         `msg.sender`, so the payment event carries `entryRef` as a manual payment does.
 ///         Ids are `bytes32` (ua-mtx-merge Q6, spec §2.7): `owner`, the delegate and the payees, a native address
 ///         zero-padded or a derived UA. Every authority check compares `_subject()` with the stored id, never
@@ -30,7 +30,7 @@ import {UAKinds} from "../ua/UAKinds.sol";
 ///         revoke. From `UAMetaTxBase`: the generic `mtxExecute` / `mtxBatch` and the ordered `mtxCancelNonce` on ids.
 ///         A native signer signs with its own key (no registry call); a derived one through `UARegistry`
 ///         (`UALedgerOff` at registry 0). `executeMetaTransaction` refuses every call (MD-11 (b)).
-///         ERC-1271 answers for a native owner (ECDSA over the ERC-7739 message, bound to this wallet, CTR-ACC-02), so
+///         ERC-1271 answers for a native owner (ECDSA over the ERC-7739 message, bound to this wallet, CTR-ACC-0002), so
 ///         it also pays by hand with `from = wallet`; a derived owner gets no answer and acts through `mtxExecute`.
 contract MandateWallet is UAMetaTxBase, IERC1271 {
     struct Mandate {
@@ -47,7 +47,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
     mapping(address token => Mandate) public mandates;
     mapping(address token => mapping(bytes32 payee => bool)) public payeeAllowed;
     mapping(bytes32 entryRef => bool) public refUsed;
-    /// @notice Bumped by every `setMandate` and every revoke (CTR-ACC-07): a delegate's signed pay and revoke name it.
+    /// @notice Bumped by every `setMandate` and every revoke (CTR-ACC-0007): a delegate's signed pay and revoke name it.
     mapping(address token => uint64) public epoch;
 
     event MandateSet(
@@ -81,7 +81,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
         _;
     }
 
-    /// @param chainUid_ the chain's `chain_uid` from its profile (CTR-GEN-05); the node checks `chainUid()` before relaying.
+    /// @param chainUid_ the chain's `chain_uid` from its profile (CTR-GEN-0005); the node checks `chainUid()` before relaying.
     /// @param registry_ the chain's UA registry, needed only when a side is derived (0: `UALedgerOff` for a derived id).
     /// @param hedera_   HIP-632 for a 64-byte signature from an account without code (`HederaMandateWallet`).
     constructor(bytes32 owner_, bytes32 chainUid_, address registry_, bool hedera_)
@@ -150,7 +150,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
     /// @notice The delegate's payment: `_subject()` is the mandate's delegate, `epoch_` the current epoch (so a revoke,
     ///         or any `setMandate`, voids every pay signed before it, also when the same delegate is set again), the
     ///         mandate is live, the payee approved, `0 < amount ≤ maxPerPayment`, the period total `≤ maxPerPeriod`,
-    ///         `entryRef` unused. Periods are fixed windows of `periodSeconds` on the grid of `periodStart` (CTR-ACC-06):
+    ///         `entryRef` unused. Periods are fixed windows of `periodSeconds` on the grid of `periodStart` (CTR-ACC-0006):
     ///         at most `2 · maxPerPeriod` across one boundary, at boundaries the owner can compute.
     ///         `meta` (last, unsigned) is the token's `PayMeta`, bound by the signed `entryRef` (the token refuses any other,
     ///         pay-meta-tax spec §2.4); `refUsed` is this wallet's rule, not the token's.
@@ -188,7 +188,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
     }
 
     /// @notice The platform's kill switch: the delegate revokes its own mandate, bound to the current epoch so a public
-    ///         revoke signature cannot delete a mandate the owner re-established (CTR-ACC-07).
+    ///         revoke signature cannot delete a mandate the owner re-established (CTR-ACC-0007).
     function revoke(address token, uint64 epoch_) external nonReentrant {
         Mandate storage md = mandates[token];
         if (md.delegate == 0) revert NoMandate();
@@ -241,7 +241,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
         return _namedUA(_UA_REVOKE_MANDATE_TYPEHASH, _REVOKE_OWNER, e, abi.encode(token), auth);
     }
 
-    /// @notice The delegate's signed `payUnderMandate`: struct `UAPayUnderMandate`, bound to `epoch_` (CTR-ACC-07);
+    /// @notice The delegate's signed `payUnderMandate`: struct `UAPayUnderMandate`, bound to `epoch_` (CTR-ACC-0007);
     ///         `meta` last, outside the struct (its commitment is the signed `entryRef`, spec §2.4).
     function mtxPayUnderMandate(
         MetaTxLib.UAEnvelope calldata e,
@@ -262,7 +262,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
         );
     }
 
-    /// @notice The delegate's signed `revoke(token, epoch)`: struct `UADelegateRevoke`, bound to `epoch_` (CTR-ACC-07).
+    /// @notice The delegate's signed `revoke(token, epoch)`: struct `UADelegateRevoke`, bound to `epoch_` (CTR-ACC-0007).
     function mtxDelegateRevoke(
         MetaTxLib.UAEnvelope calldata e,
         address token,
@@ -301,9 +301,9 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
     }
 
     /// @inheritdoc IERC1271
-    /// @dev A native owner: ECDSA by its address over the ERC-7739 message of `hash` (CTR-ACC-02: `TypedDataSign` with
+    /// @dev A native owner: ECDSA by its address over the ERC-7739 message of `hash` (CTR-ACC-0002: `TypedDataSign` with
     ///      this wallet's domain fields inside, or `PersonalSign` in its domain), never the raw `hash`;
-    ///      `isValidSignature(0x7739…7739, "")` answers `0x77390001`. A derived owner has no ERC-1271 answer (CTR-ACC-12).
+    ///      `isValidSignature(0x7739…7739, "")` answers `0x77390001`. A derived owner has no ERC-1271 answer (CTR-ACC-0012).
     function isValidSignature(bytes32 hash, bytes calldata sig) external view returns (bytes4) {
         if (!UAKinds.inNativeSpace(owner)) return bytes4(0xffffffff);
         if (hash == ERC7739Lib.DETECT && sig.length == 0) return ERC7739Lib.SUPPORTED;
@@ -316,7 +316,7 @@ contract MandateWallet is UAMetaTxBase, IERC1271 {
             : bytes4(0xffffffff);
     }
 
-    /// @notice The allowlist (CTR-MTX-19): the base `cancelNonce`, the delegate's two, the owner's four; fee `NONE` only.
+    /// @notice The allowlist (CTR-MTX-0019): the base `cancelNonce`, the delegate's two, the owner's four; fee `NONE` only.
     function _mtxSelectorsBody()
         internal
         pure

@@ -28,8 +28,8 @@ contract KindTable {
 contract Holder {}
 
 /// The regulated masks a kind 8-13 passes (regulated-kinds spec §2.1, §3.6): roles 1, 3, 5, 6, 7, 10, 21; contract-only 3,
-/// 5, 6, 7, 10, 21 (3 a native id only, RK-1); 22 `OPERATOR_TRANSFER` any holder (CTR-GOV-20); scalar 1, 6, 21, 22;
-/// relaxation of 5, 6, 7 delayed. Round 3s (CTR-GOV-24): 8 and 9 are the lists, roles any holder (the issuer seat takes
+/// 5, 6, 7, 10, 21 (3 a native id only, RK-1); 22 `OPERATOR_TRANSFER` any holder (CTR-GOV-0020); scalar 1, 6, 21, 22;
+/// relaxation of 5, 6, 7 delayed. Round 3s (CTR-GOV-0024): 8 and 9 are the lists, roles any holder (the issuer seat takes
 /// them while they can be enabled). Through `GovernanceBase`'s own
 /// wrappers, so the masks and the registry reach the library as a token passes them.
 contract RelaxApp is GovernanceBase {
@@ -111,8 +111,8 @@ contract RelaxApp is GovernanceBase {
     }
 }
 
-/// @notice ua-mtx-merge T24: `GovernanceLib`'s relaxation state machine (regulated-kinds spec §3.6, RK-2, RK-3, CTR-GOV-09),
-///         threshold holders of the regulated contract-only bits (RK-1, CTR-AS-03 Change), the issuer and compliance roles
+/// @notice ua-mtx-merge T24: `GovernanceLib`'s relaxation state machine (regulated-kinds spec §3.6, RK-2, RK-3, CTR-GOV-0009),
+///         threshold holders of the regulated contract-only bits (RK-1, CTR-AS-0003 Change), the issuer and compliance roles
 ///         at `init` and `RoleConflict`. Each refusal beside its positive control.
 contract GovRelaxTest is Test {
     uint8 constant FREEZE = 5;
@@ -715,7 +715,7 @@ contract GovRelaxTest is Test {
         a.grantRole(FREEZE, nid(other), EnvKit.codeUidOf(address(a)));
     }
 
-    /// CTR-GOV-20 (owner 2026-11-05): bit 22 `OPERATOR_TRANSFER` takes any holder. An EOA (a clerk at the point of sale)
+    /// CTR-GOV-0020 (owner 2026-11-05): bit 22 `OPERATOR_TRANSFER` takes any holder. An EOA (a clerk at the point of sale)
     /// and a single-key UA, `LIMITED` with a daily `perWindow`, act within it and are refused past it; `WHOLE` for an
     /// operator; bits 5, 6, 7, 10 and 21 still refuse an EOA and a single-key UA.
     function test_operatorTransferAnyHolderLimitedDaily() public {

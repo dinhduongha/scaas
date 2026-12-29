@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The settings screen (spec §10, §12; CLI-TUI-12, CLI-TUI-14, CLI-TUI-18): the TUI's own configuration as this session runs
+//! The settings screen (spec §10, §12; CLI-TUI-0012, CLI-TUI-0014, CLI-TUI-0018): the TUI's own configuration as this session runs
 //! it, read from `tui.toml` at start (the screen changes nothing): the idle lock, colour, ASCII, the key map, the clipboard
 //! opt-in, the default chain profile, and the caps in force beside the build's (lower only). UNAUDITED.
 

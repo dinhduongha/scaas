@@ -22,7 +22,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
 /// Chain-neutral releases spec §8 (plan T74), the two-chain tests in one EVM: each chain a state snapshot with its own
 /// chain id and genesis hash (BLOCKHASH(0) and EIP-2935). Chain A id 31901, chain B id 31902 (another genesis), chain C id
-/// 31901 with a third genesis (NET-ALL-22: one chain id, two chains). On each the deploy steps of `DeployBase` (the
+/// 31901 with a third genesis (NET-ALL-0022: one chain id, two chains). On each the deploy steps of `DeployBase` (the
 /// libraries, the factory, `configureChain`, the registry and router, the envs, the `NORMAL` and DEX releases) and one
 /// instance per path (`createToken`, `createTokenUnregistered`, `createDex`). The script test on two `anvil`s is T68's dry
 /// run. **UNAUDITED.**

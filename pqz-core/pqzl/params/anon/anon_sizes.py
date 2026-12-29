@@ -159,7 +159,7 @@ def limits():
 
 def s1_grouping():
     """P6-ANON S1 (hints-anon.txt, DDGR20 worst case) with the owner's grouping (2026-10-15): 4 legs per randomness
-    group with or without the auditor; 4 legs + the auditor = 80 hints, beta 446.0 (CTR-PQZ-03's accepted exception).
+    group with or without the auditor; 4 legs + the auditor = 80 hints, beta 446.0 (CTR-PQZ-0003's accepted exception).
     Sizes per (system, M, auditor). (An interim 3-legs-with-auditor variant, beta >= 450, was withdrawn.)"""
     t = open(os.path.join(HERE, "hints-anon.txt")).read()
     mixed = {int(h): float(b) for h, b in re.findall(r"^\s*(\d+)\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s+\d+\s*$", t, re.M)}

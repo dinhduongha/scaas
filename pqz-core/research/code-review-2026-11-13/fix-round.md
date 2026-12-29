@@ -1,7 +1,7 @@
 # pqz-core review 3w — fix round (branch `pqz-3w-fix`)
 
-> Research record, not a rule. The rules changed by this round are in `docs/decisions.md` (CTR-PQZ-04, CTR-PQZ-09,
-> CTR-PQZ-10 entries of 2026-11-13). Everything here is UNAUDITED.
+> Research record, not a rule. The rules changed by this round are in `docs/decisions.md` (CTR-PQZ-0004, CTR-PQZ-0009,
+> CTR-PQZ-0010 entries of 2026-11-13). Everything here is UNAUDITED.
 
 Reviews: Fable 5.2 (u1–u5) and Codex gpt-6.1-sol (u1–u4) at `ua-mtx-merge` `cac043bc`; the triage ids T-01 … T-41 and
 the reports are kept outside the repository. This round fixes the class (a) items; T-01 (OFFCHAIN decryption-failure

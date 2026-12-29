@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The dialogs over the seed list (spec §5.3, §8): the forms (a secret field is one fixed placeholder, whatever it holds), the
-//! backup's gate with its warning (CLI-TUI-15), the words once, the purge offer (CLI-TUI-16). UNAUDITED.
+//! backup's gate with its warning (CLI-TUI-0015), the words once, the purge offer (CLI-TUI-0016). UNAUDITED.
 
 use super::messages::said;
 use super::Look;
@@ -98,10 +98,10 @@ pub fn dialog(
     0..n
 }
 
-/// The payer picker's mark of a balance below the last quote's `max_cost` (CLI-TUI-13).
+/// The payer picker's mark of a balance below the last quote's `max_cost` (CLI-TUI-0013).
 pub const BELOW: &str = "below the last quote's max cost";
 
-/// The payer picker under a form's fields (CLI-TUI-13): each native EVM account of the seed, the chosen one marked `*`, with
+/// The payer picker under a form's fields (CLI-TUI-0013): each native EVM account of the seed, the chosen one marked `*`, with
 /// its native balance as read (`reading` until then, `not read` with the code of a failed read: never 0 for it) and the mark
 /// of a balance below the last quote's `max_cost`.
 fn payer_lines(form: &Form, look: Look) -> Vec<Line<'static>> {

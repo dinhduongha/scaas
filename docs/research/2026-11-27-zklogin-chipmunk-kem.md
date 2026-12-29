@@ -6,7 +6,7 @@ Research of 2026-11-27 for the owner, who asked (1) for a key-scheme comparison 
 recommendation on three items from their lists: Sui's zkLogin, Cellframe's Chipmunk and ChipmunkRing, and Kyber / NewHope for
 asymmetric encryption. The comparison table itself is [networks/key-schemes.md](../networks/key-schemes.md); this note does not
 repeat it. Nothing here is built, specified or ruled: every "recommendation" is a proposal for the owner. The SCaaS cryptography
-named here is **UNAUDITED** ([ARCH-POS-14](../decisions.md#ARCH-POS-14)) unless the audit ledger says otherwise.
+named here is **UNAUDITED** ([ARCH-POS-0014](../decisions/ARCH-POS-0014.md)) unless the audit ledger says otherwise.
 
 Method: the primary sources of §6, each read on 2026-11-27 (Sui docs and blog, the DAP SDK source through the GitHub API, the
 ChipmunkRing and zkLogin papers, NIST IR 8309, the CFRG hybrid-KEM draft); SCaaS facts from the component docs and
@@ -17,8 +17,8 @@ ChipmunkRing and zkLogin papers, NIST IR 8309, the CFRG hybrid-KEM draft); SCaaS
 | Item | Recommendation | Main reason | Cost if adopted |
 |---|---|---|---|
 | zkLogin as a UA kind | **No** (now and as planned); keep what works today: a Sui zkLogin address as a native Sui sender | it needs a JWK oracle inside every family's contracts (a trusted updater the immutable, admin-free contracts do not have), a Groth16 trusted setup, and it is not post-quantum; passkeys already give the "no seed phrase" sign-in | a new kind, a Groth16-over-BN254 verifier and a JWK feed on every family, the circuit and its vectors in every client, an audit |
-| Chipmunk, ChipmunkRing | **No** | a single-author preprint, no peer review, no standard; the DAP SDK itself says signer anonymity is "NOT yet claimed"; 20–280 KB signatures; SCaaS has no use for sender ring anonymity (Zether keeps the sender public by rule, [CTR-ZTH-37](../contracts/zether.md#CTR-ZTH-37)) | a non-standard lattice scheme in every family and client, a stateful key (Chipmunk), its own audit |
-| Kyber / NewHope | **Nothing missing now.** SCaaS already uses ML-KEM-1024 + X25519 (FIPS 203 ML-KEM, not round-3 Kyber). **Later:** HQC (the reserved scheme 2, ML-KEM-1024 + HQC + X25519) after FIPS 207 is final, for long-lived secrets only ([2026-11-27-hqc.md](2026-11-27-hqc.md)). **Never:** NewHope | NewHope was not selected by NIST (2020) and is never more secure than Kyber; HQC's FIPS is not yet published | scheme 2: one scheme id and length in the registry check, clients, vectors; no new registry generation (by design of [CTR-UA-32](../contracts/accounts.md#CTR-UA-32)) |
+| Chipmunk, ChipmunkRing | **No** | a single-author preprint, no peer review, no standard; the DAP SDK itself says signer anonymity is "NOT yet claimed"; 20–280 KB signatures; SCaaS has no use for sender ring anonymity (Zether keeps the sender public by rule, [CTR-ZTH-0037](../contracts/zether.md#CTR-ZTH-0037)) | a non-standard lattice scheme in every family and client, a stateful key (Chipmunk), its own audit |
+| Kyber / NewHope | **Nothing missing now.** SCaaS already uses ML-KEM-1024 + X25519 (FIPS 203 ML-KEM, not round-3 Kyber). **Later:** HQC (the reserved scheme 2, ML-KEM-1024 + HQC + X25519) after FIPS 207 is final, for long-lived secrets only ([2026-11-27-hqc.md](2026-11-27-hqc.md)). **Never:** NewHope | NewHope was not selected by NIST (2020) and is never more secure than Kyber; HQC's FIPS is not yet published | scheme 2: one scheme id and length in the registry check, clients, vectors; no new registry generation (by design of [CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)) |
 
 ## 1. zkLogin (Sui)
 
@@ -70,9 +70,9 @@ service can link both.
   BN254, the circuit's verifying key, and **the providers' current JWKs inside the contract**. The last is the blocker. Sui gets
   the JWKs from its validators' consensus; a SCaaS contract has no such feed. A JWK updater contract is a trusted party with
   write power over every zkLogin account's validity, which the SCaaS model avoids: contracts check everything themselves, hold no
-  admin and are never upgraded *(inference from [CTR-GEN-02](../contracts/README.md#CTR-GEN-02) and the "nothing deployed is
+  admin and are never upgraded *(inference from [CTR-GEN-0002](../contracts/README.md#CTR-GEN-0002) and the "nothing deployed is
   upgraded" rule)*. A fixed JWK set at deploy fails at the providers' next key rotation.
-- **One rule on every chain, maximal support ([ARCH-POS-18](../decisions.md#ARCH-POS-18)):** the kind would have to run on every
+- **One rule on every chain, maximal support ([ARCH-POS-0018](../decisions/ARCH-POS-0018.md)):** the kind would have to run on every
   family, in software where a BN254 pairing is not callable; whether each family exposes one was not checked here, and a software
   pairing in a contract is the kind of cost that goes to the owner with numbers. On EVM the bn254 precompiles make a Groth16
   verify a few hundred thousand gas *(estimate, not measured)*.
@@ -137,9 +137,9 @@ anonymous membership, whistle-blowing, Monero-style sender anonymity, anonymous 
 SCaaS today:
 
 - **Zether** (classical) hides amounts and lets the sender add decoy **recipients**; "sender anonymity (a ring) is not wanted and
-  the sender stays public" ([CTR-ZTH-37](../contracts/zether.md#CTR-ZTH-37)).
+  the sender stays public" ([CTR-ZTH-0037](../contracts/zether.md#CTR-ZTH-0037)).
 - **PQZ** (post-quantum, separate) hides amounts with MLWE ciphertexts and lattice proofs and hides the recipient among decoy
-  legs drawn from the registry's `0x0142` list ([CLI-UAL-41](../clients/ua-libraries.md#CLI-UAL-41)); the anonymity analysis is
+  legs drawn from the registry's `0x0142` list ([CLI-UAL-0041](../clients/ua-libraries.md#CLI-UAL-0041)); the anonymity analysis is
   [pqz-anonymity.md](pqz-anonymity.md).
 - **The UA model** gives one id per key or structure; an `msig` or `bls12381-multi` shows which members signed. Unlinkability
   between a user's identities is by separate UAs, not by rings.
@@ -153,7 +153,7 @@ peer-reviewed PQ constructions.
 A new lattice scheme without review is where the repository's past P0s lived (transcript and statement bugs behind green tests).
 ChipmunkRing adds an unproven Fiat-Shamir replacement and a stateful base key. Its sizes (20–280 KB per signature) exceed what the
 families' transactions take; on most of them it would need chunked storage, and every family would need its verifier
-(ARCH-POS-18).
+(ARCH-POS-0018).
 
 **Recommendation: no** for Chipmunk and ChipmunkRing. **Watch** the published, peer-reviewed line (Chipmunk CCS 2023, Lemur): a
 PQ aggregate multi-signature could one day be the post-quantum counterpart of `bls12381-multi`; it would be a separate study once
@@ -164,7 +164,7 @@ a construction is reviewed and its parameters settled.
 ### 3.1 What SCaaS uses (BUILT)
 
 - **One KEM scheme on chain:** scheme `0x01` = ML-KEM-1024 (FIPS 203) + X25519, `kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32)` = 1,601 B,
-  ciphertext 1,600 B, combiner `ss = SHA3-256(ss_M ‖ ss_X ‖ E ‖ pk_X ‖ "scaas.kem.1")` ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32);
+  ciphertext 1,600 B, combiner `ss = SHA3-256(ss_M ‖ ss_X ‖ E ‖ pk_X ‖ "scaas.kem.1")` ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032);
   `clients/ua-rs/src/wallet/kem.rs`, crate `ml-kem` 0.3.4; `clientkeys` `kem.js`; vectors `vectors/ua/kem.json`, ACVP ML-KEM-1024).
 - **Who uses it:** PqChat (flat wraps and TreeKEM nodes, `groupMode` 1), PqVault (the vault key wrapped to the UA KEM key), PQZ
   opening keys (each leg's `mlkemCt` and `x25519Eph`); the amounts in PQZ are MLWE ciphertexts of its own scheme `0x0142`, not ML-KEM.
@@ -184,7 +184,7 @@ Kyber code) and its newer `ML_KEM` type are not interchangeable *(inference: FIP
 | Naming the combiner | **now, docs only** | the CFRG concrete hybrid KEMs draft (`-04`, 2026-07-06) defines MLKEM768-X25519 (= X-Wing), MLKEM768-P256 and MLKEM1024-P384, not ML-KEM-1024 + X25519 [K4]. Scheme 1 is X-Wing's combiner over ML-KEM-1024. A crypto reviewer should confirm in the KEM spec that X-Wing's argument (it hashes `ss_M` without the ML-KEM ciphertext, relying on ML-KEM's ciphertext binding) carries over to ML-KEM-1024 *(inference: the property is ML-KEM's, not its level's)* |
 | ML-KEM-768 records | no | scheme 1 already uses the higher level; 768 stays for TLS, where the codepoint fixes it |
 | Classic McEliece, FrodoKEM | no | conservative, but McEliece public keys are hundreds of KB and FrodoKEM's are tens of KB; too large for a 1,601-B-class on-chain key record. HQC covers the second-family goal |
-| A KEM key for classical-only UAs | closed: no (owner ruling 2026-11-27) | the question this note raised; the owner ruled that PqChat and PqVault use PQ UA kinds only and that a classical-only UA gets no KEM key ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32), its Change of 2026-11-27 in decisions.md) |
+| A KEM key for classical-only UAs | closed: no (owner ruling 2026-11-27) | the question this note raised; the owner ruled that PqChat and PqVault use PQ UA kinds only and that a classical-only UA gets no KEM key ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032), its Change of 2026-11-27 in decisions.md) |
 
 ### 3.3 NewHope: why not
 
@@ -193,7 +193,7 @@ NewHope is never better than that of KYBER" (a tight reduction from RLWE to MLWE
 Kyber was slightly faster in most benchmarks and has a category-3 set that NewHope lacks, so NIST "did not select NewHope to
 continue into the third round". It has no FIPS, no maintained standard and no test vectors from NIST. Cellframe's
 `RLWE_NEWHOPE_CPA_KEM` is the CPA variant: a CPA KEM under a long-lived key is open to reaction attacks, the reused-key failure
-SCaaS rules out for its own decryptions ([ARCH-POS-13](../decisions.md#ARCH-POS-13)) *(inference)*. **Recommendation: never.**
+SCaaS rules out for its own decryptions ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)) *(inference)*. **Recommendation: never.**
 
 ## 4. Anything else worth a look
 
@@ -217,14 +217,14 @@ What SCaaS has that they lack:
   kind (Sui: Move vaults), BIP-340 / MuSig2 / FROST, BLS multi-signatures, one portable UA id across chains, an on-chain PQ KEM
   key record, and confidential tokens (Zether classical, PQZ post-quantum). Sui's PQ accounts are still before Mainnet.
 - **Against Cellframe:** final FIPS forms (Cellframe's FIPS 204 type is on `main`, not `develop`), Ed25519, P-256 and passkeys,
-  an AI audit-round process for its own cryptography (ARCH-POS-14), contracts on eight families, and a single hybrid KEM
+  an AI audit-round process for its own cryptography (ARCH-POS-0014), contracts on eight families, and a single hybrid KEM
   record rather than a list of legacy KEMs.
 
 ## 5. What this note does not decide
 
 No owner ruling is proposed as made. The three recommendations and the combiner review item are for the owner. The
 KEM-for-classical-UAs question this note raised is closed by the owner's ruling of 2026-11-27 (PQ UA kinds only for PqChat and
-PqVault; no KEM key for a classical-only UA), recorded under CTR-UA-32.
+PqVault; no KEM key for a classical-only UA), recorded under CTR-UA-0032.
 
 ## 6. Sources (all read 2026-11-27)
 

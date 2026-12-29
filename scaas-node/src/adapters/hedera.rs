@@ -227,7 +227,7 @@ impl ChainAdapter for HederaAdapter {
             .lane_addrs
             .get(lane)
             .ok_or_else(|| SimError::Transport(format!("no lane {lane}")))?;
-        // scaas-rpc T14b (ARCH-POS-15): the balance fails over like the build's other reads; a balance 0 is transport either way
+        // scaas-rpc T14b (ARCH-POS-0015): the balance fails over like the build's other reads; a balance 0 is transport either way
         let chain = self
             .inner
             .lane(lane)
@@ -289,7 +289,7 @@ impl ChainAdapter for HederaAdapter {
             })
         }
         .await;
-        // scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed raises the failover reads' floor
+        // scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed raises the failover reads' floor
         if let Ok(TxStatus::Mined { height, .. }) = &st {
             if let Ok(c) = self.inner.lane(0) {
                 c.saw_block(*height);
@@ -1082,7 +1082,7 @@ mod tests {
         }
     }
 
-    // ---- scaas-rpc T14b: ARCH-POS-15 failover, the first-endpoint carve-out first (F3) ----
+    // ---- scaas-rpc T14b: ARCH-POS-0015 failover, the first-endpoint carve-out first (F3) ----
 
     const DOWN: &str = "http://127.0.0.1:9";
 
@@ -1166,7 +1166,7 @@ mod tests {
         assert_eq!(a.sequence(0).await.unwrap(), 7, "control");
     }
 
-    /// ARCH-POS-15: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
+    /// ARCH-POS-0015: `build`'s reads (the lane balance, the simulation and views) fail over: endpoint 0 down, the Relay behind it
     /// answers and the job is built. Control: a lane of balance 0 there is still refused as unfunded (transport, requeued).
     #[tokio::test]
     async fn hedera_build_reads_fail_over_when_the_first_endpoint_is_down() {
@@ -1194,7 +1194,7 @@ mod tests {
         );
     }
 
-    /// scaas-rpc T24.2 (CLI-RPC-04): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
+    /// scaas-rpc T24.2 (CLI-RPC-0004): a block endpoint 0 showed is the failover reads' floor: once it reported a transaction mined
     /// at block 0x20 (or its head there), endpoint 1, at block 0x10, is skipped by `build`. Control: before that, endpoint 1 builds.
     #[tokio::test]
     async fn hedera_a_mined_status_raises_the_floor() {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Feature `pq`: Falcon-padded-512 / -1024 through the vendored falcon-rs 0.4.0, feature `round3` (its re-export of the
-//! audited falcon-rs 0.3.1, `fpemu`; [`soft`], CLI-UAL-66), on every target: one pure-Rust Falcon for native and wasm32
-//! (owner 2026-11-28, ARCH-POS-30). It replaced the vendored PQClean C (`clients/ua-rs/legacy/pqclean-falcon-seeded/`) with the
+//! audited falcon-rs 0.3.1, `fpemu`; [`soft`], CLI-UAL-0066), on every target: one pure-Rust Falcon for native and wasm32
+//! (owner 2026-11-28, ARCH-POS-0030). It replaced the vendored PQClean C (`clients/ua-rs/legacy/pqclean-falcon-seeded/`) with the
 //! same keys and signatures: the PQClean digests of tests/fndsa/sign.rs and every Falcon vector stay. Every length is checked
 //! here before the bytes reach falcon-rs. UNAUDITED.
 

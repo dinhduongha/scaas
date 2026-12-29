@@ -54,7 +54,7 @@ async fn the_cometbft_and_rest_reads() {
         FamilyError::Rpc { error, .. } => assert_eq!(error["code"], -32603),
         e => panic!("{e:?}"),
     }
-    // review T26 B-10 (CLI-RPC-07): an answer without its `result` is the endpoint's malformed answer, never a null result
+    // review T26 B-10 (CLI-RPC-0007): an answer without its `result` is the endpoint's malformed answer, never a null result
     for path in ["block_results?height=7", "validators"] {
         match n.rpc_at(0, path).await.unwrap_err() {
             FamilyError::Failure(f) => {

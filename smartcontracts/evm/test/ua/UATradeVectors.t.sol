@@ -47,7 +47,7 @@ contract KindFactory {
     }
 }
 
-/// smartcontracts/vectors/ua/uatrade_kat.json (UA-5b, dex.md CTR-DEX-25/26) on context A with the real verifiers: `NORMAL`
+/// smartcontracts/vectors/ua/uatrade_kat.json (UA-5b, dex.md CTR-DEX-0025/0026) on context A with the real verifiers: `NORMAL`
 /// clones at the vector's token addresses, a `SCaaSDex` clone at its DEX address. Every row's order, cancel and
 /// invalidation digest is recomputed by the token, every auth passes through the token under the purpose `trade`
 /// (`uaCancelOrder`, `uaInvalidateNonces`, and the order in a settlement against the native maker, gas logged per kind);

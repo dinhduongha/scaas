@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Prepare and review (spec §13.1, CLI-SDK-08): the typed data and its check built by `scaas-ua` from a module's named fields,
+//! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
@@ -168,7 +168,7 @@ pub(crate) const QUOTABLE: &[(&str, &[&str])] = &[
         "mtxCancelNonce",
         &["token", "zether", "pqz", "wallet", "gov_router", "account"],
     ),
-    // CTR-GOV-33's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
+    // CTR-GOV-0033's Change: the router's keyed cancel (`gov_router_mtxCancelNonceFor_*` of sdk_gas.json)
     ("mtxCancelNonceFor", &["gov_router"]),
     ("mtxBurn", TOKEN_KINDS),
     ("mtxWrap", TOKEN_KINDS),

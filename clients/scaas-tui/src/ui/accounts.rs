@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The accounts list: the chosen chain, the search, then per seed its rows, each with its marks as words in fixed slots
-//! (`unverified`, `delegated`) before the name at one column, then its kind and its id, whole and wrapped (CLI-TUI-08 (8));
+//! (`unverified`, `delegated`) before the name at one column, then its kind and its id, whole and wrapped (CLI-TUI-0008 (8));
 //! `>` marks the selected row and the view scrolls to keep it on screen. The balances and receive views are drawn by their
 //! modules. UNAUDITED.
 

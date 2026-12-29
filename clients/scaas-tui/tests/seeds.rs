@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T3 headless (spec §5.3, §8; CLI-TUI-04, CLI-TUI-15, CLI-TUI-16): the secret fields, the seed and backup dialogs, the
+//! Plan T3 headless (spec §5.3, §8; CLI-TUI-0004, CLI-TUI-0015, CLI-TUI-0016): the secret fields, the seed and backup dialogs, the
 //! idle lock and forgetting at lock, the App driven with the Runner over a real `Sdk` (no chain profiles, a memory store: the vault
 //! needs no chain). The SDK has no fixed-entropy hook for `generate`: a test reads the new words from the reveal it drew.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]

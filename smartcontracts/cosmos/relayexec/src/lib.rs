@@ -1,4 +1,4 @@
-//! `scaas-relayexec` — the unprivileged executor of `scaas-relayfee` (CTR-MTX-27, spec §7.2). Its router
+//! `scaas-relayexec` — the unprivileged executor of `scaas-relayfee` (CTR-MTX-0027, spec §7.2). Its router
 //! instantiates it and is its only caller; it forwards `msg` to `target` with no funds, so a target sees this
 //! contract as `info.sender`, never the router (a token `Relay` checks `relayer == info.sender`). It holds nothing:
 //! clients never pay or approve it.

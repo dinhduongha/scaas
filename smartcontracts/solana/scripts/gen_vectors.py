@@ -91,7 +91,7 @@ OPEN_AD, OPEN_CDJ, OPEN_SIG = webauthn(DAVE_SK, OPEN_CHALLENGE)
 
 
 def relay_fee_vectors():
-    """CTR-MTX-27 `ref` của `relay_fee` (spec §7.2, hàng Solana): `call = target ‖ u8 n ‖ (pubkey ‖ is_signer ‖
+    """CTR-MTX-0027 `ref` của `relay_fee` (spec §7.2, hàng Solana): `call = target ‖ u8 n ‖ (pubkey ‖ is_signer ‖
     is_writable)×n ‖ data`, `ref = keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)` với
     `salt = args.extra` (payer ký trong MetaOp), `lane = keccak256("scaas.pay.lane" ‖ ref)`. Chỉ hashlib + Keccak."""
     from Crypto.Hash import keccak

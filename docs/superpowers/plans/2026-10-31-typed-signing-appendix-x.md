@@ -180,7 +180,7 @@ Typehashes are pinned in C1 (`typed_ops.json`).
 | 7 ✓ | PQZ burn / refresh / unshield-unwrap | `p ‖ vub ‖ shieldIn ‖ from ‖ ben ‖ u' ‖ v_f` | bundles | `PqzBurnArgs` |
 | 8 | PQZ `accHint` | the packed stream of `acc` (`PqzCt.CTP` B), used only when its hash is `accHash` | **one crypto object** (a ciphertext) | stays `bytes accHint` (corrects the first pass, which listed a struct) |
 | 9 ✓ | every `ua*` / `requireAuthorized` / `MtxPipelineLib.authorize` / `preCall` / `preTransfer` `bytes auth` | `abi.encode(keyData, sig)` / `abi.encode(MemberSig[])` / raw native sig | bundles | `UASig`. Covers: `uaTrade`, `uaCancelOrder`, `uaInvalidateNonces`, `uaExecuteTransfer`, `uaBatchTransfer`, `uaCancelNonce`, `uaTransfer*`, `uaPay*`, `uaPayReceiverFee` (`payerAuth` / `payeeAuth`), `uaUnwrap`, `uaWrapOrder`, `MtxRelayFee.uaRelay`, `WrappedLib.wrapBySigUA`, Zether `mtxRollOverSigned` / `mtxSetRollOverMode` `sig` (= `abi.encode("", schnorr)` → `UASig.signature`), PQZ `pqzAuth`. **Not covered (TS-D14, owner ruling 2026-10-31 and 2026-11-01): the generic `uaExecute` / `uaBatch` keep `bytes auth`** (with `UAKinds.uaSig`, the decode helper), as does `uaShield` (controller call); an earlier version of this row listed `uaExecute` / `uaBatch` and `uaWrap` (renamed `uaWrapOrder`, C6) |
-| 10 ✓ | `register(0x0120 msig, keyData, …, pop, …)` | CTR-UA-09 `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)`; `pop = abi.encode(MemberSig[])` | bundles | `registerMsig(MsigStructure s, UAAttrs attrs, MemberSig[] pop, bytes pqzPop)` |
+| 10 ✓ | `register(0x0120 msig, keyData, …, pop, …)` | CTR-UA-0009 `u16 t ‖ u16 n ‖ n × (u16 kind ‖ id ‖ u16 weight)`; `pop = abi.encode(MemberSig[])` | bundles | `registerMsig(MsigStructure s, UAAttrs attrs, MemberSig[] pop, bytes pqzPop)` |
 | 11 ✓ | `UAAttrs.kemPk`, `setKemKey`, `kemRecordDigest(bytes32,uint64,bytes)` | `scheme ‖ ek ‖ x25519` | bundles | `KemKey` |
 | 12 ✓ | single-key `keyData` that bundles fields (`UAKinds.validateKeyData`) | `webauthn-p256` 96 B `x ‖ y ‖ rpIdHash`; `musig2-secp256k1` / `-bn254` `agg ‖ u16 n ‖ n × key` (33 / 64 B); `frost-secp256k1` / `-bn254` `group ‖ u16 t ‖ u16 n ‖ n × (t commitments ‖ R_i ‖ z_i)` | bundles | `WebAuthnKey`, `MuSig2Key`, `FrostKey` via `registerWebAuthn` / `registerMuSig2` / `registerFrost` (as `registerMsig`; ids from the reassembled bytes). Every other kind (p256, ed25519, bip340, secp256k1, schnorr, BLS, ML-DSA, FN-DSA, SLH-DSA, zether, pqz) is one key and stays `bytes`. UARegistry runtime is 37,365 B, so there is room for the extra entries. |
 | 13 ✓ | `SmartKeyAccount.mtxExecuteAsOwner(bytes data, uint256 nonce, uint256 validUntil, bytes signature)` | `signature = abi.encode(uint256 keyIndex, bytes32[] proof, bytes sig)` (`_isValid`) | bundles | `AccountSig` on its `mtx*` entries. ERC-1271 `isValidSignature(bytes32, bytes)` keeps `bytes` (standard). The inner WebAuthn assertion stays one `bytes` (open question 3 default). |
@@ -306,7 +306,7 @@ Each becomes the Soroban `UASig` equivalent.
 - `op.signature` (a `C…` signer: XDR `ScVal`);
 - `op.salt`, `op.meta`.
 
-**NEAR / Algorand:** no code. Add a NET-ALL-84 note: "explicit parameters and the same typed structs apply in their UA rounds".
+**NEAR / Algorand:** no code. Add a NET-ALL-0084 note: "explicit parameters and the same typed structs apply in their UA rounds".
 
 ## Owner questions (forms that do not fit)
 

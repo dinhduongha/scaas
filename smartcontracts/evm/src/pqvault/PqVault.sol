@@ -11,14 +11,14 @@ import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 
-/// @title `PqVault` (CTR-PQV-01, CTR-PQV-02, CTR-PQV-13: class 4, kind 0 on the factory's generic path): vaults as key groups
+/// @title `PqVault` (CTR-PQV-0001, CTR-PQV-0002, CTR-PQV-0013: class 4, kind 0 on the factory's generic path): vaults as key groups
 ///        with PqChat's epochs, wraps in chunks, the home-instance slot, admins, leave and remove (over `PqGroupBase`), and items
 ///        whose every version stays in state.
 /// @notice One release, many EIP-1167 clones; each clone reads its registry, `chain_uid` and code-size limit from its own code
 ///         (`ChainEnv`). State in the ERC-7201 namespace `scaas.pqvault`, no plain slot. Every record is an SSTORE2 blob (vault,
 ///         epoch and remove records with their full `UASig`; items with their `sigHash`), never only an event. A vault is
 ///         portable (mode 0: `DS_V`, `requirePortableApp`, replicas) or chain-bound (mode 1: `DS_B(this)`,
-///         `requireAuthorized`, this instance its home), fixed at its creation (CTR-PQV-16, CTR-PQV-17). The contract runs no
+///         `requireAuthorized`, this instance its home), fixed at its creation (CTR-PQV-0016, CTR-PQV-0017). The contract runs no
 ///         KEM, KDF or cipher and never reads a ciphertext or `sealedInfo`. **UNAUDITED.**
 contract PqVault is IPqVault, PqGroupBase {
     uint16 internal constant CLASS = 4;
@@ -79,7 +79,7 @@ contract PqVault is IPqVault, PqGroupBase {
         _v().initialized = true;
     }
 
-    // ------------------------------------------------------------------ the instance (CTR-PQV-02)
+    // ------------------------------------------------------------------ the instance (CTR-PQV-0002)
 
     /// @notice The factory's only. `ownerUA` is 0 (no owner) or the creator (`IOpenFactory.creating()`); it has no power.
     function initialize(bytes32 ownerUA) external {
@@ -99,7 +99,7 @@ contract PqVault is IPqVault, PqGroupBase {
         return IOpenFactory.FactoryInfo(FACTORY, ChainEnvCode.chainUid(), CLASS, KIND, VERSION, _v().initialized);
     }
 
-    /// @notice CTR-GOV-26: anyone; this contract holds nothing by design, so the whole balance of `asset` goes to
+    /// @notice CTR-GOV-0026: anyone; this contract holds nothing by design, so the whole balance of `asset` goes to
     ///         `RescueLib.SCAAS_DEV_RESCUE`.
     function rescue(address asset) external {
         RescueLib.all(asset, RescueLib.SCAAS_DEV_RESCUE);
@@ -121,10 +121,10 @@ contract PqVault is IPqVault, PqGroupBase {
         return ChainEnvCode.decode();
     }
 
-    /// @notice The body modules (CTR-TOK-30), as every release answers the factory: none.
+    /// @notice The body modules (CTR-TOK-0030), as every release answers the factory: none.
     function modules() external pure returns (address[] memory) {}
 
-    // ------------------------------------------------------------------ vaults, epochs, wraps (CTR-PQV-06, CTR-PQV-13)
+    // ------------------------------------------------------------------ vaults, epochs, wraps (CTR-PQV-0006, CTR-PQV-0013)
 
     function createVault(PqVaultCreate calldata v, IPqChat.Wrap[] calldata wraps, IUARegistry.UASig calldata sig)
         external
@@ -160,7 +160,7 @@ contract PqVault is IPqVault, PqGroupBase {
     /// @dev The lists (at least one member), the creator an admin and a member, a home named, the mode 0 or 1 and in mode 1
     ///      this instance the home, the passphrase flag's shape. Returns whether this instance is the home.
     function _checkCreate(PqVaultCreate calldata v) internal view returns (IUARegistry reg, uint256 limit, bool home) {
-        if (v.groupMode != 0) revert PqVaultModeUnsupported(v.groupMode); // CTR-PQV-18: flat wraps only
+        if (v.groupMode != 0) revert PqVaultModeUnsupported(v.groupMode); // CTR-PQV-0018: flat wraps only
         bytes32 uid;
         (reg, limit, uid) = _env();
         IPqChat.MemberKey[] memory members = v.members;
@@ -176,7 +176,7 @@ contract PqVault is IPqVault, PqGroupBase {
     }
 
     /// @notice The parent stored and complete here, of the record's vault, `epoch == parent + 1`, the home slot free; the
-    ///         author an admin of the parent not removed from it (CTR-PQV-13, every rekey); every member holds `keyId` here.
+    ///         author an admin of the parent not removed from it (CTR-PQV-0013, every rekey); every member holds `keyId` here.
     function rekeyVault(PqVaultEpoch calldata e, IPqChat.Wrap[] calldata wraps, IUARegistry.UASig calldata sig)
         external
         returns (bytes32 eid)
@@ -207,7 +207,7 @@ contract PqVault is IPqVault, PqGroupBase {
             revert PqVaultShape();
         }
         (bytes32[] memory pa, IPqChat.MemberKey[] memory pm,) = _lists(pe);
-        if (!_liveAdmin(pe, pa, e.author)) revert PqVaultNotAdmin(e.author); // CTR-PQV-13; F7: not left either
+        if (!_liveAdmin(pe, pa, e.author)) revert PqVaultNotAdmin(e.author); // CTR-PQV-0013; F7: not left either
         _indexAdded(e.vaultId, members, _uas(pm));
     }
 
@@ -305,7 +305,7 @@ contract PqVault is IPqVault, PqGroupBase {
         emit PqVaultRemoved(r.vaultId, at, r.admin, r.members);
     }
 
-    // ------------------------------------------------------------------ items (CTR-PQV-07, -08, -09, -14)
+    // ------------------------------------------------------------------ items (CTR-PQV-0007, -0008, -0009, -0014)
 
     function createItem(PqVaultItem calldata it, IUARegistry.UASig calldata sig) external returns (bytes32 iid) {
         (IUARegistry reg, uint256 limit,) = _env();
@@ -375,7 +375,7 @@ contract PqVault is IPqVault, PqGroupBase {
         s.batches[bid] = _put(abi.encode(b.vaultId, b.epochId, b.author, b.nonce, iids, sh), limit);
     }
 
-    /// @dev CTR-PQV-07, CTR-PQV-14: the epoch stored here for `vid` (else `PqVaultUnknown`: a record naming another vault than
+    /// @dev CTR-PQV-0007, CTR-PQV-0014: the epoch stored here for `vid` (else `PqVaultUnknown`: a record naming another vault than
     ///      its epoch's, R11), complete, at home with no complete child; `author` a member of it, not removed from it, not left.
     function _itemRights(bytes32 epochId, bytes32 vid, bytes32 author) internal view {
         Epoch storage ep = _known(epochId);
@@ -394,7 +394,7 @@ contract PqVault is IPqVault, PqGroupBase {
         if (c.length < CT_MIN || c.length > CT_MAX) revert PqVaultShape();
     }
 
-    // ------------------------------------------------------------------ recovery from state alone (CTR-PQV-10)
+    // ------------------------------------------------------------------ recovery from state alone (CTR-PQV-0010)
 
     function vaultCount(bytes32 ua) external view returns (uint256) {
         return _v().vaults[ua].length;
@@ -550,7 +550,7 @@ contract PqVault is IPqVault, PqGroupBase {
         }
     }
 
-    // ------------------------------------------------------------------ internal: the signature (CTR-PQV-03, CTR-PQV-17)
+    // ------------------------------------------------------------------ internal: the signature (CTR-PQV-0003, CTR-PQV-0017)
 
     /// @dev The one place the mode picks the domain and the registry entry: mode 0 `requirePortableApp` over `typed(DS_V)`, mode
     ///      1 `requireAuthorized` under `P_V` over `typed(DS_B(this))`. `mode` comes from the record only at `createVault`; every

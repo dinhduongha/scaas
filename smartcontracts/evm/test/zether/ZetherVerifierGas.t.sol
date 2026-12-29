@@ -6,7 +6,7 @@ import {IZetherVerifier, IZetherBurnVerifier} from "../../src/zether/IZetherVeri
 import {ZetherProver} from "./helpers/ZetherProver.sol";
 import {ZetherVerifiers} from "./helpers/ZetherVerifiers.sol";
 
-/// @notice Verify gas of the canonical verifiers (plan 5g-Z, CTR-ZTH-20 split): one single transfer, one M = 8
+/// @notice Verify gas of the canonical verifiers (plan 5g-Z, CTR-ZTH-0020 split): one single transfer, one M = 8
 ///         multi-recipient transfer and one burn per curve, each a cold external call from this contract (the token's
 ///         view of it). Honest proofs from `ZetherProver` on hand-built statements (zether.md §7); each must verify.
 ///         `forge test --match-contract ZetherVerifierGas -vv` prints the table (runs/2026-10-19-5gz.txt).
@@ -113,7 +113,7 @@ contract ZetherVerifierGasTest is Test {
         pr = prover.proveBurn(v, st, ZetherProver.BurnWitness(XF, B - amt - FEE, 0x99, keccak256("b")));
     }
 
-    /// BLS12-381 only since UA-6 (CTR-ZTH-32); the bn254 rows are in `legacy/ua6/`.
+    /// BLS12-381 only since UA-6 (CTR-ZTH-0032); the bn254 rows are in `legacy/ua6/`.
     function _run(uint8 op) internal {
         (v, vb) = ZetherVerifiers.deploy();
         (bytes memory st, bytes memory pr) = op == 0 ? _single() : op == 1 ? _multi(8) : _burn();

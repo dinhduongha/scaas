@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Service pull (spec 2026-11-09-service-pull §10, §11; CLI-SGN-48; ua-rs-sign T20e2): `servicepull.json` is written by its Python
+//! Service pull (spec 2026-11-09-service-pull §10, §11; CLI-SGN-0048; ua-rs-sign T20e2): `servicepull.json` is written by its Python
 //! generator (`smartcontracts/vectors/metatx/gen_servicepull.py`) and landed by forge (`test/metatx/ServicePullVectors.t.sol`) on
 //! the reference service and a real token; clientkeys' `test/servicepull.test.js` reads the same rows. The builder reproduces
 //! every row byte for byte (`Note`'s `string` and `bytes` raw in the calldata, hashed in `entryRef`) and refuses what §3.1 / §10

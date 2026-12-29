@@ -7,7 +7,7 @@ pub fn metaop_digest(op: &[u8]) -> [u8; 32] {
     sha256(&[op])
 }
 
-/// CTR-MTX-27: `keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)`; `target` is `u8 len ‖ account id`.
+/// CTR-MTX-0027: `keccak256("scaas.relayfee" ‖ network ‖ target ‖ keccak256(call) ‖ salt)`; `target` is `u8 len ‖ account id`.
 pub fn relay_ref(network: &[u8; 32], target: &[u8], call: &[u8], salt: &[u8; 32]) -> [u8; 32] {
     keccak(&[b"scaas.relayfee", network, target, &keccak256(call), salt])
 }

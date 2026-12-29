@@ -187,7 +187,7 @@ impl ProfileKeys {
 
     /// Randomness from the OS generator, at most 4,096 bytes (`Argument` above), in a buffer wiped on drop: a profile id's
     /// random bytes, a temporary directory's tag, the Matrix store key's bytes (the one key that leaves the arena,
-    /// user-profiles spec §7.2; CLI-SDK-01: `scaas-profile` draws its randomness here). Needs no key: an empty or locked
+    /// user-profiles spec §7.2; CLI-SDK-0001: `scaas-profile` draws its randomness here). Needs no key: an empty or locked
     /// arena's too.
     pub fn random_bytes(n: usize) -> Result<Zeroizing<Vec<u8>>> {
         random_bytes(n).map(Zeroizing::new)

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Errors (plan T6; spec §11; CLI-TUI-05, CLI-TUI-10, CLI-SDK-13): every code the TUI's table knows is drawn with its
+//! Errors (plan T6; spec §11; CLI-TUI-0005, CLI-TUI-0010, CLI-SDK-0013): every code the TUI's table knows is drawn with its
 //! message, an unknown code as itself; a node's own code by its pattern and its detail only after the key, framed as raw
 //! text from the node and inert; no error but `Internal` ends the session.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]

@@ -5,7 +5,7 @@
 // fillers, keccak256 of the field's path: right types, not valid proofs, ciphertexts or lengths, since a typed digest
 // hashes `bytes` whatever their length. C2-C6 run these against the chain as NamedEntry.t.sol does (`structHash` under the
 // contract's own domain). The rows of the C0 entries and of C6's orders, cancels and payee fees take values their
-// fixtures accept. ua-mtx-merge T11 (CTR-MTX-30, MD-7): one row per op, the merged `UA<Op>` on its `mtx<Op>` entry with
+// fixtures accept. ua-mtx-merge T11 (CTR-MTX-0030, MD-7): one row per op, the merged `UA<Op>` on its `mtx<Op>` entry with
 // `UASig`; the address rows of merged ops are in vectors/typed/legacy/ua-mtx-merge/ (generator in clientkeys/legacy/).
 //   node scripts/typed-ops-vectors.mjs [outDir]
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -87,7 +87,7 @@ function fill(type, path, types) {
   return Number(type.slice(4)) <= 32 ? Number(n) : String(n * 1000n);
 }
 
-// The values a row sets. A wallet, an account or the router takes fee NONE; PERCENT only on an AMOUNT op (CTR-MTX-20).
+// The values a row sets. A wallet, an account or the router takes fee NONE; PERCENT only on an AMOUNT op (CTR-MTX-0020).
 const envelope = (op) => {
   const noFee = ["MandateWallet", "SmartKeyAccount", "GovernanceRouter"].some((c) => op.on.includes(c));
   const [mode, fee] = noFee ? [1, 0] : op.amount ? [0x13, 5000] : [0x23, 1000];
@@ -150,9 +150,9 @@ const COMMIT_REVEAL = { sealedMemo: "0x" }; // a BUNDLE form carries no memo
 const ROW = {
   UAUnwrap: { wrapped: 1000000, minOut: 990000, recipient: "0x0000000000000000000000000000000000000B0B" },
   UAShield: { toUA: ZETHER_UA, amount: 10 },
-  // CTR-PQZ-41: the skip marks strictly ascending, as the token and the node require (the generic filler gives two decreasing)
+  // CTR-PQZ-0041: the skip marks strictly ascending, as the token and the node require (the generic filler gives two decreasing)
   PqzRollOver: { skip: [92000, 155000] },
-  // the delegate a 32-byte id (Q6, CTR-ACC-12), the address of today's row zero-padded
+  // the delegate a 32-byte id (Q6, CTR-ACC-0012), the address of today's row zero-padded
   UASetMandate: {
     token: "0x5ca00000000000000000000000000000000000b1",
     delegate: padId("0x00000000000000000000000000000000000000d2"),
@@ -191,7 +191,7 @@ const ROW = {
   UAPqzSetVerifier: { next: padId("0x5ca00000000000000000000000000000000000f1") },
   // group 3h (T61): LOG
   UASetProofStore: { next: 1 },
-  // round 3t (CTR-PQZ-36): the verifier fee 3; relayer and fee recipient unbound (mode 0), as MetaTxLib.canon hashes them
+  // round 3t (CTR-PQZ-0036): the verifier fee 3; relayer and fee recipient unbound (mode 0), as MetaTxLib.canon hashes them
   UASetVerifierFee: { next: 3, mode: 0, fee: 0 },
   // group 3l (wrap limits spec §6, §9): one leg at a hundredth of a 6-decimal unit, a daily wrap window, the net rule with a
   // two-year decay; values a hybrid at `target` with bits 25 and 26 takes (TypedOps.t.sol's router rows); a member both ways
@@ -247,7 +247,7 @@ const RELEASE_3H = new Set([
   "UAPqzUnshieldUnwrap",
 ]);
 for (const n of RELEASE_3H) ROW[n] = { ...ROW[n], mode: 0, fee: 0 };
-// The three-key model (CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two openings (the two single-transfer rows
+// The three-key model (CTR-PQZ-0038, -0040, -0041): `PqzTransferArgs` gains `uFrom` and the two openings (the two single-transfer rows
 // move), and the holder's `PqzRollOver` is new; those rows are tagged `"release": "three-keys"`.
 const RELEASE_3K = new Set(["UAPqzTransferSingle", "UAPqzTransferSingleCompact", "PqzRollOver"]);
 // The regulated controls (regulated-kinds spec §3.1, ua-mtx-merge T34): values a kind-8 token at `target` takes at
@@ -305,10 +305,10 @@ ROW.UADeprecateRelease = { reason: REASON };
 ROW.UASetTokenKindEnabled = { kind: 1, on: true };
 // Fable recheck-2 P3-1: the renounce names the target's chain word, context A's (the router rows run on a token there)
 ROW.UARenounceAdmin = { chainUid: contexts.A.chainUid };
-// CTR-GOV-27: the transfer names the target's chain word too, context A's (the router rows run on a token there); the
+// CTR-GOV-0027: the transfer names the target's chain word too, context A's (the router rows run on a token there); the
 // factory's ops (publishes, revoke, entries) carry a filler word (their rows run on a sink)
 ROW.UATransferAdmin = { chainUid: contexts.A.chainUid };
-// Round 3s (CTR-GOV-24, spec 2026-11-10-token-lists.md §6.2, §10): two accounts on a list (the order and the length are signed),
+// Round 3s (CTR-GOV-0024, spec 2026-11-10-token-lists.md §6.2, §10): two accounts on a list (the order and the length are signed),
 // bit 9 switched on. `UASetDenied` leaves the relayer and the fee recipient unbound at fee 0 (mode 0): 0 in the message, as
 // `MetaTxLib.canon` hashes them, and test/typed-ops.test.js and ua-rs sign it again with a non-zero value in both.
 const LISTED = [
@@ -318,7 +318,7 @@ const LISTED = [
 ROW.UASetAllowed = { accounts: LISTED, on: true };
 ROW.UASetDenied = { accounts: LISTED, on: true, mode: 0, fee: 0 };
 ROW.UAEnableFeature = { bit: 9 };
-// CTR-GOV-28 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
+// CTR-GOV-0028 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
 // (the router rows run there), as `UATransferAdmin` does
 // owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, likewise
 for (const n of [
@@ -338,10 +338,10 @@ for (const n of [
 ]) {
   ROW[n] = { ...ROW[n], chainUid: contexts.A.chainUid };
 }
-// Round 3zc (CTR-GOV-30): the admin's two supply caps, a hybrid's `maxSupply` and its wrap cap below it; both leave the relayer
+// Round 3zc (CTR-GOV-0030): the admin's two supply caps, a hybrid's `maxSupply` and its wrap cap below it; both leave the relayer
 // and the fee recipient unbound at fee 0 (mode 0): 0 in the message, as `MetaTxLib.canon` hashes them, and test/typed-ops.test.js
 // and ua-rs sign them again with a non-zero value in both.
-// Set-auditor (spec §8, CTR-GOV-31): the router's bit-32 ops at epoch 1 on context A's word; the new auditor's consent rides in
+// Set-auditor (spec §8, CTR-GOV-0031): the router's bit-32 ops at epoch 1 on context A's word; the new auditor's consent rides in
 // `extra` (`pop` a filler of a proof's 160 bytes, `consent` a UASig filler). `AuditorConsent` is typed under the token's domain.
 ROW.UASetAuditorKey = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.UASetAuditorUA = { epoch: 1, chainUid: contexts.A.chainUid };
@@ -408,7 +408,7 @@ function consentRows(op, at) {
 }
 ROW.UASetMaxSupply = { maxSupply: 1000000000, mode: 0, fee: 0 };
 ROW.UASetMaxWrapSupply = { maxWrapSupply: 500000000, mode: 0, fee: 0 };
-// The Change of CTR-GOV-28 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder, `UASetWrapLimits` and the two
+// The Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder, `UASetWrapLimits` and the two
 // cap setters name the target's chain word too, context A's
 for (const n of [
   "UAMint",

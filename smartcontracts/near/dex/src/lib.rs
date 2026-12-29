@@ -1,11 +1,11 @@
-//! SCaaS NEAR escrow DEX (spec §3.6; CTR-DEX-09 / -10; README §11; NET-TON-09 class): two tokens are two contracts, so
+//! SCaaS NEAR escrow DEX (spec §3.6; CTR-DEX-0009 / -0010; README §11; NET-TON-0009 class): two tokens are two contracts, so
 //! a settlement cannot move both legs in one receipt; each leg moves into this account's NEP-141 balance at its token,
 //! and the join callback pays both out or refunds.
 //!
 //! - `new(executor)`: the relay-fee router's executor (keyless, `relayexec`), fixed for good.
 //! - `settle(order_a, op_a, auth_a, order_b, op_b, auth_b)`, payable, any caller: each order's `relayer` is `None`, the
 //!   predecessor, or — when the predecessor is the executor (a router-paid settle) — the transaction signer, the lane
-//!   whose relay this is (CTR-DEX-09 on the paid path, final review I2); no order or leg op expires within
+//!   whose relay this is (CTR-DEX-0009 on the paid path, final review I2); no order or leg op expires within
 //!   `SETTLE_MARGIN_S`, and each leg's deposit share covers `LEG_STORAGE_MAX_BYTES` (final review I1: no submitter can
 //!   make a settle a no-op that a router releases the fee for); the leg ops are op 1 for the order's sell token with `to = relayer = this DEX`,
 //!   `amount = sell_amount`, `extra = sha256(Borsh(order))`; the pair crosses (each buys what the other sells) and is
@@ -550,7 +550,7 @@ mod tests {
             settle_id(&la.digest, &lb.digest).to_vec(),
             hx(&d["dexSettle"]["settleId"])
         );
-        // order A is bound to RELAYER: another submitter is refused (CTR-DEX-09)
+        // order A is bound to RELAYER: another submitter is refused (CTR-DEX-0009)
         let other: AccountId = "mallory.test.near".parse().unwrap();
         assert_eq!(
             leg(&oa, &opa, &me, &other, None).err(),

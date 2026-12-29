@@ -8,7 +8,7 @@ import {Bls12381} from "../../common/Bls12381.sol";
 import {CurveSigs} from "../../common/CurveSigs.sol";
 import {HashToCurve} from "../../common/HashToCurve.sol";
 
-/// @title UA verifier for `bls12381-multi` (0x0121, spec 2026-11-19-bls12381-multi §4, §5; CTR-UA-49 / CTR-UA-50).
+/// @title UA verifier for `bls12381-multi` (0x0121, spec 2026-11-19-bls12381-multi §4, §5; CTR-UA-0049 / CTR-UA-0050).
 /// @notice `verify(p, ua_msg, σ ‖ signers)` / `verifyMinimal(…)`: `p = ua (32) ‖ s` is the registry's stored key pointer
 ///         (`s` = the key data in 48-byte limbs, `228 + 194·n` bytes, checked against the `n` it holds); `sig` is σ (128, G1,
 ///         EIP-2537) ‖ `signers` (uint256, bit i = member i). `m = keccak256(ua ‖ ua_msg)`; `W(S) ≥ t` (`verifyMinimal`: also
@@ -63,7 +63,7 @@ contract BlsMultiBls12381Verifier is UASafeVerifier, IUAMinimalVerifier {
         if (signers == 0 || signers >> n != 0 || !_weights(p, signers, n, minimal)) return false;
         bytes memory apkS = _apk(p, signers, n);
         bytes memory sigma = sig[0:128];
-        // apk(S) ≠ O (fail-closed clarity; an empty `apkS` is a failed G2ADD), σ ≠ O (CTR-UA-01)
+        // apk(S) ≠ O (fail-closed clarity; an empty `apkS` is a failed G2ADD), σ ≠ O (CTR-UA-0001)
         if (apkS.length == 0 || _zero(apkS) || _zero(sigma)) return false;
         bytes memory h = HashToCurve.hashToG1(
             abi.encodePacked(keccak256(abi.encodePacked(p[0:32], uaMsg))), CurveSigs.DST_MULTI_SIG

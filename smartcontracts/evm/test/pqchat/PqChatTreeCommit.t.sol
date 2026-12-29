@@ -67,7 +67,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     mapping(string => bytes32) internal person;
     /// The kind of a keyless admin registered by `_keyless` (0: an ML-DSA-65 person or member).
     mapping(bytes32 => uint16) internal kindOf;
-    /// An `msig` admin's row in `.signers` (its `versions`, CTR-UA-74), set by `_keyless`.
+    /// An `msig` admin's row in `.signers` (its `versions`, CTR-UA-0074), set by `_keyless`.
     mapping(bytes32 => string) internal signerKey;
 
     function setUp() public virtual override {
@@ -614,7 +614,7 @@ abstract contract PqChatTreeWorld is PqChatBase {
     }
 }
 
-/// CTR-CHAT-27 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets.json` landed on chain from its
+/// CTR-CHAT-0027 (plan 2026-11-23-pqchat-treekem T3b): every commit scenario of `tree-secrets.json` landed on chain from its
 /// vector rows, its signed records, pieces and `treeLeave` / `treeRemove` steps, each completion's stored root equal to the
 /// row's `treeHash`; whole in one transaction, and chunked through the piece entries by a third party in another order.
 /// **UNAUDITED.**

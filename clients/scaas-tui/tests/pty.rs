@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The terminal guard on a real pseudo-terminal (plan T1; CLI-TUI-10, CLI-TUI-16): every handled exit restores the mode
+//! The terminal guard on a real pseudo-terminal (plan T1; CLI-TUI-0010, CLI-TUI-0016): every handled exit restores the mode
 //! (echo off as before), clears the cells and leaves the alternate screen; a panic on the UI thread or a worker, and an
 //! `Internal`, end the process after the restore with nothing drawn or read after, and no panic message in the stream.
 //! Feature `test-hooks` (the injected faults).
@@ -127,7 +127,7 @@ fn start_refuses_feature_bits_process() {
     assert!(p.wait_exit().success());
 }
 
-// ---- plan T3: the seed screens on the real binary (spec §5.3, §8, §14; CLI-TUI-15, CLI-TUI-16) ----
+// ---- plan T3: the seed screens on the real binary (spec §5.3, §8, §14; CLI-TUI-0015, CLI-TUI-0016) ----
 
 use pty::{heavy, replay};
 
@@ -569,7 +569,7 @@ fn secret_scan() {
     restored(&mut p, "secret_scan exit");
 }
 
-// ---- plan T5, first half: the confirm gate on the real binary (CLI-TUI-08 (4), (5), (6); spec §6, §14) ----
+// ---- plan T5, first half: the confirm gate on the real binary (CLI-TUI-0008 (4), (5), (6); spec §6, §14) ----
 // No chain runs here: the hook (feature `test-hooks`, key `!`) opens a fixed prepared value with its quote (`review`), or a
 // filled pay form (`form`); `SCAAS_TUI_TEST_OPS` names a file the Runner writes `ops=<n>` to, the prepare and submit
 // commands it ran. The hook's submit reaches no SDK object ("nothing was signed: PreparedUnknown"): the controls' sign.
@@ -794,7 +794,7 @@ fn quit_waits_for_sent() {
     }
 }
 
-// ---- plan T14 part A: the vault's secrets on the real binary (CLI-PQV-04, CLI-TUI-04, CLI-TUI-16; spec §14) ----
+// ---- plan T14 part A: the vault's secrets on the real binary (CLI-PQV-0004, CLI-TUI-0004, CLI-TUI-0016; spec §14) ----
 // No chain: the hook (`fault` `vault`, key `!`) opens the operations list of a fixed UA row; the Runner answers the vault's
 // commands with one vault and one login (`SCAAS_TUI_TEST_VAULT_PW` its password) once the passphrase typed is
 // `SCAAS_TUI_TEST_VAULT_PASS`.
@@ -892,7 +892,7 @@ fn secret_scan_vault() {
     }
 }
 
-// ---- plan T14 part C: the public topics on the real binary (CLI-TUI-05, CLI-TUI-31; spec §14) ----
+// ---- plan T14 part C: the public topics on the real binary (CLI-TUI-0005, CLI-TUI-0031; spec §14) ----
 // No chain: the hook (`fault` `topics`, key `!`) opens the operations list of a fixed UA row; the Runner answers the topics'
 // reads with 40 topics, each with one post whose body is `SCAAS_TUI_TEST_TOPIC_BODY`.
 

@@ -1,0 +1,8 @@
+### CLI-RPC-0012 — `scaas-pqz-verifier` reads through the crate and gains the agreement option
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-rpc.md#CLI-RPC-0012 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-rpc.md](../clients/scaas-rpc.md#CLI-RPC-0012).) Under `failover` the request path is unchanged; `rpc_policy = "strict_majority"` (two endpoints or more): every read of a `verdict` or `probe` request in today's order, pinned by hash, before the proof check, compared whole, then today's checks on the agreed values; `RPC_NO_MAJORITY`; the crate's revert classifier under both policies, a revert a refusal. Until built: trusted nodes only.
+**Status.** BUILT for EVM on branch `scaas-sdk` (plan T8 transport, T9 the option and the classifier; EIP-1898 verified on anvil and a local Nethermind 2.2.0, plan T0). UNAUDITED.
+**Why.** Owner 2026-11-11: the verifier's strict-majority option is built in `scaas-rpc`; until then its `rpc_urls` point only at nodes its operator trusts. Fable F9: reading first changes the cost before the proof check, so it is limited to the option and its refusal order pinned; F10: the verifier's agreed path must be the crate's EIP-1898 code, for `probe` too. Owner 2026-11-17 (CLI-RPC-0050): one classifier.
+**Cost if wrong.** A lying RPC passes an off-chain key check that `OFFCHAIN` tokens trust the verifier for (CTR-PQZ-0030); or a garbage proof costs every key read on every endpoint unannounced.
+**Source.** CTR-PQZ-0029 Change of 2026-11-11; owner 2026-11-11: defer, state clearly that it runs only with one's own nodes, corrected to nodes they trust; Fable review 2026-11-17 F9, F10; [spec](../superpowers/specs/2026-11-17-scaas-rpc.md) §11.2.

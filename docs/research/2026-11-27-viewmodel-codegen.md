@@ -27,7 +27,7 @@ cited inline as [S*n*], all read on 2026-11-27.
 
 | Implementation | Reaches its core through | Events today | View model today |
 |---|---|---|---|
-| Qt / QML | `app-core-rust`'s own C ABI (cbindgen), each async call answered by a completion callback posted to the GUI thread ([CLI-SDK-12](../clients/scaas-sdk.md#CLI-SDK-12), Q-B1 (b); app-core contract §12) | callback | none yet; C++ models planned (D7) |
+| Qt / QML | `app-core-rust`'s own C ABI (cbindgen), each async call answered by a completion callback posted to the GUI thread ([CLI-SDK-0012](../clients/scaas-sdk.md#CLI-SDK-0012), Q-B1 (b); app-core contract §12) | callback | none yet; C++ models planned (D7) |
 | Flutter / Dart | flutter_rust_bridge `=2.13.0`, as the SDK's own Dart binding (`clients/scaas-sdk/ffi/Cargo.toml`) | the SDK's pull subscription, `events_next(subscription, timeout_ms)` (`clients/scaas-sdk/ffi/src/api/mod.rs`) | none yet (Rust plan F2) |
 | Dioxus | a crate dependency, no bridge | a channel | none yet (Rust plan X2) |
 | Tauri + React | Tauri commands to `app-core-rust`; on the web and in the extension the SDK's wasm-bindgen exports (`clients/scaas-sdk/src/wasm/js.rs`, wasm-bindgen `0.2.130`) | Tauri channel or event; on the web a JS callback | none yet (Tauri plan T3) |
@@ -36,7 +36,7 @@ cited inline as [S*n*], all read on 2026-11-27.
 Three facts shape everything below:
 
 - **The SDK already solved the same problem one layer down.** Its bindings are generated from one Rust API, never written by hand
-  per language (CLI-SDK-12); a drift check regenerates them in CI; every binding runs a load check at open (`load_check(expect_api,
+  per language (CLI-SDK-0012); a drift check regenerates them in CI; every binding runs a load check at open (`load_check(expect_api,
   need_features)` in `clients/scaas-sdk/src/lib.rs`: `AbiMismatch` unless the API version and feature bits match and `ua-rs` is
   not the test-only `vectors` build). The view-model layer has none of that yet.
 - **The contract's only gate is a text rule.** Its §13 says each front-end's view model "uses exactly the names of this file"; a
@@ -45,7 +45,7 @@ Three facts shape everything below:
 - **The cores differ under the same screen names.** The app's Send (contract §6) is a native transfer through the app core:
   `validate` → `quote` → `review` → `sign` → `broadcast`, ended by `txState`. The TUI's Send is an `mtx*` transfer through the SDK:
   prepare → review → quote → submit, ended by `OpState` (`Landed`, `Consumed`, `Reverted`, `Expired`, `InFlight`;
-  `clients/scaas-sdk/src/events.rs`). The TUI is SCaaS-only (CLI-TUI-01) and has no native app core. So the TUI shares the
+  `clients/scaas-sdk/src/events.rs`). The TUI is SCaaS-only (CLI-TUI-0001) and has no native app core. So the TUI shares the
   contract's **names and conventions** everywhere, but its **flows** only on the screens served by the SDK: the `scaas`-build screens
   of contract §12 (`mtx*` review, UA accounts, confidential balances, PqChat, PqVault). Any shared-code design must respect this,
   or it will try to unify two different flows.
@@ -65,7 +65,7 @@ directory's rule ("toolkit-free: plain C++17, Rust without a UI crate, JSON, Mar
 
 It depends on `serde` only, plus the derive of the TypeScript generator (§3). It calls nothing and holds no key, no secret and no
 byte format. A crate is a dependency, not a second library: `app-core-rust` links it, and so do the app's wasm cdylib and the
-TUI binary, each still one Rust library per process (CLI-SDK-12).
+TUI binary, each still one Rust library per process (CLI-SDK-0012).
 
 **Type rules that remove most cross-language trouble**, chosen so that one JSON text means the same thing on every transport:
 
@@ -92,7 +92,7 @@ Versions are crates.io's maximum and stable releases as read on 2026-11-27 [S12]
 | TS for wasm-bindgen | **tsify 0.5.8** with wasm-bindgen 0.2.130 | yes (externally tagged by default, follows serde) [S6] | `?:` when skipped [S6] | serializer option only [S6] | `number[]` / typed array | — | — | writes `.d.ts` from serde types. `into_wasm_abi` / `from_wasm_abi` are deprecated in favour of `Ts<T>`: a failed decode at the boundary otherwise throws without running destructors [S6]. Today the SDK's wasm surface passes `JsValue`, typed `any` in TS |
 | TS, Swift, Kotlin… | **typeshare 1.0.5** | adjacently tagged [S5] | — | not stated [S5] | — | — | — | Kotlin, Scala, Swift, TS; Go and Python experimental [S4]. **No Dart, no C++**: does not cover this project |
 | Dart | **flutter_rust_bridge 2.13.0** (2.14.0-beta.2 out) [S12] | Dart 3 sealed classes via `freezed`, named fields kept, exhaustive `switch` [S7] | nullable | `BigInt` (seen in the SDK's generated Dart) | `Uint8List` | the SDK uses a pull subscription (`events_next`) for every binding alike | `Result` to a thrown Dart error | already the SDK's Dart generator; the view-model types come with `app-core-rust`'s FRB surface at no extra cost |
-| C / C++ for Qt | **cbindgen 0.29.4** | `repr(C)` / `repr(u8)` tagged unions [S10] | only `Option<&T>` [S10] | fine in C | no slices or wide pointers: pointer plus length [S10] | function pointer callback | fieldless enum to a C enum | the path the contract (§12) and CLI-SDK-12 chose. `String`, `Vec` and `Option<T>` by value do not cross, so the view-model values cross as **named-field JSON text**, and only the error enum and the version constants are generated into the header |
+| C / C++ for Qt | **cbindgen 0.29.4** | `repr(C)` / `repr(u8)` tagged unions [S10] | only `Option<&T>` [S10] | fine in C | no slices or wide pointers: pointer plus length [S10] | function pointer callback | fieldless enum to a C enum | the path the contract (§12) and CLI-SDK-0012 chose. `String`, `Vec` and `Option<T>` by value do not cross, so the view-model values cross as **named-field JSON text**, and only the error enum and the version constants are generated into the header |
 | C++ / Qt directly | **cxx 1.0.205**, **cxx-qt 0.10.0** | via shared structs (cxx) | — | — | `QByteArray` | Qt signals; threading support [S11] | — | can declare a `QAbstractListModel` subclass in Rust (`#[base = QAbstractListModel]`, `#[cxx_override] fn data`) [S11]. `ua-qt` already uses CXX-Qt 0.10.0. But D7 and contract §12 put Qt on a C ABI with C++ models in the Qt repository, so this is a question for the owner, not a default |
 | several, one tool | **serde-reflection / serde-generate 0.7.0**, **facet_generate 0.22.4** | yes (`std::variant` in C++) [S13] | — | — | — | — | — | serde-generate covers C++, Dart, Swift, Kotlin and more, TS still in progress, and its code carries **Bincode / BCS only, no JSON** [S13]. facet_generate covers Swift, Kotlin, TS and C# [S14]. A binary message format between UI and core is harder to read in logs and fixtures and covers neither Dart nor C++ fully. Not recommended |
 | Rust (Dioxus, TUI) | none | direct | direct | direct | direct | channel | direct | the crate itself |
@@ -130,12 +130,12 @@ shells are Swift, Kotlin, the web and C#, with no Dart and no Qt, and its types 
 | Latency | none | one FFI round trip per action. Keystrokes stay in the toolkit's text field, and only `validate` and `quote` cross |
 | Qt list models | hand-written models | one generic C++ adapter turns a list of id-keyed rows into `beginInsertRows` / `endInsertRows` / `dataChanged` (a keyed diff over the row id; the Qt API is the usual one [S15]) |
 | Web and extension | React VM in TS | the presenter is pure Rust, so it compiles into the same wasm cdylib as the SDK |
-| TUI | keeps its `src/vm/` | adopts the presenter only for SDK-backed screens (§1); keeps its own signing-safety state (CLI-TUI-08) |
+| TUI | keeps its `src/vm/` | adopts the presenter only for SDK-backed screens (§1); keeps its own signing-safety state (CLI-TUI-0008) |
 | Debugging | per toolkit | the state is JSON: a bug report is the input log plus the states |
 | Cost | lower at first, rises with each front-end and each change | one crate plus one driver, then less per front-end |
 
 **What stays per toolkit in (B)** is everything that depends on the screen being real: the TUI's "seen lines" and settle interval
-(CLI-TUI-08), a QML focus chain, a phone's biometric prompt. The presenter covers the security-relevant part it can see. It accepts
+(CLI-TUI-0008), a QML focus chain, a phone's biometric prompt. The presenter covers the security-relevant part it can see. It accepts
 `sign` only after the front-end reported `reviewShown { handle, serial }` for the review state it last rendered, and a new quote
 moves the `serial`. The core ties `sign` to `review` independently (contract §6), so the presenter is a second guard, never the
 only one.
@@ -155,7 +155,7 @@ whitespace variance.
 Replays run at three levels:
 
 1. **Presenter**, `cargo test` in the crate: every fixture, and every refusal row (`sign_before_review_refused`,
-   `field_changed_after_review_returns_to_compose`, `rejected_is_not_failed`). **Mutants** follow ARCH-POS-23 through
+   `field_changed_after_review_returns_to_compose`, `rejected_is_not_failed`). **Mutants** follow ARCH-POS-0023 through
    `scripts/mutant_guard.py`, so that a negative row can actually fail. Example: drop the review-handle check and
    `sign_before_review_refused` must turn red.
 2. **Binding**, per transport: the same fixtures pushed through the real boundary, with the JSON that comes back compared
@@ -207,8 +207,8 @@ Reuse the SDK's mechanism as it is:
 House rules this respects: actions are named struct variants and node-style named-field JSON, never a packed blob (explicit
 parameters); the presenter calls nothing, and every effect is run by the driver through `scaas-sdk` or the app core, so the SDK
 stays the only API an app calls; the presenter holds no key and signs nothing, so `ua-rs` stays the only signer of every SCaaS kind
-(CLI-UAL-01) and native signing stays the app core's `sign`; the crate and fixtures are written from the contract's own words, so
-no Status file leaves the Qt fork (owner 2026-11-27); nothing decrypts or reacts to a ciphertext (ARCH-POS-13), and a decrypted
+(CLI-UAL-0001) and native signing stays the app core's `sign`; the crate and fixtures are written from the contract's own words, so
+no Status file leaves the Qt fork (owner 2026-11-27); nothing decrypts or reacts to a ciphertext (ARCH-POS-0013), and a decrypted
 amount is a render-only value that no presenter rule reads.
 
 **Cost** *(estimate, person-days, one engineer who knows Rust)*:
@@ -389,7 +389,7 @@ match &*send.read() {
 ```
 
 **`scaas-tui`.** Its native Send is not this flow (§1). Its `mtx*` review maps onto the §12 presenter once that is written. It
-sends `reviewShown` only when CLI-TUI-08's gate opens (every line drawn, settle interval passed), which is a stricter reading of
+sends `reviewShown` only when CLI-TUI-0008's gate opens (every line drawn, settle interval passed), which is a stricter reading of
 "shown" that stays local to the TUI. The presenter only requires that the event came.
 
 ## 9. Sources

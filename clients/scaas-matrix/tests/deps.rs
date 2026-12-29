@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-MTX-01: the crate's normal dependency graph holds no `scaas-sdk`, `pqchat-core`, `scaas-ua` or `scaas-rpc` (scaas-app's
+//! CLI-MTX-0001: the crate's normal dependency graph holds no `scaas-sdk`, `pqchat-core`, `scaas-ua` or `scaas-rpc` (scaas-app's
 //! default build links it without the SDK), and it holds `matrix-sdk` and `pqchat-transport`. Each check runs on `cargo tree`'s
 //! real output and, as its positive control, on that output with one forbidden line added.
 use std::process::Command;

@@ -8,7 +8,7 @@ before the run: `<TAG>`, `<SHA>`.
 
 ## 1. Role and limits
 
-You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-14): reports name the tool and
+You are one AI reviewer of the SCaaS contracts audit. The audit is an AI audit (decision ARCH-POS-0014): reports name the tool and
 model that wrote them. Everything under audit is `UNAUDITED`. Nothing is live with value; every chain is test-only.
 
 **STRICTLY READ-ONLY.** Allowed: reading files; `git -C T log | show | diff | grep | blame | rev-parse`; `grep` / `rg` / `sed -n` /
@@ -44,22 +44,22 @@ Write exactly one file: `scratchpad/ai-audit/results/<YYYYMMDD-HH>-<tool>-<model
 3. Code, for pinned byte formats only; `T/smartcontracts/vectors/` is the authority for bytes.
 4. `T/docs/history/`; 5. `T/docs/research/`: background only.
 
-`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-37`, `<a id="...">`), never read it whole. An old id in a
+`T/docs/decisions.md` is about 1.8 MB: search it by rule id (`### CTR-UA-0037`, `<a id="...">`), never read it whole. An old id in a
 comment resolves with `python3 scripts/docs_check.py resolve <id>`. Follow a stated rule as stated; do not propose reopening it.
 
 ## 5. Absolute rules (a break of any one is at least P1)
 
 1. **Never lose ciphertext.** PQZ and Zether ciphertexts stay in contract state, never only a hash plus calldata or events (logs
    and history expire; state does not).
-2. **No decryption oracle** (ARCH-POS-13). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
+2. **No decryption oracle** (ARCH-POS-0013). Nothing decrypts a ciphertext someone else chose and leaks anything about the result
    (a revert, a status, an error code, a timing, a signed verdict). Scoped exceptions are under section 7.
-3. **Explicit parameters** (CTR-MTX-28, CTR-MTX-29, CTR-UA-36). Named, typed parameters and typed EIP-712, one entry point per
+3. **Explicit parameters** (CTR-MTX-0028, CTR-MTX-0029, CTR-UA-0036). Named, typed parameters and typed EIP-712, one entry point per
    operation; no packed `bytes` holding several fields, no hex bundles. Only a single crypto object stays `bytes` (a proof, a
    ciphertext, a key, a signature). Node JSON uses named fields; the old hex forms are refused (`HEX_ARGS_REFUSED`,
    `HEX_DATA_REFUSED`).
 4. **Every state-changing `mtx*` is relayable**, with a fee of 0 too. A relayer can refuse or delay, never forge or alter.
 5. **No EIP-7702.** An EOA signs with its own key and runs no code; a 7702 delegate never authorises (no ERC-1271 through it) and
-   a delegated caller is refused (CTR-UA-24 and its Change of 2026-10-30, NET-EVM-07).
+   a delegated caller is refused (CTR-UA-0024 and its Change of 2026-10-30, NET-EVM-0007).
 6. **No assumption about a chain:** no gas price 0, no block gas limit of ours; the PQZ / ML-DSA precompiles may ship to customer
    chains. **One rule on every chain:** never a rule split by L1, L2 or chain kind.
 7. **EIP-8037 inclusion:** a transaction fits only if its regular gas plus its state gas fit the block gas limit;
@@ -79,7 +79,7 @@ everywhere it can recur (C, Rust, wasm32, generic and specialised verifiers, Sol
 
 ## 6. Threat model
 
-`scaas-matrix` is the one Matrix client crate of the repository (CLI-PQC-20, CLI-MTX-01): matrix-sdk, opened once per user
+`scaas-matrix` is the one Matrix client crate of the repository (CLI-PQC-0020, CLI-MTX-0001): matrix-sdk, opened once per user
 profile directory, with the store key the caller gives it, and the PqChat transport riding the same client. `pqchat-transport`
 is the trait-only crate between it and `pqchat-core`, so neither depends on the other. Matrix end-to-end encryption itself is
 matrix-sdk's (a third-party dependency, read for how this crate configures and calls it, not audited line by line).
@@ -91,33 +91,33 @@ store key or the session token on disk in clear, in a log or in an error; a Matr
 event is shown as chat or a chat event reaches `pqchat-core`; an ephemeral signal (read receipt, typing, presence) or a push
 content leaking against the defaults; a plain `http` homeserver or a downgrade by redirect; an unbounded decode or queue that
 exhausts memory; two clients writing one store; anything sent in answer to a PqChat event (a receipt, a reply, a typing
-notice) that tells its sender whether it decrypted (ARCH-POS-13, CLI-PQC-07).
+notice) that tells its sender whether it decrypted (ARCH-POS-0013, CLI-PQC-0007).
 
 ## 7. Do not report (accepted by the owner; skip unless the code does something worse than the accepted behaviour)
 
-- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-30,
-  CTR-TOK-05 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
-- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-29).
+- **Hybrid wrapped tokens:** a minter may mint unbacked units and unwrap them against the reserve users deposited (CTR-GOV-0030,
+  CTR-TOK-0005 "not claimed on a hybrid"; owner 2026-11-13, USDC -> VND CBDC).
+- **`BURNER`:** holders cannot stop a user sending to an unspendable address (not a burn; CTR-GOV-0029).
 - **Own-key `OFFCHAIN` PQZ token** (`pqzOwnKey = true`, `pqzOpening = false`): whoever can make that token's verifier sign can
-  recover that token's key; the risk lies in that token only (ARCH-POS-13 Change 2026-11-13, CTR-PQZ-37).
+  recover that token's key; the risk lies in that token only (ARCH-POS-0013 Change 2026-11-13, CTR-PQZ-0037).
 - **The hybrid KEM** (ML-KEM-1024 + X25519, IND-CCA by its combiner): a decapsulation of a sender-chosen ciphertext and its
-  one-shot AEAD are outside ARCH-POS-13 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
+  one-shot AEAD are outside ARCH-POS-0013 (Change 2026-11-13). Still report any PQZ or Zether key applied to a value that was
   not first shown well formed by re-encryption and byte comparison.
 - **Shared-key `OFFCHAIN` class (class 2):** `msig` refused and op 7 unsupported at first; the auditor guarantee as ruled (an
   honest recipient cannot spend an unreadable credit; collusion leaves a named unreadable leg) (three-key spec, Q8 / Q9).
-- **CTR-DEX-19:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
+- **CTR-DEX-0019:** `dex` must be a contract, nothing more; a contract made to look like a DEX can report any fill and take the
   signed amount (owner-accepted residual risk).
-- **CTR-TOK-31:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
+- **CTR-TOK-0031:** R10 Sybil on the net wrap / unwrap rule; Q17 (a) the shielded id of a confidential kind is not always the
   public id (disclosed).
-- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-37); the sender may leave the auditor out of
-  one transfer (CTR-ZTH-42); `fund` burns public Zether units from the caller (CTR-ZTH-35).
-- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-37).
-- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-40 Q1).
-- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-09, O2); what an open topic accepts
-  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-16, D20).
-- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-20).
-- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-08 (a)).
-- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-06):
+- **Classical Zether:** handing `s` over opens every leg, decoys included (CTR-ZTH-0037); the sender may leave the auditor out of
+  one transfer (CTR-ZTH-0042); `fund` burns public Zether units from the caller (CTR-ZTH-0035).
+- **`msig`:** one with no `pop` is unusable until enough weight accepted, on each registry (CTR-UA-0037).
+- **`fndsa1024`:** built on the Falcon round-3 specification v1.2, the FIPS 206 risk accepted (CTR-UA-0040 Q1).
+- **`PqChat`:** a member can take the slot first and make the admin rekey again (CTR-CHAT-0009, O2); what an open topic accepts
+  cannot be removed, and its state-gas cost per KiB is accepted (CTR-CHAT-0016, D20).
+- **`OPERATOR_TRANSFER` / grants:** a `WHOLE` holder is unbounded by design (CTR-GOV-0020).
+- **PQZ rollover floor C0-6** of the 2026-10-26 review: accepted, spec corrected (CTR-PQZ-0008 (a)).
+- **Sizes and deploy gas:** the code-size ceiling is 64 KiB (Amsterdam / Glamsterdam is required on every chain, NET-EVM-0006):
   never report the old 24 KiB limit. `WrappedToken`, `WrappedRegulatedToken` and the confidential regulated releases miss 60 / 70 M
   public blocks and deploy where the block takes them (owner 2026-11-05). Report a size only if it breaks EIP-8037 / EIP-7825 on
   a path a user must take.
@@ -129,72 +129,72 @@ notice) that tells its sender whether it decrypted (ARCH-POS-13, CLI-PQC-07).
 ## 8. Your unit: `scaas-matrix`
 
 **Added 2026-11-28 (controller call under the owner's auto-run grant of 2026-11-25; the owner may veto). Landed on `dev`:
-the whole unit is at the tag.** The Matrix client crate and the PqChat transport trait (CLI-PQC-19, CLI-PQC-20).
+the whole unit is at the tag.** The Matrix client crate and the PqChat transport trait (CLI-PQC-0019, CLI-PQC-0020).
 
 **Scope (paths under `T/`):**
 - `clients/scaas-matrix/`: `src/lib.rs` (the client: one per profile directory under the OS file lock, the store key from the
   caller, the session in the encrypted store, the `https` check, the two room kinds, encrypted direct rooms, SAS
   verification, backup off, pushers, the named errors), `src/policy.rs` (the private defaults, push rules, the bounds),
-  `src/transport.rs` (the PqChat transport over the same client, CLI-MTX-10); tests `tests/e2e.rs`, `tests/profile.rs`,
+  `src/transport.rs` (the PqChat transport over the same client, CLI-MTX-0010); tests `tests/e2e.rs`, `tests/profile.rs`,
   `tests/deps.rs` (the dependency rule); `runs/2026-11-27-scaas-matrix-summary.txt`, `runs/2026-11-27-scaas-matrix-mutants.py`
   and its records `-r1-mutants.txt`, `-t9-mutants.txt`; `Cargo.toml`, `Cargo.lock`, `deny.toml`, `.cargo/audit.toml`
 - `clients/pqchat-transport/`: `src/lib.rs` (the trait `pqchat-core` sends and reads through, `EVENT_TYPE`
   `net.scaas.pqchat.v1`, the content bound, the conformance test every implementation passes), `Cargo.toml`, `Cargo.lock`
 - read only: `clients/pqchat-core/src/matrix.rs` (the re-export and the event codec; unit `app-cores`), the user profile's
-  Matrix store key (CLI-UPR-29; its sealing is unit `scaas-profile`, pending landing)
+  Matrix store key (CLI-UPR-0029; its sealing is unit `scaas-profile`, pending landing)
 
-**Specifications and rules to read first:** `T/docs/clients/scaas-matrix.md` (CLI-MTX-01 to -12); decisions CLI-PQC-19,
-CLI-PQC-20, CLI-MTX-01 to -06 with their Changes, CLI-UPR-29; spec `T/docs/superpowers/specs/2026-11-27-scaas-matrix.md`, plan
-`T/docs/superpowers/plans/2026-11-27-scaas-matrix.md`; `T/docs/clients/pqchat-core.md` (CLI-PQC-05 the transport, -07 drops,
+**Specifications and rules to read first:** `T/docs/clients/scaas-matrix.md` (CLI-MTX-0001 to -0012); decisions CLI-PQC-0019,
+CLI-PQC-0020, CLI-MTX-0001 to -0006 with their Changes, CLI-UPR-0029; spec `T/docs/superpowers/specs/2026-11-27-scaas-matrix.md`, plan
+`T/docs/superpowers/plans/2026-11-27-scaas-matrix.md`; `T/docs/clients/pqchat-core.md` (CLI-PQC-0005 the transport, -07 drops,
 -10 envelopes while locked); `T/docs/clients/stack.md` (which crate depends on which).
 
 **Invariants to check (beyond section 5; each a finding when it fails):**
 
-a. **The dependency rule** (CLI-MTX-01): `scaas-matrix` depends on matrix-sdk and `pqchat-transport`, never on `scaas-sdk`,
+a. **The dependency rule** (CLI-MTX-0001): `scaas-matrix` depends on matrix-sdk and `pqchat-transport`, never on `scaas-sdk`,
    `pqchat-core` or `ua-rs`; `pqchat-transport` holds no Matrix crate; `tests/deps.rs` can fail.
-b. **One client per profile directory** (CLI-MTX-02): an OS advisory lock held while the client is open, a second open
+b. **One client per profile directory** (CLI-MTX-0002): an OS advisory lock held while the client is open, a second open
    refused by name, the lock released on every exit path, a stale lock never stealing a live one.
-c. **The store key and the session** (CLI-MTX-03, -04): the key comes from the caller, stays in memory, is zeroized, and is
+c. **The store key and the session** (CLI-MTX-0003, -0004): the key comes from the caller, stays in memory, is zeroized, and is
    never derived, written, logged or put in an error here; a wrong key is a named error with the store untouched; the
    session token lives only in the encrypted store; the homeserver URL is `https`, and no redirect or discovery step
    downgrades it.
-d. **Private defaults** (CLI-MTX-05, -08): read receipts private (`m.read.private`), no typing, no presence; nothing
+d. **Private defaults** (CLI-MTX-0005, -0008): read receipts private (`m.read.private`), no typing, no presence; nothing
    ephemeral in a PqChat room; no pusher by default, `event_id_only` when one is set, none for a hidden profile; PqChat
    pushes only on opt-in. Check each default where it is set and every path that could send the signal anyway.
-e. **Two room kinds that never mix** (CLI-MTX-06): how a room is classified, whether a homeserver or another user can flip
+e. **Two room kinds that never mix** (CLI-MTX-0006): how a room is classified, whether a homeserver or another user can flip
    the class (room state, tags, invites, a direct-room flag), what each kind accepts and drops.
-f. **Encrypted direct rooms, SAS verification, key backup off** (CLI-MTX-07).
-g. **Bounded decodes and queues** (CLI-MTX-09): event content above `pqchat-transport`'s bound dropped before it is parsed,
+f. **Encrypted direct rooms, SAS verification, key backup off** (CLI-MTX-0007).
+g. **Bounded decodes and queues** (CLI-MTX-0009): event content above `pqchat-transport`'s bound dropped before it is parsed,
    JSON depth bounded, every queue bounded with a stated overflow rule; a homeserver flood cannot exhaust memory.
-h. **The transport** (CLI-MTX-10): PqChat events ride the same client and match the conformance test of
+h. **The transport** (CLI-MTX-0010): PqChat events ride the same client and match the conformance test of
    `pqchat-transport`; nothing is sent in answer to a PqChat event (no receipt, reply or typing notice), so the transport
-   adds no decryption oracle (ARCH-POS-13, CLI-PQC-07).
-i. **Errors** (CLI-MTX-12): named, with nothing secret; native first (CLI-MTX-11): report wasm32 only where code claims it.
+   adds no decryption oracle (ARCH-POS-0013, CLI-PQC-0007).
+i. **Errors** (CLI-MTX-0012): named, with nothing secret; native first (CLI-MTX-0011): report wasm32 only where code claims it.
 
 **Prior reports (do not re-report what they list as fixed; give the closure table):** the crate's review
 `scratchpad/scaas-matrix-review-20261127-1552/` and its re-checks `scratchpad/scaas-matrix-recheck-20261127-1928/`,
-`scratchpad/scaas-matrix-recheck2-20261127-2200/` (local; `STATUS.md` in each); the Changes under CLI-MTX-01 to -06.
+`scratchpad/scaas-matrix-recheck2-20261127-2200/` (local; `STATUS.md` in each); the Changes under CLI-MTX-0001 to -0006.
 
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 `T/clients/scaas-matrix/runs/2026-11-27-scaas-matrix-summary.txt` and its mutant records; the tag's own client gate summary.
 
-**Areas** (ARCH-POS-22, `T/docs/review.md` §2). This unit is one layer; it names the other areas so its findings land
+**Areas** (ARCH-POS-0022, `T/docs/review.md` §2). This unit is one layer; it names the other areas so its findings land
 where they belong.
 
 | Area | Scope here |
 |---|---|
 | Layer | `clients/scaas-matrix/`, `clients/pqchat-transport/` |
-| Cross-layer | the event codec in `pqchat-core` (`matrix.rs`) against `pqchat-transport`'s type and bound; the store key the user profile seals (CLI-UPR-29) against what this crate assumes of it; end to end: unit `cross-layer` |
+| Cross-layer | the event codec in `pqchat-core` (`matrix.rs`) against `pqchat-transport`'s type and bound; the store key the user profile seals (CLI-UPR-0029) against what this crate assumes of it; end to end: unit `cross-layer` |
 | Cryptography | none of its own: matrix-sdk's encryption is configured, not implemented, here; the store key's sealing is read vertically by `crypto-kem-seal` |
 | Adversarial | the homeserver, another Matrix user, a push gateway, a local reader, a second instance (section 6); across the system: unit `adversarial` |
 
-**Dimension table** (ARCH-POS-22, `T/docs/review.md` §1 and the brief template of §5). Apply every dimension within this
+**Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1 and the brief template of §5). Apply every dimension within this
 unit's scope; each row says what to hunt here and which area leads it. A row marked `N/A` gives its reason and stays. Every
 finding names its dimension number (section 9).
 
 | # | Dimension | Lead area | What to hunt in this unit |
 |---|---|---|---|
-| 1 | Conformance | Layer | CLI-MTX-01 to -12, CLI-PQC-19, CLI-PQC-20, CLI-UPR-29 against the code; the doc's status tags against the built code. |
+| 1 | Conformance | Layer | CLI-MTX-0001 to -0012, CLI-PQC-0019, CLI-PQC-0020, CLI-UPR-0029 against the code; the doc's status tags against the built code. |
 | 2 | Cryptography | Cryptography | N/A as a primitive: matrix-sdk implements Matrix encryption; hunt only its configuration (encrypted direct rooms, SAS, backup off, invariant f) and the store key's handling (invariant c). |
 | 3 | Security | Adversarial | Room classes that an outsider can flip (invariant e); the instance lock (invariant b); the `https` check and redirects (invariant c). |
 | 4 | Rules that do not bend | Layer | No decryption oracle at the transport (invariant h); every chat stays recoverable without this crate's local state for PqChat (state-only recovery belongs to `pqchat-core`). |
@@ -242,5 +242,5 @@ refusal that blocks a legitimate user, a missing check with a defence elsewhere;
 angle. No padding: no style findings, no generic advice. A claim that something is sound is a result too: say what you checked.
 Say "no findings" explicitly if there are none.
 
-Every finding names its dimension number (ARCH-POS-22, `T/docs/review.md` §3); a finding that touches several names
+Every finding names its dimension number (ARCH-POS-0022, `T/docs/review.md` §3); a finding that touches several names
 the main one first. Under "Not covered", name each row of the dimension table you did not reach.

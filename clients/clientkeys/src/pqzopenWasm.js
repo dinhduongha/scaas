@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The browser wallet's K3-7 holder check (CLI-SGN-51; TODO 3zf): the loader of the wallet module of pqz-core/ffi/wallet-wasm
+// The browser wallet's K3-0007 holder check (CLI-SGN-0051; TODO 3zf): the loader of the wallet module of pqz-core/ffi/wallet-wasm
 // (pqz-ffi `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set). The caller gives the module's
 // bytes or a compiled `WebAssembly.Module`; nothing is fetched. Every failure is the one outcome, as the Rust API: `null` (skip)
 // for the recipient, `unreadable` / `recipient-unreadable` for the auditor; a malformed input is that outcome too, never a

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The vault's view models (plan T14 part A, spec §5.10; feature `pqvault`): rows built from `pqvault-core`'s `VaultState`
 //! (public chain data: the vault id, creator, admins, members) and items built from its `ItemVersion`s. No vault logic, no
-//! cryptography: every open, verify and signature is `pqvault-core`'s through the SDK. A pending vault (CLI-PQV-11) offers
+//! cryptography: every open, verify and signature is `pqvault-core`'s through the SDK. A pending vault (CLI-PQV-0011) offers
 //! accept and decline only, never unlock and never items. An item's fields keep `pqvault-core`'s kinds (its one secret
-//! table, CLI-PQV-16): a `Secret` one held as the crate's `Arc<SecretBytes>` (never a `String`), drawn as the fixed
+//! table, CLI-PQV-0016): a `Secret` one held as the crate's `Arc<SecretBytes>` (never a `String`), drawn as the fixed
 //! placeholder until the user's reveal key for that one field and hidden again after [`REVEAL`]; a `Plain` one drawn as
 //! inert text; each custom field as it declares itself; an `Opaque` one drawn as such, never decoded. `Debug` prints nothing
 //! of them. The view is one of an account row's (as T9's DEX), so a lock of the
@@ -21,9 +21,9 @@ use serde_json::Value;
 use std::sync::Arc;
 use std::time::Duration;
 
-/// CLI-PQV-08: drawn on every vault screen.
+/// CLI-PQV-0008: drawn on every vault screen.
 pub const UNAUDITED: &str = "PqVault: UNAUDITED, test data only (CLI-PQV-08)";
-/// CLI-PQV-04: a revealed field is hidden again after this long.
+/// CLI-PQV-0004: a revealed field is hidden again after this long.
 pub const REVEAL: Duration = Duration::from_secs(30);
 /// An opaque field's text (a field this client does not know, kept byte for byte by `pqvault-core`): never decoded.
 pub const OPAQUE: &str = "(opaque: not supported by this client, kept as read)";
@@ -118,7 +118,7 @@ impl Row {
             .collect()
     }
 
-    /// The members as distinct UAs (a UA may hold several keys, CTR-CHAT-24).
+    /// The members as distinct UAs (a UA may hold several keys, CTR-CHAT-0024).
     fn member_count(&self) -> usize {
         let mut u: Vec<&str> = self.members.iter().map(|(m, _)| m.text(false)).collect();
         u.sort_unstable();
@@ -127,7 +127,7 @@ impl Row {
     }
 }
 
-/// What a row offers (spec §5.10, CLI-PQV-11): a pending vault accept or decline only; any other an unlock.
+/// What a row offers (spec §5.10, CLI-PQV-0011): a pending vault accept or decline only; any other an unlock.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Offer {
     Accept,
@@ -385,7 +385,7 @@ impl Item {
     }
 
     /// Hides a revealed field (a lock, a screen change, leaving the item): true when one was shown, so the caller overwrites
-    /// the cells (CLI-TUI-16).
+    /// the cells (CLI-TUI-0016).
     pub fn hide(&mut self) -> bool {
         self.revealed.take().is_some()
     }
@@ -596,7 +596,7 @@ impl Vault {
             }
             (None, Some(o)) if !o.items.is_empty() => v.push(Action::Open),
             (None, Some(_)) => {}
-            // a pending vault is never unlocked (CLI-PQV-11); a failed read is read again
+            // a pending vault is never unlocked (CLI-PQV-0011); a failed read is read again
             (None, None) => {
                 if self.row().is_some_and(|r| !r.pending)
                     || matches!(self.rows, Some(Err(_)))

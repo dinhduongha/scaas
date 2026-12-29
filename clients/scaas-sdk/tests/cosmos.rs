@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Cosmos chain profile, against
+//! Plan T24.cosmos (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Cosmos chain profile, against
 //! a fake REST gateway (`tests/common/fake_http.rs`, local only) answering in the Cosmos SDK gateway's shapes (`node_info`, the
 //! latest block, `bank/v1beta1/balances/{a}/by_denom`, a CW20 smart query), each balance read at the height its
 //! `x-cosmos-block-height` header names. Every refusal beside its control.
@@ -396,7 +396,7 @@ async fn cosmos_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two gateways, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn cosmos_two_endpoints_one_down() {
     let (a, b) = (node(), node());

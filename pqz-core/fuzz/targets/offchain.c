@@ -1,5 +1,5 @@
 /*
- * libFuzzer target `offchain` (three-key spec K3-4; UNAUDITED): raw bytes into pqz-offchain's verify_offchain (the
+ * libFuzzer target `offchain` (three-key spec K3-0004; UNAUDITED): raw bytes into pqz-offchain's verify_offchain (the
  * off-chain verifier's entry: the precompile's ids plus PQZL_SPLIT_ID), twice; the oracle is pqz_fuzz_offchain in
  * src/lib.rs (no panic, no node fault, deterministic, true exactly for the honest inputs and the honest split inputs).
  * Seeds (seeds.py, at run time): the honest inputs, the honest split inputs (proof_pqzl_split.json) and negative.json's

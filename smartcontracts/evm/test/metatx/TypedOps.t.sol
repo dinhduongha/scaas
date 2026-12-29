@@ -917,7 +917,7 @@ contract TypedOpsTest is UALedgerBase {
         assertEq(tok.balanceOf(from), SUPPLY - amount - _feeOf(op, amount));
     }
 
-    /// The account of the row's key at the row's `from`: an account signs as itself (CTR-ACC-10), and the row's signature is
+    /// The account of the row's key at the row's `from`: an account signs as itself (CTR-ACC-0010), and the row's signature is
     /// remade under the account's domain, as for every row.
     function _rowAccount(string memory op) internal returns (SmartKeyAccount acct) {
         address from = _addr(op, "from");
@@ -1213,7 +1213,7 @@ contract TypedOpsTest is UALedgerBase {
         wrp.wrap(500_000);
         vm.stopPrank();
 
-        // AMOUNT(0): PERCENT on `wrapped`, 1 % at most (CTR-MTX-20)
+        // AMOUNT(0): PERCENT on `wrapped`, 1 % at most (CTR-MTX-0020)
         MetaTxLib.Envelope memory e = _env(alice, 0, PCT | RF, 10_000, FEE_TO);
         wrp.mtxUnwrap(_uaE(e, _pad(alice)), 100_000, bob, 0, _unwrapSig(ALICE_PK, wrp, e, 100_000));
         assertEq(wrp.balanceOf(FEE_TO), 1_000);
@@ -1357,7 +1357,7 @@ contract TypedOpsTest is UALedgerBase {
         assertEq(tok.balanceOfUA(ua), 900);
     }
 
-    /// CTR-UA-37 in the UA envelope: every member's signature is good, no slot accepted: the token refuses, nothing moves, the
+    /// CTR-UA-0037 in the UA envelope: every member's signature is good, no slot accepted: the token refuses, nothing moves, the
     /// nonce stays; the same call goes through once enough weight accepted, and an `msig` that accepted one slot of two still fails.
     function test_namedUAMsigUnacceptedRefused() public {
         Member[] memory m = new Member[](2);
@@ -1753,7 +1753,7 @@ contract CreateSink {
     }
 }
 
-/// governance T12 (spec §3.2; CTR-GOV-15 Change): every `GovernanceRouter` row of `typed_ops.json` runs verbatim on a real
+/// governance T12 (spec §3.2; CTR-GOV-0015 Change): every `GovernanceRouter` row of `typed_ops.json` runs verbatim on a real
 /// router deployed at the row's `verifyingContract` (context A: chain id 31337, `chain_uid` A), so the row's own signature
 /// is the router's: no re-signing. Each op's `target` is a real `NormalToken`, `WrappedToken` or `SCaaSDex` cloned at the
 /// row's `target`, `GOV_ROUTER` the router, and the op's effect is read there. ua-mtx-merge T7: the `UA<Op>` row runs on the
@@ -2285,7 +2285,7 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertEq(GovernanceRouter(router).mtxNonce(me, _uint("UACancelNonce", "lane")), 1);
     }
 
-    /// The keyed cancel (CTR-GOV-33 Change): the row's native signer is on the router's own map for a target outside the
+    /// The keyed cancel (CTR-GOV-0033 Change): the row's native signer is on the router's own map for a target outside the
     /// factory's index (nothing is called), so the row cancels `lane` there, as `UACancelNonce`. G-7 of the re-review
     /// (2026-11-25): a target with no code is `TargetHasNoCode`, so the row's target gets one byte of code first (as
     /// SdkGasRouterTest's `SG_COLD_TARGET`); it is in no index, the map stays the router's own.
@@ -2307,7 +2307,7 @@ contract TypedOpsRouterTest is UALedgerBase {
 
     // ------------------------------------------------------------------ ua-mtx-merge T34: the eight regulated controls
 
-    /// The regulated rows (regulated-kinds spec §3.1, plan T34; CTR-GOV-20) run verbatim on a kind-8 token cloned at the row's
+    /// The regulated rows (regulated-kinds spec §3.1, plan T34; CTR-GOV-0020) run verbatim on a kind-8 token cloned at the row's
     /// `target`, `GOV_ROUTER` the router, at the time the rows were built for (`UAPause.until` within 7 days of it). The key's
     /// native id holds the bit the op uses: 5, 6, 7 (issuer) and 10 (compliance) are contract-only (RK-1), so the key's
     /// address has code at `initialize` only, as `_wrappedAt` does for bit 3; bit 22 takes any holder, granted by the owner
@@ -2456,7 +2456,7 @@ contract TypedOpsRouterTest is UALedgerBase {
         assertTrue(t.order(rid).revoked);
     }
 
-    /// Owner 2026-11-06 (CTR-GOV-20): the moved account is `account`, the signer the envelope's `from`.
+    /// Owner 2026-11-06 (CTR-GOV-0020): the moved account is `account`, the signer the envelope's `from`.
     function test_routerRow_UAOperatorTransfer() public {
         string memory op = "UAOperatorTransfer";
         NormalRegulatedToken t = _regAt(op, true);

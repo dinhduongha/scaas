@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! PQZ verdicts (spec §9.3, CTR-PQZ-29; plan T16): a verifier-mode token's debit carries the `PqzSignedVerdict` of the
+//! PQZ verdicts (spec §9.3, CTR-PQZ-0029; plan T16): a verifier-mode token's debit carries the `PqzSignedVerdict` of the
 //! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
@@ -77,7 +77,7 @@ async fn fetch(
     }
     if let Some((_, env)) = scaas_ua::factory::clone_env(&code) {
         registry = env.registry;
-        // CTR-UA-70 (review F2): the verifier's record where it is held on the bound registry's line
+        // CTR-UA-0070 (review F2): the verifier's record where it is held on the bound registry's line
         let (held, _) = held_at(pool, at, Address::from(env.registry), &verifier).await?;
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
         let ptr = Address::from_slice(&record[5..25]);

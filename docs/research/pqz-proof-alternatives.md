@@ -3,7 +3,7 @@
 # PQ Zether proof system: LNP22 and the alternatives
 
 Written 2026-10-13 after the P6d spike (`pqz-core-e-s1.md`) missed the verify and prove kill criteria. It explains
-what the "hash-based fallback" of CTR-PQZ-09 means, compares the two hash-based families the spec names (STARK and
+what the "hash-based fallback" of CTR-PQZ-0009 means, compares the two hash-based families the spec names (STARK and
 Ligero), and lists the other zero-knowledge options. **No decision is recorded here:** the kill / fallback decision
 is the owner's and waits for the upstream timing cross-check (owner, 2026-10-13). Nothing here was measured for PQZ
 unless marked **[measured]**; **[estimate]** marks a rough calculation, **[inference]** a conclusion drawn here, and
@@ -13,7 +13,7 @@ the rest is general knowledge of the published systems, not checked against our 
 
 PQZ has two cryptographic parts. The fallback replaces only the proof:
 
-| Part | Today (CTR-PQZ-03, CTR-PQZ-09) | With the hash-based fallback |
+| Part | Today (CTR-PQZ-0003, CTR-PQZ-0009) | With the hash-based fallback |
 |---|---|---|
 | Balance encryption | MLWE, Kyber-style (`d = 64`, `q = 2^42 − 215`) | unchanged |
 | Zero-knowledge proof that a transfer is valid without showing the amount | LNP22 through LaZer, a lattice proof (`pqz-core`) | a hash-based proof: STARK or Ligero |
@@ -123,7 +123,7 @@ before any commitment; nothing in the normative docs changes yet.
 
 **Verifier floor (2026-10-13, `pqz-verifier-floor.md`):** a verifier specialised to `R_TX` would cost ≈ 2.5 ms (AVX2) / ≈ 9 ms (portable C) / ≈ 13 ms (wasm32) per verify [estimate], against 6.6 s for generic LaZer; the seconds are LaZer's generic quadratic-form machinery, not the protocol.
 
-**Shared layer, unchanged between the two:** MLWE ciphertexts and state (CTR-PQZ-03/04/06/07), account keys (the UA
+**Shared layer, unchanged between the two:** MLWE ciphertexts and state (CTR-PQZ-0003/0004/0006/0007), account keys (the UA
 registry's `pqz-mlwe` 0x0142 kind serves both), disclosure and auditor, the client wallet and decryption. Only the
 proof and its verifier differ, selected per token at `initialize` (the spec already stores a `proofSystemId`).
 

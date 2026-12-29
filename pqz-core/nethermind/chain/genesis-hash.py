@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""genesis-hash.py <chainspec.json> | --check: the genesis block hash (= chainUid, NET-ALL-22, chain-uids.json) that
+"""genesis-hash.py <chainspec.json> | --check: the genesis block hash (= chainUid, NET-ALL-0022, chain-uids.json) that
 Nethermind gives a Clique chainspec of the SCaaS testnet's shape, without a node (owner 2026-11-26: the move to chain id
 22779 records the new genesis hash before the reset). Python stdlib and eth.py (Keccak-256, RLP); run with python3 -I.
 
@@ -8,10 +8,10 @@ stateRoot: the Merkle Patricia trie over keccak256(address) -> RLP[nonce, balanc
 storageRoot the trie over keccak256(slot) -> RLP(value) of the non-zero slots. Header: the fifteen pre-London fields with
 gasUsed 0 and the empty transaction / receipt tries, then baseFeePerGas (EIP-1559 from block 0), a zero hash in the
 withdrawalsRoot slot (EIP-4844 active at genesis and EIP-4895 not: what Nethermind writes, docs/networks/evm.md
-NET-EVM-02 traps), blobGasUsed 0 and excessBlobGas 0. Only that shape is validated (--check: reset 4's live genesis hash
+NET-EVM-0002 traps), blobGasUsed 0 and excessBlobGas 0. Only that shape is validated (--check: reset 4's live genesis hash
 reproduced); a chainspec with another set of header forks at its genesis timestamp (EIP-4895, EIP-4788, EIP-7685,
 EIP-7928 active, EIP-1559 or EIP-4844 not) is refused with GENESIS_SHAPE_NOT_VALIDATED. The chain id is no header field:
-only the header and the alloc move the hash (NET-ALL-25: a private chain's new genesis carries a unique extraData nonce).
+only the header and the alloc move the hash (NET-ALL-0025: a private chain's new genesis carries a unique extraData nonce).
 
 --check: the committed scaas-testnet/genesis.json (chain id 22779) gives its pinned hash; with the extraData nonce
 zeroed and reset 4's RescueVault account (scaas-testnet/reset4-rescue-vault.json) in place of today's vault (rebuilt

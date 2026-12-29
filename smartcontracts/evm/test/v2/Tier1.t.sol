@@ -129,7 +129,7 @@ contract Tier1Test is V2Fixture {
         t.transferFrom(address(this), bob, 0);
     }
 
-    /// An EOA with an EIP-7702 designator (`0xef0100 ‖ addr`) has code but is not a contract here (CTR-TOK-01); as a
+    /// An EOA with an EIP-7702 designator (`0xef0100 ‖ addr`) has code but is not a contract here (CTR-TOK-0001); as a
     /// direct caller it is refused earlier, by `_msgSender()` (owner ruling 2026-10-30, D2).
     function test_allowance_7702DelegatedEoaRefused() public {
         NormalToken t = _normal(address(this), 100, address(0));

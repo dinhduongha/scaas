@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The clientkeys vault v2, byte-compatible (spec §8.1, CLI-SGN-02, CLI-SGN-21, C-10, C-12; clientkeys `vault.js`; T9; owner
+//! The clientkeys vault v2, byte-compatible (spec §8.1, CLI-SGN-0002, CLI-SGN-0021, C-10, C-12; clientkeys `vault.js`; T9; owner
 //! 2026-11-19, scaas-sdk T13b ruling 3: the AAD binds the vault's id, a keystore seed's id):
 //!
 //! ```text
@@ -28,13 +28,13 @@ use zeroize::Zeroizing;
 /// A vault's data key.
 pub(crate) type Dek = Zeroizing<[u8; 32]>;
 
-/// The scrypt `N` an envelope may carry (CLI-SGN-21), as `log2 N`; new envelopes use the last.
+/// The scrypt `N` an envelope may carry (CLI-SGN-0021), as `log2 N`; new envelopes use the last.
 const LOG_N: [u8; 3] = [15, 16, 17];
 const LOG_N_NEW: u8 = 17;
 const PRF_INFO: &[u8] = b"scaas-clientkeys-vault-v1/prf";
 /// The BIP-39 entropy lengths of 12, 15, 18, 21, 24 words.
 pub(crate) const SEED_LENGTHS: [usize; 5] = [16, 20, 24, 28, 32];
-/// The label prefix of a key-locked import (user-profiles spec §7.4, CLI-UPR-24): a pin envelope only.
+/// The label prefix of a key-locked import (user-profiles spec §7.4, CLI-UPR-0024): a pin envelope only.
 pub(crate) const KEY_LOCKED: &str = "native-import-locked:";
 /// Whether `label` is a key-locked import's.
 pub(crate) fn key_locked(label: &str) -> bool {

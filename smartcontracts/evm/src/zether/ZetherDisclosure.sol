@@ -9,7 +9,7 @@ import {ZetherTranscript} from "./ZetherTranscript.sol";
 
 /// @title Tiết lộ có chọn lọc cho MỌI Zether token (owner Z13): không state, không admin, không nâng cấp.
 /// @notice **UNAUDITED.** Đọc từ token qua view (`transferEntry`, `verifier`,
-///         `auditorKeyOf(entryRef)` (the key of the entry's auditor epoch, CTR-ZTH-95), `chainUid`); đường cong do verifier của token quyết. Tách khỏi token (CTR-ZTH-43).
+///         `auditorKeyOf(entryRef)` (the key of the entry's auditor epoch, CTR-ZTH-0095), `chainUid`); đường cong do verifier của token quyết. Tách khỏi token (CTR-ZTH-0043).
 ///         Challenge ràng địa chỉ TOKEN, không phải contract này: opening không phụ thuộc nơi deploy.
 contract ZetherDisclosure is ITransferDisclosure {
     bytes private constant DISCLOSE_TAG = "SCAAS-ZETHER-DISCLOSE-V2";
@@ -56,7 +56,7 @@ contract ZetherDisclosure is ITransferDisclosure {
         } else if (kind == OpeningKind.SENDER_CP) {
             (l.k, l.m, l.b) = (l.dOut, l.cOut, l.yt);
         } else {
-            // the key of the entry's auditor epoch (CTR-ZTH-95, set-auditor spec §9): `K` is in the challenge, so an opening made
+            // the key of the entry's auditor epoch (CTR-ZTH-0095, set-auditor spec §9): `K` is in the challenge, so an opening made
             // with one epoch's key never verifies against another's; the current key here would be a forgery path
             bytes memory ya = IZetherToken(token).auditorKeyOf(entryRef);
             if (ya.length == 0 || _isO(l.cAud)) return false; // token không auditor, hoặc người gửi bỏ auditor (Z12)
@@ -80,7 +80,7 @@ contract ZetherDisclosure is ITransferDisclosure {
 
     /// @dev `[z]G − A1 − [e]K == O` và `[z]B − A2 − [e]M + [e·amount]G == O`,
     ///      `e = H(DISCLOSE_TAG ‖ chainid ‖ chainUid ‖ token ‖ entryRef ‖ index ‖ amount ‖ kind ‖ G ‖ K ‖ B ‖ M ‖ A1 ‖ A2)`
-    ///      (CTR-ZTH-36, CTR-ZTH-40; the points in the token's G1 encoding).
+    ///      (CTR-ZTH-0036, CTR-ZTH-0040; the points in the token's G1 encoding).
     function _chaumPedersen(Leg memory l, bytes memory pre, uint256 amount, bytes calldata opening)
         private
         view

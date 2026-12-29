@@ -48,7 +48,7 @@ contract ConfidentialSelectorsTest is Test {
         );
         // group 3g T52: `uint64 keyVersion` after `fromUA` in the three args structs; group 3h T59: `bytes32 ownTag` after `salt`
         // (op 1, op 7) and after `beneficiaryUA` (the burn forms)
-        // the three-key model (CTR-PQZ-38, -40): `bytes uFrom` after `vAuditor`, the two `PqzOpening`s last (op 1 0xc92100fe ->
+        // the three-key model (CTR-PQZ-0038, -0040): `bytes uFrom` after `vAuditor`, the two `PqzOpening`s last (op 1 0xc92100fe ->
         // 0x8f913be5, its commit-reveal form 0x240ecea3 -> 0xa4f6024d)
         string memory single = string.concat(
             "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,",

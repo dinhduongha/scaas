@@ -39,7 +39,7 @@ contract DeployHarness is DeployBase {
     bool internal draftFlag;
     bool internal draftOwner;
 
-    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-69).
+    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-0069).
     function setDraft(bool flag, bool owner) external {
         (draftFlag, draftOwner) = (flag, owner);
     }
@@ -155,7 +155,7 @@ contract DeployHarness is DeployBase {
 
     string internal tablePath;
 
-    /// A `chain-uids.json` fixture in place of the table (NET-ALL-25 tests).
+    /// A `chain-uids.json` fixture in place of the table (NET-ALL-0025 tests).
     function setTable(string calldata p) external {
         tablePath = p;
     }
@@ -226,7 +226,7 @@ contract DeployHarness is DeployBase {
         _writeReleases();
     }
 
-    /// NET-EVM-13: a test chain is not in `chain-uids.json`; its books' name stands for `DEPLOY_NAME` (no env in a test).
+    /// NET-EVM-0013: a test chain is not in `chain-uids.json`; its books' name stands for `DEPLOY_NAME` (no env in a test).
     function _deployName() internal pure override returns (string memory) {
         return "local-testnet";
     }

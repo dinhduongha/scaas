@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
  */
 public class PayeeFee {
     private KeyRef signer;

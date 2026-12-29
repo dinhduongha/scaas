@@ -127,7 +127,7 @@ dimensions stay; only the number of challenges drawn from each domain grows from
 
 **Transcript change.** v1 and v2 proofs do not verify against each other (the challenges differ). The PQZL
 `proofSystemId` moved to `keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v2")` together with the second fix
-(`pqz-l2-domain.md`), one bump for both (pq-zero-knowledge.md §8, CTR-PQZ-09; `pqz-core/STATUS.md` "proofSystemId v2" has the
+(`pqz-l2-domain.md`), one bump for both (pq-zero-knowledge.md §8, CTR-PQZ-0009; `pqz-core/STATUS.md` "proofSystemId v2" has the
 `proofs_fnv` table, v1 → v2, for all five relations) [measured]. The specialised verifier (`pqz_sv.c`) follows the
 same derivation in `sz_eval_challenges` (`pqz-specialised-verifier.md` §0).
 
@@ -158,7 +158,7 @@ times moved within the host's noise (`pqz-core/STATUS.md`, v2 section) [measured
 ## 6. Impact on PQZ
 
 - **Deployed:** none. PQZ has not been deployed on any chain; every SCaaS chain is test-only and redeploys. PQZL v1
-  is retired; the precompile accepts only the ids it implements (CTR-PQZ-09) [code].
+  is retired; the precompile accepts only the ids it implements (CTR-PQZ-0009) [code].
 - **v1 proofs** were sound only to ≈ 2^-84 for the binary, digit, range, slack and norm equations of every relation,
   instead of ≈ 2^-127. No PQZ number other than the knowledge error depended on it: parameters, sizes and the noise
   budget (pq-zero-knowledge.md §4.3) are unchanged by this fix [inference].
@@ -262,7 +262,7 @@ moved from `pqz_rel.c` to `lazer/coder.c`), the C specialised verifier sizes its
 
 **Transcript change.** v2 and v3 proofs do not verify against each other; the proof layout, the parameters and the
 relations are unchanged. PQZL `proofSystemId` v3 = `keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")` =
-`0x8079d65b…16baef` (pq-zero-knowledge.md §8, CTR-PQZ-09; decisions.md CTR-PQZ-09, F1–F10). The same bump carries two
+`0x8079d65b…16baef` (pq-zero-knowledge.md §8, CTR-PQZ-0009; decisions.md CTR-PQZ-0009, F1–F10). The same bump carries two
 prover-side zero-knowledge fixes from review D (D-2, the z2 rejection; D-3, the β sign bits), implemented in the
 plan's Task 4 (`c57381b`); they change honest proofs and no verifier rule, and their figures are in
 pq-zero-knowledge.md §8 ("Prover-side zero-knowledge fixes") and decisions.md F7 / F8.

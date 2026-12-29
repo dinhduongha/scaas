@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The App's chat view (plan T14 part B1, spec §5.10, CLI-TUI-31; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
+//! The App's chat view (plan T14 part B1, spec §5.10, CLI-TUI-0031; owner rulings 2026-11-27 G1-G7; feature `pqchat`): a UA
 //! row's view over the process's one Matrix client, opened from the row's operations list as the topics view. Opening asks
 //! for the stored session; the login form (homeserver, user, password in a secret field) only when none opens. The list is
 //! the Runner's answer: pending PqChat sessions first (plan B2), then the Matrix invites and rooms; the two kinds never
@@ -514,7 +514,7 @@ impl App {
         }
     }
 
-    /// The chat closed with `seed` (its lock) or with every seed: the Matrix client closed (CLI-TUI-16; G7).
+    /// The chat closed with `seed` (its lock) or with every seed: the Matrix client closed (CLI-TUI-0016; G7).
     pub(super) fn chat_forget(&mut self, seed: Option<&str>) -> Vec<Cmd> {
         match (&self.matrix_seed, seed) {
             (Some(s), Some(x)) if s != x => vec![],
@@ -563,7 +563,7 @@ fn secret(f: &mut Form, name: &str) -> Result<crate::input::secret::Sec, &'stati
     x.take()
 }
 
-/// The payer a form names, needed (a native EVM account of the seed: the picker's list, CLI-TUI-13).
+/// The payer a form names, needed (a native EVM account of the seed: the picker's list, CLI-TUI-0013).
 fn form_payer(f: &Form) -> Result<KeyRef, &'static str> {
     let ctx = f.op.as_deref().ok_or(send::EMPTY)?;
     send::payer(f, ctx)?.ok_or(send::PAYER_NOTE)

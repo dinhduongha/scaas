@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.sui (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
+//! Plan T24.sui (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21, T24.sui): `wallet().balances` on a Sui chain profile,
 //! against a fake Sui GraphQL service (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet service on 2026-11-21: `chainIdentifier`, the latest checkpoint, and one query holding the set at one checkpoint
 //! (`address(atCheckpoint) { balance(SUI) { totalBalance } }`, `object(atCheckpoint) { asMoveObject { contents { json } } }`
@@ -450,7 +450,7 @@ async fn sui_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two services, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn sui_two_endpoints_one_down() {
     let (a, b) = (node(), node());

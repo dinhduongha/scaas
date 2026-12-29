@@ -32,7 +32,7 @@ edit; `txm16` / `txm160` only with feature `oversize`),
 relations use, prover and verifier: `abdlop.c`'s keys, commitment and commitment hash, `lnp-quad.c` /
 `lnp-quad-many.c` (with the R0 review fix's η-filtered final challenge, R0-C3), `lnp-tbox.c` with the P6-SZ / P6-L2
 fixes, the P6-Z21 norm check, the P6-FS transcript rounds (PQZL v3) and B-1 / A-2, `hash_z34` and `hash_h` in `proof/tbox.rs`; only the forms `pqz_rel.c` passes), `src/rel.rs` (`pqz_rel.c`: the one relation table, statement parsing, the relation builders, the witness
-parsers, the hedged prover seeds of CTR-PQZ-19, `pqz_prove`'s and `pqz_verify`'s dispatch; A and each relation's
+parsers, the hedged prover seeds of CTR-PQZ-0019, `pqz_prove`'s and `pqz_verify`'s dispatch; A and each relation's
 ABDLOP keys are cached in `Ctx` at first use), `src/sv.rs` (`pqz_sv.c`, feature `sv`: the specialised verifier,
 `pqz_verify_fast`; its prime tables, A in its form and each relation's tables are built in `Ctx` at the relation's
 first `verify_fast`). `src/bench.rs` (feature `bench`, `#[doc(hidden)]`, not API) holds
@@ -260,7 +260,7 @@ wasm32 prove of M = 8, with the auditor on and off, in a bench build with the li
 - **Done (Task 12):** `pqzl::WASM_MAX_LEGS` = 8, and `pqz-ffi`'s `WASM_PQZL_MAX_LEGS` = 8 on the Rust backend; the C
   backend (opt-in) kept 4 then (today per set, `[pqzl_c] wasm_max_legs`: 2, and 1 at `n2816-kmax65536`). The wasm32 replays (`wasm/run_vectors.mjs`, `pqz-ffi`'s `vectors/replay_wasm.mjs`) prove
   the three M = 8 rows instead of refusing them. `pqz-ffi`'s digest lines keep their frozen M ≤ 4 set. Recorded in
-  `docs/decisions.md` CTR-PQZ-09. The feature `wasm-m8` now only matters with `oversize` (M = 16, benches).
+  `docs/decisions.md` CTR-PQZ-0009. The feature `wasm-m8` now only matters with `oversize` (M = 16, benches).
 
 ### How to run the D6 measurement
 

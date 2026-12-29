@@ -1328,13 +1328,13 @@ impl core::fmt::Display for View<'_> {
 /// The home's views (JSON in the contract views' shape, as clientkeys' `reader`; `kemKeyAt` the registry's `{kemPk, sig}`), and
 /// the registry's records of the signers (signature checks, never session reads): a UA's `(kind, key data)` (the first
 /// structure of an `msig`, its id), whether slot `index` of an `msig` is accepted on the registry (`msigStateOf(ua).accepted`,
-/// permanent; CTR-UA-74 step 4: the version a record names gives the enabled word), an `msig`'s structure by version, and a UA's
+/// permanent; CTR-UA-0074 step 4: the version a record names gives the enabled word), an `msig`'s structure by version, and a UA's
 /// registration for its version-0 KEM key.
 pub trait TreeReader {
     fn read(&mut self, v: View) -> Result<Value>;
     fn ua_key_of(&self, ua: &[u8; 32]) -> Option<(u16, Vec<u8>)>;
     fn accepted(&self, ua: &[u8; 32], index: u16) -> bool;
-    /// The registry's `msigAt(ua, version)` (CTR-UA-74): that version's structure (every slot, disabled ones included) and its
+    /// The registry's `msigAt(ua, version)` (CTR-UA-0074): that version's structure (every slot, disabled ones included) and its
     /// `enabled` word (big-endian, bit i = slot i); `None` for the empty answer (a version never stored, another id). What a kept
     /// record of an `msig` is verified by: the version its tag names, never another (the reader rule).
     fn msig_at(&self, ua: &[u8; 32], version: u64) -> Option<(Vec<u8>, [u8; 32])>;
@@ -1345,7 +1345,7 @@ pub trait TreeReader {
 
 /// A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each
 /// holder kind and WebAuthn by its `signature`, an `msig` by its kept `members` (`abi.encode(MemberSig[])`), minimal, each slot
-/// accepted, over its structure at the version its `signature` (the tag) names (CTR-UA-74, the reader rule; never another
+/// accepted, over its structure at the version its `signature` (the tag) names (CTR-UA-0074, the reader rule; never another
 /// version, never the current one). `sig`: hex (a single key's signature) or `{signature, members}`. Anything else:
 /// `TreeReadCorrupted`. Returns every `(msig, version)` the signature names (C-4, R-1: the signer's tag and each signing `msig`
 /// member slot's; none for a single key), for [`Walk`]'s order check (step 6).
@@ -1379,7 +1379,7 @@ fn verified(
             }
         };
         let members = |id: [u8; 32]| rd.ua_key_of(&id);
-        // CTR-UA-74: an `msig` by the version its tag names (`msigAt`), as mode 0's records; no current structure is read
+        // CTR-UA-0074: an `msig` by the version its tag names (`msigAt`), as mode 0's records; no current structure is read
         let at = |id: [u8; 32], v: Option<u64>| {
             v.and_then(|v| rd.msig_at(&id, v).map(|(d, en)| (d, en, v)))
         };
@@ -1452,7 +1452,7 @@ const EXITS_MAX: u64 = TREE_LEAVES_MAX as u64 + TREE_ADMINS_MAX as u64;
 
 /// The `gone` register of a walk: per UA its kind (1 left, 2 removed) and the epoch it was applied at.
 type Gone = BTreeMap<[u8; 32], (u8, u64)>;
-/// CTR-UA-74 step 6: per `msig` (a signer, or an `msig` member a signature names: C-4, R-1) the highest structure version the
+/// CTR-UA-0074 step 6: per `msig` (a signer, or an `msig` member a signature names: C-4, R-1) the highest structure version the
 /// records named so far along the walk (only versions ≥ 1 are kept: 0 is every floor's). A record names a version at or above it; the records kept under one head are judged order-free.
 type Versions = BTreeMap<[u8; 32], u64>;
 /// The `(msig, version)`s one record names ([`verified`]).
@@ -1475,7 +1475,7 @@ fn version_up(floor: &Versions, slot: &mut Versions, named: &[([u8; 32], u64)]) 
 /// The checkpoint (C26, the spec check sc-F-3): the session's `treeId`, the pinned epoch, the hash of the record that won
 /// there, the public tree after its commit (its no-return sets included), the `gone` register before its exits
 /// (`(ua, kind, epoch)`, by UA), the exits applied at it (`(ua, kind)`, sorted) and, before its exits, each `msig`'s highest
-/// structure version the records named, a signing `msig` member's too (`(ua, version)`, by UA, versions ≥ 1 only; CTR-UA-74 step 6). A walk can start from it.
+/// structure version the records named, a signing `msig` member's too (`(ua, version)`, by UA, versions ≥ 1 only; CTR-UA-0074 step 6). A walk can start from it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pin {
     pub tree_id: [u8; 32],
@@ -1548,7 +1548,7 @@ struct Walk {
     admins: BTreeMap<u64, Vec<[u8; 32]>>,
     gone_at: BTreeMap<u64, Gone>,
     exits: BTreeMap<u64, Vec<([u8; 32], u8)>>,
-    /// per kept epoch the `msig` versions before its exits (CTR-UA-74 step 6)
+    /// per kept epoch the `msig` versions before its exits (CTR-UA-0074 step 6)
     versions_at: BTreeMap<u64, Versions>,
     targets: BTreeMap<u64, Vec<u32>>,
     /// the tree at the head after its exits
@@ -1660,7 +1660,7 @@ impl Walk {
                     return refuse(TreeError::Conflict);
                 }
                 let g: Gone = p.gone.iter().map(|(u, k, e)| (*u, (*k, *e))).collect();
-                // CTR-UA-74 step 6: never below the versions the pin saw
+                // CTR-UA-0074 step 6: never below the versions the pin saw
                 let v: Versions = p.msig_versions.iter().copied().collect();
                 (p.epoch, p.tree.clone(), g, v)
             }
@@ -1906,7 +1906,7 @@ impl Walk {
     /// of `h`, of UAs live at `h` or in its admins, strictly sorted, `nextEpoch` the named number plus one; nobody gone before
     /// `h`. Together (B2-6): no UA exits twice under one head (A-4), the leaves they owe fit one commit (C21), and the last
     /// admin with a leaf goes by a removal only when no member keeps a leaf (C24 read with C38). Each signer's structure version
-    /// at or above `versions` before them (CTR-UA-74 step 6), which they raise.
+    /// at or above `versions` before them (CTR-UA-0074 step 6), which they raise.
     fn exits_at(
         &self,
         sc: &TreeScope,

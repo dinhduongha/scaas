@@ -164,7 +164,7 @@ contract UARegistryUA6Test is UARegistryBase {
     /// `h` is claimed, the event carries the attributes and `checkedPqzPop = CHAIN`, the UA is in its kind's list and in
     /// the `0x0142` list.
     function test_UA6_holderWithKey() public {
-        uint16[5] memory ks = [uint16(0x0130), 0x0131, 0x0132, 0x0134, 0x0135]; // mldsa87, fndsa1024: holders (CTR-UA-39 / -40 Q2)
+        uint16[5] memory ks = [uint16(0x0130), 0x0131, 0x0132, 0x0134, 0x0135]; // mldsa87, fndsa1024: holders (CTR-UA-0039 / -0040 Q2)
         for (uint256 i; i < 5; ++i) {
             bytes memory pk = _pk(ks[i], i);
             bytes memory pqzKey = _pk(0x0142, i);
@@ -275,7 +275,7 @@ contract UARegistryUA6Test is UARegistryBase {
         bytes memory weak = _msigPop(d, ua, a, false);
         vm.expectRevert(IUARegistry.UAPoP.selector);
         UACall.register(r, UAKinds.MSIG, d, a, weak, rReg);
-        // CTR-UA-33: the registered p256 member's MemberSig carrying its own key data
+        // CTR-UA-0033: the registered p256 member's MemberSig carrying its own key data
         weak = _withMemberKey(_msigPop(d, ua, a, true), _indexOf(d, p256Ua), p256Key);
         vm.expectRevert(IUARegistry.UAPoP.selector);
         UACall.register(r, UAKinds.MSIG, d, a, weak, rReg);
@@ -432,7 +432,7 @@ contract UARegistryUA6Test is UARegistryBase {
         assertFalse(UAKinds.isDerived(UAKinds.PQZ_MLWE));
         assertEq(UAKinds.tag(UAKinds.PQZ_MLWE), keccak256("scaas.ua.pqz-mlwe.v1"));
         assertEq(UAKinds.groupName(UAKinds.PQZ_MLWE), "pqz-mlwe");
-        // uaOf refuses it too (CTR-PQZ-13): the PQZ key is an attribute, never an id
+        // uaOf refuses it too (CTR-PQZ-0013): the PQZ key is an attribute, never an id
         vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, UAKinds.PQZ_MLWE));
         r.uaOf(UAKinds.PQZ_MLWE, key);
     }

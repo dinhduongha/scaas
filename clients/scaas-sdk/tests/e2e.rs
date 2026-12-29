@@ -1077,7 +1077,7 @@ async fn land_write(sdk: &Arc<Sdk>, w: Arc<scaas_sdk::account::RegistryWrite>) {
     assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
 }
 
-/// Plan T13 `msig` on `anvil` (CTR-UA-37, CTR-UA-44): three ed25519 UAs of the seed registered, then a 2-of-3 `msig` over
+/// Plan T13 `msig` on `anvil` (CTR-UA-0037, CTR-UA-0044): three ed25519 UAs of the seed registered, then a 2-of-3 `msig` over
 /// them (`registerMsig`, classical: an empty `pop`), not active until two slots accept (`acceptMembership`, each landed by its
 /// bit); the holder pays the `msig` 1000 of the demo token, the `msig` transfers 100 signed by its two accepted slots
 /// (`KeyRef::Msig`, self-relayed by the seed's EVM key, landed by the token's event), then `updateMsig` disables the third slot
@@ -1335,7 +1335,7 @@ async fn e2e_msig_register_accept_transfer_update_on_anvil() {
     );
 }
 
-/// Owner 2026-11-19, T1 (CTR-UA-23 MD-3): on `anvil` the ML-DSA verifiers have no precompile, so the registry caches the
+/// Owner 2026-11-19, T1 (CTR-UA-0023 MD-3): on `anvil` the ML-DSA verifiers have no precompile, so the registry caches the
 /// expanded key: the SDK's registration of the seed's mldsa65 UA is its two `cacheExpandedKey` parts, then `register`, each
 /// landed by its record (`expandedKeyOf(ua)[p]`, `isRegistered`); a second preparation has nothing left to write.
 #[cfg(feature = "account")]
@@ -1958,7 +1958,7 @@ async fn e2e_bls_multi_on_anvil() {
 /// The largest `bls12381-multi` group (unweighted, threshold `n / 2 + 1`) whose registration fitted one transaction in every
 /// run on the local Nethermind copy, a chain capping the regular gas at 2^24 (`SCAAS_M20_BLS_FIND=1` measures it again):
 /// `register_bls_multi` counts the whole raise above the table's quote as regular gas (owner 2026-11-22, kept as it
-/// is; decisions CLI-SDK-32's Change), so a larger group is refused `GasAboveTxCap` and must be split. 46 sits on the
+/// is; decisions CLI-SDK-0032's Change), so a larger group is refused `GasAboveTxCap` and must be split. 46 sits on the
 /// edge (refused in one run, sent in another: the node's estimate moves with the chain's state); 47 and 48 were refused.
 const BLS_MULTI_MAX_FIT: u32 = 45;
 /// The smallest group refused in every run (the twin above the edge).

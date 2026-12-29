@@ -14,7 +14,7 @@ import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
 /// @title The wrapped-only code of `WrappedZetherToken` behind external calls: the init path and the selector table (size
-///        lever 1, owner 2026-11-01), and the body of `mtxUnshieldUnwrap` and its signed forms (CTR-ZTH-94).
+///        lever 1, owner 2026-11-01), and the body of `mtxUnshieldUnwrap` and its signed forms (CTR-ZTH-0094).
 /// @notice **UNAUDITED.** External library in the release's link closure of `WRAPPED_ZETHER` only. `init` chains
 ///         `WrappedLib` and `ZetherLib` by DELEGATECALL, still in the token's context: `LinkClosure.test_libraryOpcodes`
 ///         pins exactly these two; the unshield runs `ZetherLib`'s internal code inlined here. No state of its own, no
@@ -22,7 +22,7 @@ import {IUARegistry} from "../ua/IUARegistry.sol";
 library ZetherWrappedLib {
     uint8 private constant ABSOLUTE = MtxPipelineLib.FEE_CLASS_ABSOLUTE;
     uint8 private constant AMOUNT = MtxPipelineLib.FEE_CLASS_AMOUNT;
-    /// @dev Moved from `WrappedZetherToken` (CTR-ZTH-94), unchanged; the address `ZetherUnshieldUnwrap` is in
+    /// @dev Moved from `WrappedZetherToken` (CTR-ZTH-0094), unchanged; the address `ZetherUnshieldUnwrap` is in
     ///      legacy/ua-mtx-merge/ (R35).
     bytes32 private constant UA_UNSHIELD_UNWRAP_TYPEHASH = keccak256(
         "UAZetherUnshieldUnwrap(bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)G1(bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1)Unwrap(address underlying,bytes32 recipient,uint256 amount,uint256 minOut)ZetherBurn(uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom)"
@@ -75,7 +75,7 @@ library ZetherWrappedLib {
         (s[18], c[18]) = (IZetherToken.mtxSetRollOverMode.selector, ABSOLUTE);
     }
 
-    // ------------------------------------------------------------------ unshield-unwrap (CTR-ZTH-45, CTR-ZTH-94)
+    // ------------------------------------------------------------------ unshield-unwrap (CTR-ZTH-0045, CTR-ZTH-0094)
 
     /// @notice The proof part of a direct `mtxUnshieldUnwrap`, forwarded: its arguments as the token got them, then the
     ///         token's `Env`. A direct call (binding 0) binds the leg and `minOut` (`ZetherLib.unwrapBinding`); returns

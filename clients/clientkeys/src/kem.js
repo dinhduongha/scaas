@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// UNAUDITED. The UA KEM key, scheme 1 (CTR-UA-32: kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32), 1,601 B), its encapsulation and
+// UNAUDITED. The UA KEM key, scheme 1 (CTR-UA-0032: kemPk = 0x01 ‖ ek (1,568) ‖ pk_X (32), 1,601 B), its encapsulation and
 // decapsulation with the checks, and the combiner (ua-rs-sign spec §6.1, §6.2):
 //   kemSeed = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.kem.v1", info = "scaas.kem.1" ‖ ua ‖ be64 version, L = 96)
 //   (ek, dk) = ML-KEM-1024.KeyGen_internal(d = kemSeed[0:32], z = kemSeed[32:64]);  sk_X = kemSeed[64:96], pk_X = X25519(sk_X, 9)
@@ -140,7 +140,7 @@ export const kemKeyFromSeed = (seed96) => keyPair(u8(seed96, 96, "seed").slice()
 /** HKDF-Extract(salt = "scaas.ua.kem.v1", ikm = seed): what a KEM holder's UA key keeps for `kemKey`. */
 export const kemPrk = (seed) => extract(sha256, seed, SALT);
 
-/** A KEM holder's kind (CTR-UA-32); an `msig` is never one here (MD-11). */
+/** A KEM holder's kind (CTR-UA-0032); an `msig` is never one here (MD-11). */
 export const isKemHolder = (kind) => isPqzHolder(kind);
 
 /** The UA KEM key of version `version` through a UA key (`deriveUAKey`): KEM holders only, else `KemHolder`; an `msig` has no

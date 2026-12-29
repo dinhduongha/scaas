@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Untrusted text (plan T1; CLI-TUI-05, spec §9), and the verify-at-T1 probe of ratatui's handling of control and zero-width
+//! Untrusted text (plan T1; CLI-TUI-0005, spec §9), and the verify-at-T1 probe of ratatui's handling of control and zero-width
 //! characters (Fable U7; runs/2026-11-17-scaas-tui-t1-verify.md).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 

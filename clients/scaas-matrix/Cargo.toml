@@ -6,12 +6,12 @@ edition = "2021"
 rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
-description = "The Matrix client crate for every chat front-end: one matrix-rust-sdk client per open user profile, the store key from the profile, private defaults, Matrix and PqChat rooms apart, the PqChat transport (CLI-MTX-01..12). No SCaaS signing, no SDK. UNAUDITED."
+description = "The Matrix client crate for every chat front-end: one matrix-rust-sdk client per open user profile, the store key from the profile, private defaults, Matrix and PqChat rooms apart, the PqChat transport (CLI-MTX-0001..0012). No SCaaS signing, no SDK. UNAUDITED."
 
-# docs/clients/scaas-matrix.md (CLI-MTX-*), spec docs/superpowers/specs/2026-11-27-scaas-matrix.md. CLI-MTX-01: no scaas-sdk,
+# docs/clients/scaas-matrix.md (CLI-MTX-*), spec docs/superpowers/specs/2026-11-27-scaas-matrix.md. CLI-MTX-0001: no scaas-sdk,
 # pqchat-core, scaas-ua or scaas-rpc in the normal graph (tests/deps.rs).
 [dependencies]
-# matrix-rust-sdk 0.20.0 (2026-11-25; the round of 2026-11-29 waived the 14-day wait, ARCH-POS-30), its defaults off: no
+# matrix-rust-sdk 0.20.0 (2026-11-25; the round of 2026-11-29 waived the 14-day wait, ARCH-POS-0030), its defaults off: no
 # aws-lc-rs TLS provider, no automatic room-key forwarding; the SQLite stores compiled in (bundled) and encrypted by the
 # caller's key
 matrix-sdk = { version = "0.20.0", default-features = false, features = ["e2e-encryption", "sqlite", "bundled-sqlite"] }

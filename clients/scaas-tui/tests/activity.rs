@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The activity list and the operations in flight (plan T5, second half; spec §5.5, §8, §13, §14; CLI-TUI-03, CLI-TUI-08 (7),
-//! CLI-TUI-09): a second operation on a busy lane or `payNo` refused with wait, resend and cancel offered; the rows `op resume`
+//! The activity list and the operations in flight (plan T5, second half; spec §5.5, §8, §13, §14; CLI-TUI-0003, CLI-TUI-0008 (7),
+//! CLI-TUI-0009): a second operation on a busy lane or `payNo` refused with wait, resend and cancel offered; the rows `op resume`
 //! sent at open listed first; in flight never drawn as an end; nothing sent without a key; resend showing the stored fields
 //! beside the new quote, cancel as a reviewed operation, both through the confirm gate; the selection by id; quit's bounded
 //! wait. The App is driven headless with fixed results on a virtual clock; the restart and the re-read on focus run the App

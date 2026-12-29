@@ -12,7 +12,7 @@
 set -eu
 W=$(mkdir -p "$1" && cd "$1" && pwd)
 HERE=$(cd "$(dirname "$0")" && pwd)
-# default: the vendor/ package (ARCH-POS-24: scripts/vendor.sh install kat)
+# default: the vendor/ package (ARCH-POS-0024: scripts/vendor.sh install kat)
 [ -n "${2:-}" ] || sh "$HERE/../../../../scripts/vendor.sh" check kat >/dev/null || exit 1
 LZ=$(cd "${2:-$HERE/../../../../vendor/lazer-3330e48}" && pwd)
 XC=$(cd "$HERE/.." && pwd)

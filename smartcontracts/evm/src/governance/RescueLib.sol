@@ -7,12 +7,12 @@ import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {IRescuable} from "./IRescuable.sol";
 
-/// @title The rescue destination and send (CTR-GOV-06, CTR-GOV-25): one constant, one send, shared by every contract
+/// @title The rescue destination and send (CTR-GOV-0006, CTR-GOV-0025): one constant, one send, shared by every contract
 ///        that takes a `rescue`.
 library RescueLib {
     using SafeERC20 for IERC20;
 
-    /// @notice CTR-GOV-25 (owner 2026-11-12): the destination when a stored `rescueTo` is 0, the same on every chain: the
+    /// @notice CTR-GOV-0025 (owner 2026-11-12): the destination when a stored `rescueTo` is 0, the same on every chain: the
     ///         `RescueVault` (admin `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C` as a native UA, rescuer the dev EOA
     ///         `0x0389f77E846ff687d44db57bcC9DCB55dd6f4131`) at its CREATE2 address
     ///         through `0x4e59b44847b379578588920ca78fbf26c0b4956c`, salt `keccak256("scaas.rescue-vault.v1")`

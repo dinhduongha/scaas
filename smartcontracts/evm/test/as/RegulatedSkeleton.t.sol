@@ -111,7 +111,7 @@ contract RegulatedSkeletonTest is PqzFixture {
         assertEq(factory.implementationOf(IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED, 1), address(r13));
     }
 
-    /// Spec §2.1 and bit 22 (CTR-GOV-20): base | 5-10, 21, 22 (9) or base | 5-7, 9, 10, 21, 22 (13); roles | 5, 6, 7, 10, 21,
+    /// Spec §2.1 and bit 22 (CTR-GOV-0020): base | 5-10, 21, 22 (9) or base | 5-7, 9, 10, 21, 22 (13); roles | 5, 6, 7, 10, 21,
     /// 22; contract-only | 5, 6, 7, 10, 21 (never 22); scalar 1 | 6, 21, 22; delayed relax 5, 6, 7.
     function test_masks() public {
         (uint256 v, uint256 r, uint256 c, uint256 s, uint256 d) =
@@ -123,7 +123,7 @@ contract RegulatedSkeletonTest is PqzFixture {
         assertEq(v, GovernanceBits.WRAPPED_BITS | reg, "9 valid");
         assertEq(r, GovernanceBits.WRAPPED_ROLES | REG_ROLES, "9 roles");
         assertEq(c, GovernanceBits.WRAPPED_CONTRACT_ONLY | REG_CONTRACT_ONLY, "9 contract-only");
-        // group 3l (CTR-TOK-31, wrap-limits spec R27, 7ba002dc; this suite not run on its branch): + bit 27 `REDEEMER`, scalar on
+        // group 3l (CTR-TOK-0031, wrap-limits spec R27, 7ba002dc; this suite not run on its branch): + bit 27 `REDEEMER`, scalar on
         // the six wrapped kinds (a redeemer's excess is a use of its grant)
         // round 3zb (spec 2026-11-13-burner-wrap-caps.md §1): + bit 30 `BURNER` through `TOKEN_SCALAR`, inert here (not in
         // the wrapped kinds' role mask: a grant of 30 is `NoSuchRole(30)`)
@@ -134,7 +134,7 @@ contract RegulatedSkeletonTest is PqzFixture {
         (v, r, c, s, d) =
             new WrappedPqzRegulatedMasks(address(factory), kindArgs(13, address(factory), regArgs())).masks();
         // group 3h T61: + bit 24 `PQZ_PROOF` on 13, not on 9 (valid, any holder, never contract-only, never delay-relaxed);
-        // set-auditor A1 (CTR-GOV-31): + bit 32 `AUDITOR` on 13, not on 9, the same way
+        // set-auditor A1 (CTR-GOV-0031): + bit 32 `AUDITOR` on 13, not on 9, the same way
         assertEq(
             v,
             GovernanceBits.WRAPPED_BITS | (reg & ~uint256(1 << 8)) | (1 << 24) | (uint256(1) << 32),
@@ -174,7 +174,7 @@ contract RegulatedSkeletonTest is PqzFixture {
     }
 
     /// Plan T28: kinds 9 and 13 create (the init path through `RegulatedLib.init`, before the kind's own init and any
-    /// mint); bit 8 (`ALLOWLIST`) is outside kind 13's mask (CTR-GOV-17), refused first as `FeatureInvalidForKind(8)`, while
+    /// mint); bit 8 (`ALLOWLIST`) is outside kind 13's mask (CTR-GOV-0017), refused first as `FeatureInvalidForKind(8)`, while
     /// kind 9 takes it (round 3s: the token's own list, with its terms). The same config creates the base kinds.
     function test_createKinds9And13() public {
         IFactoryToken.TokenConfig memory c = _wrappedCfg();

@@ -65,8 +65,8 @@ export const tokenValue = (amount) => S.i128(amount);
 export const sacValue = (amount, authorized = true, clawback = false) =>
   S.struct({ amount: S.i128(amount), authorized: S.bool(authorized), clawback: S.bool(clawback) });
 
-// ---- T27.soroban (CLI-SGN-22, CLI-SGN-27; spec 2026-11-17-scaas-sdk §27.3 (b)): a `G…` subject's op envelope, the host
-// authorization of a token entry (NET-SOR-01, NET-SOR-16), from named fields. What is signed is `authDigest` of the
+// ---- T27.soroban (CLI-SGN-0022, CLI-SGN-0027; spec 2026-11-17-scaas-sdk §27.3 (b)): a `G…` subject's op envelope, the host
+// authorization of a token entry (NET-SOR-0001, NET-SOR-0016), from named fields. What is signed is `authDigest` of the
 // `HashIdPreimage::SorobanAuthorization` rebuilt here; the node rebuilds the same bytes from the same named `payload`.
 export class SorobanError extends Error {}
 const refuse = (why) => {
@@ -116,7 +116,7 @@ export function opInvocation({ contract, kind, fields }) {
   };
 }
 
-/** NET-SOR-02's deterministic host nonce of a `pay`: `i64(sha256("scaas.soroban.nonce" ‖ pay_ref ‖ be64(valid_until))[0..8])`. */
+/** NET-SOR-0002's deterministic host nonce of a `pay`: `i64(sha256("scaas.soroban.nonce" ‖ pay_ref ‖ be64(valid_until))[0..8])`. */
 export function payNonce(payRef, validUntil) {
   const h = sha256(concatBytes(utf8ToBytes("scaas.soroban.nonce"), fromHex(payRef), be64(BigInt(validUntil))));
   return BigInt.asIntN(64, BigInt(hex(h.slice(0, 8))));
@@ -127,7 +127,7 @@ const be64 = (n) => {
   return b;
 };
 
-/** CLI-SGN-27: the payload rebuilt from `terms` (`{networkId, contract, kind, fields, nonce, expiry, ledger, window}`) against
+/** CLI-SGN-0027: the payload rebuilt from `terms` (`{networkId, contract, kind, fields, nonce, expiry, ledger, window}`) against
  *  `shown` (`{passphrase, contract, kind, from, to?, amount}`, the user's own input); a frozen `{payload, walletInput,
  *  signingBytes}`, or `SorobanError` "Refusing to sign: …" for each must-check. */
 export function checkTerms(terms, shown) {
@@ -279,10 +279,10 @@ export function envelope(tx, g, sig) {
 }
 
 // ---- footprint keys the vectors and the reads name
-/** `LedgerKey::ContractData` of the host nonce `nonce` of account `g` (temporary): present once the nonce is used (NET-SOR-12). */
+/** `LedgerKey::ContractData` of the host nonce `nonce` of account `g` (temporary): present once the nonce is used (NET-SOR-0012). */
 export const nonceKey = (g, nonce) =>
   concatBytes(u32(CONTRACT_DATA), scAddress(g), u32(21), i64(BigInt(nonce)), u32(0));
-/** `LedgerKey::ContractData` of the token's `PayRef(from, pay_ref)` entry (persistent; NET-SOR-09). */
+/** `LedgerKey::ContractData` of the token's `PayRef(from, pay_ref)` entry (persistent; NET-SOR-0009). */
 export const payRefKey = (contract, from, payRef) =>
   concatBytes(
     u32(CONTRACT_DATA),

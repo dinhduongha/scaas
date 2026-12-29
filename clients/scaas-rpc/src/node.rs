@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The scaas-node client (CLI-RPC-10, spec §6): the gateway routes the node serves, named-field bodies serialised once and never
+//! The scaas-node client (CLI-RPC-0010, spec §6): the gateway routes the node serves, named-field bodies serialised once and never
 //! rewritten, the node's error contract read by `code` (else the legacy `error` string), per-endpoint credentials (bearer or
-//! NODE-GW-02's HMAC), no redirects, bounded answers. A client call exists only for a route the node serves.
+//! NODE-GW-0002's HMAC), no redirects, bounded answers. A client call exists only for a route the node serves.
 
 use crate::endpoint::NodeList;
 use crate::error::{EndpointFailure, RpcError};
@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 /// The body cap of `/v1/ua-metatx` and the DEX routes (the gateway's `DefaultBodyLimit`).
 pub const BODY_MAX: usize = 64 << 10;
-/// The body cap of a job submission, `/v1/op` (NODE-GW-08, the node's `OP_BODY_MAX`): the largest PQZ debit as JSON (its proof
+/// The body cap of a job submission, `/v1/op` (NODE-GW-0008, the node's `OP_BODY_MAX`): the largest PQZ debit as JSON (its proof
 /// and ciphertexts at most pqz-stmt's `MAX_INPUT`, 524,288 B, as hex, with the signatures and named fields) with ≈ 20 % headroom.
 pub const OP_BODY_MAX: usize = 1_310_720;
 
@@ -53,7 +53,7 @@ pub struct UaMetaTxReq {
     pub auth: Value,
 }
 
-/// NODE-SPN-05's answer: the payer address to send as `x-paid-by` and the approval's expiry (Unix seconds).
+/// NODE-SPN-0005's answer: the payer address to send as `x-paid-by` and the approval's expiry (Unix seconds).
 #[cfg(feature = "arweave")]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PayerApproval {
@@ -205,7 +205,7 @@ impl NodeClient {
             .await
     }
 
-    /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-05): what it announces, never another gateway's answer (a client checks
+    /// `GET /v1/gateway` of gateway `i` alone (NODE-GW-0005): what it announces, never another gateway's answer (a client checks
     /// each gateway's `chain_uid` against its own pinned chain profile before it posts there).
     pub async fn gateway_at(&self, i: usize) -> Result<Value, RpcError> {
         let failed = |f| RpcError::EndpointAllFailed {
@@ -235,7 +235,7 @@ impl NodeClient {
         }
     }
 
-    /// NODE-SPN-05's payer route, `POST /v1/arweave/payer {address, signatureType, bucket}`, failed over in list order (feature
+    /// NODE-SPN-0005's payer route, `POST /v1/arweave/payer {address, signatureType, bucket}`, failed over in list order (feature
     /// `arweave`): named fields only, no UA, no UA signature, no file bytes; the gateway's credential is the endpoint's own.
     /// `Ok(Some)` an approval (`paidBy`, `expiresAt`); `Ok(None)` no payer (the route answers 404 or 501 while the operator has
     /// it off, or no gateway serves it); a 4xx with the node's code (a budget, a refused field) is its refusal.
@@ -345,7 +345,7 @@ impl NodeClient {
                 .await
             {
                 Err(f) => NodeOutcome::Unreachable(f),
-                // T13 S14: a submit route's 2xx carries the job's state (`queued`, or a duplicate's stored state, NODE-GW-06);
+                // T13 S14: a submit route's 2xx carries the job's state (`queued`, or a duplicate's stored state, NODE-GW-0006);
                 // any other 2xx JSON is no answer of the node's
                 Ok((status, v))
                     if (200..300).contains(&status)
@@ -399,13 +399,13 @@ impl NodeClient {
 /// The longest `revert_data` kept from a gateway (T13 S4): a custom error with 127 words of arguments.
 const REVERT_DATA_MAX: usize = 4096;
 
-/// The node's answer by its contract (NODE-GW-06): 2xx `queued`; an error read by `code`, else the legacy `error` string, with
+/// The node's answer by its contract (NODE-GW-0006): 2xx `queued`; an error read by `code`, else the legacy `error` string, with
 /// `detail` and `revert_data`; `RPC_UNAVAILABLE` is unreachable.
 fn answer(i: usize, status: u16, v: Value) -> NodeOutcome {
     if (200..300).contains(&status) {
         return NodeOutcome::Queued {
             status,
-            // T13 S4: the gateway's text (CLI-RPC-11)
+            // T13 S4: the gateway's text (CLI-RPC-0011)
             intent_id: v["intent_id"].as_str().map(crate::error::endpoint_text),
         };
     }
@@ -444,7 +444,7 @@ fn answer(i: usize, status: u16, v: Value) -> NodeOutcome {
 
 pub use crate::endpoint::Fanout;
 
-/// The merge of one submit to several gateways (CLI-RPC-08): neither arm is final.
+/// The merge of one submit to several gateways (CLI-RPC-0008): neither arm is final.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SubmitOutcome {
     /// at least one gateway queued it
@@ -458,7 +458,7 @@ pub enum SubmitOutcome {
 }
 
 impl SubmitOutcome {
-    /// Never: a refusal can be a dishonest node's, a queue is no landing (CLI-RPC-09).
+    /// Never: a refusal can be a dishonest node's, a queue is no landing (CLI-RPC-0009).
     pub fn is_terminal(&self) -> bool {
         false
     }
@@ -474,7 +474,7 @@ pub enum IntentState {
     Unknown,
 }
 
-/// The merged state over several gateways (CLI-RPC-09): never terminal. `Landed`: a gateway reports it mined (the caller then
+/// The merged state over several gateways (CLI-RPC-0009): never terminal. `Landed`: a gateway reports it mined (the caller then
 /// reads the chain facts); `GivenUpByEveryNode`: every gateway the bytes were sent to reports `dead` or does not know it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MergedState {
@@ -508,7 +508,7 @@ impl NodeClient {
     }
 
     /// `POST /v1/ops {chain, op}` (plan T28): the same bytes to the gateways `fanout` selects, concurrently, merged as
-    /// `submit_op`'s (CLI-RPC-08).
+    /// `submit_op`'s (CLI-RPC-0008).
     pub async fn submit_ops(
         &self,
         chain: &str,
@@ -607,7 +607,7 @@ impl NodeClient {
 
 // ---------------------------------------------------------------- the PQZ verifier client (spec §6.1; owner 2026-11-19, C1)
 
-/// `POST /v1/pqz-verdict` of a PQZ verifier (`scaas-pqz-verifier`'s HTTP door, CTR-PQZ-29).
+/// `POST /v1/pqz-verdict` of a PQZ verifier (`scaas-pqz-verifier`'s HTTP door, CTR-PQZ-0029).
 pub const VERDICT_ROUTE: &str = "/v1/pqz-verdict";
 /// `POST /v1/pqz-verdict/probe`: whether a verifier would serve a token's verifier-mode operation.
 pub const PROBE_ROUTE: &str = "/v1/pqz-verdict/probe";
@@ -634,7 +634,7 @@ fn valid_until(v: &Value) -> u64 {
 }
 
 /// The client of a list of PQZ verifiers, each endpoint with its own credential (spec §6.1, §6.3: no redirect followed, answers
-/// bounded by [`ANSWER_MAX`] and depth). ARCH-POS-15 by the list's policy: `failover` (the default) takes the first endpoint's
+/// bounded by [`ANSWER_MAX`] and depth). ARCH-POS-0015 by the list's policy: `failover` (the default) takes the first endpoint's
 /// 2xx answer in list order, moving on past an unreachable one (transport, timeout, 3xx, 5xx: the verifier's `BUSY`,
 /// `RPC_UNAVAILABLE`), and a 4xx is the verifier's refusal, final (`NodeRefused` by its `error` code, never retried elsewhere);
 /// `strict_majority` asks every endpoint and needs more than half of them to give a 2xx answer equal in what is compared (a

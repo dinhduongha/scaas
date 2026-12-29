@@ -206,7 +206,7 @@ fn rs_signatures_json_rows() {
         [0x0103, 0x0104, 0x0105, 0x0130, 0x0131, 0x0132, 0x0133, 0x0134, 0x0135]
     );
     assert_eq!(arr(&f, "rows").len(), 27); // 18 + 9 pqz-scoped-key rows (T21 L03)
-                                           // CTR-UA-46: `sign_ua_app` over the sign.json portableApp rows of the same kinds, role pop, under app_purpose(appId)
+                                           // CTR-UA-0046: `sign_ua_app` over the sign.json portableApp rows of the same kinds, role pop, under app_purpose(appId)
     let s = load("sign.json");
     for r in arr(&f, "appRows") {
         let kind = kind_of(&r["kind"]);
@@ -463,7 +463,7 @@ mod vectors {
             row["signature"] = sig;
             rows.push(row);
         }
-        // CTR-UA-46: the portableApp rows of the same kinds, signed by `sign_ua_app` (role pop), kept as the rows are
+        // CTR-UA-0046: the portableApp rows of the same kinds, signed by `sign_ua_app` (role pop), kept as the rows are
         let mut app_rows = Vec::new();
         for r in arr(&s["portableApp"], "rows").iter().filter(|r| {
             matches!(kind_of(&r["kind"]), 0x0103..=0x0105) || PQ.contains(&kind_of(&r["kind"]))

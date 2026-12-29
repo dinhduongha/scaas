@@ -37,9 +37,9 @@ precompiles (execution)" at fork **J\***, two forks after Hegotá, and "core PQ 
 
 **Bottom line for SCaaS.** SCaaS already designed for PQ where it matters and is ahead of Ethereum on paper: PQ
 signing kinds (`mldsa44`, `mldsa65`, `fndsa512`) are enabled for Universal Accounts on every EVM chain with a pure
-Solidity verifier and precompile **probing** ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)); PQ Zether runs on a
-private precompile of the SCaaS testnet ([CTR-PQZ-10](../contracts/pq-zero-knowledge.md#CTR-PQZ-10)); private mesh traffic uses
-X25519MLKEM768 ([NODE-GSP-03](../node/gossip.md#NODE-GSP-03)). The drafts change no SCaaS decision. They expose four
+Solidity verifier and precompile **probing** ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)); PQ Zether runs on a
+private precompile of the SCaaS testnet ([CTR-PQZ-0010](../contracts/pq-zero-knowledge.md#CTR-PQZ-0010)); private mesh traffic uses
+X25519MLKEM768 ([NODE-GSP-0003](../node/gossip.md#NODE-GSP-0003)). The drafts change no SCaaS decision. They expose four
 compatibility gaps worth keeping open (§7): the ML-DSA context string versus EIP-8355's empty context, EIP-8051's
 expanded key format, FN-DSA versus EIP-8052's Falcon hash variants, and the absence of a hash-based kind while
 Ethereum's base layer is moving to hash-based signatures. Keep the agility hooks; depend on no draft; adopt nothing now.
@@ -67,7 +67,7 @@ Ethereum's base layer is moving to hash-based signatures. Keep the agility hooks
 
 Two facts shape everything below. **Address chaos:** 7932, 8051, 8355 and the 7885 implementation all claim 0x12
 (and 0x13–0x15 overlap); whichever lands first takes them, so no SCaaS code may assume an address — which is already
-the rule ("any future EIP-8051/8052/8355 address by probe, never by assumption", CTR-UA-23). **Hash-based drift:** the
+the rule ("any future EIP-8051/8052/8355 address by probe, never by assumption", CTR-UA-0023). **Hash-based drift:** the
 EF's own execution path (8288 with leanSPHINCS) and its consensus path (leanXMSS) are hash-based; the precompile drafts
 are lattice-based (ML-DSA, Falcon) and are the ones being declined. Which family an Ethereum account will verify most
 cheaply in 2028 is open.
@@ -100,34 +100,34 @@ flowchart LR
 
 - **Meta-transaction intents.** v1/v2 intents (`MetaTransaction`, `MetaTransfer`, `TradeOrder`) go through one
   `SigCheck`: an EOA (or a 7702-delegated EOA, code `0xef0100‖addr`) by ECDSA low-s, a contract by ERC-1271 with a
-  50 k gas cap, 400 k only for `SmartKeyAccount` clones ([CTR-MTX-25](../contracts/metatx.md#CTR-MTX-25),
-  [CTR-ACC-05](../contracts/accounts.md#CTR-ACC-05)). The PQ path is the Universal Account path: a UA of a PQ kind
-  signs `UAMetaTransaction` / `UAMetaTransfer`, verified by the registry ([CTR-UA-02](../contracts/accounts.md#CTR-UA-02)).
+  50 k gas cap, 400 k only for `SmartKeyAccount` clones ([CTR-MTX-0025](../contracts/metatx.md#CTR-MTX-0025),
+  [CTR-ACC-0005](../contracts/accounts.md#CTR-ACC-0005)). The PQ path is the Universal Account path: a UA of a PQ kind
+  signs `UAMetaTransaction` / `UAMetaTransfer`, verified by the registry ([CTR-UA-0002](../contracts/accounts.md#CTR-UA-0002)).
   `approve` and `trade` are refused on every `ua*` path ([functions](../contracts/accounts.md#function-kinds)).
-- **Universal Account PQ kinds** ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)): `mldsa44` (0x0130), `mldsa65`
+- **Universal Account PQ kinds** ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)): `mldsa44` (0x0130), `mldsa65`
   (0x0131), `fndsa512` (0x0132) on every EVM chain; ML-DSA signs `ua_msg` with **context = `kind_tag`**; `fndsa512`
   freezes the FIPS 206 draft encoding (a final FIPS 206 that differs is a new kind version); precompile where probed,
   else pure Solidity; every check fits one transaction under `UA_VERIFY_BUDGET` with a measured per-kind cap ≤ ~50 %
   of it on public chains, else the kind is disabled on that chain; a later standard precompile means a new verifier in a
   new registry generation. Hybrid `msig {mldsa65, p256}` is the recommended long-lived authority. Status: SPECIFIED,
   nothing built (the built registry still has the retired `PQ_COMMITMENT` "verify off chain" scheme).
-- **`SmartKeyAccount`** ([CTR-ACC-11](../contracts/accounts.md#CTR-ACC-11); built code still at
+- **`SmartKeyAccount`** ([CTR-ACC-0011](../contracts/accounts.md#CTR-ACC-0011); built code still at
   `smartcontracts/evm/src/account/SubjectAccount.sol`, renamed in P4): `KeyKind` `{NONE, P256_WEBAUTHN, SECP256K1}`,
-  guardian recovery, key changes by its own `MetaTransaction` ([CTR-ACC-09](../contracts/accounts.md#CTR-ACC-09), [CTR-ACC-10](../contracts/accounts.md#CTR-ACC-10)). No PQ key.
-- **Confidentiality.** Classical Zether is unaudited and open on every chain with EIP-2537 ([CTR-ZTH-52](../contracts/zether.md#CTR-ZTH-52)); a quantum
+  guardian recovery, key changes by its own `MetaTransaction` ([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009), [CTR-ACC-0010](../contracts/accounts.md#CTR-ACC-0010)). No PQ key.
+- **Confidentiality.** Classical Zether is unaudited and open on every chain with EIP-2537 ([CTR-ZTH-0052](../contracts/zether.md#CTR-ZTH-0052)); a quantum
   adversary could read balances and forge proofs. PQ Zether (`PqzToken`, MLWE encryption, LNP22 proofs) is specified
   for the SCaaS testnet only, behind an allowlist and a precompile self-test; precompiles `PQZ` at `0x…0F01` and `MLDSA65` at
   `0x…0F10` ("EIP-8355's layout plus a context field"), placed off 0x12/0x13 on purpose (2026-10-15, P6f: moved to
   `0x5caa5…0f01` / `…0012` / `…0013`, EIP-8355 layout with the empty context, `MLDSA44` added; Q6)
-  ([CTR-PQZ-01](../contracts/pq-zero-knowledge.md#CTR-PQZ-01), [CTR-PQZ-10](../contracts/pq-zero-knowledge.md#CTR-PQZ-10)). Public
+  ([CTR-PQZ-0001](../contracts/pq-zero-knowledge.md#CTR-PQZ-0001), [CTR-PQZ-0010](../contracts/pq-zero-knowledge.md#CTR-PQZ-0010)). Public
   chains: wait for a lattice-verification precompile there; no Solidity split, no STARK wrap, no appchain. Its
-  authorization is a PQ `authRef` ([CTR-PQZ-12](../contracts/pq-zero-knowledge.md#CTR-PQZ-12)). Token kinds `*_PQZ` are
-  reserved in `IOpenFactory.TokenKind` ([CTR-TOK-21](../contracts/token-wrappers.md#CTR-TOK-21)).
+  authorization is a PQ `authRef` ([CTR-PQZ-0012](../contracts/pq-zero-knowledge.md#CTR-PQZ-0012)). Token kinds `*_PQZ` are
+  reserved in `IOpenFactory.TokenKind` ([CTR-TOK-0021](../contracts/token-wrappers.md#CTR-TOK-0021)).
 - **What stays classical, stated** ([list](../contracts/pq-zero-knowledge.md#what-stays-classical)): the Clique block signer,
   relayer lane keys (gas only), public ERC-20 legs, a v1 envelope signer of its public balance.
 - **Node.** Admitted-peer traffic is PQ only (X25519MLKEM768 via `aws-lc-rs`); identity stays Ed25519, with a stated
-  upgrade path to an ML-DSA-65 `pq_pubkey` signed by both keys ([NODE-GSP-02](../node/gossip.md#NODE-GSP-02),
-  [NODE-GSP-03](../node/gossip.md#NODE-GSP-03)).
+  upgrade path to an ML-DSA-65 `pq_pubkey` signed by both keys ([NODE-GSP-0002](../node/gossip.md#NODE-GSP-0002),
+  [NODE-GSP-0003](../node/gossip.md#NODE-GSP-0003)).
 - **Clients.** PQ seeds come from the BIP-39 seed by HKDF (`scaas.ua.pq.v1`) into FIPS 204 / FN-DSA keygen; the PQZ
   leaf is sealed in the key worker.
 - **Non-EVM families.** No SCaaS PQ kind outside EVM; PQZ "no" on Hedera, Soroban, Sui, Aptos, Solana, TON, Cosmos
@@ -166,7 +166,7 @@ measured-cap rule already prices this per chain, so none of it needs a rule chan
 | I\* | possible slot for a precompile re-proposal | no proposals listed yet **[inference]** |
 | J\* | "PQ signature precompiles (execution)" on the EF roadmap | pq.ethereum.org; at the strawmap's ~6-month cadence after Glamsterdam this is around 2028 **[inference]** |
 | L2s / public EVM chains SCaaS profiles | no RIP or L2 PQ precompile found | search 2026-10-11 **[unverified absence]** |
-| SCaaS testnet | now, by our own client | [CTR-PQZ-10](../contracts/pq-zero-knowledge.md#CTR-PQZ-10) |
+| SCaaS testnet | now, by our own client | [CTR-PQZ-0010](../contracts/pq-zero-knowledge.md#CTR-PQZ-0010) |
 | Quantum threat | "early-to-mid 2030s" in most engineering roadmaps | pq.ethereum.org |
 
 ## 6. Applicability to SCaaS, component by component
@@ -183,12 +183,12 @@ whatever its delegate verifies. Agility hook to keep: one `SigCheck` for every c
 per-signer cap for a known PQ wallet codehash could be added the way the 400 k clone rule was.
 
 **(2) `SmartKeyAccount`.** Its keys are P-256 and secp256k1, both quantum-breakable; recovery adds
-a key ([CTR-ACC-03](../contracts/accounts.md#CTR-ACC-03)), so "add a PQ key, remove the classical ones" would be the
+a key ([CTR-ACC-0003](../contracts/accounts.md#CTR-ACC-0003)), so "add a PQ key, remove the classical ones" would be the
 migration once a PQ `KeyKind` exists. Today that kind is not worth adding: a Solidity ML-DSA verify (1.2 M+) breaks
 the 400 k clone cap and the 8141 validation budget. With a probed precompile it would fit. Agility hook: `KeyKind`
 stays append-only and verification dispatches by kind, so a later `MLDSA65` / `FNDSA512` / hash-based kind is an
 additive change in the account phase, not a migration. The route that exists today is not the account at all: a
-subject that wants PQ authority uses a PQ or hybrid `msig {mldsa65, p256}` UA, CTR-UA-23's recommended long-lived form.
+subject that wants PQ authority uses a PQ or hybrid `msig {mldsa65, p256}` UA, CTR-UA-0023's recommended long-lived form.
 
 **(3) Universal Account registry.** This is SCaaS's PQ front door and it is already "designed for agility": kinds
 are versioned, verifiers are per kind behind `IUAKindVerifier`, precompiles are probed, caps are measured per chain,
@@ -233,10 +233,10 @@ own verification primitive covers it; SCaaS adds no PQ kind of its own off EVM.
 
 Kept open; none blocks the current contract phase (DEX, then Zether kinds) or the node phases.
 
-- **Q1 ML-DSA context.** **Decided (owner 2026-10-11):** empty context, tag in the message, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, P6 ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)). FIPS 204 prefixes the message with `0x00 ‖ len(ctx) ‖ ctx`, so a signature made with
+- **Q1 ML-DSA context.** **Decided (owner 2026-10-11):** empty context, tag in the message, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, P6 ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)). FIPS 204 prefixes the message with `0x00 ‖ len(ctx) ‖ ctx`, so a signature made with
   `ctx = kind_tag` cannot be checked by an empty-context verifier such as EIP-8355. Does SCaaS keep `ctx = kind_tag`
   (and need a context-taking precompile, as chain 7622's `MLDSA65` is), or does a later kind version move the tag into
-  the message with an empty context, so a standard precompile could serve it? Both are compatible with CTR-UA-23's
+  the message with an empty context, so a standard precompile could serve it? Both are compatible with CTR-UA-0023's
   "new verifier in a new generation" rule; nothing is built yet.
 - **Q1 finding (P6a, 2026-10-12): EIP-8051's μ.** The draft's pseudocode computes `μ = shake_256(tr + message)` over a
   32-byte message with a 32-byte `tr` (key 20,512 B), i.e. `ML-DSA.Verify_internal` without the FIPS 204 prefix
@@ -253,7 +253,7 @@ Kept open; none blocks the current contract phase (DEX, then Zether kinds) or th
   call?
 - **Q2 finding (P6a).** Measured pure-Solidity ML-DSA (`test/ua/PqGas.t.sol`): 11.4 M (ML-DSA-44) / 18.9 M (ML-DSA-65)
   on the FIPS 204 key — `ExpandA` alone is ~80 / ~150 Keccak-f permutations at ~66 k gas each — and 4.1 M / 5.8 M on the
-  expanded key. Without a precompile, ML-DSA fits CTR-UA-23's ~50 % bound only if the registry stores the expanded key;
+  expanded key. Without a precompile, ML-DSA fits CTR-UA-0023's ~50 % bound only if the registry stores the expanded key;
   what that costs at registration (SSTORE2 of 20.5 / 36.9 KB, and proving the expansion on chain) is the P6c question. Practical consequence: without an EIP-8355 precompile or a stored expanded key, ML-DSA is over budget on public chains, so `slhdsa128s` and `fndsa512` are the practical PQ kinds there. The verifiers are home-written and unaudited: an audit is required before any public chain enables them.
 - **Q3 FN-DSA final.** FIPS 206 is still a draft (final expected late 2026 / early 2027 **[unverified]**). Does the
   final encoding match the frozen `fndsa512` vectors, and is EIP-8052's SHAKE256 hash-to-point exactly FN-DSA's? The
@@ -266,19 +266,19 @@ Kept open; none blocks the current contract phase (DEX, then Zether kinds) or th
   625; `FALCON_CORE` takes `h` in the NTT domain; it accepts `‖(s1, s2)‖² < ⌊β²⌋` where the reference code and noble
   accept `≤`. Falcon keys from a seed are implementation-specific (noble's note), so SCaaS pins derivation to one
   implementation by vectors.
-- **Q4 Hash-based kind.** **Decided (owner 2026-10-11):** kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s), SPECIFIED (P6), public chains after a gas measurement ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)). Ethereum's base layer prefers hash-based (8288 leanSPHINCS, leanXMSS); SLH-DSA verifies in
+- **Q4 Hash-based kind.** **Decided (owner 2026-10-11):** kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s), SPECIFIED (P6), public chains after a gas measurement ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)). Ethereum's base layer prefers hash-based (8288 leanSPHINCS, leanXMSS); SLH-DSA verifies in
   Solidity at ~0.6 M and SPHINCS- at ~0.1 M with no precompile, the only PQ family whose Solidity verifier comes near
   the 100 k / 400 k bounds of §4 (at the price of 4–8 KB signatures). Is an `slh-dsa` (or leanSPHINCS) UA kind worth reserving next to the lattice kinds? Stateful XMSS/WOTS keys
   would need the leaf-state discipline of EIP-8310, which SCaaS clients do not have. *P6a:* SLH-DSA-SHA2-128s verifies in
   Solidity on SHA-256 `0x02` for 0.79 M gas (valid) and at most 1.32 M (the worst case any input can force) — the gas
   gate passes.
-- **Q5 Solidity cost basis.** Fireblocks' 1.23 M is **ML-DSA-44**, while `pq-zero-knowledge.md` §3 and the CTR-UA-23
+- **Q5 Solidity cost basis.** Fireblocks' 1.23 M is **ML-DSA-44**, while `pq-zero-knowledge.md` §3 and the CTR-UA-0023
   estimates attribute it to ML-DSA-65; the ML-DSA-65 worst case is likely higher **[inference]**. The per-chain
   T-GAS measurement settles it before any cap is set.
 - **Q6 Private precompile addresses — closed (P6f D3, 2026-10-15).** The old `0x…0F01`/`0x…0F10` lay in the EIP-1352
   reserved range. The SCaaS testnet now uses `PQZ` `0x5caa500000000000000000000000000000000f01`, `MLDSA44` `…0012` and `MLDSA65`
   `…0013` under the `0x5caa5` prefix: above `0xffff`, outside RIP-7587's `0x100`–`0x1ff` and the OP / Taiko / Arbitrum
-  system ranges ([CTR-PQZ-10](../contracts/pq-zero-knowledge.md#CTR-PQZ-10); controller proposal, owner may override).
+  system ranges ([CTR-PQZ-0010](../contracts/pq-zero-knowledge.md#CTR-PQZ-0010); controller proposal, owner may override).
 - **Q7 PQ makers and 1271 wallets on public chains.** Until a precompile exists, a PQ wallet can sign UA-path intents
   but not v1/v2 intents or DEX orders. Acceptable as a stated gap, or does a known PQ wallet codehash deserve its own
   cap the way `SmartKeyAccount` clones got 400 k?
@@ -289,7 +289,7 @@ Kept open; none blocks the current contract phase (DEX, then Zether kinds) or th
 
 | Stance | What | Risk if wrong |
 |---|---|---|
-| **Keep** | Probe-not-assume for every PQ precompile; per-kind verifiers; measured caps; disable a kind rather than let it receive unusable funds (CTR-UA-23) | none new: four drafts contest 0x12–0x15 |
+| **Keep** | Probe-not-assume for every PQ precompile; per-kind verifiers; measured caps; disable a kind rather than let it receive unusable funds (CTR-UA-0023) | none new: four drafts contest 0x12–0x15 |
 | **Keep** | PQZ on chain 7622's own precompile; public chains wait | no public chain may ever offer lattice-proof verification; PQZ stays private-chain |
 | **Keep** | ML-KEM key exchange on the mesh; Ed25519 identity with the stated upgrade path | live quantum impersonation of a node identity (later threat) |
 | **Design for** | `SmartKeyAccount` `KeyKind` append-only; `SigCheck` caps as constants with room for a codehash rule; UA kind versions for context/encoding changes (Q1–Q3) | a precompile shape that SCaaS's signing formats cannot use without a new kind version |

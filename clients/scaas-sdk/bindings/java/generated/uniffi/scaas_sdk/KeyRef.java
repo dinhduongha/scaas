@@ -57,9 +57,9 @@ public sealed interface KeyRef {
   }
   
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-     * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
      */
   record Msig(
     java.lang.String ua, 

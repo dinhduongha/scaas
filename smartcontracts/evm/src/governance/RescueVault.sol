@@ -6,7 +6,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {Address} from "@openzeppelin/contracts/utils/Address.sol";
 import {ECDSA} from "@openzeppelin/contracts/utils/cryptography/ECDSA.sol";
 
-/// @title The dev rescue destination (CTR-GOV-25): one CREATE2 address on every EVM chain, two roles.
+/// @title The dev rescue destination (CTR-GOV-0025): one CREATE2 address on every EVM chain, two roles.
 /// @notice `rescuer` (an address) receives: `withdraw` by anyone; the rescuer's call pays `to`, every other call pays the
 ///         rescuer. `admin` (a native UA) only administers, never receives: `setRescuer` and `rotateAdmin`, each the admin's
 ///         chain-neutral EIP-712 signature with one shared `seq == seq() + 1`, submitted by anyone, replayable on this vault on

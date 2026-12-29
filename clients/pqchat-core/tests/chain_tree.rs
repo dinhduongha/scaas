@@ -125,7 +125,7 @@ async fn chain_tree_session() {
     });
     let signs = || counted.signs.load(std::sync::atomic::Ordering::SeqCst);
     let pq = PqChat::with_net(app.clone(), counted.clone(), alice_store.clone(), l.conf());
-    // created small: alice and bob, the record and both wraps in one transaction; CLI-SDK-36: built and quoted for the
+    // created small: alice and bob, the record and both wraps in one transaction; CLI-SDK-0036: built and quoted for the
     // review with no signature, signed on the confirm
     let p = pq
         .create_tree(CreateTree {

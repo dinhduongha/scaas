@@ -145,10 +145,10 @@ abstract contract ZetherCurve is IZetherVerifierCommon {
 }
 
 /// @title Verifier Σ-Bullets cho Zether: the inner-product side (§8.2), shared by the transfer and burn verifiers of a
-///        curve (owner 2026-10-19, CTR-ZTH-20, candidate (2): no duplicated Bulletproof code).
+///        curve (owner 2026-10-19, CTR-ZTH-0020, candidate (2): no duplicated Bulletproof code).
 /// @notice **UNAUDITED.** Generator NUMS tính trong constructor theo §3 rồi ghi vào một data
 ///         contract (SSTORE2): ai cũng tính lại được, không có hằng số nào để tin. Trên BLS12-381 MSM đi qua 0x0c nên mọi
-///         điểm đầu vào được kiểm subgroup ngầm. Runs the one MSM of the merged check (§9.1, CTR-ZTH-53).
+///         điểm đầu vào được kiểm subgroup ngầm. Runs the one MSM of the merged check (§9.1, CTR-ZTH-0053).
 abstract contract ZetherInnerProductBase is ZetherCurve, IZetherInnerProductVerifier {
     address public immutable generatorStore;
 
@@ -378,7 +378,7 @@ abstract contract ZetherInnerProductBase is ZetherCurve, IZetherInnerProductVeri
 /// @notice **UNAUDITED.** Một Σ-protocol (R1 khoá, R2–R4 ciphertext cùng `s`, R5 số dư, R9
 ///         auditor: `s` ở định dạng một người nhận, `t_j` riêng mỗi leg ở định dạng nhiều người nhận, liên kết Σ-Bullets) và các Bulletproof (`n_v = n_b = 64`, ruling RS-NV64-1) trên **một**
 ///         transcript; every equation is folded into **one** MSM that must equal `O`, each weighted by a power of `ρ`
-///         (§9.1, CTR-ZTH-53). Split (owner 2026-10-19, CTR-ZTH-20): a transfer verifier and a burn verifier per curve
+///         (§9.1, CTR-ZTH-0053). Split (owner 2026-10-19, CTR-ZTH-0020): a transfer verifier and a burn verifier per curve
 ///         share this base (the checks are the internal `_verify*`; the compiler keeps in each only the code its entry
 ///         points reach): it folds the Σ-protocol, and the curve's inner-product verifier, fixed in the constructor, adds
 ///         the range proofs and runs the MSM. Same statements and proofs as the per-equation verifier in
@@ -392,8 +392,8 @@ abstract contract ZetherVerifierBase is ZetherCurve {
     uint256 internal constant MAX_RECIPIENTS = 16;
     uint256 internal constant NV = 64; // limits D1 (RS-NV64-1)
     uint256 internal constant NB = 64;
-    /// @dev Statement header (zether.md §7, `…/v3`): 16 words, `chainUid` the 4th (CTR-ZTH-36), the salt the 14th
-    ///      (CTR-ZTH-30), `memoHash` the 15th (CTR-ZTH-50), `validUntilBlock` the 16th (review C0-9: the token checks it, the
+    /// @dev Statement header (zether.md §7, `…/v3`): 16 words, `chainUid` the 4th (CTR-ZTH-0036), the salt the 14th
+    ///      (CTR-ZTH-0030), `memoHash` the 15th (CTR-ZTH-0050), `validUntilBlock` the 16th (review C0-9: the token checks it, the
     ///      proof binds it); `fee` and `amount` are read here, mod `r` with no range check: E5 is a congruence, and the
     ///      token bounds `fee < 2^64`, `0 < amount ≤ maxShielded ≤ 2^54` before it builds the header (zether.md §8.1, §8.2).
     uint256 internal constant HEADER = 512;
@@ -401,7 +401,7 @@ abstract contract ZetherVerifierBase is ZetherCurve {
     uint256 internal constant AMOUNT_AT = 352;
 
     /// @notice The curve's inner-product verifier (the range proofs, the generators), a constructor argument fixed at
-    ///         deployment (CTR-ZTH-20).
+    ///         deployment (CTR-ZTH-0020).
     IZetherInnerProductVerifier public immutable innerProduct;
     address public immutable generatorStore;
 
@@ -811,7 +811,7 @@ abstract contract ZetherBls12381Curve is ZetherCurve {
     /// @dev Probe cả G1ADD và G1MSM: G + G == [2]G. Precompile vắng mặt trả 0 byte ⇒ false. Then the check the fold rests on
     ///      (zether.md §9.1): G1MSM must refuse the order-3 point `(0, 2)`, alone and at scalar 0 beside a good term. Both
     ///      calls fail on every compliant chain and a failed precompile burns all it is sent, so every G1MSM here is capped at
-    ///      `PROBE_GAS`: the exception to CTR-ZTH-15, and `ZetherLib.init` reads an out-of-gas probe as an unsupported chain.
+    ///      `PROBE_GAS`: the exception to CTR-ZTH-0015, and `ZetherLib.init` reads an out-of-gas probe as an unsupported chain.
     ///      A failed probe must mean a refusal, not out of gas: two valid calls of the same shape pass under the same cap, so
     ///      the chain's price fits it, and `gasleft()` covers both probes in full.
     function isSupportedOnThisChain() external view returns (bool) {
@@ -863,15 +863,15 @@ abstract contract ZetherBls12381Curve is ZetherCurve {
     }
 }
 
-/// @title The BLS12-381 inner-product (Bulletproof) verifier (CTR-ZTH-20).
+/// @title The BLS12-381 inner-product (Bulletproof) verifier (CTR-ZTH-0020).
 contract ZetherInnerProductVerifierBls12381 is ZetherInnerProductBase, ZetherBls12381Curve {}
 
-/// @title The BLS12-381 transfer verifier (CTR-ZTH-20).
+/// @title The BLS12-381 transfer verifier (CTR-ZTH-0020).
 contract ZetherTransferVerifierBls12381 is ZetherTransferVerifierBase, ZetherBls12381Curve {
     constructor(IZetherInnerProductVerifier ip) ZetherVerifierBase(ip) {}
 }
 
-/// @title The BLS12-381 burn verifier (CTR-ZTH-20).
+/// @title The BLS12-381 burn verifier (CTR-ZTH-0020).
 contract ZetherBurnVerifierBls12381 is ZetherBurnVerifierBase, ZetherBls12381Curve {
     constructor(IZetherInnerProductVerifier ip) ZetherVerifierBase(ip) {}
 }

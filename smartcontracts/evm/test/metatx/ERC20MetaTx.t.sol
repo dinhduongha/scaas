@@ -14,7 +14,7 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {FeePolicy} from "../../src/common/FeePolicy.sol";
 
-/// `ERC20MetaTx` (CTR-MTX-07, -08, -13, -20, -23, -24; CTR-TOK-01) on a minimal harness.
+/// `ERC20MetaTx` (CTR-MTX-0007, -0008, -0013, -0020, -0023, -0024; CTR-TOK-0001) on a minimal harness.
 contract ERC20MetaTxTest is MtxFixture {
     ERC20MetaTxHarness internal t;
     address internal shop = address(0x5409);
@@ -238,7 +238,7 @@ contract ERC20MetaTxTest is MtxFixture {
         t.mtxBatchTransfer(xs, new IUARegistry.UASig[](1));
     }
 
-    // ------------------------------------------------------------------ fee of a self-call (CTR-MTX-20)
+    // ------------------------------------------------------------------ fee of a self-call (CTR-MTX-0020)
 
     function test_amountClass_percentOnTheBasis_afterTheCall() public {
         MetaTxLib.MetaTransaction memory m =
@@ -304,7 +304,7 @@ contract ERC20MetaTxTest is MtxFixture {
         );
     }
 
-    // ------------------------------------------------------------------ allowance (CTR-TOK-01)
+    // ------------------------------------------------------------------ allowance (CTR-TOK-0001)
 
     function test_approve_callerAndSpenderMustBeContracts() public {
         Puller p = new Puller();

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Plan Task 5h (design), owner choice A' (decisions CTR-PQZ-06, 2026-10-19): larger lattice parameters so that
+# Plan Task 5h (design), owner choice A' (decisions CTR-PQZ-0006, 2026-10-19): larger lattice parameters so that
 # K_MAX ~ 65,536. For each candidate (n = 64 k, q, K): the noise and digit budget of pq-zero-knowledge.md §4.3
 # generalised, the sizes, and the encryption security with the pinned tools:
 #   - lattice-estimator 53da598: primal uSVP beta (ADPS16, GSA) of the key and encryption instances for every
@@ -39,7 +39,7 @@ def hr(t):
 
 
 def prime_9_16(bits):
-    """the largest prime q < 2^bits with q = 9 mod 16 (X^64 + 1 splits into l = 4 factors, as CTR-PQZ-03)"""
+    """the largest prime q < 2^bits with q = 9 mod 16 (X^64 + 1 splits into l = 4 factors, as CTR-PQZ-0003)"""
     q = 2**bits - 7  # = 9 mod 16
     while not is_prime(q):
         q -= 16

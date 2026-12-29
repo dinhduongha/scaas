@@ -1267,7 +1267,7 @@ func TestZether(t *testing.T) {
 	req := tv["request"].(obj)
 	delete(req, "key")
 	delete(req, "includeWitness")
-	// ARCH-POS-13 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
+	// ARCH-POS-0013 (T15c, T14b): no command of a release build decrypts a caller's ciphertext (the words commands: below)
 	for cmd, r := range map[string]obj{"checkBalance": {"acc": req["acc"], "balance": req["balance"]}, "proveTransfer": req} {
 		if _, err := k.Call(cmd, js(r)); code(err) != "UAArgument" {
 			t.Fatal(cmd, err)
@@ -1336,7 +1336,7 @@ func in(list []string, s string) bool {
 	return false
 }
 
-// T15g (ARCH-POS-13): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
+// T15g (ARCH-POS-0013): the words commands on the forge rows (smartcontracts/vectors/zether/state.json; the holders are
 // r33_keys.json's): each in COMMANDS, the balances the contract's; another holder's words refused before the key (ua-rs
 // tests/facade_zether_state.rs counts the key's uses); every `vectors`-only raw form refused by the release library.
 func TestZetherWordsOnTheForgeRows(t *testing.T) {
@@ -1383,7 +1383,7 @@ func TestZetherWordsOnTheForgeRows(t *testing.T) {
 	}
 }
 
-// T15g (ARCH-POS-13): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
+// T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
 // keys are mocked, so the words bind to no wallet key and are refused (UAArgument), with the other set's psid UAPqzSetMismatch,
 // both before the key (ua-rs tests/facade_pqz_state.rs counts the key's uses); every `vectors`-only raw form refused.
 func TestPqzWordsOnTheForgeRows(t *testing.T) {
@@ -1553,7 +1553,7 @@ func TestPqz(t *testing.T) {
 	delete(req, "seed32")
 	var e obj
 	_ = json.Unmarshal([]byte(must(k.Call("enc", js(obj{"pks": []string{hx(pk)}, "values": []int{123456}})))), &e)
-	// ARCH-POS-13 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
+	// ARCH-POS-0013 (T15c): a release build has no raw decrypt; a well-formed `dec` is an unknown command
 	if _, err := k.Call("dec", js(obj{"ct": e["u"].(string) + e["vs"].([]any)[0].(string)[2:]})); code(err) != "UAArgument" {
 		t.Fatal(err)
 	}
@@ -1823,7 +1823,7 @@ func TestNativeDeterministicRowsAndRefusals(t *testing.T) {
 	}
 }
 
-// P6h (3), CLI-SGN-55: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
+// P6h (3), CLI-SGN-0055: pqz_leaf.json's leaves open to the wallet's key at their path; every refusal is UAVaultOpen beside its
 // control; SealPqKey's vault carries the path's label and opens.
 func TestPqzLeafRows(t *testing.T) {
 	f := newFix(t)

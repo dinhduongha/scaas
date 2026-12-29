@@ -1289,14 +1289,14 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 // SPDX-License-Identifier: LicenseRef-SCaaS-Community-1.0
 pragma solidity ^0.8.24;
 
-/// @title Per-kind UA verifier (accounts.md CTR-UA-17 "Verifiers").
+/// @title Per-kind UA verifier (accounts.md CTR-UA-0017 "Verifiers").
 /// @notice Stateless. The registry has matched `keyData` against the id (or read the stored key from `keyPtr`);
-///         `message` is the 32-byte `ua_msg` (CTR-UA-12). A malformed input returns false, never true.
+///         `message` is the 32-byte `ua_msg` (CTR-UA-0012). A malformed input returns false, never true.
 interface IUAKindVerifier {
     function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 }
 
-/// @title Per-kind UA verifier with the proof of possession (accounts.md §1.4, CTR-UA-07).
+/// @title Per-kind UA verifier with the proof of possession (accounts.md §1.4, CTR-UA-0007).
 /// @notice `message` is `uaMessage(kind, PURPOSE_POP, popDigest(...))`. A kind whose PoP needs its own domain (the BLS
 ///         min-sig kinds: `DST_POP` / the POP label) checks it here; for every other kind `verifyPop == verify`.
 ///         Malformed input returns false and never reverts.
@@ -1315,7 +1315,7 @@ pragma solidity ^0.8.24;
 
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
 
-/// @title The strict clientDataJSON grammar shared by `SmartKeyAccount` (CTR-ACC-08) and the UA `webauthn-p256`
+/// @title The strict clientDataJSON grammar shared by `SmartKeyAccount` (CTR-ACC-0008) and the UA `webauthn-p256`
 ///        verifier (accounts.md §1.9).
 library WebAuthnClientData {
     /// @dev The bounded WebAuthn L3 §5.8.1.2 check: the fixed prefix with type and challenge, the origin up to the
@@ -1364,14 +1364,14 @@ library WebAuthnClientData {
  // SPDX-License-Identifier: LicenseRef-SCaaS-Community-1.0
  pragma solidity ^0.8.24;
  
--/// @title Per-kind UA verifier (accounts.md CTR-UA-17 "Verifiers").
+-/// @title Per-kind UA verifier (accounts.md CTR-UA-0017 "Verifiers").
 -/// @notice Stateless. The registry has matched `keyData` against the id (or read the stored key from `keyPtr`);
--///         `message` is the 32-byte `ua_msg` (CTR-UA-12). A malformed input returns false, never true.
+-///         `message` is the 32-byte `ua_msg` (CTR-UA-0012). A malformed input returns false, never true.
 -interface IUAKindVerifier {
 -    function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 -}
 -
- /// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-23).
+ /// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-0023).
  /// @notice ML-DSA and SLH-DSA sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204 / FIPS 205
  ///         context, so the signed message is `M' = 0x00 ‖ 0x00 ‖ pq_msg`; FN-DSA (Falcon) signs `ua_msg` itself,
 --- a/smartcontracts/evm/src/ua/MlDsa.sol
@@ -2499,7 +2499,7 @@ import {IUAPopVerifier} from "../IUAVerifier.sol";
 import {UAKinds} from "../UAKinds.sol";
 import {CurveSigs} from "../../common/CurveSigs.sol";
 
-/// @title A UA verifier that answers false instead of reverting (accounts.md §1.9, CTR-UA-17).
+/// @title A UA verifier that answers false instead of reverting (accounts.md §1.9, CTR-UA-0017).
 /// @notice `verify` / `verifyPop` run `check` through an external self-call capped at `CHECK_GAS` under `try`, so a
 ///         revert inside a curve helper (off-curve, non-canonical or out-of-subgroup point: the precompile fails and
 ///         `G1Bn254` / `G1Bls12381` / `Bls12381` revert) or an out-of-gas inside it becomes `false`. The cap matters: a
@@ -2749,7 +2749,7 @@ contract PairingVerifiersTest is Test {
             assertTrue(v.verifyPop(r.keyData, r.popOtherMsg, r.popOtherSig), "pop B");
             assertTrue(v.verify(r.keyData, r.metaMsg, r.metaSig), "metatx");
             assertTrue(v.verify(r.keyData, r.memberMsg, r.memberSig), "member");
-            // Schnorr: verifyPop == verify; BLS: the PoP domain is separate (CTR-UA-07).
+            // Schnorr: verifyPop == verify; BLS: the PoP domain is separate (CTR-UA-0007).
             assertEq(v.verify(r.keyData, r.popMsg, r.popSig), !_bls(r.kind), "pop via verify");
             assertEq(v.verifyPop(r.keyData, r.metaMsg, r.metaSig), !_bls(r.kind), "metatx via verifyPop");
             // PoP of context A does not verify for context B's message.
@@ -3160,8 +3160,8 @@ import {UAKinds} from "./UAKinds.sol";
 
 /// @title UA registry, UA-2a scope (accounts.md §1.8): the single-key kinds 0x0100–0x0107, the structure `msig`, native
 ///        EVM ids, generations.
-/// @notice Monotonic and admin-free (CTR-UA-15): no owner, no setter, no `payable`, a record never changes. `register`
-///         derives every record field from `keyData` (CTR-UA-07), so anyone may relay it. Every verifier `staticcall` is
+/// @notice Monotonic and admin-free (CTR-UA-0015): no owner, no setter, no `payable`, a record never changes. `register`
+///         derives every record field from `keyData` (CTR-UA-0007), so anyone may relay it. Every verifier `staticcall` is
 ///         capped at the kind's `verifyCap` and counts only exactly 32 bytes equal to 1; a caller that leaves too little
 ///         gas for the cap gets `UAVerifyGas`, never a pass (T-AUTH-4).
 ///
@@ -3206,7 +3206,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     address public immutable predecessor;
     bool public immutable hederaNative;
     uint64 public immutable verifyBudget;
-    /// @notice `keccak256("evm:" ‖ decimal(block.chainid))`, computed at deploy (CTR-UA-07).
+    /// @notice `keccak256("evm:" ‖ decimal(block.chainid))`, computed at deploy (CTR-UA-0007).
     bytes32 public immutable chainKeyHash;
     bytes32 private immutable _SMART_KEY_CLONE_CODEHASH;
 
@@ -3468,7 +3468,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         return acc >= threshold;
     }
 
-    /// CTR-UA-24: by code at call time. Empty ⇒ ECDSA; the 23-byte EIP-7702 designator ⇒ ECDSA, else ERC-1271 through
+    /// CTR-UA-0024: by code at call time. Empty ⇒ ECDSA; the 23-byte EIP-7702 designator ⇒ ECDSA, else ERC-1271 through
     /// the delegate; other code ⇒ ERC-1271 only. Always over `uaAuthDigest`. OZ `tryRecover` refuses high s and a
     /// recovered `address(0)`, so neither id 0 nor a garbage signature ever matches.
     function _native(bytes32 ua, bytes32 purposeTag, bytes32 digest, bytes memory sig) private view returns (bool) {
@@ -4396,7 +4396,7 @@ contract UARegistryTest is UARegistryBase {
         );
     }
 
-    /// CTR-UA-24: a 7702-delegated EOA signs with its base key, or through the delegate's 1271 within 50 k.
+    /// CTR-UA-0024: a 7702-delegated EOA signs with its base key, or through the delegate's 1271 within 50 k.
     function test_T_AUTH_3_eip7702() public {
         address eoa = vm.addr(PK_A);
         bytes32 ua = _pad(eoa);
@@ -5117,7 +5117,7 @@ contract UAGasTest is UARegistryBase {
         small.register(UAKinds.MSIG, _msigKey(16, n), "", 0, "");
     }
 
-    /// Caps of the gen-1 default config: ≤ verifyBudget and ≤ 50 % of it (public-chain rule, CTR-UA-23).
+    /// Caps of the gen-1 default config: ≤ verifyBudget and ≤ 50 % of it (public-chain rule, CTR-UA-0023).
     function test_T_GAS_capsWithinBudget() public view {
         for (uint256 i; i < KINDS.length; ++i) {
             assertLe(reg.verifyCap(KINDS[i]), BUDGET / 2);

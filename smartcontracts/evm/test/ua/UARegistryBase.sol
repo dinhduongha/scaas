@@ -153,10 +153,10 @@ contract MockPredecessor {
     /// Gen 2's constructor probes it too: the `InnerSig` ABI.
     function memberSigHashOf(bytes32, uint256) external pure returns (bytes32) {}
 
-    /// And CTR-UA-44's current-structure words.
+    /// And CTR-UA-0044's current-structure words.
     function msigStateOf(bytes32) external pure returns (uint64, uint256, uint256) {}
 
-    /// And CTR-UA-74's structure by version.
+    /// And CTR-UA-0074's structure by version.
     function msigAt(bytes32, uint64) external pure returns (IUARegistry.MsigStructure memory s, uint256) {}
 }
 
@@ -432,7 +432,7 @@ abstract contract UARegistryBase is Test {
         return abi.encode(d, abi.encode(sigs));
     }
 
-    // ----- acceptance (CTR-UA-37) -----
+    // ----- acceptance (CTR-UA-0037) -----
 
     /// Every slot of `d` accepted with `sig`, for members that answer anything (accept-all and burn-all verifiers and wallets).
     function _acceptWith(UARegistry r, bytes memory d, bytes memory sig) internal {

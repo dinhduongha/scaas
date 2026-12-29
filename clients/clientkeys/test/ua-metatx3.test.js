@@ -66,7 +66,7 @@ test("the native rows are ECDSA over the v3 digest itself (CTR-UA-24), not the U
   }
 });
 
-// --- UA-5a: burn, unwrapToUA, payeeFee (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06) ---
+// --- UA-5a: burn, unwrapToUA, payeeFee (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006) ---
 const recover = (sig, digest) => {
   const s = fromHex(sig);
   const rec = secp256k1.Signature.fromBytes(s.subarray(0, 64), "compact").addRecoveryBit(s[64] - 27);

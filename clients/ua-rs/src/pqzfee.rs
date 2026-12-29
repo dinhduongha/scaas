@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Round 3t (CTR-PQZ-36, verifier fee spec 2026-11-11 §5.1, §7.2, §12): the `GovernanceRouter`'s `UASetVerifierFee`, its
+//! Round 3t (CTR-PQZ-0036, verifier fee spec 2026-11-11 §5.1, §7.2, §12): the `GovernanceRouter`'s `UASetVerifierFee`, its
 //! struct hash and digest in the router's domain (`MetaTxLib.canon`'s zeroing of an unbound `relayer` / `feeRecipient`; ua-rs
 //! signs every kind), and a debit's public fee word `txFee + verifierFee + M·d` (display and the node / verifier parity: a
 //! wallet's witness takes word 256 of the token's statement view, never this sum). Pinned by
@@ -11,7 +11,7 @@ use crate::{address_word, keccak, keccak256, word};
 const ENVELOPE: &str =
     "uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient";
 
-/// `UASetVerifierFee(…)`; `chainUid` the token's chain word (CTR-GOV-28).
+/// `UASetVerifierFee(…)`; `chainUid` the token's chain word (CTR-GOV-0028).
 pub fn set_verifier_fee_type() -> String {
     format!("UASetVerifierFee(bytes32 from,address target,uint64 next,bytes32 chainUid,{ENVELOPE})")
 }

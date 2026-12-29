@@ -68,7 +68,7 @@ proptest! {
         }
     }
 
-    /// A DEX order (NODE-DEX-15) from a gateway body or the client's book: any strings ⇒ `Err`, never a panic.
+    /// A DEX order (NODE-DEX-0015) from a gateway body or the client's book: any strings ⇒ `Err`, never a panic.
     #[test]
     fn dex_wire_order_never_panics(f in prop::collection::vec(prop_oneof!["0x[0-9a-fA-F]{0,70}", "[0-9]{0,90}", ".{0,20}"], 12),
                                    flags in any::<u8>()) {

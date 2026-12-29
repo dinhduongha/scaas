@@ -261,7 +261,7 @@ contract PqzPairsTest is PqzNamedBase {
         );
     }
 
-    /// CTR-PQZ-21 / R36: the merged entries' binding, `from` as `bytes32`.
+    /// CTR-PQZ-0021 / R36: the merged entries' binding, `from` as `bytes32`.
     function _uaTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -273,7 +273,7 @@ contract PqzPairsTest is PqzNamedBase {
         );
     }
 
-    /// CTR-PQZ-21: `executeMetaTransaction`'s binding over the same fields, `from` an address.
+    /// CTR-PQZ-0021: `executeMetaTransaction`'s binding over the same fields, `from` an address.
     function _addrTag(address t, MetaTxLib.UAEnvelope memory u) internal view returns (bytes32) {
         return keccak256(
             bytes.concat(
@@ -711,13 +711,13 @@ contract PqzPairsTest is PqzNamedBase {
         // IPqzToken 0xd37edfc5 -> 0x4c91dc6a; IPqzWrappedToken moves with its `mtxUnshieldUnwrap`'s selector
         // group 3h T58: `pqzDebitRecord`: IPqzToken 0x4c91dc6a -> 0x5037795c; T59: `ownTag` in the three args structs (the six
         // proof-carrying selectors): -> 0xd8bbf337; T60: `proofStore()`: -> 0x191d0352; T61: `setProofStore`: -> 0x3fef18ca; round 3t
-        // (CTR-PQZ-36): `setVerifierFee(uint64)` 0xe790fb8f: -> 0xd87fe345 (= 0x3fef18ca ^ 0xe790fb8f; `pqzVerifyConfig()`'s return
-        // does not enter the id); fix3 CTR-GOV-28: the four verifier setters take `chainUid_` (`pqzSetVerifier(bytes32,bytes32)`,
+        // (CTR-PQZ-0036): `setVerifierFee(uint64)` 0xe790fb8f: -> 0xd87fe345 (= 0x3fef18ca ^ 0xe790fb8f; `pqzVerifyConfig()`'s return
+        // does not enter the id); fix3 CTR-GOV-0028: the four verifier setters take `chainUid_` (`pqzSetVerifier(bytes32,bytes32)`,
         // `pqzCancelVerifier(bytes32)`, `pqzRevokeVerifier(bytes32)`, `setVerifierFee(uint64,bytes32)`): -> 0x757d0753; the
-        // three-key model (CTR-PQZ-38, -40, -41): `PqzTransferArgs` + `uFrom` and the openings (the two single-transfer
+        // three-key model (CTR-PQZ-0038, -0040, -0041): `PqzTransferArgs` + `uFrom` and the openings (the two single-transfer
         // selectors), `mtxRollOverSigned`, `pqzSkipped`: -> 0x0eb5f5eb
-        // round 3zb + 3zc (CTR-GOV-28 Change, CTR-GOV-30: setProofStore with the holder's chain word): 0x0eb5f5eb -> 0x7c82cf40
-        // set-auditor A4 (CTR-PQZ-43): 0x7c82cf40 -> 0xf6a75cfc (+ `setAuditorUA`, `auditorUAOf`, `auditorState`)
+        // round 3zb + 3zc (CTR-GOV-0028 Change, CTR-GOV-0030: setProofStore with the holder's chain word): 0x0eb5f5eb -> 0x7c82cf40
+        // set-auditor A4 (CTR-PQZ-0043): 0x7c82cf40 -> 0xf6a75cfc (+ `setAuditorUA`, `auditorUAOf`, `auditorState`)
         assertEq(type(IPqzToken).interfaceId, bytes4(0xf6a75cfc), "IPqzToken");
         assertEq(type(IConfidentialToken).interfaceId, IConfidentialToken.mtxShield.selector, "IConfidentialToken");
         assertEq(type(IPqzWrappedToken).interfaceId, IPqzWrappedToken.mtxUnshieldUnwrap.selector, "IPqzWrappedToken");

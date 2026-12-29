@@ -3,7 +3,7 @@
 //! as T9's DEX. Every read, unlock and write is a command the Runner runs over `pqvault-core`; a write's prepared call goes
 //! through the review and gate of spec §6 like any operation (`Msg::Prepared`). A secret field is revealed by its key only,
 //! hidden at the 30 s tick, at any other key of the view, at a screen change and at a lock, its cells overwritten
-//! (`Cmd::Overwrite`, CLI-TUI-16). No copy of an item's field (CLI-TUI-14): the copy key takes the vault id only. UNAUDITED.
+//! (`Cmd::Overwrite`, CLI-TUI-0016). No copy of an item's field (CLI-TUI-0014): the copy key takes the vault id only. UNAUDITED.
 
 use super::{App, Cmd, Msg};
 use crate::input::secret::{Field as Input, Sec, WORD};
@@ -180,7 +180,7 @@ impl App {
                         out.push(Cmd::VaultList { account, at });
                     }
                     _ => {
-                        // a pending vault is never unlocked (CLI-PQV-11): no Open is offered on it
+                        // a pending vault is never unlocked (CLI-PQV-0011): no Open is offered on it
                         let Some(r) = v.row().filter(|r| !r.pending) else {
                             return Some(out);
                         };
@@ -328,7 +328,7 @@ impl App {
                 }
                 Ok(out)
             }
-            // CLI-PQV-18: the confirmed write's next review (the fresh quote's, or a merge's), or signed and not sent
+            // CLI-PQV-0018: the confirmed write's next review (the fresh quote's, or a merge's), or signed and not sent
             Msg::VaultAgain { id, r } => {
                 self.writes = self.writes.saturating_sub(1);
                 let Some(rv) = self

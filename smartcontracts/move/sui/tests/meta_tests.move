@@ -386,7 +386,7 @@ fun coins_sent_to_the_account_id_are_not_stuck() {
     sc.end();
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26 pay-meta (spec §6.2)
+// ------------------------------------------------------------------ CTR-MTX-0026 pay-meta (spec §6.2)
 
 /// `relay_pay_meta` with the parameters `gen_vectors.py` signed (`pm_a_note`: Alice pays 0xbeef 100, valid 1000 s).
 fun pay_meta(sc: &mut Scenario, owner: address, amount: u128, salt: vector<u8>, meta: vector<u8>, relayer: address, a: Auth) {

@@ -153,7 +153,7 @@ pub struct Chain {
     pub proof_store: u8,
     pub block: u64,
     pub auditor: Option<Word>,
-    /// Set-auditor (CTR-PQZ-43): the token's `auditorEpoch`, the earlier epochs' auditors (`auditorUAs`), each audited entry's
+    /// Set-auditor (CTR-PQZ-0043): the token's `auditorEpoch`, the earlier epochs' auditors (`auditorUAs`), each audited entry's
     /// epoch when not 0 (`entryAuditorEpoch`).
     pub auditor_epoch: u32,
     pub auditor_hist: Vec<Word>,
@@ -374,7 +374,7 @@ impl Chain {
         a.rolled += n;
         a.units += n;
     }
-    /// The facade's `p` rule (CTR-PQZ-06), as a reading layer computes it to know which pending slots to read.
+    /// The facade's `p` rule (CTR-PQZ-0006), as a reading layer computes it to know which pending slots to read.
     pub fn p_of(&self, ua: &Word, v: u64, inline: u64) -> u64 {
         let a = &self.accts[&(*ua, v)];
         a.count
@@ -458,7 +458,7 @@ impl Chain {
             "blobs": self.blobs_json(&[e.ptr, self.key_ptr(holder)]), "keyRecord": hx(&self.key_record(holder))})
     }
     /// The token's `auditorMode` (slot 0: `pqz ‖ disclosureMode ‖ auditorMode ‖ … ‖ auditorEpoch`, `mode`) and the auditor words
-    /// of an entry of the current epoch (CTR-PQZ-43): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
+    /// of an entry of the current epoch (CTR-PQZ-0043): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
     pub fn auditor_words(&self, mode: u8) -> Value {
         let mut w = [0u8; 32];
         w[10] = mode;
@@ -469,7 +469,7 @@ impl Chain {
         json!({"auditorMode": hx(&w), "entryAuditorEpoch": hx(&e), "auditorUASlot": hx(&slot(7)), "auditorUA": hx(&self.auditor.unwrap()),
             "keyVersion": 0})
     }
-    /// The auditor words of entry `er` (CTR-PQZ-43): its epoch's auditor at that epoch's slot (7 when current, else
+    /// The auditor words of entry `er` (CTR-PQZ-0043): its epoch's auditor at that epoch's slot (7 when current, else
     /// `auditorUAs[e]` at 25), `keyVersion` `v`.
     pub fn auditor_words_of(&self, er: &Word, mode: u8, v: u64) -> Value {
         let at = self.entry_epoch.get(er).copied().unwrap_or(0);

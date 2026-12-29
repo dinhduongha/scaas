@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `msig` (spec §7 "msig"; plan T13; CTR-UA-09, CTR-UA-37, CTR-UA-38, CTR-UA-44): the structure, its state on the chain profile's
+//! `msig` (spec §7 "msig"; plan T13; CTR-UA-0009, CTR-UA-0037, CTR-UA-0038, CTR-UA-0044): the structure, its state on the chain profile's
 //! registry, the three registry writes (`registerMsig`, `acceptMembership`, `updateMsig`) as [`RegistryWrite`]s landed by the
 //! record (`isRegistered`; `msigStateOf(ua).accepted` bit `i`; `msigStateOf(ua).version` at or past the update's), and signing
 //! as an `msig` (`KeyRef::Msig`). `scaas-ua`'s lookups are synchronous, so every record a signature needs is read first: the
@@ -7,9 +7,9 @@
 //! (`msigStateOf`), the same for each `msig` member of the current structure; then `scaas-ua` builds the signature
 //! (`msig_sig_current`, `membership_sig_current`), refusing a set not minimal at either level (`UAPoP`) or a disabled slot.
 //! The SDK refuses before anything is signed a slot (or an inner leaf) that is not enabled and accepted on this registry
-//! (CTR-UA-37: an `msig` names no signer until then; `MsigSlotInactive`, M2). Every record is read through F2's line reader
+//! (CTR-UA-0037: an `msig` names no signer until then; `MsigSlotInactive`, M2). Every record is read through F2's line reader
 //! ([`crate::line::read_line`]: one endpoint, one block) at the generation that holds it; a native member signs an operation
-//! as `UAAuth` in the holder's domain at the holder's generation (CTR-UA-60), an `updateMsig` binds the holder (where it is
+//! as `UAAuth` in the holder's domain at the holder's generation (CTR-UA-0060), an `updateMsig` binds the holder (where it is
 //! written), and a `registerMsig` PoP is the registration's typed data (`scaas-ua` `registration_typed_data`, M1).
 //!
 //! Members on different devices (M1, owner 2026-11-19): [`crate::op::Op::member_sign`] signs one slot of a prepared operation
@@ -43,7 +43,7 @@ use std::sync::Arc;
 
 const MSIG: u16 = 0x0120;
 
-/// One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+/// One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -96,14 +96,14 @@ impl MsigStructureArgs {
         }
     }
 
-    /// The UA of this structure registered as a new `msig` (`keccak256(TAG(msig) ‖ keyData)`, CTR-UA-44 MM-1).
+    /// The UA of this structure registered as a new `msig` (`keccak256(TAG(msig) ‖ keyData)`, CTR-UA-0044 MM-1).
     pub fn ua(&self) -> Result<String, SdkError> {
         let kd = self.typed()?.key_data();
         Ok(hex(&scaas_ua::derive_ua(MSIG, &kd, false).map_err(ua_err)?))
     }
 }
 
-/// `msig_structure(members, threshold)` (spec §7): the members sorted by id (CTR-UA-09: strictly), the threshold at least 1 and
+/// `msig_structure(members, threshold)` (spec §7): the members sorted by id (CTR-UA-0009: strictly), the threshold at least 1 and
 /// at most the total weight, every weight at least 1; `Argument` otherwise (one id twice included). The registry checks the
 /// rest (kinds, registered members, the bound).
 pub fn msig_structure(
@@ -136,7 +136,7 @@ pub struct MsigSlotState {
     pub id: String,
     pub weight: u16,
     pub enabled: bool,
-    /// accepted (CTR-UA-37; never cleared, whether enabled or not)
+    /// accepted (CTR-UA-0037; never cleared, whether enabled or not)
     pub accepted: bool,
     /// `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
     pub sig_hash: String,
@@ -158,12 +158,12 @@ pub struct MsigState {
     pub version: u64,
     /// the weight of the slots enabled and accepted
     pub active_weight: u32,
-    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
     pub active: bool,
 }
 
 /// `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-/// minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+/// minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -174,7 +174,7 @@ pub struct MsigRegister {
     pub payer: KeyRef,
 }
 
-/// `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+/// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -185,7 +185,7 @@ pub struct AcceptMembership {
     pub payer: KeyRef,
 }
 
-/// `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+/// `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
 /// new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
 /// **stored** structure, sent by `payer`.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -419,7 +419,7 @@ fn ua_slots<'a>(slots: &[MsigSlot], keys: &'a [Key]) -> Result<Vec<Slot<'a>>, Sd
         .collect()
 }
 
-/// Each `msig` slot's leaves enabled and accepted in that inner `msig`, `structure` the outer's (CTR-UA-37: an inner names
+/// Each `msig` slot's leaves enabled and accepted in that inner `msig`, `structure` the outer's (CTR-UA-0037: an inner names
 /// no signer until then). `Argument` before anything is signed.
 fn leaves_active(
     views: &HashMap<[u8; 32], View>,
@@ -475,7 +475,7 @@ fn structure(kd: &[u8]) -> Result<MsigStructure, SdkError> {
     MsigStructure::from_key_data(kd).map_err(ua_err)
 }
 
-/// The domain a native member of the `msig` `v` signs `UAAuth` in (F2, CTR-UA-60): the generation that holds it, at its
+/// The domain a native member of the `msig` `v` signs `UAAuth` in (F2, CTR-UA-0060): the generation that holds it, at its
 /// generation on `line`.
 fn domain(sdk: &Sdk, chain: &str, line: &Line, v: &View) -> Result<scaas_ua::Domain, SdkError> {
     let (chain_profile, chain_id, _) = evm(sdk, chain)?;
@@ -566,7 +566,7 @@ async fn slot_sig(
         views
             .get(&id)
             .map(|v| (v.current.clone(), v.enabled, v.version))
-    }; // CTR-UA-74: the current version's tag
+    }; // CTR-UA-0074: the current version's tag
     let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
     if let (MsigSlot::Member { index, .. }, Some(Key::External(row, _))) = (s, keys.first()) {
         let asked = AtomicBool::new(false);
@@ -634,7 +634,7 @@ async fn uasig(
         views
             .get(&id)
             .map(|v| (v.current.clone(), v.enabled, v.version))
-    }; // CTR-UA-74: the current version's tag
+    }; // CTR-UA-0074: the current version's tag
     let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
     let apart = slots.iter().any(|s| matches!(s, MsigSlot::Signed { .. }))
         || keys.iter().any(|k| matches!(k, Key::External(..)));
@@ -716,7 +716,7 @@ pub(crate) async fn app_msig(
         views
             .get(&id)
             .map(|v| (v.current.clone(), v.enabled, v.version))
-    }; // CTR-UA-74: the current version's tag
+    }; // CTR-UA-0074: the current version's tag
     let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
     Ok(sign(
         &v.first,
@@ -850,7 +850,7 @@ fn members_json(s: &UASig) -> Result<Value, SdkError> {
 
 impl Account {
     /// The `msig` `ua` (`0x` + 64 hex) on `chain`'s registry: its first and current structures, each slot enabled and accepted
-    /// apart, its update counter, whether it can authorize (CTR-UA-37). `Argument`: no `msig` of that id there.
+    /// apart, its update counter, whether it can authorize (CTR-UA-0037). `Argument`: no `msig` of that id there.
     pub async fn msig_state(&self, chain: String, ua: String) -> Result<MsigState, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -955,7 +955,7 @@ impl Account {
                         let hp = scaas_ua::holder_pop_message(MSIG, &ua, &kd, None, None, None, None)
                             .map_err(|_| SdkError::Argument)?;
                         let keys = open(&sdk, &req.slots).await?;
-                        let current = |id: [u8; 32], _: Option<u64>| views.get(&id).map(|v| (v.current.clone(), v.enabled, v.version)); // CTR-UA-74: the current version's tag
+                        let current = |id: [u8; 32], _: Option<u64>| views.get(&id).map(|v| (v.current.clone(), v.enabled, v.version)); // CTR-UA-0074: the current version's tag
                         let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
                         // a native member signs the registration's typed data itself (M1)
                         let record = registration_typed_data(&ua, MSIG, &hp.pqz_key_hash, &hp.pqz_pop_hash)?;
@@ -986,7 +986,7 @@ impl Account {
             .await
     }
 
-    /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-37), signed over typed `UAMembership{ua, member}` by
+    /// `acceptMembership(ua, memberSig)` of `req.slot` (CTR-UA-0037), signed over typed `UAMembership{ua, member}` by
     /// `scaas-ua` (`membership_sig_current`, the current structure: an appended slot accepts too); landed when the slot's
     /// accepted bit is set. `None`: the slot accepted already.
     pub async fn prepare_accept_membership(
@@ -1022,7 +1022,7 @@ impl Account {
                     views
                         .get(&id)
                         .map(|v| (v.current.clone(), v.enabled, v.version))
-                }; // CTR-UA-74: the current version's tag
+                }; // CTR-UA-0074: the current version's tag
                 let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
                 let s = ua_slots(&slots, &keys)?;
                 let m = membership_sig_current(
@@ -1055,7 +1055,7 @@ impl Account {
             .await
     }
 
-    /// `updateMsig` (CTR-UA-44): the stored structure, version and bits read from the registry, the update planned by
+    /// `updateMsig` (CTR-UA-0044): the stored structure, version and bits read from the registry, the update planned by
     /// `scaas-ua` (`plan_msig_update`: version = stored + 1, the target's own refusals, `Ua(KeyData)`; its warnings returned),
     /// signed by `req.slots` of the stored structure (enabled and accepted, minimal) over typed `UAMsigUpdate` for this one
     /// registry and chain; landed when the registry's version reaches it.
@@ -1110,7 +1110,7 @@ impl Account {
                 )
                 .map_err(ua_err)?;
                 let keys = open(&sdk, &req.slots).await?;
-                let current = |id: [u8; 32], _: Option<u64>| views.get(&id).map(|v| (v.current.clone(), v.enabled, v.version)); // CTR-UA-74: the current version's tag
+                let current = |id: [u8; 32], _: Option<u64>| views.get(&id).map(|v| (v.current.clone(), v.enabled, v.version)); // CTR-UA-0074: the current version's tag
                 let inner = |id: [u8; 32]| views.get(&id).map(|v| v.first.clone());
                 let record = msig_update_typed_data(&u)?;
                 let sig = msig_sig_current(

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The pinned chain profiles (plan T1; CLI-TUI-11): the compiled-in text is checked against the build's digest; another digest is
+//! The pinned chain profiles (plan T1; CLI-TUI-0011): the compiled-in text is checked against the build's digest; another digest is
 //! refused; `--chain-profiles` exists only in a `dev-chain-profiles` build, which draws the file's digest as a banner.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 

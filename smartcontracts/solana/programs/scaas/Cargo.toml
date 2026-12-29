@@ -30,7 +30,7 @@ anchor-spl = { version = "=1.2.2", default-features = false, features = [
 ] }
 solana-instructions-sysvar = "=5.0.0"
 solana-sha256-hasher = "=3.1.0"
-# CTR-MTX-26/27 `payId` / `payLane` / `ref`: the keccak syscall on chain, `sha3` on the host (tests).
+# CTR-MTX-0026/0027 `payId` / `payLane` / `ref`: the keccak syscall on chain, `sha3` on the host (tests).
 solana-keccak-hasher = { version = "=3.1.0", features = ["sha3"] }
 
 [dev-dependencies]
@@ -38,7 +38,7 @@ litesvm = { version = "=0.18.2", features = ["precompiles"] }
 ed25519-dalek = "3"
 p256 = { version = "0.14", features = ["ecdsa"] }
 sha2 = "0.11"
-# ARCH-POS-30 exception (upstream): these six are the types LiteSVM takes and returns, so they follow litesvm =0.18.2
+# ARCH-POS-0030 exception (upstream): these six are the types LiteSVM takes and returns, so they follow litesvm =0.18.2
 # (solana-keypair ^3.1.2, -signer ^3.0.1, -transaction ^4.1.5, -message ^4.2.4, -account ^4.3.0, -clock ~3.2.0), not the
 # newest majors (4 / 4 / 6 / 6 / 5 / 4). Ends with a LiteSVM release on those majors; review 2027-02-28.
 solana-keypair = "3"

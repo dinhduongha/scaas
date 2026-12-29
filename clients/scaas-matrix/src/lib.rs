@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `scaas-matrix` (CLI-PQC-20, CLI-MTX-01..12): one matrix-rust-sdk client per open user profile. It logs in by password,
+//! `scaas-matrix` (CLI-PQC-0020, CLI-MTX-0001..0012): one matrix-rust-sdk client per open user profile. It logs in by password,
 //! restores the session from the profile's store key, syncs, lists rooms by kind, reads and sends Matrix messages with
-//! Matrix's own end-to-end encryption (classical), verifies devices by SAS, keeps CLI-PQC-19's privacy defaults and
+//! Matrix's own end-to-end encryption (classical), verifies devices by SAS, keeps CLI-PQC-0019's privacy defaults and
 //! implements PqChat's `MatrixTransport` over the same client. It signs nothing of SCaaS and holds no seed. UNAUDITED.
 //!
-//! Layout of a profile's Matrix directory (mode 0700): `lock` (the OS lock of the open client, CLI-MTX-02) and `store/`
-//! (matrix-sdk's SQLite stores, every one encrypted by the caller's key, CLI-MTX-03). The crate's own records (session,
-//! settings, PqChat marks) are sealed by a record cipher of the crate before they reach the state store (CLI-MTX-04): the
+//! Layout of a profile's Matrix directory (mode 0700): `lock` (the OS lock of the open client, CLI-MTX-0002) and `store/`
+//! (matrix-sdk's SQLite stores, every one encrypted by the caller's key, CLI-MTX-0003). The crate's own records (session,
+//! settings, PqChat marks) are sealed by a record cipher of the crate before they reach the state store (CLI-MTX-0004): the
 //! store encrypts only the values matrix-sdk writes itself.
 #![forbid(unsafe_code)]
 // matrix-sdk 0.20's HTTP stack (backon retry over tower / reqwest 0.13) nests deeper than rustc's default 128 when the sync
@@ -64,7 +64,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 pub use pqchat_transport::{MatrixTransport, RoomEvent, EVENT_MAX, EVENT_TYPE};
 
-/// The crate's errors (CLI-MTX-12): a name each, nothing secret and no identifier in any.
+/// The crate's errors (CLI-MTX-0012): a name each, nothing secret and no identifier in any.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MatrixError {
     EndpointScheme,
@@ -78,7 +78,7 @@ pub enum MatrixError {
     MatrixProfileBusy,
     MatrixPushHidden,
     /// an encrypted send refused because this device is not verified (cross-signing missing on it, or the account's
-    /// identity not trusted here) or a verified user changed identity (CLI-MTX-07)
+    /// identity not trusted here) or a verified user changed identity (CLI-MTX-0007)
     MatrixDeviceUnverified,
     MatrixArgument,
     Internal,
@@ -119,7 +119,7 @@ fn lk<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The profile's Matrix store key (CLI-MTX-03, CLI-UPR-29): 32 bytes from the profile's sealed item, wiped on drop, never
+/// The profile's Matrix store key (CLI-MTX-0003, CLI-UPR-0029): 32 bytes from the profile's sealed item, wiped on drop, never
 /// printed. The crate hands it to matrix-sdk's stores and to its record cipher at open and keeps no copy of its own. One heap
 /// buffer, filled in place, so a move of the key moves a pointer and leaves no stack copy (review A-8 = G-6 (e)).
 pub struct StoreKey(Box<Zeroizing<[u8; 32]>>);
@@ -143,7 +143,7 @@ impl std::fmt::Debug for StoreKey {
 /// How a profile's client opens (no default: the caller says whether the profile is hidden).
 #[derive(Debug, Clone, Copy)]
 pub struct Options {
-    /// a hidden profile (CLI-UPR-08): no pusher, no PqChat push rule (CLI-MTX-08)
+    /// a hidden profile (CLI-UPR-0008): no pusher, no PqChat push rule (CLI-MTX-0008)
     pub hidden: bool,
 }
 
@@ -269,7 +269,7 @@ pub enum Recovery {
     Incomplete,
 }
 
-/// An HTTP pusher's fields; its URL is `https` and its format always `event_id_only` (CLI-MTX-08). Its `Debug` hides the
+/// An HTTP pusher's fields; its URL is `https` and its format always `event_id_only` (CLI-MTX-0008). Its `Debug` hides the
 /// push key.
 #[derive(Clone)]
 pub struct HttpPusher {
@@ -289,7 +289,7 @@ impl std::fmt::Debug for HttpPusher {
     }
 }
 
-/// What the sync loop reports (CLI-MTX-09: a bounded queue; the signals that must not be lost are kept beside it).
+/// What the sync loop reports (CLI-MTX-0009: a bounded queue; the signals that must not be lost are kept beside it).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Update {
     RoomsChanged,
@@ -421,7 +421,7 @@ async fn record_cipher<S: StateStore + ?Sized>(s: &S, key: &StoreKey) -> R<Store
     }
 }
 
-/// What `close` takes out (CLI-MTX-02, CLI-MTX-03): matrix-sdk's client and the record cipher.
+/// What `close` takes out (CLI-MTX-0002, CLI-MTX-0003): matrix-sdk's client and the record cipher.
 pub(crate) struct Live {
     client: Client,
     cipher: StoreCipher,
@@ -451,7 +451,7 @@ async fn session_of(s: &SqliteStateStore, key: &StoreKey) -> R<(SessionRecord, S
 }
 
 /// The state the client and its transport share. `close` takes the client, the record cipher, the lock and the update
-/// sender out: every later call, the transport's too, fails (`MatrixSession`, CLI-MTX-02).
+/// sender out: every later call, the transport's too, fails (`MatrixSession`, CLI-MTX-0002).
 pub(crate) struct Inner {
     /// behind the gate every call holds for its length (a read guard); `close` takes the write side
     live: Arc<tokio::sync::RwLock<Option<Live>>>,
@@ -553,7 +553,7 @@ impl Inner {
         }
     }
 
-    /// The marks changed by `f` (a copy), written, then made current: nothing written when nothing changed (CLI-MTX-06).
+    /// The marks changed by `f` (a copy), written, then made current: nothing written when nothing changed (CLI-MTX-0006).
     pub(crate) async fn marks_update(&self, f: impl FnOnce(&mut Marks) -> R<()>) -> R<()> {
         let _w = self.write.lock().await;
         let mut m = lk(&self.marks).clone();
@@ -575,7 +575,7 @@ impl Inner {
         self.marks_update(|m| m.mark(room)).await
     }
 
-    /// An invite to `room` held (or released): refused for a room the account is joined to as a Matrix room (CLI-MTX-06).
+    /// An invite to `room` held (or released): refused for a room the account is joined to as a Matrix room (CLI-MTX-0006).
     /// "Joined" is the homeserver's answer, not the local view a fresh login or a late sync may lack; no answer, no hold.
     pub(crate) async fn hold(&self, room: &str, hold: bool) -> R<()> {
         let joined = if hold && !lk(&self.marks).marked(room) {
@@ -616,7 +616,7 @@ impl Inner {
     }
 }
 
-/// One profile's Matrix client (CLI-MTX-02). Dropping it without [`MatrixClient::close`] also stops the sync loop; the
+/// One profile's Matrix client (CLI-MTX-0002). Dropping it without [`MatrixClient::close`] also stops the sync loop; the
 /// client, its stores and the lock go when the last transport handle goes too, their files closed in the background:
 /// call `close` to know they are.
 pub struct MatrixClient {
@@ -710,7 +710,7 @@ fn remove_store(dir: &Path) -> R<()> {
     Ok(())
 }
 
-/// A client's end (CLI-MTX-02, CLI-MTX-03): matrix-sdk's setup task awaited (at most [`E2EE_WAIT`]: one still waiting for
+/// A client's end (CLI-MTX-0002, CLI-MTX-0003): matrix-sdk's setup task awaited (at most [`E2EE_WAIT`]: one still waiting for
 /// the homeserver then goes on alone until its request ends, its store calls failing), the stores closed (`pause`: store
 /// calls in flight finish first, later ones of any clone fail), this handle dropped, then the store's files let go (at most
 /// [`SETTLE`]); whether they were.
@@ -732,7 +732,7 @@ fn provider() {
     let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
-/// The sync settings: presence offline on every sync (CLI-MTX-05), a short timeline and lazy-loaded members (CLI-MTX-09).
+/// The sync settings: presence offline on every sync (CLI-MTX-0005), a short timeline and lazy-loaded members (CLI-MTX-0009).
 pub fn sync_settings(timeout: Duration) -> SyncSettings {
     let mut f = FilterDefinition::default();
     f.room.timeline.limit = Some(UInt::from(SYNC_TIMELINE));
@@ -759,7 +759,7 @@ fn server(homeserver: &str) -> R<Server<'_>> {
 }
 
 /// The HTTP client matrix-sdk runs on: no decompression (an answer is at most what the link carries before the timeouts,
-/// CLI-MTX-09), connect and read timeouts.
+/// CLI-MTX-0009), connect and read timeouts.
 fn http() -> R<matrix_sdk::reqwest::Client> {
     matrix_sdk::reqwest::Client::builder()
         .no_gzip()
@@ -901,7 +901,7 @@ impl MatrixClient {
         })
     }
 
-    /// A password login on the profile's Matrix directory `dir` (CLI-MTX-04): the session sealed into the encrypted store
+    /// A password login on the profile's Matrix directory `dir` (CLI-MTX-0004): the session sealed into the encrypted store
     /// when `key` is given (none: memory stores, nothing persisted). A directory that holds a store already is refused
     /// (`MatrixSession`: restore it, or [`MatrixClient::wipe`] it first). A failure after the server accepted the login logs
     /// that device out again and wipes what was written. The password is not kept.
@@ -1064,7 +1064,7 @@ impl MatrixClient {
     /// fails `MatrixSession`); then matrix-sdk's setup task (at most 5 s), closes the stores and drops the client, the
     /// record cipher with it, and waits until the store's files are let go (at most 5 s): the profile directory's lock is
     /// free when it returns. Stores that did not let go in time keep the lock until the last handle goes (fail closed).
-    /// What may outlive it: CLI-MTX-03.
+    /// What may outlive it: CLI-MTX-0003.
     pub async fn close(&self) {
         let h = lk(&self.sync).take();
         if let Some(h) = h {
@@ -1183,12 +1183,12 @@ impl MatrixClient {
         Ok((c, r))
     }
 
-    /// The kind of a room (CLI-MTX-06).
+    /// The kind of a room (CLI-MTX-0006).
     pub fn kind(&self, room: &str) -> RoomKind {
         self.inner.kind(room)
     }
 
-    /// The rooms of one kind (CLI-MTX-06), joined or invited.
+    /// The rooms of one kind (CLI-MTX-0006), joined or invited.
     pub async fn rooms(&self, filter: RoomFilter) -> Vec<RoomRow> {
         let Ok(c) = self.inner.client() else {
             return vec![];
@@ -1223,7 +1223,7 @@ impl MatrixClient {
         out
     }
 
-    /// A direct room with `user`, encrypted from its first event (CLI-MTX-07); its id.
+    /// A direct room with `user`, encrypted from its first event (CLI-MTX-0007); its id.
     pub async fn create_direct(&self, user: &str) -> R<String> {
         let u = UserId::parse(user).map_err(|_| MatrixError::MatrixArgument)?;
         let r = self
@@ -1309,7 +1309,7 @@ impl MatrixClient {
         self.set(|s| s.typing = on).await
     }
 
-    /// The read position at `event` in a Matrix room: `m.read.private` unless public receipts are on (CLI-MTX-05).
+    /// The read position at `event` in a Matrix room: `m.read.private` unless public receipts are on (CLI-MTX-0005).
     pub async fn mark_read(&self, room: &str, event: &str) -> R<()> {
         let rt = match policy::receipt(&self.settings(), self.inner.kind(room))? {
             policy::Receipt::Private => ReceiptType::ReadPrivate,
@@ -1336,12 +1336,12 @@ impl MatrixClient {
         Ok(true)
     }
 
-    /// The PqChat transport over this client (CLI-MTX-10); it fails once the client is closed.
+    /// The PqChat transport over this client (CLI-MTX-0010); it fails once the client is closed.
     pub fn transport(&self) -> Arc<dyn MatrixTransport> {
         Arc::new(transport::Transport(self.inner.clone()))
     }
 
-    // ---- verification (CLI-MTX-07)
+    // ---- verification (CLI-MTX-0007)
 
     /// A verification request to `device` of `user` (another user's, or this account's own).
     pub async fn request_verification(&self, user: &str, device: &str) -> R<Flow> {
@@ -1480,7 +1480,7 @@ impl MatrixClient {
     }
 
     /// Whether this device may send encrypted: the account's identity is known here and trusted (what the room-key share
-    /// strategy asks, CLI-MTX-07).
+    /// strategy asks, CLI-MTX-0007).
     pub async fn device_verified(&self) -> R<bool> {
         let c = self.inner.client()?;
         let me = c.user_id().ok_or(MatrixError::MatrixSession)?.to_owned();
@@ -1517,7 +1517,7 @@ impl MatrixClient {
         h.reset(auth).await.map_err(|_| v)
     }
 
-    // ---- recovery and key backup (CLI-MTX-07)
+    // ---- recovery and key backup (CLI-MTX-0007)
 
     /// The secret storage made with this device's secrets; the recovery key returned once (the crate keeps no copy). Refused
     /// (`MatrixVerification`) when the account has secret storage already (`recover` it) or this device lacks the
@@ -1606,7 +1606,7 @@ impl MatrixClient {
             .map_err(|_| MatrixError::MatrixSend)
     }
 
-    // ---- push (CLI-MTX-08)
+    // ---- push (CLI-MTX-0008)
 
     /// An HTTP pusher registered (`https` URL), format `event_id_only`; refused for a hidden profile.
     pub async fn register_pusher(&self, p: HttpPusher) -> R<()> {

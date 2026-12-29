@@ -254,7 +254,7 @@ contract NamedMandateEntriesTest is MandateFixture {
         assertEq(w.epoch(address(t)), 2);
     }
 
-    /// CTR-ACC-07: a delegate's signature names the epoch, and no relayer can restamp it.
+    /// CTR-ACC-0007: a delegate's signature names the epoch, and no relayer can restamp it.
     function test_mandateEpochBound() public {
         MetaTxLib.UAEnvelope memory p = _env(delegate, 0);
         IUARegistry.UASig memory pay = _paySig(p, 10, "old", 1);
@@ -409,7 +409,7 @@ contract NamedMandateEntriesTest is MandateFixture {
         w.mtxExecute(e, address(t), 0, data, typed);
     }
 
-    /// A wallet takes fee mode `NONE` only (CTR-MTX-22), and is no signer of its own.
+    /// A wallet takes fee mode `NONE` only (CTR-MTX-0022), and is no signer of its own.
     function test_namedModesAndSelfSender() public {
         MetaTxLib.UAEnvelope memory e = _env(owner, 0);
         e.mode = MetaTxLib.MODE_FEE_FIXED;
@@ -458,7 +458,7 @@ contract NamedMandateEntriesTest is MandateFixture {
     }
 }
 
-/// NET-HED-03 on the named entries through `IS_HEDERA`: a 64-byte signature from an address without code goes through
+/// NET-HED-0003 on the named entries through `IS_HEDERA`: a 64-byte signature from an address without code goes through
 /// HIP-632 over the entry's own digest.
 contract NamedHederaMandateTest is MandateFixture {
     address constant HAS = address(0x16a);
@@ -548,7 +548,7 @@ contract VouchesForAll {
     }
 }
 
-/// typed-signing C5 (TS-D14, CTR-ACC-10): the account's own entries take `AccountSig`, on the digest a wallet computes.
+/// typed-signing C5 (TS-D14, CTR-ACC-0010): the account's own entries take `AccountSig`, on the digest a wallet computes.
 contract NamedAccountTest is WebAuthnSoft {
     uint256 internal constant PASSKEY = 0xC0FFEE1234567890;
     uint256 internal constant SEED = 0x5EED;
@@ -742,7 +742,7 @@ contract NamedAccountTest is WebAuthnSoft {
         acct.mtxExecute(e, address(acct), 0, inner, s);
     }
 
-    /// A batch of typed digests under one signature (CTR-ACC-02): each leaf is `batchLeaf` of the entry's own digest.
+    /// A batch of typed digests under one signature (CTR-ACC-0002): each leaf is `batchLeaf` of the entry's own digest.
     function test_skaMerkleBatchLeafIsTypedDigest() public {
         SubjectKey memory k = _seedKey(SEED2);
         MetaTxLib.Envelope memory e0 = _env(0);
@@ -774,7 +774,7 @@ contract NamedAccountTest is WebAuthnSoft {
         assertEq(acct.guardian(), address(0xA));
     }
 
-    /// A passkey signs the typed digest as the WebAuthn challenge (CTR-ACC-08): base64url of the 32 bytes.
+    /// A passkey signs the typed digest as the WebAuthn challenge (CTR-ACC-0008): base64url of the 32 bytes.
     function test_skaPasskeyChallengeTypedDigest() public {
         acct = SmartKeyAccount(payable(fac.deploy(_passkey(PASSKEY), GUARDIAN)));
         SubjectKey memory k = _seedKey(SEED2);

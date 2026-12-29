@@ -24,7 +24,7 @@ import {plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// dex.md CTR-DEX-25 (UA-5b): the sell token's side of a `UATradeOrder` — CTR-DEX-15 steps 1–8 on ids, step 4 under the
+/// dex.md CTR-DEX-0025 (UA-5b): the sell token's side of a `UATradeOrder` — CTR-DEX-0015 steps 1–8 on ids, step 4 under the
 /// UA purpose `trade`, the move through the UA ledger, one `minNonce` floor per id across both structs, and the
 /// signature checked once (`pulled[h] ≠ 0`, both paths). This test contract plays the DEX (a contract, `o.dex`).
 contract UATradeTest is UALedgerBase {
@@ -218,7 +218,7 @@ contract UATradeTest is UALedgerBase {
         _expect(ITradeToken.OrderClosed.selector, o, _f(400, 800, 0));
     }
 
-    /// Every CTR-DEX-15 error on the UA shape, in the spec's order of checks.
+    /// Every CTR-DEX-0015 error on the UA shape, in the spec's order of checks.
     function test_matrix_everyCheck() public {
         ITradeToken.UATradeOrder memory o = _o(uaP, 1000, 2000);
         bytes memory auth = _a(o);

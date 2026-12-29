@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Arweave as a store of ciphertext for app cores (CLI-SDK-21; feature `arweave`, without the EVM part; chains-arweave plan
+//! Arweave as a store of ciphertext for app cores (CLI-SDK-0021; feature `arweave`, without the EVM part; chains-arweave plan
 //! T20): [`ArweaveFiles::upload_file`] posts an item `scaas-ua` built and verified (a kept item reloaded by the verifying parser,
-//! the C9 shape required) through `scaas-rpc`'s bundler list; [`ArweaveFiles::keep_up`] reads settlement (CLI-RPC-13) and
+//! the C9 shape required) through `scaas-rpc`'s bundler list; [`ArweaveFiles::keep_up`] reads settlement (CLI-RPC-0013) and
 //! re-posts the same bytes at 24 h, 72 h and 7 days, then `Unsettled`; [`ArweaveFiles::fetch_file`] reads the object within its
 //! exact length, marked as feeding a decryption, accepted only with SHA-256 equal to `ctSha256`. Who pays (owner 2026-11-22,
-//! decisions CLI-SDK-32; Arweave never depends on the node): the 2^16-B bucket on the free tier, best effort; a larger one, or a
+//! decisions CLI-SDK-0032; Arweave never depends on the node): the 2^16-B bucket on the free tier, best effort; a larger one, or a
 //! free-tier refusal, by the configured [`Payer`]: the user's own credits (self-pay: the uploader's own item, a 402 is
-//! `PaymentRequired`, [`SELF_PAY_NOTICE`] shown), or the operator's node payer (NODE-SPN-05: `x-paid-by` to that bundler only,
+//! `PaymentRequired`, [`SELF_PAY_NOTICE`] shown), or the operator's node payer (NODE-SPN-0005: `x-paid-by` to that bundler only,
 //! no payer `PayerUnavailable`); none configured: `PayerUnavailable`. The seal and the open are the app core's
 //! (`AppCore::seal_for_arweave`, `AppCore::open_file`, feature `app-core`). No key is held here: a re-post cannot sign.
 //! UNAUDITED.
@@ -46,11 +46,11 @@ pub enum Payer {
     /// the user's own Turbo credits (or a per-upload payment): `paid_by` the user's credit address if credits are shared to
     /// the upload address, else none; a 402 is `PaymentRequired`
     SelfPay { paid_by: Option<String> },
-    /// the operator's node payer (NODE-SPN-05), behind the app's gateway credential (`api_key_env` / `api_key_file`)
+    /// the operator's node payer (NODE-SPN-0005), behind the app's gateway credential (`api_key_env` / `api_key_file`)
     Operator { node: ListConfig },
 }
 
-/// The release's Arweave data (CLI-RPC-02 lists), and the operator's or holder's `named` entries in them.
+/// The release's Arweave data (CLI-RPC-0002 lists), and the operator's or holder's `named` entries in them.
 #[derive(Clone, Debug, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ArweaveConfig {
@@ -98,7 +98,7 @@ pub struct KeptUpload {
 /// Where a kept upload stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UploadState {
-    /// settled (CLI-RPC-13): the app core may drop the bytes
+    /// settled (CLI-RPC-0013): the app core may drop the bytes
     Settled,
     /// not settled, no re-post due
     Pending,
@@ -272,7 +272,7 @@ impl ArweaveFiles {
     /// The object named by `url` (`ar://<id>`) of a file of `size` bytes whose SHA-256 is `ct_sha256`: a malformed `url`
     /// (`Argument`) or a `size` whose bucket is above this platform's cap (`FileTooLarge`) refused before any request; read
     /// within the exact length, marked as feeding a decryption; every gateway's bytes failing the hash: `FileHashMismatch`.
-    /// Shown on the device only; nothing sent depends on it (ARCH-POS-13). A PqVault item naming the object is written only
+    /// Shown on the device only; nothing sent depends on it (ARCH-POS-0013). A PqVault item naming the object is written only
     /// after this has passed once (C14).
     pub async fn fetch_file(
         &self,

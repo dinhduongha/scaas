@@ -933,7 +933,7 @@ fn lying_rpc(r: &Value) -> Value {
     }
 }
 
-/// CTR-CHAT-23 option d (owner 2026-11-23): `read_at_block_agreed` is the agreed read on a failover list. Under failover the
+/// CTR-CHAT-0023 option d (owner 2026-11-23): `read_at_block_agreed` is the agreed read on a failover list. Under failover the
 /// first endpoint's lie is the answer (the control); asked agreed, the two honest endpoints outvote it; one endpoint is
 /// `Argument`, as a strict-majority list of one.
 #[tokio::test]
@@ -1733,7 +1733,7 @@ async fn an_endpoint_without_block_0_is_refused_unless_it_names_a_checkpoint() {
     );
 }
 
-/// T13 S4 (CLI-RPC-11): a revert's text, the endpoint's message or a contract's decoded `Error(string)`, is cut to 256 bytes
+/// T13 S4 (CLI-RPC-0011): a revert's text, the endpoint's message or a contract's decoded `Error(string)`, is cut to 256 bytes
 /// with control characters removed, as every other text an endpoint sends. Control: a short reason is kept as sent.
 #[tokio::test]
 async fn a_revert_text_is_capped_and_cleaned() {

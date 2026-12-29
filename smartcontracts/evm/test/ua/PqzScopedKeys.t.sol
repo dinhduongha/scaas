@@ -10,7 +10,7 @@ import {UARegistryBase} from "./UARegistryBase.sol";
 import {UACall} from "./UACall.sol";
 
 /// A token as the registry sees it for a class-3 record: `pqzVerifyConfig()` answers the static `PqzVerifyConfig` tuple whose
-/// word 12 is `pqzOpening` (K3-1: `pqzOwnKey`, `pqzOpening` appended after `verifierFeeEta`). `words` < 13 answers short, more
+/// word 12 is `pqzOpening` (K3-0001: `pqzOwnKey`, `pqzOpening` appended after `verifierFeeEta`). `words` < 13 answers short, more
 /// pads with zero words; `opening` any word (2 = not a bool); `own` word 11 (Fable P3-1: 0 is a token without its own key).
 contract MockScopeToken {
     uint256 public opening;
@@ -51,7 +51,7 @@ contract SetVerifierStandIn {
     }
 }
 
-/// The PQZ three-key model, step 3 (spec 2026-11-13-pqz-three-keys K3-3, §14 items 3, 6, 17 — the registry parts): the scoped
+/// The PQZ three-key model, step 3 (spec 2026-11-13-pqz-three-keys K3-0003, §14 items 3, 6, 17 — the registry parts): the scoped
 /// PQZ key records `(ua, scope, version)`, scope 0 class `offchain-shared`, a token class `offchain-token`. The stand-in
 /// verifier answers exactly `keccak256(abi.encode(key, message))` (`UARegistryBase`), so every message the registry builds is
 /// what these tests check; slot 0x0142 has it on `pv`, is empty on `nv`. Each negative changes one thing against a positive
@@ -352,7 +352,7 @@ contract PqzScopedKeysTest is UARegistryBase {
         assertEq(pv.pqzScopedCount(address(0)), 1);
     }
 
-    /// Without the verifier: the proof bytes are stored unproven (CTR-PQZ-30, length only), the set-length key is current.
+    /// Without the verifier: the proof bytes are stored unproven (CTR-PQZ-0030, length only), the set-length key is current.
     function test_class2_noVerifier_eligibleBySetLength() public {
         bytes32 ua = _single(nv, ml1);
         R memory x = _rec(ua, address(0), 0, _pk(0), true);
@@ -750,7 +750,7 @@ contract PqzScopedKeysTest is UARegistryBase {
         assertEq(pv.pqzScopedKeyLatest(ua, address(tOn)), 0);
     }
 
-    // ----- Codex U4h-1 (owner 2026-11-15, CTR-PQZ-30's Change): another set's scoped proof with the verifier enabled -----
+    // ----- Codex U4h-1 (owner 2026-11-15, CTR-PQZ-0030's Change): another set's scoped proof with the verifier enabled -----
 
     /// A registry whose 0x0142 verifier checks this set only (`SetVerifierStandIn`, the real verifier's length rule).
     function _setReg() internal returns (UARegistry r) {

@@ -14,7 +14,7 @@ public class ChainProfile {
      */
     private java.lang.Long chainId;
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
      */
     private java.lang.String chainUid;
     private java.util.List<EndpointConfig> rpc;
@@ -55,14 +55,14 @@ public class ChainProfile {
     private java.lang.Long maxValidSecs;
     /**
      * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-     * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+     * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
      * empty: no verdict on this chain (`VerdictRefused`)
      */
     private java.util.List<EndpointConfig> verifiers;
     private Policy verifierPolicy;
     /**
-     * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-     * signed (CLI-SGN-35, `DexNotListed`)
+     * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+     * signed (CLI-SGN-0035, `DexNotListed`)
      */
     private java.util.List<ListedDex> dexes;
     /**
@@ -83,16 +83,16 @@ public class ChainProfile {
      */
     private L1Fee l1Fee;
     /**
-     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
      * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
      * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
      * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
      */
     private java.util.List<java.lang.String> disabledKinds;
     /**
-     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
      * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-     * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+     * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
      * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     private boolean pinnedReads;

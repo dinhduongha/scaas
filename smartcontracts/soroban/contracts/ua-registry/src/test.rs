@@ -108,7 +108,7 @@ pub(crate) fn kem_key(env: &Env, pk: &[u8]) -> KemKey {
     }
 }
 
-/// The typed form of CTR-UA-09 key data; `None` when the bytes are no structure at all (no typed call can send them).
+/// The typed form of CTR-UA-0009 key data; `None` when the bytes are no structure at all (no typed call can send them).
 pub(crate) fn structure_of(env: &Env, kd: &[u8]) -> Option<MsigStructure> {
     if kd.len() < 4 || (kd.len() - 4) % 36 != 0 {
         return None;
@@ -385,7 +385,7 @@ pub(crate) struct Msig {
     ids: StdVec<[u8; 32]>,
 }
 
-/// CTR-UA-09 key data, members sorted by id.
+/// CTR-UA-0009 key data, members sorted by id.
 pub(crate) fn msig(env: &Env, threshold: u16, members: &[(u16, [u8; 32], u16)]) -> Msig {
     let mut m = members.to_vec();
     m.sort_by_key(|x| x.1);
@@ -441,7 +441,7 @@ impl Msig {
     ) -> BytesN<32> {
         c.register_msig(&self.s, &no_attrs(env), pop, &Bytes::new(env), &None)
     }
-    /// `typed(UAMembership{ua, member})` (CTR-UA-37).
+    /// `typed(UAMembership{ua, member})` (CTR-UA-0037).
     pub(crate) fn membership(&self, env: &Env, member: &[u8; 32]) -> BytesN<32> {
         membership_digest(env, &self.ua, &n(env, *member)).to_bytes()
     }
@@ -573,7 +573,7 @@ fn register_disabled_kind_refused() {
     let relayer = Address::generate(&env);
     let c = deploy(&env, &[relayer.clone()]);
     let (d, none) = (b(&env, &[1; 32]), Bytes::new(&env));
-    // 0x0134 mldsa87, 0x0135 fndsa1024: EVM first (CTR-UA-39 / -40), refused here until their Soroban round; 0x0136 is no kind
+    // 0x0134 mldsa87, 0x0135 fndsa1024: EVM first (CTR-UA-0039 / -0040), refused here until their Soroban round; 0x0136 is no kind
     for kind in [
         0x0001, 0x0011, 0x0012, 0x0109, 0x0114, 0x0134, 0x0135, 0x0136, 0x0140, 0x0142, 0x0143,
     ] {
@@ -780,13 +780,13 @@ fn msig_member_unknown_refused() {
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
         Error::MemberUnknown
     );
-    // mldsa87 (0x0134, CTR-UA-39 Q5): no member kind on Soroban until its round, so the layout refuses it
+    // mldsa87 (0x0134, CTR-UA-0039 Q5): no member kind on Soroban until its round, so the layout refuses it
     let m = msig(&env, 1, &[(0x0134, [0x77; 32], 1)]);
     assert_eq!(
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
         Error::KeyData
     );
-    // fndsa1024 (0x0135, CTR-UA-40) the same
+    // fndsa1024 (0x0135, CTR-UA-0040) the same
     let m = msig(&env, 1, &[(0x0135, [0x77; 32], 1)]);
     assert_eq!(
         err(c.try_register_msig(&m.s, &no_attrs(&env), &pop, &Bytes::new(&env), &None)),
@@ -1055,7 +1055,7 @@ fn msig_soroban_native_member_host_auth() {
     let empty_slot = msig_auth(&env, &[(0, vec![], vec![])]);
     m.register(&env, &c, &SVec::new(&env));
     assert!(c.record_of(&m.ua).unwrap().signable);
-    // CTR-UA-37: the member accepts first, by the same host auth
+    // CTR-UA-0037: the member accepts first, by the same host auth
     let accept: SVec<Val> = (
         m.ua.clone(),
         n(&env, PURPOSE_MEMBERSHIP),
@@ -1692,7 +1692,7 @@ fn msig_require_authorized_keeps_rule() {
     );
 }
 
-/// U8S-D2, as EVM (CTR-UA-07): `ed25519` (2) + `mldsa65#1` (1), threshold 2: the classical weight reaches the threshold,
+/// U8S-D2, as EVM (CTR-UA-0007): `ed25519` (2) + `mldsa65#1` (1), threshold 2: the classical weight reaches the threshold,
 /// so an empty `pop` registers (`Chain`, signable by member weight) and a member-signed `pop` is `Pop`.
 #[test]
 fn msig_classical_dominant_empty_pop() {

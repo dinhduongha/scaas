@@ -17,7 +17,7 @@ use sqlx::{AssertSqlSafe, Sqlite, Transaction};
 use super::*;
 
 const LIVE_SQL: &str = "('queued', 'leased', 'signed', 'broadcast')";
-/// `~node`: the node's own jobs (T21 L63b: the ML-DSA cache parts a lane sends for a `register`, NODE-JOB-29).
+/// `~node`: the node's own jobs (T21 L63b: the ML-DSA cache parts a lane sends for a `register`, NODE-JOB-0029).
 const RESERVED: [&str; 4] = ["~gateway", "~mesh", "~dex", "~node"];
 /// Feed tables with a purge floor in `meta('<table>_floor')`.
 const FEEDS: [&str; 2] = ["job_event", "feed_item"];

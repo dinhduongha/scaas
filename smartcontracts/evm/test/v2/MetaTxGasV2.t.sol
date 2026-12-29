@@ -73,7 +73,7 @@ contract MetaTxGasV2Test is Test {
     // `MtxPipelineLib.preTransferUA` (R17's empty-field check, the `inNativeSpace` dispatch, the `UA…` events):
     // A 87,940 -> 89,251, B 185,848 -> 187,159, C 103,743 -> 105,147, D 103,658 -> 105,074, E 104,049 -> 105,465,
     // F 185,848 -> 187,171, G 182,502 -> 183,761, P 189,813 -> 191,090 (+1,259 to +1,416).
-    // Chain-neutral releases T72 (CTR-TOK-29): the clone reads its chain values from its code (one EXTCODECOPY of the env's
+    // Chain-neutral releases T72 (CTR-TOK-0029): the clone reads its chain values from its code (one EXTCODECOPY of the env's
     // head in `_mtxCtx`, the domain separator computed from the code's `chainUid`, no cache: spec §2.4) and the CREATE3
     // clone's env tail: A 89,251 -> 90,225, B 187,159 -> 188,133, C 105,147 -> 106,133, D 105,074 -> 106,060,
     // E 105,465 -> 106,447, F 187,171 -> 188,133, G 183,761 -> 184,723, P 191,090 -> 192,068 (+962 to +986 over the pins).
@@ -373,7 +373,7 @@ contract MetaTxGasV2Test is Test {
         uint256 gn = _measure(address(v2), cn);
         console.log("mtxTransfer / mtxExecuteTransfer (warm lane)", gn, gc);
         // no longer holds after P1c (33,681 vs 33,672; P1b 33,547 vs 33,695): both share the transfer path (its
-        // `IS_HEDERA` check ≈ +60 each); the gap moves with the dispatch and code layout of the CTR-TOK-22 entries
+        // `IS_HEDERA` check ≈ +60 each); the gap moves with the dispatch and code layout of the CTR-TOK-0022 entries
         emit log_named_uint("mtxTransfer", gn);
         emit log_named_uint("mtxExecuteTransfer", gc);
     }

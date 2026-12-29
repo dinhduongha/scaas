@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `PqVault`'s signed records, PqVault's dedicated signing path (owner 2026-11-22, CLI-PQV-12; feature `app-core`): the generic
+//! `PqVault`'s signed records, PqVault's dedicated signing path (owner 2026-11-22, CLI-PQV-0012; feature `app-core`): the generic
 //! app signing ([`super::sign_app_record`]) refuses PqVault's domain "SCaaS PqVault" and its purpose `P_V`, so a vault record is
 //! signed and verified here only. It takes typed data, never a digest, and accepts exactly the contract's records
 //! (`PqVaultTypes.sol`): a primary type of [`RECORDS`] whose `encodeType` is its type string, in mode 0's domain `DS_V`

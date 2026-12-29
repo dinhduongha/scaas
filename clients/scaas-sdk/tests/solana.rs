@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.solana (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
+//! Plan T24.solana (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Solana chain profile, against
 //! a fake JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in Solana's shapes: `getGenesisHash`, `getSlot`
 //! and one batch per read set of `getBalance` and `getTokenAccountsByOwner(pda, {mint}, jsonParsed)` at `finalized`, every
 //! answer naming its context slot. The Account's address is `ua-rs`'s `["acct", owner]` PDA under the params' program. Every
@@ -462,7 +462,7 @@ async fn solana_holder_token_and_program_forms() {
     assert_eq!(code(balances(&[&u], &al).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn solana_two_endpoints_one_down() {
     let (x, y) = (node(), node());

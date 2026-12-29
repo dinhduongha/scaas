@@ -231,7 +231,7 @@ fn item_aad(r: &Value) -> Vec<u8> {
 fn items_keys_aad_ciphertexts() {
     let v = load("items.json");
     let items = v["items"].as_array().unwrap();
-    assert_eq!(items.len(), 20); // F9: + a tombstone per shared vault, the 4,096-B and 16,384-B buckets; + the item layer's 4 rows (CLI-PQV-16); + the Arweave file row (C14)
+    assert_eq!(items.len(), 20); // F9: + a tombstone per shared vault, the 4,096-B and 16,384-B buckets; + the item layer's 4 rows (CLI-PQV-0016); + the Arweave file row (C14)
     for r in items {
         let (vid, eid, iid) = (
             unhex(&r["vaultId"]),
@@ -379,7 +379,7 @@ fn native_member_digests() {
     );
 }
 
-/// The object of `file` under `key` (CLI-UAL-65): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
+/// The object of `file` under `key` (CLI-UAL-0065): `size` (8 B, big-endian) ‖ file ‖ zeros to its bucket, AES-256-GCM, nonce 0.
 fn object_of(key: &[u8; 32], file: &[u8]) -> Vec<u8> {
     let b = scaas_ua::file::bucket(file.len() as u64, scaas_ua::file::CAP).unwrap() as usize;
     let mut frame = vec![0u8; b];

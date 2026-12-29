@@ -100,7 +100,7 @@ async fn webauthn_vector_accepted() {
     x.client_data_json.splice(n - 1..n - 1, *br#","x":1"#); // a member after crossOrigin: grammar ok, signature breaks
     assert_eq!(check(&c, &x).await, "BadSignature");
     let mut x = v.clone();
-    x.client_data_json[n - 2] ^= 1; // "crossOrigin":fals[e]: outside the NET-ALL-04 grammar
+    x.client_data_json[n - 2] ^= 1; // "crossOrigin":fals[e]: outside the NET-ALL-0004 grammar
     assert_eq!(check(&c, &x).await, "ClientData");
     let mut x = v.clone();
     x.authenticator_data[36] ^= 1; // sign counter

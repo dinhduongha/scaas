@@ -4,7 +4,7 @@
 // also checked here with @noble/post-quantum, so the file only holds vectors that two implementations (noble and the
 // Solidity verifiers) must agree on.
 //   node scripts/pq-external.mjs <download dir>
-// falcon1024-KAT.rsp (fndsa1024, CTR-UA-40) is the member Falcon/falcon-round3/KAT/falcon1024-KAT.rsp of the NIST round-3
+// falcon1024-KAT.rsp (fndsa1024, CTR-UA-0040) is the member Falcon/falcon-round3/KAT/falcon1024-KAT.rsp of the NIST round-3
 // package Falcon-Round3.zip (SHA-256 fd58f045...5362f44), taken out with the stdlib and no other code, the zip untrusted:
 //   python3 -I -c 'import hashlib,sys,zipfile; b=open(sys.argv[1],"rb").read(); assert hashlib.sha256(b).hexdigest()==sys.argv[3]
 //     z=zipfile.ZipFile(sys.argv[1]); open(sys.argv[2],"wb").write(z.read("Falcon/falcon-round3/KAT/falcon1024-KAT.rsp"))' \

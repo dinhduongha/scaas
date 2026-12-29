@@ -64,6 +64,6 @@ library PqzWrappedLib {
         (s[15], c[15]) = (IPqzToken.mtxConfidentialTransferSingleCompact.selector, ABSOLUTE);
         (s[16], c[16]) = (IPqzToken.mtxRollOver.selector, ABSOLUTE);
         (s[17], c[17]) = (IPqzToken.mtxPrepareAcc.selector, ABSOLUTE);
-        (s[18], c[18]) = (IPqzToken.mtxRollOverSigned.selector, ABSOLUTE); // CTR-PQZ-41
+        (s[18], c[18]) = (IPqzToken.mtxRollOverSigned.selector, ABSOLUTE); // CTR-PQZ-0041
     }
 }

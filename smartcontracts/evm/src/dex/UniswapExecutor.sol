@@ -8,7 +8,7 @@ import {SigCheck} from "../common/SigCheck.sol";
 import {IUniswapV3Pool, IUniswapV3SwapCallback} from "./uniswap/IUniswapV3.sol";
 import {IPoolManager, IUnlockCallback, PoolKey, SwapParams, BalanceDelta} from "./uniswap/IUniswapV4.sol";
 
-/// @title The reference executor of `mtxExchangeVia` / `mtxHybridVia` (spec §9, DX15, CTR-DEX-20 (b)).
+/// @title The reference executor of `mtxExchangeVia` / `mtxHybridVia` (spec §9, DX15, CTR-DEX-0020 (b)).
 /// @notice Runs `data = abi.encode(Hop[])` in order, exact input, each hop on the executor's **whole** balance of its
 ///         input token (no predicted intermediate amounts). Kind 1 = a Uniswap v3 pool `(tokenIn, tokenOut, fee)`;
 ///         kind 2 = a v4 pool `(PoolKey, zeroForOne)`; if any hop is v4, every hop runs inside one `unlock`. At the end

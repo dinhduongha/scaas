@@ -11,7 +11,7 @@ Differences:
   ok true) and results 1, 0, 1, 0. Limits: `MAX_PROOF_PQZH` 327,680 (this set only, owner 2026-10-23), `MAX_INPUT`
   524,288 (pqz-stmt at this set; the node reads it from the library, `pqz_max_input()`, since 8d part 1), so the `negative.json` "MAX_PROOF(id)" and "MAX_INPUT"
   rows sit at those values.
-- **The set's own proofSystemIds** (`set.json`; decisions CTR-PQZ-09), since the R0 review fix (2026-10-25): PQZL
+- **The set's own proofSystemIds** (`set.json`; decisions CTR-PQZ-0009), since the R0 review fix (2026-10-25): PQZL
   `keccak256("scaas/pqz/lnp22/mlwe-d64k40-q50l4/v5")` = `0xeacf34a3…276882`, PQZH
   `keccak256("scaas/pqz/pqzh/ligero-fq50-n32756k817t122-keccak256-zk-proven/v3")` = `0xc93f3bdd…3f3662`; the retired
   ids (this set's v4 `0xa3db21fc…70262d` / PQZH v2 `0xe83ad1da…109851`, PQZL v2 / v3, PQZH v1) only in

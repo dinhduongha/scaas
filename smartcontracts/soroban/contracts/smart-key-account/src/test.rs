@@ -471,7 +471,7 @@ fn ed_entry(
 }
 
 /// `require_auth_for_args((order,))` khớp auth entry thật của cả hai maker; một auth entry = một lần settle. The relayer
-/// both orders name (NET-SOR-10) signs each `settle` call too.
+/// both orders name (NET-SOR-0010) signs each `settle` call too.
 #[test]
 fn dex_settles_on_real_signatures_once_per_signature() {
     use scaas_dex::{Dex, DexClient, Holder, Market, Order};

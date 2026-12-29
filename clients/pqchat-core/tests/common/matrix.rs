@@ -258,7 +258,7 @@ impl MatrixTransport for Client {
             .collect();
         let end = before.map_or(all.len(), |b| b.parse::<usize>().unwrap().min(all.len()));
         let start = end.saturating_sub(PAGE);
-        // no receipt, read marker, typing or presence (CLI-PQC-05)
+        // no receipt, read marker, typing or presence (CLI-PQC-0005)
         Ok(HistoryPage {
             events: all[start..end].to_vec(),
             before: (start > 0).then(|| start.to_string()),

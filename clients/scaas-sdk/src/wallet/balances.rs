@@ -39,7 +39,7 @@ pub struct Balances {
     pub tokens: Vec<TokenBalance>,
 }
 
-/// The word of an id (a `0x` 20-byte address zero-padded, CTR-UA-03, or a `0x` 32-byte UA) and, for a native id, its address
+/// The word of an id (a `0x` 20-byte address zero-padded, CTR-UA-0003, or a `0x` 32-byte UA) and, for a native id, its address
 /// (`Argument`: an id of another length).
 #[cfg(feature = "evm")]
 pub(crate) fn id_word(id: &str) -> Result<([u8; 32], Option<Address>), SdkError> {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! A session's stores (CLI-PQC-06; UA-7 P27, P29, P49, §6.5): one send builds one signed record and one envelope and delivers
+//! A session's stores (CLI-PQC-0006; UA-7 P27, P29, P49, §6.5): one send builds one signed record and one envelope and delivers
 //! the same bytes to every store of the epoch's list that its type may use (`typing` to the Matrix room only, none without
 //! one); a list naming a kind this build does not implement refuses the send before anything is signed (`StoreUnsupported`);
 //! chain-store gas is spent only under the session's consent (`ChainCostUnconfirmed`), `receipt` off by default while a chain
@@ -23,7 +23,7 @@ pub(crate) struct Prefs {
     pub chain_spend: bool,
     /// `None`: on unless a chain store is listed
     pub receipts: Option<bool>,
-    /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-06)
+    /// the store list the user last previewed while the session was pending: what an acceptance confirms (CLI-PQC-0006)
     #[serde(default)]
     pub seen: Vec<StoreEntry>,
 }
@@ -86,7 +86,7 @@ impl PqChat {
         let key = prefs_key(session);
         match Items(&*self.store).get(&key).await {
             Ok(p) => Ok(p.unwrap_or_default()),
-            // rolled back: deleted unread, the defaults (CLI-PQC-09)
+            // rolled back: deleted unread, the defaults (CLI-PQC-0009)
             Err(e) => self
                 .reset_rolled_back(&key, e)
                 .await
@@ -124,7 +124,7 @@ impl PqChat {
 
     /// Every store `ep`'s list names, confirmed by the user: written to and read from from now on. A chain store added to a
     /// session that had stores confirmed already (a rekey's) clears the spend consent: asked again with the new figure
-    /// (CLI-PQC-06).
+    /// (CLI-PQC-0006).
     pub async fn confirm_stores(&self, ep: &OpenEpoch) -> Result<(), PqChatError> {
         let stores = self.info_of(ep)?.stores;
         self.set_prefs(&ep.epoch.session_id, |p| {
@@ -206,7 +206,7 @@ impl PqChat {
     }
 
     /// The content whose JSON `content` holds ([`Content::from_json`]: the bindings send a content only as this handle, owner
-    /// 2026-11-23) sent by `me` to every store of `s`'s current epoch its type may use, the same bytes to each (CLI-PQC-06).
+    /// 2026-11-23) sent by `me` to every store of `s`'s current epoch its type may use, the same bytes to each (CLI-PQC-0006).
     /// Refused before anything is signed: a store list out of UA-7 §4.2's rules (`StoreListInvalid`) or naming a kind not
     /// implemented (`StoreUnsupported`), every store it would use unconfirmed (`StoreUnconfirmed`), a Matrix room without an
     /// attached client (`MatrixDetached`), chain writes without the session's spend consent (`ChainCostUnconfirmed`). A
@@ -361,7 +361,7 @@ impl PqChat {
     ) -> Result<String, PqChatError> {
         match e {
             StoreEntry::Matrix { room } => {
-                // only the room bound to this session (CLI-PQC-05)
+                // only the room bound to this session (CLI-PQC-0005)
                 if self.room_session(room).await?.as_deref()
                     != Some(out.epoch.epoch.session_id.as_str())
                 {

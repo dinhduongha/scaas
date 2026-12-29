@@ -12,7 +12,7 @@ betas and change monthly.
 
 **The short answer.** SCaaS already has the hard part: an agent is just another **subject** that signs intents
 ([architecture.md](../architecture.md) glossary: "a person, a company, an AI agent, a device. Subjects sign; nobody
-signs for them"), and the node never holds subject keys ([NODE-GEN-01](../node/README.md#NODE-GEN-01)). What is
+signs for them"), and the node never holds subject keys ([NODE-GEN-0001](../node/README.md#NODE-GEN-0001)). What is
 missing is (1) a tool surface agents can discover and call (MCP), (2) a bounded spending authority made for agents
 (today `MandateWallet` comes close, `SmartKeyAccount` does not), and (3) a bridge to the agent-payment standards
 (x402 above all). None of this needs a new trust model. The node stays a relayer and indexer; agents get tools that
@@ -26,7 +26,7 @@ delegated payments, the chain's own caps.
 | c | Agent spending authority on chain | partly: `MandateWallet` has caps, payees, expiry, revoke | several delegates per token, per-payee caps, a co-sign threshold; a gateway route for mandate payments | M | contracts P4 (`MandateWallet` on `MetaTxBase`) | **next** (fold into P4 if accepted in time) |
 | d | Payments: x402 facilitator, AP2 mapping | partly: `MetaTransfer` + pay-once + receiver-pays look like an x402 "exact" payload | a SCaaS transfer method/scheme for x402; `/verify` + `/settle` on the node | L | P5, receiver-pays RP1, sponsorship SP1 | x402: **next** (spec), build **later**; AP2: **later** (mapping only) |
 | e | Node as an agent (ops) vs node serving agents | yes for serving; ops automation must stay read-mostly | read-only admin tools (viewer role) for runbook triage; drafts for sponsorship rows | S–M | P2b (admin routes, OIDC) | serving: as a–d; ops: **later**, read-only first |
-| f | Safety | yes: signatures, simulation, breakers, audit chain, finality | treat tool output as untrusted data; per-agent velocity; signer-side policy service | M (mostly `SigningPolicyService`, already PLANNED) | `SigningPolicyService`, NODE-LANE-01 ruling | **now** as principles; service **next** |
+| f | Safety | yes: signatures, simulation, breakers, audit chain, finality | treat tool output as untrusted data; per-agent velocity; signer-side policy service | M (mostly `SigningPolicyService`, already PLANNED) | `SigningPolicyService`, NODE-LANE-0001 ruling | **now** as principles; service **next** |
 | g | ERP/Odoo agent flows (procure-to-pay) | yes: auto-pay policy + `MandateWallet` already is a deterministic agent | AI drafts bills and payment requests; humans or mandates authorize | S on the node side (none) | bamboo-dms work | **next**, on the ERP side |
 
 Standards that matter, in one line each (detail in §2): **MCP** — the tool protocol to expose (revision 2026-07-28,
@@ -41,7 +41,7 @@ identity and reputation (Draft); **A2A**, **ACP**, Visa/Mastercard agent program
 |---|---|---|---|
 | **MCP** (Model Context Protocol) | Spec revision **2026-07-28** (previous 2025-11-25). Governance: the Agentic AI Foundation under the Linux Foundation **[unverified]** | JSON-RPC between an LLM host and servers offering **tools**, **resources**, prompts. 2026-07-28 made the protocol **stateless** (no `initialize`, no `Mcp-Session-Id`), added `server/discover`, `subscriptions/listen`, multi-round-trip requests (`resultType: "input_required"`) replacing server-initiated elicitation, tasks as an extension; HTTP+SSE deprecated in favour of Streamable HTTP. Auth (HTTP only, optional): the server is an **OAuth 2.1 resource server**, MUST publish RFC 9728 protected-resource metadata, MUST check the token audience (RFC 8707), MUST NOT pass tokens through; stdio servers take credentials from the environment | **High.** A stateless protocol fits the node (no session state); the read routes and the intake doors map to tools almost one to one |
 | **A2A** (Agent2Agent) | v**1.0.0**; JSON-RPC, gRPC and HTTP+JSON bindings; signed Agent Cards; the spec page says it joined the Agentic AI Foundation (2026-08) **[unverified detail]** | Agent-to-agent tasks (states submitted, working, input-required, auth-required, completed, failed, canceled, rejected) | **Low** for the node: the node is a service, not a peer agent. Possibly a tender or DEX RFQ agent later |
-| **x402** | Contributed by Coinbase to the Linux Foundation's **x402 Foundation**, announced **2026-04-02** (members include Google, Visa, Mastercard, Stripe, Cloudflare, AWS, Circle). Headers `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`; schemes `exact`, `upto`, `batch-settlement` (EVM); SDKs for EVM, SVM, Aptos, Stellar, Hedera, TVM and others. v2 release date **[unverified]** | A server answers `402` with payment requirements; the client signs a payment payload; a **facilitator** `/verify`s and `/settle`s it and pays gas. EVM `exact` moves funds by **EIP-3009** `transferWithAuthorization` (default), **Permit2** (via an `x402ExactPermit2Proxy`, needs an allowance) or **ERC-7710** delegations (`redeemDelegations`, verified by simulation); "the facilitator cannot modify the amount or destination" | **High** but **not plug-and-play**: SCaaS tokens implement neither EIP-3009 nor permit, and Permit2 needs an EOA `approve`, which [CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01) forbids. See §3 (d) |
+| **x402** | Contributed by Coinbase to the Linux Foundation's **x402 Foundation**, announced **2026-04-02** (members include Google, Visa, Mastercard, Stripe, Cloudflare, AWS, Circle). Headers `PAYMENT-REQUIRED` / `PAYMENT-SIGNATURE` / `PAYMENT-RESPONSE`; schemes `exact`, `upto`, `batch-settlement` (EVM); SDKs for EVM, SVM, Aptos, Stellar, Hedera, TVM and others. v2 release date **[unverified]** | A server answers `402` with payment requirements; the client signs a payment payload; a **facilitator** `/verify`s and `/settle`s it and pays gas. EVM `exact` moves funds by **EIP-3009** `transferWithAuthorization` (default), **Permit2** (via an `x402ExactPermit2Proxy`, needs an allowance) or **ERC-7710** delegations (`redeemDelegations`, verified by simulation); "the facilitator cannot modify the amount or destination" | **High** but **not plug-and-play**: SCaaS tokens implement neither EIP-3009 nor permit, and Permit2 needs an EOA `approve`, which [CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001) forbids. See §3 (d) |
 | **AP2** (Agent Payments Protocol, Google) | **v0.2** (April 2026; release day 2026-04-28 **[unverified]**), donated to the **FIDO Alliance** (Agentic Authentication / Payments working groups) | Signed mandates as SD-JWT credentials: **Checkout Mandate** (merchant-signed checkout bound by hash) and **Payment Mandate**; each **open** (user constraints, the agent's key in `cnf`, short `exp`) or **closed** (bound to one checkout). Human-not-present: the user authorizes open mandates on a non-agentic **Trusted Surface**; the agent signs the closed ones with its key. v0.1 (2025-09) named them Intent, Cart and Payment mandates **[my reading of the change; unverified]** | **Medium, later.** Conceptually identical to `MandateWallet` (open mandate = `setMandate`, closed = the delegate-signed payment), but AP2 is verified off chain by card-network roles; SCaaS enforces on chain |
 | **ERC-8004** (Trustless Agents) | **Draft**, created 2025-08-13 | Three registries: **Identity** (ERC-721; `agentURI` → a registration file listing MCP/A2A endpoints, `x402Support`, an `agentWallet`), **Reputation** (signed feedback, optional `proofOfPayment`), **Validation** (validator scores 0–100) | **Low now.** Discovery and reputation, not authentication. A node could list its MCP endpoint; sponsorship could one day key on a registered agent |
 | **EIP-7702** / **EIP-8141** | 7702 Final, live; 8141 Draft, Hegotá | Code on EOAs; frame transactions | Covered in [eip7702-eip8141-vs-metatx.md](eip7702-eip8141-vs-metatx.md). For agents: a 7702 wallet's session key **cannot** sign a SCaaS intent today (`SigCheck` verifies designator accounts by ECDSA only; the open "1271 fallback" decision there) |
@@ -54,16 +54,16 @@ identity and reputation (Draft); **A2A**, **ACP**, Visa/Mastercard agent program
 ### (a) The node exposes an MCP server
 
 **Fit.** The node's public surface is already tool-shaped: `GET /v1/gateway` (chains, tokens, fee recipient, DEX,
-limits, [NODE-GW-05](../node/gateway.md#NODE-GW-05)), `POST /v1/metatx`, `POST /v1/ops`, `GET /v1/intents/{id}`, the
+limits, [NODE-GW-0005](../node/gateway.md#NODE-GW-0005)), `POST /v1/metatx`, `POST /v1/ops`, `GET /v1/intents/{id}`, the
 DEX routes ([dex-venue.md](../node/dex-venue.md#routes)), and for server-side clients the job API and the feeds
-([NODE-IDX-04](../node/indexer-feeds.md#NODE-IDX-04)). Built today: only `/healthz`, `/v1/metatx` (EVM) and
+([NODE-IDX-0004](../node/indexer-feeds.md#NODE-IDX-0004)). Built today: only `/healthz`, `/v1/metatx` (EVM) and
 `/v1/dex/*` on the gateway listener, `/healthz`, `/readyz`, `/metrics` on the admin listener
 (`scaas-node/src/gateway.rs`, `admin.rs`); nothing about MCP exists in the code.
 
 **Shape.** An MCP server is a **client** of those routes, never a second intake path: every submit goes through the
-same accept checks (simulate before insert, [door A rules](../node/gateway.md#NODE-GW-01)). The laziest correct first
+same accept checks (simulate before insert, [door A rules](../node/gateway.md#NODE-GW-0001)). The laziest correct first
 step is a small separate process (`scaas-mcp`, stdio first) next to clientkeys, which already has the EIP-712 and
-family builders ([CLI-SGN-05](../clients/signers-clientkeys.md#CLI-SGN-05)); no new listener and no new attack surface
+family builders ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)); no new listener and no new attack surface
 in the node. A remote Streamable HTTP endpoint inside the node can follow once OIDC is built (b).
 
 | Tool / resource | Backed by | Phase |
@@ -79,8 +79,8 @@ in the node. A remote Streamable HTTP endpoint inside the node can follow once O
 | `tender_*` (commit, reveal) | [tender.md](../contracts/tender.md) entry points; the bid salt stays with the bidder | later |
 
 **Never.** No `sign_*` tool, no key import, no "custodial signing" tool, no `call` job tool for arbitrary calldata
-([NODE-JOB-01](../node/job-api.md#NODE-JOB-01)). A `build_*` tool is a convenience: the signer still rebuilds and
-checks what it signs ([CLI-SGN-05](../clients/signers-clientkeys.md#CLI-SGN-05)), because a prompt-injected agent may
+([NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001)). A `build_*` tool is a convenience: the signer still rebuilds and
+checks what it signs ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)), because a prompt-injected agent may
 ask the node to build the wrong thing.
 
 ```mermaid
@@ -114,21 +114,21 @@ sequenceDiagram
 ### (b) Agent identity and auth to the node
 
 **Fit.** Three existing credentials cover it. Public doors (gateway `none` behind a proxy, `bearer`, `hmac`,
-[NODE-GW-02](../node/gateway.md#NODE-GW-02)) need no agent identity at all: the subject's signature is the
+[NODE-GW-0002](../node/gateway.md#NODE-GW-0002)) need no agent identity at all: the subject's signature is the
 authority. Server-side agents of a client use **namespaced HMAC keys** with `submit`/`read` scopes
-([NODE-JOB-05](../node/job-api.md#NODE-JOB-05)), which are server-side only and never admin
-([NODE-ADM-06](../node/admin-auth.md#NODE-ADM-06)) — an agent runtime on a server is such a client; a desktop or
+([NODE-JOB-0005](../node/job-api.md#NODE-JOB-0005)), which are server-side only and never admin
+([NODE-ADM-0006](../node/admin-auth.md#NODE-ADM-0006)) — an agent runtime on a server is such a client; a desktop or
 browser agent is not and gets no key. Operators' automation uses OIDC tokens with roles
-([NODE-ADM-02](../node/admin-auth.md#NODE-ADM-02), [NODE-ADM-04](../node/admin-auth.md#NODE-ADM-04)).
+([NODE-ADM-0002](../node/admin-auth.md#NODE-ADM-0002), [NODE-ADM-0004](../node/admin-auth.md#NODE-ADM-0004)).
 
 **New.** (1) For a stdio `scaas-mcp`, credentials come from the environment (as MCP requires for stdio): nothing new.
 (2) A remote MCP endpoint must be an OAuth 2.1 resource server: publish RFC 9728 metadata naming the operator's IdP,
 accept only JWTs whose audience is that endpoint, and map scopes to the existing namespace scopes (`scaas.read`,
 `scaas.submit`); the node already plans a JWT verifier for admin OIDC
-([NODE-ADM-03](../node/admin-auth.md#NODE-ADM-03)), so this reuses it with a different audience, never the admin
+([NODE-ADM-0003](../node/admin-auth.md#NODE-ADM-0003)), so this reuses it with a different audience, never the admin
 roles. (3) Per-agent quotas: today the per-`from` bucket (60/h) and the reverse-proxy per-IP limit
-([NODE-GW-01](../node/gateway.md#NODE-GW-01)) bound abuse; velocity per agent in a reporting currency is the open
-[NODE-LANE-01](../node/submit-lanes.md#NODE-LANE-01).
+([NODE-GW-0001](../node/gateway.md#NODE-GW-0001)) bound abuse; velocity per agent in a reporting currency is the open
+[NODE-LANE-0001](../node/submit-lanes.md#NODE-LANE-0001).
 
 **ERC-8004.** Useful for discovery (a node lists its MCP endpoint and `x402Support` in a registration file) and,
 later, as a sponsorship match key ("sponsor gas for registered agents with feedback ≥ X"). It does not authenticate an
@@ -136,18 +136,18 @@ HTTP request, so it replaces none of the above. Later; Draft.
 
 ### (c) Agent spending authority on chain
 
-The owner's open requirement [CLI-SGN-01](../clients/signers-clientkeys.md#CLI-SGN-01) asks for short-lived agent
+The owner's open requirement [CLI-SGN-0001](../clients/signers-clientkeys.md#CLI-SGN-0001) asks for short-lived agent
 session keys (1–8 h) bounded by a delegation contract and a per-transaction cap. The options, compared:
 
 | Option | Limits enforced by | Fit for agents | Status |
 |---|---|---|---|
-| **`MandateWallet` delegate** ([CTR-ACC-06](../contracts/mandates.md#CTR-ACC-06)) | the chain: delegate, expiry, per-payment cap, per-period cap, allowed payees, single-use `entryRef`, revoke with epoch ([CTR-ACC-07](../contracts/mandates.md#CTR-ACC-07)) | **best today**: the agent's key is the delegate; a stolen agent key can spend at most the caps to approved payees until expiry or revoke | BUILT (EVM); equivalents on the other families (Sui/Aptos/Cosmos one-shot) |
-| `SmartKeyAccount` key ([CTR-ACC-09](../contracts/accounts.md#CTR-ACC-09)) | nothing: every key validates any digest and can `addKey` ([CTR-ACC-10](../contracts/accounts.md#CTR-ACC-10)) | **no**: an agent key there is a root key. A scoped key kind is only planned for receiver-fee co-signing ([limitations](../contracts/accounts.md#smart-account-limitations)) | BUILT, no scoped keys |
+| **`MandateWallet` delegate** ([CTR-ACC-0006](../contracts/mandates.md#CTR-ACC-0006)) | the chain: delegate, expiry, per-payment cap, per-period cap, allowed payees, single-use `entryRef`, revoke with epoch ([CTR-ACC-0007](../contracts/mandates.md#CTR-ACC-0007)) | **best today**: the agent's key is the delegate; a stolen agent key can spend at most the caps to approved payees until expiry or revoke | BUILT (EVM); equivalents on the other families (Sui/Aptos/Cosmos one-shot) |
+| `SmartKeyAccount` key ([CTR-ACC-0009](../contracts/accounts.md#CTR-ACC-0009)) | nothing: every key validates any digest and can `addKey` ([CTR-ACC-0010](../contracts/accounts.md#CTR-ACC-0010)) | **no**: an agent key there is a root key. A scoped key kind is only planned for receiver-fee co-signing ([limitations](../contracts/accounts.md#smart-account-limitations)) | BUILT, no scoped keys |
 | Signer-side policy (custodial / `delegated` path, [signing policy](../clients/signers-clientkeys.md#signing-policy)) | off chain, co-located with the signer: contract and selector allowlist, caps per call/hour/day, `validUntil ≤ 300 s`, risk classes | good **in addition**; alone it is only as strong as the custody host | `SigningPolicyService` PLANNED |
 | 7702 wallet + session-key delegate | the delegate code | does **not** reach SCaaS intents (ECDSA-only check for designators) unless the open 1271-fallback decision changes | — |
 | ERC-7710 delegation (MetaMask-style caveats) | the delegation manager's caveat enforcers | works only as direct calls by the delegator (no meta-tx, no fee in token), Draft | **[analysis, untested]** |
 
-**Direction.** Answer CLI-SGN-01 with mandates, not with keys on accounts: the "session key" is a fresh agent key made
+**Direction.** Answer CLI-SGN-0001 with mandates, not with keys on accounts: the "session key" is a fresh agent key made
 the delegate of a `MandateWallet` with an expiry of hours, caps and payees; revocation is one owner call or a
 delegate-signed `revoke(token, epoch)` relayed at once. The gaps for agents, all in one contract that P4 rebuilds
 anyway (`MandateWallet` on `MetaTxBase`):
@@ -159,11 +159,11 @@ anyway (`MandateWallet` on `MetaTxBase`):
    `maxPerPeriod` per `(token, payee)`.
 3. **No human-in-the-loop threshold**: a payment above the cap simply reverts. Add `coSignAbove`: above it the
    payment needs the owner's co-signature over the same digest (the receiver-pays pattern of a second typed message,
-   [CTR-MTX-05](../contracts/metatx.md#CTR-MTX-05)). Until then, the threshold lives in the signer policy and above-cap
+   [CTR-MTX-0005](../contracts/metatx.md#CTR-MTX-0005)). Until then, the threshold lives in the signer policy and above-cap
    payments go through the owner's manual path.
 4. **No gateway route**: mandate payments reach the node only as job-API `call` jobs. Add `MandateWallet`
    `MetaTransaction`s to `/v1/metatx` (`struct = call`), with the per-wallet `chainUid()` binding the gateway already
-   specifies for user-deployed wallets ([NODE-GW-07](../node/gateway.md#NODE-GW-07)).
+   specifies for user-deployed wallets ([NODE-GW-0007](../node/gateway.md#NODE-GW-0007)).
 
 ```mermaid
 flowchart TD
@@ -192,16 +192,16 @@ flowchart TD
 **x402: SCaaS can be a facilitator, not with the stock EVM methods.** A facilitator verifies a signed payload,
 simulates, pays gas and settles — what door A already does. The stock `exact` EVM methods do not fit SCaaS tokens:
 no `transferWithAuthorization`, no permit, and Permit2 needs the payer's `approve`, which an EOA may never give on a
-SCaaS token ([CTR-TOK-01](../contracts/token-wrappers.md#CTR-TOK-01)). The typed **`MetaTransfer`**
-([CTR-MTX-15](../contracts/metatx.md#CTR-MTX-15)) is close to an EIP-3009 authorization and stronger in the ways
+SCaaS token ([CTR-TOK-0001](../contracts/token-wrappers.md#CTR-TOK-0001)). The typed **`MetaTransfer`**
+([CTR-MTX-0015](../contracts/metatx.md#CTR-MTX-0015)) is close to an EIP-3009 authorization and stronger in the ways
 x402 cares about:
 
 | EIP-3009 `transferWithAuthorization` | SCaaS payment `MetaTransfer` |
 |---|---|
 | `from, to, value` | `from, to, value` |
 | `validAfter, validBefore` | `validUntil` (no `validAfter`) |
-| random `nonce` (bytes32) | `entryRef` + pay lane `payLane(entryRef)`, nonce 0: pays once per reference ([CTR-MTX-03](../contracts/metatx.md#CTR-MTX-03)) |
-| facilitator pays gas, gets nothing in the protocol | `fee` in the token, bound `feeRecipient`, or receiver-pays: the payee co-signs the fee ([CTR-MTX-05](../contracts/metatx.md#CTR-MTX-05)) |
+| random `nonce` (bytes32) | `entryRef` + pay lane `payLane(entryRef)`, nonce 0: pays once per reference ([CTR-MTX-0003](../contracts/metatx.md#CTR-MTX-0003)) |
+| facilitator pays gas, gets nothing in the protocol | `fee` in the token, bound `feeRecipient`, or receiver-pays: the payee co-signs the fee ([CTR-MTX-0005](../contracts/metatx.md#CTR-MTX-0005)) |
 | `Transfer` event | `PaymentSettled(…, entryRef)` for reconciliation |
 
 So the direction is a SCaaS transfer method for x402 (an `assetTransferMethod` such as `scaas-metatransfer` under
@@ -209,7 +209,7 @@ So the direction is a SCaaS transfer method for x402 (an `assetTransferMethod` s
 as facilitator: `/verify` = the gateway accept checks without insert; `/settle` = insert, submit, answer with the
 transaction hash. The resource server's payment id becomes the `entryRef`; receiver-pays lets the seller, not the
 agent, pay the facilitator — the usual x402 economics. Non-EVM families have no fee fields; there sponsorship rows
-([NODE-SPN-01](../node/sponsorship.md#NODE-SPN-01)) pay.
+([NODE-SPN-0001](../node/sponsorship.md#NODE-SPN-0001)) pay.
 
 ```mermaid
 sequenceDiagram
@@ -232,7 +232,7 @@ sequenceDiagram
 ```
 
 Open points: x402 expects settlement before the response, SCaaS books only after finality
-([NODE-GEN-08](../node/README.md#NODE-GEN-08)); the facilitator would answer at inclusion (x402's own
+([NODE-GEN-0008](../node/README.md#NODE-GEN-0008)); the facilitator would answer at inclusion (x402's own
 `settlement_pending` covers an unconfirmed broadcast) and the payee books from the feed. Agents paying **through**
 a `MandateWallet` need the x402 payload to carry a `MetaTransaction` on the wallet instead of a token
 `MetaTransfer` — a second method. The `upto` scheme (pay per use) has no SCaaS equivalent yet.
@@ -249,34 +249,34 @@ token payments; worth a mapping note when a merchant asks, not code.
 
 **Serving agents** is (a)–(d). **Being an agent** means LLM automation of operations: runbook triage from `/readyz`,
 `/metrics`, breaker states and the audit chain; drafting sponsorship rows or breaker changes for an operator. The
-safety model stays: the node never signs for subjects, lane keys hold no role ([NODE-GEN-01](../node/README.md#NODE-GEN-01)),
+safety model stays: the node never signs for subjects, lane keys hold no role ([NODE-GEN-0001](../node/README.md#NODE-GEN-0001)),
 and the runbooks already say human approval is mandatory, never delegated to an agent, for the land gate,
 confidentiality horizons, credit/gas budgets per agent, factory registrations and controlled-token interventions
 ([RACI](../node/runbooks.md#raci)). Direction: an ops assistant gets **viewer**-role tools only (read metrics, readiness,
 job and lane state, audit rows); anything it proposes is a draft an operator applies through the admin API under
 their own credential, so every change keeps a human actor in the hash-chained audit
-([NODE-ADM-07](../node/admin-auth.md#NODE-ADM-07)). Later; after P2b.
+([NODE-ADM-0007](../node/admin-auth.md#NODE-ADM-0007)). Later; after P2b.
 
 ### (f) Safety
 
 | Threat | Defence (existing → new) |
 |---|---|
-| Prompt injection makes the agent pay the wrong party | only a subject signature moves value; the signer rebuilds and checks every intent from its own pinned profile ([CLI-SGN-05](../clients/signers-clientkeys.md#CLI-SGN-05), [CLI-SGN-08](../clients/signers-clientkeys.md#CLI-SGN-08)); mandate payees and caps on chain → per-payee caps (c) |
+| Prompt injection makes the agent pay the wrong party | only a subject signature moves value; the signer rebuilds and checks every intent from its own pinned profile ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005), [CLI-SGN-0008](../clients/signers-clientkeys.md#CLI-SGN-0008)); mandate payees and caps on chain → per-payee caps (c) |
 | Injected text inside tool output | on-chain data carries no free text (addresses, amounts, random `entryRef`s); operator-registered names and **revert data** reach the LLM → the MCP adapter returns structured fields, marks `detail`/revert strings as untrusted data, never instructions |
-| A doomed or griefing intent | simulation before insert, breakers per `(from, selector)`, per-`from` bucket ([NODE-GW-01](../node/gateway.md#NODE-GW-01)) → per-agent quota |
-| Agent spends too fast | mandate period caps; signer velocity caps → reporting-currency velocity per agent (open [NODE-LANE-01](../node/submit-lanes.md#NODE-LANE-01)) |
-| Stale or replayed signature | `validUntil ≤ 300 s` at the policy signer; lanes and pay-once ([CTR-MTX-03](../contracts/metatx.md#CTR-MTX-03)); revoke with epoch |
+| A doomed or griefing intent | simulation before insert, breakers per `(from, selector)`, per-`from` bucket ([NODE-GW-0001](../node/gateway.md#NODE-GW-0001)) → per-agent quota |
+| Agent spends too fast | mandate period caps; signer velocity caps → reporting-currency velocity per agent (open [NODE-LANE-0001](../node/submit-lanes.md#NODE-LANE-0001)) |
+| Stale or replayed signature | `validUntil ≤ 300 s` at the policy signer; lanes and pay-once ([CTR-MTX-0003](../contracts/metatx.md#CTR-MTX-0003)); revoke with epoch |
 | Agent key stolen | mandate expiry of hours, delegate-signed revoke relayed at once; never a `SmartKeyAccount` key |
 | Human-in-the-loop bypass | approval happens on a non-agentic device (passkey); MCP `input_required` is a UX prompt, not a control |
 | No audit of who decided | `entryRef` on `PaymentSettled`, events feed, idempotency key per sign request, hash-chained admin audit → log the agent id with the idempotency key on the signer side |
-| Agent books before money is final | the feeds deliver only final ranges ([NODE-GEN-08](../node/README.md#NODE-GEN-08)); `intent_status` says "accepted", not "paid" |
+| Agent books before money is final | the feeds deliver only final ranges ([NODE-GEN-0008](../node/README.md#NODE-GEN-0008)); `intent_status` says "accepted", not "paid" |
 
 ### (g) ERP/Odoo agent flows (procure-to-pay)
 
 [Procure-to-pay](../integration.md#procure-to-pay) already has the right cut: the bill is approved in the ERP, the
 amount comes from the document, a signer signs, the node relays, both ERPs book from the feed. The auto-pay policy
 with a `delegated` wallet ([mandates.md §1.1](../contracts/mandates.md#11-client-integration-auto-pay),
-[INT-ERP-04](../integration.md#INT-ERP-04)) is already a deterministic agent with on-chain limits. An AI agent adds
+[INT-ERP-0004](../integration.md#INT-ERP-0004)) is already a deterministic agent with on-chain limits. An AI agent adds
 value **before** step 1 (read the supplier invoice, three-way match, draft the bill and the payment request with a
 fresh `entryRef`) and after step 7 (explain exceptions such as a `repeat_of` second payment). It never signs outside
 the mandate or the policy, and the risk-class-3 maker-checker stays human. Node side: nothing new. ERP side
@@ -289,7 +289,7 @@ the `MandateWallet`/`SmartKeyAccount` phase.
 
 | Phase | Content | After | Effort |
 |---|---|---|---|
-| **PA0** | This note; if accepted, fold the principles (no signing tools, tool output untrusted, agent authority = mandates) into `clients/signers-clientkeys.md` (closing CLI-SGN-01) and `node/gateway.md` | now | S |
+| **PA0** | This note; if accepted, fold the principles (no signing tools, tool output untrusted, agent authority = mandates) into `clients/signers-clientkeys.md` (closing CLI-SGN-0001) and `node/gateway.md` | now | S |
 | **PA1** | `scaas-mcp` read-only, stdio: `gateway_info`, `intent_status`, DEX reads, `mandate_status` | now (routes BUILT) | S |
 | **PA2** | builders + `submit_signed` + `quote_fee` (dry-run accept route) + feeds tools | node P5 (new ABI), node P4 for feeds | M |
 | **PA3** | agent mandates: `(token, delegate)` keys, per-payee caps, `coSignAbove`; gateway route for `MandateWallet` `MetaTransaction`s | contracts P4 (fold in if accepted before it starts) | M |

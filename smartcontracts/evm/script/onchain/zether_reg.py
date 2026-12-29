@@ -8,7 +8,7 @@ zether_reg.py gen               script/ZetherE2E.s.sol -> script/onchain/build/Z
                                 takes a registry only with a mask, KYC a terms bit: a termsHash), its own deployments/<key>-zether-reg-e2e.json; every other
                                 line as ZetherE2E (so the e2e stays one script; the twin is rebuilt from it every run)
 zether_reg.py book <net> <Script>  deployments/onchain-<net>-<script>.json from the e2e's books (coverage.py; CHAIN and
-                                GENESIS: the target chain, its books deployments/<key>*.json, NET-EVM-13)"""
+                                GENESIS: the target chain, its books deployments/<key>*.json, NET-EVM-0013)"""
 
 import json
 import os

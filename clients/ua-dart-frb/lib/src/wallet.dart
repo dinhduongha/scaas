@@ -130,7 +130,7 @@ Future<void> walletOpenLabelVault({
 }) => _loaded(() => g.walletOpenLabelVault(w: w, vaultJson: vaultJson, vaultPassphrase: vaultPassphrase, prf32: prf32));
 
 /// The wallet of a backup container; null: an equal generation installed nothing. [membersJson] / [acceptedJson] /
-/// [currentJson] (`{"<msig id>": {msig, enabled}}`, an updated msig's current structure, CTR-UA-44) null = none.
+/// [currentJson] (`{"<msig id>": {msig, enabled}}`, an updated msig's current structure, CTR-UA-0044) null = none.
 Future<g.UaWallet?> walletRestoreBackup({
   required g.UaKemKey kk,
   required String containerJson,
@@ -248,7 +248,7 @@ Future<SecretBytes> walletExportPqzLeafRawVersion({
   required BigInt version,
 }) => _loaded(() => g.walletExportPqzLeafRawVersion(w: w, account: account, index: index, version: _u64(version)));
 
-/// P6h (3), CLI-SGN-55 (clientkeys `sealPqKey`): the PQZ leaf of [account] / [index] / [version] sealed as a vault v2 JSON of
+/// P6h (3), CLI-SGN-0055 (clientkeys `sealPqKey`): the PQZ leaf of [account] / [index] / [version] sealed as a vault v2 JSON of
 /// label `pqz:registry:<account>:<index>:<version>` (a version outside u64: `UAArgument`).
 Future<String> walletSealPqKey({
   required g.UaWallet w,
@@ -261,7 +261,7 @@ Future<String> walletSealPqKey({
       g.walletSealPqKey(w: w, account: account, index: index, version: _u64(version), vaultPassphrase: vaultPassphrase),
 );
 
-/// P6h (3), CLI-SGN-55 (clientkeys `openPqKey`): the PQZ key of a leaf vault, with no wallet; every refusal of the vault is
+/// P6h (3), CLI-SGN-0055 (clientkeys `openPqKey`): the PQZ key of a leaf vault, with no wallet; every refusal of the vault is
 /// `UAVaultOpen`.
 Future<g.UaPqzKey> pqzOpenLeaf({
   required String vaultJson,

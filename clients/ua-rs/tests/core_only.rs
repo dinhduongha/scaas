@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T42 (decisions CLI-SDK-33 (31)): what the core holds without any `fam-*` feature, and what a family that is off
+//! Plan T42 (decisions CLI-SDK-0033 (31)): what the core holds without any `fam-*` feature, and what a family that is off
 //! refuses. Run it core only (`--no-default-features --features wallet`, the `ua-core` gate step) and in the default build
 //! (every family on: the controls). In the core build: every seed-derived UA kind of `sign.json` is derived from its BIP-39
 //! mnemonic (BIP-32, SLIP-10, EIP-2333, the PQ seeds), signs and verifies, its published signature verifies; BIP-85 children

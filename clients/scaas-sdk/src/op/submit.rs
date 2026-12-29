@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Sign, write ahead, send (spec §13.4, CLI-SDK-09; owner 2026-11-19, ruling A): sign → write the row (state `signed`) →
+//! Sign, write ahead, send (spec §13.4, CLI-SDK-0009; owner 2026-11-19, ruling A): sign → write the row (state `signed`) →
 //! simulate a self-relay's signed calldata → send → state `sent`. Nothing signed leaves the SDK before its row is written (the
 //! simulation sends the signed calldata to an endpoint). `submit` returns once the row is written; the simulation and the send
 //! run on as a task and report as `Event::OpState`, never as `submit`'s error: a refused simulation is `InFlight { SimRefused }`,
@@ -773,7 +773,7 @@ async fn send_once(sdk: &Sdk, row: &Row) -> Result<InFlight, SdkError> {
     };
     Ok(match outcome {
         SubmitOutcome::Queued { .. } => InFlight::Queued,
-        // review T26 B-6 (CLI-RPC-09): an unreachable gateway may not have it; every gateway refusing has given it up
+        // review T26 B-6 (CLI-RPC-0009): an unreachable gateway may not have it; every gateway refusing has given it up
         SubmitOutcome::NotQueued { outcomes }
             if outcomes
                 .iter()

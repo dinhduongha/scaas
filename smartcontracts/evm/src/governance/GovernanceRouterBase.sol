@@ -103,7 +103,7 @@ library GovernanceRouterTypes {
     );
 
     // ---- the controls of the regulated kinds 8-13 (plan T32; regulated-kinds spec §3.1, Q8): the direct entry's
-    //      parameters; `UAOperatorTransfer` names the moved account `account`, as `from` is the signer's (CTR-GOV-20)
+    //      parameters; `UAOperatorTransfer` names the moved account `account`, as `from` is the signer's (CTR-GOV-0020)
     bytes32 internal constant UA_FREEZE = keccak256(
         "UAFreeze(bytes32 from,address target,bytes32 account,bytes32 ref,bytes32 recordId,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -143,7 +143,7 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_PQZ_REVOKE_VERIFIER = keccak256(
         "UAPqzRevokeVerifier(bytes32 from,address target,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
-    // ---- round 3t (CTR-PQZ-36): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit; fee mode `NONE`
+    // ---- round 3t (CTR-PQZ-0036): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit; fee mode `NONE`
     bytes32 internal constant UA_SET_VERIFIER_FEE = keccak256(
         "UASetVerifierFee(bytes32 from,address target,uint64 next,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -151,7 +151,7 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_PROOF_STORE = keccak256(
         "UASetProofStore(bytes32 from,address target,uint8 next,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
-    // ---- bit 32 `AUDITOR` of the confidential kinds (set-auditor spec §8, CTR-GOV-31): any holder; fee mode `NONE`; the new
+    // ---- bit 32 `AUDITOR` of the confidential kinds (set-auditor spec §8, CTR-GOV-0031): any holder; fee mode `NONE`; the new
     //      auditor's consent (Zether `pop`, PQZ `consent`) travels beside the struct, unsigned by the holder; `newKey` hashed
     //      into the struct as EIP-712 hashes `bytes`
     bytes32 internal constant UA_SET_AUDITOR_KEY = keccak256(
@@ -176,8 +176,8 @@ library GovernanceRouterTypes {
         "WrapLegLimits(address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong)"
         "WrapLimit(uint24 perUser,uint64 tokenWide,uint32 period)"
     );
-    // ---- round 3zc (CTR-GOV-30): the admin's two supply caps of the wrapped kinds (bit 31), fee mode `NONE`; every op of a
-    //      role holder or the admin signs the target's chain word (CTR-GOV-28 and its Change of round 3zb + 3zc)
+    // ---- round 3zc (CTR-GOV-0030): the admin's two supply caps of the wrapped kinds (bit 31), fee mode `NONE`; every op of a
+    //      role holder or the admin signs the target's chain word (CTR-GOV-0028 and its Change of round 3zb + 3zc)
     bytes32 internal constant UA_SET_MAX_SUPPLY = keccak256(
         "UASetMaxSupply(bytes32 from,address target,uint256 maxSupply,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -187,7 +187,7 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_WRAP_MEMBER = keccak256(
         "UASetWrapMember(bytes32 from,address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
-    // ---- round 3s (CTR-GOV-24, spec 2026-11-10-token-lists.md §5.3, §6.2): the lists and `enableFeature` of kinds 8-13
+    // ---- round 3s (CTR-GOV-0024, spec 2026-11-10-token-lists.md §5.3, §6.2): the lists and `enableFeature` of kinds 8-13
     bytes32 internal constant UA_SET_ALLOWED = keccak256(
         "UASetAllowed(bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
@@ -198,7 +198,7 @@ library GovernanceRouterTypes {
         "UAEnableFeature(bytes32 from,address target,uint8 bit,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
 
-    // ---- round 3r (CTR-GOV-23, spec 2026-11-10-admin-not-owner.md §5.4, §5.6, §13.3): the admin ops of `OpenFactory` and
+    // ---- round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4, §5.6, §13.3): the admin ops of `OpenFactory` and
     //      of a `ComplianceRegistry` (its KYC provider's `setCompliance` too); `target` the factory or the registry, then the
     //      direct entry's parameters, the ids flat. `Env` hashes as EIP-712 does (each array the `keccak256` of its 32-byte
     //      words), a `string reason` as `keccak256(bytes(reason))`; the approval's expiry is `until` (`validUntil` is E's).
@@ -250,7 +250,7 @@ library GovernanceRouterTypes {
     bytes32 internal constant UA_SET_COMPLIANCE = keccak256(
         "UASetCompliance(bytes32 from,address target,bytes32[] accounts,uint64[] flags,uint64[] until,bytes32 chainUid,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
-    // CTR-GOV-27: the entries as one named struct `ChainEntries`, then the factory's `chainUid`
+    // CTR-GOV-0027: the entries as one named struct `ChainEntries`, then the factory's `chainUid`
     bytes32 internal constant CHAIN_ENTRIES = keccak256(
         "ChainEntries(address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash)"
     );
@@ -259,14 +259,14 @@ library GovernanceRouterTypes {
         "ChainEntries(address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash)"
     );
 
-    // ---- the keyed cancel (CTR-GOV-33 Change, owner 2026-11-24): `lane` of `from` in the map the router checks for an op on
+    // ---- the keyed cancel (CTR-GOV-0033 Change, owner 2026-11-24): `lane` of `from` in the map the router checks for an op on
     //      `target`; no chain word (the router calls no target)
     bytes32 internal constant UA_CANCEL_NONCE_FOR = keccak256(
         "UACancelNonceFor(bytes32 from,address target,uint256 lane,uint256 batch,uint256 nonce,uint256 validUntil,uint32 mode,address relayer,uint256 fee,address feeRecipient)"
     );
 }
 
-/// @title What every governance router of a chain shares (CTR-GOV-15 Change, owner 2026-11-04): the flow and the owner's and
+/// @title What every governance router of a chain shares (CTR-GOV-0015 Change, owner 2026-11-04): the flow and the owner's and
 ///        a holder's ops of `IGovernance`, which every `GovernanceBase` contract has. `GovernanceRouter` adds the powers of
 ///        SCaaS's kinds (the regulated kinds' controls among them, plan T32, regulated-kinds spec Q8) and the DEX; a router
 ///        for other powers (an application's bits 128-255) is another child of this base, named by the governed contract's
@@ -280,14 +280,14 @@ library GovernanceRouterTypes {
 ///         reverts the whole call, the nonce included. `subject()` names the subject only to the live target. No generic
 ///         path: `executeMetaTransaction`, `mtxExecute` and `mtxBatch` refuse; the router's ops are on neither allow-list.
 ///         `cancelNonce` and the ordered `mtxCancelNonce(UAEnvelope, lane, UASig)` stay.
-///         G1 (CTR-GOV-33, owner 2026-11-24): a derived signer is checked on the registry of the op's target, `registryFor`:
+///         G1 (CTR-GOV-0033, owner 2026-11-24): a derived signer is checked on the registry of the op's target, `registryFor`:
 ///         the env registry the factory wrote into a target it made, else the router's own; its nonce is keyed by that
 ///         registry (`mtxNonceFor`). A native signer uses no registry and keeps the one map. **UNAUDITED.**
 abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     /// @notice A signed op names a `target` with no code: the call would do nothing and spend the nonce.
     error TargetHasNoCode(address target);
 
-    /// @notice `mtxCancelNonceFor` bumped `ua`'s lane `batch` in `registry`'s keyed map (CTR-GOV-33): `newNonce` its next nonce.
+    /// @notice `mtxCancelNonceFor` bumped `ua`'s lane `batch` in `registry`'s keyed map (CTR-GOV-0033): `newNonce` its next nonce.
     event UANonceCancelledAt(bytes32 indexed ua, address indexed registry, uint256 indexed batch, uint256 newNonce);
 
     // Transient slots, written as literals (assembly takes no keccak256 constant).
@@ -295,7 +295,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     bytes32 private constant _TARGET = 0xa1dd93cf1660937b99999b07adb12f34b563f6b0925eff1ae679d08fb0b5a482; // keccak256("scaas.govrouter.target")
 
     /// @custom:storage-location erc7201:scaas.govrouter.nonce
-    /// @dev CTR-GOV-33: the nonces of a derived id on a registry other than the router's own, keyed `(registry, id, lane)`.
+    /// @dev CTR-GOV-0033: the nonces of a derived id on a registry other than the router's own, keyed `(registry, id, lane)`.
     ///      The router's own registry and every native id keep `scaas.metatx` (`mtxNonce`), so `UACancelNonce` is unchanged.
     struct RouterNonceStorage {
         mapping(address registry => mapping(bytes32 from => mapping(uint256 batch => uint256))) nonce;
@@ -324,7 +324,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
         return _FACTORY;
     }
 
-    /// @notice The registry a derived signer of an op on `target` is checked on (G1, CTR-GOV-33): when `target` has the
+    /// @notice The registry a derived signer of an op on `target` is checked on (G1, CTR-GOV-0033): when `target` has the
     ///         clone form (EIP-1167 prefix and suffix) and the factory's index names it (`infoOf(target).addr == target`),
     ///         the registry at code offset 77 of its env (`ChainEnvCode`), written by the factory, when not 0; else the
     ///         router's own (the factory itself, a compliance registry, anything the factory did not make). Never what the
@@ -340,7 +340,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     }
 
     /// @notice The next nonce of `from` on `lane` for an op on `target`: `mtxNonce` for a native id or the router's own
-    ///         registry, else the `(registryFor(target), from)` map (CTR-GOV-33).
+    ///         registry, else the `(registryFor(target), from)` map (CTR-GOV-0033).
     function mtxNonceFor(address target, bytes32 from, uint256 lane) external view returns (uint256) {
         if (UAKinds.inNativeSpace(from)) return _nonce(from, lane);
         address r = registryFor(target);
@@ -381,7 +381,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
 
     // ------------------------------------------------------------------ the admin and a holder (IGovernance)
 
-    /// @dev CTR-GOV-28 (owner 2026-11-13): every admin op signs the target's chain word as its direct entry takes it, the
+    /// @dev CTR-GOV-0028 (owner 2026-11-13): every admin op signs the target's chain word as its direct entry takes it, the
     ///      last op field, and forwards it; the target checks it.
     function mtxGrantRole(
         MetaTxLib.UAEnvelope calldata e,
@@ -473,7 +473,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
         );
     }
 
-    /// @notice The target's chain word as its direct entry takes it (CTR-GOV-27): signed and forwarded; one op for every
+    /// @notice The target's chain word as its direct entry takes it (CTR-GOV-0027): signed and forwarded; one op for every
     ///         `IAdmin` contract (a governed contract, the factory, a compliance registry).
     function mtxTransferAdmin(
         MetaTxLib.UAEnvelope calldata e,
@@ -513,7 +513,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
         );
     }
 
-    /// @notice The holder's own; the target's chain word signed and forwarded (CTR-GOV-28, owner 2026-11-13).
+    /// @notice The holder's own; the target's chain word signed and forwarded (CTR-GOV-0028, owner 2026-11-13).
     function mtxRenounceRole(
         MetaTxLib.UAEnvelope calldata e,
         address target,
@@ -531,9 +531,9 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
         );
     }
 
-    // ------------------------------------------------------------------ the keyed cancel (CTR-GOV-33)
+    // ------------------------------------------------------------------ the keyed cancel (CTR-GOV-0033)
 
-    /// @notice The ordered cancel of `e.from`'s `lane` in the map the router checks for an op on `target` (CTR-GOV-33 Change,
+    /// @notice The ordered cancel of `e.from`'s `lane` in the map the router checks for an op on `target` (CTR-GOV-0033 Change,
     ///         owner 2026-11-24), over `UACancelNonceFor`: so a derived signer on another registry's map can kill an op it
     ///         signed and did not send. The registry is `registryFor(target)`, as for the op itself, never one the caller
     ///         names; the router calls nothing. Where that is the router's own map (a native id, or a target of the router's
@@ -665,7 +665,7 @@ abstract contract GovernanceRouterBase is UAMetaTxBase, IGovernanceRouter {
     }
 
     /// @dev `MtxPipelineLib.preNamedUA`'s steps in its order, for a derived id on a target whose registry `c.registry` is not
-    ///      the router's own (CTR-GOV-33): the envelope (`_checkEnvelope`'s rule; `from` is derived, so never this router),
+    ///      the router's own (CTR-GOV-0033): the envelope (`_checkEnvelope`'s rule; `from` is derived, so never this router),
     ///      the digest, the authorization on `c.registry`, the call shape, the nonce in `(c.registry, from)`'s map, the fee.
     ///      A registry that passes any id spends only its own map's nonces, never the router's own registry's.
     function _preAt(

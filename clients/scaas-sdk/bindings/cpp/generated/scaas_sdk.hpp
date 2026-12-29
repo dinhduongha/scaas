@@ -523,7 +523,7 @@ struct OrderTerms {
 
 
 /**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
 struct MsigMemberArgs {
     uint16_t kind;
@@ -727,7 +727,7 @@ struct FfiConverterRescueOp;
 } // namespace uniffi
 
 /**
- * A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+ * A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
  */
 struct RescueOp {
     friend uniffi::FfiConverterRescueOp;
@@ -786,7 +786,7 @@ struct KemArgs {
 
 
 /**
- * What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+ * What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
  * read at the `finalized` block, or endpoint 0's alone under `failover`.
  */
 enum class Basis: int32_t {
@@ -804,7 +804,7 @@ struct MsigSlotState {
     uint16_t weight;
     bool enabled;
     /**
-     * accepted (CTR-UA-37; never cleared, whether enabled or not)
+     * accepted (CTR-UA-0037; never cleared, whether enabled or not)
      */
     bool accepted;
     /**
@@ -927,7 +927,7 @@ enum class InFlight: int32_t {
      */
     kSimRefused = 9,
     /**
-     * imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+     * imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
      * until the user's word, `Op::follow_imported`
      */
     kImported = 10
@@ -935,7 +935,7 @@ enum class InFlight: int32_t {
 
 
 /**
- * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+ * A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
  * keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
  * columns. Within one table no two verify rows share signer, registry, path, depth and write.
  */
@@ -1241,7 +1241,7 @@ namespace uniffi {
 } // namespace uniffi
 
 /**
- * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+ * The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
  */
 struct SeedBackup {
     friend uniffi::FfiConverterSeedBackup;
@@ -1354,7 +1354,7 @@ struct Balances {
 
 
 /**
- * A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+ * A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
  */
 struct PayMeta {
     /**
@@ -1636,8 +1636,8 @@ struct NewSeed {
 
 
 /**
- * A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
- * CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+ * A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+ * CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
  */
 struct ListedDex {
     /**
@@ -1727,7 +1727,7 @@ struct GasVerify {
      */
     std::optional<GasPerItem> per_item;
     /**
-     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+     * the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
      * check on any registry (every row before the line)
      */
     GasLine line;
@@ -2007,7 +2007,7 @@ struct MsigUpdatePlan {
 
 /**
  * `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
- * the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+ * the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
  * token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
  * verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
  * row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -2033,7 +2033,7 @@ struct FfiConverterOpState;
 } // namespace uniffi
 
 /**
- * An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+ * An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
  * block.
  */
 struct OpState {
@@ -2120,7 +2120,7 @@ struct SmartCall {
         std::string amount;
     };
     /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
     struct kInitiateRecovery {
         std::string account;
@@ -2383,7 +2383,7 @@ struct MsigState {
      */
     uint32_t active_weight;
     /**
-     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+     * that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
      */
     bool active;
 };
@@ -2405,7 +2405,7 @@ struct RegisterArgs {
 
 
 /**
- * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+ * One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
  * only and is built by the app from its own secret source.
  */
 struct EndpointConfig {
@@ -2456,9 +2456,9 @@ struct KeyRef {
         std::string id;
     };
     /**
-     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-     * CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+     * the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+     * each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+     * CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
      */
     struct kMsig {
         std::string ua;
@@ -2543,7 +2543,7 @@ struct FfiConverterFamilyParams;
 } // namespace uniffi
 
 /**
- * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+ * A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
  */
 struct FamilyParams {
     friend uniffi::FfiConverterFamilyParams;
@@ -2562,7 +2562,7 @@ struct FamilyParams {
     /**
      * Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
      * and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-     * (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+     * (NET-APT-0005), as `0x` + 64 lowercase hex (AIP-40's long form)
      */
     struct kAptos {
         uint8_t chain_id;
@@ -2593,7 +2593,7 @@ struct FamilyParams {
         Policy graphql_policy;
     };
     /**
-     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+     * Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
      * Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
      * SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
      * there. The same params serve the relay chain's Substrate side
@@ -2666,7 +2666,7 @@ struct UaSetExchangeTarget {
     std::string exchange_target;
     bool listed;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2750,7 +2750,7 @@ struct UaRenounceRole {
     std::string target;
     std::string bit;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2771,7 +2771,7 @@ struct UaSetListedOnly {
     std::string target;
     bool on;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2793,7 +2793,7 @@ struct UaPause {
     std::string ref_id;
     std::string until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2819,7 +2819,7 @@ struct UaRecordOrder {
     std::string max_amount;
     std::string freeze_until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2885,7 +2885,7 @@ struct UaCreateDex {
     std::string salt;
     std::string config;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2907,7 +2907,7 @@ struct UaPublishDexEnv {
     std::string env_version;
     std::string env;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2927,7 +2927,7 @@ struct UaAcceptAdmin {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2947,7 +2947,7 @@ struct UaRenounceAdmin {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -2982,7 +2982,7 @@ struct UaSetTaxRecipient {
     std::string target;
     std::string tax_recipient;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3015,7 +3015,7 @@ struct UaCancelNonce {
     std::string batch;
     std::string lane;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3023,7 +3023,7 @@ struct UaCancelNonce {
 
 
 /**
- * A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+ * A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
  * `receive_token`, each settlement at least `min_fill` unless it closes the order.
  */
 struct TradeOrder {
@@ -3031,7 +3031,7 @@ struct TradeOrder {
     std::string chain;
     std::string sell_token;
     /**
-     * a DEX of the chain profile's list (CLI-SGN-35)
+     * a DEX of the chain profile's list (CLI-SGN-0035)
      */
     std::string dex;
     std::string receive_token;
@@ -3068,7 +3068,7 @@ struct TradeOrder {
 
 /**
  * `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
- * line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+ * line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
  * `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
  */
 struct PqzTransferMulti {
@@ -3100,7 +3100,7 @@ struct UaSetTokenKindEnabled {
     std::string kind;
     bool on;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3155,7 +3155,7 @@ struct UaTransferAdmin {
     std::string target;
     std::string new_admin;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3163,7 +3163,7 @@ struct UaTransferAdmin {
 
 
 /**
- * `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+ * `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
  * new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
  * **stored** structure, sent by `payer`.
  */
@@ -3197,7 +3197,7 @@ struct UaCancelRate {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3218,7 +3218,7 @@ struct UaSetChainEntries {
     std::string target;
     std::string entries;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3239,7 +3239,7 @@ struct UaCancelNonceFor {
     std::string target;
     std::string lane;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3261,7 +3261,7 @@ struct UaSetAllowed {
     std::vector<std::string> accounts;
     bool on;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3282,7 +3282,7 @@ struct UaSetTaxRate {
     std::string target;
     std::string rate_ppm;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3303,7 +3303,7 @@ struct UaSetMaxSupply {
     std::string target;
     std::string max_supply;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3324,7 +3324,7 @@ struct ChainProfile {
      */
     std::optional<uint64_t> chain_id;
     /**
-     * `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
      */
     std::string chain_uid;
     std::vector<EndpointConfig> rpc;
@@ -3365,14 +3365,14 @@ struct ChainProfile {
     std::optional<uint64_t> max_valid_secs;
     /**
      * the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-     * `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+     * `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
      * empty: no verdict on this chain (`VerdictRefused`)
      */
     std::vector<EndpointConfig> verifiers;
     Policy verifier_policy;
     /**
-     * the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-     * signed (CLI-SGN-35, `DexNotListed`)
+     * the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+     * signed (CLI-SGN-0035, `DexNotListed`)
      */
     std::vector<ListedDex> dexes;
     /**
@@ -3393,16 +3393,16 @@ struct ChainProfile {
      */
     std::optional<L1Fee> l1_fee;
     /**
-     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+     * the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
      * and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
      * attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
      * `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
      */
     std::vector<std::string> disabled_kinds;
     /**
-     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+     * Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
      * chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-     * hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+     * hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
      * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     bool pinned_reads = true;
@@ -3442,7 +3442,7 @@ struct UaPublishTokenEnv {
     std::string env_version;
     std::string env;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3484,7 +3484,7 @@ struct UaApproveDexRelease {
     std::string admin_generation;
     std::string until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3506,7 +3506,7 @@ struct UaForceTransfer {
     std::string record_id;
     std::string amount;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3562,7 +3562,7 @@ struct UaOperatorTransfer {
     std::string amount;
     std::string ref_id;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3584,7 +3584,7 @@ struct UaDeprecateDex {
     std::string version;
     std::string reason;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3607,7 +3607,7 @@ struct UaProposeRate {
     std::string num;
     std::string den;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3630,7 +3630,7 @@ struct UaSetCompliance {
     std::vector<std::string> flags;
     std::vector<std::string> until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3652,7 +3652,7 @@ struct UaUnfreeze {
     std::string account;
     std::string ref_id;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3695,7 +3695,7 @@ struct UaSetWrapLimits {
     bool wrap_list;
     bool unwrap_list;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3735,7 +3735,7 @@ struct SetPayee {
 
 
 /**
- * `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+ * `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
  */
 struct PayeeFee {
     KeyRef signer;
@@ -3774,7 +3774,7 @@ struct UaApproveRelease {
     std::string admin_generation;
     std::string until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3796,7 +3796,7 @@ struct UaDisableWrap {
     std::string leg;
     std::string reason;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3815,7 +3815,7 @@ struct RescueVault {
 
 /**
  * `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
- * minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+ * minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
  */
 struct MsigRegister {
     std::string chain;
@@ -3840,7 +3840,7 @@ struct UaGrantRole {
     std::string bit;
     std::string account;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3875,7 +3875,7 @@ struct UaDeprecateToken {
     std::string version;
     std::string reason;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3897,7 +3897,7 @@ struct UaMint {
     std::string to;
     std::string amount;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -3926,7 +3926,7 @@ struct SetMandate {
 
 
 /**
- * A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+ * A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
  */
 struct LiquidityOrder {
     KeyRef signer;
@@ -4004,7 +4004,7 @@ struct UaSetAuditorKey {
     std::string epoch;
     std::string pop;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4025,7 +4025,7 @@ struct UaSetVerifierFee {
     std::string target;
     std::string next;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4048,7 +4048,7 @@ struct UaFreeze {
     std::string ref_id;
     std::string record_id;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4069,7 +4069,7 @@ struct UaSetProofStore {
     std::string target;
     std::string next;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4110,7 +4110,7 @@ struct UaRevokeRole {
     std::string bit;
     std::string account;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4118,7 +4118,7 @@ struct UaRevokeRole {
 
 
 /**
- * `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+ * `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
  * gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
  */
 struct RelayFee {
@@ -4166,7 +4166,7 @@ struct UaRevokeApproval {
     std::string target;
     std::string key;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4187,7 +4187,7 @@ struct UaUnpause {
     std::string target;
     std::string ref_id;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4210,7 +4210,7 @@ struct UaSetClassKindEnabled {
     std::string kind;
     bool on;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4238,7 +4238,7 @@ struct UaApproveTokenRelease {
     std::string admin_generation;
     std::string until;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4278,7 +4278,7 @@ struct UaDeprecateRelease {
     std::string version;
     std::string reason;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4286,7 +4286,7 @@ struct UaDeprecateRelease {
 
 
 /**
- * `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+ * `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
  */
 struct AcceptMembership {
     std::string chain;
@@ -4310,7 +4310,7 @@ struct UaPqzSetVerifier {
     std::string target;
     std::string next;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4332,7 +4332,7 @@ struct UaRevokeOrder {
     std::string record_id;
     std::string reason_ref;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4354,7 +4354,7 @@ struct UaSetDenied {
     std::vector<std::string> accounts;
     bool on;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4393,7 +4393,7 @@ struct UaSetKycProvider {
     std::string provider;
     bool enabled;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4460,7 +4460,7 @@ struct UaSetMarket {
     std::string quote;
     bool listed;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4515,7 +4515,7 @@ struct UaSetGrant {
     std::string holder;
     std::string terms;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4574,7 +4574,7 @@ struct UaEnableFeature {
     std::string target;
     std::string bit;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4594,7 +4594,7 @@ struct UaExecuteRate {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4618,7 +4618,7 @@ struct UaPublishClassEnv {
     std::string env_version;
     std::string env;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4640,7 +4640,7 @@ struct UaSetFeeSplit {
     std::string relayer_share_ppm;
     std::string treasury;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4677,7 +4677,7 @@ struct UaSetMaxWrapSupply {
     std::string target;
     std::string max_wrap_supply;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4717,7 +4717,7 @@ struct UaMintToUa {
     std::string to;
     std::string amount;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4740,7 +4740,7 @@ struct UaSetWrapMember {
     bool can_wrap;
     bool can_unwrap;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4762,7 +4762,7 @@ struct UaCancelGrant {
     std::string bit;
     std::string account;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4782,7 +4782,7 @@ struct UaPqzRevokeVerifier {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4832,7 +4832,7 @@ struct UaCreateInstance {
     std::string salt;
     std::string init_call;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4852,7 +4852,7 @@ struct UaPqzCancelVerifier {
     std::string batch;
     std::string target;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -4921,7 +4921,7 @@ struct UaDisableFeature {
     std::string target;
     std::string bit;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -5019,7 +5019,7 @@ struct UaSetAuditorUa {
     std::string epoch;
     std::string consent;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -5043,7 +5043,7 @@ struct UaCreateToken {
     std::string salt;
     std::string config;
     /**
-     * the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+     * the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
      */
     std::optional<std::string> chain_uid;
     Envelope envelope;
@@ -5996,7 +5996,7 @@ struct AccountInfo {
     bool verified;
     /**
      * An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-     * transaction, so it cannot offer to clear it (CLI-SDK-31).
+     * transaction, so it cannot offer to clear it (CLI-SDK-0031).
      */
     bool delegated;
 };
@@ -7472,7 +7472,7 @@ protected:
 };
 
 /**
- * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+ * A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
  * handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
  */
 struct PqzOpeningUnsupported: SdkError {
@@ -7639,7 +7639,7 @@ protected:
 
 /**
  * A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
- * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+ * carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
  */
 struct RegistrationVerifyOnly: SdkError {
 
@@ -7694,7 +7694,7 @@ protected:
 
 /**
  * An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
- * wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+ * wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
  */
 struct DexNotListed: SdkError {
 
@@ -7713,7 +7713,7 @@ protected:
 
 /**
  * A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
- * holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+ * holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
  */
 struct PqzAuditorNative: SdkError {
 
@@ -7881,7 +7881,7 @@ protected:
 
 /**
  * An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
- * off (NODE-SPN-05; CLI-SDK-21).
+ * off (NODE-SPN-0005; CLI-SDK-0021).
  */
 struct PayerUnavailable: SdkError {
 
@@ -7954,7 +7954,7 @@ protected:
 
 /**
  * A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
- * tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+ * tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
  */
 struct ArweaveItem: SdkError {
 
@@ -7972,7 +7972,7 @@ protected:
 };
 
 /**
- * A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+ * A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
  */
 struct FileTooLarge: SdkError {
 
@@ -7990,7 +7990,7 @@ protected:
 };
 
 /**
- * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+ * A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
  */
 struct FileHashMismatch: SdkError {
 
@@ -8416,7 +8416,7 @@ protected:
 };
 
 /**
- * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+ * A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
  */
 struct Rpc: SdkError {
 
@@ -8608,7 +8608,7 @@ protected:
 };
 
 /**
- * owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+ * owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
  */
 struct ProfileBusy: StoreError {
 

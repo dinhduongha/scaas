@@ -1,13 +1,13 @@
 # PqChat public topics: communities, posts, threaded replies and votes in contract state
 
 **Status:** SPECIFIED (2026-11-07). The owner ruled the design's choices the same day (D18–D22, §9; a Change on
-[CTR-CHAT-01](../../decisions.md#CTR-CHAT-01)); its two remaining questions (§9, Q1–Q2) were answered as recommended
+[CTR-CHAT-0001](../../decisions/CTR-CHAT-0001.md)); its two remaining questions (§9, Q1–Q2) were answered as recommended
 the same day. **Factory (owner-approved 2026-11-07):** `PqChat` is class 3 on the factory's generic path (factory index spec
 §8, `2026-11-07-factory-contract-index.md` on branch `ua-mtx-merge`); the `PqChat`-specific factory code this spec first
 proposed (`createPqChat`, `deployPqChatImplementation`, `PQCHAT_DOMAIN`, `isPqChat`, task PF1) is replaced by that path,
 mapped in §11; `ChainEnv` (spec `2026-11-07-chain-neutral-releases.md`, same branch) applies to `PqChat` instances.
 Status: **BUILT on branch `ua-mtx-merge`** (group 3c: PT1–PT6 as T84, T88–T93; the topics and votes in the body module
-`PqChatTopics`, CTR-TOK-30, 3C-D2); clients (PT7) **PLANNED**; the normative text is
+`PqChatTopics`, CTR-TOK-0030, 3C-D2); clients (PT7) **PLANNED**; the normative text is
 [`contracts/pqchat.md`](../../contracts/pqchat.md); Fable review 2026-11-10: approved with the corrections marked "Fable"
 here. UNAUDITED.
 
@@ -58,7 +58,7 @@ offers a separate UA for public use.
 PqChat", "1", no chain id, no address), the author signs `uaMessage(kind, PURPOSE_PQCHAT, typed(s))` as a `UASig`
 (single key or `msig` by quorum), the contract verifies through the registry's `requirePortable` (parent §14 O1). The type
 strings below differ from every session struct, so a session signature is never a topic record. No record carries a fee;
-a payer pays a relayer through `RelayFeeRouter` (CTR-MTX-27). Every write is relayable by anyone, fee 0 too.
+a payer pays a relayer through `RelayFeeRouter` (CTR-MTX-0027). Every write is relayable by anyone, fee 0 too.
 
 | Struct | Type string | Signed by |
 |---|---|---|
@@ -184,7 +184,7 @@ reads a log, and no reader needs one. Errors named per check: `PqTopicSeq`, `PqT
 `PqTopicUnknown`, plus the parent's `PqChatNonceUsed`.
 
 Change (owner 2026-11-27, G1, G2, G5 of the public-topics UI research §8; normative in
-[CTR-CHAT-29](../../contracts/pqchat.md#CTR-CHAT-29) to [CTR-CHAT-31](../../contracts/pqchat.md#CTR-CHAT-31)): each entry
+[CTR-CHAT-0029](../../contracts/pqchat.md#CTR-CHAT-0029) to [CTR-CHAT-0031](../../contracts/pqchat.md#CTR-CHAT-0031)): each entry
 keeps `postedAt` and each edit `editedAt` (block time, in the slots they already had); `entryOf` adds `postedAt`,
 `editedAt` and the latest version's `nonce`, `versionAt` that version's `nonce`, the original's `postedAt` and its
 `editedAt`; `entryRows(ids, viewer)` returns up to 64 rows of `entryOf` without `body`, with `bodyLength`, `up`, `down`,
@@ -230,7 +230,7 @@ Measured (plan 3c T90, stand-in verifier, state gas; Fable P3-1): post 1 KiB 3.0
 
 **Contract size.** Six entries, ≈ 18 views, the typehashes and checks: an estimate of +8–12 KB runtime on the `PqChat`
 release. Built (plan 3c T90; Fable P3-1): the release reached 34,223 B, past 3C-D2's 33,594 B line, so the topics and
-votes moved into the body module `PqChatTopics` (CTR-TOK-30: a `DELEGATECALL` module pinned in the class env, not a second
+votes moved into the body module `PqChatTopics` (CTR-TOK-0030: a `DELEGATECALL` module pinned in the class env, not a second
 kind): `PqChat` 24,771 B at the split (24,883 B with the Fable fixes), `PqChatTopics` 16,396 B; the `_above64KiB` pin
 no longer exists.
 
@@ -284,7 +284,7 @@ the `ref` shape check, the nonce scope's `topicId` dimension, the list key (pare
 
 ## 9. Owner decisions and questions
 
-**Decisions of 2026-11-07** (owner; a Change on CTR-CHAT-01):
+**Decisions of 2026-11-07** (owner; a Change on CTR-CHAT-0001):
 
 - **D18 — Nothing hidden, no on-chain moderation.** Neither the topic owner, a moderator nor anyone else may hide an
   entry; the contract has no hide flag, no moderator role and no ban list. Every accepted entry stays listed for good. A
@@ -300,7 +300,7 @@ the `ref` shape check, the nonce scope's `topicId` dimension, the list key (pare
   2026-11-07).
 - **Cost:** the owner accepts the on-chain cost where storing on chain is cheap; §6 gives it per KiB.
 
-**Owner 2026-11-07: Q1 and Q2 answered as recommended** (a Change on CTR-CHAT-01): (Q1) no contract feature; the client
+**Owner 2026-11-07: Q1 and Q2 answered as recommended** (a Change on CTR-CHAT-0001): (Q1) no contract feature; the client
 posts the rest of a long text as replies by the same author, marked as continued; (Q2) an instance's owner UA has no power
 over sessions, topics, entries or votes; it is fixed at creation, with no transfer.
 
@@ -342,7 +342,7 @@ approved instead a generic catalogue (factory index spec `2026-11-07-factory-con
 
 | First proposed here | Becomes |
 |---|---|
-| `uint8 CLASS_PQCHAT = 3`, `ClassUnknown` for 0 and 4–255 | class id 3 in the CTR-TOK-28 table, no factory constant; ids `uint16`; `ClassUnknown` for 0 and any generic class with no release; `ownerUA` from `factoryInfo()` |
+| `uint8 CLASS_PQCHAT = 3`, `ClassUnknown` for 0 and 4–255 | class id 3 in the CTR-TOK-0028 table, no factory constant; ids `uint16`; `ClassUnknown` for 0 and any generic class with no release; `ownerUA` from `factoryInfo()` |
 | `PQCHAT_DOMAIN = 254`, `publishPqChatEnv`, `pqChatEnvOf`, `latestPqChatEnvVersion` | `publishClassEnv(3, 0, …)`, `classEnvOf`, `latestClassEnvVersion` |
 | `deployPqChatImplementation`, `pqChatReleaseOf`, `pqChatImplementationOf`, `deprecatePqChat`, `isPqChatDeprecated`, `latestPqChatVersion`, `PqChat*` events and errors | `deployImplementation(ReleaseId(3, 0, v), …)`, `classReleaseOf`, `deprecateRelease`, `latestClassVersion`, `ReleaseDeployed` / `ReleaseDeprecated`, the generic errors; checks by `factoryInfo()` instead of `factory()` / `chainUid()` |
 | `createPqChat(uint64 version, bytes32 ownerUA, bytes32 salt)`, `initialize(msg.sender, version, ownerUA)`, `PqChatCreated`, `isPqChat` | `createInstance(ReleaseId(3, 0, v), salt, abi.encodeCall(IPqChat.initialize, (ownerUA)))`; `initialize(bytes32 ownerUA)`; `InstanceCreated`; `infoOf(a).contractClass == 3 && version != 0` (node: `factory_class(3)`) |

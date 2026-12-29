@@ -6,7 +6,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {ISCaaSDex} from "../../src/dex/ISCaaSDex.sol";
 import {IPqChat} from "../../src/pqchat/IPqChat.sol";
 
-/// Owner 2026-11-12, Fable recheck 2 P3-7 (NODE-JOB-26): `smartcontracts/vectors/factory/create_config.json` pins a creation's
+/// Owner 2026-11-12, Fable recheck 2 P3-7 (NODE-JOB-0026): `smartcontracts/vectors/factory/create_config.json` pins a creation's
 /// named config against the contracts' own structs: its `initArgs` is `abi.encode` of `IFactoryToken.TokenConfig` /
 /// `ISCaaSDex.DexConfig` built here, `initHash` its keccak, and every named field of `config` equals the struct's field of that
 /// name. A field added, removed, retyped or moved in Solidity fails here (or does not compile) until the vector is rewritten:
@@ -23,7 +23,7 @@ contract CreateConfigKatTest is Test {
         c.roles.guardian = _w(0x03);
         c.roles.issuer = _w(0x04);
         c.roles.compliance = _w(0x05);
-        c.roles.burner = _w(0x06); // round 3zb (CTR-GOV-29): the sixth seat
+        c.roles.burner = _w(0x06); // round 3zb (CTR-GOV-0029): the sixth seat
         (c.initialSupply, c.initialHolder) = (1000, _a(0x40));
         c.legs = new IFactoryToken.Leg[](2);
         c.legs[0] = IFactoryToken.Leg(_a(0x11), 1, 2);
@@ -34,14 +34,14 @@ contract CreateConfigKatTest is Test {
         (c.conf.disclosureMode, c.conf.auditorMode, c.conf.minDecoyFee) = (1, 2, 6);
         (c.conf.pqzVerifyMode, c.conf.pqzVerifierUA, c.conf.pqzVerifierFixed) = (1, _w(0x99), true);
         (c.conf.proofStore, c.conf.verifierFee, c.conf.verifierFeeMax) = (1, 7, 9);
-        (c.conf.pqzOwnKey, c.conf.pqzOpening) = (true, true); // the three-key model (CTR-PQZ-37)
+        (c.conf.pqzOwnKey, c.conf.pqzOpening) = (true, true); // the three-key model (CTR-PQZ-0037)
         (c.grantDelay, c.rescueTo, c.maxSupply) = (3600, _a(0x5e), 5000);
-        c.maxWrapSupply = 4000; // round 3zc (CTR-GOV-30): after `maxSupply`
+        c.maxWrapSupply = 4000; // round 3zc (CTR-GOV-0030): after `maxSupply`
         c.reg = IFactoryToken.RegulatedParams(_a(0xc0), 3, 4, _w(0x7e), _w(0x7a));
     }
 
     function _dex() internal pure returns (ISCaaSDex.DexConfig memory d) {
-        // CTR-DEX-32 (fix2-dex): `features` (bit 29 CLOSED_MARKETS) and `lockedFeatures` set and lockable at creation
+        // CTR-DEX-0032 (fix2-dex): `features` (bit 29 CLOSED_MARKETS) and `lockedFeatures` set and lockable at creation
         d = ISCaaSDex.DexConfig(_w(0xad), 1000, _a(0x7e), true, 3600, _a(0x5e), uint256(1) << 29, uint256(1) << 12);
     }
 
@@ -73,7 +73,7 @@ contract CreateConfigKatTest is Test {
 
     /// Owner 2026-11-12 (`mtxCreateInstance`, both forms): the `instance` row is a generic creation of `PqChat` by `creator`; its
     /// `initCall` is the class's catalogued initializer of the named `config` (`IPqChat.initialize(owner, sigStore)`, the
-    /// default `sigStore` 2 `sstore2`, CTR-CHAT-23), the bytes a job sends as `init_call` or the node builds from `config`;
+    /// default `sigStore` 2 `sstore2`, CTR-CHAT-0023), the bytes a job sends as `init_call` or the node builds from `config`;
     /// `initHash` its keccak.
     function test_instanceInitCallKat() public {
         bytes32 creator = _w(0xc1);

@@ -5,7 +5,7 @@ description: Use when preparing, running or fixing a review of a SCaaS spec, pla
 
 # SCaaS review
 
-The rule is [ARCH-POS-22](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
+The rule is [ARCH-POS-0022](../../../docs/review.md): every review covers the 13 dimensions of `docs/review.md` §1, divided into
 areas. This skill is the procedure; `docs/review.md` is the authority. If the current checkout lacks it, read it from the
 integration branch: `git show origin/ua-rs-sign:docs/review.md`, or `origin/dev` once that branch is renamed.
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-10, F8). The node's own conformance test
+//! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
 use scaas_rpc::node::{NodeClient, NodeOutcome, UaMetaTxReq, BODY_MAX, OP_BODY_MAX};
 use scaas_rpc::{Class, Endpoint, EndpointAuth, NodeList, Policy, RpcError, Secret};
@@ -118,7 +118,7 @@ async fn an_op_that_is_not_an_object_is_argument() {
     assert!(c.submit_op_at(0, 1, &op()).await.is_ok(), "control");
 }
 
-/// NODE-GW-08: `/v1/op` takes a body of `OP_BODY_MAX` bytes and refuses one byte more unsent; `/v1/ua-metatx` keeps
+/// NODE-GW-0008: `/v1/op` takes a body of `OP_BODY_MAX` bytes and refuses one byte more unsent; `/v1/ua-metatx` keeps
 /// `BODY_MAX` (64 KiB). Each bound with its positive control.
 #[tokio::test]
 async fn each_route_refuses_a_body_above_its_cap_unsent() {
@@ -246,7 +246,7 @@ async fn revert_data_is_kept() {
     }
 }
 
-/// T13 S4 (CLI-RPC-11): a gateway's `intent_id` is endpoint text (cut to 256 bytes, control characters removed); its
+/// T13 S4 (CLI-RPC-0011): a gateway's `intent_id` is endpoint text (cut to 256 bytes, control characters removed); its
 /// `revert_data` is kept only as hex of at most 4 KiB (else none). Controls: `queued_202_and_duplicate_200`,
 /// `revert_data_is_kept`.
 #[tokio::test]
@@ -313,7 +313,7 @@ async fn a_gateways_intent_id_and_revert_data_are_bounded() {
     }
 }
 
-/// NODE-GW-02's HMAC: `X-Scaas-Timestamp`, a 16-byte base64url `X-Scaas-Nonce`, `X-Scaas-Signature = hex(HMAC-SHA256(secret, ts
+/// NODE-GW-0002's HMAC: `X-Scaas-Timestamp`, a 16-byte base64url `X-Scaas-Nonce`, `X-Scaas-Signature = hex(HMAC-SHA256(secret, ts
 /// "." nonce "." METHOD " " path?query "\n" body))`, recomputed here; another body gives another signature.
 #[tokio::test]
 async fn hmac_headers_follow_node_gw_02() {

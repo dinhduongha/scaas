@@ -7,8 +7,8 @@
 //! decryption. Order (C14): the record is prepared (nothing signed), the app posts the item (`ArweaveFiles::upload_file`, kept
 //! until settled with `keep_up`), [`PqVault::check_uploaded`] reads the object back once through the gateway list and checks
 //! its `ctSha256`, and only then [`PqVault::confirm_file`] signs it: a vault never names an object nobody can read. A reader
-//! fetches the object on its user's action only (CLI-PQV-05) and opens it with [`PqVault::open_file`]; a failure is the
-//! device's to show and nothing sent depends on it (ARCH-POS-13). UNAUDITED.
+//! fetches the object on its user's action only (CLI-PQV-0005) and opens it with [`PqVault::open_file`]; a failure is the
+//! device's to show and nothing sent depends on it (ARCH-POS-0013). UNAUDITED.
 use crate::item::{Field, Item};
 use crate::keys;
 use crate::records::{hex, unhex, ItemRecord, B32};
@@ -46,7 +46,7 @@ pub struct FileUpload {
     pub ct_sha256: [u8; 32],
 }
 
-/// A `file` item built for the review and not signed (CLI-SDK-36), with its upload. [`PqVault::confirm_file`] signs it only
+/// A `file` item built for the review and not signed (CLI-SDK-0036), with its upload. [`PqVault::confirm_file`] signs it only
 /// once [`PqVault::check_uploaded`] read the object back (C14).
 #[derive(Debug)]
 pub struct PreparedFile {

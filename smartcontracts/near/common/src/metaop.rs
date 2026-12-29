@@ -55,7 +55,7 @@ impl MetaOp {
 /// A DEX order (spec §3.6, plan Task 8): signed through its trade leg, op 1 with `to = Near(dex)`, `relayer =
 /// Some(dex)`, `amount = sell_amount`, `extra = sha256(Borsh(Order))`; the order travels verbatim. Fill-or-kill: a
 /// fill moves the whole `sell_amount` and pays at least `min_buy` of `buy_token`. `relayer`: the settlement submitter
-/// (CTR-DEX-09), `None` = any. `expiry` in seconds; no leg moves after it.
+/// (CTR-DEX-0009), `None` = any. `expiry` in seconds; no leg moves after it.
 #[near(serializers = [borsh])]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Order {

@@ -2,7 +2,7 @@
 //! The vault screens (plan T14 part A, spec §5.10; feature `pqvault`): the list (each vault's id, chain, creator, admins and
 //! members; a pending one marked, offering accept and decline), an unlocked vault's items by type and title, and an item
 //! (type, title, each field; a secret field drawn as the fixed placeholder unless it is the one revealed). The UNAUDITED label
-//! first on each (CLI-PQV-08), then the instance and where it came from (owner 2026-11-27). Every string is `Inert`.
+//! first on each (CLI-PQV-0008), then the instance and where it came from (owner 2026-11-27). Every string is `Inert`.
 //! UNAUDITED.
 
 use super::layout::{scroll, wrapped};

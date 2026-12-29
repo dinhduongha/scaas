@@ -1,4 +1,4 @@
-"""Account app on localnet (near-algorand T12; spec §4.1, §4.3, §4.6; NET-ALL-04, CTR-ACC-03; R7, R8, R11; parity with
+"""Account app on localnet (near-algorand T12; spec §4.1, §4.3, §4.6; NET-ALL-0004, CTR-ACC-0003; R7, R8, R11; parity with
 the NEAR account of Task 5: smartcontracts/near/integration/tests/account.rs)."""
 
 import base64
@@ -247,7 +247,7 @@ def test_add_key_native_sender_is_the_address(account, relayer, make):
         )
 
 
-# ---------------------------------------------------------------- passkeys (NET-ALL-04)
+# ---------------------------------------------------------------- passkeys (NET-ALL-0004)
 def test_origin_and_rp_checked(account, relayer):
     dave = PasskeyKey("dave")
     h, other = dave.ua(), "https://app.scaas.test"
@@ -371,7 +371,7 @@ def test_origin_cap(account, relayer):
     assert len(account.record(erin.ua())["origins"]) == 8
 
 
-# ---------------------------------------------------------------- recovery (CTR-ACC-03)
+# ---------------------------------------------------------------- recovery (CTR-ACC-0003)
 def recovery_setup(account, relayer):
     """`erin` (key nonce 1) with guardian `g` (a UA); `g` starts a recovery adding `frank` (a stranger cannot)."""
     erin, g, frank, mallory = EdKey("erin"), EdKey("guardian"), EdKey("frank"), EdKey("mallory")
@@ -400,7 +400,7 @@ def test_recovery_after_delay_only(account, relayer):
     with no("not the subject's guardian"):
         account.key_op(relayer, "mtx_finish_recovery", mallory, to=h, mbr=rec_mbr(1))
     account.key_op(relayer, "mtx_finish_recovery", g, nonce=1, to=h, mbr=SLOT)
-    rec = account.record(h)  # CTR-ACC-03: the key is added, none removed
+    rec = account.record(h)  # CTR-ACC-0003: the key is added, none removed
     assert (rec["keys"], rec["ready_at"], rec["nonce"]) == ([erin.id, frank.id], 0, 2)
     with no("no recovery pending"):
         account.key_op(relayer, "mtx_finish_recovery", g, nonce=2, to=h)

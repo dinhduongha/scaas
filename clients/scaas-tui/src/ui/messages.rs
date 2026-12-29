@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The TUI's own message per error code (spec §11, CLI-TUI-05, CLI-SDK-13): one English line per code it knows, appended
+//! The TUI's own message per error code (spec §11, CLI-TUI-0005, CLI-SDK-0013): one English line per code it knows, appended
 //! only, as the codes are. An error is drawn by its code and this line; a code the table does not know is drawn as itself.
 //! The codes keep their layer's names (`scaas-sdk`, `scaas-rpc`, `ua-rs`, the TUI's start-up refusals). A node's own
 //! `code` never comes here: it is drawn by its pattern (`text::node_code`), its `detail` only on request. UNAUDITED.
@@ -451,7 +451,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "PqVaultNoIndex",
         "no index vault: accept and decline write into it",
     ),
-    // the user profiles' store (user-profiles spec §11, CLI-UPR-22): the SDK's codes; the TUI opens none yet (plan T15)
+    // the user profiles' store (user-profiles spec §11, CLI-UPR-0022): the SDK's codes; the TUI opens none yet (plan T15)
     (
         "ProfileInUse",
         "the user profile is in use by another process",

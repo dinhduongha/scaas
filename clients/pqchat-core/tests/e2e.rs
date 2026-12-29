@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T11 (CLI-PQC-12): the real-crypto end-to-end run, local (gate `pqc-e2e`; `#[ignore]`: anvil, forge, cast,
+//! Plan T11 (CLI-PQC-0012): the real-crypto end-to-end run, local (gate `pqc-e2e`; `#[ignore]`: anvil, forge, cast,
 //! smartcontracts/evm/lib and Docker). Real keys, real wraps, real ciphertexts: every honest write through `pqchat-core` over
 //! the SDK into `anvil --enable-tx-gas-limit` after its positive control; the Matrix store a Synapse in Docker; writes an
 //! honest client refuses only through the hostile harness (`tests/hostile/`).
@@ -21,7 +21,7 @@ mod matrix;
 use matrix::{LastN, Synapse, SynapseWitness};
 use pqchat_core::matrix::MatrixTransport;
 
-/// The test transport over Synapse passes T8's conformance test (CLI-PQC-05, K9).
+/// The test transport over Synapse passes T8's conformance test (CLI-PQC-0005, K9).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs Docker and the Synapse image (gate pqc-e2e)"]
 async fn e2e_matrix_conformance() {
@@ -159,7 +159,7 @@ fn texts(pq: &PqChat, sid: &str) -> Vec<(String, Content)> {
         .collect()
 }
 
-/// The plan's steps in their order on one chain and one homeserver (CLI-PQC-12): 1:1 session with the Matrix room and the
+/// The plan's steps in their order on one chain and one homeserver (CLI-PQC-0012): 1:1 session with the Matrix room and the
 /// chain store, send and decrypt, a Matrix-only 1:1 session (B invited by its contact card's id), a group rekey with removal
 /// (and the removed member's writes refused by the contract through the hostile harness), a fresh device (S2 from the room's
 /// history), C's competing child at R1, replicas, a public topic, the fixtures of the plan's mutants, and the long chain.
@@ -845,7 +845,7 @@ async fn run() {
         content_hash: pqchat_core::model::ZERO32.into(),
     };
     assert_eq!(pb.resolve_ref(&r).await, RefState::Verified);
-    // G5 (CTR-CHAT-31): a pinned contentHash is checked against the version rebuilt from state: its version 1's digest
+    // G5 (CTR-CHAT-0031): a pinned contentHash is checked against the version rebuilt from state: its version 1's digest
     // verifies, another hash is no version of it
     let pinned = PqEntryRef {
         content_hash: pb.content_hash_at(&on1, &e1, 1).await.unwrap(),
@@ -979,7 +979,7 @@ async fn run() {
 
     // --- mutant 11's fixture: a session record A signed with a `sealedInfo` sealed under its own K that is not in K5's
     // canonical form (the hostile harness, the vectors build); B's new device opens nothing and joins nothing from it. Until
-    // CLI-PQC-15 the fixture changed S2's `sealedInfo` in the endpoint's `sessionOf` answer; S2's record is now judged by its
+    // CLI-PQC-0015 the fixture changed S2's `sealedInfo` in the endpoint's `sessionOf` answer; S2's record is now judged by its
     // author's kept signature first (DropReason::Signature, `SessionUnknown`), so the info check is reached only by a record
     // its author signed with that info
     // the old fixture's read, kept as the evidence of why it went stale: a `sessionOf` answer whose `sealedInfo` differs
@@ -1131,7 +1131,7 @@ async fn run() {
         reverted.join(" ")
     );
 
-    // --- the long chain (CLI-PQC-14): A sends 5,000 texts in S2; B's store with a client serving only the room's last 10
+    // --- the long chain (CLI-PQC-0014): A sends 5,000 texts in S2; B's store with a client serving only the room's last 10
     // events shows all 10
     const LONG: usize = 5000;
     for i in 0..LONG {

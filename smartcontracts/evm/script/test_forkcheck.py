@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""Offline checks of forkcheck.py (NET-EVM-18's five deploy checks) on synthetic forge artifacts and fake RPC nodes (no chain,
+"""Offline checks of forkcheck.py (NET-EVM-0018's five deploy checks) on synthetic forge artifacts and fake RPC nodes (no chain,
 no forge, no anvil; the anvil run is the gate step `forkcheck`):
   python3 -I script/test_forkcheck.py [<test name>…]      (from smartcontracts/evm)
 A failing test prints `FAIL <name>` and exits 1. UNAUDITED tooling."""
@@ -160,7 +160,7 @@ def write(root, rel, obj):
 
 def profile_and_set_gate():
     with tempfile.TemporaryDirectory() as t:
-        # no file: only the reset chain and a local anvil are amsterdam (ARCH-POS-20, review P1-1); any other key refused
+        # no file: only the reset chain and a local anvil are amsterdam (ARCH-POS-0020, review P1-1); any other key refused
         assert f.chain_profile("scaas-testnet", t) == {"evmFork": "amsterdam"}
         f.set_gate("scaas-testnet", t)
         assert (

@@ -42,7 +42,7 @@ import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 
-/// @notice Service pull (spec 2026-11-09-service-pull §3, §11; proposed CTR-MTX-32; plan T77), on a `NORMAL` token with the
+/// @notice Service pull (spec 2026-11-09-service-pull §3, §11; proposed CTR-MTX-0032; plan T77), on a `NORMAL` token with the
 ///         UA ledger on (`UALedgerBase`): the reference service `RefServiceEscrow` (test only), its positive controls for
 ///         every payer class (a native EOA, a derived single-key UA, an `msig` UA, a `SmartKeyAccount` by ERC-1271, a
 ///         Hedera 64-byte payer), relayed directly and through `RelayFeeRouter` (the fee in the pulled token on one lane,
@@ -234,7 +234,7 @@ contract ServicePullTest is UALedgerBase {
         RefServiceEscrow.Deposit memory op = _dep(_pad(address(acct)), "ska");
         MetaTxLib.UAMetaTransfer memory t = _pull(op);
         IUARegistry.UASig memory a;
-        // the key signs the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-02)
+        // the key signs the token's `UAMetaTransfer` nested in ERC-7739 `TypedDataSign` (CTR-ACC-0002)
         bytes32 app = Erc7739Kit.separator(address(tok));
         bytes32 c = MtxHash.hashStruct(t);
         assertEq(keccak256(abi.encodePacked(hex"1901", app, c)), tok.mtxTransferDigest(t));

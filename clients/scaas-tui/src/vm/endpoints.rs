@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The endpoints screen (spec §7, CLI-TUI-06, CLI-RPC-04, CLI-RPC-05, CLI-RPC-11): per chain profile in use, its RPC policy with
+//! The endpoints screen (spec §7, CLI-TUI-0006, CLI-RPC-0004, CLI-RPC-0005, CLI-RPC-0011): per chain profile in use, its RPC policy with
 //! `n` and what it tolerates, the RPC list and the gateway list apart, per endpoint its index, label, class, host (userinfo,
 //! port, path and query dropped; an IDN as punycode) or the label only (`show = "label"`), "decides" on the first of each
 //! list, and its health as the SDK reports it. The model holds no URL: the host is cut out when it is built. UNAUDITED.
@@ -71,7 +71,7 @@ pub fn failure(k: FailureKind) -> &'static str {
     }
 }
 
-/// `n` endpoints under `policy`: how a read stands and what it tolerates (CLI-RPC-04, CLI-RPC-05).
+/// `n` endpoints under `policy`: how a read stands and what it tolerates (CLI-RPC-0004, CLI-RPC-0005).
 pub fn tolerance(policy: Policy, n: usize) -> String {
     match policy {
         Policy::Failover => "failover: each read is answered by one endpoint, in list order".into(),
@@ -154,7 +154,7 @@ impl Endpoints {
     }
 }
 
-/// Per chain profile, its gateways' labels in its order (the quote names them by index; CLI-TUI-06: the fan-out is the chain profile's).
+/// Per chain profile, its gateways' labels in its order (the quote names them by index; CLI-TUI-0006: the fan-out is the chain profile's).
 pub fn gateway_labels(
     chain_profiles: &[ChainProfile],
 ) -> std::collections::BTreeMap<String, Vec<Inert>> {

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The App's public topics view (plan T14 part C, spec §5.10, CLI-TUI-31; feature `pqchat`): a UA row's view of the chain's
+//! The App's public topics view (plan T14 part C, spec §5.10, CLI-TUI-0031; feature `pqchat`): a UA row's view of the chain's
 //! PqChat instance, opened from its operations list as T9's DEX. Every read is a command the Runner runs over `pqchat-core`;
 //! every write (create and update a topic, set a writer, post, reply, edit, vote) is a form whose `pqchat-core` `Prepared`
-//! (nothing signed) goes through the review and gate of spec §6 (`Msg::Prepared`), then `pqchat confirm` (CLI-PQC-21):
+//! (nothing signed) goes through the review and gate of spec §6 (`Msg::Prepared`), then `pqchat confirm` (CLI-PQC-0021):
 //! relayed by the chain's gateways by default; `p` on the review builds it again for the payer's own transaction, whose call
 //! is sent on the confirm only within the reviewed quote, else after a second review. A vote key opens its form and builds it
 //! at once (the review still gates it). No read, tick or event emits a write. UNAUDITED.
@@ -225,7 +225,7 @@ impl App {
         if let Some((addr, _)) = f.op.as_ref().and_then(|c| c.payers.first()).cloned() {
             send::set(&mut f, send::PAYER, &addr);
         }
-        // CLI-PQC-21: relayed by default; the payer's transaction only on the user's `p` on the review
+        // CLI-PQC-0021: relayed by default; the payer's transaction only on the user's `p` on the review
         if let Some(c) = f.op.as_mut() {
             c.path = SubmitPath::Gateway;
         }
@@ -387,7 +387,7 @@ impl App {
                 }
                 return Ok(vec![]);
             }
-            // CLI-PQC-21: the payer's fresh call's second review, or signed and not sent
+            // CLI-PQC-0021: the payer's fresh call's second review, or signed and not sent
             Msg::TopicAgain { id, r } => {
                 if !self.busy_review(&id) {
                     return Ok(vec![]);

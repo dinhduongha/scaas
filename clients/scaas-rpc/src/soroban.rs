@@ -398,10 +398,10 @@ pub enum Simulation {
     },
 }
 
-/// `sendTransaction`'s status of a well-formed answer, as CLI-RPC-08 merges it.
+/// `sendTransaction`'s status of a well-formed answer, as CLI-RPC-0008 merges it.
 pub use crate::family::SendOutcome;
 
-/// The merge of a send (CLI-RPC-08): never a final verdict on the transaction ([`Soroban::transaction_at`] decides).
+/// The merge of a send (CLI-RPC-0008): never a final verdict on the transaction ([`Soroban::transaction_at`] decides).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Broadcast {
     Sent {
@@ -657,7 +657,7 @@ impl Soroban {
         }
     }
 
-    /// CLI-RPC-08: the envelope of `tx` (its XDR) with `signatures` (each the key's hint and its 64 bytes) built once, the same
+    /// CLI-RPC-0008: the envelope of `tx` (its XDR) with `signatures` (each the key's hint and its 64 bytes) built once, the same
     /// bytes to the first endpoint or to all, concurrently; the id [`tx_id`] computed before any request. `PENDING` or
     /// `DUPLICATE` with that id accepts; another id, `ERROR` and `TRY_AGAIN_LATER` refuse (the reason capped); a failure is
     /// unreachable. `Sent` when one accepted, else `Rejected`; neither is final.

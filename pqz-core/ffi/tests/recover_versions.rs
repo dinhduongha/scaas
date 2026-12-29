@@ -15,7 +15,7 @@ fn keys(tag: u8, n: u8) -> Vec<Key> {
         .collect()
 }
 
-/// CTR-PQZ-19: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ be32(counter) ‖ salt)`.
+/// CTR-PQZ-0019: `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2", info = chainUid ‖ token ‖ fromUA ‖ be32(counter) ‖ salt)`.
 fn seed_enc(key_seed: &[u8; 32], salt: &[u8; 16]) -> [u8; 32] {
     let mut info = vec![0x77; 32 + 20 + 32];
     info.extend_from_slice(&5u32.to_be_bytes());

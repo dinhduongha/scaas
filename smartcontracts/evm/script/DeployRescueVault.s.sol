@@ -5,7 +5,7 @@ import {Script, console} from "forge-std/Script.sol";
 import {RescueVault} from "../src/governance/RescueVault.sol";
 import {RescueLib} from "../src/governance/RescueLib.sol";
 
-/// @notice The dev rescue vault (CTR-GOV-25; spec superpowers/specs/2026-11-12-rescue-vault.md §5): deploy it through the
+/// @notice The dev rescue vault (CTR-GOV-0025; spec superpowers/specs/2026-11-12-rescue-vault.md §5): deploy it through the
 ///         deterministic deployer if it is not there, then catch it up by the public admin log. Any funded account may run
 ///         it; it holds no power over the vault. It deploys the committed init code `rescue-vault-init.hex` (creation code and
 ///         constructor arguments, as built by solc 0.8.37 at the pinned settings), never a fresh compile, so a later compiler

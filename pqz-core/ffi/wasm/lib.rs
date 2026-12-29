@@ -92,7 +92,7 @@ pub unsafe extern "C" fn precompile_v(input: *const u8, n: u32) -> u32 {
     }
 }
 
-/// `pqz_offchain::verify_offchain` on the input (the off-chain verifier's entry: also PQZL_SPLIT_ID, three-key spec K3-4): 1 =
+/// `pqz_offchain::verify_offchain` on the input (the off-chain verifier's entry: also PQZL_SPLIT_ID, three-key spec K3-0004): 1 =
 /// accepted, 0 = refused, 2 = a node fault
 ///
 /// # Safety

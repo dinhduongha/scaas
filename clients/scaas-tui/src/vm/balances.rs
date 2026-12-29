@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Balances and tokens (spec §5.4; CLI-SDK-15, CLI-TUI-05, CLI-TUI-08 (8)): one account's balances on one chain at one block
+//! Balances and tokens (spec §5.4; CLI-SDK-0015, CLI-TUI-0005, CLI-TUI-0008 (8)): one account's balances on one chain at one block
 //! (`wallet balances`) beside the chain's tokens (`wallet tokens`, the factory's index too where the chain profile has one). Amounts
 //! are the SDK's decimal strings of the smallest unit; the decimal point is placed on the string ([`decimal`]), never by
 //! arithmetic, so no amount is parsed or bounded. A token is `unlisted` unless `wallet tokens` says it is on the chain profile's

@@ -35,7 +35,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 /// address on context A with the real UA-2a/UA-2b verifiers. Every row's struct (built from the file's typed data)
 /// hashes to the file's digest here, every auth passes (native: ECDSA over the digest; derived: `requireAuthorized`
 /// under `metatx`), and every `UAMetaTransfer` row really executes. Gas of `mtxExecuteTransfer` per signer is logged.
-/// UA-5a (accounts.md CTR-UA-26/28, metatx.md CTR-MTX-05/06): the `burn` rows execute under `uaExecute`, the
+/// UA-5a (accounts.md CTR-UA-0026/0028, metatx.md CTR-MTX-0005/0006): the `burn` rows execute under `uaExecute`, the
 /// `unwrapToUA` rows are checked as the `call` rows, every `payeeFee` row executes `mtxPayWithPayeeFee` (gas logged).
 contract UAMetaTx3VectorsTest is UARegistryBase {
     string internal sj;

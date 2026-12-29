@@ -733,7 +733,7 @@ fn cross_implementation_vector() {
     assert!(api
         .secp256k1_verify(&sha256(&doc), &sig, &key.pk())
         .unwrap());
-    // CTR-MTX-27 `ref` of a call on `contract` (canonical 0x44 × 32), read by `adapters/cosmos.rs` too.
+    // CTR-MTX-0027 `ref` of a call on `contract` (canonical 0x44 × 32), read by `adapters/cosmos.rs` too.
     let relay = br#"{"record":{"note":"hello"}}"#;
     let got = format!(
         "from={from}\nto={to}\ncontract={contract}\npayload={}\ndigest={}\ndoc_sha256={}\nsig={}\nrelay_chain=scaas-1\nrelay_msg={}\nrelay_ref={}",
@@ -748,7 +748,7 @@ fn cross_implementation_vector() {
     assert_eq!(got, include_str!("vector.txt").trim_end());
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26: RelayPayMeta
+// ------------------------------------------------------------------ CTR-MTX-0026: RelayPayMeta
 
 fn paymeta_rows() -> Vec<serde_json::Value> {
     serde_json::from_str(include_str!(
@@ -925,7 +925,7 @@ fn cosmos_pay_meta_mismatch_and_replay() {
     assert_eq!(balance(&w.app, &w.t1, &payee), 25);
 }
 
-// ------------------------------------------------------------------ CTR-MTX-27: relayfee + relayexec
+// ------------------------------------------------------------------ CTR-MTX-0027: relayfee + relayexec
 
 /// Test-only target: `{"record":{…}}` stores the sender it sees, `{"fail":{}}` errors, `{"call":{contract, msg}}`
 /// forwards `msg` (base64) to `contract`.
@@ -1509,7 +1509,7 @@ fn relay_fee_attacker_cannot_pre_burn_ref() {
     assert_eq!(balance(&w.app, &t1, relayer.as_str()), 30);
 }
 
-/// CTR-MTX-27 conformance: re-entry into the router (a target calling `Relay` back) is refused.
+/// CTR-MTX-0027 conformance: re-entry into the router (a target calling `Relay` back) is refused.
 #[test]
 fn relay_fee_reentry_refused() {
     let mut w = world();
@@ -1549,7 +1549,7 @@ fn relay_fee_reentry_refused() {
     relay_fee(&mut w, &r, &relayer, &r.probe.clone(), RECORD, &inner, &bob).unwrap();
 }
 
-/// Fix 1 (CTR-MTX-13): a router with an admin could be migrated into code that settles its bound payments without
+/// Fix 1 (CTR-MTX-0013): a router with an admin could be migrated into code that settles its bound payments without
 /// the call, so `Relay` refuses while the router's own `ContractInfo.admin` is set.
 #[test]
 fn relay_fee_router_with_admin_refused() {
@@ -1650,7 +1650,7 @@ fn relay_fee_target_is_router_refused() {
     assert_eq!(seen(&w, &r.probe), None);
 }
 
-/// CTR-MTX-27 conformance "a UA payer works": a passkey (secp256r1, derived address) payer through the router.
+/// CTR-MTX-0027 conformance "a UA payer works": a passkey (secp256r1, derived address) payer through the router.
 #[test]
 fn relay_fee_passkey_payer() {
     let mut w = world();

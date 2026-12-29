@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! A received message (CLI-PQC-07, CLI-PQC-14): the checks in their order, each reached only after the ones before it pass:
+//! A received message (CLI-PQC-0007, CLI-PQC-0014): the checks in their order, each reached only after the ones before it pass:
 //! the envelope opens (`envelope`), its record decodes within bounds (`decode`), its portable signature verifies against the
 //! sender's registry record (`signature`), the sender is a member of the epoch as its home orders it (`member`), its
 //! `messageId` is new (`duplicate`), its counter is fresh in its scope (`counter`); only then is its chain walked, at most
@@ -22,7 +22,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
 
-/// CLI-PQC-14's walk bound.
+/// CLI-PQC-0014's walk bound.
 pub const WALK_MAX: u64 = 1 << 20;
 /// Chain positions held per session; the least recently used is dropped.
 pub const POSITIONS_MAX: usize = 64;
@@ -40,7 +40,7 @@ pub const TAG: usize = 16;
 pub const EPOCH_STEPS: usize = 64;
 /// Distinct devices read per (epoch, sender) (review C-1): a record from one more is dropped (`devices`) before any store write.
 pub const DEVICES_MAX: usize = 16;
-/// Epochs kept per session below the newest one put in use (review C-1, CLI-PQC-09): when epoch `n` is put in use, the items
+/// Epochs kept per session below the newest one put in use (review C-1, CLI-PQC-0009): when epoch `n` is put in use, the items
 /// of the session's epochs at or below `n - EPOCHS_KEPT` (seen counters, own counters, read positions) are pruned and their
 /// records dropped (`pruned`).
 // ponytail: a fixed count, not the head's completed ancestors walked; enough for a late send under a parent until its child is final
@@ -157,7 +157,7 @@ fn split(r: Result<Received, Unread>) -> Result<Result<Received, DropReason>, Pq
     }
 }
 
-/// An RPC failure of the registry read while checking a record's signature (CLI-PQC-07: not a failed check); any other `Err`
+/// An RPC failure of the registry read while checking a record's signature (CLI-PQC-0007: not a failed check); any other `Err`
 /// of [`PqChat::receive_checked`] is a store fault.
 pub(crate) fn unchecked(e: &PqChatError) -> bool {
     matches!(e, PqChatError::Sdk(scaas_sdk::SdkError::Rpc(_)))
@@ -188,7 +188,7 @@ impl PqChat {
         }
     }
 
-    /// [`PqChat::receive`] with an RPC error while verifying the record's signature apart (CLI-PQC-07: drop what fails, not
+    /// [`PqChat::receive`] with an RPC error while verifying the record's signature apart (CLI-PQC-0007: drop what fails, not
     /// what could not be checked): `Err`, nothing counted, the caller reads it again; so is a store fault ([`unchecked`]
     /// tells them apart).
     pub(crate) async fn receive_checked(
@@ -245,7 +245,7 @@ impl PqChat {
     }
 
     /// A message posted at `instance` (`messageAt(sessionId, index)`, a trusted read), only from a listed instance: on an
-    /// `sstore2` instance with the sender's kept signature verified (CLI-PQC-15); on a `none` one on the contract's check
+    /// `sstore2` instance with the sender's kept signature verified (CLI-PQC-0015); on a `none` one on the contract's check
     /// (K12), or refused under `require_signed_records`; then the sender's membership checked again at the home (`ep`, read
     /// there) and the checks after the signature. A store fault is [`Unread::Store`] by the store's code (review C-3),
     /// nothing counted.
@@ -295,7 +295,7 @@ impl PqChat {
         if r.session_id != ep.epoch.session_id || r.epoch_id != ep.epoch.id {
             return Err(DropReason::Control.into());
         }
-        // CLI-PQC-15: an `sstore2` instance keeps the message's signature, so it counts only when the sender's verifies; a
+        // CLI-PQC-0015: an `sstore2` instance keeps the message's signature, so it counts only when the sender's verifies; a
         // `none` one counts on the contract's check (K12), or is refused under `require_signed_records`
         if self.verifies(&ep.chain, instance).await? {
             let rec: serde_json::Value =
@@ -490,14 +490,14 @@ fn pending_key(session: &str) -> String {
 }
 
 impl PqChat {
-    /// How many chain positions `session` holds (CLI-PQC-14's bound: [`POSITIONS_MAX`]).
+    /// How many chain positions `session` holds (CLI-PQC-0014's bound: [`POSITIONS_MAX`]).
     pub fn held_positions(&self, session: &str) -> usize {
         self.chains().held(&session.to_ascii_lowercase())
     }
 
     /// The seed was locked (or the app starts with it locked): every chain position and epoch key handle released;
     /// positions are derived again, lazily, when a message needs one after the epochs are open again; Matrix events kept
-    /// until [`PqChat::resume`] (CLI-PQC-10).
+    /// until [`PqChat::resume`] (CLI-PQC-0010).
     pub fn locked(&self) {
         self.set_locked(true);
         self.chains().clear();
@@ -567,8 +567,8 @@ impl PqChat {
     }
 
     /// `ep` of `s` in use on this device: its envelopes read from now on, those kept for it read now; when it is a complete
-    /// child of an epoch in use, sends under the parent are held until the home's final block shows it (CLI-PQC-07); a
-    /// rekey naming a store the user has not confirmed is told (`StoresChanged`, CLI-PQC-06).
+    /// child of an epoch in use, sends under the parent are held until the home's final block shows it (CLI-PQC-0007); a
+    /// rekey naming a store the user has not confirmed is told (`StoresChanged`, CLI-PQC-0006).
     pub async fn use_epoch(
         &self,
         s: &SessionRef,
@@ -740,7 +740,7 @@ impl PqChat {
             }
             ep = match in_use(&id) {
                 Some(e) => e,
-                // a tree epoch's child opens only through a replay (CLI-PQC-17): the app replays, then sends
+                // a tree epoch's child opens only through a replay (CLI-PQC-0017): the app replays, then sends
                 None if self.tree_epoch(&ep.epoch.id).is_some() => {
                     return Err(PqChatError::EpochTaken)
                 }

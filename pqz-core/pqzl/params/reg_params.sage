@@ -2,10 +2,10 @@
 # Witness s1 = (s, e): 64 polys of R_q, q = 2^42 - 215, d = 64.
 pqz_verbose = 1
 name = "pqz_reg"
-q_fixed = 2^42 - 215    # CTR-PQZ-03, proof modulus = q (CTR-PQZ-09)
+q_fixed = 2^42 - 215    # CTR-PQZ-0003, proof modulus = q (CTR-PQZ-0009)
 pqz_L = 4               # X^64 + 1 splits into 4 factors mod q
 log2q = 42
-pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-03 target), checked by e_s1_proof.sage
+pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-0003 target), checked by e_s1_proof.sage
 d = 64
 
 m1 = 64                 # s (32) || e (32)

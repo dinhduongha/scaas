@@ -10,7 +10,7 @@ import {PqChat} from "../../src/pqchat/PqChat.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {PqChatBase} from "./PqChatBase.sol";
 
-/// CTR-CHAT-32 (owner 2026-11-28): `PqChat`'s size split is the external library `PqChatLib`, linked (a verified
+/// CTR-CHAT-0032 (owner 2026-11-28): `PqChat`'s size split is the external library `PqChatLib`, linked (a verified
 /// source shows its address): the release links it, the library holds no state opcode and does nothing on its own, and the
 /// three entries that use it keep their checks (their own suites: `PqChat.t.sol`, `PqChatEpochs.t.sol`,
 /// `PqChatMessages.t.sol`). **UNAUDITED.**

@@ -61,7 +61,7 @@ test("the wrap-limit errors decode by selector; five are liftable", () => {
   );
 });
 
-// Round 3zc (CTR-GOV-30, spec 2026-11-13-burner-wrap-caps.md §3.6, §4): the supply-cap errors decode by selector; six are liftable (a
+// Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.6, §4): the supply-cap errors decode by selector; six are liftable (a
 // wrap or mint above a cap, a setter's floor at its apply), the two shape refusals are not.
 test("the supply-cap errors decode by selector; six are liftable", () => {
   assert.equal(Object.keys(SUPPLY_CAP_ERRORS).length, 8);

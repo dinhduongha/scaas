@@ -28,7 +28,7 @@ interface IMetaTx {
     error Reentrancy();
     error SelfSender();
     error MtxBatchEmpty();
-    /// @notice The selector may not run inside `mtxBatch` (the PQZ ops, CTR-PQZ-21).
+    /// @notice The selector may not run inside `mtxBatch` (the PQZ ops, CTR-PQZ-0021).
     error MtxNotBatchable(bytes4 selector);
     error MtxBatchLengthMismatch();
 

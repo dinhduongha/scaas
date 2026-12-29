@@ -507,7 +507,7 @@ impl Instance {
         );
     }
 
-    /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-08).
+    /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-0008).
     pub fn confirm(&mut self) {
         self.wait_long(
             Duration::from_secs(120),
@@ -526,7 +526,7 @@ impl Instance {
         }
         self.wait_long(Duration::from_secs(60), "max cost");
         // the quote's lines came in after the first pass: read again from the top to the end (each read empties what was
-        // seen, CLI-TUI-08)
+        // seen, CLI-TUI-0008)
         for _ in 0..downs + 5 {
             self.key(b"\x1b[A");
         }

@@ -252,7 +252,7 @@ for (const x of keyRefusals) {
   must(e && (x.what === "native" || e.code === x.error), `refusal ${JSON.stringify(x)}`);
 }
 
-// ua-rs-sign T20c (owner 2026-11-08, CLI-SGN-29 Change): an imported key's UA, the derived kind of its own scheme only. One key
+// ua-rs-sign T20c (owner 2026-11-08, CLI-SGN-0029 Change): an imported key's UA, the derived kind of its own scheme only. One key
 // per network (the evm one is the BIP-39 test mnemonic's EOA key 0, so its address and its 0x0108 id stand side by side).
 const IMPORT_NETS = [
   ...Object.keys(NETWORKS).filter((n) => NETWORKS[n].curve === "secp256k1"),
@@ -613,7 +613,7 @@ for (const x of typedRefusals)
   );
 
 // the SCaaS builders' canonical step: a non-zero unbound relayer / feeRecipient (mode 0) is hashed as zero, nested too.
-// ua-mtx-merge (CTR-MTX-30, R46): the token's address `MetaTransfer`, `Burn` and `ReceiverFee` left; their rows are the `UA` structs'.
+// ua-mtx-merge (CTR-MTX-0030, R46): the token's address `MetaTransfer`, `Burn` and `ReceiverFee` left; their rows are the `UA` structs'.
 const meta = {
   from: ACCOUNT,
   to: PAYEE,
@@ -724,7 +724,7 @@ const set = (td, f) => {
 };
 const W = { chainId: 22779, chainUid: CHAIN_UID, now: NOW };
 // ua-mtx-merge (R12, R20, R39, R46): a payment, a payee fee, a SCaaS sell token's order and a wrap order are the `UA` structs
-// between 32-byte ids (`padId` of a native address); `PayMeta` v3 (CTR-MTX-26, T83) is `{salt, payNo, save, schema, body}`.
+// between 32-byte ids (`padId` of a native address); `PayMeta` v3 (CTR-MTX-0026, T83) is `{salt, payNo, save, schema, body}`.
 const [UA_ACCOUNT, UA_PAYEE] = [evm.padId(ACCOUNT), evm.padId(PAYEE)];
 const payment = evm.uaMetaTransferTypedData({
   ...domainOf,
@@ -1633,7 +1633,7 @@ const msigCases = [
   };
 });
 
-// CTR-UA-46 (pqvault plan R2): the open portable app namespace. Each app's purpose; an app record in its portable domain (exactly
+// CTR-UA-0046 (pqvault plan R2): the open portable app namespace. Each app's purpose; an app record in its portable domain (exactly
 // name, version, salt = appId) whose typed digest every row signs over; per signing kind the single key's uaMsg (ua-rs signs the
 // randomized kinds into rs_signatures.json appRows); an msig's member digest with the derived members' signatures (deterministic
 // kinds); a native member's ECDSA over the typed digest itself (valid under every appId for that digest: spec §4.1 (ii)).
@@ -2114,7 +2114,7 @@ const keyMap = (ms) =>
 const flatMembers = keyMap(flat);
 const nestedMembers = { ...keyMap(outer), ...keyMap(innerMs) };
 const lookup = (map) => (id) => map?.[id] ?? null;
-// the opener's accepted(id, index) (CTR-UA-37: memberAccepted of the chain's registry or an indexer): a row's `accepted` lists each
+// the opener's accepted(id, index) (CTR-UA-0037: memberAccepted of the chain's registry or an indexer): a row's `accepted` lists each
 // msig's accepted member indices; an index not listed is not accepted, a row without `accepted` passes no lookup
 const acceptedOf = (map) => (map ? (id, i) => map[id]?.includes(i) === true : undefined);
 const FLAT_ACCEPTED = { [H(flatUa)]: [0, 1, 2] };
@@ -2435,7 +2435,7 @@ const acceptance = [
     ),
     error: "ContainerSender",
   },
-  // member acceptance (CTR-UA-37, owner 2026-11-05): an msig sender opens only with its signers accepted at both levels
+  // member acceptance (CTR-UA-0037, owner 2026-11-05): an msig sender opens only with its signers accepted at both levels
   {
     id: "msig sender: a signing member not accepted (the msig active through a non-signer)",
     ...msigRow(flatC, flatUa, flatMembers, { [H(flatUa)]: [flatSigners[1], at(flat, 0x0108)].sort() }),
@@ -2462,7 +2462,7 @@ const acceptance = [
     error: "ContainerSender",
   },
   { id: "msig sender: no accepted lookup", ...msigRow(flatC, flatUa, flatMembers, null), error: "ContainerSender" },
-  // CTR-UA-44 (T26 A2-1): an updated msig is judged on its current structure (`msigCurrent`: id -> {msig: the msigOf bytes, enabled:
+  // CTR-UA-0044 (T26 A2-1): an updated msig is judged on its current structure (`msigCurrent`: id -> {msig: the msigOf bytes, enabled:
   // the msigStateOf bitmap, decimal}), at both levels; a slot counts only when accepted and enabled
   {
     id: "msig sender: updated to three of three (current), the first quorum refused",

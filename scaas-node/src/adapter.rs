@@ -122,7 +122,7 @@ pub trait ChainAdapter: Send + Sync {
     async fn lane_balance(&self, _lane: usize) -> Result<Option<u128>> {
         Ok(None)
     }
-    /// What a tx that landed paid (smallest unit), mined or reverted, for the hourly gas budget (R55, NODE-LANE-13). `Ok(None)`:
+    /// What a tx that landed paid (smallest unit), mined or reverted, for the hourly gas budget (R55, NODE-LANE-0013). `Ok(None)`:
     /// the family reports none, or it paid nothing. `Err`: unread, logged and counted by `follow`.
     async fn tx_fee(&self, _tx_id: &str) -> Result<Option<u128>> {
         Ok(None)
@@ -176,7 +176,7 @@ pub trait ChainAdapter: Send + Sync {
     fn in_call_share(&self, job: &Job) -> bool {
         call_share_by_kind(job)
     }
-    /// NODE-GW-07 at lane start: an EVM chain whose RPC's block 0 is not the configured `chain_uid` never runs a
+    /// NODE-GW-0007 at lane start: an EVM chain whose RPC's block 0 is not the configured `chain_uid` never runs a
     /// lane (review T4 I2). Default: nothing to check.
     async fn start_check(&self) -> Result<()> {
         Ok(())
@@ -188,7 +188,7 @@ pub trait ChainAdapter: Send + Sync {
     fn already_done(&self, _job: &Job, _reason: &str) -> bool {
         false
     }
-    /// NODE-LANE-09: what a refused build (the guard, the simulation) means for the job. Default: done ([`Self::already_done`]),
+    /// NODE-LANE-0009: what a refused build (the guard, the simulation) means for the job. Default: done ([`Self::already_done`]),
     /// or the op's replay guard used ⇒ `consumed`, else `dead`; an unreadable guard ⇒ back in the queue. An EVM family (`evm`,
     /// Hedera) answers the `Submitter`'s one classifier, [`crate::guard::revert_verdict`] (Fable E N-1).
     async fn revert_verdict(&self, job: &Job, reason: String) -> crate::guard::Verdict {
@@ -234,7 +234,7 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// The pay kinds every family serves (CTR-MTX-26 / -27); a family adds its own wrapper kinds, if any.
+/// The pay kinds every family serves (CTR-MTX-0026 / -0027); a family adds its own wrapper kinds, if any.
 pub const PAY_KINDS: [&str; 2] = ["pay_meta", "relay_fee"];
 
 /// `op.kind` of a `signed_op` job, one rule for every family (T17, controller ruling 2026-10-28): absent (or null) =
@@ -448,7 +448,7 @@ pub async fn recover_lane(
     Ok(())
 }
 
-/// NODE-LANE-13: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
+/// NODE-LANE-0013: a tx that landed was billed, mined or reverted, so its fee goes to the lane's budget. A failed read never holds
 /// the job's report: the budget misses that fee, which is logged and counted (`scaas_fee_unread_total`).
 async fn meter(adapter: &dyn ChainAdapter, breaker: Option<&Mutex<Breaker>>, tx_id: &str) {
     let Some(k) = breaker else { return };
@@ -774,7 +774,7 @@ pub(crate) async fn step_once(
     }
     let held = calls_stopped(adapter, breaker);
     // ponytail: the pull path has no notion of kind, so a wider read reaches a payment behind stopped `call` jobs. A backlog over
-    // 50 can hide a payment across windows here; the node's own queue claims by kind (NODE-JOB-21, SPECIFIED).
+    // 50 can hide a payment across windows here; the node's own queue claims by kind (NODE-JOB-0021, SPECIFIED).
     let jobs = external_pull
         .relay_poll_ref(
             adapter.chain_key().into(),
@@ -804,7 +804,7 @@ pub(crate) async fn step_once(
     let Some(job) = job else {
         return Ok(Step::Idle);
     };
-    // CTR-MTX-86, one rule on every family: a payee-fee field is refused by name before any build, never relayed without it
+    // CTR-MTX-0086, one rule on every family: a payee-fee field is refused by name before any build, never relayed without it
     if let Err(e) = crate::submit::refuse_payee_fee_fields(&job) {
         report(
             external_pull,
@@ -867,7 +867,7 @@ pub(crate) async fn step_once(
     let _guard = inflight.with_hold(_guard, hold);
     let built = match adapter.build(&job, lane).await {
         Ok(b) => b,
-        // R80, NODE-LANE-09: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
+        // R80, NODE-LANE-0009: done on chain ⇒ `consumed`; a liftable refusal by name ⇒ back in the queue; else `dead`
         Err(SimError::Revert(r)) => {
             let (state, error) = match adapter.revert_verdict(&job, r).await {
                 Verdict::Consumed(label) => ("consumed", label.unwrap_or_else(|| "unknown".into())),
@@ -1440,7 +1440,7 @@ pub(crate) mod tests {
         assert_eq!(st.job(uid).await.unwrap().unwrap().state, State::Queued);
     }
 
-    /// CTR-MTX-86, one rule on every family (Fable N-4): a job carrying `payee_fee` or `receiver_fee` is refused by name (`dead`)
+    /// CTR-MTX-0086, one rule on every family (Fable N-4): a job carrying `payee_fee` or `receiver_fee` is refused by name (`dead`)
     /// before any build on a non-EVM adapter, never relayed without it; the plain job is built (the control).
     #[tokio::test]
     async fn payee_fee_fields_are_refused_on_every_family() {
@@ -2080,7 +2080,7 @@ pub(crate) mod tests {
         (states, k.open(now()), k.fees_unread())
     }
 
-    /// NODE-LANE-13: a tx that landed and failed was billed, so it counts as a mined one does. The budget of exactly its fee opens,
+    /// NODE-LANE-0013: a tx that landed and failed was billed, so it counts as a mined one does. The budget of exactly its fee opens,
     /// one above does not, whatever the path out of `follow`.
     #[tokio::test]
     async fn a_landed_failure_counts_against_the_budget_once() {

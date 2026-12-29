@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.ton (spec §8.7 TON row; decisions CLI-SDK-15's Change of 2026-11-22, T24.ton): `wallet().balances` on a TON
+//! Plan T24.ton (spec §8.7 TON row; decisions CLI-SDK-0015's Change of 2026-11-22, T24.ton): `wallet().balances` on a TON
 //! chain profile, against a fake TON Center (`tests/common/fake_http.rs`, local only) answering in the shapes recorded from the public
 //! testnet TON Center on 2026-11-21 (`clients/scaas-rpc/tests/fixtures/ton-v2/`, seqno 99410094): v3's `masterchainInfo` and
 //! `blocks` (the head and a block's root hash), v2's `getAddressInformation` and `runGetMethod` with `seqno`. The recorded
@@ -558,7 +558,7 @@ async fn ton_oversized_answer_is_refused() {
     assert_eq!(amounts(&b), ["101"], "control");
 }
 
-/// ARCH-POS-15 failover with two TON Centers, one down: endpoint 0 down, the second has no identity reference (endpoint 0's
+/// ARCH-POS-0015 failover with two TON Centers, one down: endpoint 0 down, the second has no identity reference (endpoint 0's
 /// block) and is not read; endpoint 0 answers when it is up; endpoint 0 naming its block and then failing the set, the second
 /// answers.
 #[tokio::test(flavor = "multi_thread")]

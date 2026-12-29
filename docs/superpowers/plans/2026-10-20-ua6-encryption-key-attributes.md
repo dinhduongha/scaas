@@ -4,10 +4,10 @@
 
 **Status:** plan (designer for UA-6, 2026-10-20), **waiting for the owner's review of the spec** (Task 0). Nothing here is built.
 
-**Base:** `main` at `c173de37` (5g-Z2 merged). UA-6 runs **before** plan Task 5h (CTR-UA-30); the 5h plan is being
+**Base:** `main` at `c173de37` (5g-Z2 merged). UA-6 runs **before** plan Task 5h (CTR-UA-0030); the 5h plan is being
 updated in parallel and is this plan's dependency only for the SCaaS testnet roll-out (plan fs3 Task 13).
 
-**Goal.** Build the owner rulings of 2026-10-20 (decisions CTR-UA-30 and its two Change lines, CTR-ZTH-32 Change):
+**Goal.** Build the owner rulings of 2026-10-20 (decisions CTR-UA-0030 and its two Change lines, CTR-ZTH-0032 Change):
 1. a UA is the actor that signs a write; the PQZ public key is an attribute of a PQ signing UA (`mldsa44`, `mldsa65`,
    `fndsa512`, or a PQ-dominant `msig`), supplied in `register`, immutable, one UA per key, `msig` included;
 2. the `pqz-mlwe` kind 0x0142 goes (0x0142 stays as the PQZ scheme id); `R_REG` is bound to chain, registry and the
@@ -18,11 +18,11 @@ updated in parallel and is this plan's dependency only for the SCaaS testnet rol
 
 **Spec:** [`docs/superpowers/specs/2026-10-20-ua6-encryption-key-attributes.md`](../specs/2026-10-20-ua6-encryption-key-attributes.md)
 (U1–U20, owner question Q1). Normative text after Task 1: `docs/contracts/accounts.md` §1.4–§1.8, `zether.md` §13 and
-CTR-ZTH-51, `pq-zero-knowledge.md` §6, §7.2, §7.10, `docs/node/gateway.md` NODE-GW-03.
+CTR-ZTH-0051, `pq-zero-knowledge.md` §6, §7.2, §7.10, `docs/node/gateway.md` NODE-GW-0003.
 
 ## Owner rulings on this plan (2026-10-20, plan review) — these override the rows below
 
-1. **Q1:** a Zether key UA may sign every write (U8 accepted; decisions CTR-UA-30).
+1. **Q1:** a Zether key UA may sign every write (U8 accepted; decisions CTR-UA-0030).
 2. **U10 accepted:** UA-6 moves the whole bn254 Zether line to `legacy/` (verifier instance, `proofSystemId`, kind
    `zether-bn254` 0x0140 and its Schnorr verifier, deploy steps, vectors, client paths); the 5h plan drops its Z-BLS
    task.
@@ -56,8 +56,8 @@ CTR-ZTH-51, `pq-zero-knowledge.md` §6, §7.2, §7.10, `docs/node/gateway.md` NO
 | U8 | Zether kind sets | `zether-bls12381` joins SIGNING (every purpose through `requireAuthorized`, UA-ledger receiver), not MEMBER, not a PQZ holder. **Q1.** | Its public balance shares the id and must be spendable by its key. |
 | U9 | Zether spends | Proof alone: `kindOf(from)` check; `authSig` and the `SCAAS-ZETHER-AUTH-V1` digest removed from every proof-covered entry point and the prover. Owner ops through `requireAuthorized(ua, PURPOSE_ZETHER_OWNER, digest, abi.encode("", schnorrSig))`. | A dead argument is an ABI break either way; one registry path. |
 | U10 | bn254 | UA-6 moves the whole bn254 Zether line (kind, Schnorr verifier, token verifier instances, `proofSystemId`, deploy steps, fixtures, KATs) to `legacy/`; 5h drops its bn254 step. | The kind cannot leave while bn254 suites register bn254 accounts; UA-6 lands first. |
-| U11 | Index | Each UA in its kind's list; a holder also in the `0x0142` "PQZ-capable" list (`uaCount/uaAt/uaPage(0x0142)`), no reverse index. The CTR-UA-29 decoy rule loses its `authRef` clause. | One anonymity set per chain for PQZ decoys; ≈ +27 k gas per holder. |
-| U12 | Public balances | PQZ public balance, fees, shield source under the signing UA id; Zether public balance under the Zether UA id. | CTR-UA-30 (2), (3); CTR-PQZ-06 Change 2026-10-20. |
+| U11 | Index | Each UA in its kind's list; a holder also in the `0x0142` "PQZ-capable" list (`uaCount/uaAt/uaPage(0x0142)`), no reverse index. The CTR-UA-0029 decoy rule loses its `authRef` clause. | One anonymity set per chain for PQZ decoys; ≈ +27 k gas per holder. |
+| U12 | Public balances | PQZ public balance, fees, shield source under the signing UA id; Zether public balance under the Zether UA id. | CTR-UA-0030 (2), (3); CTR-PQZ-0006 Change 2026-10-20. |
 | U13 | `R_REG` | Message `uaMessage(0x0142, POP, popDigest(signerUA, h))`; no own `proofSystemId`; reaches the SCaaS testnet with the 16k id in fs3 Task 13. | The message is opaque to the relation; the verifier probe is unchanged. |
 | U14 | Clients | 9 libraries + clientkeys + zether-prover per spec §10 table; 0x0142 in a `SCHEMES` table. | `tag(0x0142)` and the keyHash group must survive. |
 | U15 | Node | Gateway route `{chain, kind, keyData, pop, pqzKey?, pqzPop?}`, its body limit 160 KiB; record cache on the new `recordOf`. No node source change expected. | A PQZL holder registration is ≈ 100–108 KB as hex. |
@@ -71,7 +71,7 @@ CTR-ZTH-51, `pq-zero-knowledge.md` §6, §7.2, §7.10, `docs/node/gateway.md` NO
    a key.
 2. **`msig` squatting** (U5): a PQ-eligible `msig` without `pop`, with `pop` over another `h`, or with fewer weight than
    the threshold ⇒ `UAPoP`; a classical `msig` with `pop` non-empty ⇒ `UAPoP` (unchanged).
-3. **Uniqueness across kinds** (CTR-UA-30 (4)): the same PQZ key on an ML-DSA UA and then on an `msig` (and the reverse)
+3. **Uniqueness across kinds** (CTR-UA-0030 (4)): the same PQZ key on an ML-DSA UA and then on an `msig` (and the reverse)
    ⇒ `UAKeyInUse`; across generations: 0x0142 refused in gen 2 when gen 1 enables it (`UAConfig(0x0142)`).
 4. **Zether in SIGNING but not MEMBER** (U8): `isSigning(0x0141)` true, `isMember(0x0141)` false; an `msig` naming a
    Zether member ⇒ `UAKeyData(MSIG)`/`UAMemberUnknown` as for any non-member kind.
@@ -89,16 +89,16 @@ CTR-ZTH-51, `pq-zero-knowledge.md` §6, §7.2, §7.10, `docs/node/gateway.md` NO
 - [ ] Worktree `ua6` from main; record the ruling in the branch's first commit (Task 1).
 
 ### Task 1: Fold the spec into the component docs and decisions
-**Files:** `docs/contracts/accounts.md` (CTR-UA-06 / -07 popDigest word, -10 purpose table without `authref`, -14 and
+**Files:** `docs/contracts/accounts.md` (CTR-UA-0006 / -0007 popDigest word, -10 purpose table without `authref`, -14 and
 -27 kind sets with Zether in SIGNING, -16 rewritten as "Zether key is the UA; PQZ key is an attribute", -17 stored keys
 and `recordOf`, -29 list `0x0142` and the decoy rule, §1.6 kind table (0x0140 out, 0x0142 to a scheme table), §1.7 Zether
-table and `authSig` paragraph, §1.8 interface / steps / storage / generations, threat S30, CTR-UA-22 note),
-`docs/contracts/zether.md` (§13 rewritten without `authRef`, the `authRef` table removed, CTR-ZTH-32 bn254 to legacy,
-CTR-ZTH-50, CTR-ZTH-51 public side under the Zether id, entry-point signatures without `authSig`),
-`docs/contracts/pq-zero-knowledge.md` (§6 CTR-PQZ-12 / -13 as the attribute rule, record storage, §7.2 register steps,
+table and `authSig` paragraph, §1.8 interface / steps / storage / generations, threat S30, CTR-UA-0022 note),
+`docs/contracts/zether.md` (§13 rewritten without `authRef`, the `authRef` table removed, CTR-ZTH-0032 bn254 to legacy,
+CTR-ZTH-0050, CTR-ZTH-0051 public side under the Zether id, entry-point signatures without `authSig`),
+`docs/contracts/pq-zero-knowledge.md` (§6 CTR-PQZ-0012 / -0013 as the attribute rule, record storage, §7.2 register steps,
 §7.10 authorization, the threat list rows on `authRef`, the gas row of `register`), `docs/node/gateway.md` (route body,
 limit, record cache), `docs/clients/signers-clientkeys.md` (register flow with the PQZ key), `docs/decisions.md`
-(Change lines under CTR-UA-30, -16, -14, -17, -29, -10, CTR-PQZ-12, -13, CTR-ZTH-32, -51 carrying U1–U20 and Q1),
+(Change lines under CTR-UA-0030, -0016, -0014, -0017, -0029, -0010, CTR-PQZ-0012, -0013, CTR-ZTH-0032, -0051 carrying U1–U20 and Q1),
 `README.md` §6 if it lists the kind sets.
 - [ ] Rewrite each section to the post-UA-6 state (no history in component docs; history goes to decisions).
 - [ ] Verify: `python3 -I scripts/docs_check.py check` → 0 errors; `grep -rn "authRef\|requireZetherAuthorized\|survivesEncKeyLeak\|PURPOSE_AUTHREF" docs/contracts docs/node docs/clients` → only "removed in UA-6" mentions. Commit.
@@ -183,7 +183,7 @@ instances and `proofSystemId` (to legacy per U10); tests `test/zether/**` (fixtu
 
 ### Task 10: Review
 - [ ] Reviewer (Claude sub-agent; Codex only on the owner's request): spec conformance, Review Focus 1–7, the legacy
-  backups, the gas and size logs. Fixes; findings and dispositions recorded under CTR-UA-30 in decisions.md.
+  backups, the gas and size logs. Fixes; findings and dispositions recorded under CTR-UA-0030 in decisions.md.
 
 ### Task 11: Merge
 - [ ] After the owner's approval the controller merges `ua6` into main (and pushes on the owner's word). The SCaaS testnet
@@ -192,7 +192,7 @@ instances and `proofSystemId` (to legacy per U10); tests `test/zether/**` (fixtu
 
 ## Out of scope
 Mainnet 22776. The 5h state layout, the K_MAX = 16,384 parameter set and its `proofSystemId` (plan 5h). Wallet decoy
-selection code (P6h). The node's UA routes and record cache as code (UA F5). An EIP-191 `secp256k1` variant (CTR-UA-29
+selection code (P6h). The node's UA routes and record cache as code (UA F5). An EIP-191 `secp256k1` variant (CTR-UA-0029
 W-J). Threshold decryption for `msig` PQZ keys.
 
 ## Critical files

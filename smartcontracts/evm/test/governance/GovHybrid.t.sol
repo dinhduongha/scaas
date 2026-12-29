@@ -30,7 +30,7 @@ import {PqzFixture} from "../pqz/helpers/PqzFixture.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// @notice Hybrid underlying (spec §5; CTR-GOV-12, CTR-TOK-05; C1, C2): a wrapped token with `maxSupply != 0`, whose issuer
+/// @notice Hybrid underlying (spec §5; CTR-GOV-0012, CTR-TOK-0005; C1, C2): a wrapped token with `maxSupply != 0`, whose issuer
 ///         mints under the cap. One cap on every path that raises `totalSupply()`; redemption until the reserve is empty,
 ///         first come; no backing claim, so a rate falls with no `addReserve`; `RateDecreaseWithDisabledLeg` stays; a
 ///         non-hybrid wrap reads no new slot. `WRAPPED` here (the fixture plays the factory, ledger on `REG_L`); the

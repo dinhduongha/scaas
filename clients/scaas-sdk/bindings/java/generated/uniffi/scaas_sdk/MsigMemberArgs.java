@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+ * One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
  */
 public class MsigMemberArgs {
     private short kind;

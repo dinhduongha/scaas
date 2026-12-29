@@ -56,7 +56,7 @@ contract FlagLeg {
     }
 }
 
-/// @notice D5, the leg check (spec §6.1; CTR-GOV-05 and its Change; B-15): `_addLeg` of every wrapped kind refuses a leg that
+/// @notice D5, the leg check (spec §6.1; CTR-GOV-0005 and its Change; B-15): `_addLeg` of every wrapped kind refuses a leg that
 ///         the factory creating the token registered and whose `features()` holds `FORCE` (6) or `MODERATE` (21),
 ///         `UnderlyingInvalid(leg)`. `isRegisteredToken`, never `isToken`; an unregistered leg and a second factory's token are
 ///         outside legs, never read. Bits 5, 7, 8, 9 stay allowed. `msg.sender` is the factory, through the token's DELEGATECALL

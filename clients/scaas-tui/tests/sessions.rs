@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T14 part B2 (sessions of `groupMode` 0; CLI-PQC-08, CLI-PQC-09, CLI-PQC-04, CLI-SDK-36, CLI-TUI-05): the chat view over
+//! Plan T14 part B2 (sessions of `groupMode` 0; CLI-PQC-0008, CLI-PQC-0009, CLI-PQC-0004, CLI-SDK-0036, CLI-TUI-0005): the chat view over
 //! the real Runner and `pqchat-core`, on `pqchat-core`'s own test world (`clients/pqchat-core/tests/common`, by `#[path]`: the
 //! SDK on a fake chain, the crate on a recording chain port, three UAs of the repository seed). alice's session with bob,
 //! found by bob from contract state alone: listed pending, previewed (nothing read from its stores, nothing written or
@@ -449,7 +449,7 @@ fn session_found_previewed_accepted_opened() {
     });
 }
 
-/// A session's creation is built for its review with nothing signed (CLI-SDK-36): its review lists the record's fields,
+/// A session's creation is built for its review with nothing signed (CLI-SDK-0036): its review lists the record's fields,
 /// the home and the path; the gate then signs once on `Ctrl-Y` (`pqchat confirm`). The control: before the confirm, no
 /// signature at all.
 #[test]
@@ -504,7 +504,7 @@ fn session_created_reviewed_signed_on_confirm() {
         assert!(names(&c).contains(&"pqchat confirm"), "{:?}", names(&c));
         assert_eq!(d.signs(), 1, "signed once, on the confirm");
         // the reviewed quote held no figure (the fake's): the fresh createSession is not within it, so it waits for its
-        // second review (CLI-PQV-18); nothing sent on the first confirm
+        // second review (CLI-PQV-0018); nothing sent on the first confirm
         let again = d.app.review().map(|r| r.prepared.id.clone());
         assert!(
             again.as_ref().is_some_and(|id| *id != first),

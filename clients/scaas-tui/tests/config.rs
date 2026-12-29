@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `tui.toml`, the caps and the endpoint overlay (plan T1; spec §10, CLI-TUI-06, CLI-TUI-12).
+//! `tui.toml`, the caps and the endpoint overlay (plan T1; spec §10, CLI-TUI-0006, CLI-TUI-0012).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use scaas_rpc::{EndpointAuth, Policy};

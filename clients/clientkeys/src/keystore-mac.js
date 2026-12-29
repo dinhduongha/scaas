@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// The scaas-sdk keystore's index MAC (scaas-sdk spec §6.2, CLI-SDK-03): a seed entry's public fields and its vault texts
+// The scaas-sdk keystore's index MAC (scaas-sdk spec §6.2, CLI-SDK-0003): a seed entry's public fields and its vault texts
 // authenticated under a key of the seed's own BIP-39 entropy (owner 2026-11-19, T13b ruling 3: the MAC covers the vault texts):
 //   k        = HKDF-SHA256(ikm = entropy, salt = "", info = "scaas.keystore.index.v2", 32)
 //   indexMac = HMAC-SHA256(k, canonical), as 64 lower-case hex digits

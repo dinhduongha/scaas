@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CTR-CHAT-27 (spec 2026-11-23-pqchat-treekem §8, §15; C37; fable-r3-6, codex-r3-12; plan T4): the node's whole-set guard of a
+//! CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §8, §15; C37; fable-r3-6, codex-r3-12; plan T4): the node's whole-set guard of a
 //! tree commit and the order it sends the set in. Pure: the hashes, the admission check, what to send next from what is in
 //! state; `crate::submit` reads the state and sends. UNAUDITED.
 //!

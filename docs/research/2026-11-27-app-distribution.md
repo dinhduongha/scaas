@@ -84,11 +84,11 @@ stay MPL-2.0 under `scaas-qt-wallet-client/`, and new files carry the Vegan lice
   release job. It already runs `cargo deny` and `cargo audit` on `ua-rs` and the crates over it, from `clients/ua-rs/deny.toml`.
   scaas-app's own CI is a format job (`.github/workflows/format.yml`); the Qt fork keeps upstream's `pr.yml` and an Appium job.
 - Third-party sources are fetched and checked by `scripts/vendor.sh` against sha256 and git-tree pins
-  ([ARCH-POS-24](../decisions.md#ARCH-POS-24)). Dependency upgrades take releases at least two weeks old
-  ([ARCH-POS-25](../decisions.md#ARCH-POS-25)). Rust is pinned to 1.97.1 by the root `rust-toolchain.toml`. These are the
+  ([ARCH-POS-0024](../decisions/ARCH-POS-0024.md)). Dependency upgrades take releases at least two weeks old
+  ([ARCH-POS-0025](../decisions/ARCH-POS-0025.md)). Rust is pinned to 1.97.1 by the root `rust-toolchain.toml`. These are the
   inputs a reproducible build needs.
 - A release binary carries trust decisions. The TUI's release chain profiles (RPC lists, chain ids) are compiled in or
-  digest-pinned ([CLI-TUI-11](../clients/scaas-tui.md#CLI-TUI-11), over [CLI-SDK-15](../clients/scaas-sdk.md#CLI-SDK-15)).
+  digest-pinned ([CLI-TUI-0011](../clients/scaas-tui.md#CLI-TUI-0011), over [CLI-SDK-0015](../clients/scaas-sdk.md#CLI-SDK-0015)).
   A swapped binary therefore swaps the nodes the user trusts, so its integrity is a security property, not only a packaging
   concern.
 
@@ -198,7 +198,7 @@ One text file per release, committed to the repository and signed by the offline
 - `toolchains` (each pin);
 - `artifacts`: per target, the sha256 of the unsigned payload;
 - `sbom_sha256`;
-- `profiles_sha256` (the release chain profiles, [CLI-TUI-11](../clients/scaas-tui.md#CLI-TUI-11));
+- `profiles_sha256` (the release chain profiles, [CLI-TUI-0011](../clients/scaas-tui.md#CLI-TUI-0011));
 - `min_supported`, `expires`.
 
 **Rollback and freeze.** A client or verifier keeps the highest `sequence` it has seen and refuses a lower one. TUF's rollback
@@ -218,7 +218,7 @@ channel without our hosting one.
     for licences (task M1).
   - Tauri's UI: `npm ci` from the lockfile, plus `npm audit` **[I]**.
   - Flutter: a committed `pubspec.lock` **[I]**.
-  - Every pin follows the two-week age of [ARCH-POS-25](../decisions.md#ARCH-POS-25).
+  - Every pin follows the two-week age of [ARCH-POS-0025](../decisions/ARCH-POS-0025.md).
 - **Provenance without publishing binaries:**
   - SLSA Build L2 means a hosted platform generates and signs the provenance; L3 adds a hardened, isolated build [D34].
   - GitHub's artifact attestations are Sigstore-signed, meet L2 alone and L3 with reusable workflows. For a public repository

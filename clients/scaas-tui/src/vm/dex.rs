@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The DEX (plan T9; spec §5.7; CLI-TUI-02, CLI-TUI-05, CLI-TUI-08 (8)): a view of an account row (opened from its
+//! The DEX (plan T9; spec §5.7; CLI-TUI-0002, CLI-TUI-0005, CLI-TUI-0008 (8)): a view of an account row (opened from its
 //! operations list) holding the venue's reads through the SDK (`dex.markets`, `depth`, `trades`, `ticker`, `orders`: the
 //! gateway list, failed over by the SDK), each answer the gateway's JSON drawn as `path: value` lines through the inert
 //! filters, never trusted; the markets' pairs with each token's address whole and its mark (`listed` only on the chain profile's

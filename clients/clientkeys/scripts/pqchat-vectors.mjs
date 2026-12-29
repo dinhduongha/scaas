@@ -56,7 +56,7 @@ const people = ["alice", "bob", "carol"].map((name, index) => {
   };
 });
 const [alice, bob, carol] = people;
-// Owner (M) 2026-11-23 (CTR-CHAT-24): bob's device key, random per device (not seed-derived), registered as his KEM version 4
+// Owner (M) 2026-11-23 (CTR-CHAT-0024): bob's device key, random per device (not seed-derived), registered as his KEM version 4
 const BOB_DEVICE_KEY_ID = 4;
 const bobDevice = {
   name: "bob-device",
@@ -79,7 +79,7 @@ const homeChatContract = hex(rnd("home-contract", 20));
 const seat = hex(rnd("msig-seat"));
 
 /** A signed record's row; `sig` adds the signature, its hash and the stored blob (3C-D3); `kept` the blob an `sstore2` instance
- *  keeps (CTR-CHAT-23). */
+ *  keeps (CTR-CHAT-0023). */
 function recordRow(struct, s, who, { id, scope, sig, kept } = {}) {
   const r = { signer: who.name, record: s, hashStruct: pc.structHash(struct, s), typed: pc.typed(struct, s) };
   if (id) r.id = id;
@@ -159,7 +159,7 @@ const session = {
   nonce: 7,
   homeChain,
   homeChatContract,
-  groupMode: 0, // owner 2026-11-23 (CTR-CHAT-25): flat wraps, the only mode this release accepts
+  groupMode: 0, // owner 2026-11-23 (CTR-CHAT-0025): flat wraps, the only mode this release accepts
   // the path-less delta §3.1 (R18, C41, C43): mode 1's option and epoch 0's tag, both 0 in mode 0
   pathRefreshBound: 0,
   confirmTag: Z32,
@@ -180,7 +180,7 @@ const session = {
   }),
 };
 
-// CTR-CHAT-25, CTR-CHAT-26: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
+// CTR-CHAT-0025, CTR-CHAT-0026: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
 // with the tree module accepts the mode (2-255 are PqChatModeUnsupported)
 const treeTag = (n) => hex(rnd(`session/tree-confirm-tag/${n}`));
 const sessionTreeKem = { ...session, nonce: 12, groupMode: 1, pathRefreshBound: 20, confirmTag: treeTag(12) };
@@ -202,7 +202,7 @@ const boundRows = [
   ["sessionMode0Tag", sessionBound(19, 0, 0, treeTag(19)), "PqChatShape"],
 ];
 // review C-5: a mode of the reserved range, signed, refused by name before anything else (2 and 3 are reserved values for
-// a possible off-chain deployment, nothing decided, CTR-CHAT-25)
+// a possible off-chain deployment, nothing decided, CTR-CHAT-0025)
 const sessionMode2 = { ...session, nonce: 13, groupMode: 2 };
 
 const eid = hex(pc.epochId(sid, alice.ua, 8));
@@ -499,7 +499,7 @@ const chainRow = (who, device) => {
   return { K: K1, sessionId: sid, epochId: eid, sender: who.ua, device, ck0: c.ck0, steps: c.steps };
 };
 const padContent = (n) => Uint8Array.from({ length: n }, (_, i) => i % 251);
-/** CLI-PQC-14: the step at `counter` of one chain, walked from ck_0. */
+/** CLI-PQC-0014: the step at `counter` of one chain, walked from ck_0. */
 const chainFar = (who, device, counter) => {
   const c = pc.chainKeys(K1, sid, eid, who.ua, device, counter + 1);
   const s = c.steps[counter];

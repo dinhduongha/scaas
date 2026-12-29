@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-// PqVault (spec docs/superpowers/specs/2026-11-17-pqvault.md §5.2, §5.3, §5.4, §6; CTR-PQV-03, CTR-PQV-04, CTR-PQV-17,
-// CLI-PQV-09, CLI-PQV-10): the typed records in both domains (DS_V portable, DS_B chain-bound), ids, nonce scopes, stored
+// PqVault (spec docs/superpowers/specs/2026-11-17-pqvault.md §5.2, §5.3, §5.4, §6; CTR-PQV-0003, CTR-PQV-0004, CTR-PQV-0017,
+// CLI-PQV-0009, CLI-PQV-0010): the typed records in both domains (DS_V portable, DS_B chain-bound), ids, nonce scopes, stored
 // blobs, the hybrid KEM wrap under PqVault's label, the passphrase key (Argon2id), K_v, sealedInfo with its sealed `prev`,
 // the key usages and the SDK's key wrap (§6.10), the item keys, AAD and ciphertext. The byte formats of
 // smartcontracts/vectors/pqvault/. The KEM, padding and canonical JSON are PqChat's (src/pqchat.js). UNAUDITED.
@@ -88,7 +88,7 @@ for (const name of Object.keys(TYPES)) {
 }
 export const TYPEHASH = Object.freeze(Object.fromEntries(Object.entries(TYPE_STRINGS).map(([n, s]) => [n, tag(s)])));
 
-/** `PQVAULT_APP_ID = keccak256("scaas.pqvault.v1")`, PqVault's id in the registry's open app namespace (CTR-UA-46). */
+/** `PQVAULT_APP_ID = keccak256("scaas.pqvault.v1")`, PqVault's id in the registry's open app namespace (CTR-UA-0046). */
 export const APP_ID_STRING = "scaas.pqvault.v1";
 export const PQVAULT_APP_ID = tag(APP_ID_STRING);
 /** `P_V = appPurpose(PQVAULT_APP_ID)`: what every PqVault signature is under. */
@@ -228,7 +228,7 @@ export const batchHeader = (b, itemIds, sh) =>
 // ------------------------------------------------------------------ key handles and usages (§6.10)
 
 /** `Derive` 1 (HKDF input only), `Data` 2 (`seal` / `open`), `KeyWrap` 3 (`sealKey` / `openKey`), `File` 4 (the generic file
- *  seal's key, CLI-UAL-65: a `file` item's key since C14). */
+ *  seal's key, CLI-UAL-0065: a `file` item's key since C14). */
 export const USAGE = Object.freeze({ Derive: 1, Data: 2, KeyWrap: 3, File: 4 });
 /** The SDK's key-wrap AAD prefix: what no `seal` call can produce. */
 export const KEYWRAP_LABEL = "scaas/ua/v1/keywrap";
@@ -323,7 +323,7 @@ export function openWrap({ wrap, vaultId: v, epochId: e, kemPk, dk, x25519Secret
 
 /** `passKdf` sets (owner 2026-11-21, O8): 1 = Argon2id v0x13, 65,536 KiB, 3 passes, parallelism 4, 32 B, no secret, no data. */
 export const PASS_KDF = Object.freeze({ 1: Object.freeze({ version: 0x13, m: 65536, t: 3, p: 4, dkLen: 32 }) });
-/** The passphrase's bytes (Fable code review F4, controller call 2026-11-21; spec §6.3, CLI-PQV-07): RFC 8265's OpaqueString
+/** The passphrase's bytes (Fable code review F4, controller call 2026-11-21; spec §6.3, CLI-PQV-0007): RFC 8265's OpaqueString
  *  profile, applied before Argon2id: every non-ASCII space (Unicode category Zs) mapped to U+0020, then Unicode NFC, then UTF-8;
  *  an empty result or a control character (category Cc) is `PassphraseInvalid`. So one passphrase typed on two platforms, one
  *  composing and one decomposing (é, Vietnamese tone marks, Hangul), gives one `P_k`. */

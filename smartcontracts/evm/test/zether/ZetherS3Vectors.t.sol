@@ -32,7 +32,7 @@ contract S3Token {
         return entry;
     }
 
-    /// set-auditor A3 (CTR-ZTH-95): the key of the entry's auditor epoch, what `ZetherDisclosure` reads for `AUDITOR` (the
+    /// set-auditor A3 (CTR-ZTH-0095): the key of the entry's auditor epoch, what `ZetherDisclosure` reads for `AUDITOR` (the
     /// vectors' token never replaced its auditor: epoch 0's key)
     function auditorKeyOf(bytes32) external view returns (bytes memory) {
         return auditorKey;
@@ -41,7 +41,7 @@ contract S3Token {
 
 /// @notice Proof do prover Rust của luồng S3 (`r3-zether-prover`, chép vào `test/vectors/zether/s3/`) —
 ///         một hiện thực ĐỘC LẬP của đặc tả. Đúng thì qua verifier Solidity; lật bất kỳ bit nào thì không.
-///         BLS12-381 only since UA-6 (CTR-ZTH-32): the `*_bn254.json` rows are read by `legacy/ua6/` only.
+///         BLS12-381 only since UA-6 (CTR-ZTH-0032): the `*_bn254.json` rows are read by `legacy/ua6/` only.
 contract ZetherS3VectorsTest is Test {
     using stdJson for string;
 
@@ -176,7 +176,7 @@ contract ZetherS3VectorsTest is Test {
         assertEq(ben, j.readBytes32(".request.beneficiary"));
         _checkMemo(j, st);
         _checkMemo(vm.readFile(string.concat(DIR, "transfer_multi_bls12381.json")), "");
-        // entryRef (CTR-ZTH-36) = keccak(tag, chainId, chainUid, token, fromUA, sendCounter), fromUA tagged (CTR-UA-16)
+        // entryRef (CTR-ZTH-0036) = keccak(tag, chainId, chainUid, token, fromUA, sendCounter), fromUA tagged (CTR-UA-0016)
         bytes memory yf = new bytes(128);
         for (uint256 i; i < 128; ++i) {
             yf[i] = st[512 + i];
@@ -197,9 +197,9 @@ contract ZetherS3VectorsTest is Test {
         );
     }
 
-    /// Header word 13 is the salt (16 zero bytes ‖ salt), the payload's bytes 96..112 too (CTR-ZTH-30); word 14 is
+    /// Header word 13 is the salt (16 zero bytes ‖ salt), the payload's bytes 96..112 too (CTR-ZTH-0030); word 14 is
     /// `keccak256(memo)` on commit-reveal, the payload then ending with the memo of `17 + 40·M` bytes, else 0
-    /// (CTR-ZTH-50).
+    /// (CTR-ZTH-0050).
     function _checkMemo(string memory j, bytes memory st) internal view {
         if (st.length == 0) st = j.readBytes(".statement");
         bytes memory pl = j.readBytes(".payload");
@@ -225,7 +225,7 @@ contract ZetherS3VectorsTest is Test {
     }
 
     /// `directCalldata` = `mtxConfidentialTransferSingle(ZetherSingle, proof)`: the direct call, and unchanged the envelope's
-    /// `data` (CTR-ZTH-34; no `authSig` since UA-6 U9).
+    /// `data` (CTR-ZTH-0034; no `authSig` since UA-6 U9).
     function test_s3DirectCalldataIsTheEntryPointCall() public view {
         string memory j = vm.readFile(string.concat(DIR, "transfer_bls12381.json"));
         bytes memory op = j.readBytes(".directCalldata");

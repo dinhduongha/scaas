@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.near (spec §8.7; decisions CLI-SDK-15's Change of 2026-11-21): `wallet().balances` on a NEAR chain profile, against a
+//! Plan T24.near (spec §8.7; decisions CLI-SDK-0015's Change of 2026-11-21): `wallet().balances` on a NEAR chain profile, against a
 //! fake NEAR JSON-RPC endpoint (`tests/common/fake_http.rs`, local only) answering in the shapes of NEAR's RPC (`status`,
 //! `block`, `query` `view_account` / `call_function`). Every refusal beside its control.
 #![allow(
@@ -461,7 +461,7 @@ async fn near_answer_at_another_height_is_refused() {
     assert_eq!(code(balances(&[&u], ALICE).await), "Ok", "control");
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers. Endpoint 0 answers when it is up (its value, not
 /// the second's).
 #[tokio::test(flavor = "multi_thread")]
 async fn near_two_endpoints_one_down() {

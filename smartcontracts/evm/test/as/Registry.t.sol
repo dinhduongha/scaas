@@ -16,7 +16,7 @@ import {Catalogue, plainEnv} from "../helpers/Catalogue.sol";
 import {nid} from "../helpers/Ids.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Plan T29 (regulated-kinds spec §2.4, §5; CTR-AS-07, CTR-AS-16, CTR-GOV-18): the canonical `ComplianceRegistry` (its
+/// Plan T29 (regulated-kinds spec §2.4, §5; CTR-AS-0007, CTR-AS-0016, CTR-GOV-0018): the canonical `ComplianceRegistry` (its
 /// admin a UA id, KYC providers by id, `ELIGIBLE_CONTRACT` admin only; round 3r's admin and provider rules:
 /// `RegistryAdmin.t.sol`), the `R` truth table on the registry and through kinds 8 and 9, and the code pin
 /// (`COMPLIANCE_REGISTRY_CODEHASH` from the release's `implArgs`, `ComplianceRegistryCodeMismatch` at init). Each refusal after
@@ -24,7 +24,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 contract RegistryTest is RegFixture {
     /// The canonical registry runtime's code hash (a pin: it moves with the registry's source, its interface or the
     /// compiler settings, old -> new in the commit).
-    ///      Fix3 CTR-GOV-28 (`setKycProvider` and `setCompliance` take `chainUid_`): 0x1dc2f8a7…8da4 -> 0x368a66a3…0383.
+    ///      Fix3 CTR-GOV-0028 (`setKycProvider` and `setCompliance` take `chainUid_`): 0x1dc2f8a7…8da4 -> 0x368a66a3…0383.
     ///      code-format F2 (`bytecode_hash = "none"`: the metadata hash leaves the runtime; its code unchanged):
     ///      0xfed7b10b…e225. Contract toolchain round 2026-11-29 (solc 0.8.38, OpenZeppelin 5.7.0, the rebuilt
     ///      `RescueVault`'s `SCAAS_DEV_RESCUE`): 0xfed7b10b…e225 -> this.
@@ -40,7 +40,7 @@ contract RegistryTest is RegFixture {
 
     // ------------------------------------------------------------------ the registry
 
-    /// CTR-AS-07 (round 3r, spec §5.3): the admin is a UA id set by the constructor (any account, not 0), moved only by the
+    /// CTR-AS-0007 (round 3r, spec §5.3): the admin is a UA id set by the constructor (any account, not 0), moved only by the
     ///  two-step transfer (`RegistryAdmin.t.sol`); the router is written once.
     function test_adminSetByTheConstructor() public {
         assertEq(creg.admin(), nid(cadmin));
@@ -152,7 +152,7 @@ contract RegistryTest is RegFixture {
         _attest(ACC, KYC, MAX);
     }
 
-    /// CTR-AS-16: `ELIGIBLE_CONTRACT` only by the admin and only with `validUntil == type(uint64).max`.
+    /// CTR-AS-0016: `ELIGIBLE_CONTRACT` only by the admin and only with `validUntil == type(uint64).max`.
     function test_eligibleContractAdminOnly() public {
         _attestAs(cadmin, ACC, ELIGIBLE, MAX); // the control
         assertTrue(_has(ACC, KYC, 0));
@@ -162,7 +162,7 @@ contract RegistryTest is RegFixture {
         _attestAs(cadmin, ACC, ELIGIBLE, MAX - 1);
     }
 
-    /// The `R` truth table (CTR-GOV-18, spec §5), on `hasFlags`: both off; required (missing, present, partial,
+    /// The `R` truth table (CTR-GOV-0018, spec §5), on `hasFlags`: both off; required (missing, present, partial,
     /// `ELIGIBLE_CONTRACT`, lapsed, `validUntil == now`, a disabled attester); denied (unattested, active, lapsed, disabled,
     /// `ELIGIBLE_CONTRACT` never passing it); both.
     function test_truthTable() public {

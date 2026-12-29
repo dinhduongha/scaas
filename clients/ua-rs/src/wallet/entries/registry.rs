@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! scaas-sdk T13: the `UARegistry` writes as named entries (no typed struct of their own: a registration signs its portable
-//! record, CTR-UA-07). A copy of the registry rows of `scaas-node/src/typed.rs` `PLAIN`, held equal by `tests/entries.rs`; the
+//! record, CTR-UA-0007). A copy of the registry rows of `scaas-node/src/typed.rs` `PLAIN`, held equal by `tests/entries.rs`; the
 //! calldata built from named JSON by the same strict parse as the typed rows (every field present, no other, lists and bytes
 //! bounded). UNAUDITED.
 use super::{abi_type, fields_of, seq, take, Error, Result};

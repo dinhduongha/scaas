@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Pending until accepted (CLI-PQC-08, UA-7 P12): a session found in state is pending on this device until its user accepts
+//! Pending until accepted (CLI-PQC-0008, UA-7 P12): a session found in state is pending on this device until its user accepts
 //! it. Before that the crate reads it from contract state only, opens its own wrap and `sealedInfo` only when the user looks
 //! at it ([`PqChat::preview`]), hands its room to the transport to hold the invite, and makes no store read, no Matrix join,
 //! no subscription, no receipt and no write; declining writes nothing. Acceptance is local and the store is a cache: on a
@@ -38,7 +38,7 @@ pub struct Preview {
     pub admins: Vec<String>,
     /// the epoch's `sealedInfo` JSON (its name and topic), only as the SDK's handle (owner 2026-11-22, spec §11)
     pub info: Arc<scaas_sdk::SecretBytes>,
-    /// the chain stores a send writes (each costs gas per message, CLI-PQC-06)
+    /// the chain stores a send writes (each costs gas per message, CLI-PQC-0006)
     pub chain_stores: usize,
     /// the session lists a Matrix room (its invite held until acceptance)
     pub matrix: bool,
@@ -52,7 +52,7 @@ pub struct Opened {
     /// messages shown from the chain stores and the room's history
     pub shown: usize,
     /// the chain stores not read this time, each by its index in the epoch's list with its code (unserved, unconfirmed, an RPC
-    /// failure: CLI-PQC-06, the session readable from the others); read again at the next open
+    /// failure: CLI-PQC-0006, the session readable from the others); read again at the next open
     pub skipped: Vec<(u32, String)>,
     /// the chain stores read only in part (the page cap per read, or the failure in `skipped`), each by its index with the
     /// payloads left: read on with [`PqChat::read_chain_store`] or the next open, never a complete history (review R-3)
@@ -74,7 +74,7 @@ impl PqChat {
     pub async fn known(&self) -> Result<BTreeMap<String, Known>, PqChatError> {
         match Items(&*self.store).get(KNOWN).await {
             Ok(m) => Ok(m.unwrap_or_default()),
-            // rolled back: deleted unread, rebuilt from the chain by recovery (CLI-PQC-09)
+            // rolled back: deleted unread, rebuilt from the chain by recovery (CLI-PQC-0009)
             Err(e) => self
                 .reset_rolled_back(KNOWN, e)
                 .await
@@ -134,7 +134,7 @@ impl PqChat {
 
     /// The user's acceptance of `s` on this device, with the chain-store spend consent (local; the reads follow in
     /// [`PqChat::open_session`]): the store list of the epoch last shown by [`PqChat::preview`] is confirmed with it, so a
-    /// later epoch's new store waits for the user's confirmation (CLI-PQC-06). Accepted without a preview, the list of the
+    /// later epoch's new store waits for the user's confirmation (CLI-PQC-0006). Accepted without a preview, the list of the
     /// latest epoch at the first open is confirmed.
     pub async fn accept(&self, s: &SessionRef, chain_spend: bool) -> Result<(), PqChatError> {
         self.set_consent(s, Consent::Accepted, true).await?;
@@ -180,7 +180,7 @@ impl PqChat {
             .map_err(drop_err)?;
         let handle = self.info(&ep)?;
         let info = crate::stores::read_info(&handle)?;
-        // what an acceptance confirms (CLI-PQC-06: the list the user saw, not a later epoch's)
+        // what an acceptance confirms (CLI-PQC-0006: the list the user saw, not a later epoch's)
         self.set_prefs(&s.session_id, |p| p.seen = info.stores.clone())
             .await?;
         if let (Some(room), Some(t)) = (room_of(&info.stores), self.matrix()) {
@@ -217,7 +217,7 @@ impl PqChat {
 
     /// An accepted session put to use on this device: its latest epoch at home opened for `me` and in use; on the session's
     /// first open here the stores it lists confirmed (the acceptance: a later epoch's new store waits for
-    /// [`PqChat::confirm_stores`], CLI-PQC-06); its room joined (an attached client) and the latest messages read from its
+    /// [`PqChat::confirm_stores`], CLI-PQC-0006); its room joined (an attached client) and the latest messages read from its
     /// chain stores (`storedRange`) and the room's history. A chain store that cannot be read is skipped with its code
     /// ([`Opened::skipped`]), the others and the room read.
     pub async fn open_session(&self, s: &SessionRef, me: &Me) -> Result<Opened, PqChatError> {

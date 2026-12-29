@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""NET-EVM-18 (owner 2026-11-21, ARCH-POS-19 Q1; the checks ARCH-POS-20 C5; spec 2026-11-21-avax-polkadot-arweave §4.5): on a
-chain without the Amsterdam fork a contract deploys only when its `amsterdam` build fits that chain. NET-EVM-06 is unchanged
+"""NET-EVM-0018 (owner 2026-11-21, ARCH-POS-0019 Q1; the checks ARCH-POS-0020 C5; spec 2026-11-21-avax-polkadot-arweave §4.5): on a
+chain without the Amsterdam fork a contract deploys only when its `amsterdam` build fits that chain. NET-EVM-0006 is unchanged
 (one compile target); the deploy path runs five checks before it sends, each refusal named:
   (1) FORKCHECK_SIZE       runtime and init code (with the constructor arguments) within the chain profile's caps;
   (2) FORKCHECK_GAS        the deploy transaction's gas within the live block gas limit and accepted under the chain's
@@ -21,10 +21,10 @@ chain without the Amsterdam fork a contract deploys only when its `amsterdam` bu
                            answers its known answer to an eth_call on the chain; an empty list with a CALL,
                            CALLCODE, DELEGATECALL or STATICCALL in code position is FORKCHECK_RELEASE_DATA.
 The chain profile states the fork: src/chains/<key>/chain-profile.json {"evmFork", "codeSizeLimit", "initCodeSizeLimit", "txGasCap"?
-(null: none), "blockGasLimit"? (a record; check (2) reads the live block)}; at `amsterdam` (NET-EVM-06) nothing here applies.
+(null: none), "blockGasLimit"? (a record; check (2) reads the live block)}; at `amsterdam` (NET-EVM-0006) nothing here applies.
 A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet` and a local anvil
-(`local-…-testnet`), which are `amsterdam` (ARCH-POS-20, review P1-1). Chain reads ask every node of the list and take the
-strict majority (ARCH-POS-15) on the value used (a block's hash and gas limit at a number below the head, a code, a call's
+(`local-…-testnet`), which are `amsterdam` (ARCH-POS-0020, review P1-1). Chain reads ask every node of the list and take the
+strict majority (ARCH-POS-0015) on the value used (a block's hash and gas limit at a number below the head, a code, a call's
 answer; a height, an estimate or a fee: the number a strict majority reaches), else FORKCHECK_NODES. One rule on every chain: no chain id is read here.
   python3 -I script/forkcheck.py set-gate <key>        exit 1 (FORKCHECK_SET_FORK) when the chain profile's fork is not amsterdam:
                                                        a whole SCaaS set waits for the chain's Amsterdam fork (deploy.sh)
@@ -221,7 +221,7 @@ def check_sizes(g, chain_profile):
 # ---- the chain profile and the release data
 
 
-# The keys that are amsterdam without a chain profile file: the reset chain and a local anvil (ARCH-POS-20, review P1-1)
+# The keys that are amsterdam without a chain profile file: the reset chain and a local anvil (ARCH-POS-0020, review P1-1)
 NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet|local(-[a-z0-9-]+)?-testnet")
 
 

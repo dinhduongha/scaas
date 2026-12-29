@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The bounded HTTP transport (CLI-RPC-07, spec §7): every answer is read in chunks up to its call's byte cap (an announced
+//! The bounded HTTP transport (CLI-RPC-0007, spec §7): every answer is read in chunks up to its call's byte cap (an announced
 //! `Content-Length` above it stops before reading), its JSON nesting checked by a flat scan (`scaas_ua::json::depth_within`, at
 //! most [`DEPTH_MAX`]), and only then parsed, once. No redirect is followed (F8: a 3xx is the endpoint's HTTP failure). Each
 //! request's timeout is min(the client's timeout, the deadline's remainder), one clock (`web-time`); the transport never sleeps.
-//! An endpoint's credential goes to that endpoint only. Errors carry no URL (CLI-RPC-11).
+//! An endpoint's credential goes to that endpoint only. Errors carry no URL (CLI-RPC-0011).
 
 use crate::endpoint::{EndpointAuth, NodeList};
 use crate::error::{EndpointFailure, FailureKind};
@@ -287,7 +287,7 @@ impl Http {
         .await
     }
 
-    /// GET `path` of endpoint `i` whose 2xx body must be exactly `len` bytes (CLI-RPC-13): no `Range`; an announced length other
+    /// GET `path` of endpoint `i` whose 2xx body must be exactly `len` bytes (CLI-RPC-0013): no `Range`; an announced length other
     /// than `len` refused unread, a body longer than `len` refused as it arrives, a shorter one refused at its end; SHA-256
     /// computed as the bytes arrive. The bytes and their SHA-256.
     pub async fn get_exact(
@@ -383,7 +383,7 @@ impl Http {
     }
 
     /// The request of endpoint `i`: its URL (joined with `path`), the timeout, the body, and its own credential only (F8): a
-    /// bearer, its API key header, or NODE-GW-02's HMAC over `ts "." nonce "." METHOD " " path?query "\n" body`.
+    /// bearer, its API key header, or NODE-GW-0002's HMAC over `ts "." nonce "." METHOD " " path?query "\n" body`.
     #[allow(clippy::too_many_arguments)]
     fn build(
         &self,
@@ -694,7 +694,7 @@ fn chunks(
     r.bytes_stream()
 }
 
-/// The one bounded body read of both targets (CLI-RPC-07): chunks are taken one at a time, each passed to `each`, and the
+/// The one bounded body read of both targets (CLI-RPC-0007): chunks are taken one at a time, each passed to `each`, and the
 /// read stops at the first chunk that would pass `cap`, before the rest is read (`Ok(None)`: the caller's named
 /// `AnswerTooLarge`).
 async fn read_capped<S, B, E>(

@@ -235,7 +235,7 @@ pub mod qobject {
             already_set: bool,
             inner: &QString,
         ) -> QString;
-        /// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-37), as the slot JSON
+        /// The `MemberSig` a copy sends to `acceptMembership` from the bytes of its `UAMemberSig` alone, which hash to `memberSigHashOf(ua, index)` (CTR-UA-0037), as the slot JSON
         /// `{index, members: [{index, sig}], sig}` of a `registrationArgs` `pop` entry: `key_data` the `msig` `ua`'s, `stored` a signing slot's
         /// `sig` or an `msig` slot's `abi.encode(InnerSig[])`, canonical, at most 16 entries. Anything else, or an index past the members, is
         /// `UAUnauthorized`.
@@ -282,7 +282,7 @@ pub mod qobject {
             pqz_key_hash: &QString,
             pqz_pop_hash: &QString,
         ) -> QString;
-        /// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-37).
+        /// typed `UAMembership{ua, member}`: what `member` signs to accept its slot in the `msig` `ua` (CTR-UA-0037).
         #[qinvokable]
         #[cxx_name = "membershipDigest"]
         fn membership_digest(self: Pin<&mut Self>, ua: &QString, member: &QString) -> QString;
@@ -324,15 +324,15 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "idDisplay"]
         fn id_display(self: Pin<&mut Self>, id: &QString, kind: i32) -> QString;
-        /// CTR-MTX-26: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`; `salt` 32 bytes.
+        /// CTR-MTX-0026: `keccak256("scaas.pay.meta" ‖ salt ‖ keccak256(meta))`; `salt` 32 bytes.
         #[qinvokable]
         #[cxx_name = "metaPayId"]
         fn meta_pay_id(self: Pin<&mut Self>, salt: &QString, meta: &QString) -> QString;
-        /// CTR-MTX-03: `keccak256("scaas.pay.lane" ‖ p)` as 32 bytes hex (the on-chain `uint256`).
+        /// CTR-MTX-0003: `keccak256("scaas.pay.lane" ‖ p)` as 32 bytes hex (the on-chain `uint256`).
         #[qinvokable]
         #[cxx_name = "payLane"]
         fn pay_lane(self: Pin<&mut Self>, p: &QString) -> QString;
-        /// CTR-MTX-27 (EVM): `keccak256("scaas.relayfee" ‖ uint256 chainId ‖ target ‖ keccak256(callData))`; `chain_id`
+        /// CTR-MTX-0027 (EVM): `keccak256("scaas.relayfee" ‖ uint256 chainId ‖ target ‖ keccak256(callData))`; `chain_id`
         /// is a JS number (exact up to 2^53), `target` 20 bytes.
         #[qinvokable]
         #[cxx_name = "relayRef"]
@@ -393,7 +393,7 @@ pub mod qobject {
         #[qinvokable]
         #[cxx_name = "setPqzKeyArgs"]
         fn set_pqz_key_args(self: Pin<&mut Self>, input: &QString) -> QString;
-        /// CTR-UA-44 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}],
+        /// CTR-UA-0044 `updateMsig`, JSON in and out. `input`: `{ua, chainUid, registry, version, threshold, members: [{kind, id, weight}],
         /// enabled, validUntilBlock, sigs}`. Out: `{digest, message, memberDigest, args}`.
         #[qinvokable]
         #[cxx_name = "msigUpdate"]

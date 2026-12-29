@@ -21,7 +21,7 @@ import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
 
-/// @title Kind `WRAPPED_ZETHER_REGULATED` (11, CTR-GOV-16, CTR-GOV-17, regulated-kinds spec §2.1, §4.1, §4.3):
+/// @title Kind `WRAPPED_ZETHER_REGULATED` (11, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.1, §4.3):
 ///        `WrappedZetherToken` with the regulated layer. Zether only (Zether ≠ PQZ).
 /// @notice **UNAUDITED.** As kind 10, plus the wrap payer (`_wrap` with another destination, `mtxWrapShield`: `_regPayer()`)
 ///         and `mtxUnshieldUnwrap` (the Zether sender and the beneficiary at the top, before the reserve quote and the

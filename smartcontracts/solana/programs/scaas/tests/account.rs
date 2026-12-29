@@ -352,7 +352,7 @@ fn guardian_ixs(
 }
 
 /// Guardian khởi động khôi phục (tx native), chờ 2 ngày; khoá hiện có huỷ được; sau trễ khoá mới được THÊM, không khoá
-/// nào bị xoá (CTR-ACC-03, owner ruling 2026-10-28, như EVM / Sui / Aptos): chủ vẫn ký được và thấy khoá mới.
+/// nào bị xoá (CTR-ACC-0003, owner ruling 2026-10-28, như EVM / Sui / Aptos): chủ vẫn ký được và thấy khoá mới.
 #[test]
 fn guardian_recovery_waits_and_can_be_cancelled() {
     let mut env = Env::new();
@@ -413,7 +413,7 @@ fn add_key(env: &mut Env, acct: &Pubkey, alice: &Ed, key: AuthKey) {
     ok(env.manage(acct, alice, 0, op, None));
 }
 
-/// CTR-ACC-03 adds a key: a recovery key that is already a key is refused when the recovery starts (fail fast) and,
+/// CTR-ACC-0003 adds a key: a recovery key that is already a key is refused when the recovery starts (fail fast) and,
 /// if it was added meanwhile, when it finishes (`BadKey`, as Aptos `add_key`).
 #[test]
 fn recovery_refuses_a_present_key() {
@@ -604,8 +604,8 @@ fn two_signed_ops_for_one_request_pay_once_before_and_after_prune() {
     assert_eq!(env.balance(&src), 90, "paid exactly once");
 }
 
-/// CTR-ACC-11 (P4): the account type is `SmartKeyAccount`; Anchor's discriminator follows the name. A deployed program
-/// is immutable (upgrade authority None, NET-SOL-20), so no `SubjectAccount` data ever meets this code: a new build is
+/// CTR-ACC-0011 (P4): the account type is `SmartKeyAccount`; Anchor's discriminator follows the name. A deployed program
+/// is immutable (upgrade authority None, NET-SOL-0020), so no `SubjectAccount` data ever meets this code: a new build is
 /// a new deployment. The PDA (`["acct", owner]`) and its layout are unchanged.
 #[test]
 fn smart_key_account_discriminator_follows_the_name() {

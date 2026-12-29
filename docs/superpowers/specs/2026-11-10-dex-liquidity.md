@@ -9,7 +9,7 @@ build or forge run already in the repo; [estimate] arithmetic over measured figu
 AMM's rules and is checked at the build.
 
 **The problem (owner 2026-11-10).** A SCaaS token refuses `approve` from an EOA or a UA
-([CTR-TOK-01](../../contracts/token-wrappers.md#CTR-TOK-01), [CTR-UA-27](../../contracts/accounts.md#CTR-UA-27)): no subject
+([CTR-TOK-0001](../../contracts/token-wrappers.md#CTR-TOK-0001), [CTR-UA-0027](../../contracts/accounts.md#CTR-UA-0027)): no subject
 ever holds or grants an allowance. Every standard AMM router pulls by `transferFrom` under an allowance, so a user cannot create
 a pool, deposit liquidity or withdraw it through a router.
 
@@ -19,25 +19,25 @@ a recipient, a fee rate, a relayer, a lane, a nonce and a deadline. Anyone submi
 The DEX checks the order, closes it, pulls each SCaaS input through the token's new DEX-only entry `mtxLiquidityPull` (the token
 recomputes the digest, checks that its caller is a liquidity-capable DEX, and verifies the signature itself, as `mtxTrade` does)
 and each outside input through the `DexPuller`, runs the submitter's generic `Interaction`s under
-[CTR-DEX-23](../../contracts/dex.md#CTR-DEX-23)'s rules, and then checks **outcomes only**: every output reached the DEX at or
+[CTR-DEX-0023](../../contracts/dex.md#CTR-DEX-0023)'s rules, and then checks **outcomes only**: every output reached the DEX at or
 above its signed minimum after the fee and then reached the recipient; a received position (including a given one that must
 come back) is owned by the recipient and holds at least the signed liquidity in the signed pool and range; a given position not
 received back is spent whole; every leftover went back to the signer; the DEX holds exactly what it held before. No AMM-specific
 execution code; one small read-only position reader per position-manager family for the ERC-721 case (§7). The body lives in a
 new DEX body module, `SCaaSDexLiquidityModule` (§9).
 
-**Rules this spec applies, not reopens:** CTR-TOK-01 and CTR-UA-27 (no allowance; a UA holds no outside token); the DEX's
-machinery as built: [CTR-DEX-16](../../contracts/dex.md#CTR-DEX-16) (everything through the DEX, balances unchanged),
-[-17](../../contracts/dex.md#CTR-DEX-17) and [-11](../../contracts/dex.md#CTR-DEX-11) (one signed fee rate, rounded up, split
-by the DEX), [-18](../../contracts/dex.md#CTR-DEX-18) (outside tokens checked by the DEX, the kind from the listing),
-[-19](../../contracts/dex.md#CTR-DEX-19) (the named DEX is a contract and nothing more), [-20](../../contracts/dex.md#CTR-DEX-20)
-(the exchange path, its sweep rule), [-21](../../contracts/dex.md#CTR-DEX-21) (the DEX measures its own balance),
-[-22](../../contracts/dex.md#CTR-DEX-22) (the puller is the only holder of user allowances),
-[-23](../../contracts/dex.md#CTR-DEX-23) (what an interaction may call), [-25](../../contracts/dex.md#CTR-DEX-25) and
-[-26](../../contracts/dex.md#CTR-DEX-26) (the UA form, one book on ids), [-28](../../contracts/dex.md#CTR-DEX-28)
-(`InteractionFailed`); the T66b body-module rule ([CTR-TOK-30](../../contracts/token-wrappers.md#CTR-TOK-30),
+**Rules this spec applies, not reopens:** CTR-TOK-0001 and CTR-UA-0027 (no allowance; a UA holds no outside token); the DEX's
+machinery as built: [CTR-DEX-0016](../../contracts/dex.md#CTR-DEX-0016) (everything through the DEX, balances unchanged),
+[-17](../../contracts/dex.md#CTR-DEX-0017) and [-11](../../contracts/dex.md#CTR-DEX-0011) (one signed fee rate, rounded up, split
+by the DEX), [-18](../../contracts/dex.md#CTR-DEX-0018) (outside tokens checked by the DEX, the kind from the listing),
+[-19](../../contracts/dex.md#CTR-DEX-0019) (the named DEX is a contract and nothing more), [-20](../../contracts/dex.md#CTR-DEX-0020)
+(the exchange path, its sweep rule), [-21](../../contracts/dex.md#CTR-DEX-0021) (the DEX measures its own balance),
+[-22](../../contracts/dex.md#CTR-DEX-0022) (the puller is the only holder of user allowances),
+[-23](../../contracts/dex.md#CTR-DEX-0023) (what an interaction may call), [-25](../../contracts/dex.md#CTR-DEX-0025) and
+[-26](../../contracts/dex.md#CTR-DEX-0026) (the UA form, one book on ids), [-28](../../contracts/dex.md#CTR-DEX-0028)
+(`InteractionFailed`); the T66b body-module rule ([CTR-TOK-0030](../../contracts/token-wrappers.md#CTR-TOK-0030),
 [T66b spec](2026-11-09-t66b-library-organisation.md) §4 and §11); explicit parameters; every state-changing `mtx*` relayable at
-fee 0 too; no EIP-7702 ([CTR-UA-24](../../contracts/accounts.md#CTR-UA-24)); nothing deployed is upgraded; all chains test-only.
+fee 0 too; no EIP-7702 ([CTR-UA-0024](../../contracts/accounts.md#CTR-UA-0024)); nothing deployed is upgraded; all chains test-only.
 
 ## 1. Scope — SPECIFIED
 
@@ -60,15 +60,15 @@ fee 0 too; no EIP-7702 ([CTR-UA-24](../../contracts/accounts.md#CTR-UA-24)); not
   ([service-pull spec](2026-11-09-service-pull.md)).
 - Confidential balances (Zether, PQZ): public balances only; nothing here decrypts anything.
 - The node's own liquidity planner (the `OrderRouter` building routes): PLANNED (§11).
-- Non-EVM families: the exchange path is EVM only (CTR-DEX-20) and so is this. A family that adds AMM liquidity later follows the
+- Non-EVM families: the exchange path is EVM only (CTR-DEX-0020) and so is this. A family that adds AMM liquidity later follows the
   same rule (signed, bound to one DEX, outcome-checked) in its own round; nothing here is split by chain kind.
 
 ## 2. Owner rulings this spec applies (2026-11-10)
 
 | # | Ruling | Where |
 |---|---|---|
-| R1 | **Reuse the SCaaSDex machinery; no adapter per AMM.** A new entry `mtxLiquidity(LiquidityPlan, Interaction[])` that follows `mtxExchange` (CTR-DEX-20): generic `Interaction {target, data}` calls under CTR-DEX-23 (`ForbiddenTarget`, `ForbiddenSelector`, listed targets and the listed-only mode); the contract checks outcomes only | §6 |
-| R2 | **A signed typed `LiquidityOrder`** (EIP-712, explicit named parameters, one entry point per operation, the UA form of CTR-DEX-25 / -26): inputs with a maximum each; an ERC-20 output with a minimum or an ERC-721 position with a recipient; deadline, nonce, fee | §4 |
+| R1 | **Reuse the SCaaSDex machinery; no adapter per AMM.** A new entry `mtxLiquidity(LiquidityPlan, Interaction[])` that follows `mtxExchange` (CTR-DEX-0020): generic `Interaction {target, data}` calls under CTR-DEX-0023 (`ForbiddenTarget`, `ForbiddenSelector`, listed targets and the listed-only mode); the contract checks outcomes only | §6 |
+| R2 | **A signed typed `LiquidityOrder`** (EIP-712, explicit named parameters, one entry point per operation, the UA form of CTR-DEX-0025 / -0026): inputs with a maximum each; an ERC-20 output with a minimum or an ERC-721 position with a recipient; deadline, nonce, fee | §4 |
 | R3 | **Pulls:** SCaaS tokens by the signed order through the token's trade pull path, as `mtxTrade` pulls; outside tokens, LP tokens included, through `DexPuller` | §5, §6 step 3 |
 | R4 | **Outcome checks:** pulled ≤ the signed maximum; the recipient gets ≥ the minimum (balance delta) or owns the position; leftovers back to the signer; conservation as on the exchange path; the DEX holds no user funds between calls | §6 (the minimum is measured at the DEX, as on the exchange path, and the recipient's delta kept as the fee-on-transfer backstop: review P1-1) |
 | R5 | **Withdraw** is a `LiquidityOrder` that gives the LP token or the position for minima of the pool's tokens; **create pool** needs no approve: say how the plan covers it | §7.2, §8.1 |
@@ -89,7 +89,7 @@ instructed and are rules of this spec, not open options.
 
 ## 3. Why the DEX path, not the service pull — SPECIFIED
 
-The [service pull](2026-11-09-service-pull.md) (proposed CTR-MTX-32, approved 2026-11-09) is the standard replacement of
+The [service pull](2026-11-09-service-pull.md) (proposed CTR-MTX-0032, approved 2026-11-09) is the standard replacement of
 `approve` for a contract that takes a payer's SCaaS tokens into **custody**. Its shape could carry a deposit: the DEX as the
 service, one `UAMetaTransfer` per SCaaS input bound to the DEX, `entryRef` = the digest of an unsigned liquidity `<Op>`.
 
@@ -98,10 +98,10 @@ service, one `UAMetaTransfer` per SCaaS input bound to the DEX, `entryRef` = the
 | Inputs per signature | one payer, one token per entry (its C2); a two-token deposit is two signatures | every input in one signature |
 | Outside tokens (LP tokens, USDC, an ERC-721 position) | not covered: the pull is a SCaaS token's `mtxExecuteTransfer` | the `DexPuller`, under the DEX's check of the same signed order |
 | What the wallet shows | "pay `value` to S" with `entryRef` opaque (its accepted blind-commitment residual) | the whole order as typed data: every input maximum, output minimum, recipient, position, fee |
-| Who holds the funds | the service, as custody, by its own ledger | nobody: one atomic plan, the DEX ends at its snapshot (CTR-DEX-16, -20) |
+| Who holds the funds | the service, as custody, by its own ledger | nobody: one atomic plan, the DEX ends at its snapshot (CTR-DEX-0016, -0020) |
 | Execution against AMMs | the service's own code per AMM | the existing generic interactions, listed targets, approve reset, `InteractionFailed` |
 | Outcome guarantee | the service's logic | on chain, AMM-agnostic: minima, ownership, refunds, conservation |
-| Fee | `RelayFeeRouter` only | the DEX's signed fee rate (CTR-DEX-17), `fee = 0` included; no `RelayFeeRouter` wrap in this round (C10, §6 step 6) |
+| Fee | `RelayFeeRouter` only | the DEX's signed fee rate (CTR-DEX-0017), `fee = 0` included; no `RelayFeeRouter` wrap in this round (C10, §6 step 6) |
 | Token change | none | one DEX-only entry in module T on every kind (§5): new token releases (R9) |
 | Signature verifies | one per SCaaS input (one signature each) | one per SCaaS input (one signature, each token verifies it) |
 
@@ -126,7 +126,7 @@ struct LiquidityToken {
     uint256 amount;
 }
 
-/// The UA form only (CTR-DEX-25 / -26 and the merge's one form on ids): a native signer is its address zero-padded.
+/// The UA form only (CTR-DEX-0025 / -0026 and the merge's one form on ids): a native signer is its address zero-padded.
 struct LiquidityOrder {
     bytes32 from;              // the signer
     LiquidityToken[] inputs;   // ERC-20s the signer gives: each pulled at most `amount` (> 0); 0..8, distinct
@@ -139,7 +139,7 @@ struct LiquidityOrder {
     int24 tickUpper;
     uint128 minLiquidity;      // its liquidity after the plan, at least this; > 0 when a position is received
     bytes32 recipient;         // receives every output and the received position; 0 = from
-    uint256 fee;               // DEX fee rate in ppm on every ERC-20 output (CTR-DEX-17); ≤ 10 000 (1 %)
+    uint256 fee;               // DEX fee rate in ppm on every ERC-20 output (CTR-DEX-0017); ≤ 10 000 (1 %)
     address relayer;           // the only submitter allowed (0 = anyone)
     uint8 flags;               // LISTED_POOLS (4) only
     uint256 batch;             // order lane: the DEX's and each SCaaS input token's `minNonce[from][batch]`
@@ -168,7 +168,7 @@ event LiquiditySettled(bytes32 indexed ref, bytes32 indexed orderHash, bytes32 i
 ```
 
 Every value the DEX or a token reads is a named field: no packed `bytes`. `Interaction.data` is the outside AMM's calldata,
-exactly as on the exchange path (CTR-DEX-20); SCaaS's own parameters never travel in it. The bound of eight inputs, eight
+exactly as on the exchange path (CTR-DEX-0020); SCaaS's own parameters never travel in it. The bound of eight inputs, eight
 outputs and eight extra tokens (C9) covers the widest common pools (eight tokens) and keeps the node's decode and the order's
 verify cost bounded; `LiquidityShape(2)` refuses more. Two notes for the record, not to reopen: one entry carries several
 operations told apart by which fields are zero (deposit, withdraw, a position changed; accepted under R2), and `positionPool`
@@ -199,19 +199,19 @@ to zero (no `canon` as `MetaTxLib.canon` has); `relayer = 0` is signed as 0.
 
 ```text
 domain = EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)
-       = ("SCaaS Dex", "1", block.chainid, the DEX clone, chain_uid)            // the DEX's own domain (CTR-DEX-18)
+       = ("SCaaS Dex", "1", block.chainid, the DEX clone, chain_uid)            // the DEX's own domain (CTR-DEX-0018)
 h      = keccak256(0x1901 ‖ separator(domain) ‖ hashOrder(o))
 ```
 
 One signature, one domain, the DEX's, because one order spans several tokens. The order has **no `dex` field**: the domain's
-`verifyingContract` binds the DEX, and a second field would be a second, conflicting truth (CTR-DEX-18's reason for requiring
+`verifyingContract` binds the DEX, and a second field would be a second, conflicting truth (CTR-DEX-0018's reason for requiring
 `o.dex == address(this)` on a `DexOrder`). **Every verifier computes `h` itself:** the DEX's liquidity module from the DEX's
 domain (`LiquidityLib` holds the name and version hashes as constants; under `DELEGATECALL` `address(this)` is the clone and
 `ChainEnvCode` reads `chain_uid` from the clone's code by `extcodecopy(address())`, so the module's separator is the DEX's; a
 KAT pins it equal to `SaltedEIP712`'s for the same struct hash, §12); each SCaaS input token from the same formula with
 `verifyingContract = msg.sender` and `salt` = its own `chain_uid` (the clone's env, the same value as the DEX's on one chain). A
 token never takes the digest from the DEX, so a contract the signer did not sign for cannot make any token pull: its address
-gives another separator, so another digest. That is CTR-DEX-15's `msg.sender == o.dex` in digest form. The type hash differs
+gives another separator, so another digest. That is CTR-DEX-0015's `msg.sender == o.dex` in digest form. The type hash differs
 from `DexOrder`'s, `TradeOrder`'s and `UATradeOrder`'s, and the token domains are named `"SCaaS MetaToken"` /
 `"SCaaS ZetherToken"` / `"SCaaS PqzToken"`, so no other signed struct's digest can equal `h`. **A DEX release before this spec
 cannot pull either** (review P1-2): it would accept an interaction calling `mtxLiquidityPull` (its `_interact` does not refuse
@@ -238,7 +238,7 @@ release can, and the chain profile marks which DEXes are liquidity-capable (§11
 
 ## 5. The token side: `mtxLiquidityPull` — SPECIFIED
 
-One new entry in module T (the trade group, CTR-TOK-30) of every token kind, beside `mtxTrade` (owner 2026-11-10, R9):
+One new entry in module T (the trade group, CTR-TOK-0030) of every token kind, beside `mtxTrade` (owner 2026-11-10, R9):
 
 ```solidity
 interface ILiquidityPullToken {   // ERC-165 id = the selector of its one function; module A's `supportsInterface` answers it
@@ -264,7 +264,7 @@ Checks, in order (errors from `ITradeToken`, each carrying `h` where it has one)
 | T9 | `pulled[h] == 0`; then `pulled[h] = amount` | `OrderClosed(h)` |
 | T10 | move exactly `amount` from `o.from` to `msg.sender` by `_uaMove` (a derived signer: `Transfer(UA_POOL, dex)` + `UATransfer`); emit `LiquidityPulled` | the token's own (`_update` hooks: pause, freeze, eligibility on 8–13) |
 
-- **T7 is a capability check, not an identity check:** CTR-DEX-19 is unchanged (the named DEX is a contract and nothing more).
+- **T7 is a capability check, not an identity check:** CTR-DEX-0019 is unchanged (the named DEX is a contract and nothing more).
   It closes the one gap the digest leaves: a DEX release made before this spec runs an interaction calling `mtxLiquidityPull`
   of an order signed for it (its `_interact` does not refuse the selector), then `token.transfer(attacker, …)` of a token that
   is no plan token, which its conservation does not see. Such a release has no `liquidityOrderDigest`, so the call fails and
@@ -280,7 +280,7 @@ Checks, in order (errors from `ITradeToken`, each carrying `h` where it has one)
 - **No transient pull counter.** T10 does not bump `TradeLib`'s `_inTx` counter, so `restorePulled` can never lower anything
   here; `mtxCancelOrder` and `restorePulled` compute digests of `UATradeOrder`s and cannot name `h` either.
 - **Not on any allowlist:** absent from `mtxSelectors`, so `mtxExecute` cannot self-call it (and T1's `msg.sender ≠ this` refuses
-  the self-call anyway); a direct read of `msg.sender`, never `_msgSender()` (CTR-MTX-18), as `mtxTrade`.
+  the self-call anyway); a direct read of `msg.sender`, never `_msgSender()` (CTR-MTX-0018), as `mtxTrade`.
 - **Purpose (C2):** the UA purpose `trade`, whose row in the purposes table gains "and of `LiquidityOrder` in the DEX's domain".
   The type hash and domain already separate the digest; a new purpose would touch `kinds.json` and the six UA libraries for no
   separation gained.
@@ -290,9 +290,9 @@ Checks, in order (errors from `ITradeToken`, each carrying `h` where it has one)
   answers `ILiquidityPullToken` (review P2-6). Zether and PQZ kinds pull their public balance only. Regulated kinds (8–13) apply
   their checks to the move (`R(dex)`, the payer's freeze, pause); the DEX's next move into a pool needs the pool eligible, so a
   regulated input into an outside pool fails closed unless the registry admin made that pool eligible
-  ([CTR-AS-16](../../contracts/asset-suite.md#CTR-AS-16)).
+  ([CTR-AS-0016](../../contracts/asset-suite.md#CTR-AS-0016)).
 - **A token of an earlier release** (recorded SCaaS, no `mtxLiquidityPull`) cannot be a liquidity input at all (review P2-6):
-  the DEX's call reverts with empty data, and the puller cannot serve it either (CTR-TOK-01). Fail closed; the node refuses such
+  the DEX's call reverts with empty data, and the puller cannot serve it either (CTR-TOK-0001). Fail closed; the node refuses such
   a job by name before simulation (`LIQUIDITY_TOKEN_UNSUPPORTED`, §11), and the operators' note lists it.
 - **No storage change:** the `pulled` and `minNonce` maps exist; layouts and `namespaces.json` do not move.
 
@@ -318,13 +318,13 @@ failed read means burnt (review P2-4).
      (`NonceAboveCap(h)`); the DEX's lane (`NonceInvalidated(h)`); `flags & ~LISTED_POOLS == 0` (`BadFlags(h)`); `fee ≤ 10 000`
      (`FeeAboveCap(h)`); `pulled[h] == 0` (`OrderClosed(h)`); `p.pull.length == inputs.length` (`LengthMismatch`), each `0 <
      pull[i] ≤ inputs[i].amount` (`ZeroFill(h)`, `Overfill(h)`).
-   - **Kinds (C6):** an input is SCaaS iff the DEX recorded it so at `setMarket` (`tokenKind == 1`, CTR-DEX-18: never from the
+   - **Kinds (C6):** an input is SCaaS iff the DEX recorded it so at `setMarket` (`tokenKind == 1`, CTR-DEX-0018: never from the
      plan); everything else is outside and goes through the puller. The record comes from the factory, so only one wrong
      direction exists, and it fails closed: a SCaaS token never listed (no record) goes to the puller, which has no allowance to
-     spend (CTR-TOK-01); a contract that moved less than asked is refused by step 3's arrival check. No token must be a listed
+     spend (CTR-TOK-0001); a contract that moved less than asked is refused by step 3's arrival check. No token must be a listed
      market side for this entry (an LP token is not one); under the listing condition every token an interaction calls is a
      target and must be listed, as on the exchange path.
-   - **UA rules (CTR-UA-27):** a derived `from` may give only SCaaS inputs whose UA ledger is on and no position
+   - **UA rules (CTR-UA-0027):** a derived `from` may give only SCaaS inputs whose UA ledger is on and no position
      (`UALegNotLedger(token)`); a derived recipient may receive only SCaaS outputs with the ledger on and no position
      (`UAReceiveNotLedger(token)`). So a derived UA deposits its SCaaS tokens and names a native recipient for an LP token or a
      position (its Safe, its `SmartKeyAccount`); it never withdraws, since it never holds LP.
@@ -343,7 +343,7 @@ failed read means burnt (review P2-4).
 4. **Route.** The module's own loop refuses an `approve` (0x095ea7b3) whose target is `positionManager` (`ForbiddenSelector`:
    ERC-721 `approve(address,uint256)` shares ERC-20's selector, and the reset `approve(spender, 0)` would name token id 0; the
    check needs the order, so it stays out of the shared `_interact` and out of the DEX's bytes), then runs each interaction
-   through the shared `_interact` under CTR-DEX-23: not the DEX or the puller (`ForbiddenTarget`); `data.length ≥ 4` and none of
+   through the shared `_interact` under CTR-DEX-0023: not the DEX or the puller (`ForbiddenTarget`); `data.length ≥ 4` and none of
    the forbidden selectors (`ForbiddenSelector`), a list this spec extends for **every** DEX entry with `mtxLiquidityPull` and
    `setApprovalForAll` (0xa22cb465); listed targets when `listedOnly` or `LISTED_POOLS` (`TargetNotListed`); a failure reverts
    `InteractionFailed(index, target, reason)`; every `approve` an interaction granted is reset to 0 after the last one. **The
@@ -369,12 +369,12 @@ failed read means burnt (review P2-4).
      settles; an `ownerOf` that answers another address means an interaction moved it, which the minima bound. A given-only order
      names no reader: its manager is not bound to anything listed, because the position is the signer's own NFT, in the contract
      it chose.
-6. **Outputs** (review P1-1, as the exchange path measures, CTR-DEX-21). For each output `j`: `got = bal − snap` of the **DEX**
-   (below the snapshot ⇒ `ConservationBroken(token)`); `dexFee = ⌈got · fee / 10⁶⌉` (CTR-DEX-11); `got − dexFee ≥
+6. **Outputs** (review P1-1, as the exchange path measures, CTR-DEX-0021). For each output `j`: `got = bal − snap` of the **DEX**
+   (below the snapshot ⇒ `ConservationBroken(token)`); `dexFee = ⌈got · fee / 10⁶⌉` (CTR-DEX-0011); `got − dexFee ≥
    outputs[j].amount` (`InsufficientOutput(token)`); pay `got − dexFee` to the recipient (`_sendTo`: `transfer`, or
    `transferToUA` for a derived recipient); then, as the fee-on-transfer backstop, the recipient's balance minus its snapshot
    must be at least `outputs[j].amount` too (`InsufficientOutput(token)`); only then the fee shares, `⌊dexFee · relayerSharePpm /
-   10⁶⌋` to the submitter and the rest to the treasury (CTR-DEX-17). **Every output passes through the DEX:** a route that pays
+   10⁶⌋` to the submitter and the rest to the treasury (CTR-DEX-0017). **Every output passes through the DEX:** a route that pays
    the recipient directly leaves `got = 0` and fails the minimum, so the signed fee cannot be skipped and nothing credited to the
    recipient from elsewhere (a distributor's `claim(user)`, a vesting release, a `skim(to)`) counts. Measuring the backstop
    before the fee shares keeps a recipient that is also the submitter or the treasury from counting its share. **The fee (C4)**
@@ -384,7 +384,7 @@ failed read means burnt (review P2-4).
    only `relayer = 0` or the executor can pass) and the relayer share would land in the executor, where any later relay through
    it can take it (review P2-3); a wrap would need `fee = 0` and `relayer = 0`, and then a front-runner can execute the order
    directly and the relay reverts `OrderClosed`, so the relayer loses its gas (the signer keeps its bounds). `mtxLiquidity` is
-   relayed directly instead: its signed `relayer` and `fee` (the DEX's fee share pays the relayer, CTR-DEX-17), `fee = 0`
+   relayed directly instead: its signed `relayer` and `fee` (the DEX's fee share pays the relayer, CTR-DEX-0017), `fee = 0`
    included. The contracts do not refuse a wrap (the router is a generic caller); clients, `ua-rs` and the node do not build
    one.
 7. **Refunds** (review P2-2). For each input: `left = bal − snap` (below the snapshot ⇒ `ConservationBroken(token)`), sent to
@@ -395,7 +395,7 @@ failed read means burnt (review P2-4).
    invariant may assume `refunded[i] ≤ pulled[i]`; each counts the collected fees.
 8. **Conservation.** Every snapshotted token, and the `positionManager` balance, equal their snapshots (`ConservationBroken`):
    an `extraTokens` leftover is a route bug, as on the exchange path. The DEX holds nothing of this plan after it; a stray balance
-   in a plan token is neither paid out nor taken (the sweep rule of CTR-DEX-20 for other tokens is unchanged).
+   in a plan token is neither paid out nor taken (the sweep rule of CTR-DEX-0020 for other tokens is unchanged).
 9. **Event** `LiquiditySettled(ref, h, from, recipient, pulled, refunded, received, dexFees, positionId, liquidity)`: a client
    checks every figure against the signed order without trusting the submitter (a refund may exceed its pull, step 7).
 
@@ -459,7 +459,7 @@ interface IPositionReader {
   `LISTING` listed the reader too. A reader is ≈ 40 lines of view code, not an execution adapter: execution stays generic.
   `exchangeTarget` now carries three roles (interaction target, executor, position reader): a holder of `LISTING` cannot list
   one without the others. That is safe (a contract that is not a reader does not answer `manager()`; a reader called as a target
-  is a view), and a separate map is not needed now; CTR-DEX-31 records it (review P3).
+  is a view), and a separate map is not needed now; CTR-DEX-0031 records it (review P3).
 - **Pool and range bind value:** in a fixed pool and range, liquidity determines the token amounts at every price, so
   `liquidity ≥ minLiquidity` in the signed `(poolId, tickLower, tickUpper)` is a value bound as strong as an LP minimum. A
   position the submitter brings from elsewhere that meets it is worth at least what the signer asked; the pool id includes v4's
@@ -513,7 +513,7 @@ small (§10 T1).
 - **v3 `NonfungiblePositionManager`:** `approve(npm, …)` per input, `mint{recipient: DEX}` (or `increaseLiquidity`),
   `decreaseLiquidity`, `collect{recipient: DEX}`, `burn`; the DEX owns a given position during the plan, so it needs no approval
   of the NFT.
-- **v4 `PositionManager`:** Permit2 `approve` is a forbidden selector (CTR-DEX-23), so the route pays from the manager's own
+- **v4 `PositionManager`:** Permit2 `approve` is a forbidden selector (CTR-DEX-0023), so the route pays from the manager's own
   balance: `A.transfer(posm, a)`, `B.transfer(posm, b)`, `modifyLiquidities([MINT_POSITION(owner = DEX), SETTLE(A, open,
   payerIsUser = false), SETTLE(B, …), SWEEP(A, DEX), SWEEP(B, DEX)])`; withdraw: `DECREASE_LIQUIDITY` / `BURN_POSITION`,
   `TAKE_PAIR(DEX)`. Native-currency pools are refused, as in `UniswapExecutor` (the DEX holds no native coin).
@@ -542,7 +542,7 @@ None needs a callback into the DEX, so the executor form is not built (R10). A p
   `nonReentrant` and returns normally. It uses the same transient guard as every DEX entry (the governance stubs check it,
   `SCaaSDexAdmin.sol:22`), so a re-entry into any DEX entry during the plan reverts `ReentrancyGuardReentrantCall`. It is an
   **S1 variant** (a modifier around a `DELEGATECALL` with a normal return, never an assembly `return` behind a modifier),
-  recorded in CTR-TOK-30's stub rules (review P3).
+  recorded in CTR-TOK-0030's stub rules (review P3).
 - `liquidityOrderDigest(LiquidityOrder) view` forwards as the governance views do (`_forwardRaw` under the view cast, S2) and
   **takes no guard**, so a token's T7 check answers while `mtxLiquidity` holds the guard; the existing `_forwardView` takes the
   module address as a parameter instead of reading `_MD`.
@@ -569,7 +569,7 @@ untrusted. **What the signer is guaranteed is exactly its signed bounds:** each 
 at least its minimum, measured at the DEX after the fee and again at the recipient; a received position, including a given one
 that must come back, with at least the signed liquidity in the signed pool and range; a given position not received back is
 spent whole, bounded by the output minima; every leftover back. The slack between those bounds and the market (owed fees not
-in the minima included) can be taken by an open submitter, as above an exchange-path floor (CTR-DEX-21, NODE-DEX-18): clients
+in the minima included) can be taken by an open submitter, as above an exchange-path floor (CTR-DEX-0021, NODE-DEX-0018): clients
 bind `relayer` to the venue node by default, quote owed fees into the minima and keep the bounds tight.
 
 | # | Threat | Defence |
@@ -585,7 +585,7 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
 | T9 | **Residual allowances** | `approve` allowances reset to 0 after the last interaction (built); `increaseAllowance`, Permit2 `approve`, `setApprovalForAll` refused; an `approve` aimed at `positionManager` refused; the DEX holds no key and implements no ERC-1271, so no signature-based grant (`permit`, `permitForAll`) can ever succeed for it; the users' own allowances are to the puller only, which only the DEX calls after verifying a signed order for that amount; clients approve a position per id, never for all |
 | T10 | **Reentrancy** | the stub's `nonReentrant` across the module; tokens' own guard on `mtxLiquidityPull`; the T7 view is a `staticcall` to an unguarded view; positions forwarded by `transferFrom` (no `onERC721Received`); the reader is a `staticcall`; hook tokens are gas-capped (`TOKEN_GAS`) and their revert data dropped (W-O) |
 | T11 | **Deadline and nonce replay** | `validUntil` at every verifier; lanes at every verifier (§4.4); `nonce < 2^128`; one-shot on the DEX (`pulled[h] = 1` before the pulls) and on every token (`pulled[h]`); another chain: `chainId` and `chain_uid` in the domain; another DEX: `verifyingContract`, recomputed by each token from its caller; another struct: the type hash and the domain name |
-| T12 | **A phishing contract as the DEX** | it can only use a signature made for its own address (§4.3), the residual CTR-DEX-19 accepts; clients and the signer refuse a `verifyingContract` off the chain profile's DEX list or without its liquidity mark |
+| T12 | **A phishing contract as the DEX** | it can only use a signature made for its own address (§4.3), the residual CTR-DEX-0019 accepts; clients and the signer refuse a `verifyingContract` off the chain profile's DEX list or without its liquidity mark |
 | T13 | **Misclassified tokens, mismatched releases** | the kind is the DEX's record, never the plan's; both wrong directions fail closed (step 1); a token release without `mtxLiquidityPull` fails closed and the node names it (§5, review P2-6) |
 | T14 | **Gas starvation** | no isolation, so a starved verify (`SigCheckGasStarved`, the registry's `UAVerifyGas`) reverts the whole transaction at the relayer's cost; interactions wrapped by `InteractionFailed` with at most 256 bytes; every read and the reader gas-capped |
 | T15 | **The relay-fee router around `mtxLiquidity`** | `relayer` cannot bind anyone, the relayer share would be lost to the executor, and with `relayer = 0` a front-runner executes the order first and the relay reverts (the relayer's gas lost); so no router wrap is offered in this round (C10): clients, `ua-rs` and the node build none, and `mtxLiquidity` is relayed directly at its signed `relayer` / `fee`, `fee = 0` included (step 6, review P2-3, re-check P3) |
@@ -599,7 +599,7 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
   gains `("LiquidityToken", "address token,uint256 amount")`, `("LiquidityOrder", "<the 17 fields of §4.1>")` and
   `("LiquidityPlan", "bytes32 ref,LiquidityOrder order,UASig auth,uint256[] pull,uint256 positionId,address[] extraTokens")`;
   `abi.rs` the `sol!` types and the function. Kind `dex`, target rule unchanged: a DEX on the chain profile's DEX list
-  ([NODE-JOB-20](../../node/job-api.md#NODE-JOB-20), NET-ALL-24). The table row in `job-api.md`'s `dex, plain` line.
+  ([NODE-JOB-0020](../../node/job-api.md#NODE-JOB-0020), NET-ALL-0024). The table row in `job-api.md`'s `dex, plain` line.
 - **Equal to the contract's, both ways**, by the test that exists (ua-mtx-merge T14, `guard.rs`): every `SIGNED` entry of
   `SCaaSDex` and of each token kind in `test/vectors/selector_audit.json` is a row of its kind or a `NOT_ROWS` entry with its
   reason, and every row is such an entry. `selector_audit.json` gains `mtxLiquidity` (`SCaaSDex`) and `mtxLiquidityPull` (every
@@ -608,16 +608,16 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
   `mtxSelectors` is checked not to contain it.
 - **The liquidity mark** (review P1-2 (b)): the node reads each DEX's `modules()` and their `moduleGroup()` at registration and
   lease (cached) and marks the DEX liquidity-capable iff a module of group 11 is among them; the chain profile publishes the mark
-  on its DEX rows (NET-ALL-24 Change); a `mtxLiquidity` job for an unmarked DEX is refused (`DEX_NOT_LIQUIDITY`). With T7 on
+  on its DEX rows (NET-ALL-0024 Change); a `mtxLiquidity` job for an unmarked DEX is refused (`DEX_NOT_LIQUIDITY`). With T7 on
   chain, an unmarked DEX left on the list cannot pull; the mark stops clients and the node from producing an order that can
   never run.
 - **Bounded decode.** By type: `LiquidityPlan` → `LiquidityOrder` → `LiquidityToken[]` is three levels, `UASig` its existing two;
   `inputs`, `outputs` and `extraTokens` at most 8 (`BAD_PAYLOAD: p.order.inputs: more than 8`), `pull` exactly as long as
   `inputs`, `interactions` under the exchange rows' existing bound; `int24` by range; addresses of exactly 20 bytes.
 - **Pre-checks before simulation:** the node computes `h` (§4.3) and must equal `liquidityOrderDigest`; a native signer's
-  signature over `h` (`valid_sig`, CTR-UA-24's rule); `relayer` 0 or this lane; `validUntil` ahead; `pulled(h) == 0` on the DEX;
+  signature over `h` (`valid_sig`, CTR-UA-0024's rule); `relayer` 0 or this lane; `validUntil` ahead; `pulled(h) == 0` on the DEX;
   the DEX's liquidity mark; each SCaaS input's `supportsInterface(ILiquidityPullToken)` (`LIQUIDITY_TOKEN_UNSUPPORTED`, review
-  P2-6); the verify budget: the signer's kind cap ([CTR-DEX-26](../../contracts/dex.md#CTR-DEX-26)'s table) times the number of
+  P2-6); the verify budget: the signer's kind cap ([CTR-DEX-0026](../../contracts/dex.md#CTR-DEX-0026)'s table) times the number of
   SCaaS inputs, plus the plan's base, within min(`max_gas_per_tx`, the chain's block gas limit), else `LIQUIDITY_TOO_LARGE`
   (three `mldsa65`-signed SCaaS inputs do not fit, §13; review P3).
 - **A revert `NotLiquidityDex(dex)` from a DEX that carries the liquidity mark** is gas starvation of T7, not a wrong DEX
@@ -641,9 +641,9 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
 - **Completion and state:** completion is the receipt's `LiquiditySettled` with `orderHash = h`; `consumed` once
   `pulled(h) ≠ 0`; the in-flight key is `h` plus the bytes sent. Never `dead` while the transaction may still land.
 - **Indexer:** `LiquiditySettled` (DEX) and `LiquidityPulled` (tokens), by the registered contract's address as every DEX event.
-- **Who builds plans (proposed NODE-DEX-19):** in this round the submitter (a client or a namespace with `allow_call`) builds the
+- **Who builds plans (proposed NODE-DEX-0019):** in this round the submitter (a client or a namespace with `allow_call`) builds the
   plan and the node relays it as named fields; the `OrderRouter`'s liquidity planner (quotes, routes, the default `relayer`
-  binding) is PLANNED. The node keeps no surplus (NODE-DEX-18). **A note for relayers** (re-check P3): a signer can take
+  binding) is PLANNED. The node keeps no surplus (NODE-DEX-0018). **A note for relayers** (re-check P3): a signer can take
   proceeds as a fee-free refund by listing the proceeds token as an input with a tiny pull (step 7 refunds `bal − snap` with
   no fee); the fee is the signer's own signed rate, so nothing is stolen, but a relayer that lives on the DEX fee looks at the
   shape before relaying.
@@ -664,7 +664,7 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
   `SaltedEIP712`'s for the same struct hash), `clientkeys`, `ua-rs`, and the node's typed KAT. A change of a byte format changes
   every reader at once.
 - **`clientkeys`** (`evm.js`, the JS reference): `buildLiquidityOrder`, `checkLiquidityOrder` (refuses: `verifyingContract` off
-  the chain profile's DEX list (CTR-DEX-19) or without its liquidity mark; `nonce ≥ 2^128`; more than eight inputs, outputs or
+  the chain profile's DEX list (CTR-DEX-0019) or without its liquidity mark; `nonce ≥ 2^128`; more than eight inputs, outputs or
   extra tokens; a duplicate or shared token; an outside input or a position under a derived `from`; an outside output or a
   position for a derived recipient; a recipient that is a plan token or the manager; `fee` above 1 %; a `positionReader` off the
   profile's reader list for its manager; `tickLower ≥ tickUpper`; a partial withdraw or a fee collect without the received
@@ -675,14 +675,14 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
   position (manager, reader, pool, range, minimum liquidity, or the id given, with "gives the WHOLE position" when none is
   received back), the owed fees it quoted, the recipient (a warning when ≠ `from`), the fee, the relayer (a warning when 0, and
   no router wrap is built, C10), the lane and the deadline; a derived signer is told it cancels on a token lane only.
-  Proposed CLI-SGN-49 (48 is the service pull's; re-check at the build). The bindings (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`,
+  Proposed CLI-SGN-0049 (48 is the service pull's; re-check at the build). The bindings (`ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`,
   `ua-py`, `ua-go`, `ua-dart`) call `ua-rs` and gain a smoke row. `zether-prover` gets nothing.
 
 ## 13. Gas [estimate]
 
-Bases [measured, cited]: `mtxExchange` one plan 294,421 (CTR-DEX-28); `mtxHybrid` 1 × 1 + one hop 407,134 and `mtxSettle` 1 × 1
-306,813 (CTR-DEX-27); `uaTrade` first fill 92,625 with a `p256` verifier (CTR-DEX-25); a governance call through D +3.4 k (T66b
-§11 (a)); the registry's verify caps per kind (CTR-DEX-26's table, `mldsa65` 5,950,000).
+Bases [measured, cited]: `mtxExchange` one plan 294,421 (CTR-DEX-0028); `mtxHybrid` 1 × 1 + one hop 407,134 and `mtxSettle` 1 × 1
+306,813 (CTR-DEX-0027); `uaTrade` first fill 92,625 with a `p256` verifier (CTR-DEX-0025); a governance call through D +3.4 k (T66b
+§11 (a)); the registry's verify caps per kind (CTR-DEX-0026's table, `mldsa65` 5,950,000).
 
 | Case (regular gas, one transaction) | Estimate |
 |---|---:|
@@ -695,7 +695,7 @@ Bases [measured, cited]: `mtxExchange` one plan 294,421 (CTR-DEX-28); `mtxHybrid
 | a derived signer: + its kind's verify **per SCaaS input** (each token verifies) | `p256` +≈ 35 k each; `mldsa65` up to 5.95 M each |
 
 **PQ fit:** two `mldsa65`-signed SCaaS inputs ≈ 12.3–12.6 M, under the EIP-7825 cap of 16,777,216 (Hedera 15 M); three do not
-fit, as CTR-DEX-26's three-leg case, and the node refuses them before simulation (`LIQUIDITY_TOO_LARGE`). A two-token pool, the
+fit, as CTR-DEX-0026's three-leg case, and the node refuses them before simulation (`LIQUIDITY_TOO_LARGE`). A two-token pool, the
 common case, fits every kind. A shared per-transaction verify cache in the registry would remove the repeat; it is a registry
 change with its own review and is not proposed here. `DexGas.t.sol` gains bounded rows for the cases above at 1.5 × these
 figures; no existing gas pin moves except where the build measures a move (old → new in the commit: the DEX's entries if
@@ -818,19 +818,19 @@ One rule, one place; each lands SPECIFIED, BUILT only with code and tests.
 
 | Id | Where | Content |
 |---|---|---|
-| **CTR-DEX-30** (new) | `contracts/dex.md`, a new section "Liquidity" after §7 | `LiquidityOrder`, `mtxLiquidity`, steps 1–9, the domain and the one-shot rule, the lanes, the spent-whole rule, a refund above its pull, no router wrap (C10) |
-| **CTR-DEX-31** (new) | `contracts/dex.md`, the same section | positions and `IPositionReader`, signed and listed; `exchangeTarget`'s three roles |
-| CTR-DEX-15 Change | `contracts/dex.md` §3 | the token's second DEX-only pull, `mtxLiquidityPull` (§5), with the T7 capability check |
-| CTR-DEX-22 Change | `contracts/dex.md` §7 | the puller also pulls a position, by `pull` |
-| CTR-DEX-23 Change | `contracts/dex.md` §7 | `mtxLiquidityPull` and `setApprovalForAll` forbidden in every interaction; the DEX holds no key and implements no ERC-1271 |
-| CTR-TOK-01 Change | `contracts/token-wrappers.md` §5, `decisions.md` | "A user provides AMM liquidity by a signed `LiquidityOrder` (CTR-DEX-30), never an allowance." |
-| CTR-TOK-30 Change | `contracts/token-wrappers.md` | the module table: `SCaaSDexGovernanceModule` (10, renamed, R7) and `SCaaSDexLiquidityModule` (11); T gains `mtxLiquidityPull`, A answers `ILiquidityPullToken`; the S1 variant (§9.2) |
-| CTR-UA-10 Change | `contracts/accounts.md`, the purposes table | `trade` also covers `LiquidityOrder` in the DEX's domain |
-| NET-ALL-24 Change | `networks/README.md` | the chain profile's DEX rows carry the liquidity mark (§11) |
-| NODE-JOB-20 row | `node/job-api.md` | `mtxLiquidity` on `dex`, plain; its refusals; `mtxLiquidityPull` among the entries no job names |
-| **NODE-DEX-19** (new) | `node/dex-venue.md` | §11's who-builds-plans rule; the fee-free-refund note for relayers; `NotLiquidityDex` from a marked DEX is a retry |
-| **CLI-SGN-49** (new) | `clients/signers-clientkeys.md` on `ua-rs-sign` | §12's checks and display |
-| decisions | `decisions.md` | CTR-DEX-30, -31 with the owner's answers R8–R10 (`owner: yes`); R7, the module names |
+| **CTR-DEX-0030** (new) | `contracts/dex.md`, a new section "Liquidity" after §7 | `LiquidityOrder`, `mtxLiquidity`, steps 1–9, the domain and the one-shot rule, the lanes, the spent-whole rule, a refund above its pull, no router wrap (C10) |
+| **CTR-DEX-0031** (new) | `contracts/dex.md`, the same section | positions and `IPositionReader`, signed and listed; `exchangeTarget`'s three roles |
+| CTR-DEX-0015 Change | `contracts/dex.md` §3 | the token's second DEX-only pull, `mtxLiquidityPull` (§5), with the T7 capability check |
+| CTR-DEX-0022 Change | `contracts/dex.md` §7 | the puller also pulls a position, by `pull` |
+| CTR-DEX-0023 Change | `contracts/dex.md` §7 | `mtxLiquidityPull` and `setApprovalForAll` forbidden in every interaction; the DEX holds no key and implements no ERC-1271 |
+| CTR-TOK-0001 Change | `contracts/token-wrappers.md` §5, `decisions.md` | "A user provides AMM liquidity by a signed `LiquidityOrder` (CTR-DEX-0030), never an allowance." |
+| CTR-TOK-0030 Change | `contracts/token-wrappers.md` | the module table: `SCaaSDexGovernanceModule` (10, renamed, R7) and `SCaaSDexLiquidityModule` (11); T gains `mtxLiquidityPull`, A answers `ILiquidityPullToken`; the S1 variant (§9.2) |
+| CTR-UA-0010 Change | `contracts/accounts.md`, the purposes table | `trade` also covers `LiquidityOrder` in the DEX's domain |
+| NET-ALL-0024 Change | `networks/README.md` | the chain profile's DEX rows carry the liquidity mark (§11) |
+| NODE-JOB-0020 row | `node/job-api.md` | `mtxLiquidity` on `dex`, plain; its refusals; `mtxLiquidityPull` among the entries no job names |
+| **NODE-DEX-0019** (new) | `node/dex-venue.md` | §11's who-builds-plans rule; the fee-free-refund note for relayers; `NotLiquidityDex` from a marked DEX is a retry |
+| **CLI-SGN-0049** (new) | `clients/signers-clientkeys.md` on `ua-rs-sign` | §12's checks and display |
+| decisions | `decisions.md` | CTR-DEX-0030, -0031 with the owner's answers R8–R10 (`owner: yes`); R7, the module names |
 
 ## 17. Tasks — SPECIFIED
 
@@ -889,7 +889,7 @@ the node's T14 test already holds the both-ways equality against `selector_audit
 |---|---|---|
 | **P0-1** a partial withdraw or fee collect returns an emptied position: the rest goes to the submitter | a position that must come back is signed as received (same id, pool, range, `minLiquidity` = what must remain); rule: no position received ⇒ the given one is spent whole; housekeeping return is no guarantee; clients refuse the old shape and display "gives the WHOLE position"; L29 replaced (`PositionBelowMin`, M-L29), L30 for the spent-whole positives; invariant row | §1, §6 step 5, §7.2, §10 T6, §12, §14, §15 D-L6 |
 | **P1-1** output minima met by the recipient's own funds (third-party credits), and a direct route skipped the fee | measure at the DEX, `got − dexFee ≥ min`, as the exchange path; the recipient delta kept only as the fee-on-transfer backstop, before the fee shares; the direct-route branch dropped (every output passes through the DEX); C3 revised; L26 negatives and M-L26a…c | §2 R4 / C3, §6 step 6, §10 T4, §14 |
-| **P1-2** a DEX release before this spec does not refuse `mtxLiquidityPull`: an order signed for it is a blank cheque | both: (a) T7, the token `staticcall`s `liquidityOrderDigest(o) == h` (capability, CTR-DEX-19 unchanged; the view unguarded); (b) the profile's liquidity mark from `modules()` group 11, the node's `DEX_NOT_LIQUIDITY` and the clients' refusal; T7 tests and M-T7a/b, D-L9 | §4.3, §5, §9.2, §10 T3, §11, §12, §14, §15 |
+| **P1-2** a DEX release before this spec does not refuse `mtxLiquidityPull`: an order signed for it is a blank cheque | both: (a) T7, the token `staticcall`s `liquidityOrderDigest(o) == h` (capability, CTR-DEX-0019 unchanged; the view unguarded); (b) the profile's liquidity mark from `modules()` group 11, the node's `DEX_NOT_LIQUIDITY` and the clients' refusal; T7 tests and M-T7a/b, D-L9 | §4.3, §5, §9.2, §10 T3, §11, §12, §14, §15 |
 | **P2-1** owed fees and the spent-whole slack on a given position not mentioned | stated in §10 and §7.1; clients quote and show owed fees; an L26 negative with the fees in the minima | §7.1, §10, §12, §14 |
 | **P2-2** `left ≤ pull[i]` refuses v4 auto-collect and range moves with a top-up | the upper bound dropped: refund `bal − snap`; a positive for the auto-collect top-up, M-L28a | §6 step 7, §14 |
 | **P2-3** `RelayFeeRouter` around `mtxLiquidity`: `relayer` binds nobody and the relayer share lands in the executor | specified: a router wrap signs `fee = 0` and `relayer = 0`, slack open, clients refuse otherwise and warn | §3, §6 step 6, §10 T15, §12 |
@@ -897,9 +897,9 @@ the node's T14 test already holds the both-ways equality against `selector_audit
 | **P2-5** plan fields unconstrained | `positionId ≠ 0` iff a position is received (shape 4); `extraTokens` ≤ 8, distinct, disjoint (shapes 2, 3), in the node too; recipient not a plan token or the manager (shape 5); L2–L5 negatives | §4.1, §6 step 1, §11, §14 |
 | **P2-6** a token release without `mtxLiquidityPull` fails unnamed | said in §5; `ILiquidityPullToken` answered by module A's `supportsInterface`; the node's `LIQUIDITY_TOKEN_UNSUPPORTED` pre-check and the operators' note; L35, M-N6 | §5, §9.1, §11, §14 |
 | P3 forbidden selectors complete only given "no key, no ERC-1271" | the invariant written and tested (L36); position `transferFrom` / `burn` allowed and bounded; `increaseApproval` / `authorizeOperator` as on the exchange path; the `approve`-on-manager check in the module's own loop, out of `_interact` | §6 step 4, §9.1, §10 T9, §14 |
-| P3 the reader list shares `exchangeTarget` | noted: three roles, safe, no separate map now; recorded in CTR-DEX-31 | §7.1, §16 |
-| P3 the stub is an S1 variant; the module's separator | recorded as an S1 variant in CTR-TOK-30; `LiquidityLib`'s constant hashes, the clone's `chain_uid` under `DELEGATECALL`; the KAT parity (L37) | §4.3, §9.2, §12, §14, §16 |
-| P3 lanes | clients read every floor; a derived signer has no DEX-side cancel (CLI-SGN-49) | §4.4, §12 |
+| P3 the reader list shares `exchangeTarget` | noted: three roles, safe, no separate map now; recorded in CTR-DEX-0031 | §7.1, §16 |
+| P3 the stub is an S1 variant; the module's separator | recorded as an S1 variant in CTR-TOK-0030; `LiquidityLib`'s constant hashes, the clone's `chain_uid` under `DELEGATECALL`; the KAT parity (L37) | §4.3, §9.2, §12, §14, §16 |
+| P3 lanes | clients read every floor; a derived signer has no DEX-side cancel (CLI-SGN-0049) | §4.4, §12 |
 | P3 node | `mtxLiquidityPull` in `NOT_ROWS`; `LIQUIDITY_TOO_LARGE` before simulation; the job example's `UASig` shape stated | §11, §14 |
 | P3 rules and gas notes | recorded: several operations by zero fields (R2), `positionPool` per reader; one verify per SCaaS input accepted | §4.1, §13 |
 
@@ -912,5 +912,5 @@ P0-1, P1-1 and P1-2 closed; no new P0 or P1. Its five new P3 notes, folded in:
 | T7 under gas starvation reports `NotLiquidityDex` on a capable DEX | the node maps it to a retry with more gas when the DEX carries the liquidity mark | §5, §11, §16 |
 | T7 is a new `STATICCALL` from module T to its caller | recorded in `module-opcodes.json` and in M5's list of whom a body calls | §5, §14 |
 | `refunded[i]` may exceed `pulled[i]` | stated; no client, event check or invariant assumes `≤` | §6 steps 7 and 9, §12, §14 |
-| a signer can take proceeds as a fee-free refund | a note for relayers in NODE-DEX-19 | §11, §16 |
+| a signer can take proceeds as a fee-free refund | a note for relayers in NODE-DEX-0019 | §11, §16 |
 | the router wrap: with `relayer = 0` a front-runner executes first and the relay loses its gas | **C10**: no `RelayFeeRouter` wrap of `mtxLiquidity` in this round; relayed directly at its signed `relayer` / `fee`, `fee = 0` included; the owner may reverse it | §2, §3, §6 step 6, §10 T15, §12, §16 |

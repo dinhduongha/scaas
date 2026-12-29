@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Keys (spec §12; CLI-TUI-07, CLI-TUI-16, CLI-TUI-18): a key goes to an [`Action`] through the tables below, the one source
+//! Keys (spec §12; CLI-TUI-0007, CLI-TUI-0016, CLI-TUI-0018): a key goes to an [`Action`] through the tables below, the one source
 //! of both what a screen does and what its footer lists. `basic` (the default) is modeless (`/` search, `Ctrl-P` the
 //! palette); `vim` adds `h j k l`, `gg` / `G`, `Ctrl-D` / `Ctrl-U` and `:` (the palette). Inside a text or secret field ([`Mode::Field`]) every printable key is input and the same few keys
 //! leave or edit it under either map; the confirm screen ([`Mode::Confirm`]) has one table for both maps, by line or page
-//! only, never a jump to the end (CLI-TUI-08 (2)), and is the only place `Ctrl-Y` is bound. Never bound: `Ctrl-B`, `Ctrl-A`,
+//! only, never a jump to the end (CLI-TUI-0008 (2)), and is the only place `Ctrl-Y` is bound. Never bound: `Ctrl-B`, `Ctrl-A`,
 //! `Ctrl-S`, `Ctrl-Q`, `Ctrl-\`; no action needs `Alt` or a function key (tests/keymap.rs). UNAUDITED.
 
 pub mod secret;
@@ -27,7 +27,7 @@ pub enum Action {
     Help,
     LockAll,
     Quit,
-    /// the confirm screen only (CLI-TUI-08 (5))
+    /// the confirm screen only (CLI-TUI-0008 (5))
     Confirm,
     /// a field: to the next or previous one, the character before the cursor
     NextField,
@@ -48,20 +48,20 @@ pub enum Action {
     Pay,
     /// the confirm screen (plan T5): the next submission path, a new quote
     Path,
-    /// an operation in flight (plan T5, CLI-TUI-03, CLI-TUI-09): the same signed bytes again, a cancel of its lane's nonce,
+    /// an operation in flight (plan T5, CLI-TUI-0003, CLI-TUI-0009): the same signed bytes again, a cancel of its lane's nonce,
     /// or wait (back to the form a busy lane refused)
     Resend,
     Cancel,
     Wait,
-    /// the command palette (plan T6, CLI-TUI-18): the current screen's actions by name, one run by Enter
+    /// the command palette (plan T6, CLI-TUI-0018): the current screen's actions by name, one run by Enter
     Palette,
-    /// a node's refusal (plan T6, CLI-TUI-05): its `detail`, shown on request only, framed as raw text from the node
+    /// a node's refusal (plan T6, CLI-TUI-0005): its `detail`, shown on request only, framed as raw text from the node
     Detail,
-    /// one public value by OSC 52, when the clipboard is turned on (CLI-TUI-14)
+    /// one public value by OSC 52, when the clipboard is turned on (CLI-TUI-0014)
     Copy,
     /// the accounts screen (plan T7): the operations the selected row offers, one chosen opens its form
     Operations,
-    /// a vault item's secret field shown (plan T14 part A, CLI-PQV-04): that field only, hidden again after 30 s
+    /// a vault item's secret field shown (plan T14 part A, CLI-PQV-0004): that field only, hidden again after 30 s
     Reveal,
     /// the public topics (plan T14 part C): the next or previous page by the crate's cursor, the selected entry's replies
     /// opened or closed, a vote (each reviewed under §6)
@@ -71,7 +71,7 @@ pub enum Action {
     VoteUp,
     VoteDown,
     VoteWithdraw,
-    /// the payer picker (CLI-TUI-13): on a form's payer field, the previous or next native EVM account of the seed
+    /// the payer picker (CLI-TUI-0013): on a form's payer field, the previous or next native EVM account of the seed
     PrevPayer,
     NextPayer,
 }
@@ -127,7 +127,7 @@ impl Action {
         }
     }
 
-    /// The palette's name for it (CLI-TUI-18): the CLI's subcommand where the action runs one, else its word.
+    /// The palette's name for it (CLI-TUI-0018): the CLI's subcommand where the action runs one, else its word.
     pub fn name(self) -> &'static str {
         match self {
             Action::Generate => "vault generate",
@@ -220,7 +220,7 @@ const fn b(keys: &'static [Chord], label: &'static str, action: Action) -> Bindi
 const NONE: M = M::NONE;
 const CTRL: M = M::CONTROL;
 
-/// `basic`, and the part of `vim` it shares (CLI-TUI-18).
+/// `basic`, and the part of `vim` it shares (CLI-TUI-0018).
 pub const BASIC: &[Binding] = &[
     b(&[Chord(K::Up, NONE)], "↑", Action::Up),
     b(&[Chord(K::Down, NONE)], "↓", Action::Down),
@@ -280,7 +280,7 @@ pub const VIM: &[Binding] = &[
     b(&[Chord(K::Char(':'), NONE)], ":", Action::Palette),
 ];
 
-/// A text or secret field under either map (CLI-TUI-16): every printable key is input; these leave it or edit it.
+/// A text or secret field under either map (CLI-TUI-0016): every printable key is input; these leave it or edit it.
 pub const FIELD: &[Binding] = &[
     b(&[Chord(K::Esc, NONE)], "Esc", Action::Back),
     b(&[Chord(K::Tab, NONE)], "Tab", Action::NextField),
@@ -291,7 +291,7 @@ pub const FIELD: &[Binding] = &[
     b(&[Chord(K::Right, NONE)], "→", Action::NextPayer),
 ];
 
-/// The confirm screen under either map (CLI-TUI-08): by line or page, no jump to the end; `Ctrl-Y` confirms.
+/// The confirm screen under either map (CLI-TUI-0008): by line or page, no jump to the end; `Ctrl-Y` confirms.
 pub const CONFIRM: &[Binding] = &[
     b(&[Chord(K::Up, NONE)], "↑", Action::Up),
     b(&[Chord(K::Char('k'), NONE)], "k", Action::Up),

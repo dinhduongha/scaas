@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The chat screens (plan T14 part B1, spec §5.10, CLI-TUI-31; feature `pqchat`): the Matrix client's state, the list (pending
+//! The chat screens (plan T14 part B1, spec §5.10, CLI-TUI-0031; feature `pqchat`): the Matrix client's state, the list (pending
 //! PqChat sessions first, apart; then the Matrix invites and rooms), a Matrix room's timeline (time, author, text), and the
 //! device verification (SAS: the emoji or the step, compare, then match / mismatch / cancel). Every name, id and body is
-//! untrusted text drawn inert (CLI-TUI-05): Markdown and HTML are shown as their text, never rendered; escapes, bidi
+//! untrusted text drawn inert (CLI-TUI-0005): Markdown and HTML are shown as their text, never rendered; escapes, bidi
 //! controls and links are drawn escaped. No secret is ever drawn here: the password and the recovery key live in secret
 //! fields only. UNAUDITED.
 

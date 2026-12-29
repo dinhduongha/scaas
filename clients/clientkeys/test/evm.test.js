@@ -256,7 +256,7 @@ test("SmartKeyAccount owner call = forge KAT (AccountKat.t.sol, smart_key_accoun
   assert.equal(evmAddress(r.recoverPublicKey(fromHex(k.digest)).toBytes(false)), k.signer_key);
 });
 
-// B P3-2 (CTR-ACC-02, owner 2026-11-12: ERC-7739 only): the nested `TypedDataSign` a wallet key signs and the signature
+// B P3-2 (CTR-ACC-0002, owner 2026-11-12: ERC-7739 only): the nested `TypedDataSign` a wallet key signs and the signature
 // suffix, against the forge KAT (AccountKat.t.sol, erc7739_kat.json): implicit mode (a token's `UAMetaTransfer` for a
 // `SmartKeyAccount`) and explicit mode (`Order` nesting `Asset` for a `MandateWallet`).
 test("erc7739TypedData / erc7739Signature = forge KAT (erc7739_kat.json)", () => {
@@ -652,7 +652,7 @@ test("owner call: the client signs only AddKey(the key it just made) as its own 
     serverOwnerCall(NEW_KEY, { from: "0x" + "bd".repeat(20) }), // signed as another party
     serverOwnerCall(NEW_KEY, { chainId: 1 }),
     serverOwnerCall(NEW_KEY, { salt: "0x" + "11".repeat(32) }), // another chain_uid
-    unsalted, // no salt (CLI-SGN-33)
+    unsalted, // no salt (CLI-SGN-0033)
     oldShape, // the built domain name
     serverOwnerCall(NEW_KEY, { batch: "1" }),
     serverOwnerCall(NEW_KEY, { mode: 1, relayer: "0x" + "02".repeat(20) }),
@@ -810,7 +810,7 @@ test("payment: only the payment the user was shown (payee, token, reference, amo
     [serverPayment({ batch: "8", nonce: "5" }), /signed once, on its request lane/], // pay twice on a fresh lane
     [serverPayment({ batch: "8" }), /signed once/],
     [serverPayment({ nonce: "5" }), /signed once/],
-    [serverPayment({}, {}, ATK), /wrong token/], // CLI-SGN-08
+    [serverPayment({}, {}, ATK), /wrong token/], // CLI-SGN-0008
     [serverPayment({}, { verifyingContract: ACCOUNT }), /wrong token/],
     [serverPayment({ entryRef: "0x" + "07".repeat(32) }), /reference differs/],
     [serverPayment({ value: "125000500001" }), /amount differs/], // more than shown
@@ -825,7 +825,7 @@ test("payment: only the payment the user was shown (payee, token, reference, amo
     [serverPayment({ validUntil: String(NOW) }), /deadline/],
     [serverPayment({ validUntil: String(NOW + 86401) }), /deadline/],
     [serverPayment({}, { chainId: "1" }), /unexpected payment fields/],
-    [serverPayment({}, { salt: "0x" + "11".repeat(32) }), /unexpected payment fields/], // another chain_uid (CLI-SGN-33)
+    [serverPayment({}, { salt: "0x" + "11".repeat(32) }), /unexpected payment fields/], // another chain_uid (CLI-SGN-0033)
     [{ ...serverPayment(), primaryType: "MetaTransaction" }, /this is not a payment/], // the v1 struct
     [{ ...serverPayment(), primaryType: "MetaTransfer" }, /this is not a payment/], // the address struct (R46, legacy)
     [serverOwnerCall(NEW_KEY), /this is not a payment/],
@@ -1293,7 +1293,7 @@ test("UA-5a: UAPayeeFee typed data and the receivers' calldata (`cast calldata`,
 
 test("payee fee: the payee co-signs UAPayeeFee nesting only the payment it expects, within its own bounds", () => {
   const FEE_TO = "0x" + "0f".repeat(20);
-  const payment = serverPayment(); // mode 1 (relayer bound), fee NONE, lane payLane(REF), nonce 0: CTR-MTX-06's shape
+  const payment = serverPayment(); // mode 1 (relayer bound), fee NONE, lane payLane(REF), nonce 0: CTR-MTX-0006's shape
   const pd = hex(hashTypedData(payment));
   const rf = (over = {}, dom = {}, pay = {}) => {
     const t = uaPayeeFeeTypedData({

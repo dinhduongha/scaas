@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The re-seal (spec §7.3, §7.6; CLI-UPR-20, CLI-UPR-25): `set_passphrase` (unprotected to protected), `change_passphrase` (a
+//! The re-seal (spec §7.3, §7.6; CLI-UPR-0020, CLI-UPR-0025): `set_passphrase` (unprotected to protected), `change_passphrase` (a
 //! new `DEK_p` under the new passphrase) and a raise of the KDF parameters (`change_passphrase` with the same passphrase and
 //! the new parameters: a new `DEK_p` too) are one procedure, under the instance lock (the open profile holds it) and the
 //! store write lock, held for the whole run:

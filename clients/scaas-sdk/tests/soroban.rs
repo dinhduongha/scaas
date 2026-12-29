@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.soroban (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on a Soroban chain profile, against
+//! Plan T24.soroban (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on a Soroban chain profile, against
 //! a fake Soroban RPC (`tests/common/fake_http.rs`, local only) answering `getNetwork`, `getLatestLedger` and `getLedgerEntries`
 //! from the rows of smartcontracts/vectors/families/soroban.json (clientkeys wrote them): an entry is served only for the key its
 //! row names, so a key the SDK builds otherwise reads nothing. Every refusal beside its control.
@@ -420,7 +420,7 @@ async fn soroban_holder_token_and_params_forms() {
     );
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down; an endpoint of another passphrase is dropped.
+/// ARCH-POS-0015 failover with two endpoints, one down; an endpoint of another passphrase is dropped.
 #[tokio::test(flavor = "multi_thread")]
 async fn soroban_two_endpoints_one_down() {
     let (x, y, other) = (node(), node(), node());

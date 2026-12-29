@@ -9,12 +9,12 @@
 
 | Item | State |
 |---|---|
-| **Hybrid underlying (CTR-GOV-12)** | **In this build, on every `WRAPPED*` kind. No owner word is needed.** CTR-GOV-12 is an owner ruling and spec §5 and step S6 build it. Its one gate was §9 and §5.6: the `Grant` on bit 1 and the bytes on the confidential kinds. CTR-GOV-19 (owner 2026-11-03) lifted that gate and builds the whole record. C1 is the owner's now: `executeRate` drops `c ≥ supply` on a hybrid, a rate fall needs no `addReserve` (CTR-GOV-12). C2 (`maxSupply` in `scaas.underlying`, a `capped` copy in leg slot a) stands unless the owner overrides it |
-| **The Change to CTR-AS-17 (spec §12.1)** | **Needs the owner's word before T17 applies it.** CTR-GOV-03 records that it "waits for the owner". The accepted Change lines of §12.9 are already in the register. T17 keeps §12.1 in a separate commit, so it can land or wait alone |
+| **Hybrid underlying (CTR-GOV-0012)** | **In this build, on every `WRAPPED*` kind. No owner word is needed.** CTR-GOV-0012 is an owner ruling and spec §5 and step S6 build it. Its one gate was §9 and §5.6: the `Grant` on bit 1 and the bytes on the confidential kinds. CTR-GOV-0019 (owner 2026-11-03) lifted that gate and builds the whole record. C1 is the owner's now: `executeRate` drops `c ≥ supply` on a hybrid, a rate fall needs no `addReserve` (CTR-GOV-0012). C2 (`maxSupply` in `scaas.underlying`, a `capped` copy in leg slot a) stands unless the owner overrides it |
+| **The Change to CTR-AS-0017 (spec §12.1)** | **Needs the owner's word before T17 applies it.** CTR-GOV-0003 records that it "waits for the owner". The accepted Change lines of §12.9 are already in the register. T17 keeps §12.1 in a separate commit, so it can land or wait alone |
 | **C7 and bit 5 (spec §12.9)** | Accepted by the owner 2026-11-03, in the register. |
 | **Merging `main` into `governance`** | Needs the owner's word, at a task boundary, after `ua8-soroban` lands (§"Branches"). The spec's "rebased as the owner directs" defaults to: no rebase, the build goes on top of the prototype commits |
-| **The probe's outcome** | **Settled.** T0: A refuses, C passes. Owner 2026-11-03: the SCaaS testnet leaves EIP-7954 out (CTR-GOV-19). T0b measures what that route left unmeasured |
-| **NET-EVM-06's Change (spec §12.10)** | Taken by that ruling: T16 and T17 apply it |
+| **The probe's outcome** | **Settled.** T0: A refuses, C passes. Owner 2026-11-03: the SCaaS testnet leaves EIP-7954 out (CTR-GOV-0019). T0b measures what that route left unmeasured |
+| **NET-EVM-0006's Change (spec §12.10)** | Taken by that ruling: T16 and T17 apply it |
 
 **Goal:** promote the prototype to the spec and build the rest on EVM: D1 `GovernanceBase` / `GovernanceLib` on the six token kinds and `SCaaSDex`; D2 the whole `Grant` record with the fixes of B-01 to B-12 and the findings around them; D4 the two-call delay with `termsHash`; real enum ids; D5 with `isRegisteredToken`; D6 rescue; hybrid; `GovernanceHolder` and the relay rule; the selector audit and "+0" pins; the size gate's new ceiling; the node, clients and vectors; `docs/contracts/governance.md` and the §12 Changes. D7 is a separate part, not started here. Regulated implementations are not built: enum ids and refusals only.
 
@@ -22,9 +22,9 @@
 
 **Tech Stack:** Solidity / Foundry 1.8.5, solc 0.8.37, Amsterdam, `via_ir = false`, optimizer 200; Rust `scaas-node` (alloy 1.6, rustc 1.90); Node `node --test` (`clients/clientkeys`); `ua-rs`, `ua-c`, `ua-cxx`, `ua-qt`, `ua-cs`, `ua-py`, `ua-go`, `ua-dart`, `ua-dart-frb`; Python 3 (`docs_check`, `size_gate`); Docker for T0 and T0b only.
 
-**Spec:** [`docs/superpowers/specs/2026-11-02-governance.md`](../specs/2026-11-02-governance.md) (§0 G1-G59, C1-C11, §0.1 the reviews). Rulings: [`docs/decisions.md`](../../decisions.md) CTR-GOV-01 to -19. Findings: `docs/research/governance/permission-model-v2-attack.md` (B-01 to B-34, R-01 to R-19). Measurement: `docs/research/governance/prototype/RESULTS.md`.
+**Spec:** [`docs/superpowers/specs/2026-11-02-governance.md`](../specs/2026-11-02-governance.md) (§0 G1-G59, C1-C11, §0.1 the reviews). Rulings: [`docs/decisions.md`](../../decisions.md) CTR-GOV-0001 to -0019. Findings: `docs/research/governance/permission-model-v2-attack.md` (B-01 to B-34, R-01 to R-19). Measurement: `docs/research/governance/prototype/RESULTS.md`.
 
-**Owner 2026-11-03, binding this plan:** size no longer blocks the build. Every kind, `WrappedZetherToken` included, first runs on the SCaaS testnet at a higher `maxCodeSize`; the whole `Grant` record is built; reducing size comes later. **No size lever is planned.** Spec §9 is the record of what a public chain still needs; S0 is now the route, T0, T0b, T2. Regulated implementations stay out: their rules stay in CTR-GOV-17 and -18 for a later round.
+**Owner 2026-11-03, binding this plan:** size no longer blocks the build. Every kind, `WrappedZetherToken` included, first runs on the SCaaS testnet at a higher `maxCodeSize`; the whole `Grant` record is built; reducing size comes later. **No size lever is planned.** Spec §9 is the record of what a public chain still needs; S0 is now the route, T0, T0b, T2. Regulated implementations stay out: their rules stay in CTR-GOV-0017 and -0018 for a later round.
 
 ## Global Constraints
 
@@ -34,7 +34,7 @@
 - **No EIP-7702.** No assumption about a chain: no gas price 0, no block limit of ours in code; the block limit is read, the code limit is declared (GD-4).
 - **Nothing deployed is upgraded. Backup, do not delete:** superseded code moves to `legacy/` (GD-11).
 - **Never lose ciphertext:** nothing here touches a PQZ or Zether ciphertext. Zether ≠ PQZ: where a task names them, they are separate lines and separate tests. NEAR ≠ Algorand.
-- **"+0" (CTR-GOV-11):** a plain `transfer` and `mtxTransfer` add no storage read, on every kind. Dispatcher drift in the gas figure is allowed; a read is not.
+- **"+0" (CTR-GOV-0011):** a plain `transfer` and `mtxTransfer` add no storage read, on every kind. Dispatcher drift in the gas figure is allowed; a read is not.
 - **The node is open:** a guarantee lives in the node and its spec. Allow-lists stay equal to the contract's, per kind, both directions.
 - **Pins move only with old → new in the commit message:** gas pins, `size-baseline.json` (with a reason in `_comment`), layout, typehashes, KATs by their generator. Never edit a pin, a bound or a test to go green.
 - **KATs and vectors come from their generators.** Hand edits are defects. Byte formats change everywhere at once.
@@ -58,12 +58,12 @@
 - **GD-9 What "every language" holds.** Typed-signing C7 found that only `clientkeys` and `zether-prover` build typed EVM digests, so holder rows go to `clientkeys` and the node, and spec S8's "every `ua-*`" does not apply. `governance_bits.json` goes to every language (T14), in the seats of `kindName`'s table. The DEX `admin` rename is real in one non-Solidity file, `scaas-node/tests/e2e.rs`, plus docs: a word search finds no client that reads it. No wizard exists in this repo; "wizard default 2 days" is a doc line.
 - **GD-10 `maxSupply` in the indexer.** Spec S6 says the indexer reads it. `scaas-node/src/indexer.rs` reads no token parameter at all, so there is no seat. Not built; `maxSupply()` is the wallet's view. Add when a feed asks.
 - **GD-11 Legacy.** T3 copies `AdminLib.sol` and `ITokenAdmin.sol` as they stand at `main`, and the prototype's `requireRole`, to `smartcontracts/evm/legacy/governance/` with a line in `legacy/README.md`; `requireRole` goes by spec G14, a ruling on that API. The prototype's own superseded lines are not legacy: they never shipped.
-- **GD-12 `WRAPPED` gets a deploy path.** `DeployBase` deploys `NORMAL`, the DEX and the Zether kinds, `script/pqz/e2e.py` the PQZ kinds; nothing deploys `WRAPPED`, and CTR-GOV-19 says every kind runs on the SCaaS testnet. T16 adds `DEPLOY_WRAPPED`, in the form of `_deployZether`.
+- **GD-12 `WRAPPED` gets a deploy path.** `DeployBase` deploys `NORMAL`, the DEX and the Zether kinds, `script/pqz/e2e.py` the PQZ kinds; nothing deploys `WRAPPED`, and CTR-GOV-0019 says every kind runs on the SCaaS testnet. T16 adds `DEPLOY_WRAPPED`, in the form of `_deployZether`.
 - **GD-13 `dex_order_kat.json` regenerates in each task that moves `NormalToken` or `SCaaSDex` bytecode** (`WRITE_KAT=true forge test --match-contract DexKatTest`), from T3 on, so every task ends green and every reader follows. The review check: only clone addresses, domains and signatures move in its diff.
 - **GD-14 The B-06 fixture.** `normalInit` sets `features = 7`, owner 0, and takes a minter. 29 of its 51 calls pass a non-zero minter, so T5's rule refuses them. `normalInit` sets `lockedFeatures = 1 << 1` when `minter ≠ 0`: the holder survives with no owner, which is what those tests meant.
 - **GD-15 Findings that stay as stated behaviour.** B-13 and B-16 are accepted by spec §1.7 and §7.4: their `test_attack_*` become `test_stated_*`, kept as pins of the behaviour.
 - **GD-16 The "+0" rows on the UA path.** Spec §10.2 now pins `transfer`, `mtxTransfer`, `transferToUA` and `uaExecuteTransfer`: the first two never reach `_uaMove`, so a control there could not fail on them (Codex 11), and the last is the UA → UA branch.
-- **GD-17 CTR-GOV-18's test row.** Spec §10.3's row needs `ComplianceRegistry` and the hook. Only "`ALLOWLIST` refused on the four confidential kinds" lands now; the rest goes to the regulated round with its code.
+- **GD-17 CTR-GOV-0018's test row.** Spec §10.3's row needs `ComplianceRegistry` and the hook. Only "`ALLOWLIST` refused on the four confidential kinds" lands now; the rest goes to the regulated round with its code.
 - **GD-18 The two size pins.** `Factory.t` `test_sizes` and `HederaV2.t` `test_implementationSizes` assert 39,945 and 50,770. Spec §10.4: no pin moves to go green, and B-26 is expected to clear them, so they stay red through T2 and T3 re-reads them. Later features can pass them on merit: the first task whose measured `NormalToken` passes 39,945, or `WrappedToken` 50,770, moves that literal with old → new, to read `size-baseline.json`, so the ratchet is one number.
 - **GD-19 The refusal of 5-9 keeps each kind's error.** `_validBits()` loses `REGULATED` on `NormalToken` and `WrappedToken`, and their `_init` passes `_validBits() | GovernanceBits.REGULATED`, so `Features.t` and `GovernanceLib.t` keep `FeatureNotBuilt` unchanged and the confidential kinds keep `FeatureInvalidForKind`. No test moves.
 - **GD-20 `_addLeg` reads the factory as `msg.sender`.** `initialize` has checked it and DELEGATECALL keeps it, so `initToken`, `ZetherWrappedLib.init` and `PqzWrappedLib.init` keep their signatures. T8 tests it through all three.
@@ -100,7 +100,7 @@ Read at `d1132a40`, `src/governance/`, `src/dex/SCaaSDex.sol`, `src/metatx/`. Wh
 
 **Held, keep as they are:** `$()` and the root constant; `_debit`; `useLimited` debiting the parent with the same function; `_scopeNarrows` in the stub; a revoke keeping the record; the two guard hooks; masks passed as arguments; `_grant` idempotent on `WHOLE`; `WrappedLib` keeping `NotGuardian`, `NotRateAdmin`, `RateFixed` around `use` (no size work). `_lowest` runs only on a non-zero word on every path read.
 
-**B-01 to B-12:** B-01 T7. B-02 T5. B-03 T4. B-04 T6. B-05 T6. B-06 T5. B-07 T6. B-08 T6. B-09 T5. B-10 T5. B-11 T6. B-12 T6. **The rest:** B-13 stated (GD-15), B-14 T11, B-15 T8, B-16 stated, B-17 and B-18 T6, B-19 T5, B-20 to B-22 T11, B-23 to B-25 Part D7 and the family rounds, B-26 T3, B-27 T7, B-28 routed to CTR-GOV-09's mask, B-29, B-30, B-32, B-34 T17 (and B-34's sentence T14), B-31 T3 and T5, B-33 T1.
+**B-01 to B-12:** B-01 T7. B-02 T5. B-03 T4. B-04 T6. B-05 T6. B-06 T5. B-07 T6. B-08 T6. B-09 T5. B-10 T5. B-11 T6. B-12 T6. **The rest:** B-13 stated (GD-15), B-14 T11, B-15 T8, B-16 stated, B-17 and B-18 T6, B-19 T5, B-20 to B-22 T11, B-23 to B-25 Part D7 and the family rounds, B-26 T3, B-27 T7, B-28 routed to CTR-GOV-0009's mask, B-29, B-30, B-32, B-34 T17 (and B-34's sentence T14), B-31 T3 and T5, B-33 T1.
 
 **The reviews (spec §0.1), where each lands:** agy C-1, Claude M-7 T6. agy C-3, Claude M-4 (pending), M-5, M-6, Codex 2, 7, agy I-2 T7. agy I-1, I-3, Claude M-8 T6. agy I-6, M-1 T3. agy I-7, M-2.2 T10. agy M-2.1 T8. agy I-5, Claude I-9, M-14 T11, T15. Claude I-4, M-9 (reserve) T9. Codex 3, 4, Claude M-4 (envelope) T11. Codex 10 T14, T17. Codex 11 T1. Claude I-7 T7. Fable M-1 T7. M-2 T11. M-6, M-7 T9. M-8 T15. M-9 T14. M-5 T17, on the owner's word. M-3, M-4 spec text only. The regulated rows (Claude I-1, I-2, I-3, I-5, M-9, M-10, M-11, M-12, Codex 1, 5, 6, agy C-2) land as spec text only: T14's sentences and T17's docs.
 
@@ -127,7 +127,7 @@ Read at `d1132a40`, `src/governance/`, `src/dex/SCaaSDex.sol`, `src/metatx/`. Wh
 
 | Item | Today | After T2 |
 |---|---|---|
-| Runtime ceiling, baseline or not | none | 131,072 B (`maxCodeSize` `0x20000`, CTR-GOV-19): above it is an error |
+| Runtime ceiling, baseline or not | none | 131,072 B (`maxCodeSize` `0x20000`, CTR-GOV-0019): above it is an error |
 | Init ceiling | none past the baseline | 131,072 B, the lower figure, until T0b reads the SCaaS testnet's route. T0: with EIP-7954 active the client refuses 131,073 B, so that limit does not follow `maxCodeSize`; without it the limit is not measured |
 | List of contracts above 65,536 B | none | printed every run, pinned as `_above64KiB` (GD-5) |
 | Ratchet | shrink only, 13 errors on this branch (RESULTS §1) | the same; moved in each task with old → new |
@@ -198,7 +198,7 @@ So at 200 M the deploy gate's ceiling is 119,753 B, not `maxCodeSize`, and it re
 
 | Spec step | Tasks |
 |---|---|
-| S0 | T0, T0b, T2, T16 (the route of CTR-GOV-19) |
+| S0 | T0, T0b, T2, T16 (the route of CTR-GOV-0019) |
 | S1 | T3 |
 | S2 | T4 |
 | S3 | T5, T6 |
@@ -216,13 +216,13 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 ---
 
-### Task T0: the local probe (CTR-GOV-19): DONE, `fee41265`
+### Task T0: the local probe (CTR-GOV-0019): DONE, `fee41265`
 
-**Result** (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`): arm A refuses, arm C passes, on `scaas/nethermind-pqz:2.2.0-pqz6` and stock `nethermind/nethermind:2.2.0`. With EIP-7954 active the code limit is 65,536 B whatever `maxCodeSize` says. With `eip7954TransitionTimestamp` removed, `maxCodeSize` `0x20000` alone carries the code: 70,000 B with a real jump answered 42, 119,800 B deployed. **Owner 2026-11-03:** the SCaaS testnet leaves EIP-7954 out, every other Amsterdam EIP stays (CTR-GOV-19). The probe ran one node at a time, the follower by RLP import.
+**Result** (`pqz-core/nethermind/runs/2026-11-03-code-size-probe.txt`): arm A refuses, arm C passes, on `scaas/nethermind-pqz:2.2.0-pqz6` and stock `nethermind/nethermind:2.2.0`. With EIP-7954 active the code limit is 65,536 B whatever `maxCodeSize` says. With `eip7954TransitionTimestamp` removed, `maxCodeSize` `0x20000` alone carries the code: 70,000 B with a real jump answered 42, 119,800 B deployed. **Owner 2026-11-03:** the SCaaS testnet leaves EIP-7954 out, every other Amsterdam EIP stays (CTR-GOV-0019). The probe ran one node at a time, the follower by RLP import.
 
 **Left unmeasured:** arm B ran with EIP-7954 active, so neither the code ceiling at `0x20000` nor the init limit is known on arm C's route. T0b takes both.
 
-### Task T0b: the ceiling and the init code limit without EIP-7954 (CTR-GOV-19: "not measured")
+### Task T0b: the ceiling and the init code limit without EIP-7954 (CTR-GOV-0019: "not measured")
 
 **Question:** on arm C's route, is the code ceiling 131,072 B, and what is the init code limit? Under EIP-7954 the client refused 131,073 B of init code; without it the limit is not known, and `docs/networks/evm.md` records that it followed `maxCodeSize` before Amsterdam. Every deploy sends init code, runtime plus constructor plus arguments, so a limit below a kind's `.init` row stops that kind.
 
@@ -246,7 +246,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Mutants:** arm 0 of T0 is the control; 131,073 B must fail. **Pins:** none here. **Gates:** no container of the probe left.
 
-### Task T1: "+0" pinned on every kind (CTR-GOV-11, B-33; GD-1, GD-16)
+### Task T1: "+0" pinned on every kind (CTR-GOV-0011, B-33; GD-1, GD-16)
 
 **Files:**
 - Create: `test/governance/PlusZero.t.sol`, `test/vectors/plus_zero_slots.json`
@@ -262,7 +262,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins:** new, none moved. **Gates:** `forge test --match-path 'test/governance/*.t.sol'`.
 
-### Task T2: the ceiling that lets every kind build (CTR-GOV-19; GD-4, GD-5)
+### Task T2: the ceiling that lets every kind build (CTR-GOV-0019; GD-4, GD-5)
 
 **Files:**
 - Modify: `scripts/size_gate.py`, `smartcontracts/evm/size-baseline.json`, `smartcontracts/evm/foundry.toml` (`code_size_limit = 131072`), `smartcontracts/evm/script/DeployBase.sol` (`_checkCodeFits(name, limit)`, called by `_requireReleaseGas`; NatSpec), `scripts/e2e-zether.sh` (anvil `--code-size-limit 131072`), `test/zether/ZetherDeploy.t.sol`
@@ -279,7 +279,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Deviation (controller, 2026-11-03):** `foundry.toml` gets no `code_size_limit`. forge 1.8.5 applies no code size limit in tests (131,073 B deploys), and with the key set every suite whose test contract's init code exceeds 262,144 B fails `setUp` (`UADeploy` 440,212 B, `CodeCeiling` 423,447 B). The 131,072 B ceiling is held by `size_gate.py` and by the chain; `test_createAboveTheCeilingReverts` is not written.
 
-**Pins, old → new in the commit:** `size-baseline.json` every kind and `SCaaSDex` from `main` to measured (`NormalToken` 37,228 → 40,575, `WrappedToken` 48,015 → 50,166, `NormalZetherToken` 52,741 → 55,974, `WrappedZetherToken` 62,169 → 64,284, `NormalPqzToken` 52,891 → 56,088, `WrappedPqzToken` 63,423 → 65,520, `SCaaSDex` 27,957 → 32,757, `AdminLib` 3,272 → `GovernanceLib` 7,634), inits likewise, reason in `_comment`: CTR-GOV-19; `ZetherDeploy.t` `65536` → 131,072. **Gates:** size gate, whole `forge test`, `scripts/e2e-zether.sh`.
+**Pins, old → new in the commit:** `size-baseline.json` every kind and `SCaaSDex` from `main` to measured (`NormalToken` 37,228 → 40,575, `WrappedToken` 48,015 → 50,166, `NormalZetherToken` 52,741 → 55,974, `WrappedZetherToken` 62,169 → 64,284, `NormalPqzToken` 52,891 → 56,088, `WrappedPqzToken` 63,423 → 65,520, `SCaaSDex` 27,957 → 32,757, `AdminLib` 3,272 → `GovernanceLib` 7,634), inits likewise, reason in `_comment`: CTR-GOV-0019; `ZetherDeploy.t` `65536` → 131,072. **Gates:** size gate, whole `forge test`, `scripts/e2e-zether.sh`.
 
 ### Task T3: D1 promoted (spec §1.1-§1.4, §2.2, §2.3; G1, G2, G14; B-26, B-31; P-1 to P-7, P-15 to P-19; GD-2, GD-11)
 
@@ -307,7 +307,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** `size-baseline.json` (B-26: `NormalToken` −1,096, `NormalZetherToken` −1,082, `NormalPqzToken` −1,058, `SCaaSDex` −1,065, `WrappedLib` −1,077, wrapped tokens 0, measured values in the commit); `test_libraryOpcodes` `WrappedLib` DELEGATECALL count 1 → measured; `dex_order_kat.json` (spec §10.4's failure, by its generator); `Factory.t` and `HederaV2.t` turn green with no move: B-26 brings `NormalToken` under 39,945, re-read here (GD-18); `Layout` new rows; `Features.t` comment "`pendingOwner` at slot + 3" stays (+3 holds, packed). **Gates:** whole `forge test`, size gate, T1 green. Typehashes: none move.
 
-### Task T4: the enum (spec §4.1, §4.2; CTR-GOV-16; B-03; C4)
+### Task T4: the enum (spec §4.1, §4.2; CTR-GOV-0016; B-03; C4)
 
 **Files:** `src/factory/{IOpenFactory,OpenFactory}.sol`, `test/v2/Factory.t.sol`, `test/governance/GovRegulatedBits.t.sol`, `test/governance/GovAttackV2.t.sol`, `clients/clientkeys/test/typed-ops.test.js` (the one client file naming the enum)
 
@@ -352,7 +352,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline library row; `dex_order_kat.json` only if the DEX's bytecode moved (a library change does not move it). **Gates:** whole `forge test`, size gate.
 
-### Task T7: D4, two calls, `termsHash`, `grantDelay` (spec §1.6, §1.9, §2.2, §2.3; CTR-GOV-04 and its Change; B-01, B-27; A20; Codex 2, 7, agy C-3, I-2, Claude I-7, M-5, M-6; P-15; GD-3)
+### Task T7: D4, two calls, `termsHash`, `grantDelay` (spec §1.6, §1.9, §2.2, §2.3; CTR-GOV-0004 and its Change; B-01, B-27; A20; Codex 2, 7, agy C-3, I-2, Claude I-7, M-5, M-6; P-15; GD-3)
 
 **Files:** `src/governance/{GovernanceBase,GovernanceLib,IGovernance}.sol`, `src/factory/IFactoryToken.sol`, `src/metatx/{MetaTokenBase,NormalToken,WrappedLib}.sol`, the Zether and PQZ kinds' init, `src/dex/{SCaaSDex,ISCaaSDex}.sol`, `script/pqz/e2e.py` (`CFG`, `create`), `scaas-node/tests/e2e.rs` (`DexConfig { address owner; … }`, the comment at `:699`), `test/governance/{GovDelay,GovExamples}.t.sol` (new), `src/zether/ZetherWrappedLib.sol`, `src/pqz/PqzWrappedLib.sol` (they decode `TokenConfig`), positional `DexConfig(...)` in tests
 
@@ -373,7 +373,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline every kind and `SCaaSDex`; `dex_order_kat.json`; gas pins `MetaTxGasV2.t`, `DexGas.t` only by dispatcher drift. Layout: none (GD-2). Typehashes: none. **Gates:** whole `forge test`, size gate, T1 green, node e2e compiles.
 
-### Task T8: D5, the leg check (spec §6.1; CTR-GOV-05 and its Change; B-15)
+### Task T8: D5, the leg check (spec §6.1; CTR-GOV-0005 and its Change; B-15)
 
 **Files:** `src/metatx/WrappedLib.sol` (`_addLeg`; GD-20), `test/governance/GovLeg.t.sol` (new), `test/governance/GovAttackV2.t.sol`
 
@@ -388,7 +388,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline wrapped tokens and `WrappedLib` if listed; `createToken` of a wrapped kind gains one `isRegisteredToken` and one `features()` per leg at init (gas pins, if any assert it). **Gates:** whole `forge test`, size gate.
 
-### Task T9: hybrid (spec §5; CTR-GOV-12, CTR-TOK-05; C1, C2; Claude I-4, M-9; GD-10)
+### Task T9: hybrid (spec §5; CTR-GOV-0012, CTR-TOK-0005; C1, C2; Claude I-4, M-9; GD-10)
 
 **Files:** `src/governance/GovernanceBits.sol` (`WRAPPED_BITS` gains bit 1), `src/metatx/{WrappedLib,WrappedToken}.sol`, `IWrappedToken`, `src/zether/WrappedZetherToken.sol`, `src/pqz/WrappedPqzToken.sol`, `test/governance/GovHybrid.t.sol` (new), `test/v2/Layout.t.sol` and `namespaces.json`
 
@@ -397,7 +397,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 - `Leg` slot a gains `bool capped`. `WrappedStorage` appends `uint256 maxSupply`; `reserve` keeps its offset.
 - `mint`, `mintToUA`, `maxSupply()` on the wrapped kinds, `GovernanceUse.use` with the amount, public balance only.
 - One cap, `totalSupply() + minted ≤ maxSupply`, `MaxSupplyExceeded`, on every row of §5.2: `wrap`, `wrapToUA`, `mtxWrapShield`; `mtxWrapOrder`, `uaWrapOrder` through `_sigQuote`'s callers; `mint`, `mintToUA`. The token passes `supply`, as `executeRate` does; `maxSupply` is read only when `L.capped`.
-- `_requireCollateral`: the final `c < supply` only when the token is not capped: a rate fall needs no `addReserve` (C1, the owner's, CTR-GOV-12). `RateDecreaseWithDisabledLeg` stays, on a hybrid too (spec §5.3); the step, the delay, the window stay. `_quote`, `addReserve`, `payOutTo` unchanged, so `addReserve` stays refused on a disabled leg, on a hybrid too (spec §5.4).
+- `_requireCollateral`: the final `c < supply` only when the token is not capped: a rate fall needs no `addReserve` (C1, the owner's, CTR-GOV-0012). `RateDecreaseWithDisabledLeg` stays, on a hybrid too (spec §5.3); the step, the delay, the window stay. `_quote`, `addReserve`, `payOutTo` unchanged, so `addReserve` stays refused on a disabled leg, on a hybrid too (spec §5.4).
 - A hybrid is `maxSupply ≠ 0`. `disableFeature(MINTABLE)` leaves `maxSupply` and `capped`: units already minted are still unbacked, so the claim stays off, and the cap goes on binding wraps (spec §5.2).
 - `mtxUnshieldUnwrap` of `WrappedZetherToken` and `WrappedPqzToken` quotes the leg before the proof, by the quote `payOutTo` picks. Zether and PQZ apart.
 
@@ -410,7 +410,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline wrapped tokens; `wrap` gas pins (+ about 100: one warm read); `namespaces.json` new rows only, `reserve` unmoved; `wrap_rate_vectors.json` unchanged (a check, not a pin to move). **Gates:** whole `forge test`, size gate, `forge test --match-path 'test/{zether,pqz}/*.t.sol'`.
 
-### Task T10: D6, rescue, `DexPuller` (spec §6.2; CTR-GOV-06, -14; A15, A16, R-16; agy I-7, M-2)
+### Task T10: D6, rescue, `DexPuller` (spec §6.2; CTR-GOV-0006, -0014; A15, A16, R-16; agy I-7, M-2)
 
 **Files:** `src/governance/{GovernanceBits,GovernanceLib,GovernanceBase,IRescuable}.sol` (`NORMAL_BITS`, `WRAPPED_BITS` gain bit 17), `src/metatx/{MetaTokenBase,NormalToken,WrappedToken,WrappedLib}.sol`, both confidential wrapped tokens, `src/dex/{DexPuller,SCaaSDex}.sol`, `test/governance/GovRescue.t.sol` (new)
 
@@ -426,7 +426,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline; `dex_order_kat.json`; `namespaces.json` no move (GD-2). **Gates:** whole `forge test`, four sets, size gate, T1 green.
 
-### Task T10b: identity by UA (owner 2026-11-04; CTR-GOV-01 Change; spec `2026-11-04-governance-ua-identity.md` §1, §2, §4)
+### Task T10b: identity by UA (owner 2026-11-04; CTR-GOV-0001 Change; spec `2026-11-04-governance-ua-identity.md` §1, §2, §4)
 
 **Files:** `src/governance/{GovernanceBase,GovernanceLib,IGovernance}.sol`, the six kinds and their libraries (`MetaTokenBase`, `NormalToken`, `WrappedToken`, `WrappedLib`, Zether and PQZ kinds and libraries where they touch governance), `src/dex/{SCaaSDex,ISCaaSDex,DexPuller}.sol`, `src/factory/IFactoryToken.sol` (`TokenConfig.owner`), every governance test and fixture, `test/v2/layout/` pins, `script/pqz/e2e.py`, `scaas-node/tests/e2e.rs` (`DexConfig.owner`).
 
@@ -440,7 +440,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** baseline every kind, `SCaaSDex`, `GovernanceLib`; layout pins; `dex_order_kat.json`; gas pins only by the wider words, each with its reason. **Gates:** the runner, all four PQZ sets once.
 
-### Task T11: `GovernanceHolder` and the relay rule (spec §3; CTR-GOV-15; B-14, B-20, B-21, B-22; Codex 3, 4, Claude M-4, M-14, agy M-2; C4, C9; GD-6, GD-7)
+### Task T11: `GovernanceHolder` and the relay rule (spec §3; CTR-GOV-0015; B-14, B-20, B-21, B-22; Codex 3, 4, Claude M-4, M-14, agy M-2; C4, C9; GD-6, GD-7)
 
 **Files:**
 - Create: `src/governance/{GovernanceHolderBase,GovernanceHolder,GovernanceHolderFactory}.sol`, `test/governance/{Holder,HolderPqMsig,HolderTypehash}.t.sol`, `test/v2/layout/GovernanceHolder.json`
@@ -476,7 +476,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins, old → new:** `typed_ops.json` rows added, **no existing row changes** (`git diff` shows additions and the `CancelNonce` domains only). **Gates:** `clientkeys`, `TypedOps.t`, `zether-prover`, vectors twice.
 
-### Task T13: the selector audit (spec §10.1; CTR-GOV-11; GD-6)
+### Task T13: the selector audit (spec §10.1; CTR-GOV-0011; GD-6)
 
 **Files:** `test/governance/SelectorAudit.t.sol`, `test/vectors/selector_audit.json` (new)
 
@@ -505,7 +505,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 `zether-prover` is no wallet: no reader.
 
-**Changes:** the file carries `bit → name → type → one disclosure sentence`, written by a forge test from `GovernanceBits` and `_roleBits()`, `WRITE_BITS=true`. Rows 0-21; 13, 14 "unused"; 15, 16 "reserved"; bit 1 two sentences, plain and hybrid (§5.5 verbatim, its two brackets marked: the mint clause while bit 1 is set, the rate clause while bit 3 is set, keyed on `maxSupply() ≠ 0`); bit 5 two, public and confidential kinds; bit 7 one, spec §1.2's, verbatim: what the pause stops and what stays open; 8 and 9 "no holder, parameters", naming `complianceRegistry()`; the delegable holder's "can add unlimited leaves at once, sharing a remaining budget of N"; the leg sentence of §1.8 step 6 (B-34); the once-only "`grantDelay` delays an address, never who controls it" (CTR-GOV-15). The word for bits 128-255 is `bitLabel`'s, no row (CTR-GOV-10's Change, owner 2026-11-04).
+**Changes:** the file carries `bit → name → type → one disclosure sentence`, written by a forge test from `GovernanceBits` and `_roleBits()`, `WRITE_BITS=true`. Rows 0-21; 13, 14 "unused"; 15, 16 "reserved"; bit 1 two sentences, plain and hybrid (§5.5 verbatim, its two brackets marked: the mint clause while bit 1 is set, the rate clause while bit 3 is set, keyed on `maxSupply() ≠ 0`); bit 5 two, public and confidential kinds; bit 7 one, spec §1.2's, verbatim: what the pause stops and what stays open; 8 and 9 "no holder, parameters", naming `complianceRegistry()`; the delegable holder's "can add unlimited leaves at once, sharing a remaining budget of N"; the leg sentence of §1.8 step 6 (B-34); the once-only "`grantDelay` delays an address, never who controls it" (CTR-GOV-0015). The word for bits 128-255 is `bitLabel`'s, no row (CTR-GOV-0010's Change, owner 2026-11-04).
 
 - [ ] **Step 1: Failing tests:** `test_bitsVectorEqualsTheConstants`, then one reader test per row of the table, each comparing every row of the file and failing on a missing bit.
 - [ ] **Step 2:** Each package's own command: FAIL (no file, no reader).
@@ -516,7 +516,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins:** new. **Gates:** `clientkeys`, `ua-rs`, `ua-py`, `ua-go`, `ua-cs`, `ua-c`, `ua-cxx`, `ua-dart`, `ua-dart-frb`, `ua-qt`.
 
-### Task T15: node rows, guard, allow-lists (spec §3.6, §12.7; NODE-JOB-01, -19, -20; GD-8)
+### Task T15: node rows, guard, allow-lists (spec §3.6, §12.7; NODE-JOB-0001, -0019, -0020; GD-8)
 
 **Files:** `scaas-node/src/typed.rs` (`TYPED`, `PLAIN`, `NESTED`, `domain_name`), `scaas-node/src/guard.rs` (`Rule`, `rule_of`, `Facts`, `allowed`, `the_plain_rows_are_pinned`), `scaas-node/src/config.rs`, `scaas-node/src/addresses.rs`, `scaas-node/node.example.toml`, `scaas-node/tests/e2e.rs`
 
@@ -536,11 +536,11 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Pins:** rows new; `submit.rs` literal selector pins unmoved. **Gates:** `cargo-scaas-node`, `node-e2e-anvil`.
 
-### Task T16: deploy, release figures, the reset's inputs (CTR-GOV-19 and T0's result; spec S0, S8, §12.10; NET-EVM-06's Change; GD-4, GD-12)
+### Task T16: deploy, release figures, the reset's inputs (CTR-GOV-0019 and T0's result; spec S0, S8, §12.10; NET-EVM-0006's Change; GD-4, GD-12)
 
 **Files:** `smartcontracts/evm/script/DeployBase.sol` (`GovernanceHolderFactory` by CREATE2, JSON key `governance_holder_factory`; `DEPLOY_WRAPPED` path; `_requireReleaseGas` NatSpec figures), `smartcontracts/evm/test/helpers/DeployHarness.sol`, `test/governance/GovDeploy.t.sol` (new), `smartcontracts/scripts/deploy.sh` (`CHAIN_CODE_LIMIT`, comments), `pqz-core/nethermind/chain/patch-chainspec.py` (`--testnet-reset`: `RESET` gains `maxCodeSize` `0x20000`, and `eip7954TransitionTimestamp` is removed from `params`, owner 2026-11-03; its `unexpected diff` check allows exactly that removal; self-check rows), `pqz-core/nethermind/chain/e2e.py`, `pqz-core/nethermind/chain/RUNBOOK.md` (a new section for the reset: not executed; the EIP list of the 2026-10-21 section is a record and stays), `scaas-node/tests/{e2e,e2e_hedera}.rs` anvil flags where a kind above 64 KiB deploys, `smartcontracts/evm/runs/2026-11-03-governance-deploy-gas.txt`
 
-**Changes:** the chainspec of the next reset follows arm C of T0: every Amsterdam key of `runs/2026-10-21-testnet-reset-2.2.0.sh` but `eip7954TransitionTimestamp`, `maxCodeSize` `0x20000`, with the init limit T0b read in the RUNBOOK section. That is NET-EVM-06's Change. `--testnet-reset` still refuses every chain but 7622; 22776 stays the owner's. Figures from `size-baseline.json`, no literal in code but the NatSpec line. Simulated run as `runs/2026-11-01-typed-signing-deploy-gas.txt`, profile `scaas-testnet`, `DEPLOY_ZETHER=true`, `DEPLOY_WRAPPED=true`, plus the PQZ kinds: regular + state and × 1.05 per kind, against 200 M. The reset itself is the controller's: this task leaves a tool and a runbook section, and runs nothing on the SCaaS testnet.
+**Changes:** the chainspec of the next reset follows arm C of T0: every Amsterdam key of `runs/2026-10-21-testnet-reset-2.2.0.sh` but `eip7954TransitionTimestamp`, `maxCodeSize` `0x20000`, with the init limit T0b read in the RUNBOOK section. That is NET-EVM-0006's Change. `--testnet-reset` still refuses every chain but 7622; 22776 stays the owner's. Figures from `size-baseline.json`, no literal in code but the NatSpec line. Simulated run as `runs/2026-11-01-typed-signing-deploy-gas.txt`, profile `scaas-testnet`, `DEPLOY_ZETHER=true`, `DEPLOY_WRAPPED=true`, plus the PQZ kinds: regular + state and × 1.05 per kind, against 200 M. The reset itself is the controller's: this task leaves a tool and a runbook section, and runs nothing on the SCaaS testnet.
 
 - [ ] **Step 1: Failing tests:** `test_deployWrappedPath`, `test_holderFactoryDeployedAndGated` (`_gate`), `test_everyKindsReleaseFitsTwoHundredMillion` (each baseline runtime through `_checkReleaseGas` at 200 M), `patch-chainspec.py --check` rows: `maxCodeSize` set, `eip7954TransitionTimestamp` gone, every other Amsterdam key kept, the removal refused without `--testnet-reset` and on any other chain.
 - [ ] **Step 2:** `../../scripts/capped forge test --match-path 'test/{governance/GovDeploy,ua/UADeploy,zether/ZetherDeploy}.t.sol'`: FAIL.
@@ -555,17 +555,17 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 **Files, each change a line, the spec holds the text:**
 - Create: `docs/contracts/governance.md`, from spec §1, §2, §3, §4.1, §5, §6, §7. Tags: BUILT what T3-T16 built; SPECIFIED §4.3, §4.4; PLANNED the regulated implementations, `MODERATE`, `RECORD`, family rows. Table of what a wallet reads (§1.8). The msig table of §3.5 with its status.
-- `docs/contracts/token-wrappers.md` §12.2: CTR-TOK-22 rows, Administration bullet, CTR-TOK-05, -06, -10, -21, -24, -25, hybrid rows, the `scaas.admin` lines, the test plan's invariants; CTR-TOK-24's gate text and the Size row of `docs/contracts/README.md` gain the ceiling and the list.
-- `docs/contracts/asset-suite.md`: §12.3 CTR-AS-03, §12.4 CTR-AS-07, §2.1, §2.2, §2.3, §2.4, §2.6, §2.7, I1, I5, A7, A15, CTR-AS-02, CTR-AS-09, §10. **§12.1 CTR-AS-17 in its own commit, on the owner's word.**
-- `docs/contracts/dex.md`, `docs/contracts/README.md` §3, `architecture.md`: §12.5. `tender.md`: no word (§12.6). `zether.md` CTR-ZTH-47 and its reserve invariant, `pq-zero-knowledge.md` its two escrow lines: §12.6, apart. `metatx.md`, code comments in `MetaTxBase`, `SigCheck`, `_uaMove`: §12.8.
-- `docs/node/job-api.md`: §12.7, GD-8's `deploy` row and config key, `HOLDER_GENERATION_STALE` in the error table, the operator note on `generation`. `docs/networks/evm.md`: §12.10: the Forks row, the code size row with T0b's init limit, the anvil line, the release table, `CHAIN_CODE_LIMIT`, the 119,753 B figure as the gate's; NET-EVM-06's Change, in the doc and in the register.
-- `docs/decisions.md`: GD-1 to GD-20 in full, C7 to C11 of the spec; Change lines with commits; the two proposed Change lines of spec §12.9 only on the owner's word; the Change of NET-EVM-06; CTR-GOV-19's status with T0's and T0b's verdicts; CTR-GOV-02's status. `docs_check` C3: a new anchor needs its register entry in the same commit. Every rule keeps its id; `normative:` of a CTR-GOV entry moves to `contracts/governance.md` where the doc holds it.
+- `docs/contracts/token-wrappers.md` §12.2: CTR-TOK-0022 rows, Administration bullet, CTR-TOK-0005, -0006, -0010, -0021, -0024, -0025, hybrid rows, the `scaas.admin` lines, the test plan's invariants; CTR-TOK-0024's gate text and the Size row of `docs/contracts/README.md` gain the ceiling and the list.
+- `docs/contracts/asset-suite.md`: §12.3 CTR-AS-0003, §12.4 CTR-AS-0007, §2.1, §2.2, §2.3, §2.4, §2.6, §2.7, I1, I5, A7, A15, CTR-AS-0002, CTR-AS-0009, §10. **§12.1 CTR-AS-0017 in its own commit, on the owner's word.**
+- `docs/contracts/dex.md`, `docs/contracts/README.md` §3, `architecture.md`: §12.5. `tender.md`: no word (§12.6). `zether.md` CTR-ZTH-0047 and its reserve invariant, `pq-zero-knowledge.md` its two escrow lines: §12.6, apart. `metatx.md`, code comments in `MetaTxBase`, `SigCheck`, `_uaMove`: §12.8.
+- `docs/node/job-api.md`: §12.7, GD-8's `deploy` row and config key, `HOLDER_GENERATION_STALE` in the error table, the operator note on `generation`. `docs/networks/evm.md`: §12.10: the Forks row, the code size row with T0b's init limit, the anvil line, the release table, `CHAIN_CODE_LIMIT`, the 119,753 B figure as the gate's; NET-EVM-0006's Change, in the doc and in the register.
+- `docs/decisions.md`: GD-1 to GD-20 in full, C7 to C11 of the spec; Change lines with commits; the two proposed Change lines of spec §12.9 only on the owner's word; the Change of NET-EVM-0006; CTR-GOV-0019's status with T0's and T0b's verdicts; CTR-GOV-0002's status. `docs_check` C3: a new anchor needs its register entry in the same commit. Every rule keeps its id; `normative:` of a CTR-GOV entry moves to `contracts/governance.md` where the doc holds it.
 - `README.md` §4: "What exists today" and "The design (PLANNED)" rewritten to the built state, the regulated parts PLANNED; `docs/README.md` lines 57, 147.
-- `AGENTS.md`: **`CALL_TABLE` in the Node section → `typed.rs` `TYPED` / `PLAIN`**, and `guard.rs` for the rule per kind. The Size gate bullet: ceiling 131,072 B, the list, and "`WrappedPqzToken` is within about 1 KB of the stop line" goes (CTR-GOV-19). The Node row of the map gains nothing.
+- `AGENTS.md`: **`CALL_TABLE` in the Node section → `typed.rs` `TYPED` / `PLAIN`**, and `guard.rs` for the rule per kind. The Size gate bullet: ceiling 131,072 B, the list, and "`WrappedPqzToken` is within about 1 KB of the stop line" goes (CTR-GOV-0019). The Node row of the map gains nothing.
 - The spec's status line. `TODO.md` with this commit, never alone.
 
 - [ ] **Step 1:** Write each change. Bytes and figures quoted from T2-T16's logs.
-- [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check`: 0 errors, rc read directly. `python3 scripts/docs_check.py resolve CTR-GOV-04`.
+- [ ] **Step 2:** `python3 scripts/test_docs_check.py && python3 scripts/docs_check.py check`: 0 errors, rc read directly. `python3 scripts/docs_check.py resolve CTR-GOV-0004`.
 - [ ] **Step 3:** Commit `governance T17: docs/contracts/governance.md, the Changes of spec §12, status`.
 
 ### Task T18: the gate runner
@@ -597,7 +597,7 @@ Sizes are measured and logged after T3, T7, T9, T10 (spec §11), `forge build sr
 
 ---
 
-## Part D7 (spec §6.3, S12; CTR-GOV-07 and its Change): separate, not started here
+## Part D7 (spec §6.3, S12; CTR-GOV-0007 and its Change): separate, not started here
 
 **Starts after `ua8-soroban` merges into `main`.** It touches `smartcontracts/soroban/contracts/{token,dex}`, which that branch also changes, so starting earlier is rework. It lands before the Soroban freeze, on its own branch and plan, with its own gates: `smartcontracts/scripts/build.sh soroban`, the local Protocol 30 network, the public Stellar testnet run last.
 
@@ -639,7 +639,7 @@ No contract under `src/` overlaps. S12 is Part D7.
 
 None blocks a task; each has the default the plan follows.
 
-1. **CTR-AS-17's Change (§12.1):** apply as drafted? Default: T17 leaves it out of the main docs commit and holds it for the word. The rest of T17 proceeds.
+1. **CTR-AS-0017's Change (§12.1):** apply as drafted? Default: T17 leaves it out of the main docs commit and holds it for the word. The rest of T17 proceeds.
 2. **`main` into `governance` after `ua8-soroban` lands:** go? Default: wait for the word, keep building.
 3. **`maxCodeSize` `0x20000`** is the controller's proposal, and at a 200 M block 119,753 B is the deploy gate's bound. Default: keep it; no contract comes near.
 4. **C2 on the hybrid; GD-8 the holder factory's `deploy` row:** controller calls. Default: as written.

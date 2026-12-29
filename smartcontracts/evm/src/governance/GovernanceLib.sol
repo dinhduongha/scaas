@@ -11,14 +11,14 @@ import {RescueLib} from "./RescueLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
 
-/// @title Features, admin and roles of every SCaaS contract (CTR-GOV-01, CTR-TOK-22), in the ERC-7201 namespace
+/// @title Features, admin and roles of every SCaaS contract (CTR-GOV-0001, CTR-TOK-0022), in the ERC-7201 namespace
 ///        `scaas.governance`.
 /// @notice External library: the contract keeps one-line wrappers (`GovernanceBase`), the logic is linked at deploy
-///         (CTR-TOK-24). `features`/`lockedFeatures` are written once by `init`; a flag can later only be cleared, once, by
+///         (CTR-TOK-0024). `features`/`lockedFeatures` are written once by `init`; a flag can later only be cleared, once, by
 ///         the admin and only when not locked; on the regulated kinds 8, 9 and 28 can also be switched on (`enableFeature`,
-///         round 3s, CTR-GOV-24), 8 and 9 are never cleared, and a lock may hold one of them off. One `admin` (0 = no administration ever) grants and revokes the role of a
+///         round 3s, CTR-GOV-0024), 8 and 9 are never cleared, and a lock may hold one of them off. One `admin` (0 = no administration ever) grants and revokes the role of a
 ///         set flag, disables disableable flags, transfers (two-step) or renounces the admin role. The renounce is refused while
-///         a set bit that is not locked has holders (CTR-GOV-02, spec §1.7); a locked bit's holders survive it, since a lock
+///         a set bit that is not locked has holders (CTR-GOV-0002, spec §1.7); a locked bit's holders survive it, since a lock
 ///         promises the power is permanent. A holder may renounce its own role. A power runs through `GovernanceUse.use`
 ///         (`GovernanceBase.sol`): a whole-shape holder inline, a limited one by one DELEGATECALL to `useLimited` (B-26).
 library GovernanceLib {
@@ -34,14 +34,14 @@ library GovernanceLib {
     uint8 internal constant RENOUNCE = 4;
     uint8 internal constant DISABLE = 5;
 
-    /// @notice Initial role holders (CTR-TOK-25 `Roles`); each only for a set flag, 0 = none.
+    /// @notice Initial role holders (CTR-TOK-0025 `Roles`); each only for a set flag, 0 = none.
     struct Roles {
         bytes32 minter; // MINTABLE
         bytes32 rateAdmin; // RATE_ADJUSTABLE, contract only: a native id with code
         bytes32 guardian; // WRAP_DISABLEABLE
         bytes32 issuer; // each set bit of FREEZE / FORCE / PAUSE (5-7), contract only, an `msig` UA too (RK-1); 8, 9 (any holder)
         bytes32 compliance; // RECORD (bit 10), contract only, an `msig` UA too
-        bytes32 burner; // BURNER (bit 30, CTR-GOV-29), any holder; the twin of `minter`
+        bytes32 burner; // BURNER (bit 30, CTR-GOV-0029), any holder; the twin of `minter`
     }
 
     /// @notice A bit's holders, leaves included, and its live roots (`grantor == 0`): `holderCount` is `holders`, the
@@ -62,7 +62,7 @@ library GovernanceLib {
     }
 
     /// @custom:storage-location erc7201:scaas.governance
-    /// @dev Spec §1.4. Every identity is a UA id (`bytes32`, CTR-GOV-01 Change, owner 2026-11-04): a native account's id
+    /// @dev Spec §1.4. Every identity is a UA id (`bytes32`, CTR-GOV-0001 Change, owner 2026-11-04): a native account's id
     ///      is its padded address, a derived UA its registered id. `rescueTo` is a payout address and stays one.
     struct GovernanceStorage {
         uint256 features; // +0, written by init, cleared one-way (8, 9, 28: enableFeature)
@@ -88,12 +88,12 @@ library GovernanceLib {
         assembly ("memory-safe") { s.slot := _STORAGE }
     }
 
-    // ------------------------------------------------------------------ init (CTR-TOK-22 "Validation in the token")
+    // ------------------------------------------------------------------ init (CTR-TOK-0022 "Validation in the token")
 
     /// @notice Validates the flags against the contract's masks and writes features, admin, `grantDelay` and initial roles.
     ///         Called once by the contract's `initialize`. `grantDelay` above 30 days is refused (B-27); `rescueTo` comes only
     ///         with bit 17 and is never the contract itself or a pool (spec §6.2, `RescueConfigInvalid`); bit 17 with
-    ///         `rescueTo` 0 stores `RescueLib.SCAAS_DEV_RESCUE` (CTR-GOV-25). `roles.issuer` holds
+    ///         `rescueTo` 0 stores `RescueLib.SCAAS_DEV_RESCUE` (CTR-GOV-0025). `roles.issuer` holds
     ///         each set bit of 5-7, `roles.compliance` bit 10 (regulated-kinds spec §2.4); `uaRegistry` answers `kindOf` for
     ///         a derived holder of a regulated contract-only bit (RK-1).
     function init(
@@ -111,7 +111,7 @@ library GovernanceLib {
         if (grantDelay > MAX_GRANT_DELAY) revert IGovernance.GrantDelayTooLong(grantDelay);
         uint256 bad = features & ~valid;
         if (bad != 0) revert IGovernance.FeatureInvalidForKind(_lowest(bad));
-        // CTR-GOV-29: `BURNER` and `BURNABLE` exclusive (bit 2 always locked, 30 never enabled: no later switch)
+        // CTR-GOV-0029: `BURNER` and `BURNABLE` exclusive (bit 2 always locked, 30 never enabled: no later switch)
         if (features & _bit(GovernanceBits.BURNER) != 0 && features & _bit(GovernanceBits.BURNABLE) != 0) {
             revert IGovernance.FeatureConflict(GovernanceBits.BURNER, GovernanceBits.BURNABLE);
         }
@@ -234,12 +234,12 @@ library GovernanceLib {
         _clear(s, bit, caller, caller);
     }
 
-    /// @dev A relaxation of `bit` waits `grantDelay` (CTR-GOV-09, regulated-kinds spec §3.6).
+    /// @dev A relaxation of `bit` waits `grantDelay` (CTR-GOV-0009, regulated-kinds spec §3.6).
     function _delayed(GovernanceStorage storage s, uint8 bit, uint256 delayedRelax) private view returns (bool) {
         return delayedRelax & _bit(bit) != 0 && s.grantDelay != 0;
     }
 
-    /// @notice CTR-GOV-02: the admin replaces any grant; a holder with a `delegable` grant sets a leaf that narrows its own,
+    /// @notice CTR-GOV-0002: the admin replaces any grant; a holder with a `delegable` grant sets a leaf that narrows its own,
     ///         on an account that holds nothing or is its own leaf. Spent, uses and the window carry over: an edit never
     ///         refreshes a budget. Returns whether this is a leaf and its parent's scope: the order on scopes is the contract's.
     ///         Every caller: a word the contract does not bind is refused (`scalarBits`, `scopeBits`, B-09, B-10), and a
@@ -247,7 +247,7 @@ library GovernanceLib {
     ///         spends nothing until it acts, so a wallet prints "can add unlimited leaves at once, sharing a remaining budget".
     ///         On a bit of `delayedRelax` with a `grantDelay`, terms whose `validUntil` ends before `now + grantDelay`, and
     ///         terms that narrow the holder in any other word (`_cuts`; Fable D P2-2, A-4, re-check C1, C2), are a
-    ///         relaxation: two calls on either path (regulated-kinds spec §3.6, CTR-GOV-09 "every path that relaxes").
+    ///         relaxation: two calls on either path (regulated-kinds spec §3.6, CTR-GOV-0009 "every path that relaxes").
     function setGrant(
         uint8 bit,
         bytes32 holder,
@@ -260,7 +260,7 @@ library GovernanceLib {
         address uaRegistry,
         uint256 delayedRelax
     ) public returns (bool leaf, bytes32 parentScope) {
-        // CTR-GOV-31: no holder of bit 32 adds another at once and unannounced (no leaves, no delegable root)
+        // CTR-GOV-0031: no holder of bit 32 adds another at once and unannounced (no leaves, no delegable root)
         if (bit == GovernanceBits.AUDITOR && t.delegable) revert IGovernance.DelegableRefused(bit);
         (leaf, parentScope) = _leafPath(bit, holder, t, caller);
         _check($(), bit, holder, roleBits, contractOnly, uaRegistry);
@@ -469,7 +469,7 @@ library GovernanceLib {
         return true;
     }
 
-    /// @notice Round 3s (spec §5.2, §5.3, CTR-GOV-24): the admin switches on 8, 9 or 28 at once, one call, no proposal and no
+    /// @notice Round 3s (spec §5.2, §5.3, CTR-GOV-0024): the admin switches on 8, 9 or 28 at once, one call, no proposal and no
     ///         `grantDelay`; `valid` is the kind's mask (bit 8 is not valid on 10-13). Locked (on or off) `FeatureLocked`.
     ///         The regulated token checks its preconditions after it, in the same call (`ListHolderMissing`,
     ///         `ComplianceRegistryNotSet`), and sets its mirror.
@@ -501,7 +501,7 @@ library GovernanceLib {
         emit IAdmin.AdminTransferred(previous, caller);
     }
 
-    /// @notice The admin becomes 0 forever. Refused while a set bit that is not locked has holders (CTR-GOV-02): revoke
+    /// @notice The admin becomes 0 forever. Refused while a set bit that is not locked has holders (CTR-GOV-0002): revoke
     ///         first. A locked bit's holders survive: a lock promises the power is permanent.
     function renounceAdmin(bytes32 caller, uint256 roleBits) public {
         GovernanceStorage storage s = _onlyAdmin(caller);
@@ -536,7 +536,7 @@ library GovernanceLib {
         return g.scope;
     }
 
-    // ------------------------------------------------------------------ rescue (CTR-GOV-06, spec §6.2)
+    // ------------------------------------------------------------------ rescue (CTR-GOV-0006, spec §6.2)
 
     /// @notice `NORMAL*`: the whole balance of `asset` (the native coin by value) to `rescueTo`; the token owes none of it.
     ///         The caller's guard is the token's `nonReentrant`.
@@ -580,7 +580,7 @@ library GovernanceLib {
 
     /// @dev Every grant path, at every call (the propose and the confirm): the holder is no pool and not this contract
     ///      (F-07), the bit is a set role bit, a contract-only bit's holder is a contract, and no id holds both `FORCE` and
-    ///      `RECORD` (CTR-AS-03).
+    ///      `RECORD` (CTR-AS-0003).
     function _check(
         GovernanceStorage storage s,
         uint8 bit,
@@ -616,7 +616,7 @@ library GovernanceLib {
         }
     }
 
-    /// @dev The renounce rule (CTR-GOV-02, spec §1.7): no set, unlocked power bit has a live root. A dead leaf does not count
+    /// @dev The renounce rule (CTR-GOV-0002, spec §1.7): no set, unlocked power bit has a live root. A dead leaf does not count
     ///      (B-07); an expired root does until it is revoked (C7). `renounceAdmin`, and `init` with no admin.
     function _noLiveHolder(GovernanceStorage storage s, uint256 roleBits) private view {
         for (uint256 live = s.features & ~s.lockedFeatures & roleBits; live != 0; live &= live - 1) {

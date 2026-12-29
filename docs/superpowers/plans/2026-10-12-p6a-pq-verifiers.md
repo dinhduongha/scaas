@@ -29,8 +29,8 @@ noble (an independent implementation) re-verifies, mutations included.
 `clients/clientkeys` (`node --test`, `@noble/post-quantum` **0.7.1** (MIT, 2026-08-27) next to `@noble/hashes` /
 `@noble/curves` 2.4.0); `scripts/docs_check.py`.
 
-**Spec:** `docs/contracts/accounts.md` CTR-UA-12 (`ua_msg`), CTR-UA-17 (verification through the registry, `IUAKindVerifier`,
-stored PQ keys), CTR-UA-23 (PQ kinds, `pq_msg`, empty context, probe, `UA_VERIFY_BUDGET`, the ~50 % bound, the
+**Spec:** `docs/contracts/accounts.md` CTR-UA-0012 (`ua_msg`), CTR-UA-0017 (verification through the registry, `IUAKindVerifier`,
+stored PQ keys), CTR-UA-0023 (PQ kinds, `pq_msg`, empty context, probe, `UA_VERIFY_BUDGET`, the ~50 % bound, the
 `slhdsa128s` gas gate), the kind table (0x0130–0x0133), §1.9 verifiers and enablement, §1.15 gas, §1.16 vectors (T-FUZZ,
 T-GAS); `docs/contracts/pq-zero-knowledge.md` §9.2 (`MLDSA65` in EIP-8355's layout), §9.4, the self-test paragraph;
 `docs/clients/signers-clientkeys.md` "PQ seeds"; `docs/research/pq-eips-vs-scaas.md` Q1–Q5; the EIP texts
@@ -99,7 +99,7 @@ of the call.
   expanded coefficient ≥ q, a 65 key on the 44 verifier; wrong lengths everywhere).
 - **The probe takes nothing on trust.** No code, a contract answering 1 to everything, or any non-32-byte answer ⇒ pure
   Solidity; the precompile path keeps the fixed `pk ‖ sig` split (lengths checked before the call).
-- **Messages.** `ua_msg` (CTR-UA-12), `pq_msg` (CTR-UA-23) and the signed message per kind equal clientkeys'
+- **Messages.** `ua_msg` (CTR-UA-0012), `pq_msg` (CTR-UA-0023) and the signed message per kind equal clientkeys'
   (`_uaVector` in `test/ua/PqVectors.sol`; `seed → key, UA id, ua_msg, signed message = vectors` in `test/pq.test.js`).
 - **Gas gate.** `test_gas_slhdsa`: the worst case any input can force (510 WOTS+ steps on each of 7 layers) is 1.32 M,
   asserted < 1.46 M; ML-DSA on the FIPS 204 key is asserted *over* 6 M so a change that makes it fit forces a review
@@ -113,15 +113,15 @@ of the call.
   verifiers the registry will call (`IUAKindVerifier` exactly as accounts.md §1.8), stateless, with no registry code.
   `verifyCap`s and per-chain enablement are registry deploy parameters (P6c) fed by `PqGasTest`.
 - **P2 — The signed message per kind.** ML-DSA and SLH-DSA: FIPS 204 / 205 pure signing with the empty context over
-  `pq_msg`, i.e. `M' = 0x00 ‖ 0x00 ‖ pq_msg` (CTR-UA-23). Falcon: `ua_msg` itself (32 bytes, EIP-8052's message size;
+  `pq_msg`, i.e. `M' = 0x00 ‖ 0x00 ‖ pq_msg` (CTR-UA-0023). Falcon: `ua_msg` itself (32 bytes, EIP-8052's message size;
   Falcon has no context string and `ua_msg` already carries `TAG(kind)`), as the kind table implies.
 - **P3 — `fndsa512` is Falcon-512 v1.2 as EIP-8052.** No FIPS 206 draft is public, so the "FIPS 206 draft encoding" of
-  CTR-UA-23 is read as the Falcon specification v1.2 with EIP-8052's choices: public key 897 B `0x09 ‖ h` (EIP-8052's
+  CTR-UA-0023 is read as the Falcon specification v1.2 with EIP-8052's choices: public key 897 B `0x09 ‖ h` (EIP-8052's
   896-byte key after the header; each coefficient `< q`), signature the padded format 666 B `0x39 ‖ salt ‖ compressed ‖
   zero padding` (EIP-8052's "padded signature size"), hash-to-point SHAKE256(`salt ‖ msg`), bound `≤ 34,034,726` (the
   reference code and noble; EIP-8052's text says `<`). No Keccak-PRNG (ETHFALCON) variant. A final FIPS 206 that
-  differs is `fndsa512.v2` (CTR-UA-23 unchanged).
-- **P4 — ML-DSA key forms.** `keyData` stays the FIPS 204 public key (CTR-UA-17: `vk = pk`); the core also verifies
+  differs is `fndsa512.v2` (CTR-UA-0023 unchanged).
+- **P4 — ML-DSA key forms.** `keyData` stays the FIPS 204 public key (CTR-UA-0017: `vk = pk`); the core also verifies
   against the EIP-8051 expanded key and `expandedKey(pk)` computes it on chain. Layout: `Â` (k·l polynomials,
   row-major) ‖ `tr` (64) ‖ `NTT(t1·2^13)` (k), coefficients u32 big-endian — 20,544 B (44), 36,928 B (65): the content of
   EIP-8051's reference implementation (64-byte `tr`, `2^d` folded in), not its text (20,512 B with a 32-byte `tr`). What
@@ -139,12 +139,12 @@ of the call.
 - **P8 — clientkeys.** `src/pq.js`: HKDF-SHA256(seed, `"scaas.ua.pq.v1"`, `kind_tag ‖ u32 account ‖ u32 index`) with
   length 32 (ML-DSA, FIPS 204 `KeyGen_internal`), 48 (SLH-DSA: `SK.seed ‖ SK.prf ‖ PK.seed`, FIPS 205
   `slh_keygen_internal`; ACVP keyGen agrees) and 48 (Falcon: noble's seeded keygen, implementation-specific, pinned by
-  the vectors). `signUA(kind, sk, purposeTag, digest)` builds `ua_msg` itself (no raw-digest entry, CTR-UA-10);
+  the vectors). `signUA(kind, sk, purposeTag, digest)` builds `ua_msg` itself (no raw-digest entry, CTR-UA-0010);
   hedged signing by default, deterministic only for the vectors. Not in the portal bundle (key-worker budget; UA F3).
 - **P9 — Vectors.** New directory `smartcontracts/vectors/ua/` (accounts.md §1.16): `pq_kat.json` (generated) and
   `pq_external.json` (imported from commit-pinned URLs, SHA-256 of every input recorded, every entry re-checked with
   noble before it is written). `foundry.toml` gains `{ access = "read", path = "../vectors" }`.
-- **P10 — ML-DSA on precompile-less chains.** On the FIPS 204 key the measured Solidity check is over CTR-UA-23's bound
+- **P10 — ML-DSA on precompile-less chains.** On the FIPS 204 key the measured Solidity check is over CTR-UA-0023's bound
   on every chain (ML-DSA-65 over EIP-7825's per-transaction cap), so under the spec as written `mldsa44/65` are disabled
   wherever no EIP-8355 precompile is probed; the expanded key would fit. The docs record this; the choice is P6c's.
 - **P11 — Docs.** accounts.md / pq-zero-knowledge.md / signers-clientkeys.md say BUILT (P6a) for the verifiers and clientkeys,
@@ -476,11 +476,11 @@ index 0000000..998c2f9
 --- /dev/null
 +++ b/clients/clientkeys/src/pq.js
 @@ -0,0 +1,145 @@
-+// Post-quantum UA kinds (accounts.md CTR-UA-23, signers-clientkeys.md "PQ seeds"): mldsa44 / mldsa65 (FIPS 204),
++// Post-quantum UA kinds (accounts.md CTR-UA-0023, signers-clientkeys.md "PQ seeds"): mldsa44 / mldsa65 (FIPS 204),
 +// fndsa512 (Falcon-512, round 3, padded signatures: EIP-8052's 666 bytes), slhdsa128s (FIPS 205 SLH-DSA-SHA2-128s).
 +// Keys come from the BIP-39 seed by HKDF; ML-DSA and SLH-DSA sign pq_msg = keccak256(TAG(kind) ‖ ua_msg) with the empty
 +// context, Falcon signs ua_msg (the 32-byte message of EIP-8052). There is no "sign this digest" entry: signUA takes the
-+// purpose tag and the operation digest and builds ua_msg itself (CTR-UA-10 layer 1).
++// purpose tag and the operation digest and builds ua_msg itself (CTR-UA-0010 layer 1).
 +import { ml_dsa44, ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 +import { slh_dsa_sha2_128s } from '@noble/post-quantum/slh-dsa.js';
 +import { falcon512padded } from '@noble/post-quantum/falcon.js';
@@ -519,11 +519,11 @@ index 0000000..998c2f9
 +/** purposeTag = keccak256("scaas.ua.purpose.<p>.v1"). */
 +export const purposeTag = (p) => keccak_256(utf8ToBytes(`scaas.ua.purpose.${p}.v1`));
 +
-+/** ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-12). */
++/** ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest) (CTR-UA-0012). */
 +export const uaMessage = (name, purpose, digest) =>
 +  keccak_256(concatBytes(MSG_TAG, kindTag(name), b32(purpose, 'purposeTag'), b32(digest, 'digest')));
 +
-+/** pq_msg = keccak256(TAG(kind) ‖ ua_msg) (CTR-UA-23). */
++/** pq_msg = keccak256(TAG(kind) ‖ ua_msg) (CTR-UA-0023). */
 +export const pqMessage = (name, uaMsg) => keccak_256(concatBytes(kindTag(name), b32(uaMsg, 'ua_msg')));
 +
 +/** ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 index). */
@@ -747,14 +747,14 @@ index 0000000..7acfa44
 +// SPDX-License-Identifier: Apache-2.0
 +pragma solidity ^0.8.24;
 +
-+/// @title Per-kind UA verifier (accounts.md CTR-UA-17 "Verifiers").
++/// @title Per-kind UA verifier (accounts.md CTR-UA-0017 "Verifiers").
 +/// @notice Stateless. The registry has matched `keyData` against the id (or read the stored key from `keyPtr`);
-+///         `message` is the 32-byte `ua_msg` (CTR-UA-12). A malformed input returns false, never true.
++///         `message` is the 32-byte `ua_msg` (CTR-UA-0012). A malformed input returns false, never true.
 +interface IUAKindVerifier {
 +    function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) external view returns (bool);
 +}
 +
-+/// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-23).
++/// @title PQ signing kinds: tags, the PQ message and the precompile probe (accounts.md CTR-UA-0023).
 +/// @notice ML-DSA and SLH-DSA sign `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204 / FIPS 205
 +///         context, so the signed message is `M' = 0x00 ‖ 0x00 ‖ pq_msg`; FN-DSA (Falcon) signs `ua_msg` itself,
 +///         the 32-byte message of EIP-8052. A precompile is used only when it answers a known vector exactly:
@@ -780,12 +780,12 @@ index 0000000..7acfa44
 +        revert PqUAUnknownKind(kind);
 +    }
 +
-+    /// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` (CTR-UA-12).
++    /// `ua_msg = keccak256(MSG_TAG ‖ TAG(kind) ‖ purposeTag ‖ digest)` (CTR-UA-0012).
 +    function uaMessage(bytes32 kindTag, bytes32 purposeTag, bytes32 digest) internal pure returns (bytes32) {
 +        return keccak256(abi.encodePacked(MSG_TAG, kindTag, purposeTag, digest));
 +    }
 +
-+    /// `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (CTR-UA-23).
++    /// `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` (CTR-UA-0023).
 +    function pqMessage(bytes32 kindTag, bytes32 uaMsg) internal pure returns (bytes32) {
 +        return keccak256(abi.encodePacked(kindTag, uaMsg));
 +    }
@@ -981,7 +981,7 @@ index 0000000..526afac
 +    }
 +}
 +
-+/// @title `slhdsa128s` UA verifier (accounts.md CTR-UA-23, kind 0x0133): SLH-DSA-SHA2-128s over `pq_msg` with the empty
++/// @title `slhdsa128s` UA verifier (accounts.md CTR-UA-0023, kind 0x0133): SLH-DSA-SHA2-128s over `pq_msg` with the empty
 +///        context, pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile). **UNAUDITED.**
 +contract UASlhdsaVerifier is IUAKindVerifier {
 +    bytes32 public constant TAG = keccak256("scaas.ua.slhdsa128s.v1");
@@ -1024,7 +1024,7 @@ index 0000000..fa17896
 +    }
 +}
 +
-+/// T-GAS for the PQ kinds (accounts.md CTR-UA-23): execution gas of one `verify` call (the registry's capped
++/// T-GAS for the PQ kinds (accounts.md CTR-UA-0023): execution gas of one `verify` call (the registry's capped
 +/// `staticcall`), valid signature; SLH-DSA also at its worst case. `forge test --match-contract PqGasTest -vv` prints the
 +/// numbers. Budget on EIP-7825 chains: `UA_VERIFY_BUDGET` = 12,000,000; an enabled kind on a public chain ≤ ~50 % =
 +/// 6,000,000. The bounds are the values measured on 2026-10-12 (solc 0.8.37, osaka) plus ~10 %.
@@ -1161,7 +1161,7 @@ index 0000000..51554f3
 +    }
 +}
 +
-+/// `slhdsa128s` (CTR-UA-23): ACVP SLH-DSA-SHA2-128s sigVer (pure and internal interfaces) and the SCaaS UA vector.
++/// `slhdsa128s` (CTR-UA-0023): ACVP SLH-DSA-SHA2-128s sigVer (pure and internal interfaces) and the SCaaS UA vector.
 +contract SlhDsaTest is PqVectors {
 +    function test_kat_slhdsa128s() public {
 +        _uaVector("slhdsa128s", address(new UASlhdsaVerifier()), PqUA.SLHDSA128S);
@@ -1373,7 +1373,7 @@ index 0000000..681a387
 +    }
 +}
 +
-+/// @title `fndsa512` UA verifier (accounts.md CTR-UA-23, kind 0x0132): Falcon-512 over the 32-byte `ua_msg`, the message
++/// @title `fndsa512` UA verifier (accounts.md CTR-UA-0023, kind 0x0132): Falcon-512 over the 32-byte `ua_msg`, the message
 +///        size of EIP-8052 (Falcon has no context string; `ua_msg` already carries `TAG(kind)`). Pure Solidity: EIP-8052
 +///        has no addresses yet. **UNAUDITED.**
 +contract UAFndsaVerifier is IUAKindVerifier {
@@ -1765,7 +1765,7 @@ index 0000000..382b62c
 +    }
 +}
 +
-+/// `fndsa512` (CTR-UA-23): SHAKE (FIPS 202), the NTT table, the NIST Falcon-512 KATs published with EIP-8052 rebuilt
++/// `fndsa512` (CTR-UA-0023): SHAKE (FIPS 202), the NTT table, the NIST Falcon-512 KATs published with EIP-8052 rebuilt
 +/// as padded signatures, the SCaaS UA vector, malformed encodings.
 +contract FnDsaTest is PqVectors {
 +    function test_shake_knownAnswers() public {
@@ -1847,7 +1847,7 @@ index fa17896..9ac88f4 100644
 +    }
 +}
 +
- /// T-GAS for the PQ kinds (accounts.md CTR-UA-23): execution gas of one `verify` call (the registry's capped
+ /// T-GAS for the PQ kinds (accounts.md CTR-UA-0023): execution gas of one `verify` call (the registry's capped
  /// `staticcall`), valid signature; SLH-DSA also at its worst case. `forge test --match-contract PqGasTest -vv` prints the
  /// numbers. Budget on EIP-7825 chains: `UA_VERIFY_BUDGET` = 12,000,000; an enabled kind on a public chain ≤ ~50 % =
 @@ -61,4 +70,18 @@ contract PqGasTest is Test {
@@ -2323,7 +2323,7 @@ index 0000000..85894e1
 +    }
 +}
 +
-+/// @title `mldsa44` / `mldsa65` UA verifier (accounts.md CTR-UA-23, kinds 0x0130 / 0x0131): FIPS 204 ML-DSA over
++/// @title `mldsa44` / `mldsa65` UA verifier (accounts.md CTR-UA-0023, kinds 0x0130 / 0x0131): FIPS 204 ML-DSA over
 +///        `pq_msg` with the empty context, on the FIPS 204 public key (`keyData`). An EIP-8355 precompile is used when
 +///        the constructor's probe of `candidate` passes (`pk ‖ sig ‖ pq_msg` ⇒ exactly the word 1, a flipped
 +///        signature ⇒ exactly 0), else pure Solidity. **UNAUDITED.**
@@ -2405,7 +2405,7 @@ index 0000000..32b0d95
 +    }
 +}
 +
-+/// `mldsa44` / `mldsa65` (CTR-UA-23): ACVP ML-DSA sigVer (pure and internal), the EIP-8051 NIST KATs, the EIP-8355
++/// `mldsa44` / `mldsa65` (CTR-UA-0023): ACVP ML-DSA sigVer (pure and internal), the EIP-8051 NIST KATs, the EIP-8355
 +/// cases, the EIP-8051 expanded key, the precompile probe, the SCaaS UA vectors, malformed encodings.
 +contract MlDsaTest is PqVectors {
 +    function test_zetaTable_mldsa() public pure {
@@ -2545,7 +2545,7 @@ index 9ac88f4..19673bd 100644
 +    }
 +}
 +
- /// T-GAS for the PQ kinds (accounts.md CTR-UA-23): execution gas of one `verify` call (the registry's capped
+ /// T-GAS for the PQ kinds (accounts.md CTR-UA-0023): execution gas of one `verify` call (the registry's capped
  /// `staticcall`), valid signature; SLH-DSA also at its worst case. `forge test --match-contract PqGasTest -vv` prints the
  /// numbers. Budget on EIP-7825 chains: `UA_VERIFY_BUDGET` = 12,000,000; an enabled kind on a public chain ≤ ~50 % =
 @@ -84,4 +93,33 @@ contract PqGasTest is Test {
@@ -2589,7 +2589,7 @@ index 9ac88f4..19673bd 100644
 The component docs take the built state and the measurements (net 0 lines on the over-budget pages); the research
 note records the findings and keeps its questions open; TODO marks P6a.
 
-**Files:** modify `docs/contracts/accounts.md` (kind table 0x0130–0x0133, CTR-UA-23, §1.9 verifier and enablement rows,
+**Files:** modify `docs/contracts/accounts.md` (kind table 0x0130–0x0133, CTR-UA-0023, §1.9 verifier and enablement rows,
 §1.15 gas rows and the cost paragraph, T-FUZZ), `docs/contracts/pq-zero-knowledge.md` (§9.4 `UAMldsaVerifier`, the self-test
 paragraph), `docs/clients/signers-clientkeys.md` ("PQ seeds"), `docs/research/pq-eips-vs-scaas.md` (findings under Q1, Q2,
 Q3, Q4), `TODO.md` (row P6).
@@ -2609,8 +2609,8 @@ index 473d964..9dbb471 100644
  | P3 | `*_ZETHER` kinds: `ZetherLayer`, `ZetherLib`, `ZetherStatements`, shield / unshield paths; `ZetherToken` to `legacy/p3/` (owner: backup, not delete) (done, merged `dc9d219`; P3b modes done) | MT-6 |
  | P4 | `MandateWallet`, `SmartKeyAccount` (rename: EVM, Solana, Soroban) on `MetaTxBase`; the typed-struct line to `legacy/p4/` (done, merged `ebacaac`) | MT-7 (+ rename in NM-*) |
  | P5 | Node, clientkeys, encoders for the new ABI; the v1 line to `legacy/p5/` (done; plan `docs/superpowers/plans/2026-10-11-p5-node-clients-new-abi.md`) | MT-8, MT-9 |
--| P6 | PQ Zether after P5 (owner 2026-10-11) and PQ signatures as compatible as possible with the Ethereum drafts, both directions (ML-DSA [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) / [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, the EIP encodings incl. the expanded key; Falcon [EIP-8052](https://eips.ethereum.org/EIPS/eip-8052); `slhdsa128s` 0x0133 behind a gas gate; precompiles by probe at the EIP addresses, the 7622 addresses out of the EIP-1352 range; no hybrid kind, owner 2026-10-12; [CTR-UA-23](docs/contracts/accounts.md#CTR-UA-23), [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q8). Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`: **P6a** PQ signature verifiers on the EIP formats + clientkeys PQ signing (plan `docs/superpowers/plans/2026-10-12-p6a-pq-verifiers.md`); **P6b** E-S0 parameter spike; **P6c** UA registry gen 1 with the PQ kinds (UA F0 + F1 core + F9; owner: scope, ML-DSA stored-key form); **P6d** E-S1 `pqz-core` spike (kill criteria); **P6e** E-S2 relations; **P6f** E-S3 Nethermind precompiles on 7622 (owner-approved chain changes); **P6g** E-S4 contracts (`PqzToken` with CTR-PQZ-23/24); **P6h** E-S5/E-S6 clients and WASM; **P6i** E-S7 node; **P6j** E-S8 review; G-LIC any time (release gate) ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) | UA PQ kinds, E-S* |
-+| P6 | PQ Zether after P5 (owner 2026-10-11) and PQ signatures as compatible as possible with the Ethereum drafts, both directions (ML-DSA [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) / [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, the EIP encodings incl. the expanded key; Falcon [EIP-8052](https://eips.ethereum.org/EIPS/eip-8052); `slhdsa128s` 0x0133 behind a gas gate; precompiles by probe at the EIP addresses, the 7622 addresses out of the EIP-1352 range; no hybrid kind, owner 2026-10-12; [CTR-UA-23](docs/contracts/accounts.md#CTR-UA-23), [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q8). Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`: **P6a** PQ signature verifiers on the EIP formats + clientkeys PQ signing (done: `UAMldsaVerifier`, `UAFndsaVerifier`, `UASlhdsaVerifier`, `src/pq.js`, vectors `smartcontracts/vectors/ua/`; SLH-DSA gate passed at 1.32 M worst case; plan `docs/superpowers/plans/2026-10-12-p6a-pq-verifiers.md`); **P6b** E-S0 parameter spike; **P6c** UA registry gen 1 with the PQ kinds (UA F0 + F1 core + F9; owner: scope, ML-DSA stored-key form); **P6d** E-S1 `pqz-core` spike (kill criteria); **P6e** E-S2 relations; **P6f** E-S3 Nethermind precompiles on 7622 (owner-approved chain changes); **P6g** E-S4 contracts (`PqzToken` with CTR-PQZ-23/24); **P6h** E-S5/E-S6 clients and WASM; **P6i** E-S7 node; **P6j** E-S8 review; G-LIC any time (release gate) ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) | UA PQ kinds, E-S* |
+-| P6 | PQ Zether after P5 (owner 2026-10-11) and PQ signatures as compatible as possible with the Ethereum drafts, both directions (ML-DSA [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) / [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, the EIP encodings incl. the expanded key; Falcon [EIP-8052](https://eips.ethereum.org/EIPS/eip-8052); `slhdsa128s` 0x0133 behind a gas gate; precompiles by probe at the EIP addresses, the 7622 addresses out of the EIP-1352 range; no hybrid kind, owner 2026-10-12; [CTR-UA-0023](docs/contracts/accounts.md#CTR-UA-0023), [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q8). Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`: **P6a** PQ signature verifiers on the EIP formats + clientkeys PQ signing (plan `docs/superpowers/plans/2026-10-12-p6a-pq-verifiers.md`); **P6b** E-S0 parameter spike; **P6c** UA registry gen 1 with the PQ kinds (UA F0 + F1 core + F9; owner: scope, ML-DSA stored-key form); **P6d** E-S1 `pqz-core` spike (kill criteria); **P6e** E-S2 relations; **P6f** E-S3 Nethermind precompiles on 7622 (owner-approved chain changes); **P6g** E-S4 contracts (`PqzToken` with CTR-PQZ-0023/0024); **P6h** E-S5/E-S6 clients and WASM; **P6i** E-S7 node; **P6j** E-S8 review; G-LIC any time (release gate) ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) | UA PQ kinds, E-S* |
++| P6 | PQ Zether after P5 (owner 2026-10-11) and PQ signatures as compatible as possible with the Ethereum drafts, both directions (ML-DSA [EIP-8051](https://eips.ethereum.org/EIPS/eip-8051) / [EIP-8355](https://eips.ethereum.org/EIPS/eip-8355): empty FIPS 204 context, `pq_msg = keccak256(TAG(kind) ‖ ua_msg)`, the EIP encodings incl. the expanded key; Falcon [EIP-8052](https://eips.ethereum.org/EIPS/eip-8052); `slhdsa128s` 0x0133 behind a gas gate; precompiles by probe at the EIP addresses, the 7622 addresses out of the EIP-1352 range; no hybrid kind, owner 2026-10-12; [CTR-UA-0023](docs/contracts/accounts.md#CTR-UA-0023), [pq-eips-vs-scaas.md](docs/research/pq-eips-vs-scaas.md) Q1–Q8). Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`: **P6a** PQ signature verifiers on the EIP formats + clientkeys PQ signing (done: `UAMldsaVerifier`, `UAFndsaVerifier`, `UASlhdsaVerifier`, `src/pq.js`, vectors `smartcontracts/vectors/ua/`; SLH-DSA gate passed at 1.32 M worst case; plan `docs/superpowers/plans/2026-10-12-p6a-pq-verifiers.md`); **P6b** E-S0 parameter spike; **P6c** UA registry gen 1 with the PQ kinds (UA F0 + F1 core + F9; owner: scope, ML-DSA stored-key form); **P6d** E-S1 `pqz-core` spike (kill criteria); **P6e** E-S2 relations; **P6f** E-S3 Nethermind precompiles on 7622 (owner-approved chain changes); **P6g** E-S4 contracts (`PqzToken` with CTR-PQZ-0023/0024); **P6h** E-S5/E-S6 clients and WASM; **P6i** E-S7 node; **P6j** E-S8 review; G-LIC any time (release gate) ([pq-zero-knowledge.md](docs/contracts/pq-zero-knowledge.md)) | UA PQ kinds, E-S* |
  
  **P1 start checklist (owner decisions 2026-10-08):**
  - [x] Keep the old code for reference: git tag `ref/pre-token-tree` on the last commit before P1, and copy the v1/v2 token
@@ -2621,9 +2621,9 @@ index 85e931e..65fd18d 100644
 @@ -587,7 +587,7 @@ offered; an app end-to-end test.
  | Identity UA for credentials | its own `<account>'` in the UA tree, never the paying account's | per kind |
  | `bls12381-minsig`, `schnorr-bls12381` | EIP-2333 `m/12381/0/<account>/<kindNo>` | BLS12-381 |
- | Zether conf key / viewing key | `m/254|12381/<coin>/<account>/7`, `…/8` ([CLI-SGN-10](#CLI-SGN-10)) | bn254 / BLS12-381 |
--| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` / seeded FN-DSA keygen; `slhdsa128s` (SPECIFIED (P6)): the same HKDF with output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23), P6; transitional: ML-DSA over `ua_msg` with `ctx = kind_tag`) | ML-DSA, FN-DSA, SLH-DSA |
-+| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` (32 B) / Falcon-512 keygen from a 48-byte seed (implementation-specific: pinned to `@noble/post-quantum` 0.7.1 by the vectors); `slhdsa128s`: output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA(kind, sk, purposeTag, digest)` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context (Falcon: `ua_msg`) ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)); BUILT (P6a): `src/pq.js` with the EIP-8051 expanded key `mldsaExpandedKey`, not in the portal bundle | ML-DSA, FN-DSA, SLH-DSA |
+ | Zether conf key / viewing key | `m/254|12381/<coin>/<account>/7`, `…/8` ([CLI-SGN-0010](#CLI-SGN-0010)) | bn254 / BLS12-381 |
+-| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` / seeded FN-DSA keygen; `slhdsa128s` (SPECIFIED (P6)): the same HKDF with output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023), P6; transitional: ML-DSA over `ua_msg` with `ctx = kind_tag`) | ML-DSA, FN-DSA, SLH-DSA |
++| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` (32 B) / Falcon-512 keygen from a 48-byte seed (implementation-specific: pinned to `@noble/post-quantum` 0.7.1 by the vectors); `slhdsa128s`: output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA(kind, sk, purposeTag, digest)` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context (Falcon: `ua_msg`) ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)); BUILT (P6a): `src/pq.js` with the EIP-8051 expanded key `mldsaExpandedKey`, not in the portal bundle | ML-DSA, FN-DSA, SLH-DSA |
  | Passkeys | one credential per `rpId`; the same credential on several chains is the same kind (`webauthn-p256` or a family's native passkey) — allowed, the challenges are domain-separated digests | P-256 |
  
  In general form the tree is `m/7622'/0'/<account>'/<kind>'/<i>'`. `7622'` is the SCaaS BIP-43 purpose for UA trees (owner); the coin level is `0'` because a UA id is chain-independent
@@ -2635,24 +2635,24 @@ index 9ee6785..c9b66f2 100644
  | `0x0113` | `frost-bn254` | `Y (64) ‖ u16 t ‖ u16 n ‖ n × (t × C_ik (64) ‖ R_i (64) ‖ μ_i (32))`, 2 ≤ t ≤ n ≤ 16 | `bn254-g1` | DKG PoKs and `Y = Σ C_i0` **and** one FROST(bn254, keccak256) sig by `Y` | as 0x0104 (its H2 is the scaas Schnorr challenge), `Y` from `keyPtr` | EVM |
  | `0x0120` | `msig` | `u16 threshold ‖ u16 count ‖ count × (u16 kind ‖ bytes32 id ‖ u16 weight)`, ids strictly increasing | — | none of its own; every member registered or native, kind ∈ MEMBER | inside the registry (members via their own kinds) | EVM → all |
  | `0x0121` | *reserved* (was `bls12381-multi`, cut) | — | — | — | — | — |
--| `0x0130` | `mldsa44` | `pk` (1312) | `mldsa44` | ML-DSA-44 sign(`pq_msg`, empty ctx), SPECIFIED (P6); transitional: sign(`ua_msg`, ctx = `kind_tag`) ([CTR-UA-23](#CTR-UA-23)) | precompile where probed, else pure Solidity | every EVM chain |
--| `0x0131` | `mldsa65` | `pk` (1952) | `mldsa65` | as 0x0130 | chain 7622 precompile `0x…0F10` ([CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10)), else Solidity | every EVM chain |
+-| `0x0130` | `mldsa44` | `pk` (1312) | `mldsa44` | ML-DSA-44 sign(`pq_msg`, empty ctx), SPECIFIED (P6); transitional: sign(`ua_msg`, ctx = `kind_tag`) ([CTR-UA-0023](#CTR-UA-0023)) | precompile where probed, else pure Solidity | every EVM chain |
+-| `0x0131` | `mldsa65` | `pk` (1952) | `mldsa65` | as 0x0130 | chain 7622 precompile `0x…0F10` ([CTR-PQZ-0010](pq-zero-knowledge.md#CTR-PQZ-0010)), else Solidity | every EVM chain |
 -| `0x0132` | `fndsa512` | `pk` (897) | `fndsa512` | FN-DSA-512 (Falcon), FIPS 206 draft encoding pinned by vectors | as 0x0130 | every EVM chain |
--| `0x0133` | `slhdsa128s` | `pk` (32) | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) sign(`pq_msg`, empty ctx), sig 7,856 B; SPECIFIED (P6) | pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile), precompile only if probed | EVM; public chains only after the P6 gas gate ([CTR-UA-23](#CTR-UA-23)) |
-+| `0x0130` | `mldsa44` | `pk` (1312) | `mldsa44` | ML-DSA-44 sign(`pq_msg`, empty ctx) ([CTR-UA-23](#CTR-UA-23)) | `UAMldsaVerifier` (BUILT, P6a): an EIP-8355 precompile where probed, else pure Solidity | every EVM chain where the measured cap fits |
-+| `0x0131` | `mldsa65` | `pk` (1952) | `mldsa65` | as 0x0130 | as 0x0130; chain 7622: its `MLDSA65` precompile in the EIP-8355 layout ([CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10)) | as 0x0130 |
+-| `0x0133` | `slhdsa128s` | `pk` (32) | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) sign(`pq_msg`, empty ctx), sig 7,856 B; SPECIFIED (P6) | pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile), precompile only if probed | EVM; public chains only after the P6 gas gate ([CTR-UA-0023](#CTR-UA-0023)) |
++| `0x0130` | `mldsa44` | `pk` (1312) | `mldsa44` | ML-DSA-44 sign(`pq_msg`, empty ctx) ([CTR-UA-0023](#CTR-UA-0023)) | `UAMldsaVerifier` (BUILT, P6a): an EIP-8355 precompile where probed, else pure Solidity | every EVM chain where the measured cap fits |
++| `0x0131` | `mldsa65` | `pk` (1952) | `mldsa65` | as 0x0130 | as 0x0130; chain 7622: its `MLDSA65` precompile in the EIP-8355 layout ([CTR-PQZ-0010](pq-zero-knowledge.md#CTR-PQZ-0010)) | as 0x0130 |
 +| `0x0132` | `fndsa512` | `pk` (897: `0x09 ‖ h`) | `fndsa512` | Falcon-512 (specification v1.2, NIST third-round; EIP-8052 SHAKE256 hash-to-point) over `ua_msg`, padded sig 666 B | `UAFndsaVerifier` (BUILT, P6a), pure Solidity (EIP-8052 has no addresses) | every EVM chain |
-+| `0x0133` | `slhdsa128s` | `pk` (32) | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) sign(`pq_msg`, empty ctx), sig 7,856 B | `UASlhdsaVerifier` (BUILT, P6a), pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile) | EVM; the P6 gas gate passed ([CTR-UA-23](#CTR-UA-23)) |
++| `0x0133` | `slhdsa128s` | `pk` (32) | `slhdsa128s` | SLH-DSA-SHA2-128s (FIPS 205) sign(`pq_msg`, empty ctx), sig 7,856 B | `UASlhdsaVerifier` (BUILT, P6a), pure Solidity on SHA-256 `0x02` (no EIP proposes an SLH-DSA precompile) | EVM; the P6 gas gate passed ([CTR-UA-0023](#CTR-UA-0023)) |
  | `0x0140` | `zether-bn254` | `Y` (64) | `bn254-g1` | scaas Schnorr by `x` under the **Zether** Schnorr tag (`SCAAS-ZETHER-SCHNORR-V1`) on `ua_msg` | existing Zether Schnorr | EVM |
  | `0x0141` | `zether-bls12381` | `Y` (128) | `bls12381-g1` | as 0x0140 on BLS12-381 | existing | EVM (EIP-2537 chains) |
- | `0x0142` | `pqz-mlwe` ([CTR-PQZ-13](pq-zero-knowledge.md#CTR-PQZ-13)) | `pk` (16 384) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, POP_TAG, popDigest(ua, authRef))` + the `authRef` co-sign | `UAPqzVerifier` → PQZ precompile `0x…0F01` op 3 | chain 7622 only ([CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01)); `authRef` PQ-only ([CTR-PQZ-12](pq-zero-knowledge.md#CTR-PQZ-12)); `keyPtr` = SSTORE2(pk) |
+ | `0x0142` | `pqz-mlwe` ([CTR-PQZ-0013](pq-zero-knowledge.md#CTR-PQZ-0013)) | `pk` (16 384) | `pqz-mlwe` | `R_REG` lattice proof over `uaMessage(0x0142, POP_TAG, popDigest(ua, authRef))` + the `authRef` co-sign | `UAPqzVerifier` → PQZ precompile `0x…0F01` op 3 | chain 7622 only ([CTR-PQZ-0001](pq-zero-knowledge.md#CTR-PQZ-0001)); `authRef` PQ-only ([CTR-PQZ-0012](pq-zero-knowledge.md#CTR-PQZ-0012)); `keyPtr` = SSTORE2(pk) |
 @@ -429,7 +429,7 @@ Which kind for whom (guidance for apps and client systems):
  
  <a id="pq-kinds"></a>
- <a id="CTR-UA-23"></a>**CTR-UA-23** — **PQ signing kinds (`mldsa44`, `mldsa65`, `fndsa512`) and `ed25519` are enabled on
+ <a id="CTR-UA-0023"></a>**CTR-UA-0023** — **PQ signing kinds (`mldsa44`, `mldsa65`, `fndsa512`) and `ed25519` are enabled on
 -every EVM chain** (owner). **Message (owner 2026-10-11, SPECIFIED (P6)):** ML-DSA and SLH-DSA kinds sign the 32-byte `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the **empty** FIPS 204 / FIPS 205 context (pure signing, not the pre-hash variants): EIP-8051 takes exactly a 32-byte message and EIP-8355 takes the raw message with an always-empty context, so a 32-byte digest whose preimage starts with the kind tag is the one form both verify unchanged (`kind_tag ‖ ua_msg` would not fit 8051); key data, `TAG(kind)` and UA ids do not change, the vectors change in P6. *Transitional:* the current spec and prototype sign `ua_msg` with `ctx = kind_tag`. Verification uses a native precompile where one is probed (chain 7622: `MLDSA65` at
 +every EVM chain** (owner). **Message (owner 2026-10-11, SPECIFIED (P6)):** ML-DSA and SLH-DSA kinds sign the 32-byte `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the **empty** FIPS 204 / FIPS 205 context (pure signing, not the pre-hash variants): EIP-8051 takes exactly a 32-byte message and EIP-8355 takes the raw message with an always-empty context, so a 32-byte digest whose preimage starts with the kind tag is the one form both verify unchanged (`kind_tag ‖ ua_msg` would not fit 8051); key data, `TAG(kind)` and UA ids do not change. Verifiers BUILT (P6a, `smartcontracts/evm/src/ua/`; vectors `smartcontracts/vectors/ua/pq_kat.json`, `pq_external.json`); the registry is SPECIFIED. Verification uses a native precompile where one is probed (chain 7622: `MLDSA65` at
- `0x…0F10`, [CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10); any future EIP-8051/8052/8355 address by probe, never by assumption)
+ `0x…0F10`, [CTR-PQZ-0010](pq-zero-knowledge.md#CTR-PQZ-0010); any future EIP-8051/8052/8355 address by probe, never by assumption)
  and a **pure-Solidity verifier** everywhere else. Every check, the registration PoP included, completes **in one
  transaction** within the chain's `UA_VERIFY_BUDGET = min(12,000,000, ⌊0.7 × chain per-transaction gas cap⌋)` (EIP-7825
 @@ -437,18 +437,18 @@ chains: 12 M ≈ 70 % of 16,777,216; Hedera, 15 M cap: 10.5 M), a constructor im
@@ -2685,8 +2685,8 @@ index 9ee6785..c9b66f2 100644
  | `bls12381-minsig` | G1 sig (128) | `HashToCurve.hashToG1(ua_msg, DST)` with `DST_SIG = "SCAAS-UA-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_SIG_"`, PoP uses `…_POP_`; sig in subgroup, ≠ O |
  | `bls-bn254-minsig` | G1 sig (64) | `mapToG1("SCAAS-UA-BLS-BN254-SIG-V1" ‖ ua_msg)` (POP label for PoP); pairing `0x08` |
  | `msig` | `abi.encode(MemberSig[] sigs)`, `MemberSig{uint16 index; bytes keyData; bytes sig}` with strictly increasing `index`; the structure's key data is `auth.keyData` (not repeated) | for each: member `kind,id` from the structure; native ⇒ ECDSA/1271 over `uaAuthDigest(id, PURPOSE_MEMBER, member_digest)`; derived ⇒ `keccak(TAG(kind) ‖ keyData) == id` (stored kinds: `vk` from the member's `keyPtr`; no `kindOf` per member at verify: records are immutable and were checked at registration), verifier over `uaMessage(kind, PURPOSE_MEMBER, member_digest)`; `member_digest = keccak256(ua ‖ ua_msg)`; **stops at the threshold**: a `MemberSig` after Σ weight ≥ threshold ⇒ `UAUnauthorized` (keeps register step 4's bound sound) |
--| `mldsa*` / `fndsa512` / `slhdsa128s` | raw signature | precompile if probed, else Solidity verifier (`slhdsa128s`: on SHA-256 `0x02`), `pk` from `keyPtr` (EXTCODECOPY); ML-DSA and SLH-DSA verify `pq_msg` with the empty context ([CTR-UA-23](#CTR-UA-23), SPECIFIED (P6); transitional: ML-DSA context string = `kind_tag` over `ua_msg`) |
-+| `mldsa*` / `fndsa512` / `slhdsa128s` | raw signature | ML-DSA: an EIP-8355 precompile if probed, else Solidity; FN-DSA, SLH-DSA (on SHA-256 `0x02`): Solidity; `pk` from `keyPtr` (EXTCODECOPY); ML-DSA and SLH-DSA verify `pq_msg` with the empty context, Falcon `ua_msg` ([CTR-UA-23](#CTR-UA-23); verifiers BUILT, P6a) |
+-| `mldsa*` / `fndsa512` / `slhdsa128s` | raw signature | precompile if probed, else Solidity verifier (`slhdsa128s`: on SHA-256 `0x02`), `pk` from `keyPtr` (EXTCODECOPY); ML-DSA and SLH-DSA verify `pq_msg` with the empty context ([CTR-UA-0023](#CTR-UA-0023), SPECIFIED (P6); transitional: ML-DSA context string = `kind_tag` over `ua_msg`) |
++| `mldsa*` / `fndsa512` / `slhdsa128s` | raw signature | ML-DSA: an EIP-8355 precompile if probed, else Solidity; FN-DSA, SLH-DSA (on SHA-256 `0x02`): Solidity; `pk` from `keyPtr` (EXTCODECOPY); ML-DSA and SLH-DSA verify `pq_msg` with the empty context, Falcon `ua_msg` ([CTR-UA-0023](#CTR-UA-0023); verifiers BUILT, P6a) |
  | `pqz-mlwe` | as [pq-zero-knowledge.md](pq-zero-knowledge.md) | proofs via the PQZ precompile; authorization via its PQ `authRef` |
  | `zether-*` (self, owner ops) | `R ‖ z` | Zether Schnorr with tag `SCAAS-ZETHER-SCHNORR-V1` over `ua_msg` — never the UA Schnorr tag, so a Zether key never produces a `schnorr-*` signature |
  
@@ -2694,11 +2694,11 @@ index 9ee6785..c9b66f2 100644
  | `ed25519` | every EVM chain (owner) | no precompile; Solidity verify incl. SHA-512 ≈ 0.3–1.2 M gas (estimate, to be measured) |
  | `bls12381-*`, `schnorr-bls12381`, `zether-bls12381` | chains where the `CurveCapability` probe passes (returndata compared) | EIP-2537 |
  | `bls-bn254-minsig` | private chains only | ~100-bit pairing security |
--| `mldsa44/65`, `fndsa512` | every EVM chain (owner); precompile where probed | Solidity ML-DSA-65 1.2–8.1 M, FN-DSA-512 0.6–2.5 M (estimates); measured cap ≤ ~50 % of the chain's `UA_VERIFY_BUDGET` on public chains, else disabled on that chain ([CTR-UA-23](#CTR-UA-23)) |
--| `slhdsa128s` | SPECIFIED (P6): public chains only after P6 measures it ([CTR-UA-23](#CTR-UA-23)) | pure Solidity on SHA-256 `0x02`; SPHINCS- (Keccak, non-FIPS) estimated 94–276 k, SLH-DSA-SHA2-128s unmeasured |
-+| `mldsa44/65`, `fndsa512` | every EVM chain (owner); precompile where probed | Solidity (measured, P6a): ML-DSA-44 / -65 11.4 / 18.9 M (FIPS 204 key; 4.1 / 5.8 M on an expanded key), FN-DSA-512 2.3 M; measured cap ≤ ~50 % of the chain's `UA_VERIFY_BUDGET` on public chains, else disabled on that chain ([CTR-UA-23](#CTR-UA-23)) |
-+| `slhdsa128s` | every EVM chain: the P6 gas gate passed ([CTR-UA-23](#CTR-UA-23)) | pure Solidity on SHA-256 `0x02`: 0.79 M valid, 1.32 M worst case (measured, P6a) |
- | `pqz-mlwe` | chain 7622 only | [CTR-PQZ-01](pq-zero-knowledge.md#CTR-PQZ-01), [CTR-PQZ-10](pq-zero-knowledge.md#CTR-PQZ-10) |
+-| `mldsa44/65`, `fndsa512` | every EVM chain (owner); precompile where probed | Solidity ML-DSA-65 1.2–8.1 M, FN-DSA-512 0.6–2.5 M (estimates); measured cap ≤ ~50 % of the chain's `UA_VERIFY_BUDGET` on public chains, else disabled on that chain ([CTR-UA-0023](#CTR-UA-0023)) |
+-| `slhdsa128s` | SPECIFIED (P6): public chains only after P6 measures it ([CTR-UA-0023](#CTR-UA-0023)) | pure Solidity on SHA-256 `0x02`; SPHINCS- (Keccak, non-FIPS) estimated 94–276 k, SLH-DSA-SHA2-128s unmeasured |
++| `mldsa44/65`, `fndsa512` | every EVM chain (owner); precompile where probed | Solidity (measured, P6a): ML-DSA-44 / -65 11.4 / 18.9 M (FIPS 204 key; 4.1 / 5.8 M on an expanded key), FN-DSA-512 2.3 M; measured cap ≤ ~50 % of the chain's `UA_VERIFY_BUDGET` on public chains, else disabled on that chain ([CTR-UA-0023](#CTR-UA-0023)) |
++| `slhdsa128s` | every EVM chain: the P6 gas gate passed ([CTR-UA-0023](#CTR-UA-0023)) | pure Solidity on SHA-256 `0x02`: 0.79 M valid, 1.32 M worst case (measured, P6a) |
+ | `pqz-mlwe` | chain 7622 only | [CTR-PQZ-0001](pq-zero-knowledge.md#CTR-PQZ-0001), [CTR-PQZ-0010](pq-zero-knowledge.md#CTR-PQZ-0010) |
  
  The enabled set, each kind's measured `verifyCap` and the chain's `verifyBudget` are constructor arguments (verifier
 @@ -1203,9 +1203,9 @@ measured worst case (T-GAS), published in the chain profile.
@@ -2738,13 +2738,13 @@ diff --git a/docs/contracts/pq-zero-knowledge.md b/docs/contracts/pq-zero-knowle
 index 27a1575..0c06754 100644
 --- a/docs/contracts/pq-zero-knowledge.md
 +++ b/docs/contracts/pq-zero-knowledge.md
-@@ -1166,7 +1166,7 @@ disks for that or prune ([NODE-OPS-15](../node/ops.md#NODE-OPS-15)).
+@@ -1166,7 +1166,7 @@ disks for that or prune ([NODE-OPS-0015](../node/ops.md#NODE-OPS-0015)).
  |---|---|---|
- | `PqzSafety` (library) | [CTR-PQZ-01](#CTR-PQZ-01) allowlist + self-test helper | |
+ | `PqzSafety` (library) | [CTR-PQZ-0001](#CTR-PQZ-0001) allowlist + self-test helper | |
  | `UAPqzVerifier` | UA `IUAKindVerifier` for `0x0142` | stateless; precompile address immutable |
 -| `UAMldsaVerifier` | UA verifier for `mldsa44`/`mldsa65` on chain 7622 | stateless; used by the UA `UARegistry` |
 +| `UAMldsaVerifier` | UA verifier for `mldsa44`/`mldsa65` (BUILT, P6a: EIP-8355 precompile by probe, else Solidity) | stateless; used by the UA `UARegistry` |
- | `ERC20MetaTx` (the one token base) | ERC20 + EIP712 + `IERC20MetaTx`, both structs, the address and UA paths, UA ledger | [CTR-MTX-07](metatx.md#CTR-MTX-07); `PqzToken --sizes` ≤ 24,576 B, else the `ua*` entry points move to a `fallback` decoder as MetaToken v3 |
+ | `ERC20MetaTx` (the one token base) | ERC20 + EIP712 + `IERC20MetaTx`, both structs, the address and UA paths, UA ledger | [CTR-MTX-0007](metatx.md#CTR-MTX-0007); `PqzToken --sizes` ≤ 24,576 B, else the `ua*` entry points move to a `fallback` decoder as MetaToken v3 |
  | `PqzToken` | shield, transfer, unshield, refresh, rollover, disclosure, meta-tx, `ITransferDisclosure`, `wrap`/`unwrap` | clone per token via `OpenFactory.createPqzToken` (flag-gated); immutable |
  | `PqzCt` (library) | `add`/`sub` on 64-bit lanes, `addTrivial(digits)` for the plain term, the `< q` check, `ctHash` | pure Solidity, no precompile |
 @@ -1229,12 +1229,12 @@ split, never a silent acceptance (fail closed).
@@ -2768,7 +2768,7 @@ index 279d92c..7801fdf 100644
 +++ b/docs/research/pq-eips-vs-scaas.md
 @@ -237,16 +237,40 @@ Kept open; none blocks the current contract phase (DEX, then Zether kinds) or th
    (and need a context-taking precompile, as chain 7622's `MLDSA65` is), or does a later kind version move the tag into
-   the message with an empty context, so a standard precompile could serve it? Both are compatible with CTR-UA-23's
+   the message with an empty context, so a standard precompile could serve it? Both are compatible with CTR-UA-0023's
    "new verifier in a new generation" rule; nothing is built yet.
 +- **Q1 finding (P6a, 2026-10-12): EIP-8051's μ.** The draft's pseudocode computes `μ = shake_256(tr + message)` over a
 +  32-byte message with a 32-byte `tr` (key 20,512 B), i.e. `ML-DSA.Verify_internal` without the FIPS 204 prefix
@@ -2785,7 +2785,7 @@ index 279d92c..7801fdf 100644
    call?
 +- **Q2 finding (P6a).** Measured pure-Solidity ML-DSA (`test/ua/PqGas.t.sol`): 11.4 M (ML-DSA-44) / 18.9 M (ML-DSA-65)
 +  on the FIPS 204 key — `ExpandA` alone is ~80 / ~150 Keccak-f permutations at ~66 k gas each — and 4.1 M / 5.8 M on the
-+  expanded key. Without a precompile, ML-DSA fits CTR-UA-23's ~50 % bound only if the registry stores the expanded key;
++  expanded key. Without a precompile, ML-DSA fits CTR-UA-0023's ~50 % bound only if the registry stores the expanded key;
 +  what that costs at registration (SSTORE2 of 20.5 / 36.9 KB, and proving the expansion on chain) is the P6c question.
  - **Q3 FN-DSA final.** FIPS 206 is still a draft (final expected late 2026 / early 2027 **[unverified]**). Does the
    final encoding match the frozen `fndsa512` vectors, and is EIP-8052's SHAKE256 hash-to-point exactly FN-DSA's? The
@@ -2798,14 +2798,14 @@ index 279d92c..7801fdf 100644
 +  625; `FALCON_CORE` takes `h` in the NTT domain; it accepts `‖(s1, s2)‖² < ⌊β²⌋` where the reference code and noble
 +  accept `≤`. Falcon keys from a seed are implementation-specific (noble's note), so SCaaS pins derivation to one
 +  implementation by vectors.
- - **Q4 Hash-based kind.** **Decided (owner 2026-10-11):** kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s), SPECIFIED (P6), public chains after a gas measurement ([CTR-UA-23](../contracts/accounts.md#CTR-UA-23)). Ethereum's base layer prefers hash-based (8288 leanSPHINCS, leanXMSS); SLH-DSA verifies in
+ - **Q4 Hash-based kind.** **Decided (owner 2026-10-11):** kind `slhdsa128s` (0x0133, SLH-DSA-SHA2-128s), SPECIFIED (P6), public chains after a gas measurement ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)). Ethereum's base layer prefers hash-based (8288 leanSPHINCS, leanXMSS); SLH-DSA verifies in
    Solidity at ~0.6 M and SPHINCS- at ~0.1 M with no precompile, the only PQ family whose Solidity verifier comes near
    the 100 k / 400 k bounds of §4 (at the price of 4–8 KB signatures). Is an `slh-dsa` (or leanSPHINCS) UA kind worth reserving next to the lattice kinds? Stateful XMSS/WOTS keys
 -  would need the leaf-state discipline of EIP-8310, which SCaaS clients do not have.
 +  would need the leaf-state discipline of EIP-8310, which SCaaS clients do not have. *P6a:* SLH-DSA-SHA2-128s verifies in
 +  Solidity on SHA-256 `0x02` for 0.79 M gas (valid) and at most 1.32 M (the worst case any input can force) — the gas
 +  gate passes.
- - **Q5 Solidity cost basis.** Fireblocks' 1.23 M is **ML-DSA-44**, while `pq-zero-knowledge.md` §3 and the CTR-UA-23
+ - **Q5 Solidity cost basis.** Fireblocks' 1.23 M is **ML-DSA-44**, while `pq-zero-knowledge.md` §3 and the CTR-UA-0023
    estimates attribute it to ML-DSA-65; the ML-DSA-65 worst case is likely higher **[inference]**. The per-chain
    T-GAS measurement settles it before any cap is set.
 ``````

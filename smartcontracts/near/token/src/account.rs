@@ -18,7 +18,7 @@ pub const MAX_KEYS: usize = 8;
 pub const MAX_ORIGINS: usize = 8;
 pub const MAX_ORIGIN_LEN: usize = 128;
 pub const RECOVERY_DELAY_S: u64 = 172_800;
-/// NET-ALL-23 item 3: value ops need a passkey signature (enforced by the value entries, Task 6). Set by the
+/// NET-ALL-0023 item 3: value ops need a passkey signature (enforced by the value entries, Task 6). Set by the
 /// `set_policy` key-op action: op code `OP_SET_GUARDIAN` (the account-settings op, no new code), signed parameters
 /// `[KEYOP_SET_POLICY, policy]` (action byte ‖ policy byte, as Solana's `SET_POLICY` key op).
 pub const POLICY_PASSKEY_FOR_VALUE: u8 = 1;
@@ -293,7 +293,7 @@ impl Token {
             subject: s,
             old,
         };
-        // CTR-ACC-03 (Aptos model): the guardian (`op.from`) starts, and after the delay finishes, a recovery of
+        // CTR-ACC-0003 (Aptos model): the guardian (`op.from`) starts, and after the delay finishes, a recovery of
         // `op.to`; finishing ADDS the key and removes none; a current key cancels meanwhile.
         if matches!(act, Action::StartRecovery(..) | Action::FinishRecovery) {
             if op.to == op.from {
@@ -507,7 +507,7 @@ impl Token {
     }
 
     /// Signed by the guardian (`op.from`, `op.to` = the subject) once `ready_at` has passed: the recovery key is
-    /// added (CTR-ACC-03: recovery is for a lost key; no key is removed).
+    /// added (CTR-ACC-0003: recovery is for a lost key; no key is removed).
     #[payable]
     pub fn mtx_finish_recovery(
         &mut self,

@@ -1,5 +1,5 @@
 //! Vector chuẩn của envelope `scaas-intent/1.3` (spec mesh §4.6, §13.2; the EVM token and mandate-wallet body on the UA
-//! structs travels as 1.3, NODE-MESH-18, every other body as 1.2). File `tests/vectors/mesh-envelope-v1.3.json` sinh bằng `cargo test --test mesh_vectors -- --ignored regenerate`; test không-ignored chạy mọi case qua `accept()`
+//! structs travels as 1.3, NODE-MESH-0018, every other body as 1.2). File `tests/vectors/mesh-envelope-v1.3.json` sinh bằng `cargo test --test mesh_vectors -- --ignored regenerate`; test không-ignored chạy mọi case qua `accept()`
 //! và chuẩn hoá R84 và so với `expect`. Một phần `expect` được ghim độc lập (KAT forge, vector chéo Move/Python của
 //! adapter) chứ không lấy từ chính `accept()` — xem `pins()`.
 use std::collections::HashMap;
@@ -421,7 +421,7 @@ fn evm_envelope(spec: &str, chain_key: &str, contract: &str, id: &[u8; 32], body
     env
 }
 
-/// The UA body (R45, NODE-MESH-18, `scaas-intent/1.3`): `m` on ids, its intent id the UA digest, `auth` a native signer's
+/// The UA body (R45, NODE-MESH-0018, `scaas-intent/1.3`): `m` on ids, its intent id the UA digest, `auth` a native signer's
 /// `UASig` (its signature only, R17).
 fn evm_env_named(
     chain_key: &str,
@@ -615,7 +615,7 @@ fn regenerate() {
         ),
         json!({"accept": true, "selector": "0xcfdd7aea", "may_submit": false}),
     ));
-    // 05d, 05e: a token's address body names an entry no token has (CTR-MTX-30, R45): refused by name. 05d is the
+    // 05d, 05e: a token's address body names an entry no token has (CTR-MTX-0030, R45): refused by name. 05d is the
     // legacy address `MetaTransfer` KAT verbatim (forge's signature).
     let lk = legacy_kat();
     let lks = |f: &str| lk[f].as_str().unwrap().to_lowercase();
@@ -949,7 +949,7 @@ fn regenerate() {
         with(e1.clone(), "spec", json!("legacy-intent/1.2")),
         reject("UNSUPPORTED_SPEC"),
     ));
-    // 15d: the UA body under 1.2 (NODE-MESH-18: it travels as 1.3).
+    // 15d: the UA body under 1.2 (NODE-MESH-0018: it travels as 1.3).
     let mut e15d = with(e1.clone(), "spec", json!(envelope::SPEC));
     seal(&mut e15d);
     cases.push(case("15d_ua_body_under_1_2", e15d, reject("BAD_ENVELOPE")));

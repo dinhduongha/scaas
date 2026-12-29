@@ -603,7 +603,7 @@ contract UARegistryNestedTest is UARegistryBase {
         }
     }
 
-    /// CTR-PQZ-12: an `msig` member counts as PQ weight iff it is PQ-eligible itself, else as classical weight.
+    /// CTR-PQZ-0012: an `msig` member counts as PQ weight iff it is PQ-eligible itself, else as classical weight.
     function test_pqEligibleCountsInnerByItsOwnRule() public {
         (UARegistry r, bytes[3] memory k, bytes32[3] memory id) = _pqRegistry();
         (, bytes32 pqInner) = _pqInner(r, k, id);
@@ -639,7 +639,7 @@ contract UARegistryNestedTest is UARegistryBase {
     }
 
     /// A portable record of a nested `msig` (`requirePortable`), minimal over two levels; its KEM record is `UAKemHolder` (T66a,
-    /// CTR-UA-32). meaning: was `setKemKey` landing the record with the inner list stored.
+    /// CTR-UA-0032). meaning: was `setKemKey` landing the record with the inner list stored.
     function test_portableRecordNested() public {
         Pq memory p = _pqOuter();
         p.r.acceptMembership(p.iu, _acceptEoaSig(p.di, PK_A));
@@ -994,7 +994,7 @@ contract UARegistryNestedTest is UARegistryBase {
         );
     }
 
-    // ----- CTR-UA-33 / CTR-UA-37: a member signature's hash is kept, its bytes are in `UAMemberSig`, a copy replays them (owner 2026-11-03) -----
+    // ----- CTR-UA-0033 / CTR-UA-0037: a member signature's hash is kept, its bytes are in `UAMemberSig`, a copy replays them (owner 2026-11-03) -----
 
     /// What a copy sends for slot `index`: the bytes of `from`'s `UAMemberSig` among `logs`, checked against `from`'s hash.
     function _replay(Vm.Log[] memory logs, UARegistry from, UARegistry to, bytes32 ua, bytes memory d, uint16 index)
@@ -1104,7 +1104,7 @@ contract UARegistryNestedTest is UARegistryBase {
         assertEq(p.r.popOf(p.id[0]), _pop(p.r, ML65, p.k[0]), "a single key keeps its pop bytes");
     }
 
-    /// CTR-UA-33 A: every `PURPOSE_POP_V2` `UAMemberSig` of `ua` comes before its `UARegistered`, and there is one.
+    /// CTR-UA-0033 A: every `PURPOSE_POP_V2` `UAMemberSig` of `ua` comes before its `UARegistered`, and there is one.
     function _popBeforeRegistered(Vm.Log[] memory logs, UARegistry r, bytes32 ua) internal pure {
         uint256 pops;
         bool registered;

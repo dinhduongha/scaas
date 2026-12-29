@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The account operations of plan T7 (spec §5.4, §5.5; CLI-TUI-02, CLI-TUI-08 (8), CLI-TUI-13): a UA key's registration (a
+//! The account operations of plan T7 (spec §5.4, §5.5; CLI-TUI-0002, CLI-TUI-0008 (8), CLI-TUI-0013): a UA key's registration (a
 //! split one is two operations, `register` then `storePqzPop`, each reviewed and confirmed), the EVM native send of a value,
 //! the mandate wallet's entries, the `SmartKeyAccount`'s, and the token kinds' entries no earlier task named (controller
 //! ruling after T5a). Each is a form of one text field per named field of the SDK's request, read here into it as typed, then
@@ -487,7 +487,7 @@ impl Op {
             // plan T8: the confidential families' holder is a UA key (its seed and account give the Zether key)
             #[cfg(any(feature = "zether", feature = "pqz"))]
             _ if super::confidential::Family::of(self).is_some() => matches!(k, KeyRef::Ua { .. }),
-            // plan T14 part A: the vaults of a UA row (P1, CLI-PQV-06, is pqvault-core's: a classical-rooted seed set is
+            // plan T14 part A: the vaults of a UA row (P1, CLI-PQV-0006, is pqvault-core's: a classical-rooted seed set is
             // refused by code at the view's first read); the view's own forms are not on the row's list
             #[cfg(feature = "pqvault")]
             Op::Vault(v) => v == super::vault::VaultOp::View && matches!(k, KeyRef::Ua { .. }),
@@ -768,7 +768,7 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
                 key_data: s(PAYER_KEY)?,
                 signature: s(PAYER_SIG)?,
             },
-            // the fee as typed, 0 included (CLI-TUI-09)
+            // the fee as typed, 0 included (CLI-TUI-0009)
             fee: s(FEE)?,
             fee_recipient: s(RECIPIENT)?,
             valid_until: number(f, FEE_UNTIL)?,
@@ -807,7 +807,7 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             meta: meta(f)?,
             envelope: envelope(f)?,
         }),
-        // CLI-TUI-08 (8): a named call only; `ExecuteCall::Opaque` is never built here
+        // CLI-TUI-0008 (8): a named call only; `ExecuteCall::Opaque` is never built here
         Op::Execute => Req::Execute(w::Execute {
             signer,
             chain,

@@ -244,7 +244,7 @@ nearly gives (one piece per tree or layer). Prices use ETH = $2,515.
   transactions' gas.
 - **Against the precompile path.** A transfer that calls the precompile is also bound by the EIP-7623 floor: the
   Ligero proof's 9.0 M (`pqzh-ligero.md` §11.1) plus the transfer's other 119 k tokens gives ≈ 10.2 M. The
-  precompile's own price is ≈ 1.3 M (10.5 ms p99 × ≈ 0.12 M gas/ms, CTR-PQZ-11 in pq-zero-knowledge.md §9.3) and fits under
+  precompile's own price is ≈ 1.3 M (10.5 ms p99 × ≈ 0.12 M gas/ms, CTR-PQZ-0011 in pq-zero-knowledge.md §9.3) and fits under
   the floor. The tuned FRI + ZK split is therefore ≈ 2.1× the precompile transaction, and the test-level code is
   ≈ 3.8× [estimate].
 

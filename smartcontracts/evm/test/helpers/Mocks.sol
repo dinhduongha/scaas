@@ -3,7 +3,7 @@ pragma solidity ^0.8.20;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 
-/// A UA registry stand-in for fixtures without the real one (accounts.md CTR-UA-19): `chainUid` for `initialize`, and
+/// A UA registry stand-in for fixtures without the real one (accounts.md CTR-UA-0019): `chainUid` for `initialize`, and
 /// every derived id a registered `p256` UA. It authorizes nothing: only native signers work against it.
 contract StubUARegistry {
     bytes32 public immutable chainUid;

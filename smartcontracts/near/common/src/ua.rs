@@ -33,7 +33,7 @@ pub fn ua_of(kind: u16, key_data: &[u8]) -> [u8; 32] {
     env::keccak256_array([&t[..], key_data].concat())
 }
 
-/// CTR-UA-03: a derived id has a non-zero top 96 bits.
+/// CTR-UA-0003: a derived id has a non-zero top 96 bits.
 fn derived_ok(id: &[u8; 32]) -> bool {
     id[..12] != [0; 12]
 }

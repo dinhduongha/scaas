@@ -26,27 +26,27 @@ struct SubjectKey {
     bytes32 originHash; // keccak256(origin): the "origin" value of clientDataJSON
 }
 
-/// @dev A signature of the account (CTR-ACC-02): the explicit form of `abi.encode(keyIndex, proof, signature)`, on its own entries.
+/// @dev A signature of the account (CTR-ACC-0002): the explicit form of `abi.encode(keyIndex, proof, signature)`, on its own entries.
 struct AccountSig {
     uint256 keyIndex;
     bytes32[] proof;
     bytes signature;
 }
 
-/// @title The multi-key ERC-1271 account of one subject on one EVM chain (CTR-ACC-09…11), on `MetaTxBase`.
+/// @title The multi-key ERC-1271 account of one subject on one EVM chain (CTR-ACC-0009…0011), on `MetaTxBase`.
 /// @notice ERC-1271 for tokens and the DEX: `isValidSignature(hash, abi.encode(uint256 keyIndex, bytes32[] proof,
-///         bytes sig) ‖ ERC-7739 suffix)` (CTR-ACC-02) over the ERC-7739 message `digest` of `hash`, bound to this account
+///         bytes sig) ‖ ERC-7739 suffix)` (CTR-ACC-0002) over the ERC-7739 message `digest` of `hash`, bound to this account
 ///         and chain: an empty `proof` signs the digest, a non-empty one a Merkle root whose leaf is `batchLeaf(digest)`; P-256 `sig = abi.encode(authenticatorData, clientDataJSON, r, s)` with challenge =
 ///         base64url(message), secp256k1 `sig` = 65-byte ECDSA (low-s) over the raw message.
 ///
-///         Key management is a `MetaTransaction` signed by the account itself (CTR-ACC-10): `from = address(this)`
+///         Key management is a `MetaTransaction` signed by the account itself (CTR-ACC-0010): `from = address(this)`
 ///         (its passkeys have no address), checked against its own key set, domain `("SCaaS SmartKeyAccount", "1",
 ///         chainId, account, chain_uid)`, the 2D lane nonce, fee mode `NONE`. `addKey`, `removeKey`, `rotateKey`,
 ///         `setGuardian`, `cancelRecovery` and `execute` are allowlisted self-calls, `onlySelf`. `mtxExecuteAsOwner` is
 ///         the named builder of that `MetaTransaction` on lane 0. Each of the six also has a named typed entry (TS-D14) over its
 ///         own struct, `SubjectKey` flattened, signed with an `AccountSig`: `mtxAddKey`, `mtxRemoveKey`, `mtxRotateKey`,
 ///         `mtxSetGuardian`, `mtxCancelRecovery`, `mtxExecute`. Guardian recovery adds a key after `RECOVERY_DELAY`
-///         (CTR-ACC-03); the account never has zero keys. No owner or admin: the factory only initialises.
+///         (CTR-ACC-0003); the account never has zero keys. No owner or admin: the factory only initialises.
 contract SmartKeyAccount is WalletExecute, IERC1271 {
     uint256 public constant RECOVERY_DELAY = 2 days;
     bytes4 private constant _INVALID = 0xffffffff;
@@ -109,7 +109,7 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         _initialized = true;
     }
 
-    /// @notice Factory only, in the same transaction as the clone (CTR-ACC-01): no front-run window.
+    /// @notice Factory only, in the same transaction as the clone (CTR-ACC-0001): no front-run window.
     function initialize(SubjectKey calldata firstKey, address guardian_) external {
         if (msg.sender != FACTORY) revert NotFactory();
         if (_initialized) revert AlreadyInitialized();
@@ -126,7 +126,7 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
     // ------------------------------------------------------------------ ERC-1271
 
     /// @inheritdoc IERC1271
-    /// @dev ERC-7739 (CTR-ACC-02): a key signs `hash` nested in `TypedDataSign` (this account's domain fields inside, the
+    /// @dev ERC-7739 (CTR-ACC-0002): a key signs `hash` nested in `TypedDataSign` (this account's domain fields inside, the
     ///      app's fields readable) or `PersonalSign` (this account's domain), never the raw `hash`; the `AccountSig` blob
     ///      is the inner signature. `isValidSignature(0x7739…7739, "")` answers `0x77390001`.
     function isValidSignature(bytes32 hash, bytes calldata signature) external view returns (bytes4) {
@@ -137,16 +137,16 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         return _isValid(message, inner) ? IERC1271.isValidSignature.selector : _INVALID;
     }
 
-    /// @notice A key's signature over a digest of this account's own domain, unwrapped (CTR-ACC-02): the account itself
+    /// @notice A key's signature over a digest of this account's own domain, unwrapped (CTR-ACC-0002): the account itself
     ///         only (its static self-call), so no outside caller gets an answer over a raw hash.
     function isValidOwnDigest(bytes32 digest, bytes calldata signature) external view returns (bool) {
         if (msg.sender != address(this)) revert NotSelf();
         return _isValid(digest, signature);
     }
 
-    // ------------------------------------------------------------------ signed by the account (CTR-ACC-10)
+    // ------------------------------------------------------------------ signed by the account (CTR-ACC-0010)
 
-    /// @notice Named builder (CTR-MTX-21): the `MetaTransaction{from: this, data, batch: 0, nonce, validUntil}`, no
+    /// @notice Named builder (CTR-MTX-0021): the `MetaTransaction{from: this, data, batch: 0, nonce, validUntil}`, no
     ///         relayer or fee binding, run through the base pipeline. Same digest and lane as `mtxExecute`.
     function mtxExecuteAsOwner(bytes calldata data, uint256 nonce, uint256 validUntil, bytes calldata signature)
         external
@@ -275,7 +275,7 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         return ret;
     }
 
-    // ------------------------------------------------------------------ guardian (CTR-ACC-03)
+    // ------------------------------------------------------------------ guardian (CTR-ACC-0003)
 
     /// @notice Called again while pending: replaces the key and restarts the clock.
     function initiateRecovery(SubjectKey calldata key) external nonReentrant {
@@ -313,7 +313,7 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         return keccak256(abi.encodePacked(keccak256(abi.encodePacked(bytes1(0x00), digest))));
     }
 
-    /// @notice The allowlist (CTR-MTX-19): the base `cancelNonce`, then the six self-only functions; fee `NONE` only.
+    /// @notice The allowlist (CTR-MTX-0019): the base `cancelNonce`, then the six self-only functions; fee `NONE` only.
     function _mtxSelectorsBody()
         internal
         pure
@@ -348,7 +348,7 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         return super._mtxRule(sel);
     }
 
-    /// @dev The account is the signer of its own key management (CTR-ACC-10).
+    /// @dev The account is the signer of its own key management (CTR-ACC-0010).
     function _selfSender() internal pure override {}
 
     /// @dev `from == this`: one of the account's keys over the entry's digest itself, already in this account's own domain
@@ -429,8 +429,8 @@ contract SmartKeyAccount is WalletExecute, IERC1271 {
         return false;
     }
 
-    /// @dev WebAuthn assertion (CTR-ACC-08): the canonical `abi.encode(authenticatorData, clientDataJSON, r, s)` only
-    ///      (CTR-UA-33 C, owner 2026-10-30: byte-equal to its re-encoding, first; a blob `abi.decode` cannot read
+    /// @dev WebAuthn assertion (CTR-ACC-0008): the canonical `abi.encode(authenticatorData, clientDataJSON, r, s)` only
+    ///      (CTR-UA-0033 C, owner 2026-10-30: byte-equal to its re-encoding, first; a blob `abi.decode` cannot read
     ///      reverts, which ERC-1271 callers read as a refusal), rpIdHash, flags UP and UV, clientDataJSON, then P-256 over
     ///      `sha256(authenticatorData ‖ sha256(clientDataJSON))`. `P256.verify` refuses s > n/2 (clients normalise).
     function _verifyWebAuthn(SubjectKey storage k, bytes32 message, bytes memory sig) private view returns (bool) {

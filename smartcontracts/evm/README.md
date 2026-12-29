@@ -17,7 +17,7 @@ rules: `docs/contracts/` (start at `docs/contracts/README.md`); reasons and old 
 | Accounts and wallets | `account/SmartKeyAccount.sol` (+ factory), `wallet/MandateWallet.sol` | built |
 | Hedera | `hedera/` | built and kept unchanged (owner 2026-11-26): HIP-632 / long-zero helpers and the HTS calls (`0x167`) behind `IS_HEDERA`; Hedera is a tier-3 chain, not yet eligible, nothing deployed there ([networks/hedera.md](../../docs/networks/hedera.md)) |
 | Shared | `common/` (`MetaTxLib`, `FeePolicy`, `SigCheck`, `SaltedEIP712`, `SSTORE2`, curves and hashes) | built |
-| Chain profiles | `chains/<key>/` (`chain-profile.json`, `README.md`) | one per EVM chain; each README states the chain's tier ([NET-EVM-20](../../docs/networks/evm.md#NET-EVM-20): **tier 1 bold**, tier 2 plain, *tier 3 italic*) |
+| Chain profiles | `chains/<key>/` (`chain-profile.json`, `README.md`) | one per EVM chain; each README states the chain's tier ([NET-EVM-0020](../../docs/networks/evm.md#NET-EVM-0020): **tier 1 bold**, tier 2 plain, *tier 3 italic*) |
 
 `legacy/` keeps superseded lines for reference (`legacy/README.md`): not compiled, not tested, never deployed.
 
@@ -45,13 +45,13 @@ FOUNDRY_PROFILE=scaas-testnet forge build
 ```
 
 On a shared machine run heavy jobs under `scripts/capped` (repo root). `lib/` is not committed; the libraries are
-packages of the root `vendor/`, pinned by commit, sha256 and tree id in `scripts/vendor.sh` (CTR-GEN-01, ARCH-POS-24):
+packages of the root `vendor/`, pinned by commit, sha256 and tree id in `scripts/vendor.sh` (CTR-GEN-0001, ARCH-POS-0024):
 OpenZeppelin v5.7.0 (`cab19933`), forge-std v1.17.0 (`f3dae6e6`). `../../scripts/vendor.sh install`
 fetches them and links `lib/openzeppelin-contracts` and `lib/forge-std` to them (CI does), `check` compares the packages
 and the links with the pins; run it before a build that will be deployed (`scripts/evm_libs.sh install|check` still
 works, a wrapper).
 
-**Size gate** (CTR-TOK-24), as CI runs it — `src/` only, never with the test helpers:
+**Size gate** (CTR-TOK-0024), as CI runs it — `src/` only, never with the test helpers:
 
 ```bash
 T=$(mktemp -d)
@@ -77,7 +77,7 @@ reached by DELEGATECALL and does not count towards a token's size; `internal` li
 ## Deploying
 
 `script/Deploy.s.sol` (with `DeployBase.sol`) deploys the factory, the token catalogue, the UA registry generation 1
-with the per-chain kinds (`UAPrecompileProbe`) and writes `deployments/<key>.json` (NET-EVM-13: the chain's key from `chain-uids.json`, else `DEPLOY_NAME`), `ua_registry_core_lib` and `ua_registry_aux_lib` included: forge
+with the per-chain kinds (`UAPrecompileProbe`) and writes `deployments/<key>.json` (NET-EVM-0013: the chain's key from `chain-uids.json`, else `DEPLOY_NAME`), `ua_registry_core_lib` and `ua_registry_aux_lib` included: forge
 links and deploys `UARegistryCoreLib` and `UARegistryAuxLib` by CREATE2 before the registry, each behind the same release gas gate. No script deploys a
 registry generation 2. `script/ZetherE2E.s.sol` is the classical Zether e2e (`scripts/e2e-zether.sh`: an anvil, or the
 SCaaS testnet with `RPC`), direct calls and relayed named entries. The SCaaS testnet's PQZ stack is deployed and exercised
@@ -105,4 +105,4 @@ The generic `mtxExecute` / `uaExecute` stay for a mixed batch or an op without a
   delegated EOAs; contracts accept both kinds of signer through ERC-1271 (`SigCheck`). Allowances are only between
   contracts (`ERC20MetaTx`: `approve` refuses a non-contract spender, `transferFrom` a non-contract caller).
 - **Token fees in ppm** (1e6), hard cap 1 % = 10,000 ppm of an amount; an absolute `FIXED` token fee on a call that moves no
-  amount is uncapped ([CTR-MTX-20](../../docs/contracts/metatx.md#CTR-MTX-20)). The gas fee is the submitter's, never in an intent.
+  amount is uncapped ([CTR-MTX-0020](../../docs/contracts/metatx.md#CTR-MTX-0020)). The gas fee is the submitter's, never in an intent.

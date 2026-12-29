@@ -274,7 +274,7 @@ contract MandateWalletKatTest is MtxKatBase {
     }
 }
 
-/// `erc7739_kat.json` (B P3-2, CTR-ACC-02, owner 2026-11-12: ERC-7739 only): what a wallet key signs and the signature
+/// `erc7739_kat.json` (B P3-2, CTR-ACC-0002, owner 2026-11-12: ERC-7739 only): what a wallet key signs and the signature
 /// `isValidSignature` takes. `smart_key_account`: `TypedDataSign` over a `UAMetaTransfer` in a token's domain (implicit
 /// `contentsDescription`), seed key 0 in the account encoding; `mandate_wallet`: `TypedDataSign` over `Order` nesting
 /// `Asset` (explicit: `Asset` sorts first), the native owner's ECDSA; `mandate_wallet_personal`: `PersonalSign` over an

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The key maps (plan T2; CLI-TUI-18, CLI-TUI-16, CLI-TUI-08 (5)): `basic` and `vim` alike in text and secret fields and on
+//! The key maps (plan T2; CLI-TUI-0018, CLI-TUI-0016, CLI-TUI-0008 (5)): `basic` and `vim` alike in text and secret fields and on
 //! the confirm screen; never `Ctrl-B`, `Ctrl-A`, `Ctrl-S`, `Ctrl-Q` or `Ctrl-\`; no action reachable only by `Alt` or a
 //! function key; `vim`'s sequences; `Ctrl-Y` on the confirm screen only.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -76,7 +76,7 @@ fn maps_alike_in_fields_and_confirm() {
             assert_eq!(b.key(mode, k), v.key(mode, k), "{mode:?} {k:?} in a stream");
         }
     }
-    // every printable key is input in a field, the command keys included (CLI-TUI-16)
+    // every printable key is input in a field, the command keys included (CLI-TUI-0016)
     for c in ['q', 'L', '?', 'j', 'G', 'g', ' ', '/', ':'] {
         for map in MAPS {
             assert_eq!(
@@ -95,7 +95,7 @@ fn maps_alike_in_fields_and_confirm() {
             Key::Act(a)
         );
     }
-    // no jump to the end on the confirm screen, under either map (CLI-TUI-08 (2))
+    // no jump to the end on the confirm screen, under either map (CLI-TUI-0008 (2))
     for map in MAPS {
         assert!(table(map, Mode::Confirm)
             .all(|b| b.action != Action::Last && b.action != Action::First));

@@ -22,7 +22,7 @@ import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 
-/// Relaying (CTR-PQZ-15 / -21, P6g plan D4): the address path binds the envelope into the statement (header word 17), the
+/// Relaying (CTR-PQZ-0015 / -0021, P6g plan D4): the address path binds the envelope into the statement (header word 17), the
 /// UA path with an `mldsa65` fee UA likewise with its own tag, PQZ selectors are never batched, `PERCENT` is refused.
 contract PqzRelayTest is PqzFixture {
     uint256 internal constant KEY = 0xA11CE;
@@ -77,7 +77,7 @@ contract PqzRelayTest is PqzFixture {
         );
     }
 
-    /// recheck2 P2-2 (CTR-ACC-02): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay a PQZ shield in
+    /// recheck2 P2-2 (CTR-ACC-0002): real wallets, a `SmartKeyAccount` clone and a `MandateWallet`, relay a PQZ shield in
     /// ERC-7739 `TypedDataSign` over the token's `MetaTransaction`; the raw digest is refused.
     function test_erc7739RealWallets_relayShield() public {
         (address ska, address mw) = Erc7739Kit.wallets(0x7739, PQZ_UID);

@@ -12,7 +12,7 @@ MIT) with six layers rewritten so that it runs without GMP, MPFR, HEXL, floating
 natively, in the node, and as freestanding wasm32 in a browser wallet. For the big picture (what PQZ proves, both
 systems, the precompile, the measurements) read the parent [pqz-core/README.md](../README.md) first.
 
-> **The production core is the Rust crate** `pqzl` in `rust/` (owner 2026-10-18, decisions CTR-PQZ-09; branch
+> **The production core is the Rust crate** `pqzl` in `rust/` (owner 2026-10-18, decisions CTR-PQZ-0009; branch
 > `pqzl-rust` merged into `main` 2026-10-19, `5952951a`): a byte-for-byte port of this C core. `pqz-ffi` builds it by
 > default, and the SCaaS testnet's node image (`2.2.0-pqz5`, `../nethermind/README.md`) loads that library. This C core
 > stays as the reference the Rust crate is checked against and as `pqz-ffi`'s opt-in backend (feature `pqzl-c`).

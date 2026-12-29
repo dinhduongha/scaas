@@ -229,7 +229,7 @@ contract RouterCreator {
     }
 }
 
-/// Round 3r (CTR-GOV-23; spec 2026-11-10-admin-not-owner.md §5.4, §5.5, §5.6 items 1-2, §8): the router's fifteen admin ops
+/// Round 3r (CTR-GOV-0023; spec 2026-11-10-admin-not-owner.md §5.4, §5.5, §5.6 items 1-2, §8): the router's fifteen admin ops
 /// of `OpenFactory` and `ComplianceRegistry`, each `mtx<Op>(UAEnvelope e, address target, <params>, UASig auth)` over
 /// `UA<Op>(bytes32 from,address target,<words>,E)`, fee mode `NONE`, relayable at fee 0, on a real factory, registry, UA
 /// registry and router (the stand-in verifier of `UARegistryBase` for the derived kinds: their paths are real, the PQ math is
@@ -516,9 +516,9 @@ contract GovRouterAdminTest is UARegistryBase {
                     keccak256(abi.encodePacked(p.until))
                 ),
                 abi.encodePacked(p.w)
-            ); // then the registry's word (CTR-GOV-28)
+            ); // then the registry's word (CTR-GOV-0028)
         } else if (p.op == SET_ENTRIES) {
-            // the nested `ChainEntries` struct hash over the first nine words, then `chainUid` (CTR-GOV-27)
+            // the nested `ChainEntries` struct hash over the first nine words, then `chainUid` (CTR-GOV-0027)
             uint256[] memory w = p.w;
             bytes memory nine;
             for (uint256 i; i < 9; ++i) {
@@ -773,7 +773,7 @@ contract GovRouterAdminTest is UARegistryBase {
         w[n + 5] = block.timestamp + 1 days;
     }
 
-    /// The four directory entries with their code hashes (`ChainEntries`' nine words), then `chainUid` (CTR-GOV-27).
+    /// The four directory entries with their code hashes (`ChainEntries`' nine words), then `chainUid` (CTR-GOV-0027).
     function _entries(ComplianceRegistry cr) internal view returns (uint256[] memory w) {
         w = new uint256[](10);
         w[9] = uint256(chainUidA);
@@ -950,7 +950,7 @@ contract GovRouterAdminTest is UARegistryBase {
     }
 
     /// The router's deploy (a CREATE in one call: intrinsic 21,000 and the init code as calldata; a CREATE transaction adds
-    /// 32,000), against NET-EVM-11's 60 M: asked `(regular + state) x 1.05`.
+    /// 32,000), against NET-EVM-0011's 60 M: asked `(regular + state) x 1.05`.
     function test_gas_routerDeploy() public {
         RouterCreator c = new RouterCreator();
         bytes memory code =
@@ -1159,7 +1159,7 @@ contract GovRouterAdminTest is UARegistryBase {
     }
 
     function test_binding_SetKycProvider() public {
-        assertEq(_matrix(SET_KYC), 4); // + chainUid (CTR-GOV-28)
+        assertEq(_matrix(SET_KYC), 4); // + chainUid (CTR-GOV-0028)
     }
 
     function test_binding_SetCompliance() public {
@@ -1215,7 +1215,7 @@ contract GovRouterAdminTest is UARegistryBase {
         assertTrue(f.classKindEnabled(CLS, 0));
     }
 
-    /// CTR-UA-24, D1: a native admin EOA that is an EIP-7702 designator is verified through the router by its own key only:
+    /// CTR-UA-0024, D1: a native admin EOA that is an EIP-7702 designator is verified through the router by its own key only:
     /// a delegate whose ERC-1271 says yes to everything changes nothing (another key's signature refused, the own key's
     /// passes); the positive control: that ERC-1271 contract as a contract admin passes with any bytes.
     function test_designatorAdmin_ownKeyOnly() public {
@@ -1264,7 +1264,7 @@ contract GovRouterAdminTest is UARegistryBase {
         );
     }
 
-    /// CTR-GOV-28: the registry's two ops signed for a sibling (another chain word) reach the registry, which refuses them by
+    /// CTR-GOV-0028: the registry's two ops signed for a sibling (another chain word) reach the registry, which refuses them by
     /// name, nothing written, the nonce unspent; the own word is the control (`test_binding_SetKycProvider` /
     /// `test_binding_SetCompliance`).
     function test_registryOps_siblingWordRefused() public {
@@ -1337,8 +1337,8 @@ contract GovRouterAdminTest is UARegistryBase {
 
     /// The router's typed entries go from 38 to 53 (round 3r), 53 to 56 (round 3s: `mtxSetAllowed`, `mtxSetDenied`,
     /// `mtxEnableFeature`), 56 to 57 (round 3t: `mtxSetVerifierFee`), 57 to 59 (round 3zc: `mtxSetMaxSupply`,
-    /// `mtxSetMaxWrapSupply`, CTR-GOV-30), 59 to 61 (set-auditor A6: `mtxSetAuditorKey`, `mtxSetAuditorUA`, CTR-GOV-31), 61 to 62
-    /// (the keyed cancel `mtxCancelNonceFor`, CTR-GOV-33 Change, a typed op on a `target`): every `mtx` entry of its ABI but
+    /// `mtxSetMaxWrapSupply`, CTR-GOV-0030), 59 to 61 (set-auditor A6: `mtxSetAuditorKey`, `mtxSetAuditorUA`, CTR-GOV-0031), 61 to 62
+    /// (the keyed cancel `mtxCancelNonceFor`, CTR-GOV-0033 Change, a typed op on a `target`): every `mtx` entry of its ABI but
     /// the ordered cancel and the two generic refusals.
     function test_routerHas62TypedOps() public view {
         string memory a = vm.readFile(
@@ -1351,7 +1351,7 @@ contract GovRouterAdminTest is UARegistryBase {
             if (s[0] != "m" || s[1] != "t" || s[2] != "x") continue;
             if (_starts(s, "mtxCancelNonce(") || _starts(s, "mtxExecute(") || _starts(s, "mtxBatch(")) continue;
             if (_starts(s, "mtxNonce(") || _starts(s, "mtxDigest(") || _starts(s, "mtxSelectors(")) continue; // the views
-            if (_starts(s, "mtxNonceFor(")) continue; // G1's nonce view (CTR-GOV-33)
+            if (_starts(s, "mtxNonceFor(")) continue; // G1's nonce view (CTR-GOV-0033)
             ++n;
         }
         assertEq(n, 62);

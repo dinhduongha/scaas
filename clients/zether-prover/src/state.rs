@@ -1,4 +1,4 @@
-//! Zether on raw storage words (ARCH-POS-13 "never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec
+//! Zether on raw storage words (ARCH-POS-0013 "never a decryption oracle", owner 2026-11-06; ua-rs-sign T14b, spec
 //! no-decryption-oracle §4.3, §4.7). Every command here that uses the key takes a named location and the **raw** storage
 //! words a reading layer read at one block, never a ciphertext, an entry, a memo or a parsed state field: [`prepare`] checks the
 //! location (`family`, `psid`, the reader's own `ua`), parses the words by the pinned layout ([`LAYOUT`], `ua-mtx-merge`
@@ -17,7 +17,7 @@
 //!   non-zero (commit-reveal), `blob` `{address, code}` (`eth_getCode` of the pointer: `0x00 ‖ R`) and `memoWords` (the
 //!   length slot of `memos[entryRef]`, then its data slots);
 //! - the token: `psid` (slot 6), `modes` (slot 0: `verifier(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ auditorEpoch(32)`),
-//!   and for an entry's auditor (CTR-ZTH-95, set-auditor spec §9) `entryAuditorEpoch` (the word of
+//!   and for an entry's auditor (CTR-ZTH-0095, set-auditor spec §9) `entryAuditorEpoch` (the word of
 //!   `entryAuditorEpoch[entryRef]`, slot 17; 0 when absent) and `auditorKeyWords`: the words of the key of the entry's epoch,
 //!   the length slot 5 (the current key, an entry of the current epoch) or of `auditorKeys[epoch]` (slot 16, an earlier
 //!   epoch), then its data slots.
@@ -132,7 +132,7 @@ const WORDS: &[&str] = &[
     "entryAuditorEpoch",
     "auditorKeyWords",
 ];
-/// The words of an entry's auditor key (CTR-ZTH-95): the token's epoch, the entry's, the key of that epoch.
+/// The words of an entry's auditor key (CTR-ZTH-0095): the token's epoch, the entry's, the key of that epoch.
 const AUDITOR: &[&str] = &["modes", "entryAuditorEpoch", "auditorKeyWords"];
 
 /// The allow-list of `cmd`'s fields: never `key`, a ciphertext (`acc`, `ct`, `pending`), an entry, a memo, a payload or a
@@ -483,7 +483,7 @@ fn entry(v: &Value, chain_id: u64, chain_uid: &W, token: &[u8; 20]) -> R<Entry> 
     })
 }
 
-/// The auditor key of the entry's epoch (CTR-ZTH-95, set-auditor spec §9): `entryAuditorEpoch` (the word of
+/// The auditor key of the entry's epoch (CTR-ZTH-0095, set-auditor spec §9): `entryAuditorEpoch` (the word of
 /// `entryAuditorEpoch[entryRef]`, 0 when absent; which word it is, is the reading layer's duty, R1-R7) against the
 /// token's `auditorEpoch` (`modes`): the current key (slot 5) for an entry of the current epoch, else `auditorKeys[epoch]`
 /// (slot 16); `auditorKeyWords` the words of that `bytes`, `O` when empty (a token without an auditor). An entry epoch past

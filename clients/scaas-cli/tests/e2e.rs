@@ -27,7 +27,7 @@ const PASS: &str = "river-otter-7 ünï";
 const PPASS: &str = "a profile passphrase, typed 7";
 
 /// `scaas <args>` with the profile passphrase on descriptor 3 and the seed's vault passphrase on descriptor 4 (one descriptor
-/// per secret, CLI-UPR-16), from files beside the root.
+/// per secret, CLI-UPR-0016), from files beside the root.
 fn run(args: &[String], stdin: &str) -> Output {
     let dir = std::env::temp_dir().join(format!("scaas-cli-e2e-{}", std::process::id()));
     let mut p = Command::new("sh")

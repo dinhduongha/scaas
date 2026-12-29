@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T22: the CLI `scaas` (CLI-SDK-17) as a process: one command per SDK call both ways, no secret flag, no secret from the
+//! Plan T22: the CLI `scaas` (CLI-SDK-0017) as a process: one command per SDK call both ways, no secret flag, no secret from the
 //! environment, named JSON output, the one reveal, pinned chain profiles; in a `dev-chain-profiles` build the review and the quote
-//! before anything is submitted, against the SDK tests' fake chain and gateway (local only). Plan W6 (CLI-UPR-16, spec §13,
+//! before anything is submitted, against the SDK tests' fake chain and gateway (local only). Plan W6 (CLI-UPR-0016, spec §13,
 //! §17 G12): every command inside one user profile of the root (`--data-dir`), never `last`; one descriptor per secret; the
 //! commands that open no profile; the root's modes; the migration of today's data directory.
 #![allow(
@@ -605,7 +605,7 @@ fn remove_asks_first() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-// ---- plan W6: user profiles (CLI-UPR-16, spec §13, §17 G12) ----
+// ---- plan W6: user profiles (CLI-UPR-0016, spec §13, §17 G12) ----
 
 fn sec(s: &str) -> std::sync::Arc<scaas_ua::wallet::SecretBytes> {
     std::sync::Arc::new(
@@ -761,7 +761,7 @@ fn profile_unknown_without_a_prompt() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
-/// One descriptor per secret (owner 2026-11-28, CLI-UPR-16): `change-passphrase` reads the profile passphrase and the new one
+/// One descriptor per secret (owner 2026-11-28, CLI-UPR-0016): `change-passphrase` reads the profile passphrase and the new one
 /// from two descriptors; one descriptor named for two secrets is `SecretFdReused`, nothing changed (the old passphrase still
 /// opens). Control: two descriptors change it (the old one no longer opens, the new one does).
 #[test]
@@ -3181,7 +3181,7 @@ fn every_signing_command_asks_first() {
         std::fs::write(&pf, chain_profile.to_string()).unwrap();
         let app = dir.join("app.json");
         std::fs::write(&app, json!({"app_id": APP_ID, "name": "My App", "class": 7, "labels": ["scaas/call/v1/"]}).to_string()).unwrap();
-        // T26 A-5: the PqChat and PqVault commands prepare in their own scope (A-9, CLI-PQV-12) before the confirm
+        // T26 A-5: the PqChat and PqVault commands prepare in their own scope (A-9, CLI-PQV-0012) before the confirm
         let pqchat_app = dir.join("pqchat-app.json");
         std::fs::write(&pqchat_app, json!({"app_id": null, "name": "PqChat", "class": 3, "labels": ["scaas/pqchat/v1/"]}).to_string()).unwrap();
         let pqv: Value = serde_json::from_str(&std::fs::read_to_string(format!("{}/../../smartcontracts/vectors/pqvault/records.json",

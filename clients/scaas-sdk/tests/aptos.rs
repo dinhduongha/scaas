@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T24.aptos (spec §8.7; decisions CLI-SDK-15's Changes of 2026-11-21): `wallet().balances` on an Aptos chain profile, against
+//! Plan T24.aptos (spec §8.7; decisions CLI-SDK-0015's Changes of 2026-11-21): `wallet().balances` on an Aptos chain profile, against
 //! a fake Aptos REST (`tests/common/fake_http.rs`, local only) answering in the fullnode's shapes (ledger info, `POST /view`
 //! at `?ledger_version=`), each view answered from the state at the version it names. Every refusal beside its control.
 #![allow(
@@ -437,7 +437,7 @@ async fn aptos_oversized_answer_is_refused() {
     );
 }
 
-/// ARCH-POS-15 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
+/// ARCH-POS-0015 failover with two endpoints, one down: either order answers; endpoint 0 answers when it is up.
 #[tokio::test(flavor = "multi_thread")]
 async fn aptos_two_endpoints_one_down() {
     let (x, y) = (node(), node());

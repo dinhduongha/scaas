@@ -243,7 +243,7 @@ impl OpGas<'_> {
 }
 
 /// The verify row of signer kind `signer` in `rows` for a quote bound to `registry` (spec 2026-11-19-registry-verify-only-kinds
-/// §12, CTR-UA-65): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
+/// §12, CTR-UA-0065): the rows keyed by that registry, the dearest of them (its paths and depths: the fallback worst, fail
 /// closed; controller call, owner auto-run 2026-11-19); else the row of no registry, no path and depth 0 (the holder's own
 /// check, every row before the line). A write row (W1) never answers a quote; a row of a path or a depth without a registry
 /// (the reference table's line rows) is carried for the reader, never quoted: the SDK does not know a holder's depth.
@@ -1073,7 +1073,7 @@ mod tests {
     const REG_A: &str = "0x5ca00000000000000000000000000000000000a2";
     const REG_B: &str = "0x5ca00000000000000000000000000000000000b2";
 
-    /// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-65): verify rows keyed by registry address and signer kind,
+    /// Spec 2026-11-19-registry-verify-only-kinds §12 (CTR-UA-0065): verify rows keyed by registry address and signer kind,
     /// the path (`cache` / `precompile` / `fallback`), the depth and the write path columns; the same signer under several
     /// registries, paths, depths or the write path parses, the same five columns twice is refused; a column out of its
     /// format is refused; control: a row without the columns is the holder's (all absent).
@@ -1149,7 +1149,7 @@ mod tests {
         );
     }
 
-    /// CTR-UA-65: the quote takes the verify row of the registry the operation binds (the chain profile's), the dearest of its
+    /// CTR-UA-0065: the quote takes the verify row of the registry the operation binds (the chain profile's), the dearest of its
     /// rows (the fallback worst); without one, the holder's row (no registry, no path, depth 0); a write row (W1) and a
     /// registry-less line row (the reference's) never answer; in the chain's rows and a table's alike.
     #[test]
@@ -1387,7 +1387,7 @@ mod tests {
                 );
                 continue;
             }
-            // CTR-UA-65: a line row (a path, a depth or the write path) is the kind's verify delta plus the input list's
+            // CTR-UA-0065: a line row (a path, a depth or the write path) is the kind's verify delta plus the input list's
             // line figure, named in its source with its forge test, marked `stand_in`, never keyed by a registry
             if r.get("depth").is_some() {
                 line += 1;

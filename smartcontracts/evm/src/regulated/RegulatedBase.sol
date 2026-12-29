@@ -12,18 +12,18 @@ import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {IOpenFactory} from "../factory/IOpenFactory.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 
-/// @title The regulated layer of kinds 8-13 (CTR-GOV-03, regulated-kinds spec §2.1, §2.2, §3): abstract over `MetaTokenBase`,
+/// @title The regulated layer of kinds 8-13 (CTR-GOV-0003, regulated-kinds spec §2.1, §2.2, §3): abstract over `MetaTokenBase`,
 ///        it overrides the ledger and fee hooks, the masks it shares, `disableFeature`, `supportsInterface`, the init path,
 ///        and holds the checks `F`, `P`, `R` as internal functions; each control is a thin stub that `DELEGATECALL`s
 ///        `RegulatedLib` with `_govSubject()` as a word. Each kind lists its base kind first and this second.
 /// @notice **UNAUDITED.** Plan T28: `F`, `P`, the pause-open set, the mirror sync, the views and FREEZE, RECORD, FORCE,
 ///         PAUSE in `RegulatedLib`. Plan T29: `R` through the bounded `hasFlags` call, `canReceive`, `COMPLIANCE_REGISTRY_CODEHASH`.
-///         Plan T32: `operatorTransfer` (bit 22, CTR-GOV-20). Bit 21 `MODERATE` has no body (owner 2026-11-05). Round 3s
-///         (spec 2026-11-10-token-lists.md, CTR-GOV-24): `R` under bit 28 `KYC`; bits 8, 9 the token's own lists, checked
+///         Plan T32: `operatorTransfer` (bit 22, CTR-GOV-0020). Bit 21 `MODERATE` has no body (owner 2026-11-05). Round 3s
+///         (spec 2026-11-10-token-lists.md, CTR-GOV-0024): `R` under bit 28 `KYC`; bits 8, 9 the token's own lists, checked
 ///         by `L` (`_listed`) on both parties of every hooked path; `setAllowed`, `setDenied`, `listFlagsOf`, `enableFeature`.
 abstract contract RegulatedBase is MetaTokenBase {
-    /// @dev The bits the regulated kinds add to their base kind's `_validBits()` (spec §2.1, bit 22 CTR-GOV-20): 5-10, 21,
-    ///      22, 23, 28 on 8 and 9; without `ALLOWLIST` (8) on the confidential kinds 10-13 (CTR-GOV-17).
+    /// @dev The bits the regulated kinds add to their base kind's `_validBits()` (spec §2.1, bit 22 CTR-GOV-0020): 5-10, 21,
+    ///      22, 23, 28 on 8 and 9; without `ALLOWLIST` (8) on the confidential kinds 10-13 (CTR-GOV-0017).
     uint256 internal constant REG_BITS = GovernanceBits.REGULATED | (1 << GovernanceBits.RECORD)
         | (1 << GovernanceBits.MODERATE) | (1 << GovernanceBits.OPERATOR_TRANSFER) | (1 << GovernanceBits.TAX);
     uint256 internal constant REG_BITS_CONFIDENTIAL = REG_BITS & ~(uint256(1) << GovernanceBits.ALLOWLIST);
@@ -41,7 +41,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     bytes4 private constant SEL_UNWRAP_LEG = 0xb5819a02;
     bytes4 private constant SEL_UNWRAP_TO_UA = 0xe4a9f766;
     bytes4 private constant SEL_BURN = 0x42966c68;
-    /// @dev The registry flag that satisfies any `requiredFlags`, never `deniedFlags` (CTR-AS-16).
+    /// @dev The registry flag that satisfies any `requiredFlags`, never `deniedFlags` (CTR-AS-0016).
     uint256 private constant ELIGIBLE_CONTRACT = 8;
 
     /// @dev The compliance registry call's gas cap (spec §5, Codex 4): at least twice the canonical `hasFlags` measured
@@ -136,7 +136,7 @@ abstract contract RegulatedBase is MetaTokenBase {
     }
 
     // ------------------------------------------------------------------ the controls (spec §3.1): thin stubs
-    // CTR-GOV-28 Change (round 3zb + 3zc): every holder's entry names the chain word, checked (`_holderOnChain`) before the
+    // CTR-GOV-0028 Change (round 3zb + 3zc): every holder's entry names the chain word, checked (`_holderOnChain`) before the
     // library's role check and any write; a caller without the bit keeps the library's refusal.
 
     function _freezeBody(bytes32 account, bytes32 ref, bytes32 recordId, bytes32 chainUid_) internal {
@@ -149,7 +149,7 @@ abstract contract RegulatedBase is MetaTokenBase {
 
     /// @notice The library checks the record and counts it; the token checks the beneficiary as a receiver (`R`, a derived
     ///         one registered SIGNING) and moves the public balance on `_poolMove` (no hook: the subject is frozen,
-    ///         CTR-GOV-08 Change).
+    ///         CTR-GOV-0008 Change).
     function _forceTransferBody(bytes32 recordId, uint256 amount, bytes32 chainUid_) internal {
         (bytes32 from, bytes32 to) =
             RegulatedLib.forceTransfer(recordId, amount, _holderOnChain(GovernanceBits.FORCE, chainUid_));
@@ -203,7 +203,7 @@ abstract contract RegulatedBase is MetaTokenBase {
         _eligible(taxRecipient);
     }
 
-    /// @notice The payment `t` with its tax (pay-meta-tax spec §5.3, CTR-AS-18 proposed): the payer signs `UAPayWithTax`
+    /// @notice The payment `t` with its tax (pay-meta-tax spec §5.3, CTR-AS-0018 proposed): the payer signs `UAPayWithTax`
     ///         (`t`, `taxMode`, `tax`); `PAYABLE` and `TAX`; `PayMeta`; the tax checked (PERCENT against the effective rate,
     ///         AMOUNT as signed) and its recipient read here (`R`, `F` at the fee-leg seat, RK-6); then one execution:
     ///         payer -> payee `value - tax`, payer -> recipient `tax` (O13); `UAPaymentSettled` gross; `PaymentTaxed`.
@@ -412,7 +412,7 @@ abstract contract RegulatedBase is MetaTokenBase {
         if (c & RegulatedLib.C_DENY != 0 && fl & RegulatedLib.DENIED != 0) revert IRegulatedToken.Denied(a);
     }
 
-    /// @dev `R(a)` (CTR-GOV-18, round 3s: under `KYC`), refused `NotEligible(a, 0)`: `KYC` off, no call; else the bounded
+    /// @dev `R(a)` (CTR-GOV-0018, round 3s: under `KYC`), refused `NotEligible(a, 0)`: `KYC` off, no call; else the bounded
     ///      `hasFlags(a, requiredFlags, deniedFlags)` (a zero mask constrains nothing).
     function _eligible(bytes32 a) internal view {
         RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();

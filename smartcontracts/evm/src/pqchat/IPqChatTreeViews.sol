@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPqChat} from "./IPqChat.sol";
 
-/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-27).
+/// @title The tree views of `PqChat`'s TreeKEM mode (spec 2026-11-23-pqchat-treekem §6, CTR-CHAT-0027).
 /// @notice Served by the read-only body module `PqChatTreeViews` (owner 2026-11-24): `PqChat` sends every selector it does not
 ///         have to it by `DELEGATECALL`, so a client calls them on the instance (`IPqChatTreeViews(instance)`); the instance
 ///         reports this interface id beside `IPqChat`'s in `supportsInterface`. Every view reads state only. A page caps its

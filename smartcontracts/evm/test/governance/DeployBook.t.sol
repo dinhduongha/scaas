@@ -43,7 +43,7 @@ contract BookHarness is DeployBook {
     }
 }
 
-/// NET-EVM-13: a book's key from `chain-uids.json` by (chainId, chain_uid), else `DEPLOY_NAME`, else a named fail; the
+/// NET-EVM-0013: a book's key from `chain-uids.json` by (chainId, chain_uid), else `DEPLOY_NAME`, else a named fail; the
 /// header first, then the rest in forge's pretty form; a reader checks `network` against the key's suffix.
 /// `script/test_deploybook.py` is the Python twin.
 contract DeployBookTest is Test {
@@ -166,7 +166,7 @@ contract DeployBookTest is Test {
         h.check('{"chain_uid":"0x01","token_factory":"0x0000000000000000000000000000000000000001"}');
     }
 
-    /// NET-ALL-25: the two Avalanche rows (one genesis, chain ids 43114 and 43113) both resolve.
+    /// NET-ALL-0025: the two Avalanche rows (one genesis, chain ids 43114 and 43113) both resolve.
     function test_avalancheRowsResolve() public {
         vm.chainId(43114);
         (string memory k, string memory n, string memory net) = h.key(AVAX_UID);
@@ -176,7 +176,7 @@ contract DeployBookTest is Test {
         _eq3(k, n, net, "avalanche-testnet", "Avalanche Fuji", "testnet");
     }
 
-    /// NET-ALL-25: a second row of one (chainId, chainUid) pair is refused by name; the same genesis under its own chain id
+    /// NET-ALL-0025: a second row of one (chainId, chainUid) pair is refused by name; the same genesis under its own chain id
     /// (public chains sharing one) resolves.
     function test_pairTakenRefused() public {
         string memory p = string.concat(FIXTURES, "/deploybook-table-test.json");
@@ -219,7 +219,7 @@ contract DeployBookTest is Test {
         vm.removeFile(p);
     }
 
-    /// NET-ALL-25 (review P3-2): the whole table is checked on every read, as `deploybook.py table()`: a row without
+    /// NET-ALL-0025 (review P3-2): the whole table is checked on every read, as `deploybook.py table()`: a row without
     /// `private`, a pair held twice and a private genesis in a second row are refused even when this chain's row is there.
     function test_tableCheckedWhole() public {
         string memory p = string.concat(FIXTURES, "/deploybook-whole-test.json");
@@ -262,7 +262,7 @@ contract DeployBookTest is Test {
         vm.removeFile(p);
     }
 
-    /// NET-ALL-25: a private chain's genesis repeated under a new chain id is refused, DEPLOY_NAME or not; its own pair, and
+    /// NET-ALL-0025: a private chain's genesis repeated under a new chain id is refused, DEPLOY_NAME or not; its own pair, and
     /// a public chain's genesis under a new chain id, are not.
     function test_privateGenesisRefused() public {
         vm.chainId(7623);
@@ -286,7 +286,7 @@ contract DeployBookTest is Test {
         assertEq(k, "scaas-testnet");
     }
 
-    /// NET-ALL-25 (C18): the deploy gate refuses `PqChat`, `OpenFactory` and `PqVault` on a genesis another row shares, and
+    /// NET-ALL-0025 (C18): the deploy gate refuses `PqChat`, `OpenFactory` and `PqVault` on a genesis another row shares, and
     /// passes `PqChatStore` there; on a genesis no other row shares, every kind passes.
     function test_homeChainKindsRefused() public {
         string[4] memory ks = ["PqChat", "OpenFactory", "PqVault", "UARegistry"];
@@ -341,7 +341,7 @@ contract DeployBookTest is Test {
         d.deployPqChatOnly(AVAX_UID);
     }
 
-    /// NET-ALL-25 (review P1-2): the UA registry is refused where it is created, the gen-1 deploy (`_deployUARegistry`, under
+    /// NET-ALL-0025 (review P1-2): the UA registry is refused where it is created, the gen-1 deploy (`_deployUARegistry`, under
     /// `Deploy.s.sol` and `DeployHedera.s.sol`) and a later generation (`_deployUARegistryGen`, `DeployUAGen.s.sol`), before
     /// anything else of that path.
     function test_registryRefusedOnSharedGenesis() public {

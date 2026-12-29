@@ -4,7 +4,7 @@
 `ua-mtx-3t` at `7ec69f67` (spec 3r final, mid-build; spec 3s final). It uses 3r's names throughout (`admin`, `adminGeneration`,
 `NotAdmin`; spec `2026-11-10-admin-not-owner.md` §4.1); the build comes after 3s. PQZ kinds 4, 5, 12, 13 in `OFFCHAIN` mode only;
 `PRECOMPILE` tokens and every Zether kind keep today's behaviour (Zether ≠ PQZ). Recorded in `decisions.md` as
-[CTR-PQZ-36](../../decisions.md#CTR-PQZ-36) (owner: yes) with Change lines on the rules it moves (§14). The component docs move
+[CTR-PQZ-0036](../../decisions/CTR-PQZ-0036.md) (owner: yes) with Change lines on the rules it moves (§14). The component docs move
 with the build (T11). **Controller calls 2026-11-11** on `727eec7a`, under the owner's leave of 2026-11-10: the three open
 questions take their defaults and the `MetaTxLib.sol` comment leaves 3t; each is applied below, tagged (controller call 1 …), and
 listed in §18. **Fable review 2026-11-11 at `47cf777d`: approve with changes, no P0, 1 P1, 2 P2, 9 P3**
@@ -27,7 +27,7 @@ The owner approved the controller's proposal of the same day. The proposal, as a
 - **R3. Changing it.** The admin changes it within `[0, verifierFeeMax]` by `setVerifierFee(uint64)` and the router op
   `mtxSetVerifierFee` (typed, relayable at fee 0, one entry point). A decrease, to 0 included, applies at once. An increase, from 0
   included, takes the factory's `noticePeriod` stored at init: the first call proposes, the same call by the same proposer in the
-  same admin generation within `[eta, eta + noticePeriod]` confirms, as `pqzSetVerifier` (CTR-PQZ-28). Events
+  same admin generation within `[eta, eta + noticePeriod]` confirms, as `pqzSetVerifier` (CTR-PQZ-0028). Events
   `VerifierFeeProposed(current, next, eta)`, `VerifierFeeSet(previous, next)`. A fee change makes already-built proofs fail, so a
   relayer simulates first.
 - **R4. Off chain.** The statement builders and prover (`pqz-core`, `clients/clientkeys`, `ua-rs`), `scaas-pqz-verifier` (checks
@@ -38,7 +38,7 @@ The owner approved the controller's proposal of the same day. The proposal, as a
   the controller makes them one separate cleanup item in TODO; 3t changes no comment, no task and no pin for it.
 - **R6** (owner, 2026-11-11, on the review's P3-8): **ask before splitting**. No module is split
   and no size lever applied without asking the owner: a module or library past its notice line stops the work, its measured
-  sizes are reported, the owner decides (§16, T2b; Change line on CTR-TOK-30).
+  sizes are reported, the owner decides (§16, T2b; Change line on CTR-TOK-0030).
 
 **The controller's additions** (2026-11-11, after the owner asked whether `SHIELD_POOL` can be drained by continuous confidential
 transfers): **A1** state that `verifierFee` is part of the `fee` the relation subtracts from the sender's hidden balance (the new
@@ -48,10 +48,10 @@ an invariant / fuzz test over a long sequence of fee-paying transfers, unshields
 sentence: a lying `OFFCHAIN` verifier is the only path to a drain, bounded by the existing maximum loss, and `verifierFee` does not
 widen it. Applied in §6.2, §9 (T28) and §15 (8), (9).
 
-**Rules applied, not reopened:** CTR-PQZ-06 (fees out of `SHIELD_POOL` to public UA-ledger balances; `txFee = confidentialFee`
-with a beneficiary), CTR-PQZ-12 (`PqzAuth` authorizes every spend), CTR-PQZ-17, CTR-PQZ-27 (trust model, maximum loss),
-CTR-PQZ-28 (the verifier UA and its notice machinery), CTR-PQZ-29 (the verdict), CTR-AS-25 (every fee leg checks its recipient
-before effects), CTR-TOK-29 (`noticePeriod`, at most 30 days), CTR-TOK-30 (body modules; its split rule asks the owner first since R6), ARCH-POS-13, explicit
+**Rules applied, not reopened:** CTR-PQZ-0006 (fees out of `SHIELD_POOL` to public UA-ledger balances; `txFee = confidentialFee`
+with a beneficiary), CTR-PQZ-0012 (`PqzAuth` authorizes every spend), CTR-PQZ-0017, CTR-PQZ-0027 (trust model, maximum loss),
+CTR-PQZ-0028 (the verifier UA and its notice machinery), CTR-PQZ-0029 (the verdict), CTR-AS-0025 (every fee leg checks its recipient
+before effects), CTR-TOK-0029 (`noticePeriod`, at most 30 days), CTR-TOK-0030 (body modules; its split rule asks the owner first since R6), ARCH-POS-0013, explicit
 parameters, every state-changing `mtx*` relayable at fee 0, one rule on every chain, all chains test-only (no alias, no migration).
 
 ## 2. What is there today (at `7ec69f67`)
@@ -78,7 +78,7 @@ parameters, every state-changing `mtx*` relayable at fee 0, one rule on every ch
 Appended to `IFactoryToken.ConfidentialConfig` after `proofStore` (the 3h precedent):
 
 ```solidity
-/// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-36; every other kind and `PRECOMPILE` require both 0): the verifier
+/// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-0036; every other kind and `PRECOMPILE` require both 0): the verifier
 /// fee each proof-carrying debit pays to the current verifier UA, in the fee word's unit, and its immutable cap.
 uint64 verifierFee;
 uint64 verifierFeeMax;
@@ -100,7 +100,7 @@ kind (`conf` is in every `TokenConfig`, empty or not); all chains are test-only,
 | `OpenFactory`, `GovernanceRouter.mtxCreateToken` | none in code: `initArgs` is opaque (the router signs `keccak256(initArgs)`); a given configuration's bytes and `initHash` move |
 | `PqzStateLib.init` | the rows of §3.3 |
 | `MetaTokenBase._requireUnused` (kinds 0, 1, 8, 9), `ZetherLib.init` (2, 3, 10, 11) | the two fields join the `ConfigFieldForOtherKind(4)` checks (`ZetherLib` on the 3f line, as `proofStore` did) |
-| Node | `scaas-node/tests/e2e.rs:1557` (`sol!` struct), the e2e configs; `src/` decoded no `TokenConfig` then. Since NODE-JOB-26 (2026-11-12) the creations are node rows: `scaas-node/src/typed.rs` `NESTED` (`TokenConfig`, `ConfidentialConfig`, …) and the known answer `smartcontracts/vectors/factory/create_config.json` (forge `CreateConfigKat.t.sol`) change with the struct |
+| Node | `scaas-node/tests/e2e.rs:1557` (`sol!` struct), the e2e configs; `src/` decoded no `TokenConfig` then. Since NODE-JOB-0026 (2026-11-12) the creations are node rows: `scaas-node/src/typed.rs` `NESTED` (`TokenConfig`, `ConfidentialConfig`, …) and the known answer `smartcontracts/vectors/factory/create_config.json` (forge `CreateConfigKat.t.sol`) change with the struct |
 | Scripts | `script/pqz/e2e.py` (`CFG`, its self-test against the source turns red until updated, the T25 precedent), `script/onchain/pq.py` (`create_cfg`), `script/onchain/{Tokens,Dex,Gov,WrapLimits}.s.sol`, `script/ZetherE2E.s.sol` |
 | Tests | 19 positional `IFactoryToken.ConfidentialConfig(…)` constructions in 15 files: 10 under `test/` (`test/pqz/helpers/PqzFixture.sol:96`, the five Zether files, `GovProofBit`, `NamedEntry`, `ZetherPairs`, `DiffZether`) and the five scripts above |
 | Clients | none: no `TokenConfig` encoder in `clientkeys`, `ua-rs` or a `ua-*` at `7ec69f67` (grep); the wizard's encoder, when built, takes the fields |
@@ -111,7 +111,7 @@ kind (`conf` is in every `TokenConfig`, empty or not); all chains are test-only,
 | # | Check | Error |
 |---|---|---|
 | 1 | `confidentialFee + verifierFeeMax + 8·minDecoyFee ≥ 2^64` or `≥ maxShielded`: today's first statement of `init` (`PqzStateLib.sol:46-53`), the term added in place | `BadInit()` (today's error for today's row) |
-| 2 | today's mode rows: `pqzVerifyMode > 1` `PqzVerifyModeInvalid`, then a field against the mode, now also `PRECOMPILE` with `verifierFee ≠ 0` or `verifierFeeMax ≠ 0` | `PqzVerifyConfigInvalid()` (CTR-PQZ-27) |
+| 2 | today's mode rows: `pqzVerifyMode > 1` `PqzVerifyModeInvalid`, then a field against the mode, now also `PRECOMPILE` with `verifierFee ≠ 0` or `verifierFeeMax ≠ 0` | `PqzVerifyConfigInvalid()` (CTR-PQZ-0027) |
 | 3 | `OFFCHAIN` and `verifierFee > verifierFeeMax` | `VerifierFeeAboveMax(uint64 fee, uint64 max)` (new; also the setter's) |
 | — | written | `s.verifierFee`, `s.verifierFeeMax` (§4) |
 
@@ -127,7 +127,7 @@ at init follows from it, since `verifierFee ≤ verifierFeeMax` is checked first
 `scaas.pqz`, appended after `debitRec` (slot 19); no existing label, slot or offset moves:
 
 ```solidity
-// round 3t (CTR-PQZ-36), read on the `OFFCHAIN` branch only: the fee, its immutable cap, a pending increase and its `eta` in one
+// round 3t (CTR-PQZ-0036), read on the `OFFCHAIN` branch only: the fee, its immutable cap, a pending increase and its `eta` in one
 // slot; the increase's proposer and its admin generation (the pending verifier's pattern, slots 16-18)
 uint64 verifierFee;
 uint64 verifierFeeMax;
@@ -211,7 +211,7 @@ is in the pool moves of the same transaction (`UATransfer` / `Transfer` from `SH
 - **PQZL** (`pqz-core/pqzl/rust/src/rel.rs:454`, `:574`, `:768`; `sv.rs:1024`, `:1182`): `parse_debit` reads `fee` with `word64`
   and row 7 takes `digit(t.fee, i)` as a public right-hand side; no witness or transcript element depends on its value.
 - **PQZH** (`pqz-core/pqzh/ligero/src/cs.rs:572`, `:842-858`): row 7's right-hand side adds the public `fee` digit `k`.
-- **Relations** (`pq-zero-knowledge.md` §7.4, §7.5, CTR-PQZ-26): `R_TX` row 7 `M_i + c_{i−1} = d'_i + d_i + f_i + 16·c_i`,
+- **Relations** (`pq-zero-knowledge.md` §7.4, §7.5, CTR-PQZ-0026): `R_TX` row 7 `M_i + c_{i−1} = d'_i + d_i + f_i + 16·c_i`,
   `f = digits(fee)`; `R_BURN` = rows 1, 2, 4, 6, 7; `R_TXM` row 7 likewise with every leg. `fee` is a public input of every debit
   relation, any value `< 2^64`.
 - **Parser** (`pqz-core/stmt`): `fee ≥ 2^64` refused (`Reject::Fee`), else accepted; the bound is kept by §3.3 and op 7's check.
@@ -227,7 +227,7 @@ kills every built debit**, op 7 in both forms included, even a change of `M·k` 
 `VerifierFeeSet(previous, next)` with `next ≠ previous` (a cancel, `VerifierFeeSet(cur, cur)`, leaves the fee and strands nothing,
 §7.1), an op built at the old fee refuses on chain, first **`AuthRejected()`** (`_auth` runs before the proof and hashes the header with the
 new word), and with a re-signed `pqzAuth` `PqzVerdictMismatch(3)` (`statementHash`); off chain the verifier answers
-`FEE_WORD_MISMATCH` (§11) and the node `PQZ_FEE_MISMATCH` (§10). **A relayer simulates every PQZ debit before sending** (NODE-JOB-22
+`FEE_WORD_MISMATCH` (§11) and the node `PQZ_FEE_MISMATCH` (§10). **A relayer simulates every PQZ debit before sending** (NODE-JOB-0022
 already does); a wallet re-reads the statement view and re-proves. The holder never pays a fee it did not sign, nor a split it did not
 sign: an increase makes the op fail, never charges more, and no fee change moves value between the legs and the verifier.
 
@@ -289,7 +289,7 @@ confirm). As for the beneficiary (C0-7), it needs no PQZ key and is a public cre
 
 ### 6.4 The regulated kinds (12, 13)
 
-The verifier fee is a fee leg, so CTR-AS-25 applies: `_regName(verifierPayee())` checks it as a fee recipient (`_feeRecipient`:
+The verifier fee is a fee leg, so CTR-AS-0025 applies: `_regName(verifierPayee())` checks it as a fee recipient (`_feeRecipient`:
 frozen ⇒ `FeeRecipientFrozen`, `R` under `KYC`, and 3s's `L` under the lists) before effects, only while `vf ≠ 0` (`_regName(0)`
 checks nothing). On 4, 5 `_regName` is the empty hook ("+0" holds for the plain kinds; the PQZ debit paths are not in
 `plus_zero_gas.json`). Unlike a beneficiary, which a holder can change or leave out, the verifier cannot be avoided: **while `vf ≠
@@ -427,7 +427,7 @@ twelve proof-carrying entries (the fee word, the payout) and the debit statement
 
 ## 9. Trust model and threats
 
-**Trust model** (CTR-PQZ-27, extended; shown at creation, in wallets and before a shield into an `OFFCHAIN` token): besides the
+**Trust model** (CTR-PQZ-0027, extended; shown at creation, in wallets and before a shield into an `OFFCHAIN` token): besides the
 soundness it already places in the verifier UA, an `OFFCHAIN` token charges every debit up to `verifierFeeMax` units for its
 verifier: **the cap is the price a holder accepts at shield** (Fable P2-2), and wallets show it as the headline figure, the
 current fee beside it. The current value and any pending increase are public; an increase waits the factory's notice period
@@ -439,12 +439,12 @@ Rows for `pq-zero-knowledge.md` §12 (next free id T28):
 
 | # | Abuse | Outcome (3t) |
 |---|---|---|
-| T28 | **Drain of `SHIELD_POOL`** by continuous confidential transfers (controller A3) | An honest proof cannot pay out more than a hidden balance lost (§6.2 A1): `vf` is inside the proved `fee`, and `totalShielded` moves with the pool (A2), its subtraction checked. **A lying `OFFCHAIN` verifier is the only path to a drain** (on a `PRECOMPILE` token only a broken proof system, T2), bounded by CTR-PQZ-27's maximum loss `min(totalShielded, maxShielded) · shieldScale` public units; `verifierFee` does not widen it: every payout of a debit, the verifier's included, leaves the pool only as `totalShielded` falls, and the verifier's own fees count inside that bound, not beside it. `PRECOMPILE` tokens: `vf = 0`, unchanged |
-| T29 | **Admin raises the fee as a hostage** (Fable P2-2, controller call) | **The real bound is the immutable cap**: no op pays more than `verifierFeeMax` to the verifier, whoever acts. The notice protects only against an admin who does not control the verifier: `VerifierFeeProposed` (an indexer alert, §10) gives holders `noticePeriod` to leave at the old fee, but every exit is a debit that needs a verdict, so a verifier that is the admin, or sides with it, can withhold verdicts in the window and leave nobody able to go (inside CTR-PQZ-27's trust, which already lets such a verifier take the pool). A confirm comes no earlier than `eta` and dies after `eta + noticePeriod` or at an admin change; a live pending past its `eta` is confirmable in one transaction, so wallets treat its value as the fee of any op not yet landed. With `noticePeriod = 0` there is no notice (disclosed). A transferable verifier lets the admin name itself the payee (with the verifier's own notice), still within the cap. A creator that wants no fee power sets `verifierFeeMax = 0` |
+| T28 | **Drain of `SHIELD_POOL`** by continuous confidential transfers (controller A3) | An honest proof cannot pay out more than a hidden balance lost (§6.2 A1): `vf` is inside the proved `fee`, and `totalShielded` moves with the pool (A2), its subtraction checked. **A lying `OFFCHAIN` verifier is the only path to a drain** (on a `PRECOMPILE` token only a broken proof system, T2), bounded by CTR-PQZ-0027's maximum loss `min(totalShielded, maxShielded) · shieldScale` public units; `verifierFee` does not widen it: every payout of a debit, the verifier's included, leaves the pool only as `totalShielded` falls, and the verifier's own fees count inside that bound, not beside it. `PRECOMPILE` tokens: `vf = 0`, unchanged |
+| T29 | **Admin raises the fee as a hostage** (Fable P2-2, controller call) | **The real bound is the immutable cap**: no op pays more than `verifierFeeMax` to the verifier, whoever acts. The notice protects only against an admin who does not control the verifier: `VerifierFeeProposed` (an indexer alert, §10) gives holders `noticePeriod` to leave at the old fee, but every exit is a debit that needs a verdict, so a verifier that is the admin, or sides with it, can withhold verdicts in the window and leave nobody able to go (inside CTR-PQZ-0027's trust, which already lets such a verifier take the pool). A confirm comes no earlier than `eta` and dies after `eta + noticePeriod` or at an admin change; a live pending past its `eta` is confirmable in one transaction, so wallets treat its value as the fee of any op not yet landed. With `noticePeriod = 0` there is no notice (disclosed). A transferable verifier lets the admin name itself the payee (with the verifier's own notice), still within the cap. A creator that wants no fee power sets `verifierFeeMax = 0` |
 | T30 | **Dust below the fee** | A hidden balance below `txFee + vf` (with `M·d` on op 7) cannot be debited at all, unshield, refresh and a stale version's migration included, unless the same call tops it up with `shieldIn` from the holder's public balance of the same token, or the admin lowers the fee (at once). A top-up is public: a wallet tops up a round amount, never the exact shortfall, which would publish `v + fee − balance` (Fable P3-5). The largest unshield is `T − fee`. With admin 0 the fee never moves: such dust stays until topped up. Wallets warn (§12) |
-| T31 | **The verifier as a payee fails a regulated check** (12, 13; Fable P2-1, controller call) | A frozen, `KYC`-lapsed (an expiry counts) or listed-out (3s) verifier halts every debit of the token while `vf ≠ 0`, transfers, unshields, refreshes and unwraps alike (CTR-AS-25 refuses the leg), while shields keep landing: a token-wide stop that is not the pause and has no `pausedUntil`, in the hands of the freezer, the registry's KYC providers or the list holders. Relief: the admin sets the fee to 0 at once, or the cause is lifted; **with admin 0 there is no relief** (the fee never moves, the verifier is never replaced) but the cause's own. Under `ALLOWLIST` a verifier not yet listed makes every debit fail from the first block. Wallets and the wizard warn (§12); the matrix runs the frozen case and its relief (§13); no new mechanism. With `vf = 0` nothing is checked. A verifier nobody can sign for (a pool address as a native id) passes no op, so no fee reaches it |
+| T31 | **The verifier as a payee fails a regulated check** (12, 13; Fable P2-1, controller call) | A frozen, `KYC`-lapsed (an expiry counts) or listed-out (3s) verifier halts every debit of the token while `vf ≠ 0`, transfers, unshields, refreshes and unwraps alike (CTR-AS-0025 refuses the leg), while shields keep landing: a token-wide stop that is not the pause and has no `pausedUntil`, in the hands of the freezer, the registry's KYC providers or the list holders. Relief: the admin sets the fee to 0 at once, or the cause is lifted; **with admin 0 there is no relief** (the fee never moves, the verifier is never replaced) but the cause's own. Under `ALLOWLIST` a verifier not yet listed makes every debit fail from the first block. Wallets and the wizard warn (§12); the matrix runs the frozen case and its relief (§13); no new mechanism. With `vf = 0` nothing is checked. A verifier nobody can sign for (a pool address as a native id) passes no op, so no fee reaches it |
 | T32 | **A fee change strands built ops** | Every op proved and signed at the old fee refuses, op 7 in both forms included, and no fee change can move value between the legs and the verifier (§5.1, §5.3; Fable P1-1); funds are not at risk, the holder re-proves. Relayers simulate first; a queued job is `PQZ_FEE_MISMATCH`, back in the queue, never `dead` (§10). **The immediate decrease is a lever** (Fable P3-2): an admin can strand every in-flight debit by one-unit decreases, up to `verifierFee` times, on a fixed-verifier token too (a new admin power over debits there); liveness only, disclosed. A cancel (`setVerifierFee(cur)`) strands nothing. A wallet that sees a pending increase with `eta` before its op's deadline warns or waits |
-| T33 | **Forced refreshes** | A full `acc` needs a debit (CTR-PQZ-06), which now costs `vf`. A griefer forces one refresh per `K_MAX − 2` credits into the victim, paying it at least `K_MAX − 2` units (shields) or `(K_MAX − 2)·minDecoyFee` (decoy legs) for each; the victim loses net only when `vf` exceeds that. Disclosed; the wizard shows the ratio for the chosen set |
+| T33 | **Forced refreshes** | A full `acc` needs a debit (CTR-PQZ-0006), which now costs `vf`. A griefer forces one refresh per `K_MAX − 2` credits into the victim, paying it at least `K_MAX − 2` units (shields) or `(K_MAX − 2)·minDecoyFee` (decoy legs) for each; the victim loses net only when `vf` exceeds that. Disclosed; the wizard shows the ratio for the chosen set |
 
 ## 10. Node and gateway rows (both directions)
 
@@ -457,7 +457,7 @@ Rows for `pq-zero-knowledge.md` §12 (next free id T28):
 | `scaas-node/src/abi.rs` | `IPqzToken`: `setVerifierFee`, `PqzVerifyConfig` (`:410`) with the four fields, the four errors, the two events; the PQZ refusal lists (`:680`): `VerifierFeeNotReady(eta)` and `VerifierFeePending(pending)` liftable (as `PqzVerifierNotReady` / `PqzVerifierPending`), `VerifierFeeAboveMax`, `VerifierFeeSame` final |
 | `scaas-node/src/indexer.rs` | `VerifierFeeProposed(current, next, eta)` a row with `alert: true` (the hostage notice, T29); `VerifierFeeSet(previous, next)` a row without (`previous == next`: a cancel, §7.1); the per-token health stamp gains `pqz_verifier_fee`. **Operator note** (Fable P3-6): `ConfidentialTransfer.fee` and `ConfidentialTransferMulti.fee` are the whole word, now three payees: a consumer that credits the beneficiary with `fee − M·d` over-credits it by `vf`; the split is in the same transaction's pool moves (`Transfer` / `UATransfer` from `SHIELD_POOL`) |
 | Gateway / job API | `args.pqz_fee` on the twelve proof-carrying entries: required on an `OFFCHAIN` token, optional on a `PRECOMPILE` one (Fable P3-4, controller call); the token view (SPECIFIED, `indexer-feeds.md#pqz-verifier-rows`) gains `verifier_fee: {fee, max, pending, eta}`. **Operator note:** a job shape change for `OFFCHAIN` tokens: a consumer on the old shape gets `BAD_PAYLOAD: no pqz_fee` |
-| Docs | `job-api.md` NODE-JOB-22 (`pqz_fee`, the pre-check, the refusal; the error table at `:961`), `submit-lanes.md` (the liftable names), `indexer-feeds.md:186-197`, `ops.md:827` (the verifier's payout and the operator note) |
+| Docs | `job-api.md` NODE-JOB-0022 (`pqz_fee`, the pre-check, the refusal; the error table at `:961`), `submit-lanes.md` (the liftable names), `indexer-feeds.md:186-197`, `ops.md:827` (the verifier's payout and the operator note) |
 
 ## 11. The PQZ verifier (off-chain), `scaas-pqz-verifier`
 
@@ -497,22 +497,22 @@ then the fee restored. `coverage.py gen`; local run only; the SCaaS testnet run 
 
 ## 14. Docs to change
 
-- **`decisions.md`** (this commit): [CTR-PQZ-36](../../decisions.md#CTR-PQZ-36), owner: yes, status SPECIFIED, the owner's quote on
-  its Source line; Change lines on CTR-PQZ-06 (a third fee), CTR-PQZ-17 (the range row), CTR-PQZ-27 (two config fields, the trust
-  model), CTR-PQZ-29 (a fee change invalidates built statements), CTR-TOK-25 (the `TokenConfig` encoding moves for every kind),
-  CTR-GOV-15 (the router's closed table gains `mtxSetVerifierFee`), CTR-AS-25 (the verifier fee leg on 12, 13), NODE-JOB-22
-  (`pqz_fee`, `PQZ_FEE_MISMATCH`); after the review, CTR-PQZ-25 (the direct transfer's binding binds `vf` on `OFFCHAIN`, Fable
-  P1-1) and CTR-TOK-30 (R6, the owner's rule to ask before splitting, on that entry's Source line).
-- **`contracts/token-wrappers.md`** (this commit): the splitting rule of CTR-TOK-30's module section gains R6's sentence, so the
+- **`decisions.md`** (this commit): [CTR-PQZ-0036](../../decisions/CTR-PQZ-0036.md), owner: yes, status SPECIFIED, the owner's quote on
+  its Source line; Change lines on CTR-PQZ-0006 (a third fee), CTR-PQZ-0017 (the range row), CTR-PQZ-0027 (two config fields, the trust
+  model), CTR-PQZ-0029 (a fee change invalidates built statements), CTR-TOK-0025 (the `TokenConfig` encoding moves for every kind),
+  CTR-GOV-0015 (the router's closed table gains `mtxSetVerifierFee`), CTR-AS-0025 (the verifier fee leg on 12, 13), NODE-JOB-0022
+  (`pqz_fee`, `PQZ_FEE_MISMATCH`); after the review, CTR-PQZ-0025 (the direct transfer's binding binds `vf` on `OFFCHAIN`, Fable
+  P1-1) and CTR-TOK-0030 (R6, the owner's rule to ask before splitting, on that entry's Source line).
+- **`contracts/token-wrappers.md`** (this commit): the splitting rule of CTR-TOK-0030's module section gains R6's sentence, so the
   normative text no longer splits a module on its own.
-- **`contracts/pq-zero-knowledge.md`** (T11): §9.5 (the CTR-PQZ-27 table gains the two fields; the trust model; the rule
-  **CTR-PQZ-36** written after CTR-PQZ-30 as the normative text, `decisions.md` keeping the ruling, and the entry's `normative:`
-  pointer moved from `decisions.md#CTR-PQZ-36` to `contracts/pq-zero-knowledge.md#CTR-PQZ-36` in the same commit, so the rule lives
-  in one place; Fable P3-7(c)), CTR-PQZ-06's fee bullet ("two fees" → `txFee`, `verifierFee` on `OFFCHAIN`, `decoyFee`; and its
+- **`contracts/pq-zero-knowledge.md`** (T11): §9.5 (the CTR-PQZ-0027 table gains the two fields; the trust model; the rule
+  **CTR-PQZ-0036** written after CTR-PQZ-0030 as the normative text, `decisions.md` keeping the ruling, and the entry's `normative:`
+  pointer moved from `decisions/CTR-PQZ-0036.md` to `contracts/pq-zero-knowledge.md#CTR-PQZ-0036` in the same commit, so the rule lives
+  in one place; Fable P3-7(c)), CTR-PQZ-0006's fee bullet ("two fees" → `txFee`, `verifierFee` on `OFFCHAIN`, `decoyFee`; and its
   "the statement's `fee` word is `txFee + M·d`, so the proof binds `d`" made true as "`txFee + verifierFee + M·d`; the proof binds
-  `d` with the envelope's signature relayed and the binding word's `vf` direct", Fable P1-1), CTR-PQZ-25's direct binding
-  (`:1064-1065`) and §7.7's word 544 row (`TAG_DIRECT_MODE_VF` on `OFFCHAIN`), CTR-PQZ-17 (the range row), §7.1's token globals, §7.4 and §7.5's
-  effects (the verifier's payout), §7.8 (`fee` = `txFee + verifierFee + M·decoyFee`), CTR-PQZ-29 (§5.3's sentence), §9.4 (the
+  `d` with the envelope's signature relayed and the binding word's `vf` direct", Fable P1-1), CTR-PQZ-0025's direct binding
+  (`:1064-1065`) and §7.7's word 544 row (`TAG_DIRECT_MODE_VF` on `OFFCHAIN`), CTR-PQZ-0017 (the range row), §7.1's token globals, §7.4 and §7.5's
+  effects (the verifier's payout), §7.8 (`fee` = `txFee + verifierFee + M·decoyFee`), CTR-PQZ-0029 (§5.3's sentence), §9.4 (the
   setter, the view's fields), §12 (T28–T33), §14 (the tests).
 - **`integration.md`** (T11): `#pqz-offchain-checks` (the fee, the cap, a pending increase; re-prove after a change), the error
   table (`PQZ_FEE_MISMATCH`), the confidential-money row's fields.
@@ -668,7 +668,7 @@ notice line]; a baseline row moves only with its reason.
 | T8 | Matrix: `pq.py` group `pqoff` (§13), `coverage.py gen`, local run | 0.75 d |
 | T9 | Gates and pins: every forge dir, the four PQZ sets, size re-measured (a line passed: stop, report, ask the owner; R6), layout, ABI, gas old → new, the interface id, node and verifier e2e | 0.75 d |
 | T10 | Mutants M1–M25, B1, N1–N3, V1, log | 0.5 d |
-| T11 | Docs: `pq-zero-knowledge.md` (CTR-PQZ-36's text, §9.5, the fee bullet and its "the proof binds `d`" sentence, CTR-PQZ-25's direct binding, §7.7's word 544, CTR-PQZ-17, §7, §12, §14), the `normative:` pointer of CTR-PQZ-36 moved there (Fable P3-7(c)), `integration.md`, `clients/*.md`, the node docs, `token-wrappers.md`'s module table; `docs_check` | 0.5 d |
+| T11 | Docs: `pq-zero-knowledge.md` (CTR-PQZ-0036's text, §9.5, the fee bullet and its "the proof binds `d`" sentence, CTR-PQZ-0025's direct binding, §7.7's word 544, CTR-PQZ-0017, §7, §12, §14), the `normative:` pointer of CTR-PQZ-0036 moved there (Fable P3-7(c)), `integration.md`, `clients/*.md`, the node docs, `token-wrappers.md`'s module table; `docs_check` | 0.5 d |
 |  | **Total** | **≈ 9.75 d** |
 
 ## 18. Controller calls (2026-11-11, on `727eec7a`, under the owner's leave of 2026-11-10)
@@ -689,20 +689,20 @@ can still change, and admin 0 freezes the fee (§7.1).
 ## 19. Fable review 2026-11-11 and the controller's calls
 
 Reviewer Fable, at `47cf777d`, read-only (one AI reviewer, not an audit round): approve with changes, no P0, 1 P1, 2 P2, 9 P3;
-nothing found against conservation, the relation claim or ARCH-POS-13. The controller decided every call under the owner's leave
+nothing found against conservation, the relation claim or ARCH-POS-0013. The controller decided every call under the owner's leave
 of 2026-11-10; the owner ruled on P3-8 (R6). Each is applied where named.
 
 | Finding | Call | Applied in |
 |---|---|---|
-| P1-1 direct op 7: a fee change of `M·k` met by `d ∓ k` lands and moves value between the legs and the verifier | accept fix (a): on `OFFCHAIN` the direct transfer binding folds `vf` under `TAG_DIRECT_MODE_VF` (pinned); `PRECOMPILE` bytes identical; every fee change kills every built debit; the split test, M23, M24, `OFFCHAIN` direct-form vectors | §5.1, §5.3, §8, §12, T29–T32, F6, (2), (5), T2, T11; CTR-PQZ-25's Change |
+| P1-1 direct op 7: a fee change of `M·k` met by `d ∓ k` lands and moves value between the legs and the verifier | accept fix (a): on `OFFCHAIN` the direct transfer binding folds `vf` under `TAG_DIRECT_MODE_VF` (pinned); `PRECOMPILE` bytes identical; every fee change kills every built debit; the split test, M23, M24, `OFFCHAIN` direct-form vectors | §5.1, §5.3, §8, §12, T29–T32, F6, (2), (5), T2, T11; CTR-PQZ-0025's Change |
 | P2-1 on 12, 13 a third party's act on the verifier halts every debit; no relief under admin 0 | accept as text, warnings and a matrix case; no new mechanism | §6.4, §9 (trust model, T31), §12, §13 |
 | P2-2 T29 overstates the notice | accept: the notice protects only against an admin who does not control the verifier; the cap is the real bound and the headline price | §9 (trust model, T29), §12, `decisions.md` (Why) |
 | P3-1 a pending increase cannot be withdrawn without moving the fee | accept: `setVerifierFee(cur)` with a live pending cancels it, reusing `VerifierFeeSet(cur, cur)` (no new event) | §5.3, §7.1, §10, (4), M25 |
 | P3-2 the immediate decrease is a stranding lever, fixed verifiers too | accept: disclosed | §7.1, T32 |
 | P3-3 init order | accept: the range row first (`BadInit`), then the mode rows, then `VerifierFeeAboveMax` | §3.3, (1) |
-| P3-4 one source for the expected word; `pqz_fee` on `PRECOMPILE` | accept: the node and the service compare with the view's word 256; `pqz_fee` optional on `PRECOMPILE` jobs | §10, §11, (10), (11), `decisions.md` (NODE-JOB-22's Change) |
+| P3-4 one source for the expected word; `pqz_fee` on `PRECOMPILE` | accept: the node and the service compare with the view's word 256; `pqz_fee` optional on `PRECOMPILE` jobs | §10, §11, (10), (11), `decisions.md` (NODE-JOB-0022's Change) |
 | P3-5 an exact `shieldIn` top-up publishes the shortfall | accept: round top-ups | §6.2, T30, §12 |
 | P3-6 `ConfidentialTransfer.fee` mixes three payees | accept: operator note | §10 |
-| P3-7 labels | accept: call 1 says "interprets" and the typed number at `shieldScale ≠ 1`; calls tagged inside CTR-PQZ-36's Rule; the `normative:` pointer moves in T11 | §3.1, §14, §18, T11, `decisions.md` |
-| P3-8 size margin | accept, with the owner's R6 (ask before splitting): measure after T2; never split or apply a lever without asking | §1, §16, T2b, T9; CTR-TOK-30's Change, `token-wrappers.md` |
+| P3-7 labels | accept: call 1 says "interprets" and the typed number at `shieldScale ≠ 1`; calls tagged inside CTR-PQZ-0036's Rule; the `normative:` pointer moves in T11 | §3.1, §14, §18, T11, `decisions.md` |
+| P3-8 size margin | accept, with the owner's R6 (ask before splitting): measure after T2; never split or apply a lever without asking | §1, §16, T2b, T9; CTR-TOK-0030's Change, `token-wrappers.md` |
 | P3-9 the service race | accept as written: harmless, noted | §11 |

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The signing half of the Falcon gate (CLI-UAL-66): every mnemonic of keys.json, both Falcon kinds, three account / index
+//! The signing half of the Falcon gate (CLI-UAL-0066): every mnemonic of keys.json, both Falcon kinds, three account / index
 //! pairs and two messages each, through the wallet (`ua_key`, its arena secret, `vectors_sign_ua_msg` with fixed randomness):
 //! falcon-rs on every target (PQClean natively until 2026-11-29). Each signature must verify (`pq::verify`), and keccak256 over `pk ‖ sk ‖ sig` of
 //! every case must equal [`DIGEST`], PQClean's, so a key or signature differing in one byte from PQClean's fails.

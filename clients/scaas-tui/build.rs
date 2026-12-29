@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! CLI-TUI-11: the release chain profiles' SHA-256, pinned in the binary beside the compiled-in text (`src/chain_profiles.rs` checks the
+//! CLI-TUI-0011: the release chain profiles' SHA-256, pinned in the binary beside the compiled-in text (`src/chain_profiles.rs` checks the
 //! one against the other at start).
 use sha2::{Digest, Sha256};
 

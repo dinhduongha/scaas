@@ -1,0 +1,8 @@
+### CTR-ZTH-0003 — No epochs; verifier takes the full statement; fund from the public balance
+- old: RS2-2 · status: current · owner: no · date: 2026-10-08 · normative: contracts/zether.md#CTR-ZTH-0003 · superseded-by: —
+
+Change (2026-10-27): review C0-9, controller proposal (1) taken with the owner's C0-1 ruling of 2026-10-27 (the same `…/v3` bump; owner may override) — **every Zether debit statement carries `validUntilBlock`** (header word 15, offset 480; the header is 512 bytes), the payload's word 2 (`be32(accSeq) ‖ be32(sendCounter) ‖ be32(validUntilBlock) ‖ …` on the single, multi-recipient and unshield payloads); the token refuses it once `block.number > validUntilBlock` with `TransferExpired(uint256 validUntilBlock)`, before the verifier, direct and relayed, and in the statement views — the PQZ header's rule (zether.md §7 *Expiry*). The proof binds the word, so a published direct-path proof no longer stays a bearer instrument until `accSeq` / `sendCounter` move. Status: **done** (review2 T3, branch `review2-fix`; `proofSystemId` / `proofSystemIdMulti` = `keccak256("scaas/zether/sigma-bullets/bls12-381/n64-n64/v3"[ ‖ "/multi"])`, `…/v2` refused).
+
+**Why.** Proofs take the full statement and there are no epochs, removing epoch-boundary races; the state-change summary now has `fund` burning public units (CTR-ZTH-0035). Rejected: the early `IZetherToken` sketch with epoch-based `simulateAccounts`, `getPendingBalance` per epoch and an epoch `rollOver()`.
+**Cost if wrong.** Epochs force retries at boundaries and couple liveness to block timing.
+**Source.** `history/specs/2026-10-03-zether-design.md:586`; `history/specs/2026-10-07-metatx-generic.md` §3 MG-7b, §7.

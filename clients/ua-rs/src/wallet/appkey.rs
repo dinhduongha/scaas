@@ -51,7 +51,7 @@ pub enum KeyUsage {
     Data = 2,
     /// `seal_key` / `open_key`.
     KeyWrap = 3,
-    /// A file key: `open_file` (CLI-UAL-65); `seal_file` draws its own, so no caller key seals a file.
+    /// A file key: `open_file` (CLI-UAL-0065); `seal_file` draws its own, so no caller key seals a file.
     File = 4,
 }
 
@@ -265,7 +265,7 @@ impl AppKeys {
     }
 
     #[cfg(feature = "app-core")]
-    /// A generated vault passphrase (owner 2026-11-22, CLI-PQV-15 (2)): 6 words of the BIP-39 English list drawn uniformly from
+    /// A generated vault passphrase (owner 2026-11-22, CLI-PQV-0015 (2)): 6 words of the BIP-39 English list drawn uniformly from
     /// the OS generator (11 bits each, about 66 bits), separated by one space, as a secret buffer: the words never leave
     /// `ua-rs` but in it.
     pub fn generated_passphrase(&self) -> Result<super::SecretBytes> {

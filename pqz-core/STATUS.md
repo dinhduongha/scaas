@@ -89,7 +89,7 @@ Terms used throughout:
   |---|---|---|---|---|
   | `R_TX` | 983 / 529 | 11.4 / 8.9 | 17.5 / 32.0 | 290.1 / 60.0 |
   | `R_TXM8` (M = 8, auditor on) | 2,825 / 1,128 | 17.9 / 13.9 | 29.0 / 51.0 | 655.6 / 110.1 |
-  | wasm32 op 7 M = 8 (Task 12) | — | — | — | Rust wasm32 peak 117.4 MiB (on) / 105.9 MiB (off), budget 255.6 MiB (the C M = 4 peak): **enough**, the Rust backend proves M = 8 in wasm32 (the C backend keeps M ≤ 4; CTR-PQZ-09) |
+  | wasm32 op 7 M = 8 (Task 12) | — | — | — | Rust wasm32 peak 117.4 MiB (on) / 105.9 MiB (off), budget 255.6 MiB (the C M = 4 peak): **enough**, the Rust backend proves M = 8 in wasm32 (the C backend keeps M ≤ 4; CTR-PQZ-0009) |
 - **Which core goes to production (owner, 2026-10-18; `docs/decisions.md`):** the Rust crate `pqzl` becomes the
   production PQZL core of the `PQZ` precompile once the port is finished and verified (Rust = C on the vectors, the
   fuzz differential clean, the review passed). `pqz-ffi` then switches its default backend to it (port Task 11).
@@ -435,7 +435,7 @@ Run `NP=10 NV=30 NPW=5 NVW=10 research/pqzl-measure/relfix.sh z21full` + `pqzl/s
   (`pqzl/sv/runs/z21s-asan-*`).
 - Generic verify p50 native: `R_TX` 677 ms, `R_REG` 184 ms (v2: 648 / 177, noise).
 
-## Hedged prover P6e Task 1 (branch `p6e-a1`; CTR-PQZ-19, P6e plan gap G2 / decision D6; no `proofSystemId` bump)
+## Hedged prover P6e Task 1 (branch `p6e-a1`; CTR-PQZ-0019, P6e plan gap G2 / decision D6; no `proofSystemId` bump)
 
 The PQZL prover's randomness now also depends on the witness and the statement ("hedged"), so a weak or repeated
 random input no longer repeats the masks. Merged with Task 3 as `09b9cc3` on 2026-10-14.
@@ -518,7 +518,7 @@ After review (`pqzl/test/runs/keys2-*`, built in the `hedge2` job):
   zeroed with the SHAKE state (`keys2-pqz-kat.txt`: ok; a tampered copy fails on each changed field).
 - Not measured here: wasm (that came with P6e Task 7, `pqz-ffi`'s `prove` feature).
 
-## Auditor-off transfer `R_TX0` P6e Task 2 (branch `p6e-a2`; CTR-PQZ-24, P6e plan gap G1 / decision D8, ruling R6; no `proofSystemId` bump)
+## Auditor-off transfer `R_TX0` P6e Task 2 (branch `p6e-a2`; CTR-PQZ-0024, P6e plan gap G1 / decision D8, ruling R6; no `proofSystemId` bump)
 
 `R_TX0` is a transfer without the auditor: the statement simply leaves out the auditor's key and ciphertext slot.
 Merged with Task 5 as `9f55013` on 2026-10-14. (Gap G1: "the auditor-off transfer is not built"; decision D8: build
@@ -589,7 +589,7 @@ p99 is ≤ 15.2 ms against the 60 ms limit on every build.
 `tx0` kept). Two changes:
 
 - `R_TX0` gets its own ABDLOP keys (tag byte 0x81).
-- The bench's debit statements carry the canonical salt word (16 zero bytes ‖ salt, CTR-PQZ-19; `R_TX` / `R_TX0`
+- The bench's debit statements carry the canonical salt word (16 zero bytes ‖ salt, CTR-PQZ-0019; `R_TX` / `R_TX0`
   keep the filler as the 16-byte salt, `R_BURN` salt 0). The decoder (`pqz-stmt`, `pqz_kat.py`) now enforces it;
   pqz-core only hashes the word.
 
@@ -690,7 +690,7 @@ Second review (run `stmt3`):
 
 The Ligero crate moves onto it in Part B Task 6.
 
-## `pqz-ffi`, the precompile boundary P6e Task 7 (branch `p6e-a3`; plan D10, R5, D13; CTR-PQZ-10)
+## `pqz-ffi`, the precompile boundary P6e Task 7 (branch `p6e-a3`; plan D10, R5, D13; CTR-PQZ-0010)
 
 `pqz-ffi` is the one entry point the node calls: it decodes the precompile input and verifies it with PQZL or PQZH,
 and never crashes the node on bad input. Merged as `072bec1` on 2026-10-14. (D10 sets its scope: decode + verify
@@ -874,7 +874,7 @@ first build; `vec2-*` = the same as `vec3` before the files' generator field nam
 | PQZL fee 0 | 42,756 | 42,427 | 41,908 | 41,926 | | | | |
 | PQZH fee 0 | 232,142 | 231,384 | 229,608 | 231,544 | | | | |
 
-## Fuzzing P6e Task 10 (branch `p6e-a5`; plan D12, D15; CTR-PQZ-10)
+## Fuzzing P6e Task 10 (branch `p6e-a5`; plan D12, D15; CTR-PQZ-0010)
 
 Coverage-guided fuzzing of the precompile boundary; the first campaigns found nothing. Merged as `32e7ad3` on
 2026-10-15. (D12 sets the fuzzing set-up: clang 18 libFuzzer on stable Rust.)
@@ -923,7 +923,7 @@ transcript, encoding or the accepted set needs a new id), §4.4 the proof sizes 
 with the code, the text was changed to match the code (list at the end of §8.1). decisions.md has the D2, D4, D7,
 D12, D14 and D15 (proof half) lines.
 
-## Op 7 `R_TXM` in `pqz-stmt` / `pqz-ffi`, P6-ANON S3 (branch `p6-anon-s3`; plan D3, D13, §5.4; CTR-PQZ-10 L-3)
+## Op 7 `R_TXM` in `pqz-stmt` / `pqz-ffi`, P6-ANON S3 (branch `p6-anon-s3`; plan D3, D13, §5.4; CTR-PQZ-0010 L-3)
 
 P6-ANON step S3: the multi-recipient transfer (`R_TXM`, op 7) is decoded by `pqz-stmt` and verified through
 `pqz-ffi`, and the sizes to build are chosen. Merged as `d7b22ec` on 2026-10-16. Shapes are written (M, auditorOn):
@@ -937,7 +937,7 @@ M recipient legs, with or without the auditor.
   where `prove` refuses PQZL multi-recipient transfers with M > 4 (`Statement(Legs)`) (controller proposals).
 - **Feature `prove`:** `pqzl::enc_group_seed` / `enc_multi` (D13: per-group Enc randomness), `fixture::multi_case`
   (`R_TXM` witness layout, `recipientsHash`, memo hash), `memo::{seal, open}` (§5.4; labels in decisions.md
-  CTR-PQZ-23).
+  CTR-PQZ-0023).
 
 Run `scripts/capped pqz-core/ffi/run.sh s3a` [measured] (`ffi/runs/s3a-*`). Every test green:
 
@@ -1008,7 +1008,7 @@ What was added to `smartcontracts/vectors/pqz/` (README there):
 `TRANSFER: under op 7` rows of `negative.json` (pqzl, pqzh) now fail at the opTag: reason `Op` → `OpTag`, with the
 output `…00` and the input bytes unchanged (S3's `s3a-negative-diff.txt`). Everything else S4 changed is appended:
 the P6e rows of `proof_pqzl.json`, `proof_pqzh.json` and `negative.json` are byte-identical, the 12 other P6e files
-are byte-unchanged, and the self-test hash `ed910a2c…d205` is unchanged (decisions.md CTR-PQZ-09, Change
+are byte-unchanged, and the self-test hash `ed910a2c…d205` is unchanged (decisions.md CTR-PQZ-0009, Change
 2026-10-16).
 
 Run `scripts/capped pqz-core/ffi/vectors/run.sh s4a write` [measured] (`ffi/vectors/runs/s4a-*`):
@@ -1084,7 +1084,7 @@ reproducibility run that fixes the expected results passed.
 - `pqz-ffi`, `pqz-stmt`, Ligero tests green; STARK-backup cross-check equal; fuzz smoke 3 × 60 s, no finding.
 - Gate B also: every built PQZH op ≤ 236,196 B and p99 ≤ 10.9 / 20.4 ms native / wasm32 (S6 multi-bench); the
   Ligero ZK review (`docs/research/pqzh-ligero.md` §12).
-- CI `pqz` job added (green). Both proofSystemIds frozen (decisions CTR-PQZ-09).
+- CI `pqz` job added (green). Both proofSystemIds frozen (decisions CTR-PQZ-0009).
 
 **Freeze:** `artifact/reproduce.sh --full` (host toolchain, machine lock): **PASS, 233 ok, 0 FAIL**
 (`artifact/runs/freeze-2026-10-17/`). `artifact/expected-results.json` = `results.py freeze "frozen 2026-10-17"`
@@ -1175,7 +1175,7 @@ Evidence:
 
 ## PQZL v3: Fiat–Shamir fix (branch `pqzl-fs3`)
 
-Plan `docs/superpowers/plans/2026-10-19-pqzl-fs3.md`; decisions CTR-PQZ-09 F1–F10 (owner rulings of Task 0 recorded
+Plan `docs/superpowers/plans/2026-10-19-pqzl-fs3.md`; decisions CTR-PQZ-0009 F1–F10 (owner rulings of Task 0 recorded
 `2fff733`); spec pq-zero-knowledge.md §5 "Transcripts" and §8; analysis `docs/research/pqz-tbox-soundness.md` §8.
 Closes Open item 11. Not merged yet: the reproduction package and fuzz on v3, the gate, reviews A / B (Tasks 6, 7,
 9–12); the roll-out on the SCaaS testnet follows the merge (Task 13).
@@ -1335,7 +1335,7 @@ Runs [measured]:
 
 Findings and triage P-A…P-I: `research/code-review-2026-10-19/I`, `J`, `K` (Codex, agy, Claude; no P0 / P1 in the
 live path). Rule: no PQZH proof byte or verdict changes, so the PQZH `proofSystemId`, vectors and gas rows stay.
-Decisions: CTR-PQZ-19 (P-A, P-B, P-C, P-G) and CTR-PQZ-10 (P-D, P-E, P-F, P-H, P-I) in `docs/decisions.md`.
+Decisions: CTR-PQZ-0019 (P-A, P-B, P-C, P-G) and CTR-PQZ-0010 (P-D, P-E, P-F, P-H, P-I) in `docs/decisions.md`.
 
 - **P-A** (sparse FFT on witness values): the radix stage's sparse path is chosen from the structural zero padding,
   never from values; the inverse transform (the witness rows) is always dense (`fft.rs`).
@@ -1346,7 +1346,7 @@ Decisions: CTR-PQZ-19 (P-A, P-B, P-C, P-G) and CTR-PQZ-10 (P-D, P-E, P-F, P-H, P
 - **P-C** (no wiping): `Wiped` drop guards on every secret buffer of the witness builder and the prover, the SHAKE256
   reader replaced in place on drop (Open item 8).
 - **P-D** (verifier OOM aborts): `pqzh_ligero::try_verify` reserves the parameter-sized buffers fallibly and returns
-  `Err(Oom)`; `pqz-ffi` reports it as `NodeFault` (status 4); `tests/oom.rs`; pq-zero-knowledge.md CTR-PQZ-10 text.
+  `Err(Oom)`; `pqz-ffi` reports it as `NodeFault` (status 4); `tests/oom.rs`; pq-zero-knowledge.md CTR-PQZ-0010 text.
 - **P-E**: `#![forbid(unsafe_code)]` in `pqzh-ligero` (deny only under `ctgrind`); the raw-pointer exports of the two
   wasm harnesses (`pqzh/ligero/wasm`, `ffi/wasm`) are `unsafe extern "C"` with their contracts.
 - **P-F, P-G, P-H** (`stark-backup`, not live): minimal varints only (`81 00` for `01` rejected), the mask seed
@@ -1372,8 +1372,8 @@ Evidence (all under `scripts/capped`, tag `rev2`, on `50e5dbc`):
 ## Second code review: the PQZL C core (2026-10-19, branch `rev2-pqzl`)
 
 Plan `docs/superpowers/plans/2026-10-19-pqzl-fs3.md` Task 5e; reports `research/code-review-2026-10-19/L-codex-pqzl-c.md`,
-`M-agy-pqzl-c.md` (triage Q-A…Q-I), `N-claude-pqzl-c.md`; decisions CTR-PQZ-09 (the Q-A…Q-I entry, the Rust-port
-minors entry) and CTR-PQZ-26. No P0 / P1 on the verifier path, no C = Rust verdict divergence. No fix changes a proof
+`M-agy-pqzl-c.md` (triage Q-A…Q-I), `N-claude-pqzl-c.md`; decisions CTR-PQZ-0009 (the Q-A…Q-I entry, the Rust-port
+minors entry) and CTR-PQZ-0026. No P0 / P1 on the verifier path, no C = Rust verdict divergence. No fix changes a proof
 byte, an arena peak or a verdict on a valid input.
 
 | # | Change | Test |
@@ -1384,7 +1384,7 @@ byte, an arena peak or a verdict on a valid input.
 | Q-D | `coder_dec_ghint` / `coder_dec_grandom` stop at the first failed read; `pqz_decproof` through `err` | `ub_test` part e: the input pointer stays in the buffer; 10,552 zero proof bytes rejected by both verifiers |
 | Q-E | the bounds asserts of `spolyvec` / `spolymat_insert_elem`, `coder_dec_urandom5/6` return before the write | `ub_test` part f |
 | Q-F | `aes256ctr.c` NULL + 0, never-zero-length `INTVEC_T` / `Z` arrays, `canonical()` `n % 8`, `pqz__div` `nn ≥ dn ≥ 1` (Open item 4) | `ub_test` with pointer-overflow on; part f; relfix ASan + UBSan stderr empty |
-| Q-G | `pqz_ct_barrier` on the masks of `pqz_int_set_centred`, `dec_w`, `debit_witness`; compiler in `ct.sh`'s summary and in `pqz-ffi`'s build log (`pqz_csubq` left without: CTR-PQZ-09) | `ct.sh rev2` |
+| Q-G | `pqz_ct_barrier` on the masks of `pqz_int_set_centred`, `dec_w`, `debit_witness`; compiler in `ct.sh`'s summary and in `pqz-ffi`'s build log (`pqz_csubq` left without: CTR-PQZ-0009) | `ct.sh rev2` |
 | Q-H | `check_symbols.sh` refuses test-hook symbols; the statement-length comment | `test/check_symbols_neg.sh` |
 | Q-I | global state (Open item 6): recorded, no code | — |
 
@@ -1512,7 +1512,7 @@ wasm32: node v26.8.1, `run_wasm.mjs 3 1`. Medians. P6d-2 (`b8767b4`) against mai
   (was ≈ 300×). Upstream LaZer verifies the same `R_TX` in 6.6 s (xcheck), so P6d-2 is ~9× faster than upstream
   there.
 
-**Browser budgets** (pq-zero-knowledge.md CTR-PQZ-18; measured in node, not a browser; medians, not p95):
+**Browser budgets** (pq-zero-knowledge.md CTR-PQZ-0018; measured in node, not a browser; medians, not p95):
 
 - `R_TX` wasm prove 1.59 s against 5 s desktop / 15 s phone / 30 s hard limit: inside.
 - wasm arena peak 241 MB = 230 MiB against the 128 MiB budget (1.8× over) and the 256 MiB hard limit (inside, 10 %
@@ -1659,7 +1659,7 @@ the record.
     a preset at 128-bit proven soundness; (7) the salt-form check (B-F5); (8) the prover hygiene Ligero got in this
     review (constant-time pass, wiping); (9) the verifier fault handling (OOM as `NodeFault`, panic containment;
     wasm32 traps on a panic); (10) vectors / KAT, tamper and xcheck runs, fuzzing, gas rows and its own review round.
-    Status: recorded, no code; **owner ruling 2026-10-19: accepted** (decisions CTR-PQZ-10).
+    Status: recorded, no code; **owner ruling 2026-10-19: accepted** (decisions CTR-PQZ-0010).
 
 Scratch (not needed to resume, re-creatable): the LaZer and lattice-estimator clones, the upstream tbox harness and
 debug builds under the session scratchpad `p6d/`.

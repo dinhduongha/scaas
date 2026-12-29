@@ -271,7 +271,7 @@ async fn chain_sessions_epochs_removal_leave() {
 
 /// A 20-member session: the wraps in as many writes as the SDK's quote shows fit, complete only at the last wrap. At this
 /// anvil's block gas limit the first write carries 19 wraps under 2^24 and `addWraps` the 20th: the home keeps the
-/// creator's ML-DSA-65 signature (`sstore2`, the default, CTR-CHAT-23), whose code deposit takes the 20th wrap's room
+/// creator's ML-DSA-65 signature (`sstore2`, the default, CTR-CHAT-0023), whose code deposit takes the 20th wrap's room
 /// (16,566,456 for 19 wraps measured 2026-11-23; before the setting all 20 fit one write, 16.2 M measured 2026-11-22). At
 /// lower block limits, chosen from the first write's figure (the client assumes none), the first write carries fewer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The shell (spec §12, CLI-TUI-07, CLI-TUI-18): the tab line, the footer built from the screen's own actions and the
+//! The shell (spec §12, CLI-TUI-0007, CLI-TUI-0018): the tab line, the footer built from the screen's own actions and the
 //! key tables (one source), the help overlay, the too-small message, and wrapping. UNAUDITED.
 
 use super::Look;
@@ -23,7 +23,7 @@ pub fn too_small(area: Rect) -> bool {
     area.width < MIN_W || area.height < MIN_H
 }
 
-/// Only the message (CLI-TUI-07).
+/// Only the message (CLI-TUI-0007).
 pub fn draw_too_small(f: &mut Frame) {
     let p = Paragraph::new(TOO_SMALL).wrap(ratatui::widgets::Wrap { trim: true });
     f.render_widget(p, f.area());
@@ -155,7 +155,7 @@ pub fn help(f: &mut Frame, area: Rect, actions: &[Action], map: Keymap, look: Lo
     f.render_widget(Paragraph::new(lines).block(block), r);
 }
 
-/// The command palette over `area` (CLI-TUI-18): the query, then the screen's actions it keeps by name, the chosen one
+/// The command palette over `area` (CLI-TUI-0018): the query, then the screen's actions it keeps by name, the chosen one
 /// marked `>`, each with its keys.
 pub fn palette(
     f: &mut Frame,

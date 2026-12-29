@@ -73,7 +73,7 @@ contract Bit24Masks13 is WrappedPqzRegulatedToken {
     }
 }
 
-/// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-35 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
+/// Group 3h, T61 (spec 2026-11-06-pqz-proof-path §5, O10; CTR-PQZ-0035 draft): bit 24 `PQZ_PROOF`, valid on the PQZ kinds 4, 5,
 /// 12, 13 only; any holder (EOA, single-key UA, `msig`, contract), granted with the issuer seat (`ISSUER_BITS`), never
 /// contract-only, never delay-relaxed; `setProofStore(next)` gated by `use(24)`, `NONE` <-> `LOG` from the next debit, the
 /// current value a no-op without an event; disabling the bit freezes the value; relayed by the router as `mtxSetProofStore`
@@ -429,7 +429,7 @@ contract GovProofBitTest is PqzOffchainBase {
     }
 
     // keccak256(abi.encode(mtxSelectors().selectors)) at 6dbb5d3d (T60), before bit 24: 10 entries on 4 and 12, 18 on 5 and 13;
-    // the three-key model (CTR-PQZ-40, -41): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
+    // the three-key model (CTR-PQZ-0040, -0041): the two single-transfer selectors move (`PqzTransferArgs`) and `mtxRollOverSigned`
     // is appended, 11 / 19: 4 0xf6b2b024… -> 0x7af66375…, 5 0x2138d643… -> 0xeb88d7e0…
     bytes32 internal constant MTX_SELECTORS_4 = 0x7af66375a489083c22331c992edb126d2234e82ee5f26d10915bf2370531619d;
     bytes32 internal constant MTX_SELECTORS_5 = 0xeb88d7e0190996fd39d24638f13302395d2454b08ccdf39841ec4cbd676940df;

@@ -1,4 +1,4 @@
-//! SCaaS NEAR escrow relay-fee router (spec §3.8 "Escrow router", §2 rows 8–14; CTR-MTX-16, CTR-MTX-27; rulings R2,
+//! SCaaS NEAR escrow relay-fee router (spec §3.8 "Escrow router", §2 rows 8–14; CTR-MTX-0016, CTR-MTX-0027; rulings R2,
 //! R10, T10 pre-flight a–g). A token fee for a call on another contract: two contracts cannot settle in one receipt, so
 //! the payment is held at the token first and settled by a callback; refund wins whenever the call's success is not
 //! proven. One `relay` transaction:
@@ -21,7 +21,7 @@
 //!    and, with a deposit, executor `return_deposit(relayer, target_deposit)` (only a failed receipt refunds its
 //!    deposit, and it lands at the executor).
 //! 5. `on_settle`: both done → the entry deleted, its deposit back to the relayer that staked it, `relay_fee_paid` on a
-//!    release only (NET-NEAR-07); a token settle that failed leaves the entry for the timeout (refund wins); a deposit
+//!    release only (NET-NEAR-0007); a token settle that failed leaves the entry for the timeout (refund wins); a deposit
 //!    return that failed (the refund not landed yet) leaves it as `Owed`, forwarded by `relay_timeout`.
 //!
 //! `relay_timeout(ref)`, anyone, after the deadline, while no settlement is in flight: refunds (the call's success can no
@@ -133,7 +133,7 @@ pub struct Check {
 
 #[near(event_json(standard = "scaas"))]
 pub enum Event {
-    /// CTR-MTX-27: the payment for the call on `target` was released to `payee` (the relayer in open mode).
+    /// CTR-MTX-0027: the payment for the call on `target` was released to `payee` (the relayer in open mode).
     #[event_version("1.0.0")]
     RelayFeePaid {
         r#ref: String,

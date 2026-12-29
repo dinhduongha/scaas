@@ -8,7 +8,7 @@ import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 
-/// Plan T30 (regulated-kinds spec §3.3, §4.3; CTR-GOV-17, never lose ciphertext; I8): on kinds 10 and 11 `FORCE` moves the
+/// Plan T30 (regulated-kinds spec §3.3, §4.3; CTR-GOV-0017, never lose ciphertext; I8): on kinds 10 and 11 `FORCE` moves the
 /// subject's public balance only. A frozen Zether UA holding a public (UA-ledger) balance and a shielded one is forced:
 /// its public balance moves to the beneficiary, and the call reads and writes no slot of `scaas.zether` (the fields, the
 /// subject's `Account`), by state diff; the account state, `totalShielded` and the pool are unchanged. Control: a shield to

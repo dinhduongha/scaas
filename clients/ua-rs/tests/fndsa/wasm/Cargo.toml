@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-# CLI-UAL-66: the Falcon gate in wasm32 (run.sh): tests/fndsa/rows.rs and tests/fndsa/sign.rs through ua-rs built for
+# CLI-UAL-0066: the Falcon gate in wasm32 (run.sh): tests/fndsa/rows.rs and tests/fndsa/sign.rs through ua-rs built for
 # wasm32-unknown-unknown (falcon-rs's round-3 module), a cdylib for the wasm-bindgen CLI and Node. Test-only (`vectors`),
 # never shipped. Its own lockfile. UNAUDITED.
 [package]

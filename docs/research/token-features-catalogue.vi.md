@@ -38,13 +38,13 @@ quyết được ưu tiên (AGENTS.md, "Which source wins").
   `_regFeeTo`), trước khi đóng băng EVM (EVM freeze). Mọi thứ khác nằm trong các hợp đồng riêng, làm việc với bất kỳ
   token nào thông qua các lệnh gọi `mtx*` và các khoản thanh toán. Những hợp đồng này có thể được thêm sau khi đóng băng
   dưới dạng mục mới trong catalogue. §3 biến nguyên tắc này thành ba phép kiểm tra và bổ sung ba hệ quả: tính năng trong
-  token chỉ tồn tại trên các loại có quản lý (CTR-GOV-03); chúng không hữu ích trên các loại bảo mật (confidential) 10–13,
+  token chỉ tồn tại trên các loại có quản lý (CTR-GOV-0003); chúng không hữu ích trên các loại bảo mật (confidential) 10–13,
   vì người nắm giữ có thể che chắn (shield) để thoát khỏi chúng; và loại 13 không còn byte nào cho chúng.
 - **Bốn mục của câu trả lời đầu tiên mâu thuẫn với các phán quyết của chủ dự án đã có** (§3.3). SNAPSHOT trong token bị
-  loại bỏ bởi CTR-AS-11 ("no balance checkpoints in tokens" — không lưu điểm kiểm tra số dư trong token). SPLIT dưới dạng
-  hệ số tỷ lệ và lãi suất qua chỉ số bị loại bỏ bởi CTR-AS-12 và asset-suite §1 ("balances never rebase" — số dư không bao
+  loại bỏ bởi CTR-AS-0011 ("no balance checkpoints in tokens" — không lưu điểm kiểm tra số dư trong token). SPLIT dưới dạng
+  hệ số tỷ lệ và lãi suất qua chỉ số bị loại bỏ bởi CTR-AS-0012 và asset-suite §1 ("balances never rebase" — số dư không bao
   giờ được điều chỉnh lại). Kho vesting (vesting vault) đã được thay bằng một bản sao `VestingGrant` cho mỗi khoản cấp
-  (CTR-AS-10). Mua lại khi đáo hạn đã là một `ExchangeOffer`. Chỉ còn việc dừng chuyển nhượng khi đáo hạn là thuộc về
+  (CTR-AS-0010). Mua lại khi đáo hạn đã là một `ExchangeOffer`. Chỉ còn việc dừng chuyển nhượng khi đáo hạn là thuộc về
   token. Ghi chú này tuân theo các phán quyết đó; §9 chỉ đề nghị chủ dự án xác nhận chúng.
 - **Những gì đi vào token trước khi đóng băng** (trên loại 8 và 9; bị từ chối trên 10–13): LOCKUP, TRANSFER_LIMIT,
   OWNERSHIP_CAP, CLASS_CAP (trần tổng hợp cho một nhóm người nắm giữ, chẳng hạn room ngoại), HOLDER_CAP,
@@ -70,7 +70,7 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 | Mã + tính năng | Tương tự ngoài đời thực | Cơ chế | Nơi nằm | Đóng băng | Ưu tiên |
 |---|---|---|---|---|---|
 | [A1](#a1) LOCKUP | Phong tỏa sau IPO, thời gian nắm giữ chứng khoán hạn chế chuyển nhượng | Số lượng bị phong tỏa theo tài khoản đến một ngày; chỉ áp lên đơn vị được giao cho người nắm giữ. | token | trước | P1 |
-| [A2](#a2) VESTING | Cấp cổ phần cho nhân viên, mở khóa token cho nhà đầu tư | Mỗi khoản cấp một bản sao `VestingGrant`, `release()` không cần cấp phép (CTR-AS-10: không phải kho). | riêng (đã có, SPECIFIED) | sau | E / P2 (xây dựng) |
+| [A2](#a2) VESTING | Cấp cổ phần cho nhân viên, mở khóa token cho nhà đầu tư | Mỗi khoản cấp một bản sao `VestingGrant`, `release()` không cần cấp phép (CTR-AS-0010: không phải kho). | riêng (đã có, SPECIFIED) | sau | E / P2 (xây dựng) |
 | [A3](#a3) CLAWBACK | Điều khoản malus và thu hồi, "bad leaver" | Tùy chọn `clawbackUntil` của `VestingGrant` cho phần chưa giải ngân; phần đã giải ngân chỉ qua `FORCE` có hồ sơ. | riêng | sau | P3 |
 | [A4](#a4) TERM_DEPOSIT | Tiền gửi có kỳ hạn, chứng chỉ tiền gửi | Mỗi sản phẩm một bản sao kho; rút trước hạn nhận gốc trừ tiền phạt; lãi do nhà phát hành cấp vốn. | riêng | sau | P2 |
 | [A5](#a5) NOTICE_ACCOUNT | Tài khoản tiền gửi có báo trước | Kho của A4 với `requestWithdraw`, nhận được sau thời gian báo trước (mẫu yêu cầu và nhận của ERC-7540). | riêng | sau | P3 |
@@ -81,11 +81,11 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 
 | Mã + tính năng | Tương tự ngoài đời thực | Cơ chế | Nơi nằm | Đóng băng | Ưu tiên |
 |---|---|---|---|---|---|
-| [B1](#b1) SNAPSHOT / ngày đăng ký cuối cùng | Ngày chốt quyền nhận cổ tức hoặc dự họp | Node lập chỉ mục số dư tại block đăng ký; điểm kiểm tra trong token bị loại bỏ (CTR-AS-11). | node | — | R trong token; bộ dựng của node E |
-| [B2](#b2) DISTRIBUTION | Cổ tức, coupon | `Distribution`: nhận kiểu kéo theo từng lá Merkle, `sweep` sau khi hết hạn (CTR-AS-11). | riêng (đã có, SPECIFIED) | sau | E / P2 (xây dựng) |
+| [B1](#b1) SNAPSHOT / ngày đăng ký cuối cùng | Ngày chốt quyền nhận cổ tức hoặc dự họp | Node lập chỉ mục số dư tại block đăng ký; điểm kiểm tra trong token bị loại bỏ (CTR-AS-0011). | node | — | R trong token; bộ dựng của node E |
+| [B2](#b2) DISTRIBUTION | Cổ tức, coupon | `Distribution`: nhận kiểu kéo theo từng lá Merkle, `sweep` sau khi hết hạn (CTR-AS-0011). | riêng (đã có, SPECIFIED) | sau | E / P2 (xây dựng) |
 | [B3](#b3) KHẤU TRỪ TẠI NGUỒN | Thuế khấu trừ tại nguồn trên cổ tức | Các lá tính ròng ngoài chuỗi, thêm một lá cho mỗi cơ quan thuế; không đổi hợp đồng. | node / client | — | P2 (việc của client) |
 | [B4](#b4) CỔ PHIẾU THƯỞNG, cổ tức bằng cổ phiếu, DRIP | Phát hành cổ phiếu thưởng, cổ tức bằng cổ phiếu, tái đầu tư cổ tức | Minter phát hành vào một `Distribution` của cùng token; DRIP là một tùy chọn nhận mới. | riêng (đã có; tùy chọn DRIP mới) | sau | E; DRIP P3 |
-| [B5](#b5) SPLIT / gộp cổ phiếu | Chia tách, gộp cổ phiếu | Chuyển sang token mới qua một `ExchangeOffer` (CTR-AS-12); không có hệ số tỷ lệ. | riêng (đã có) | sau | E; hệ số tỷ lệ R |
+| [B5](#b5) SPLIT / gộp cổ phiếu | Chia tách, gộp cổ phiếu | Chuyển sang token mới qua một `ExchangeOffer` (CTR-AS-0012); không có hệ số tỷ lệ. | riêng (đã có) | sau | E; hệ số tỷ lệ R |
 | [B6](#b6) PHÁT HÀNH QUYỀN MUA | Quyền ưu tiên mua, chuyển nhượng được hoặc không | Một `Distribution` token quyền, rồi một `RightsOffer` nhận quyền cộng tiền mặt. | riêng | sau | P3 |
 | [B7](#b7) MUA LẠI / CHÀO MUA CÔNG KHAI | Chào mua giá cố định, đấu giá kiểu Hà Lan, mua lại trên thị trường | Giá cố định: `ExchangeOffer` có `capIn`; thị trường: lệnh mua trên DEX; kiểu Hà Lan: bản sao mới. | đã có; kiểu Hà Lan riêng | sau | E / P3 |
 | [B8](#b8) MATURITY | Trái phiếu ngừng giao dịch khi đáo hạn | Sau `maturityAt` chỉ còn đốt hoặc gửi đến `ExchangeOffer` mua lại; `accelerate` chỉ làm sớm hơn. | token | trước | P1 |
@@ -93,7 +93,7 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 | [B10](#b10) QUỸ TRẢ NỢ DẦN | Nhà phát hành thu hồi dần một phần đợt phát hành mỗi năm | Lệnh mua trên DEX hoặc `ExchangeOffer` có cấp vốn; lịch là một `VestingGrant` chảy vào lời chào. | đã có (kết hợp) | sau | E (mẫu P3) |
 | [B11](#b11) CHUYỂN ĐỔI | Trái phiếu chuyển đổi, cổ phần ưu đãi sang phổ thông, chứng quyền | Tự nguyện: `ExchangeOffer`; bắt buộc: dừng theo B8 rồi nhận; chứng quyền: hợp đồng hai đầu vào của B6. | đã có / hợp đồng của B6 | sau | E / P3 |
 | [B12](#b12) SÁP NHẬP, tách doanh nghiệp, đổi tên | Sáp nhập, chào hoán hoán đổi, tách doanh nghiệp | Sáp nhập: `ExchangeOffer` cũ → mới; tách: `Distribution`; tên bất biến nên chuyển đổi hoặc công bố. | đã có | sau | E |
-| [B13](#b13) BỎ PHIẾU / ủy quyền | Đại hội cổ đông, bỏ phiếu ủy quyền | Chủ dự án nói "chưa phải lúc này"; sẽ cần điểm kiểm tra trong token, mở lại CTR-AS-11. | — | — | P3 / R hôm nay |
+| [B13](#b13) BỎ PHIẾU / ủy quyền | Đại hội cổ đông, bỏ phiếu ủy quyền | Chủ dự án nói "chưa phải lúc này"; sẽ cần điểm kiểm tra trong token, mở lại CTR-AS-0011. | — | — | P3 / R hôm nay |
 
 **C. Ngân hàng và thanh toán** ([§4.3](#43-c-ngân-hàng-và-thanh-toán))
 
@@ -103,16 +103,16 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 | [C2](#c2) KÝ QUỸ có trọng tài; L/C; bảo lãnh | Đại lý ký quỹ, tín dụng thư (UCP 600), bảo lãnh theo yêu cầu (URDG 758) | `ArbiterEscrow`: trọng tài chấp nhận hoặc từ chối hash chứng từ; hết hạn thì tiền về người mua. | riêng | sau | P2 |
 | [C3](#c3) TRANSFER_LIMIT | Quy tắc tần suất AML, hạn mức chuyển tiền ngày, hạng ví e-money | Bộ đếm theo cửa sổ cho mỗi tài khoản; hạn mức theo hạng lấy từ cờ `ComplianceRegistry`, bảng cố định lúc tạo. | token | trước | P1 |
 | [C4](#c4) Thời hạn CHARGEBACK | Bồi hoàn thẻ, quyền rút lại giao dịch của người tiêu dùng | `SettlementEscrow` giữ khoản thanh toán trong một cửa sổ; người trả có thể khiếu nại; trọng tài quyết định. | riêng (một chế độ của C2) | sau | P3 |
-| [C5](#c5) LÃI SUẤT / PHÍ LƯU GIỮ | Lãi tiết kiệm, lãi suất âm, phí nắm giữ | Kho có giá cổ phần tăng hoặc giảm theo lãi được cấp vốn; không có chỉ số trong token (CTR-AS-12). | riêng | sau | P3; chỉ số trong token R |
+| [C5](#c5) LÃI SUẤT / PHÍ LƯU GIỮ | Lãi tiết kiệm, lãi suất âm, phí nắm giữ | Kho có giá cổ phần tăng hoặc giảm theo lãi được cấp vốn; không có chỉ số trong token (CTR-AS-0012). | riêng | sau | P3; chỉ số trong token R |
 | [C6](#c6) THỪA KẾ | Người thụ hưởng khi qua đời, tài khoản ngủ đông, người thi hành di chúc | Khôi phục bằng người giám hộ UA và `SmartKeyAccount`; `HeirSwitch` tùy chọn theo mẫu §5; lệnh tòa qua `FORCE`. | riêng / tài khoản | sau | P3 |
-| [C7](#c7) LỆNH CHUYỂN TIỀN ĐỊNH KỲ | Lệnh chuyển tiền định kỳ của ngân hàng | `MandateWallet`: người được ủy quyền trả cho người nhận đã duyệt trong hạn mức; node chạy lịch (CTR-ACC-06). | đã có (BUILT) | — | E |
+| [C7](#c7) LỆNH CHUYỂN TIỀN ĐỊNH KỲ | Lệnh chuyển tiền định kỳ của ngân hàng | `MandateWallet`: người được ủy quyền trả cho người nhận đã duyệt trong hạn mức; node chạy lịch (CTR-ACC-0006). | đã có (BUILT) | — | E |
 | [C8](#c8) QUÉT SỐ DƯ / gộp quỹ | Quét về số dư không hoặc mục tiêu, gộp quỹ danh nghĩa | Mỗi công ty con một `MandateWallet` trả về tài khoản chính; node tính phần vượt; tùy chọn `keepAtLeast`. | đã có + node; tùy chọn riêng | sau | P3 |
 | [C9](#c9) TÀI KHOẢN PHỤ | Tài khoản phụ, tài khoản ảo | Nhiều id UA cho một chủ thể, hoặc một `MandateWallet` cho mỗi mục đích, cộng `entryRef` / `PayMeta`. | đã có | — | E |
 | [C10](#c10) CHIA THANH TOÁN | Hoa hồng sàn, phí đại lý, chia sẻ doanh thu | Bản sao `PaymentSplitter` với người nhận và tỷ lệ ppm cố định; chi trả hoặc để từng người tự nhận. | riêng | sau | P2 |
 | [C11](#c11) RỔ ĐA TIỀN TỆ | Rổ tiền tệ | `WRAPPED` với 1–8 chân theo tỷ lệ cố định hoặc điều chỉnh được. | đã có (BUILT) | — | E |
 | [C12](#c12) QUỸ CHUNG | Tiền tiêu vặt, công tác phí, trợ cấp | `StipendFund` (§5): tiền gộp chung, hạn mức rút theo ngày cho từng thành viên, cộng dồn có trần. | riêng | sau | P2 |
 | [C13](#c13) THẤU CHI / hạn mức tín dụng | Thấu chi, hạn mức tín dụng | Cho vay ngoài phạm vi; tối đa là ký quỹ do bên cho vay cấp vốn, hạn mức §5 làm giới hạn giải ngân. | riêng | sau | P3 |
-| [C14](#c14) Tài sản NGỦ ĐÔNG | Sung công tài sản không người nhận | Chỉ `FORCE` có hồ sơ mới di chuyển số dư (CTR-TOK-10), nên sung công là một lệnh đã ghi nhận. | đã có | — | E |
+| [C14](#c14) Tài sản NGỦ ĐÔNG | Sung công tài sản không người nhận | Chỉ `FORCE` có hồ sơ mới di chuyển số dư (CTR-TOK-0010), nên sung công là một lệnh đã ghi nhận. | đã có | — | E |
 
 **D. Tuân thủ** ([§4.4](#44-d-tuân-thủ))
 
@@ -131,7 +131,7 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 | [D11](#d11) PHÂN VÙNG / đợt | Phân vùng ERC-1410, các loại cổ phần | Một số dư cho mỗi người nắm giữ trên mỗi token; mỗi nhóm là token riêng, chuyển qua `ExchangeOffer`. | — (R trong token) | — | R; P3 như loại đa token sau này |
 | [D12](#d12) TÀI LIỆU | Bản cáo bạch và thông báo (ERC-1643) | `termsHash` và `documentHash` đã có; danh sách có phiên bản là một `DocumentRegistry` riêng nhỏ. | riêng | sau | P3 |
 | [D13](#d13) MÃ HẠN CHẾ CHUYỂN NHƯỢNG | `detectTransferRestriction` của ERC-1404 | View `canTransfer(from, to, value)` trên loại 8 và 9, trả về một mã lý do. | token (view) | trước | P1 |
-| [D14](#d14) HẾT HẠN ĐIỂM THƯỞNG | Điểm thưởng khách hàng có hạn dùng | Bị loại bỏ trên số dư (CTR-AS-14); hết hạn là khi lời chào đổi kết thúc. | — | — | R |
+| [D14](#d14) HẾT HẠN ĐIỂM THƯỞNG | Điểm thưởng khách hàng có hạn dùng | Bị loại bỏ trên số dư (CTR-AS-0014); hết hạn là khi lời chào đổi kết thúc. | — | — | R |
 
 **E. Quỹ** ([§4.5](#45-e-quỹ))
 
@@ -175,19 +175,19 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
 
 | Quy tắc | Nơi được nêu | Ý nghĩa đối với danh mục này |
 |---|---|---|
-| Một quy tắc trên mọi chuỗi | AGENTS.md "Rules that do not bend"; NET-ALL-17 (bộ tài sản theo từng họ chuỗi phải thỏa mọi quy tắc hoặc sửa quy tắc đó) | Không tính năng nào có biến thể L1 / L2 hay theo loại chuỗi. Một tính năng có thể khác nhau **theo loại (kind)** (bit 8 `ALLOWLIST` đã bị từ chối trên 10–13), không bao giờ theo chuỗi. |
-| Tham số tường minh có tên | CTR-MTX-29; AGENTS.md | Mỗi mục dưới đây có các tham số có tên, có kiểu. Không có `bytes` đóng gói các thiết lập. Các giá trị `bytes` duy nhất là bằng chứng (proof), bản mã, khóa, chữ ký hoặc một `PayMeta.body`. |
-| Mọi `mtx*` thay đổi trạng thái đều chuyển tiếp được (relayable), kể cả với phí 0 | AGENTS.md; CTR-MTX-30 (một điểm vào có chữ ký cho mỗi thao tác); CTR-GOV-15 (quản trị thông qua `GovernanceRouter`, chế độ phí `NONE`) | Mỗi thao tác mới có một `mtx<Op>(UAEnvelope, …, UASig)`. Các quyền quản trị được router chuyển tiếp; hợp đồng được quản trị không có bản sao `mtx`. |
-| Không EIP-7702 | CTR-UA-24 | Thành viên, người góp quỹ, người nắm giữ và người nhận cầm cố ký bằng khóa của chính họ. Không có mã EOA được ủy quyền. |
-| Không nâng cấp thứ đã triển khai | CTR-TOK-10, CTR-TOK-18, CTR-AS-15 | Một tính năng mới nghĩa là một bản phát hành mới trong catalogue của factory, hoặc một hợp đồng mới. Một token không bao giờ có thêm tính năng sau khi tạo; nó chỉ có thể mất bớt (`disableFeature`). |
-| Bản mã nằm trong trạng thái | AGENTS.md "Never lose ciphertext"; CTR-PQZ-23 | Không tính năng nào đọc, di chuyển hay thay thế số dư được che chắn. |
-| Các loại bảo mật chỉ tác động lên số dư công khai | CTR-GOV-13, CTR-GOV-17 | Trên 10–13, một cơ chế kiểm soát chỉ thấy được số dư công khai và tên công khai. Mọi giới hạn đều bị thoát bằng cách che chắn (§3.4). |
-| Kích thước loại 13: "giảm, không bao giờ `_above64KiB`" | chủ dự án 2026-11-06 (regulated-kinds spec §6.2); CTR-GOV-19 | `WrappedPqzRegulatedToken` đo được 62,285 B sau T32. Như vậy còn 2,227 B dưới vạch dừng 64,512 B, và riêng nhóm 3e đã cần thêm +2.3 đến +4.0 KB ở đó (pay-meta-tax spec §6.4). Loại 13 không còn chỗ cho tính năng mới. |
-| Một giao dịch chuyển thường vẫn là "+0"; một bản cài đặt có quản lý cho mỗi loại, không bao giờ cho mỗi tính năng | CTR-GOV-03, CTR-GOV-11 | Tính năng trong token chỉ đi vào các loại có quản lý 8–13, dưới dạng bit mới của bản cài đặt duy nhất cho mỗi loại. Chúng không bao giờ đi vào loại 0–5. |
-| Dải bit | CTR-GOV-10, CTR-GOV-14 | Bit 0–127 thuộc về SCaaS và bit 128–255 thuộc về từng ứng dụng. Bit 0–12 và 15–22 đã được cấp phát, và bit 23 `TAX` là SPECIFIED. Bit 13 và 14 không bao giờ được dùng lại. |
+| Một quy tắc trên mọi chuỗi | AGENTS.md "Rules that do not bend"; NET-ALL-0017 (bộ tài sản theo từng họ chuỗi phải thỏa mọi quy tắc hoặc sửa quy tắc đó) | Không tính năng nào có biến thể L1 / L2 hay theo loại chuỗi. Một tính năng có thể khác nhau **theo loại (kind)** (bit 8 `ALLOWLIST` đã bị từ chối trên 10–13), không bao giờ theo chuỗi. |
+| Tham số tường minh có tên | CTR-MTX-0029; AGENTS.md | Mỗi mục dưới đây có các tham số có tên, có kiểu. Không có `bytes` đóng gói các thiết lập. Các giá trị `bytes` duy nhất là bằng chứng (proof), bản mã, khóa, chữ ký hoặc một `PayMeta.body`. |
+| Mọi `mtx*` thay đổi trạng thái đều chuyển tiếp được (relayable), kể cả với phí 0 | AGENTS.md; CTR-MTX-0030 (một điểm vào có chữ ký cho mỗi thao tác); CTR-GOV-0015 (quản trị thông qua `GovernanceRouter`, chế độ phí `NONE`) | Mỗi thao tác mới có một `mtx<Op>(UAEnvelope, …, UASig)`. Các quyền quản trị được router chuyển tiếp; hợp đồng được quản trị không có bản sao `mtx`. |
+| Không EIP-7702 | CTR-UA-0024 | Thành viên, người góp quỹ, người nắm giữ và người nhận cầm cố ký bằng khóa của chính họ. Không có mã EOA được ủy quyền. |
+| Không nâng cấp thứ đã triển khai | CTR-TOK-0010, CTR-TOK-0018, CTR-AS-0015 | Một tính năng mới nghĩa là một bản phát hành mới trong catalogue của factory, hoặc một hợp đồng mới. Một token không bao giờ có thêm tính năng sau khi tạo; nó chỉ có thể mất bớt (`disableFeature`). |
+| Bản mã nằm trong trạng thái | AGENTS.md "Never lose ciphertext"; CTR-PQZ-0023 | Không tính năng nào đọc, di chuyển hay thay thế số dư được che chắn. |
+| Các loại bảo mật chỉ tác động lên số dư công khai | CTR-GOV-0013, CTR-GOV-0017 | Trên 10–13, một cơ chế kiểm soát chỉ thấy được số dư công khai và tên công khai. Mọi giới hạn đều bị thoát bằng cách che chắn (§3.4). |
+| Kích thước loại 13: "giảm, không bao giờ `_above64KiB`" | chủ dự án 2026-11-06 (regulated-kinds spec §6.2); CTR-GOV-0019 | `WrappedPqzRegulatedToken` đo được 62,285 B sau T32. Như vậy còn 2,227 B dưới vạch dừng 64,512 B, và riêng nhóm 3e đã cần thêm +2.3 đến +4.0 KB ở đó (pay-meta-tax spec §6.4). Loại 13 không còn chỗ cho tính năng mới. |
+| Một giao dịch chuyển thường vẫn là "+0"; một bản cài đặt có quản lý cho mỗi loại, không bao giờ cho mỗi tính năng | CTR-GOV-0003, CTR-GOV-0011 | Tính năng trong token chỉ đi vào các loại có quản lý 8–13, dưới dạng bit mới của bản cài đặt duy nhất cho mỗi loại. Chúng không bao giờ đi vào loại 0–5. |
+| Dải bit | CTR-GOV-0010, CTR-GOV-0014 | Bit 0–127 thuộc về SCaaS và bit 128–255 thuộc về từng ứng dụng. Bit 0–12 và 15–22 đã được cấp phát, và bit 23 `TAX` là SPECIFIED. Bit 13 và 14 không bao giờ được dùng lại. |
 | Không hoàn tác tại chỗ | [architecture.md §2](../architecture.md) ("Three properties") | Đảo ngược là một giao dịch bù trừ mới: hoàn tiền, giải phóng khỏi ký quỹ, hoặc chuyển giao cưỡng chế dựa trên một hồ sơ. Các khoản bồi hoàn (chargeback) dưới đây được xây theo cách đó. |
-| Không có dữ liệu cá nhân trên chuỗi; trung lập về thị trường | [architecture.md §10](../architecture.md#data-protection); ARCH-POS-04 | Người thụ hưởng, địa chỉ giao hàng, số hóa đơn và dữ liệu travel rule chỉ lên chuỗi dưới dạng cam kết có muối (salted commitment). Ví dụ quốc gia (room ngoại của Việt Nam) chỉ là ví dụ, không bao giờ là giao thức. |
-| Số dư không bao giờ được điều chỉnh lại (rebase); không có điểm kiểm tra trong token | CTR-AS-11, CTR-AS-12 (chủ dự án) | Không giữ hệ số tỷ lệ, chỉ số lãi suất hay điểm kiểm tra nào trong số dư của token. |
+| Không có dữ liệu cá nhân trên chuỗi; trung lập về thị trường | [architecture.md §10](../architecture.md#data-protection); ARCH-POS-0004 | Người thụ hưởng, địa chỉ giao hàng, số hóa đơn và dữ liệu travel rule chỉ lên chuỗi dưới dạng cam kết có muối (salted commitment). Ví dụ quốc gia (room ngoại của Việt Nam) chỉ là ví dụ, không bao giờ là giao thức. |
+| Số dư không bao giờ được điều chỉnh lại (rebase); không có điểm kiểm tra trong token | CTR-AS-0011, CTR-AS-0012 (chủ dự án) | Không giữ hệ số tỷ lệ, chỉ số lãi suất hay điểm kiểm tra nào trong số dư của token. |
 
 ## 3. Một tính năng nằm ở đâu
 
@@ -200,7 +200,7 @@ xong trước khi đóng băng EVM hay không; "—" khi câu hỏi không đặ
    quỹ. Nếu có, nó là một hợp đồng **SEPARATE** (riêng), làm việc với mọi loại 0–13 (với 10–13, là đơn vị công khai). Ví dụ:
    tạm giữ và thu tiền, vesting, phân phối, và quỹ chung của §5.
 3. **Có thể tính nó ngoài chuỗi từ các sự kiện đã hoàn tất (finalized), bởi bất kỳ ai, với cùng kết quả không?** Nếu có, nó
-   thuộc về **NODE** và các client. Ví dụ: ảnh chụp số dư cho ngày đăng ký cuối cùng (CTR-AS-11), sổ cổ đông (cap table)
+   thuộc về **NODE** và các client. Ví dụ: ảnh chụp số dư cho ngày đăng ký cuối cùng (CTR-AS-0011), sổ cổ đông (cap table)
    (asset-suite §9) và lãi dồn tích để định giá.
 
 ```mermaid
@@ -219,25 +219,25 @@ flowchart TD
 
 Một bit mới bên trong token là mã mới trong bản cài đặt có quản lý của loại đó. Sau khi đóng băng nó vẫn có thể đến, nhưng
 chỉ dưới dạng một bản phát hành mới của loại 8 và 9, trong catalogue của factory (`deployImplementation(kind, version, …)`),
-kèm một đợt kiểm toán bổ sung. Các token tạo trước đó không bao giờ có nó (CTR-TOK-10). Một hợp đồng riêng không cần thay
+kèm một đợt kiểm toán bổ sung. Các token tạo trước đó không bao giờ có nó (CTR-TOK-0010). Một hợp đồng riêng không cần thay
 đổi token nào: nó là mã mới và có thể được kiểm toán riêng. Đó là toàn bộ sự bất cân xứng chi phí đằng sau nguyên tắc này.
 
 ### 3.3 Các phán quyết của chủ dự án mà câu trả lời đầu tiên chưa tuân theo
 
 | Câu trả lời đầu tiên | Quy tắc hiện có | Ghi chú này làm gì |
 |---|---|---|
-| SNAPSHOT / ngày đăng ký cuối cùng trong token (điểm kiểm tra, +20–40 k gas mỗi giao dịch chuyển) | **CTR-AS-11 (chủ dự án):** "Merkle distribution off a node-indexed snapshot, no balance checkpoints in tokens" (phân phối Merkle dựa trên snapshot do node lập chỉ mục, không có điểm kiểm tra số dư trong token); asset-suite §1 liệt kê "balance checkpoints in any token" là không được bao gồm | Giữ snapshot do node lập chỉ mục. SNAPSHOT trong token được đánh dấu "bị loại bỏ" (§4.2 B1). Nó chỉ cần cho bỏ phiếu trên chuỗi, việc mà chủ dự án đã hoãn. §9 Q9 đề nghị chủ dự án xác nhận. |
-| SPLIT / gộp cổ phiếu / cổ phiếu thưởng dưới dạng hệ số tỷ lệ toàn cục | **CTR-AS-12 (chủ dự án):** chia tách là chuyển đổi sang token mới qua một `ExchangeOffer`; "a scaled view is rejected" (góc nhìn theo tỷ lệ bị bác bỏ) | Dùng chuyển đổi. Phát hành cổ phiếu thưởng là một `Distribution` các đơn vị mới phát hành. |
-| Lãi suất hoặc phí lưu giữ (demurrage) qua chỉ số | asset-suite §1: "rebasing, scaled balances … on-chain coupon schedules, interest accrual" không được bao gồm; CTR-AS-12 "balances never rebase" | Lãi suất đi vào một kho riêng có giá cổ phần tăng dần (kiểu ERC-4626: số dư không đổi, giá thay đổi), hoặc vào các đợt phân phối coupon có cấp vốn. |
-| Một `VestingVault` riêng | **CTR-AS-10 (chủ dự án):** một bản sao EIP-1167 cho mỗi khoản cấp, "not a vault" (không phải kho); nó thay thế `IVestingVault` trước đây | Dùng `VestingGrant` (SPECIFIED) và thêm thu hồi (claw-back) như một phần mở rộng. |
-| MATURITY / mua lại theo mệnh giá trong token | CTR-AS-12 / CTR-AS-13: mua lại trái phiếu khi đáo hạn là một `ExchangeOffer` (không thể đóng, đốt) | Mua lại vẫn nằm trong lời chào. Điều chỉ token làm được là **dừng chuyển nhượng** sau đáo hạn (§4.2 B8). |
-| Điểm thưởng khách hàng thân thiết có hạn | asset-suite §7 (CTR-AS-14): "Points and vouchers do not expire on chain (balances never change); expiry is the end of the issuer's redemption offer" (điểm và phiếu không hết hạn trên chuỗi; hết hạn là khi lời chào đổi của nhà phát hành kết thúc) | Hết hạn vẫn là khi lời chào đổi kết thúc. Hết hạn theo lô và theo không hoạt động bị loại bỏ (§4.4 D14). |
+| SNAPSHOT / ngày đăng ký cuối cùng trong token (điểm kiểm tra, +20–40 k gas mỗi giao dịch chuyển) | **CTR-AS-0011 (chủ dự án):** "Merkle distribution off a node-indexed snapshot, no balance checkpoints in tokens" (phân phối Merkle dựa trên snapshot do node lập chỉ mục, không có điểm kiểm tra số dư trong token); asset-suite §1 liệt kê "balance checkpoints in any token" là không được bao gồm | Giữ snapshot do node lập chỉ mục. SNAPSHOT trong token được đánh dấu "bị loại bỏ" (§4.2 B1). Nó chỉ cần cho bỏ phiếu trên chuỗi, việc mà chủ dự án đã hoãn. §9 Q9 đề nghị chủ dự án xác nhận. |
+| SPLIT / gộp cổ phiếu / cổ phiếu thưởng dưới dạng hệ số tỷ lệ toàn cục | **CTR-AS-0012 (chủ dự án):** chia tách là chuyển đổi sang token mới qua một `ExchangeOffer`; "a scaled view is rejected" (góc nhìn theo tỷ lệ bị bác bỏ) | Dùng chuyển đổi. Phát hành cổ phiếu thưởng là một `Distribution` các đơn vị mới phát hành. |
+| Lãi suất hoặc phí lưu giữ (demurrage) qua chỉ số | asset-suite §1: "rebasing, scaled balances … on-chain coupon schedules, interest accrual" không được bao gồm; CTR-AS-0012 "balances never rebase" | Lãi suất đi vào một kho riêng có giá cổ phần tăng dần (kiểu ERC-4626: số dư không đổi, giá thay đổi), hoặc vào các đợt phân phối coupon có cấp vốn. |
+| Một `VestingVault` riêng | **CTR-AS-0010 (chủ dự án):** một bản sao EIP-1167 cho mỗi khoản cấp, "not a vault" (không phải kho); nó thay thế `IVestingVault` trước đây | Dùng `VestingGrant` (SPECIFIED) và thêm thu hồi (claw-back) như một phần mở rộng. |
+| MATURITY / mua lại theo mệnh giá trong token | CTR-AS-0012 / CTR-AS-0013: mua lại trái phiếu khi đáo hạn là một `ExchangeOffer` (không thể đóng, đốt) | Mua lại vẫn nằm trong lời chào. Điều chỉ token làm được là **dừng chuyển nhượng** sau đáo hạn (§4.2 B8). |
+| Điểm thưởng khách hàng thân thiết có hạn | asset-suite §7 (CTR-AS-0014): "Points and vouchers do not expire on chain (balances never change); expiry is the end of the issuer's redemption offer" (điểm và phiếu không hết hạn trên chuỗi; hết hạn là khi lời chào đổi của nhà phát hành kết thúc) | Hết hạn vẫn là khi lời chào đổi kết thúc. Hết hạn theo lô và theo không hoạt động bị loại bỏ (§4.4 D14). |
 | Ký quỹ có trọng tài | asset-suite §1: riêng, "[tender.md](../contracts/tender.md)"; tender.md không đặc tả nó | Giữ là hợp đồng riêng (§4.3 C2). |
 
 ### 3.4 Các loại bảo mật 10–13
 
 Trên một loại bảo mật, mọi giới hạn theo từng tài khoản đều có thể bị thoát. Người nắm giữ che chắn các đơn vị công khai
-của mình, gửi chúng bằng một giao dịch chuyển có bằng chứng không nêu tên người nhận (CTR-GOV-17: không phép kiểm tra nào
+của mình, gửi chúng bằng một giao dịch chuyển có bằng chứng không nêu tên người nhận (CTR-GOV-0017: không phép kiểm tra nào
 đọc `yTo` hay một thành viên vòng (ring member)), và người nhận gỡ che chắn (unshield) chúng. Vì vậy, một trần sở hữu, trần
 số người nắm giữ, giới hạn tần suất hay phong tỏa có thời hạn trên số dư công khai không giới hạn được gì mà người nắm giữ
 muốn bảo vệ. Các điểm duy nhất mà một giới hạn có thể có hiệu lực là các điểm vào shield và wrap-shield (`_regPayer`). Tiền
@@ -267,7 +267,7 @@ Một tính năng mới cần một trong hai loại bit. Một **bit tham số*
 khi tạo và chỉ có thể bị tắt, như `ALLOWLIST` và `DENYLIST`. Một **bit quyền lực** (power bit) có người nắm giữ, người này
 hành động trong phạm vi `Grant` của mình (`WHOLE` hoặc `LIMITED`), như `FREEZE` và `TAX`. Một quyền lực có thể phong tỏa
 một phần tài sản của người nắm giữ phải được giới hạn như `FREEZE`: thời hạn tối đa, thời gian chờ (cooldown), hoặc sự đồng
-ý của người nắm giữ. Nếu không, nó là một lệnh phong tỏa dưới tên khác, và các giới hạn của CTR-AS-05 sẽ bị lách. Mọi số
+ý của người nắm giữ. Nếu không, nó là một lệnh phong tỏa dưới tên khác, và các giới hạn của CTR-AS-0005 sẽ bị lách. Mọi số
 bit dưới đây đều là "TBD trong dải SCaaS 0–127". Các bit còn trống là từ 24 trở lên (và 13, 14 không bao giờ được dùng lại).
 
 ## 4. Danh mục
@@ -301,10 +301,10 @@ thái chuyển sang state gas.
 <a id="a2"></a>**A2 VESTING** — cliff, tuyến tính hoặc theo bậc, có thể thu hồi hoặc không thể thu hồi.
 - *Tương tự:* cấp cổ phần cho nhân viên, mở khóa token cho nhà đầu tư, trả lương theo dòng (streaming payroll).
 - *Cơ chế:* `VestingGrant`, một bản sao cho mỗi khoản cấp, được cấp vốn theo kiểu phản thực tế (counterfactually), với
-  `release()` không cần cấp phép (CTR-AS-10). Điều này khớp với các thiết kế trên thị trường: OpenZeppelin
+  `release()` không cần cấp phép (CTR-AS-0010). Điều này khớp với các thiết kế trên thị trường: OpenZeppelin
   `VestingWallet`, Sablier Lockup (tuyến tính, động, theo đợt; hủy được hoặc không), và Hedgey (các kế hoạch có thể thu
   hồi).
-- *Bit:* không có. Bên cấp là một bên cố định lúc tạo (CTR-GOV-14).
+- *Bit:* không có. Bên cấp là một bên cố định lúc tạo (CTR-GOV-0014).
 - *Nơi nằm:* EXISTS (SPECIFIED). *Bảo mật:* chỉ đơn vị công khai. *Đóng băng / ưu tiên:* sau khi đóng băng, **E / P2**
   (xây dựng).
 
@@ -313,7 +313,7 @@ thái chuyển sang state gas.
   khoản không cạnh tranh.
 - *Cơ chế:* với các đơn vị chưa giải ngân, một tùy chọn `VestingGrant` `clawbackUntil` với một `clawbackAuthority` cố định
   lúc tạo, người này có thể thu hồi các đơn vị đã vest nhưng chưa giải ngân trước ngày đó. Với các đơn vị đã giải ngân,
-  không có quyền lực ở cấp token: việc thu hồi đi qua `FORCE` dựa trên một lệnh đã ghi nhận (CTR-AS-04), đó là con đường
+  không có quyền lực ở cấp token: việc thu hồi đi qua `FORCE` dựa trên một lệnh đã ghi nhận (CTR-AS-0004), đó là con đường
   theo đúng thủ tục pháp lý (due process).
 - *Bit:* không có (một bên cố định lúc tạo). *Nơi nằm:* SEPARATE, như một phần mở rộng của `VestingGrant` trong một phiên
   bản `AssetFactory` mới. *Bảo mật:* chỉ đơn vị công khai. *Ưu tiên:* **P3**.
@@ -350,15 +350,15 @@ riêng.
 <a id="b1"></a>**B1 SNAPSHOT / ngày đăng ký cuối cùng**
 - *Tương tự:* ngày đăng ký cuối cùng của một đợt chia cổ tức hoặc một cuộc họp.
 - *Cơ chế theo phán quyết:* node lập chỉ mục số dư tại block đăng ký một cách tất định, và ai cũng có thể tính lại
-  (CTR-AS-11). Gốc của `Distribution` được công bố với ít nhất một giờ xem xét trước khi mở nhận. Trên một chuỗi có thanh
+  (CTR-AS-0011). Gốc của `Distribution` được công bố với ít nhất một giờ xem xét trước khi mở nhận. Trên một chuỗi có thanh
   toán nguyên tử, một giao dịch chuyển được thanh toán trong chính block của nó, nên ngày giao dịch không hưởng quyền và
   ngày đăng ký cuối cùng trùng nhau tại block đăng ký (khoảng cách T+1 giữa chúng trên thị trường chứng khoán không tồn tại).
 - *Điểm kiểm tra trong token* (OpenZeppelin đã gỡ `ERC20Snapshot` trong Contracts 5.0 và chỉ sang các điểm kiểm tra của
-  `ERC20Votes`; Polymesh giữ điểm kiểm tra trong chuỗi): **RULED OUT** bởi CTR-AS-11. Chúng chỉ cần thiết cho bỏ phiếu trên
+  `ERC20Votes`; Polymesh giữ điểm kiểm tra trong chuỗi): **RULED OUT** bởi CTR-AS-0011. Chúng chỉ cần thiết cho bỏ phiếu trên
   chuỗi hoặc cho quyền hưởng không cần tin cậy mà không có thời gian xem xét.
 - *Nơi nằm:* NODE. *Ưu tiên:* **R** (trong token); bộ dựng snapshot của node là **E**.
 
-<a id="b2"></a>**B2 DISTRIBUTION** cổ tức và coupon — `Distribution` (CTR-AS-11): nhận theo kiểu kéo (pull) cho mỗi lá Merkle, `sweep`
+<a id="b2"></a>**B2 DISTRIBUTION** cổ tức và coupon — `Distribution` (CTR-AS-0011): nhận theo kiểu kéo (pull) cho mỗi lá Merkle, `sweep`
 sau `expiry`. EXISTS (SPECIFIED). **E / P2** (xây dựng).
 
 <a id="b3"></a>**B3 KHẤU TRỪ TẠI NGUỒN trên các đợt phân phối**
@@ -372,7 +372,7 @@ sau `expiry`. EXISTS (SPECIFIED). **E / P2** (xây dựng).
 của cùng token. DRIP là một tùy chọn khi nhận ("tiền mặt hoặc đơn vị"), dưới dạng hai lá cho mỗi người nắm giữ mà lần nhận
 lấy một: một tùy chọn `Distribution` mới, **P3**.
 
-<a id="b5"></a>**B5 SPLIT / gộp cổ phiếu** — chuyển đổi qua một `ExchangeOffer` (CTR-AS-12). EXISTS. Hệ số tỷ lệ là **R**.
+<a id="b5"></a>**B5 SPLIT / gộp cổ phiếu** — chuyển đổi qua một `ExchangeOffer` (CTR-AS-0012). EXISTS. Hệ số tỷ lệ là **R**.
 
 <a id="b6"></a>**B6 PHÁT HÀNH QUYỀN MUA**
 - *Tương tự:* quyền ưu tiên mua, có thể chuyển nhượng (giao dịch được) hoặc không, với giá đăng ký và thời gian đăng ký, và
@@ -386,7 +386,7 @@ lấy một: một tùy chọn `Distribution` mới, **P3**.
 
 <a id="b7"></a>**B7 MUA LẠI / CHÀO MUA CÔNG KHAI**
 - *Tương tự:* chào mua công khai giá cố định, chào mua theo đấu giá kiểu Hà Lan, mua lại trên thị trường.
-- *Cơ chế:* giá cố định là một `ExchangeOffer` có `capIn`; thị trường mở là một lệnh mua trên DEX (CTR-AS-12). Chào mua
+- *Cơ chế:* giá cố định là một `ExchangeOffer` có `capIn`; thị trường mở là một lệnh mua trên DEX (CTR-AS-0012). Chào mua
   theo đấu giá kiểu Hà Lan (người nắm giữ đặt giá; giá khớp là giá thấp nhất lấp đủ mục tiêu) là một bản sao mới, gần với
   đấu thầu kín trong [tender.md](../contracts/tender.md) nhưng người đặt giá là người nắm giữ.
 - *Nơi nằm:* EXISTS (giá cố định), SEPARATE (Hà Lan). *Ưu tiên:* **E / P3**.
@@ -396,7 +396,7 @@ lấy một: một tùy chọn `Distribution` mới, **P3**.
   phiếu thương mại kết thúc vào ngày đến hạn.
 - *Cơ chế:* một `maturityAt` lúc tạo. Sau thời điểm đó, mọi lần gửi bị từ chối trừ việc đốt và chuyển đến lời chào mua lại
   được chỉ định của token (`redemptionOffer`, một địa chỉ trong `RegulatedParams`). Bản thân việc mua lại vẫn là
-  `ExchangeOffer` không thể đóng (CTR-AS-13). Một quyền lực của nhà phát hành `accelerate(uint64 newMaturity)` chỉ có thể
+  `ExchangeOffer` không thể đóng (CTR-AS-0013). Một quyền lực của nhà phát hành `accelerate(uint64 newMaturity)` chỉ có thể
   làm ngày đó **sớm hơn**, bị giới hạn bởi thời gian báo trước (`newMaturity ≥ now + noticePeriod`). Điều này phục vụ mua
   lại toàn bộ trước hạn (B9), sự kiện vỡ nợ (§6.1), và sự kiện giải thể sukuk (§6.1).
 - *Bit:* một bit tham số MATURITY, cộng một bit quyền lực ACCELERATE (nhà phát hành, chỉ hợp đồng, nới lỏng có độ trễ như
@@ -431,7 +431,7 @@ mới). Tách doanh nghiệp là một `Distribution` của token mới. Đổi 
 là một chuyển đổi hoặc một công bố thông tin. **E**.
 
 <a id="b13"></a>**B13 BỎ PHIẾU / ủy quyền** — chủ dự án nói "chưa phải lúc này" (regulated-kinds spec §1, non-goals). Nếu đến, nó cần điểm
-kiểm tra trong token, điều sẽ mở lại CTR-AS-11. **P3 / R hôm nay**.
+kiểm tra trong token, điều sẽ mở lại CTR-AS-0011. **P3 / R hôm nay**.
 
 **Các loại sự kiện ISO 15022 đối chiếu với danh mục.** ISO 15022 liệt kê các sự kiện doanh nghiệp theo chỉ báo sự kiện
 (`:22F::CAEV`). Các hàng dưới đây là những loại phổ biến; danh sách đầy đủ có trong từ điển trường dữ liệu ISO 15022 và các
@@ -524,7 +524,7 @@ loại sự kiện doanh nghiệp ISO 20022, mà ghi chú này không sao chép 
   của người nắm giữ đã mất dùng `FORCE` với một hồ sơ.
 - *Nơi nằm:* SEPARATE / tài khoản. *Ưu tiên:* **P3**.
 
-<a id="c7"></a>**C7 LỆNH CHUYỂN TIỀN ĐỊNH KỲ** — `MandateWallet` (BUILT, CTR-ACC-06): một người được ủy quyền thanh toán trong hạn mức
+<a id="c7"></a>**C7 LỆNH CHUYỂN TIỀN ĐỊNH KỲ** — `MandateWallet` (BUILT, CTR-ACC-0006): một người được ủy quyền thanh toán trong hạn mức
 mỗi lần và mỗi kỳ cho các người nhận đã duyệt, và node chạy lịch. **E**.
 
 <a id="c8"></a>**C8 QUÉT SỐ DƯ (sweep) / gộp quỹ (cash pooling)**
@@ -554,7 +554,7 @@ mỗi lần và mỗi kỳ cho các người nhận đã duyệt, và node chạ
 cấp vốn với hạn mức của §5 làm giới hạn giải ngân. **P3**.
 
 <a id="c14"></a>**C14 Tài sản NGỦ ĐÔNG / không người nhận** — không vai trò nào di chuyển số dư ngoài `FORCE` dựa trên một hồ sơ
-(CTR-TOK-10), nên việc sung công (escheat) là một lệnh đã ghi nhận. **E** (không có tính năng mới).
+(CTR-TOK-0010), nên việc sung công (escheat) là một lệnh đã ghi nhận. **E** (không có tính năng mới).
 
 ### 4.4 D. Tuân thủ
 
@@ -563,7 +563,7 @@ cấp vốn với hạn mức của §5 làm giới hạn giải ngân. **P3**.
   mức nắm giữ CBDC (§6.6).
 - *Cơ chế:* với mỗi lần ghi có, `balanceAfter(to) ≤ cap`, trong đó cap là một số lượng tuyệt đối hoặc ppm của
   `totalSupply`, chọn lúc tạo. Các hợp đồng trung chuyển (DEX, ký quỹ, lời chào) được miễn nhờ `ELIGIBLE_CONTRACT`, mà
-  registry đã định nghĩa (CTR-AS-16). Phát hành được tính là ghi có. Việc `totalSupply` giảm sau đó không bao giờ buộc người
+  registry đã định nghĩa (CTR-AS-0016). Phát hành được tính là ghi có. Việc `totalSupply` giảm sau đó không bao giờ buộc người
   nắm giữ phải giảm: trần chỉ được kiểm tra khi nhận.
 - *Bit:* một bit tham số OWNERSHIP_CAP, TBD trong dải SCaaS 0–127. *Nơi nằm:* TOKEN. *Bảo mật:* bị từ chối trên 10–13.
 - *Kích thước / gas:* số dư của người nhận đã nằm trong đường ghi của `_update`, nên không có lần đọc mới. ppm cần
@@ -573,7 +573,7 @@ cấp vốn với hạn mức của §5 làm giới hạn giải ngân. **P3**.
 - *Tương tự:* giới hạn sở hữu nước ngoài. **Chỉ là ví dụ:** các công ty niêm yết của Việt Nam có room ngoại ("room ngoại",
   Nghị định 155/2020/ND-CP theo Luật Chứng khoán 54/2019/QH14, thường là 49% hoặc giới hạn theo ngành), được theo dõi trên
   toàn bộ các nhà đầu tư nước ngoài trên HOSE / HNX. Các ví dụ khác: quy tắc tập trung của REIT, giới hạn đối với người nắm
-  giữ không phải nhà đầu tư chuyên nghiệp. SCaaS không có lập trường theo quốc gia (ARCH-POS-04): nhóm là bất kỳ cờ registry
+  giữ không phải nhà đầu tư chuyên nghiệp. SCaaS không có lập trường theo quốc gia (ARCH-POS-0004): nhóm là bất kỳ cờ registry
   nào nhà phát hành chọn.
 - *Cơ chế:* một bộ đếm toàn token `classHeld` = tổng số dư của các tài khoản mang cờ `classFlag`. Mọi chuyển động giữa một
   tài khoản trong nhóm và một tài khoản ngoài nhóm đều điều chỉnh nó, và một lần ghi có vào tài khoản trong nhóm bị từ chối
@@ -600,7 +600,7 @@ cấp vốn với hạn mức của §5 làm giới hạn giải ngân. **P3**.
 <a id="d4"></a>**D4 SENDER_DENYLIST** — giai đoạn cấm giao dịch và các nhóm phía người gửi.
 - *Tương tự:* giai đoạn cấm giao dịch của người nội bộ trước khi công bố kết quả kinh doanh; khóa theo nhóm; "nhà đầu tư
   này không được bán".
-- *Cơ chế:* kiểm tra registry hiện chỉ áp cho người nhận (CTR-GOV-18: "a denied account can still send" — tài khoản bị từ
+- *Cơ chế:* kiểm tra registry hiện chỉ áp cho người nhận (CTR-GOV-0018: "a denied account can still send" — tài khoản bị từ
   chối vẫn gửi được). Quy tắc mới là **người gửi** không được mang cờ nào trong `senderDeniedFlags`. Giai đoạn cấm giao dịch
   là một chứng thực cờ `BLACKOUT` với `validUntil` = thời điểm kết thúc giai đoạn, do một người chứng thực ghi: không cần lưu
   trữ mới theo tài khoản trong token. Đốt và unwrap vẫn mở, như với `DENYLIST`.
@@ -641,20 +641,20 @@ danh sách người nhận theo từng thành viên của quỹ §5. Trong token
 
 <a id="d9"></a>**D9 Phong tỏa BẤT KHẢ KHÁNG theo loại tài sản**
 - *Tương tự:* tạm dừng toàn thị trường, cơ chế ngắt mạch (circuit breaker).
-- *Cơ chế:* theo từng token, `PAUSE` (≤ 7 d, thời gian chờ, CTR-AS-06). Một công tắc liên token được nhiều token đọc sẽ thêm
+- *Cơ chế:* theo từng token, `PAUSE` (≤ 7 d, thời gian chờ, CTR-AS-0006). Một công tắc liên token được nhiều token đọc sẽ thêm
   một lệnh gọi mỗi giao dịch chuyển và tạo ra một khóa duy nhất dừng được mọi tài sản: bị bác bỏ. Tạm dừng toàn loại là
-  chính sách của sàn: node dừng các thị trường khi `Paused` (NODE-DEX-11) và một nhà vận hành tạm dừng từng token.
+  chính sách của sàn: node dừng các thị trường khi `Paused` (NODE-DEX-0011) và một nhà vận hành tạm dừng từng token.
 - *Nơi nằm:* EXISTS + NODE. *Ưu tiên:* **E**.
 
 <a id="d10"></a>**D10 Vai trò: đại lý chuyển nhượng, tổ chức đăng ký, đại lý sự kiện doanh nghiệp**
 - *Tương tự:* một đại lý chuyển nhượng đã đăng ký giữ sổ cổ đông và thực hiện các sự kiện doanh nghiệp (Securitize là đại
   lý chuyển nhượng đã đăng ký với SEC; Polymesh chỉ định một đại lý sự kiện doanh nghiệp cho mỗi tài sản).
 - *Ánh xạ:* đại lý chuyển nhượng nắm các bit nhà phát hành 5–7 và bit tuân thủ 10 dưới dạng hợp đồng hoặc `msig`
-  (CTR-AS-03); tổ chức đăng ký là quản trị viên hoặc người chứng thực của `ComplianceRegistry`; đại lý sự kiện doanh nghiệp
+  (CTR-AS-0003); tổ chức đăng ký là quản trị viên hoặc người chứng thực của `ComplianceRegistry`; đại lý sự kiện doanh nghiệp
   là `admin` của các bản sao `Distribution` / `ExchangeOffer`. Sổ cổ đông do node lập chỉ mục (asset-suite §9). **E**.
 
 <a id="d11"></a>**D11 PHÂN VÙNG / đợt (tranche)** (ERC-1410, ERC-7518 trên ERC-1155) — một số dư cho mỗi người nắm giữ trên mỗi token (lập
-luận "raw amounts" của CTR-AS-12). Một nhóm hoặc đợt là token riêng của nó, và chuyển giữa các nhóm là một `ExchangeOffer`.
+luận "raw amounts" của CTR-AS-0012). Một nhóm hoặc đợt là token riêng của nó, và chuyển giữa các nhóm là một `ExchangeOffer`.
 Phong tỏa kiểu phân vùng là A1. Trong token: **R** (theo thiết kế, không theo phán quyết): **P3** chỉ như một loại đa token
 trong tương lai.
 
@@ -667,7 +667,7 @@ chuyển đơn vị, trả về một mã lý do. `canReceive` đã có; một `
 trên loại 8 và 9 phục vụ ví và bước kiểm tra trước của sàn DEX. **P1** (chỉ là view; +200 B [ước tính]).
 
 <a id="d14"></a>**D14 HẾT HẠN ĐIỂM THƯỞNG** — hết hạn theo lô (các lô FIFO cho mỗi người nắm giữ) tốn một danh sách cho mỗi tài khoản. Hết
-hạn do không hoạt động cần một vai trò đốt, điều CTR-TOK-10 cấm. Cả hai đều là **R** (asset-suite §7): hết hạn là khi lời
+hạn do không hoạt động cần một vai trò đốt, điều CTR-TOK-0010 cấm. Cả hai đều là **R** (asset-suite §7): hết hạn là khi lời
 chào đổi kết thúc.
 
 ### 4.5 E. Quỹ
@@ -846,13 +846,13 @@ Lần nạp thêm không thay đổi hạn mức nào: tiền nạp và hạn m�
   (tạm dừng là vì an toàn, không phải cắt giảm). Bị giới hạn như `PAUSE` (≤ 7 ngày, có thời gian chờ) ở chế độ COMMITTED;
   không giới hạn ở chế độ MANAGED.
 - `drain()` bởi chủ sở hữu: toàn bộ số dư về `drainTo` bất biến, ngay lập tức, ở cả hai chế độ. Đích đến được cố định lúc
-  tạo, như `rescueTo` (CTR-GOV-06), nên một khóa chủ sở hữu bị đánh cắp chỉ có thể gửi tiền về lại tài khoản của chính những
+  tạo, như `rescueTo` (CTR-GOV-0006), nên một khóa chủ sở hữu bị đánh cắp chỉ có thể gửi tiền về lại tài khoản của chính những
   người góp quỹ.
 
 ### 5.8 Rút tiền qua relayer, thanh toán và đối soát
 
 - Một thành viên rút bằng `mtxWithdraw(MetaTxLib.UAEnvelope e, bytes32 to, uint256 amount, bytes32 entryRef,
-  IUARegistry.UASig auth, PayMeta meta)`, chế độ phí `NONE`, chuyển tiếp được với phí 0 (AGENTS.md; CTR-MTX-30). `PayMeta`
+  IUARegistry.UASig auth, PayMeta meta)`, chế độ phí `NONE`, chuyển tiếp được với phí 0 (AGENTS.md; CTR-MTX-0030). `PayMeta`
   đứng cuối, sau `UASig`, như quy tắc O2 của nhóm 3e quy định cho các điểm vào thanh toán. Dạng trực tiếp là
   `withdraw(bytes32 to, uint256 amount, bytes32 entryRef, PayMeta meta)`.
 - `to` là tường minh và có thể là thành viên hoặc một bên thứ ba: một đứa trẻ trả tiền trực tiếp cho cửa hàng từ quỹ trong
@@ -862,14 +862,14 @@ Lần nạp thêm không thay đổi hạn mức nào: tiền nạp và hạn m�
   xuất), như `MandateWallet` làm. Vì vậy sự kiện thanh toán mang `entryRef` của thành viên và cam kết `PayMeta`, và ERP hoặc
   ứng dụng gia đình đối soát nó như mọi khoản thanh toán. `entryRef` chỉ dùng một lần cho mỗi quỹ (`refUsed`).
 - Các thao tác của người quản lý là quyền lực quản trị được chuyển tiếp qua `GovernanceRouter` (không có bản sao `mtx` trên
-  quỹ, CTR-GOV-15). Các bit của chúng là TBD trong dải SCaaS 0–127, vì đây là một hợp đồng catalogue của SCaaS (ví dụ một
+  quỹ, CTR-GOV-0015). Các bit của chúng là TBD trong dải SCaaS 0–127, vì đây là một hợp đồng catalogue của SCaaS (ví dụ một
   quyền lực quản trị thành viên và một quyền lực tạm dừng). `drain` thuộc về chủ sở hữu.
 - Các hàng của node: `mtxSelectors()` của quỹ và các allow-list trong `typed.rs` / `guard.rs`, giữ bằng nhau theo cả hai
   chiều, như với mọi hợp đồng chuyển tiếp được.
 
 ### 5.9 Token chi trả bảo mật và có quản lý
 
-- **Các loại bảo mật 10–13.** Quỹ chỉ giữ và chi trả số dư **công khai**. Một hợp đồng không thể giữ khóa PQZ (CTR-PQZ-12:
+- **Các loại bảo mật 10–13.** Quỹ chỉ giữ và chi trả số dư **công khai**. Một hợp đồng không thể giữ khóa PQZ (CTR-PQZ-0012:
   chỉ một PQ signer giữ khóa) và không nên giữ khóa Zether. Người góp quỹ gỡ che chắn (hoặc thanh toán công khai) vào quỹ;
   thành viên nhận đơn vị công khai và tự che chắn chúng, bằng `mtxShield` từ tài khoản của chính mình. Quỹ không đọc hay ghi
   bản mã nào.
@@ -896,7 +896,7 @@ Lần nạp thêm không thay đổi hạn mức nào: tiền nạp và hạn m�
 - **Tái nhập (reentrancy) của token chi trả.** Ghi hạn mức và `refUsed` trước, rồi mới thanh toán
   (checks-effects-interactions), dưới `nonReentrant`. Có thể giữ bất kỳ ERC-20 nào. Một token có hook chuyển (kiểu ERC-777)
   có thể tái nhập; một token thu phí khi chuyển (fee-on-transfer) trả ít hơn `amount`. Từ chối token thu phí khi chuyển và
-  token rebase, theo CTR-TOK-11. Dùng mẫu gọi token có giới hạn (`TokenCall`) với kiểm tra chuyển an toàn.
+  token rebase, theo CTR-TOK-0011. Dùng mẫu gọi token có giới hạn (`TokenCall`) với kiểm tra chuyển an toàn.
 - **Thời gian.** Độ lệch timestamp vài giây của validator là không đáng kể ở độ chi tiết theo ngày. Ngày dạng `uint32` đủ
   dùng hàng triệu năm.
 
@@ -966,10 +966,10 @@ trả dần gốc, sukuk, tín phiếu thương mại.
 
 | Nhu cầu | Mục | Trong token? |
 |---|---|---|
-| Coupon | B2 `Distribution` cho mỗi ngày trả coupon (CTR-AS-11); `INTR` | riêng |
+| Coupon | B2 `Distribution` cho mỗi ngày trả coupon (CTR-AS-0011); `INTR` | riêng |
 | Zero-coupon | không có coupon; B8 MATURITY + `ExchangeOffer` mua lại theo mệnh giá | B8 token |
 | Trái phiếu lãi suất thả nổi: xác định lãi suất từ oracle | **NEW F1 RATE_FIXING:** lãi suất coupon mỗi kỳ = một lãi suất tham chiếu đã chứng thực + biên độ, qua E5 `AttestedFeed`; số tiền của các lá được tính ngoài chuỗi từ lãi suất đã chứng thực và ai cũng kiểm tra được | riêng |
-| Trái phiếu trả dần gốc | **NEW F2 AMORTISATION:** gốc được trả từng phần. Số dư không bao giờ được điều chỉnh lại (CTR-AS-12), nên "hệ số dư nợ" (pool factor) không áp lên số dư. Mỗi kỳ trả là một `Distribution` tiền gốc; mệnh giá còn lại trên mỗi đơn vị là hệ số đã công bố, đã chứng thực; kỳ trả cuối cùng là lời chào mua lại. (`PRED`) | riêng |
+| Trái phiếu trả dần gốc | **NEW F2 AMORTISATION:** gốc được trả từng phần. Số dư không bao giờ được điều chỉnh lại (CTR-AS-0012), nên "hệ số dư nợ" (pool factor) không áp lên số dư. Mỗi kỳ trả là một `Distribution` tiền gốc; mệnh giá còn lại trên mỗi đơn vị là hệ số đã công bố, đã chứng thực; kỳ trả cuối cùng là lời chào mua lại. (`PRED`) | riêng |
 | Call và put | B9 | B8 token + các lời chào |
 | Quỹ trả nợ dần | B10 | riêng |
 | Vỡ nợ và thu hồi | B8 `accelerate` (đáo hạn trước khi vỡ nợ; `DFLT`), coupon dừng (không còn phân phối), các khoản thu hồi dưới dạng `Distribution` (`LIQU`), tái cơ cấu dưới dạng `ExchangeOffer` cũ → mới | B8 token |
@@ -995,7 +995,7 @@ Vàng, bạc, dầu, nông sản, tín chỉ carbon.
 | Cấp và chất lượng | một token cho mỗi cấp hoặc đặc tả (có thể thay thế lẫn nhau trong cùng cấp); thuộc tính nằm trong `termsHash` và các chứng nhận đã chứng thực | lúc tạo |
 | Theo dõi lô hoặc số sê-ri; vấn đề tính thay thế được (fungibility) | **chưa phân bổ** (unallocated) (một quỹ chung, có thể thay thế, danh sách thỏi được chứng thực) phù hợp với ERC-20. **Đã phân bổ** (allocated) (người nắm giữ sở hữu các thỏi hoặc lô cụ thể) không thể thay thế: cần các loại không thể thay thế (ERC-721 / 1155, PLANNED). Khuyến nghị: quỹ chung có thể thay thế cho mỗi cấp + danh sách lô đã chứng thực; các lô đã phân bổ chờ các loại không thể thay thế | — |
 | Tín chỉ carbon: hủy (đốt) kèm chứng nhận và người thụ hưởng | **NEW G3 RETIREMENT:** một `RetirementRegistry`. Người nắm giữ chuyển đơn vị vào đó kèm `beneficiaryRef` (một cam kết về người thụ hưởng, hoặc một tên công khai do người thụ hưởng chọn), `purposeRef` và năm phát hành (vintage) được khai báo; registry đốt chúng (người nắm giữ đốt số dư của chính mình, `BURNABLE`) và phát `Retired(retirementId, …)`, đó là chứng nhận. Registry giữ hồ sơ trong trạng thái. Việc hủy trên registry gốc (tín chỉ được bắc cầu) là ngoài chuỗi, vì các registry như Verra ghi nhận số sê-ri, năm phát hành và người thụ hưởng. Tính trùng chỉ được ngăn nếu cầu nối hủy tại gốc | riêng |
-| Hết hạn và năm phát hành | một token cho mỗi dự án và năm phát hành (năm phát hành = ranh giới thay thế được); hiệu lực theo kỳ tuân thủ là cửa sổ chấp nhận của G3 hoặc của một `ExchangeOffer`, không bao giờ là hết hạn số dư (CTR-AS-14) | lúc tạo |
+| Hết hạn và năm phát hành | một token cho mỗi dự án và năm phát hành (năm phát hành = ranh giới thay thế được); hiệu lực theo kỳ tuân thủ là cửa sổ chấp nhận của G3 hoặc của một `ExchangeOffer`, không bao giờ là hết hạn số dư (CTR-AS-0014) | lúc tạo |
 | Dầu, nông sản | chứng nhận kho (G1), giao hàng (G2), hàng dễ hỏng: thời hạn lưu kho của chứng nhận là một B8 MATURITY mà sau đó chỉ còn mua lại hoặc đốt; chứng nhận được cầm cố cho ngân hàng (A6) | B8 token |
 
 **Trong token trước khi đóng băng:** B8 (chứng nhận hàng dễ hỏng). Mọi thứ khác là hợp đồng riêng.
@@ -1059,7 +1059,7 @@ Không có gì ở đây đi vào token. **P3**, và chỉ sau khi chủ dự á
 | | thác nước / thác nước ngược (waterfall / reverse waterfall) (phần vượt hạn mức được gửi sang một tài khoản ngân hàng liên kết; phần thiếu được kéo từ đó) | **NEW M1 OVERFLOW_REDIRECT** sẽ chuyển hướng phần vượt của một lần ghi có sang một tài khoản liên kết trong token: một lần ghi có tự thay đổi đích đến của chính nó phá vỡ kế toán của mọi bên tích hợp (DEX, các lời chào). Khuyến nghị: từ chối trong token (D1), và thực hiện thác nước trong ví hoặc node (chia trước khoản thanh toán) | node / ví |
 | | hạn mức ngoại tuyến | phần cứng bảo mật phía thiết bị, ngoài chuỗi; ngoài phạm vi | — |
 | Phiếu quà tặng, thẻ quà tặng | tiền có mục đích sử dụng xác định: chỉ cho đơn vị chấp nhận đã duyệt | **NEW M2 PURPOSE_BOUND:** chỉ cho phép chuyển nhà phát hành → bất kỳ ai, bất kỳ ai → người mang cờ `MERCHANT`, đơn vị chấp nhận → nhà phát hành (đổi), cộng đốt. ALLOWLIST không diễn đạt được (nó kiểm tra mọi người nhận, nên người tiêu dùng không nhận được). Trong token: một phép kiểm tra cờ của người nhận và một của người gửi so với id nhà phát hành, trong lệnh gọi registry hiện có | token |
-| | hết hạn | kết thúc của `ExchangeOffer` đổi (CTR-AS-14) | riêng (đã có) |
+| | hết hạn | kết thúc của `ExchangeOffer` đổi (CTR-AS-0014) | riêng (đã có) |
 | Điểm thưởng khách hàng thân thiết | phát hành tại điểm bán | grant `LIMITED` của `OPERATOR_TRANSFER` (bit 22) cho nhân viên thu ngân; hợp đồng minter cho các chiến dịch | token (đã có, loại có quản lý) |
 | | hết hạn | D14: bị loại bỏ trên số dư; kết thúc của lời chào đổi | — |
 | Lương và phụ cấp | dòng lương, công tác phí, tiền tiêu vặt gia đình, khấu trừ tại nguồn | A2 dòng `VestingGrant`, C7 mandate, §5 `StipendFund`, C10 chia, TAX của nhóm 3e khi thanh toán | riêng |
@@ -1183,8 +1183,8 @@ Mỗi câu hỏi có một khuyến nghị; không câu nào chặn nhánh hiệ
 | Q6 | Báo trước đối với các thay đổi bất lợi: MANAGED (ngay lập tức) hay COMMITTED (mọi hành động bất lợi chờ `noticePeriod`, chỉ việc rút toàn bộ về `drainTo` là tức thì) | cả hai chế độ, chọn lúc tạo; gia đình dùng MANAGED |
 | Q7 | Hạn mức có cộng dồn khi quỹ bị tạm dừng hoặc thành viên bị tạm ngừng không? | có: tạm dừng là vì an toàn; cắt giảm đi qua `setRate` |
 | Q8 | Thành viên có được trả trực tiếp cho bên thứ ba từ quỹ không? | có, `to` tường minh, với danh sách người nhận tùy chọn theo từng thành viên |
-| Q9 | Câu trả lời đầu tiên đặt SNAPSHOT trong token; CTR-AS-11 nói không có điểm kiểm tra số dư trong token | giữ CTR-AS-11 (snapshot do node lập chỉ mục); chỉ xem lại khi có bỏ phiếu |
-| Q10 | Câu trả lời đầu tiên đặt SPLIT dưới dạng hệ số tỷ lệ và lãi suất dưới dạng chỉ số trong token; CTR-AS-12 nói số dư không bao giờ được điều chỉnh lại | giữ CTR-AS-12: chia tách bằng chuyển đổi, lãi suất trong kho |
+| Q9 | Câu trả lời đầu tiên đặt SNAPSHOT trong token; CTR-AS-0011 nói không có điểm kiểm tra số dư trong token | giữ CTR-AS-0011 (snapshot do node lập chỉ mục); chỉ xem lại khi có bỏ phiếu |
+| Q10 | Câu trả lời đầu tiên đặt SPLIT dưới dạng hệ số tỷ lệ và lãi suất dưới dạng chỉ số trong token; CTR-AS-0012 nói số dư không bao giờ được điều chỉnh lại | giữ CTR-AS-0012: chia tách bằng chuyển đổi, lãi suất trong kho |
 | Q11 | Các bit mới chặn giao dịch chuyển trên các loại bảo mật 10–13? | từ chối chúng (`FeatureInvalidForKind`), như bit 8: che chắn thoát được chúng và loại 13 không còn byte |
 | Q12 | Ai được đặt LOCKUP? | chỉ trên các đơn vị giao cho người nắm giữ (`mintLocked`, `transferLocked`) hoặc bởi chính người nắm giữ; không bao giờ trên các đơn vị đã nắm giữ |
 | Q13 | TRANSFER_LIMIT: giá trị theo từng tài khoản do quản trị viên đặt, hay hạng từ cờ registry? | hạng từ cờ registry với một bảng cố định lúc tạo, để hạn mức không phải là một quyền phong tỏa ẩn |
@@ -1195,14 +1195,14 @@ Mỗi câu hỏi có một khuyến nghị; không câu nào chặn nhánh hiệ
 
 ## 10. Nguồn
 
-Kho mã (đã đọc cho ghi chú này): [token-wrappers.md §4](../contracts/token-wrappers.md#CTR-TOK-22) (bảng bit, bản ghi
-grant); [asset-suite.md](../contracts/asset-suite.md) (CTR-AS-10 đến CTR-AS-15, §1 phạm vi, §7 các mẫu);
-[mandates.md](../contracts/mandates.md) (CTR-ACC-06); các spec
+Kho mã (đã đọc cho ghi chú này): [token-wrappers.md §4](../contracts/token-wrappers.md#CTR-TOK-0022) (bảng bit, bản ghi
+grant); [asset-suite.md](../contracts/asset-suite.md) (CTR-AS-0010 đến CTR-AS-0015, §1 phạm vi, §7 các mẫu);
+[mandates.md](../contracts/mandates.md) (CTR-ACC-0006); các spec
 [2026-11-05-regulated-kinds.md](../superpowers/specs/2026-11-05-regulated-kinds.md),
 [2026-11-05-pay-meta-tax.md](../superpowers/specs/2026-11-05-pay-meta-tax.md),
 [2026-11-06-attested-verify.md](../superpowers/specs/2026-11-06-attested-verify.md);
 [architecture.md](../architecture.md) (§2 "không hoàn tác tại chỗ", §10 bảo vệ dữ liệu); [decisions.md](../decisions.md)
-(CTR-GOV-03, -10, -11, -13, -14, -15, -17, -19, -20, CTR-MTX-29, -30, ARCH-POS-04, NET-ALL-17);
+(CTR-GOV-0003, -0010, -0011, -0013, -0014, -0015, -0017, -0019, -0020, CTR-MTX-0029, -0030, ARCH-POS-0004, NET-ALL-0017);
 `smartcontracts/evm/src/wallet/MandateWallet.sol`; `smartcontracts/evm/src/governance/GovernanceLib.sol` (`_debit`) và
 `IGovernance.sol` (`GrantTerms`, `Grant`); `smartcontracts/evm/runs/2026-11-04-ua-mtx-merge-regulated-sizes.txt` (các hàng
 kích thước T32).
@@ -1242,7 +1242,7 @@ Web (tham khảo ngày 2026-11-06; trang của nhà cung cấp là cách trình 
 - Nền tảng chứng khoán token hóa: [Securitize, đại lý chuyển nhượng đã đăng ký với SEC](https://www.finextra.com/pressarticle/79561/securitize-becomes-an-sec-registered-transfer-agent);
   [dịch vụ tuân thủ DS Protocol](https://medium.com/securitize/ds-protocol-the-compliance-service-b6fe472d625d);
   [Polymath về ERC-1400](https://info.polymath.network/blog/erc-1400-a-library-of-interoperable-security-token-standards).
-- Giới hạn sở hữu (chỉ là ví dụ, ARCH-POS-04): [các thay đổi chính của Nghị định 155](https://www.globalcompliancenews.com/2021/07/20/vietnam-key-changes-introduced-by-decree-no-155-that-impact-public-ma-transactions-06072021/);
+- Giới hạn sở hữu (chỉ là ví dụ, ARCH-POS-0004): [các thay đổi chính của Nghị định 155](https://www.globalcompliancenews.com/2021/07/20/vietnam-key-changes-introduced-by-decree-no-155-that-impact-public-ma-transactions-06072021/);
   [Cổng thông tin Chính phủ: nhà đầu tư nước ngoài tối đa 49%](https://en.baochinhphu.vn/foreign-investors-to-hold-max-49-of-public-joint-stock-company-stake-111319.htm).
 - Travel rule: [Elliptic, travel rule là gì](https://www.elliptic.co/blockchain-basics/what-is-the-travel-rule).
 - Trái phiếu: [Giá bẩn](https://en.wikipedia.org/wiki/Dirty_price); [Giá sạch](https://en.wikipedia.org/wiki/Clean_price).

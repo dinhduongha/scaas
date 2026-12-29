@@ -4,9 +4,9 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {DeploySend} from "../../script/DeploySend.s.sol";
 
-/// `DeploySend.plan` (NET-EVM-11): the send plan's four arrays read in four calls; a CREATE (zero `to`), another sender,
+/// `DeploySend.plan` (NET-EVM-0011): the send plan's four arrays read in four calls; a CREATE (zero `to`), another sender,
 /// a value or arrays that do not line up refused by index; a batch `[from, to)` of `deploy.sh evm` within the plan, else
-/// `BatchOutOfRange` (NET-EVM-11 Change, owner 2026-11-15).
+/// `BatchOutOfRange` (NET-EVM-0011 Change, owner 2026-11-15).
 contract DeploySendPlanTest is Test {
     DeploySend ds;
     address constant S = 0x85528c7E75Ab86B58A166E263A49449927b15b02;

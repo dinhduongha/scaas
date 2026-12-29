@@ -592,7 +592,7 @@ fn initialize_is_upgrade_authority_only_and_once() {
     ok(env2.send(&[env2.initialize_ix(&k)], &[&auth_kp]));
 }
 
-// ------------------------------------------------------------------ CTR-MTX-26: relay_pay_meta
+// ------------------------------------------------------------------ CTR-MTX-0026: relay_pay_meta
 
 /// `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json`, shared with the EVM forge test, `clientkeys` and every family.
 fn meta_rows() -> Vec<serde_json::Value> {

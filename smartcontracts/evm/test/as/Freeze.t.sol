@@ -47,7 +47,7 @@ contract FreezeTest is RegFixture {
             vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.Frozen.selector, a));
             IERC20(t).transfer(bob, 1);
             vm.prank(bob);
-            IERC20(t).transfer(alice, 5); // credits are never refused for a freeze (CTR-AS-05)
+            IERC20(t).transfer(alice, 5); // credits are never refused for a freeze (CTR-AS-0005)
         }
     }
 

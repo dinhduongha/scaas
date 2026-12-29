@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The review, its confirm gate, the quote, the send and pay forms and the two outcomes (plan T5, first half; spec §5.5, §6,
-//! §14; CLI-TUI-02, CLI-TUI-03, CLI-TUI-05, CLI-TUI-08, CLI-TUI-09, CLI-TUI-12). The App is driven headless with fixed
+//! §14; CLI-TUI-0002, CLI-TUI-0003, CLI-TUI-0005, CLI-TUI-0008, CLI-TUI-0009, CLI-TUI-0012). The App is driven headless with fixed
 //! results on a virtual clock (no chain, no network): the prepared values are the fields the SDK's `prepare_pay` and
 //! `prepare_transfer` give (`clients/scaas-sdk/src/op/prepared.rs`, `src/wallet/ops.rs`), as data; frames on ratatui's
 //! `TestBackend`. The PTY half (paste, repeat, resize) is in tests/pty.rs.
@@ -1252,7 +1252,7 @@ fn review_goldens() {
     assert!(errs.is_empty(), "{}", errs.join("\n\n"));
 }
 
-// ---- plan T7: the account operations (spec §5.4, §5.5; CLI-TUI-02, CLI-TUI-03, CLI-TUI-08 (8), CLI-TUI-13) ----
+// ---- plan T7: the account operations (spec §5.4, §5.5; CLI-TUI-0002, CLI-TUI-0003, CLI-TUI-0008 (8), CLI-TUI-0013) ----
 
 use scaas_sdk::account::{RegistrationGas, StepGas};
 use scaas_tui::vm::ops::{self, Op};
@@ -1479,7 +1479,7 @@ fn register_pq_split() {
     );
 }
 
-/// CLI-TUI-13: a self-relay's quote shows the payer's address whole, its balance (read when the quote came; the document read
+/// CLI-TUI-0013: a self-relay's quote shows the payer's address whole, its balance (read when the quote came; the document read
 /// again once it arrived) and the line that the payer is linked on chain; `PayerDelegated` is drawn by its code. Control: a
 /// gateway quote asks no balance and draws no payer line.
 #[test]
@@ -1635,7 +1635,7 @@ fn payer_field(t: &T) -> String {
         .unwrap()
 }
 
-/// The payer picker (owner 2026-11-28, CLI-TUI-13): a form with a payer field lists the seed's native EVM accounts, each
+/// The payer picker (owner 2026-11-28, CLI-TUI-0013): a form with a payer field lists the seed's native EVM accounts, each
 /// balance read once through the SDK; the default is the first whose balance is above 0; a balance not read is drawn as
 /// such, never as 0; `←` / `→` on the payer field pick another, and a later balance no longer moves the choice.
 #[test]
@@ -1691,7 +1691,7 @@ fn payer_picker_default() {
     assert_eq!(payer_field(&t), PAYER, "picked: kept");
 }
 
-/// The payer picker's imported keys (owner 2026-11-30, CLI-TUI-13): the form asks for the seed's imports once; an EVM import
+/// The payer picker's imported keys (owner 2026-11-30, CLI-TUI-0013): the form asks for the seed's imports once; an EVM import
 /// open in this session joins the payers after the derived ones (its balance read, `→` reaches it); a key-locked one is
 /// listed by its index and never chosen; another network's import is no payer. The control: the derived payers as before.
 #[test]
@@ -1921,7 +1921,7 @@ fn native_send_ends() {
     assert!(t.text().contains("in flight: its transaction replaced"));
 }
 
-/// CLI-TUI-08 (8): the `Execute` forms (a mandate wallet's, a `SmartKeyAccount`'s) take a named call only, an ERC-20
+/// CLI-TUI-0008 (8): the `Execute` forms (a mandate wallet's, a `SmartKeyAccount`'s) take a named call only, an ERC-20
 /// transfer by its token, receiver and amount; no form of any operation has a field for calldata, and calldata typed into a
 /// call field is a token's or a receiver's text the SDK refuses as an address, never a call.
 #[test]
@@ -1987,7 +1987,7 @@ fn leaves(v: &serde_json::Value, key: &str, out: &mut Vec<(String, serde_json::V
     }
 }
 
-/// One operation's form against the SDK's request, both ways (CLI-TUI-02): every field drawn on the form at 80 × 24 (it
+/// One operation's form against the SDK's request, both ways (CLI-TUI-0002): every field drawn on the form at 80 × 24 (it
 /// scrolls to its focus), every typed value reaches the request, and every leaf of the request is a typed value (or the
 /// key's fixed words, an unset optional the SDK derives), so no field of the request is filled by the TUI and none typed is
 /// dropped.

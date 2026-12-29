@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Endpoints and settings (plan T6; spec §7, §10; CLI-TUI-06, CLI-TUI-12, CLI-TUI-14, CLI-RPC-04, CLI-RPC-05, CLI-RPC-11): the
+//! Endpoints and settings (plan T6; spec §7, §10; CLI-TUI-0006, CLI-TUI-0012, CLI-TUI-0014, CLI-RPC-0004, CLI-RPC-0005, CLI-RPC-0011): the
 //! overlay adds named endpoints only, appended unless `first`; no URL in a frame or a `Debug`; the policy and what it
 //! tolerates; an endpoint's failure as the SDK's error names it; the settings screen; the clipboard's public values only.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -291,7 +291,7 @@ fn no_full_url_drawn() {
     assert!(planted.contains("hunter2"));
 }
 
-/// Under `strict_majority` the screen states what `n` tolerates (CLI-RPC-05): `n = 2` detects one liar and tolerates no
+/// Under `strict_majority` the screen states what `n` tolerates (CLI-RPC-0005): `n = 2` detects one liar and tolerates no
 /// failure; `n = 3` tolerates one. Failover says one endpoint answers each read.
 #[test]
 fn strict_majority_tolerance_stated() {
@@ -456,7 +456,7 @@ fn seed(id: &str, unlocked: bool) -> SeedInfo {
     }
 }
 
-/// CLI-TUI-14: with the clipboard on, `y` copies the selected account's id (a public value) and nothing else; off, `y`
+/// CLI-TUI-0014: with the clipboard on, `y` copies the selected account's id (a public value) and nothing else; off, `y`
 /// does nothing and the footer does not list it; in a secret field `y` is input and nothing is copied; the reveal copies
 /// nothing.
 #[test]

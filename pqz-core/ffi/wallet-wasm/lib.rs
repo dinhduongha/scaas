@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The browser wallet's K3-7 holder check (CLI-SGN-51; TODO 3zf): [`pqz_ffi::opening::check_recipient`] and
+//! The browser wallet's K3-0007 holder check (CLI-SGN-0051; TODO 3zf): [`pqz_ffi::opening::check_recipient`] and
 //! [`pqz_ffi::opening::check_auditor`] behind wasm32 exports that a buggy caller cannot break. UNAUDITED.
 //!
 //! The module owns its buffers: one input of [`INPUT_CAP`] bytes (`input_ptr`, `input_cap`) and one 16-byte output
@@ -22,7 +22,7 @@
 //!
 //! Outcomes, one per failure as the Rust API: `check_recipient` 0 skip, 1 accepted; `check_auditor` 0 unreadable, 1 read,
 //! 2 recipient-unreadable. On 1 the output holds the 16 digits, else zeros. Every call zeroes the output first and the
-//! whole input after (it held the opening KEM seed). No error detail, no step number leaves (ARCH-POS-13). A panic traps
+//! whole input after (it held the opening KEM seed). No error detail, no step number leaves (ARCH-POS-0013). A panic traps
 //! (wasm32 aborts); the loader then drops the instance.
 use std::cell::RefCell;
 
@@ -139,7 +139,7 @@ pub extern "C" fn pk_bytes() -> u32 {
     PK_BYTES as u32
 }
 
-/// K3-7 for the recipient: 1 accepted (the digits in `out_ptr`), 0 skip.
+/// K3-0007 for the recipient: 1 accepted (the digits in `out_ptr`), 0 skip.
 #[no_mangle]
 pub extern "C" fn check_recipient(n: u32) -> u32 {
     with_frame(n, 0, |seed, c| match op::check_recipient(seed, c) {
@@ -151,7 +151,7 @@ pub extern "C" fn check_recipient(n: u32) -> u32 {
     })
 }
 
-/// K3-7 for the auditor: 1 read (the digits in `out_ptr`), 2 recipient-unreadable, 0 unreadable.
+/// K3-0007 for the auditor: 1 read (the digits in `out_ptr`), 2 recipient-unreadable, 0 unreadable.
 #[no_mangle]
 pub extern "C" fn check_auditor(n: u32) -> u32 {
     with_frame(n, 0, |seed, c| match op::check_auditor(seed, c) {

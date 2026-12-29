@@ -38,7 +38,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 || name.ends_with("tests.rs")
                 || name.ends_with("binding.rs")
                 || name.contains("/wasm")
-                // decisions CLI-SDK-33 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
+                // decisions CLI-SDK-0033 (100): the bindings expose the SDK's default features; the `soroban_*` wallet calls
                 // are feature `soroban`'s, outside them (the reference library builds without it)
                 || name.ends_with("soroban_ops.rs")
             {
@@ -96,7 +96,7 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Op", "follow_imported"),
         // user-profiles review B-2: a followed import's self-relay under its confirm, bound at W7's one regeneration
         ("Op", "resend_imported"),
-        // owner 2026-11-30 (CLI-TUI-13): a seed's imports as rows for the payer list, FRB-ignored too, bound at W7's one
+        // owner 2026-11-30 (CLI-TUI-0013): a seed's imports as rows for the payer list, FRB-ignored too, bound at W7's one
         // regeneration
         ("Vault", "imported_keys"),
     ];

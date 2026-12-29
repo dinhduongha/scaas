@@ -38,7 +38,7 @@ contract HistoryStub {
     }
 }
 
-/// Plan T71 (chain-neutral spec §3.1, §4, §6.1; CTR-TOK-29): `OpenFactory(registrar)`, `configureChain` once with the
+/// Plan T71 (chain-neutral spec §3.1, §4, §6.1; CTR-TOK-0029): `OpenFactory(registrar)`, `configureChain` once with the
 /// genesis and reference-block checks, `ChainNotConfigured` before it, CREATE3 creation (`predictAddress`, the proxy salt
 /// check, `InstanceNotCreated`), the clone's code `proxy ‖ ChainEnv`, the creator as a `bytes32` id in the events.
 /// **UNAUDITED.**

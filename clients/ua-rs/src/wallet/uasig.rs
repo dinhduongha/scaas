@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The `UASig` builder (spec §5.2, §9.4; T3d) over `&dyn Signer` handles: a single key's `UASig{keyData, signature, []}`
 //! ([`ua_sig`]), an `msig`'s `UASig{"", "", members}` from the member slots the caller names ([`msig_sig`]), and one slot's
-//! acceptance `MemberSig` (CTR-UA-37, [`membership_sig`]). Every `msig` set is minimal at both levels and strictly increasing
-//! (CTR-UA-07; the registry stores and copies only that form, `UARegistryLib._msig`), else `UAPoP`, the registry's verdict, before
+//! acceptance `MemberSig` (CTR-UA-0037, [`membership_sig`]). Every `msig` set is minimal at both levels and strictly increasing
+//! (CTR-UA-0007; the registry stores and copies only that form, `UARegistryLib._msig`), else `UAPoP`, the registry's verdict, before
 //! anything is signed; a minimal set also passes `requireAuthorized`'s stop at the threshold. A derived member signs
 //! `uaMessage(kind, member, memberDigest(msig, ua_msg))`, an `msig` member's leaves `memberDigest` of the inner id over
 //! `uaMessage(msig, member, md)` (`ua_portable::inner_digest`), as clientkeys `msigMemberSigs`. T4: a native key (`evm-eoa`, an EVM
-//! key) signs typed data (CTR-UA-07, CTR-UA-24, TS-D4): as a `UASig` of its own (R17: `{"", signature, []}`) `UAAuth(id, purpose,
+//! key) signs typed data (CTR-UA-0007, CTR-UA-0024, TS-D4): as a `UASig` of its own (R17: `{"", signature, []}`) `UAAuth(id, purpose,
 //! digest)` under the registry's domain; as an `msig` member, at either level, the record's typed data itself in the portable
 //! purposes (`pop` v2, `kem`, `pqz-key`, `membership`), else `UAAuth(id, member, md)` of its level's member digest. UNAUDITED.
 use super::eip712::{self, TypedData};
@@ -43,12 +43,12 @@ impl Slot<'_> {
     }
 }
 
-/// The kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data (CTR-UA-17).
+/// The kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data (CTR-UA-0017).
 fn stored(kind: u16) -> bool {
     matches!(kind, 0x0110..=0x0113 | 0x0130..=0x0135 | 0x0141)
 }
 
-/// The native id (`evm-eoa`, CTR-UA-03) of an EVM key: its address left-padded to 32 bytes; any other key `None`.
+/// The native id (`evm-eoa`, CTR-UA-0003) of an EVM key: its address left-padded to 32 bytes; any other key `None`.
 pub(super) fn native_id(r: &KeyRef) -> Option<[u8; 32]> {
     let KeyRef::Native {
         network: Network::Evm,
@@ -111,7 +111,7 @@ pub fn ua_sig(
     })
 }
 
-/// CTR-UA-46: the `UASig` of a single UA key over app `app_id`'s portable record (`requirePortableApp`): `signature` over
+/// CTR-UA-0046: the `UASig` of a single UA key over app `app_id`'s portable record (`requirePortableApp`): `signature` over
 /// `uaMessage(kind, app_purpose(app_id), digest)`, role `Pop`, no key data, no members. A native key, or a key claiming the `msig`
 /// kind: `Argument` (a native id has no portable record; an `msig` signs by [`msig_sig_app`]).
 pub fn ua_sig_app(key: &dyn Signer, app_id: &[u8; 32], digest: &[u8; 32]) -> Result<UASig> {
@@ -129,7 +129,7 @@ pub fn ua_sig_app(key: &dyn Signer, app_id: &[u8; 32], digest: &[u8; 32]) -> Res
     })
 }
 
-/// CTR-UA-46: [`msig_sig_current`] over app `app_id`'s portable record `record`, purpose `app_purpose(app_id)`, digest
+/// CTR-UA-0046: [`msig_sig_current`] over app `app_id`'s portable record `record`, purpose `app_purpose(app_id)`, digest
 /// `record.digest()`: derived members over `memberDigest` under `member`, a native member (at either level) over `record` itself.
 /// `record`'s domain is an app's portable domain, exactly `name, version, salt` with `salt = app_id` (rule (c)), else `Argument`
 /// before anything is signed.
@@ -194,12 +194,12 @@ pub fn msig_sig(
     )
 }
 
-/// [`msig_sig`] of an `msig` that `updateMsig` changed (CTR-UA-44, T21 L01): `key_data` its first structure (the id, for ever),
+/// [`msig_sig`] of an `msig` that `updateMsig` changed (CTR-UA-0044, T21 L01): `key_data` its first structure (the id, for ever),
 /// `current` read for the current version (`current(id, None)`: the target registry's `msigOf(id)`, every slot, disabled ones
 /// included, its `msigStateOf` `enabled` word and `version`), for the record and for its `msig` members (`None`: never updated there,
 /// the first structure authorizes). Slot indexes, weights, threshold and minimality are the current structure's; every member digest
 /// binds the id; a disabled slot, at either level, is `Argument` before anything is signed. `inner` gives an `msig` member's first
-/// structure. CTR-UA-74: `UASig.signature` is the `msig`'s version tag ([`version_tag`]), each `msig` member slot's `sig` that
+/// structure. CTR-UA-0074: `UASig.signature` is the `msig`'s version tag ([`version_tag`]), each `msig` member slot's `sig` that
 /// member's.
 #[allow(clippy::too_many_arguments)]
 pub fn msig_sig_current(
@@ -218,7 +218,7 @@ pub fn msig_sig_current(
     )
 }
 
-/// The typed `UAMsigUpdate` of an update (CTR-UA-44, the portable domain; clientkeys `msigUpdateMessage().typedData`): the `record`
+/// The typed `UAMsigUpdate` of an update (CTR-UA-0044, the portable domain; clientkeys `msigUpdateMessage().typedData`): the `record`
 /// a native member signs for [`msig_sig_current`] under `msig-update`, whose digest is [`msig_update_digest`].
 pub fn msig_update_typed_data(u: &MsigUpdate) -> Result<TypedData> {
     use serde_json::json;
@@ -249,7 +249,7 @@ pub fn msig_update_typed_data(u: &MsigUpdate) -> Result<TypedData> {
 
 /// The typed `UARegistration{record, pqzPopHash}` of a registration without a KEM record (the portable domain; M1, owner
 /// 2026-11-19): the `record` a native `msig` member signs for a `registerMsig` PoP under `pop` v2 ([`msig_slot_sig_current`]),
-/// whose digest is `ua_portable::registration_digest` with the zero KEM record. An `msig` never holds a KEM key (CTR-UA-32).
+/// whose digest is `ua_portable::registration_digest` with the zero KEM record. An `msig` never holds a KEM key (CTR-UA-0032).
 pub fn registration_typed_data(
     ua: &[u8; 32],
     kind: u16,
@@ -303,8 +303,8 @@ pub(super) fn msig_members(
     )
 }
 
-/// The structure that authorizes the `msig` `id` whose first structure is `first` (CTR-UA-44), its `enabled` word (`None`: never
-/// updated, every slot) and its version tag (CTR-UA-74: what a new signature carries).
+/// The structure that authorizes the `msig` `id` whose first structure is `first` (CTR-UA-0044), its `enabled` word (`None`: never
+/// updated, every slot) and its version tag (CTR-UA-0074: what a new signature carries).
 fn now(id: &[u8; 32], first: &[u8], current: &MsigAt) -> (Vec<u8>, Option<[u8; 32]>, Vec<u8>) {
     current(*id, None).map_or_else(
         || (first.to_vec(), None, vec![]),
@@ -318,7 +318,7 @@ fn on(enabled: &Option<[u8; 32]>, index: u16) -> bool {
 /// The purposes whose native members sign the record's typed digest itself, not `UAAuth` (T21 L02): the portable purposes
 /// (`is_portable_purpose`: `pop` v2, `kem`, `pqz-key`, `membership`), the portable record purposes (`pqz-scoped-key`) and
 /// `msig-update`, whose native members the contract checks over the update digest (`UARegistryAuxLib.updateMsig`,
-/// `UARegistryCoreLib._memberOk`; accounts.md CTR-UA-44). `is_portable_purpose` itself stays the contract's `requirePortable` set.
+/// `UARegistryCoreLib._memberOk`; accounts.md CTR-UA-0044). `is_portable_purpose` itself stays the contract's `requirePortable` set.
 fn native_signs_record(purpose: &[u8; 32]) -> Result<bool> {
     Ok(is_portable_purpose(purpose)
         || portable_record_purposes().contains(purpose)
@@ -410,7 +410,7 @@ pub fn msig_slot_sig_current(
 }
 
 /// The `msig`'s `UASig` from its slots' `MemberSig`s, signed apart ([`msig_slot_sig_current`]), in any order: put in index
-/// order; a repeated or disabled slot is `Argument`, a set not minimal for the current structure `UAPoP` (CTR-UA-07). The
+/// order; a repeated or disabled slot is `Argument`, a set not minimal for the current structure `UAPoP` (CTR-UA-0007). The
 /// signatures are the registry's to check.
 pub fn msig_combine(first: &[u8], current: &MsigAt, members: &[MemberSig]) -> Result<UASig> {
     let ua = derive_ua(MSIG, first, false)?;
@@ -474,14 +474,14 @@ fn msig_build<'a>(
     })
 }
 
-/// The `MemberSig` of `acceptMembership(ua, ·)` for one slot of the `msig` `key_data` (CTR-UA-37): over typed
+/// The `MemberSig` of `acceptMembership(ua, ·)` for one slot of the `msig` `key_data` (CTR-UA-0037): over typed
 /// `UAMembership{ua, member}` ([`membership_digest`]) under `membership`, as an `msig` slot of that purpose; an `msig` member by a
 /// minimal list of its own slots. One slot, no threshold. A slot past the members: `Argument`; else as [`msig_sig`].
 pub fn membership_sig(key_data: &[u8], inner: &Inner, slot: &Slot) -> Result<MemberSig> {
     membership_sig_current(key_data, &|_, _| None, inner, slot)
 }
 
-/// [`membership_sig`] of an updated `msig` (CTR-UA-44, T21 L01): `key_data` the first structure (the id the record binds),
+/// [`membership_sig`] of an updated `msig` (CTR-UA-0044, T21 L01): `key_data` the first structure (the id the record binds),
 /// `current` as [`msig_sig_current`]; the slot one of the current structure, enabled or not (an appended slot accepts before it
 /// counts, MM-2); an `msig` member's leaves enabled slots of its current structure, its `sig` that member's version tag.
 pub fn membership_sig_current(
@@ -511,7 +511,7 @@ enum Native<'a> {
     None,
 }
 
-/// A slot checked against its member (`tag`: an `msig` member's version tag, CTR-UA-74).
+/// A slot checked against its member (`tag`: an `msig` member's version tag, CTR-UA-0074).
 struct Plan<'a> {
     index: u16,
     member: MsigMember,
@@ -571,7 +571,7 @@ fn plan<'a>(
                 .chain(&MsigStructure::from_key_data(&first)?.members)
                 .any(|m| m.kind == MSIG)
             {
-                return Err(Error::Ua(UAError::MemberUnknown)); // two levels only (CTR-UA-38)
+                return Err(Error::Ua(UAError::MemberUnknown)); // two levels only (CTR-UA-0038)
             }
             if !members.iter().all(|(j, _)| on(&enabled, *j)) {
                 return Err(Error::Argument); // a disabled slot signs nothing
@@ -665,7 +665,7 @@ fn sign(p: &Plan, ua: &[u8; 32], msg: &[u8; 32], native: &Native) -> Result<Memb
 /// The largest `UaSigRequest` JSON and its depth (`{msig: {slots: [{members: [{…}]}]}}` is 6; spec §9.3's rule, T12).
 const REQUEST_JSON: usize = 64 << 10;
 const REQUEST_DEPTH: usize = 6;
-/// An `msig` has at most 16 members (CTR-UA-09).
+/// An `msig` has at most 16 members (CTR-UA-0009).
 const SLOTS_MAX: usize = 16;
 
 /// The `UASig` builder as one JSON call (spec §9.2: ua-c `scaas_ua_uasig`, the `registration_args` convention: named fields, `0x`
@@ -673,7 +673,7 @@ const SLOTS_MAX: usize = 16;
 /// crosses as JSON. `{purpose, digest, domain?, key}` builds [`ua_sig`] of `keys[key]`; `{purpose, digest, domain?, msig: {keyData,
 /// inner?, current?, slots: [{index, key} | {index, members: [{index, key}]}]}}` builds [`msig_sig_current`] (no `record`: a native
 /// member in a purpose whose natives sign the record is `Argument`); `current` `[{ua, keyData, enabled, version}]` the structures that
-/// authorize now and their `msigStateOf` versions (CTR-UA-44, CTR-UA-74: the tags; none: never updated), `keyData` stays the first
+/// authorize now and their `msigStateOf` versions (CTR-UA-0044, CTR-UA-0074: the tags; none: never updated), `keyData` stays the first
 /// structure. `domain` is `{generation, chainId,
 /// registry, chainUid}`, read only for a native key.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -683,7 +683,7 @@ pub struct UaSigRequest {
     domain: Option<(u32, u64, [u8; 20], [u8; 32])>,
     by: By,
 }
-/// An `msig`'s structure now: `(ua, keyData, enabled, version)` (CTR-UA-44, CTR-UA-74).
+/// An `msig`'s structure now: `(ua, keyData, enabled, version)` (CTR-UA-0044, CTR-UA-0074).
 type Now = ([u8; 32], Vec<u8>, [u8; 32], u64);
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum By {
@@ -746,7 +746,7 @@ impl UaSigRequest {
                     })
                     .collect::<Result<Vec<_>>>()?;
                 let lookup = crate::json::lookup(inner);
-                // a signer reads the current version only (`None`), CTR-UA-74
+                // a signer reads the current version only (`None`), CTR-UA-0074
                 let now = |id: [u8; 32], v: Option<u64>| {
                     current
                         .iter()
@@ -819,8 +819,8 @@ fn parse_request(v: &Value) -> Option<UaSigRequest> {
                     _ => None,
                 }
             };
-            // CTR-UA-44: `current: [{ua, keyData, enabled, version}]`, the record's and its `msig` members' structures now and
-            // their versions (CTR-UA-74; optional)
+            // CTR-UA-0044: `current: [{ua, keyData, enabled, version}]`, the record's and its `msig` members' structures now and
+            // their versions (CTR-UA-0074; optional)
             let now = |c: &Value| {
                 let c = only(c, &["ua", "keyData", "enabled", "version"])?;
                 Some((
@@ -987,7 +987,7 @@ pub(super) fn sign_app_digest(
 }
 
 /// What [`verify_app_record`] reads of the target registry, at one block: `members` each registered id's `(kind, keyData)`
-/// (`registrationOf`; checked against the id here), `msig_at` an `msig`'s structures by version (CTR-UA-74, `msigAt`), `accepted` its accepted
+/// (`registrationOf`; checked against the id here), `msig_at` an `msig`'s structures by version (CTR-UA-0074, `msigAt`), `accepted` its accepted
 /// bits, `domain` the registry generation's `UAAuth` domain (a native signer's; `None` where none was read).
 #[cfg(feature = "app-core")]
 pub struct AppRecordState<'a> {
@@ -1070,7 +1070,7 @@ pub(super) fn verify_app_digest(
         let Some(d) = state.domain else {
             return false;
         };
-        // CTR-UA-74: `signature` the `msig`'s version tag
+        // CTR-UA-0074: `signature` the `msig`'s version tag
         return sig.key_data.is_empty()
             && crate::ua_portable::check_authorization_current(
                 &key_data,

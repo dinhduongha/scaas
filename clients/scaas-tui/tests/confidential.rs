@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The confidential tokens (plan T8; spec §5.6, §8, §13; CLI-TUI-03, CLI-TUI-16, ARCH-POS-13): Zether and PQZ, each its own view
+//! The confidential tokens (plan T8; spec §5.6, §8, §13; CLI-TUI-0003, CLI-TUI-0016, ARCH-POS-0013): Zether and PQZ, each its own view
 //! of an account row, its own operations and its own balance read. The App is driven headless with fixed results (no chain,
 //! no proof: proofs are heavy and run inside the SDK's prepare): the prepared values carry the review rows the SDK's
 //! `prepare_zether_*` / `prepare_pqz_*` give (`clients/scaas-sdk/src/confidential/{zether,pqz,pqz_debit}.rs`), as data; a
@@ -556,7 +556,7 @@ fn run(family: Family, amounts: [&str; 2]) -> (Vec<String>, String) {
     (names, texts)
 }
 
-/// CLI-TUI-03, ARCH-POS-13: nothing the TUI sends, reads or times depends on a decrypted value. Two runs whose decrypted
+/// CLI-TUI-0003, ARCH-POS-0013: nothing the TUI sends, reads or times depends on a decrypted value. Two runs whose decrypted
 /// balances differ (and one whose second read changed) emit the same commands; control: the frames differ (the value reached
 /// the App and was drawn).
 #[test]

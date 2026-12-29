@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The idle lock (spec §8, CLI-TUI-16, Fable U9): a deadline on a clock that keeps running across suspend (`CLOCK_BOOTTIME`
+//! The idle lock (spec §8, CLI-TUI-0016, Fable U9): a deadline on a clock that keeps running across suspend (`CLOCK_BOOTTIME`
 //! on Linux, the wall clock elsewhere), compared at each tick and at `SIGCONT`, never a count of ticks. A key press moves the
 //! deadline; an SDK event never does. Past it, the App locks every seed and returns to the seed list. UNAUDITED.
 

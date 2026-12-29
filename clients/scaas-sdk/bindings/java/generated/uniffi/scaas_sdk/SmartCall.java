@@ -19,7 +19,7 @@ public sealed interface SmartCall {
   }
   
     /**
-     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+     * `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
      */
   record InitiateRecovery(
     java.lang.String account, 

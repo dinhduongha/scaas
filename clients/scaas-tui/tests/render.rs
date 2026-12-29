@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The render harness (plan T2; spec §12, §14; CLI-TUI-07, CLI-TUI-18): the shell and the seed list headless on ratatui's
+//! The render harness (plan T2; spec §12, §14; CLI-TUI-0007, CLI-TUI-0018): the shell and the seed list headless on ratatui's
 //! `TestBackend` against golden frames at 80 x 24 and 120 x 40, colour, monochrome and ASCII; the too-small message; meaning
 //! never by colour alone; the footer equal to the keys that act, both ways; goldens blessed only on request.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -494,7 +494,7 @@ async fn runner_reads_seeds() {
     assert_eq!(a.seeds.flow, Flow::Ready);
 }
 
-/// The command palette (CLI-TUI-18): `Ctrl-P`, and `:` under vim, list exactly the current screen's actions (itself aside) by
+/// The command palette (CLI-TUI-0018): `Ctrl-P`, and `:` under vim, list exactly the current screen's actions (itself aside) by
 /// their CLI-style names; it is a text field (printable keys are its query, `q` quits nothing); Enter runs the chosen one,
 /// Esc closes it. The control: a name not of the screen is not listed.
 #[test]

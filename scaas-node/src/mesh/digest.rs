@@ -18,7 +18,7 @@ use crate::metatx::{
 const METAOP_DOMAIN: &str = "scaas.metaop.v1";
 
 /// The signed struct of an EVM body (R45): a token's or a mandate wallet's UA struct with its `UASig` (`evm.ua_meta_tx`,
-/// NODE-MESH-18), or `SmartKeyAccount`'s address `MetaTransaction` (`evm.meta_tx`, Q6).
+/// NODE-MESH-0018), or `SmartKeyAccount`'s address `MetaTransaction` (`evm.meta_tx`, Q6).
 #[derive(Debug, Clone)]
 pub enum Meta {
     Address(Mtx),
@@ -47,7 +47,7 @@ pub struct Evm {
 
 impl Evm {
     /// R84: the struct the submitter encodes, as its wire JSON: an unbound `relayer` 0, an unbound `feeRecipient`
-    /// `fee_recipient` (NODE-LANE-10); the digest is unchanged.
+    /// `fee_recipient` (NODE-LANE-0010); the digest is unchanged.
     pub fn submit_wire(&self, fee_recipient: Option<Address>) -> (&'static str, Value) {
         match self.meta.clone() {
             Meta::Address(mut m) => {
@@ -150,7 +150,7 @@ fn bytes0x(s: &str) -> Result<Vec<u8>, Code> {
 }
 
 /// `FeePolicy.compute` (NONE ⇒ 0, PERCENT ⇒ value × fee / 10^6, FIXED ⇒ fee); chặn trên khi tràn — mô phỏng phân xử.
-/// A PERCENT `MetaTransaction`'s basis is an argument of its selector (`mtxSelectors()`, NODE-JOB-20), which this pure
+/// A PERCENT `MetaTransaction`'s basis is an argument of its selector (`mtxSelectors()`, NODE-JOB-0020), which this pure
 /// layer does not read: it counts 0, so a `min_fee` floor never over-admits it.
 /// `value` is a transfer's (`None` for a call).
 pub fn fee_effective(mode: u32, value: Option<U256>, fee: U256) -> U256 {
@@ -205,7 +205,7 @@ pub fn decode(env: &Envelope, chain: &ChainInfo) -> Result<Decoded, Code> {
 
 fn evm(env: &Envelope, chain: &ChainInfo) -> Result<Decoded, Code> {
     let b: EvmBody = serde_json::from_value(env.body().clone()).map_err(|_| BAD)?;
-    // The salt is the receiver's own `chain_uid`, never a value from the envelope (NODE-MESH-08).
+    // The salt is the receiver's own `chain_uid`, never a value from the envelope (NODE-MESH-0008).
     let salt = chain.chain_uid.ok_or(Code::UnknownChain)?;
     let contract: Address = env.contract.parse().map_err(|_| BAD)?;
     if format!("{contract:#x}") != env.contract {
@@ -215,7 +215,7 @@ fn evm(env: &Envelope, chain: &ChainInfo) -> Result<Decoded, Code> {
     let (meta, signer, signature) = match (b.meta_tx, b.signature, b.ua_meta_tx, b.auth) {
         (None, None, Some(m), Some(auth)) => {
             if env.minor() < 3 {
-                return Err(BAD); // NODE-MESH-18: the UA body is scaas-intent/1.3
+                return Err(BAD); // NODE-MESH-0018: the UA body is scaas-intent/1.3
             }
             let m = UaMtx::from_wire(b.struct_.as_deref(), &m).map_err(|_| BAD)?;
             let signer = native(&m.from()).ok_or(Code::DerivedFromUnsupported)?; // MD-10
@@ -228,7 +228,7 @@ fn evm(env: &Envelope, chain: &ChainInfo) -> Result<Decoded, Code> {
         }
         (Some(m), Some(sig), None, None) => {
             let m = Mtx::from_wire(b.struct_.as_deref(), &m).map_err(|_| BAD)?;
-            // R45: no contract has an address `MetaTransfer` entry, a token no address entry (CTR-MTX-30)
+            // R45: no contract has an address `MetaTransfer` entry, a token no address entry (CTR-MTX-0030)
             if matches!(m, Mtx::Transfer(_)) || chain.tokens.contains(&env.contract) {
                 return Err(Code::OpKindMismatch);
             }

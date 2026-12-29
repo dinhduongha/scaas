@@ -39,14 +39,14 @@ pins), the plugin compiled against the **assemblies extracted from the pinned im
 NUnit for tests, `pqz-ffi` (Rust 1.97.1, merged on `main`), Docker (BuildKit, local only), Foundry `cast` / `forge`,
 Python 3 stdlib (`python3 -I`) for the e2e driver.
 
-**Spec:** [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) CTR-PQZ-10 (§9 precompile, never-crash, probing), §9.1 (input,
-ops, `OP_SELFTEST`), §9.2 (ML-DSA precompile), CTR-PQZ-11 (§9.3 gas model, block target 80 M within EIP-7934, node
+**Spec:** [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) CTR-PQZ-0010 (§9 precompile, never-crash, probing), §9.1 (input,
+ops, `OP_SELFTEST`), §9.2 (ML-DSA precompile), CTR-PQZ-0011 (§9.3 gas model, block target 80 M within EIP-7934, node
 limits), §10 (build, consensus rules, operational steps 1–5, contract self-test); [accounts.md](../../contracts/accounts.md)
-CTR-UA-23 (ML-DSA by probe, empty context); [pq-eips-vs-scaas.md](../../research/pq-eips-vs-scaas.md) Q6 (private
+CTR-UA-0023 (ML-DSA by probe, empty context); [pq-eips-vs-scaas.md](../../research/pq-eips-vs-scaas.md) Q6 (private
 addresses); `pqz-core/ffi/README.md` + `pqz_ffi.h` (C ABI, statuses 0–4, thread safety, 16 MiB worker stack, 1 MiB
 caller stack); [P6e plan](2026-10-14-p6e-relations.md) D5 (`MAX_INPUT` 393,216), D13 (self-test), D4 (bump rule);
 [P6-ANON plan](2026-10-14-p6-anon.md) §8 and D19 (op 7 `R_TXM` through the same precompile, gas per form keyed by
-length); decisions.md CTR-PQZ-10 Change lines (both ids, status 3 / 4 split). TODO.md P6 rows: the session-4 mandate
+length); decisions.md CTR-PQZ-0010 Change lines (both ids, status 3 / 4 split). TODO.md P6 rows: the session-4 mandate
 (decisions are controller proposals recorded in decisions.md) and the owner grant: P6f live on the SCaaS testnet.
 
 **Base:** `main` at `0807e41` (`pqz-ffi` merged with both ids, the status 3 / 4 split, `OP_SELFTEST`; P6e vectors in
@@ -76,7 +76,7 @@ Source: tag `1.39.0` = commit `14aca2c5202c48a6a46c8d928fe7ed8a898d253e`, cloned
 
 ## 2. Gaps found
 
-- **G1 Throwing cannot abort a block.** CTR-PQZ-10 and `pqz-ffi` say status 4 ⇒ "the host aborts block processing";
+- **G1 Throwing cannot abort a block.** CTR-PQZ-0010 and `pqz-ffi` say status 4 ⇒ "the host aborts block processing";
   in 1.39.0 every exception from `Run` becomes a failed call, i.e. exactly "treat the input as invalid", sealed into a
   block by the single signer. The host must stop the process (D4).
 - **G2 Nethermind ignores what it does not know.** A chainspec `engine.Pqz` section on a stock image, or a misspelt
@@ -86,10 +86,10 @@ Source: tag `1.39.0` = commit `14aca2c5202c48a6a46c8d928fe7ed8a898d253e`, cloned
 - **G4 The block gas limit is reached by a ramp.** Clique moves the limit by `parent / 1024` per block: 16,777,216 →
   80,000,000 takes ≈ 1,600 blocks ≈ 2.2 h at 5 s. Nothing needs more than 16,777,216 per tx (EIP-7825), so the e2e
   does not wait for it; the 80 M acceptance check does.
-- **G5 The gas formula in CTR-PQZ-11 takes op and length only;** both ids and op 7's forms need `(op, id, stmtLen)`
+- **G5 The gas formula in CTR-PQZ-0011 takes op and length only;** both ids and op 7's forms need `(op, id, stmtLen)`
   rows, and a form that a newer `pqz-ffi` accepts must not become valid in old blocks: the active schedule's rows are
   the allowlist (D6).
-- **G6 Cold `OP_SELFTEST` ≈ 83 ms** (`STATUS.md`): priced cold per CTR-PQZ-11 that is ≈ 10 M gas at `t_ecMul` ≈ 50 µs,
+- **G6 Cold `OP_SELFTEST` ≈ 83 ms** (`STATUS.md`): priced cold per CTR-PQZ-0011 that is ≈ 10 M gas at `t_ecMul` ≈ 50 µs,
   which every `PqzToken.initialize` / `UAPqzVerifier` constructor would pay (D6, R3).
 - **G7 The ML-DSA spec text is transitional** (§9.2: `MLDSA65` at `…0F10` with a context field); P6a/P6c already
   sign with the empty context and probe the EIP-8355 layout (`UAMldsaVerifier`, `PqUA.probe`).
@@ -136,13 +136,13 @@ Source: tag `1.39.0` = commit `14aca2c5202c48a6a46c8d928fe7ed8a898d253e`, cloned
 | No. | Decision | Recommended choice | Why / cost if wrong |
 |---|---|---|---|
 | **D1** | Plugin vs patch | **Plugin `Nethermind.Pqz.dll` in `/nethermind/plugins`**: registers `IPrecompileProvider` (Ethereum table + 3) and `ISpecProvider` (`PqzChainSpecBasedSpecProvider : ChainSpecBasedSpecProvider`, `CreateEmptyReleaseSpec() ⇒ new PqzReleaseSpec()`, `BuildPrecompilesCache()` adds the 3 addresses when active), the Taiko pattern; compiled against the image's own DLLs (R1). Enabled iff the chainspec has `engine.Pqz` | 1.39.0 has every hook (§1); no fork of Nethermind to rebase. Cost if wrong: a patch later reuses the same classes |
-| **D2** | Chainspec | **`engine.Pqz` = `{"schedules": [{"timestamp": "0x…", "pqz": [{"op", "id", "stmtLen", "gas"}, …], "selftestGas", "mldsa44Gas", "mldsa65Gas"}, …]}`**, parsed by `PqzChainSpecEngineParameters` (`SealEngineType = null`) with `[JsonUnmappedMemberHandling(Disallow)]`: a missing or unknown key, an unsorted or duplicate timestamp, a timestamp ≤ genesis ⇒ start-up error. `AddTransitions` adds every timestamp (fork id). `ApplyToReleaseSpec` casts the spec to `PqzReleaseSpec` — an exception at start-up when another provider won the registration (fail closed) | CTR-PQZ-11 "frozen in the chainspec"; strictness closes G2; schedules let op 7 and a re-price land as a new timestamp without changing old blocks (G5). The spec's `pqzTransitionTimestamp` becomes "the first schedule's timestamp" |
+| **D2** | Chainspec | **`engine.Pqz` = `{"schedules": [{"timestamp": "0x…", "pqz": [{"op", "id", "stmtLen", "gas"}, …], "selftestGas", "mldsa44Gas", "mldsa65Gas"}, …]}`**, parsed by `PqzChainSpecEngineParameters` (`SealEngineType = null`) with `[JsonUnmappedMemberHandling(Disallow)]`: a missing or unknown key, an unsorted or duplicate timestamp, a timestamp ≤ genesis ⇒ start-up error. `AddTransitions` adds every timestamp (fork id). `ApplyToReleaseSpec` casts the spec to `PqzReleaseSpec` — an exception at start-up when another provider won the registration (fail closed) | CTR-PQZ-0011 "frozen in the chainspec"; strictness closes G2; schedules let op 7 and a re-price land as a new timestamp without changing old blocks (G5). The spec's `pqzTransitionTimestamp` becomes "the first schedule's timestamp" |
 | **D3** | Addresses | **`PQZ` = `0x5caa500000000000000000000000000000000f01`, `MLDSA44` = `0x5caa500000000000000000000000000000000012`, `MLDSA65` = `0x5caa500000000000000000000000000000000013`** ("5caa5" ≈ SCaaS; low bytes = the old `0x…0F01` and EIP-8355's own 0x12 / 0x13). Above 0xffff (EIP-1352), outside RIP-7587's 0x100–0x1ff, the OP / Taiko / Arbitrum system ranges; same addresses on 22776. Task 7/10 check `eth_getCode` / balance / nonce = empty at each before activation | Owner rule (outside EIP-1352, controller picks). Cost if overridden: three constants and the docs, before Task 10 |
 | **D4** | Status mapping | **0 ⇒ the 32 bytes; 1 ⇒ `Result.Fail` (call fails, all its gas: the §9.1 revert); 3 ⇒ `…00` + Warn `PQZ-INPUT-PANIC keccak(input)`; 2, 4, any other ⇒ Critical `PQZ-NODE-FAULT status=… keccak(input)` then `Environment.Exit(120)`** — the block is never sealed or imported, nothing is marked invalid, a restart re-processes. Same exit path Nethermind itself uses for a missing precompile library (110). Also from `eth_call` / the prewarmer (a node fault is not input-reachable by design: 144 MiB arena = 1.59 × the adversarial peak) | G1: throwing is swallowed. Cost if wrong: the alternative (a VM patch that rethrows a typed exception) is a Nethermind patch, D1 lost |
 | **D5** | ML-DSA implementation | **.NET 10 `MLDsa` (OpenSSL ≥ 3.5 of the pinned base image)**: `MLDsa.ImportMLDsaPublicKey(MLDsa44/65, pk).VerifyData(msg, sig, context: empty)`; EIP-8355 exactly (R4: 44 and 65); `MLDsa.IsSupported` checked at start-up (false ⇒ refuse to start). **Fallback** if not supported or any vector disagrees: RustCrypto `ml-dsa` (Apache-2.0 OR MIT) in `pqz-ffi` behind a second C ABI `mldsa_verify(level, input, len, out)` | No new dependency or licence (OpenSSL Apache-2.0 and .NET MIT already ship in the image); FIPS 204 verify is deterministic; the image digest pins OpenSSL. Cost of the fallback: ≈ +1 agent-day |
-| **D6** | Gas | **PQZ: `gas = row.gas + 3·⌈len/32⌉`, row = the active schedule's `(op = input[0], id = input[37..69], stmtLen = be32(input[1..5]))`; no row (short input, unknown op / id / length) ⇒ the schedule's smallest `gas` and `…00` without calling `pqz-ffi` (the rows are the allowlist, G5); op 6 ⇒ `selftestGas` (fixed). `row.gas = 1000·⌈6000 · t_row / t_ecMul / 1000⌉`. `selftestGas` = the smallest row's gas (R3: always a cache hit in a block), not the cold price (CTR-PQZ-11 amended; the cold p99 is measured and recorded). ML-DSA: `max(EIP-8355 BASE, calibrated) + 6·⌈max(0, L − PK − SIG)/32⌉`** | Deterministic in input bytes only, never in validity; per id and per form as the owner asked (decisions.md CTR-PQZ-10, P6-ANON D19). If the owner keeps cold pricing: `selftestGas` = the cold value (≈ 10 M estimate, G6), one number |
-| **D7** | Calibration | **Inside the built image on the chain host** (`docker run --rm --memory 4g --cpus 4 --entrypoint dotnet … Calibrate.dll`): `t_ecMul` = median of Nethermind's own `BN254MulPrecompile.Instance.Run` on the EIP-196 vector (same process, same JIT); per row `t_row = max(p99 of 1,000 calls on the row's valid vectors, p99 of 1,000 distinct adversarial inputs)`, adversarial = the row's honest input with one proof bit flipped (PQZL: fails at the last check), the worst `negative.json` rows of that form, and for PQZH the honest proof under a statement with the last word changed; plus 20 fresh proofs per form (variance across witnesses); cold self-test p99 over 200 fresh processes; ML-DSA p99 over the ACVP valid / invalid cases. Output: `runs/<date>-calib.txt` and the `pqz` rows as JSON | CTR-PQZ-11's method, made concrete; same machine as the copy and the live chain. Through `PqzPrecompile.Run`, so the P/Invoke hop is in the number |
-| **D8** | Node limits | **`TxPool.MaxTxSize` 1,048,576; `Blocks.TargetBlockGasLimit` 80,000,000; `JsonRpc` defaults kept** (body 30 MB, `GasCap` 100 M); EIP-7623 / 7825 / 7934 unchanged | CTR-PQZ-11 (1 MiB, 80 M); every PQZ input fits; 80 M ⇒ ≤ 8.0 MB calldata per block < EIP-7934's 8,388,608 B |
+| **D6** | Gas | **PQZ: `gas = row.gas + 3·⌈len/32⌉`, row = the active schedule's `(op = input[0], id = input[37..69], stmtLen = be32(input[1..5]))`; no row (short input, unknown op / id / length) ⇒ the schedule's smallest `gas` and `…00` without calling `pqz-ffi` (the rows are the allowlist, G5); op 6 ⇒ `selftestGas` (fixed). `row.gas = 1000·⌈6000 · t_row / t_ecMul / 1000⌉`. `selftestGas` = the smallest row's gas (R3: always a cache hit in a block), not the cold price (CTR-PQZ-0011 amended; the cold p99 is measured and recorded). ML-DSA: `max(EIP-8355 BASE, calibrated) + 6·⌈max(0, L − PK − SIG)/32⌉`** | Deterministic in input bytes only, never in validity; per id and per form as the owner asked (decisions.md CTR-PQZ-0010, P6-ANON D19). If the owner keeps cold pricing: `selftestGas` = the cold value (≈ 10 M estimate, G6), one number |
+| **D7** | Calibration | **Inside the built image on the chain host** (`docker run --rm --memory 4g --cpus 4 --entrypoint dotnet … Calibrate.dll`): `t_ecMul` = median of Nethermind's own `BN254MulPrecompile.Instance.Run` on the EIP-196 vector (same process, same JIT); per row `t_row = max(p99 of 1,000 calls on the row's valid vectors, p99 of 1,000 distinct adversarial inputs)`, adversarial = the row's honest input with one proof bit flipped (PQZL: fails at the last check), the worst `negative.json` rows of that form, and for PQZH the honest proof under a statement with the last word changed; plus 20 fresh proofs per form (variance across witnesses); cold self-test p99 over 200 fresh processes; ML-DSA p99 over the ACVP valid / invalid cases. Output: `runs/<date>-calib.txt` and the `pqz` rows as JSON | CTR-PQZ-0011's method, made concrete; same machine as the copy and the live chain. Through `PqzPrecompile.Run`, so the P/Invoke hop is in the number |
+| **D8** | Node limits | **`TxPool.MaxTxSize` 1,048,576; `Blocks.TargetBlockGasLimit` 80,000,000; `JsonRpc` defaults kept** (body 30 MB, `GasCap` 100 M); EIP-7623 / 7825 / 7934 unchanged | CTR-PQZ-0011 (1 MiB, 80 M); every PQZ input fits; 80 M ⇒ ≤ 8.0 MB calldata per block < EIP-7934's 8,388,608 B |
 | **D9** | Result cache | **Keep `SupportsCaching = true`** for all three (the per-block cache saves the prewarmer's verify being repeated by block processing; key = exact input, deterministic). Task 7 records block processing time with and without prewarming | Default behaviour; a status-4 exit happens before anything is cached |
 | **D10** | Copy layout | **`scratchpad/p6f-copy/` (git-ignored)**: `data-signer/`, `data-follower/` (two copies of the live `data/nethermind_data`, made through an `alpine:3` container with the source mounted `:ro`, only while the live container is stopped), `genesis.json` (live copy + `engine.Pqz`), `config.signer.json` / `config.follower.json`, compose project `pqzcopy` on its own network: signer (no published ports, mining), follower (static peer = signer, `127.0.0.1:18545` behind `nginx:1.27-alpine` with `limit_req` 10 r/s + burst 20 and `limit_conn` 8 on `eth_call` / `eth_estimateGas`) | Gate needs §10 step 5 on the copy; never peers with the live node (other network, no published p2p) |
 | **D11** | Live scope | **The grant's procedure only**: image swap, `engine.Pqz`, `config.json` limits, start, self-test, e2e, watch; rollback = restore the four backups. Follower + rate-limit proxy on the live chain: owner step (rehearsed configs ready) | Topology is not in the grant (G8) |
@@ -232,7 +232,7 @@ VectorFiles.cs}`; `pqz-core/ffi` unchanged.
 - [ ] Heavy, capped: `dotnet test`, `dotnet build-server shutdown`.
 - **Acceptance:** every case equals its expectation; gas = EIP-8355 at minimum.
 
-### Task 4: P/Invoke boundary harness (CTR-PQZ-10 "P/Invoke harness under the .NET host") — heavy run
+### Task 4: P/Invoke boundary harness (CTR-PQZ-0010 "P/Invoke harness under the .NET host") — heavy run
 
 **Files:** `pqz-core/nethermind/Harness/{Harness.csproj,Program.cs}`, `runs/<date>-harness.txt`.
 
@@ -273,7 +273,7 @@ by a second Dockerfile target `calib`, not into the node image), `chain/engine-p
 - [ ] Measure per D7; write the table (`t_ecMul`, per row p50 / p99 valid, p99 adversarial, `t_row`, `gas`), the cold
   self-test p50 / p99 (200 fresh processes), ML-DSA p99, and `engine-pqz.json` (`pqz` rows, `selftestGas` = smallest
   row, `mldsa44Gas` / `mldsa65Gas` per D6; `timestamp` filled in by the runbook).
-- [ ] Sanity: every `t_row` ≤ 60 ms (CTR-PQZ-09 verify limit); every row's gas + its calldata floor ≤ 16,777,216 for
+- [ ] Sanity: every `t_row` ≤ 60 ms (CTR-PQZ-0009 verify limit); every row's gas + its calldata floor ≤ 16,777,216 for
   a direct transaction (the PQZH transfer: ≈ 13.8 M floor + gas); report the largest PQZ call that does not fit as a
   P6g note (contract-built statements are smaller).
 - [ ] Heavy, capped: `docker build --target calib`, `docker run --rm --memory 4g --cpus 4 … calibrate` (≈ 1 h incl.
@@ -334,14 +334,14 @@ PqzPrecompileProbe.t.sol}`, `runs/<date>-copy-*.txt`.
 
 ### Task 9: Docs and decisions — light
 
-**Files:** `docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-10: plugin, addresses D3, status mapping D4; §9.1 address; §9.2
-→ "`MLDSA44` / `MLDSA65`, EIP-8355 layout and gas, empty context", transitional text removed; CTR-PQZ-11: per-row
+**Files:** `docs/contracts/pq-zero-knowledge.md` (CTR-PQZ-0010: plugin, addresses D3, status mapping D4; §9.1 address; §9.2
+→ "`MLDSA44` / `MLDSA65`, EIP-8355 layout and gas, empty context", transitional text removed; CTR-PQZ-0011: per-row
 formula, schedules as allowlist, `selftestGas` D6, the measured table, limits D8; §10: plugin build, chainspec
-`engine.Pqz`, runbook link, step 5 status), `docs/contracts/accounts.md` (CTR-UA-23: 7622's ML-DSA addresses),
+`engine.Pqz`, runbook link, step 5 status), `docs/contracts/accounts.md` (CTR-UA-0023: 7622's ML-DSA addresses),
 `docs/research/pq-eips-vs-scaas.md` (Q6 closed by D3), `docs/networks/evm.md` (§2: precompiles live, addresses,
 image), `docs/node/ops.md` (pqz section: `TxPool.MaxTxSize`, 80 M, `watch.sh`, exit 120), `docs/decisions.md`
-(Change lines, each "status: controller proposal, owner may override": CTR-PQZ-10 — D1, D3, D4, D5, D13; CTR-PQZ-11 —
-D2, D6, D7, D8; CTR-UA-23 — D3, D5), `pqz-core/nethermind/README.md`, roadmap P6f row (status).
+(Change lines, each "status: controller proposal, owner may override": CTR-PQZ-0010 — D1, D3, D4, D5, D13; CTR-PQZ-0011 —
+D2, D6, D7, D8; CTR-UA-0023 — D3, D5), `pqz-core/nethermind/README.md`, roadmap P6f row (status).
 
 - [ ] `python3 scripts/docs_check.py check` → 0 errors.
 - **Acceptance:** clean; every decision of this plan is in decisions.md with its status.

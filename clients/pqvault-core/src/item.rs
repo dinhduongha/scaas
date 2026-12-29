@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The redacting item layer (CLI-PQV-16 H1–H3; spec §6.8): an item's fields typed by one table, the per-type secret table, so
+//! The redacting item layer (CLI-PQV-0016 H1–H3; spec §6.8): an item's fields typed by one table, the per-type secret table, so
 //! no front-end decides which field is secret. A field is `Plain` (a JSON value), `Secret` (a text in a `SecretBytes`),
 //! `Custom` (the custom fields, each declaring itself secret or not) or `Opaque` (a field this client does not know, or a
 //! table field in a shape it does not know: its canonical JSON kept byte for byte in a zeroizing buffer, never shown, and
@@ -7,7 +7,7 @@
 //! and parsed from the decrypted plaintext in place: a secret's text goes from the plaintext straight into its
 //! `SecretBytes`, never into a `String`; a reader holds at most [`SECRETS_MAX`] of them per item. A secret field's earlier
 //! values (the merge's `history`) are secret too (rule 25), and the merge retypes every value by the merged item's table
-//! (a hidden body stays hidden). `Debug` prints counts only, no type, name or value (CLI-PQV-03). UNAUDITED.
+//! (a hidden body stays hidden). `Debug` prints counts only, no type, name or value (CLI-PQV-0003). UNAUDITED.
 use crate::content::{self, Bad, Out};
 use scaas_sdk::app_core::SecretBytes;
 use serde_json::value::RawValue;
@@ -246,7 +246,7 @@ pub struct Item {
     pub history: Vec<Change>,
 }
 
-/// Counts only: no type, field name or value reaches a log (CLI-PQV-03, review D-12).
+/// Counts only: no type, field name or value reaches a log (CLI-PQV-0003, review D-12).
 impl std::fmt::Debug for Item {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(

@@ -1,0 +1,10 @@
+### CLI-SDK-0008 — One entry point per signed struct and domain; the user reviews every field before it is signed; calls are decoded
+- old: — · status: current · owner: yes · date: 2026-11-17 · normative: clients/scaas-sdk.md#CLI-SDK-0008 · superseded-by: —
+
+**Rule.** (Summary; normative [scaas-sdk.md](../clients/scaas-sdk.md#CLI-SDK-0008).) Every `(struct, domain kind)` pair has exactly one entry point, its pairs in one module and one feature, `PqzAuth` excluded; an opaque prepared value kept by the SDK (`PreparedUnknown`), its review every field with its source; submit signs exactly that under `ua-rs`'s check; `PreparedStale`; `Execute` / `UAExecute` with decoded calls under the allow-list, an opaque call only behind its feature and marker (`OpaqueCallRefused`); fee 0 everywhere; no caller digest for a UA key; no EIP-7702.
+**Status.** BUILT (plan T10, T12, T17, T18; commits 523479bb7, 96c30abfe, b7894f257, 6f5963e7d); PLANNED (F20): `sign_rescue_vault`, the two auditor consents and `cancel_all` sign without a prepared value and its review. UNAUDITED.
+**Why.** The owner's standing rules: explicit named parameters, one entry point per operation (2026-10-31); every state-changing `mtx*` relayable, fee 0 too (2026-10-20); no EIP-7702 (2026-10-30). The prepare / review split is the TUI's signing screen (owner 2026-11-09: every named field shown). Controller calls on Fable's findings: the pair key (F19), the opaque prepared object and review sources (F16), decoded calls (F7: an arbitrary `data` field is blind signing with the account's full authority).
+**Cost if wrong.** A front-end signs what it did not show, or a binding grows a generic "sign this" call.
+**Source.** AGENTS.md rules; TODO 11 (terminal UI rules); CLI-UAL-0013, CLI-SGN-0029, CLI-SGN-0040; [spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §13.1, §13.2, §21.
+
+Change (owner 2026-11-17, on the `scaas-tui` review's D9 (b); owner: yes; status: SPECIFIED): `review()` lists every token or market the operation touches, with its address and its listed or `unlisted` mark, as `Derived` rows.

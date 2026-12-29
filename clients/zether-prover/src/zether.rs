@@ -52,13 +52,13 @@ pub enum Binding {
     Unwrap([u8; 32]),
 }
 
-/// The 512-byte statement header (zether.md §7, `…/v3`): `chainUid` is word 3 (CTR-ZTH-36), the build salt word 13
-/// (`16 zero bytes ‖ salt`, CTR-ZTH-30), `memoHash` word 14 (`keccak256(memo)` on commit-reveal, CTR-ZTH-50; else 0),
+/// The 512-byte statement header (zether.md §7, `…/v3`): `chainUid` is word 3 (CTR-ZTH-0036), the build salt word 13
+/// (`16 zero bytes ‖ salt`, CTR-ZTH-0030), `memoHash` word 14 (`keccak256(memo)` on commit-reveal, CTR-ZTH-0050; else 0),
 /// `validUntilBlock` word 15 (review C0-9: the token refuses the statement once `block.number > validUntilBlock`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub chain_id: u64,
-    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-05).
+    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-0005).
     pub chain_uid: [u8; 32],
     pub token: [u8; 20],
     pub binding: Binding,
@@ -69,7 +69,7 @@ pub struct Header {
     pub beneficiary: [u8; 32],
     /// Burn only (transfer: 0).
     pub amount: u64,
-    /// Burn only (transfer: 0): the recipient id, a padded address or a derived SIGNING UA (CTR-ZTH-51; word 12).
+    /// Burn only (transfer: 0): the recipient id, a padded address or a derived SIGNING UA (CTR-ZTH-0051; word 12).
     pub recipient: [u8; 32],
     /// Transfer only (burn: 0): 16 fresh random bytes per build, an input of [`derive_s`]; the prove functions draw it.
     pub salt: [u8; 16],
@@ -334,7 +334,7 @@ impl<C: ZCurve> TransferStatement<C> {
         b
     }
 
-    /// The record the token stores, `R = salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud` (CTR-ZTH-38).
+    /// The record the token stores, `R = salt ‖ Y_t ‖ C_out ‖ D_out ‖ C_aud` (CTR-ZTH-0038).
     pub fn record(&self) -> Vec<u8> {
         let mut b = self.header.salt.to_vec();
         b.extend(cat::<C>(&[
@@ -640,7 +640,7 @@ pub fn verify_transfer<C: ZCurve>(
     Ok(tr)
 }
 
-/// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-30, CTR-ZTH-50).
+/// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-0030, CTR-ZTH-0050).
 fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
     [
         tag,
@@ -663,7 +663,7 @@ fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
     ikm.zeroize();
 }
 
-/// The transfer randomness `s` (CTR-ZTH-30): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
+/// The transfer randomness `s` (CTR-ZTH-0030): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
 /// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 fresh random bytes per build, re-drawn on `s = 0`) and
 /// `sendCounter` are on chain, so the sender rebuilds `s` from its key and chain data alone, remembers no amount, and two
 /// builds at one counter (a retry after a failed transaction) never share `s` (which would leak `v1 − v2` through
@@ -697,7 +697,7 @@ pub fn derive_t<C: ZCurve>(
     t
 }
 
-/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-30: re-drawn on 0), and those.
+/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-0030: re-drawn on 0), and those.
 fn draw_salt<C: ZCurve, R: RngCore>(
     x: &Fr<C>,
     h: &Header,
@@ -718,7 +718,7 @@ fn draw_salt<C: ZCurve, R: RngCore>(
     }
 }
 
-/// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-50).
+/// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-0050).
 pub fn memo_len(m: usize) -> usize {
     17 + 40 * m
 }
@@ -743,7 +743,7 @@ fn memo_stream<C: ZCurve>(
     ks
 }
 
-/// The sender memo (CTR-ZTH-50): `salt ‖ ((flags ‖ (be8(v_j) ‖ toUA_j)_j) XOR ks)`, `flags` bit0 = the auditor included.
+/// The sender memo (CTR-ZTH-0050): `salt ‖ ((flags ‖ (be8(v_j) ‖ toUA_j)_j) XOR ks)`, `flags` bit0 = the auditor included.
 /// The token stores it next to the commitment; with it, the key and `sendCounter` the sender rebuilds every bundle from
 /// storage alone (the recipients' keys from the registry). No MAC: a wrong key or a tampered memo rebuilds a record that
 /// misses the commitment.
@@ -1005,9 +1005,9 @@ pub fn ua_signer_gas(kind: &str) -> Option<u64> {
         // accounts.md verify-cap table (gen-1 caps, no precompile), same estimate label:
         "mldsa44" => Some(4_250_000),
         "slhdsa128s" => Some(1_400_000),
-        // CTR-UA-39: precompile only; the cap of the precompile path, a PROVISIONAL estimate (spec 2026-11-04-mldsa87 §4)
+        // CTR-UA-0039: precompile only; the cap of the precompile path, a PROVISIONAL estimate (spec 2026-11-04-mldsa87 §4)
         "mldsa87" => Some(250_000),
-        // CTR-UA-40: pure Solidity on every EVM chain; cap 5,250,000, PROVISIONAL until T-GAS (spec 2026-11-04-fndsa1024 F6)
+        // CTR-UA-0040: pure Solidity on every EVM chain; cap 5,250,000, PROVISIONAL until T-GAS (spec 2026-11-04-fndsa1024 F6)
         "fndsa1024" => Some(5_250_000),
         "ed25519" => Some(210_000),
         "p256" | "webauthn-p256" => Some(400_000),

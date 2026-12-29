@@ -52,7 +52,7 @@ type MsigMember struct {
 	Weight uint16 `json:"weight"`
 }
 
-// MsigStructure is CTR-UA-09 key data, typed (TS-D10).
+// MsigStructure is CTR-UA-0009 key data, typed (TS-D10).
 type MsigStructure struct {
 	Threshold uint16       `json:"threshold"`
 	Members   []MsigMember `json:"members"`
@@ -201,8 +201,8 @@ func EncodeInnerSigs(members []InnerSig) []byte {
 	return append(out, tails...)
 }
 
-// ReplayedMemberSig is the MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-37): an msig slot's
-// stored bytes are abi.encode(InnerSig[]), canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes big-endian, >= 1,
+// ReplayedMemberSig is the MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-0037): an msig slot's
+// stored bytes are abi.encode(InnerSig[]), canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes big-endian, >= 1,
 // when the length is 8 mod 32), which comes back as Sig; a signing slot's its sig. UAUnauthorized otherwise.
 func ReplayedMemberSig(keyData []byte, index uint16, stored []byte) (*MemberSig, error) {
 	s, err := MsigStructureOf(keyData)

@@ -114,7 +114,7 @@ contract DexLiquidityMldsaTest is UARegistryBase {
         return string(o);
     }
 
-    /// The ML-DSA-65 signature of `uaMsg` (the registry's `uaMessage`) over `pq_msg = keccak256(TAG ‖ uaMsg)` (CTR-UA-23).
+    /// The ML-DSA-65 signature of `uaMsg` (the registry's `uaMessage`) over `pq_msg = keccak256(TAG ‖ uaMsg)` (CTR-UA-0023).
     function _sign(bytes32 uaMsg) internal returns (bytes memory) {
         return _ml(string.concat("sign 65 ", _bare(SEED), " ", _bare(PqUA.pqMessage(PqUA.tag(ML65), uaMsg))));
     }

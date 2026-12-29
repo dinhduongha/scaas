@@ -17,7 +17,7 @@ unmaintained = "all"
 ignore = [
   # owner 2026-11-05 (plan "Owner answers after T0"): `paste` 1.0.15 is a proc macro of ark-ff 0.5 (unmaintained)
   { id = "RUSTSEC-2024-0436", reason = "build-time only, not in the runtime" },
-  # owner 2026-11-05 (ua-rs-sign T3c, option (a)) and 2026-11-28 (owner: yes, CLI-UAL-51's Change): `crypto-bigint` 0.5.5
+  # owner 2026-11-05 (ua-rs-sign T3c, option (a)) and 2026-11-28 (owner: yes, CLI-UAL-0051's Change): `crypto-bigint` 0.5.5
   # (timing variability in constant-time operations: subtraction, zero counting, division and Montgomery multiplication may
   # branch on secrets depending on compiler and CPU) reaches the graph through ZF `frost-secp256k1` =3.0.0 (k256 0.13.4 ->
   # elliptic-curve 0.13.8 -> crypto-bigint 0.5.5), feature `signers`; that is ZF's latest release (2026-04-23, still on
@@ -92,7 +92,7 @@ allow = ["MPL-2.0"]
 crate = "uniffi_pipeline"
 
 # feature `pqchat` (plan T14 part B1): MPL-2.0 only for the seven crates scaas-matrix names, each a hard dependency of
-# matrix-sdk 0.19.1, used unmodified from crates.io (owner ruling 2026-11-27, CLI-MTX-01's Change; clients/scaas-matrix/deny.toml)
+# matrix-sdk 0.19.1, used unmodified from crates.io (owner ruling 2026-11-27, CLI-MTX-0001's Change; clients/scaas-matrix/deny.toml)
 [[licenses.exceptions]]
 allow = ["MPL-2.0"]
 crate = "as_variant"
@@ -133,10 +133,10 @@ wildcards = "deny"
 allow-wildcard-paths = true
 deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-dalek", deny-multiple-versions = true }]
 # controller call 2026-11-29 (owner: no): curve25519-dalek 4 is held by scaas-ua (ed25519-dalek 2.2, pqz-ffi) for schnorrkel
-# 0.11.5 (ua-rs Cargo.toml's ARCH-POS-30 exception, review 2027-02-28); matrix-sdk (feature `pqchat`) takes 5. The TUI is a
+# 0.11.5 (ua-rs Cargo.toml's ARCH-POS-0030 exception, review 2027-02-28); matrix-sdk (feature `pqchat`) takes 5. The TUI is a
 # binary over both: 4 skipped here only, ua-rs keeps its one-version rule. Remove with schnorrkel on curve25519-dalek 5.
 skip = [
-  { crate = "curve25519-dalek@4", reason = "held by schnorrkel 0.11.5 through scaas-ua (ARCH-POS-30 exception, review 2027-02-28); matrix-sdk takes 5; ua-rs keeps its one-version rule" },
+  { crate = "curve25519-dalek@4", reason = "held by schnorrkel 0.11.5 through scaas-ua (ARCH-POS-0030 exception, review 2027-02-28); matrix-sdk takes 5; ua-rs keeps its one-version rule" },
 ]
 
 [sources]

@@ -231,16 +231,16 @@ pub enum Error {
     /// The OS random number generator failed.
     Rng,
     /// Falcon key generation gave up after falcon-rs's 1,000 attempts (PQClean looped on), probability below
-    /// 2^-1000 with a working stream (CLI-UAL-66, Fable audit FR-9): no key.
+    /// 2^-1000 with a working stream (CLI-UAL-0066, Fable audit FR-9): no key.
     FalconKeygenCap,
-    /// A Falcon signature this build made that does not verify under its own key: a fault (CLI-UAL-66, FR-12); nothing
+    /// A Falcon signature this build made that does not verify under its own key: a fault (CLI-UAL-0066, FR-12); nothing
     /// returned.
     FalconSelfCheck,
     /// The signing policy refused the typed data: it is not what the `Expect` says the user confirmed (spec §5.4, MD-9).
     PolicyRefused,
     /// A WebAuthn assertion that is not the chains' form for the expected challenge, or does not verify (spec §5.6).
     WebAuthnAssertion,
-    /// A KEM key asked of a kind that holds none (CTR-UA-32; an `msig` has none, MD-11; spec §6.1).
+    /// A KEM key asked of a kind that holds none (CTR-UA-0032; an `msig` has none, MD-11; spec §6.1).
     KemHolder,
     /// A KEM input refused by its checks: `kemPk` scheme, length or modulus, a short ciphertext, an all-zero X25519 secret
     /// (spec §6.2); the derived key's self-test (FIPS 203 §7.3).
@@ -253,14 +253,14 @@ pub enum Error {
     /// A seal or container of a version or scheme other than 1 (spec §6.3).
     SealVersion,
     /// A container whose purpose, recipient, sender or key data is not the expected one, an `msig` sender without its
-    /// `accepted` lookup or with a signer not accepted, an unknown member key (spec §6.3, C-03, CTR-UA-37).
+    /// `accepted` lookup or with a signer not accepted, an unknown member key (spec §6.3, C-03, CTR-UA-0037).
     ContainerSender,
     /// A link container created outside its session's window (spec §6.3, C-11).
     ContainerReplay,
     /// A vault that does not open with this passphrase or PRF secret (wrong, or the vault altered), or a seed vault whose
     /// payload is not BIP-39 entropy (spec §8.1).
     VaultOpen,
-    /// A pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` (refused before scrypt runs; CLI-SGN-21).
+    /// A pin envelope outside `N ∈ {2^15, 2^16, 2^17}, r = 8, p = 1` (refused before scrypt runs; CLI-SGN-0021).
     VaultParams,
     /// A vault of a version other than 1 (`v: 2` and its tombstone): open it where it was made and export v1 (spec §8.1).
     VaultVersion,
@@ -296,20 +296,20 @@ pub enum Error {
     /// A PqChat content or `sealedInfo` whose padding or canonical JSON is not what a sealer writes (`pqchat_keys`; UA-7
     /// §6.5, pqchat-core spec §5 K4, K5): nothing returned.
     PqChatContent,
-    /// A PqChat chain walk of more than 2^20 steps (CLI-PQC-14): refused before any step.
+    /// A PqChat chain walk of more than 2^20 steps (CLI-PQC-0014): refused before any step.
     PqChatTooFar,
     /// A network of a family this build leaves out (plan T42: its `fam-<row>` feature is off); nothing derived or signed.
     FeatureMissing,
-    /// A file whose bucket is above the platform's cap or the store's largest object (CLI-UAL-65); nothing sealed or read.
+    /// A file whose bucket is above the platform's cap or the store's largest object (CLI-UAL-0065); nothing sealed or read.
     FileTooLarge,
-    /// A file object whose length is not exactly `bucket(size) + 16` (CLI-UAL-65): not decrypted.
+    /// A file object whose length is not exactly `bucket(size) + 16` (CLI-UAL-0065): not decrypted.
     FileLength,
     /// A file object whose frame, once the tag verified, has a `len` other than the signed `size` or a non-zero pad byte
-    /// (CLI-UAL-65): no plaintext.
+    /// (CLI-UAL-0065): no plaintext.
     FileFrame,
     /// A file whose SHA-256 is not the signed `sha256` (or an object whose SHA-256 is not `ctSha256`): no plaintext.
     FileHashMismatch,
-    /// An Arweave data item `ua-rs` built that its own verifying parser refused (CLI-UAL-64): nothing returned.
+    /// An Arweave data item `ua-rs` built that its own verifying parser refused (CLI-UAL-0064): nothing returned.
     ArweaveItem,
     /// Argon2id could not allocate its memory (argon2's `OutOfMemory`; user-profiles spec §7.5): never `Argument`.
     KdfOutOfMemory,
@@ -720,7 +720,7 @@ enum BackupState {
     Verified,
 }
 
-/// The recovery phrase of a new wallet (spec §8.4, CLI-SGN-11, clientkeys `SeedBackup`): shown once ([`SeedBackup::reveal`]),
+/// The recovery phrase of a new wallet (spec §8.4, CLI-SGN-0011, clientkeys `SeedBackup`): shown once ([`SeedBackup::reveal`]),
 /// confirmed by three words at random positions ([`SeedBackup::challenge`], [`SeedBackup::verify`]), only then handed out once
 /// ([`SeedBackup::take`]) and forgotten. States `fresh → revealed → challenged → verified → taken`.
 #[cfg(feature = "wallet")]
@@ -1207,9 +1207,9 @@ impl Wallet {
         crate::facade::pqz::derive(&self.store, account, index, version)
     }
 
-    /// The three-key handle of a PQZ key with the opening (T21 O5 (b), owner 2026-11-16; CLI-SGN-51):
+    /// The three-key handle of a PQZ key with the opening (T21 O5 (b), owner 2026-11-16; CLI-SGN-0051):
     /// `offchain-shared` (`scope.token` `None`) or `offchain-token` of a token with the opening, at `scope.version`. Its PQZ seed
-    /// (K3-2) and its opening KEM seed (K3-6b) are derived from this wallet's seed into its arena (`lock()` revokes the handle);
+    /// (K3-0002) and its opening KEM seed (K3-0006b) are derived from this wallet's seed into its arena (`lock()` revokes the handle);
     /// `pk` and the opening KEM key come out. `WalletLocked` while locked.
     pub fn pqz_scoped_key(
         &self,
@@ -1285,7 +1285,7 @@ impl Wallet {
     }
 
     /// The 32-byte PQZ leaf `seed32` of `account` / `index` in the clear, for `pqz-cli` or a key oracle (spec §8.4,
-    /// CTR-PQZ-13): the only call that returns a secret, so it takes the marker value. The caller wipes it (`Zeroizing`).
+    /// CTR-PQZ-0013): the only call that returns a secret, so it takes the marker value. The caller wipes it (`Zeroizing`).
     pub fn export_pqz_leaf_raw(
         &self,
         account: u32,
@@ -1295,7 +1295,7 @@ impl Wallet {
         self.export_pqz_leaf_raw_version(account, index, 0, marker)
     }
 
-    /// The key worker's side of CLI-SGN-55 (clientkeys `sealPqKey`): the leaf `seed32` of `account` / `index` / `version`
+    /// The key worker's side of CLI-SGN-0055 (clientkeys `sealPqKey`): the leaf `seed32` of `account` / `index` / `version`
     /// ([`Wallet::pqz_key_version`]'s) sealed as vault v2 under [`crate::facade::pqz::pqz_leaf_label`] and this wallet's vault
     /// id, as [`Wallet::seal_vault`] (the new-passphrase policy, `Argument`; the PRF envelope if given); open it with
     /// [`crate::facade::pqz::PqzKey::open_leaf`]. `Argument` for an index of 2^31 or more, `WalletLocked` while locked.

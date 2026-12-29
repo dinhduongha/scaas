@@ -1,8 +1,8 @@
 # Payment metadata, free pay lanes and tax on the regulated kinds (group 3e) — design
 
 **Status:** **approved by the owner 2026-11-06.** **BUILT** on branch `ua-mtx-merge`, T37–T43 (UNAUDITED; `payNo` as
-`bytes32`, `save` and the pay records by plan T83). PT-1 is CTR-MTX-31, PT-4 CTR-AS-18, PT-5 CTR-AS-19, PT-6 CTR-GOV-21, PT-7
-ARCH-POS-17 (the proposed ARCH-POS-13 is taken), PT-2 / PT-3 Changes of CTR-MTX-26 / -27 (T19). The section tags below are the
+`bytes32`, `save` and the pay records by plan T83). PT-1 is CTR-MTX-0031, PT-4 CTR-AS-0018, PT-5 CTR-AS-0019, PT-6 CTR-GOV-0021, PT-7
+ARCH-POS-0017 (the proposed ARCH-POS-0013 is taken), PT-2 / PT-3 Changes of CTR-MTX-0026 / -0027 (T19). The section tags below are the
 design's. Revised after the Codex and Fable reviews of the first draft
 ([Codex](../../research/paytax-codex-review.md): 4 medium, 3 low, 1 info; [Fable](../../research/paytax-fable-review.md): 0 P0,
 3 P1, 14 P2, 12 P3, addendum A-1, B-1…B-6) and the owner's rulings O8–O18 of 2026-11-05 and 2026-11-06; every finding's outcome is in §17.
@@ -10,16 +10,16 @@ Work-order group **3e** of branch `ua-mtx-merge`: tasks **T37–T43** after T36 
 registry generation), so the round's docs (T19), review (T22) and PR (T23) cover it and the EVM freeze and audit include it.
 `payNo` is confirmed (O15); P-1 and P-2 were accepted (O13) and P-3 rejected (O12); every question is answered (O16, O17, §11).
 
-**Rules this spec applies, not reopens:** [CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30) (one signed entry per operation, `UASig`
-last, the merged `mtx*` names), [CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit) (explicit
-parameters), [CTR-MTX-23](../../contracts/metatx.md#CTR-MTX-23) (the typed path `UAMetaTransfer`),
-[CTR-MTX-13](../../contracts/metatx.md#CTR-MTX-13) (fee modes, ppm, 1 % cap), [CTR-MTX-08](../../contracts/metatx.md#CTR-MTX-08)
-(the fee never goes to the payee), [CTR-MTX-05](../../contracts/metatx.md#CTR-MTX-05) / [-06](../../contracts/metatx.md#CTR-MTX-06)
-(receiver-pays), [CTR-MTX-27](../../contracts/metatx.md#CTR-MTX-27) (relay fee); the regulated-kinds spec
+**Rules this spec applies, not reopens:** [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030) (one signed entry per operation, `UASig`
+last, the merged `mtx*` names), [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md) (explicit
+parameters), [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023) (the typed path `UAMetaTransfer`),
+[CTR-MTX-0013](../../contracts/metatx.md#CTR-MTX-0013) (fee modes, ppm, 1 % cap), [CTR-MTX-0008](../../contracts/metatx.md#CTR-MTX-0008)
+(the fee never goes to the payee), [CTR-MTX-0005](../../contracts/metatx.md#CTR-MTX-0005) / [-06](../../contracts/metatx.md#CTR-MTX-0006)
+(receiver-pays), [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027) (relay fee); the regulated-kinds spec
 [2026-11-05-regulated-kinds.md](2026-11-05-regulated-kinds.md) (RK-1 … RK-11, the roles `issuer` and `compliance`, the hooks of
-§2.2, the fee-leg rule RK-6, the size method of §6.2); [CTR-GOV-10](../../decisions.md#ctr-gov-10--bit-bands-0-127-one-meaning-128-255-per-application-none-refused)
-(bit bands), [CTR-GOV-14](../../decisions.md#ctr-gov-14--bits-13-and-14-stay-unallocated-a-party-fixed-at-creation-holds-no-bit-no-tender-rescue)
-(bits 13 and 14 never reused), [CTR-GOV-03](../../decisions.md#ctr-gov-03--a-plain-transfer-stays-0-one-regulated-implementation-per-kind-never-per-feature)
+§2.2, the fee-leg rule RK-6, the size method of §6.2); [CTR-GOV-0010](../../decisions/CTR-GOV-0010.md)
+(bit bands), [CTR-GOV-0014](../../decisions/CTR-GOV-0014.md)
+(bits 13 and 14 never reused), [CTR-GOV-0003](../../decisions/CTR-GOV-0003.md)
 ("+0" on a plain transfer). Where a ruling changes one of these, the change is listed in §10 for a `decisions.md` Change line in
 T19; nothing is resolved silently.
 
@@ -44,7 +44,7 @@ Written as given; not reopened. O8–O18 replace what O6 and O7 said where they 
 | O11 | **No empty `PayMeta`.** Every pay entry always carries `PayMeta` with a non-zero `salt`; `payNo` may be empty and `body` may be empty. `entryRef` is always required and always equals the commitment of the given `PayMeta`; the "empty metadata accepts any `entryRef`" branch is gone. `PaymentMeta` is always emitted, so a relayer cannot strip the metadata from a pay entry. Private data uses schema 4 (encrypted body). No `META_PUBLISH` bit. | §3 |
 | O12 | **P-3 rejected.** The generic transfer paths `mtxExecuteTransfer` and `mtxBatchTransfer` keep accepting `entryRef ≠ 0`; they are not blocked, because reconciliation can still be done off chain. Consequence: a payment signed for a pay entry can still land through the generic path without `PaymentMeta`; the ERP then reconciles off chain from `entryRef` and the preimage it keeps. The node still sends pay jobs through the pay entries (F-10). | §2.3, §7.1 |
 | O13 | **P-1 and P-2 accepted.** P-1: the tax is split directly by the payer: payer → payee `amount − tax` and payer → `taxRecipient` `tax`. P-2: a direct `payWithTax` (no meta-tx) for contract payers such as `MandateWallet`, symmetric with `payWithFee`. | §5.3, §5.6 |
-| O14 | (2026-11-06) **Router open mode for the relay fee stays as it is on the regulated kinds 8–13 too** (CTR-MTX-27 unchanged); the first revision's call that refused open mode there, and its extra hook, are withdrawn (the calls below are renumbered). | §4.1 |
+| O14 | (2026-11-06) **Router open mode for the relay fee stays as it is on the regulated kinds 8–13 too** (CTR-MTX-0027 unchanged); the first revision's call that refused open mode there, and its extra hook, are withdrawn (the calls below are renumbered). | §4.1 |
 | O15 | (2026-11-06) **`payNo` confirmed as written:** `PayMeta { salt, payNo, schema, body }`, `payNo` optional, schema 2 without `invoiceNo`; the bound is **256 bytes** (owner correction 2026-11-06, superseding the 64 bytes first written). | §3.1 |
 | O16 | (2026-11-06) **Q3, Q4, Q5, Q7, Q8, Q9 and Q10 decided as recommended** (§11): floor rounding; recipient change immediate; bit 23 not delay-relaxed; `PayMeta.body` stays `bytes` on chain; no pay on the mesh in this group; the factory's `noticePeriod()`; the legacy copy of `paymeta.json` with the non-EVM consumers repointed. | §11 |
 | O17 | (2026-11-06) **Q-M deferred:** a taxed mandate payment (`MandateWallet` calling `payWithTax`) is a later wallet item, not this group. | §5.6, §11 |
@@ -92,7 +92,7 @@ notion of "invoice fully paid" (O3). No blocking of any entry to any payee (O7(1
 migration: every chain is test-only; the SCaaS testnet takes this at reset 2 with the rest of the branch.
 
 **PT-1 (O1).** The pay entries are the interface to external sales and ERP systems. A payment is found by the key `(token,
-payer, payee, entryRef)` ([CTR-MTX-10](../../contracts/metatx.md#CTR-MTX-10)); every pay through a pay entry carries its `PayMeta` on chain (O11); one landed through the generic path is
+payer, payee, entryRef)` ([CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010)); every pay through a pay entry carries its `PayMeta` on chain (O11); one landed through the generic path is
 reconciled off chain from `entryRef` and the kept preimage (O12).
 Amounts of one key add up (gross for untaxed rows, §5.4 for taxed rows); the ERP decides when a document is settled. A refund
 is a new payment payee → payer with the same `entryRef` and `PayMeta`; the key includes the direction, so it never adds to the
@@ -120,12 +120,12 @@ original sum (Fable "missing" 14). `payNo` is compared byte for byte: there is n
   dropped because nothing calls it. Its NatSpec says "a client convention, not enforced".
 - Interfaces: `IMetaTokenV2` (pay entries, `metaPayId`, `PaymentMeta`), `IERC20Payment` (`payWithFee`) and `IERC20MetaTx`
   (`mtxRelayFee`) change, so their ERC-165 ids move; `supportsInterface` answers the new ids.
-- Gas pins: `MetaTxGasV2`'s `mtxPay` and `mtxPayMeta` rows (CTR-MTX-11's figures) move old → new in T37's commit (F-26).
+- Gas pins: `MetaTxGasV2`'s `mtxPay` and `mtxPayMeta` rows (CTR-MTX-0011's figures) move old → new in T37's commit (F-26).
 
 ### 2.2 Free lanes (O3)
 
 Every pay entry consumes `(t.from, t.batch, t.nonce)` exactly as `mtxExecuteTransfer`: the nonce space of
-[CTR-UA-26](../../contracts/accounts.md#CTR-UA-26), one lane per `(from, batch)`. Nothing ties `batch` or `nonce` to `entryRef`.
+[CTR-UA-0026](../../contracts/accounts.md#CTR-UA-0026), one lane per `(from, batch)`. Nothing ties `batch` or `nonce` to `entryRef`.
 
 - One `entryRef` may be settled by several payments, on any lanes; each carries the same `PayMeta` (its commitment is the
   `entryRef`), so each emits `PaymentMeta` and every receipt is self-describing (F-16; one log per payment).
@@ -136,14 +136,14 @@ Every pay entry consumes `(t.from, t.batch, t.nonce)` exactly as `mtxExecuteTran
 - **Nonce lifetime is not invoice pay-once (C3, Codex #3).** On EVM the nonce map is persistent. On a family that prunes lane
   state (Sui, Aptos, Solana, TON), forgetting a lane forgets which nonce slots were consumed: two alternative signatures on one
   `(lane, nonce)` with different expiries become sequential after a prune. Dropping invoice pay-once therefore does **not** drop
-  the signing horizon and retention rules of [CTR-MTX-04](../../contracts/metatx.md#CTR-MTX-04)'s table for those families
-  (NET-ALL-01, NET-APT-24, NET-SOL-22, NET-SOL-25, NET-SUI-12, NODE-STO-01): they stay, keyed on every lane, until the family's
+  the signing horizon and retention rules of [CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004)'s table for those families
+  (NET-ALL-0001, NET-APT-0024, NET-SOL-0022, NET-SOL-0025, NET-SUI-0012, NODE-STO-0001): they stay, keyed on every lane, until the family's
   own round specifies persistent generations, tombstones or another complete replay answer (§8).
 
 ### 2.3 The generic transfer path (O12)
 
 `mtxExecuteTransfer(t, auth)` and `mtxBatchTransfer(ts, auths)` stay as they are: any `entryRef`, no metadata, never gated
-([CTR-MTX-23](../../contracts/metatx.md#CTR-MTX-23), [CTR-MTX-24](../../contracts/metatx.md#CTR-MTX-24)); Tender's deposit
+([CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023), [CTR-MTX-0024](../../contracts/metatx.md#CTR-MTX-0024)); Tender's deposit
 shape and the node's batches keep them. **Consequence, stated plainly (O12):** the `UAMetaTransfer` a payer signs for `mtxPay`
 is the same struct, so anyone holding it can land it through the generic path, without `PaymentMeta` and without the `PAYABLE`
 gate; the nonce is consumed and the log cannot be added later. The payment is still found by its key `(token, payer, payee,
@@ -181,7 +181,7 @@ regulated rule stays (owner 2026-11-05): a frozen payee cannot pay a receiver fe
 struct PayMeta {
     bytes32 salt;    // 32 bytes from a CSPRNG; never 0 (O11)
     string  payNo;   // optional business document number (invoice, order, contract); "" = none; <= 256 bytes
-    uint16  schema;  // 0 = no body; 1 note, 2 structured reference, 3 bound call, 4 encrypted (CTR-MTX-26)
+    uint16  schema;  // 0 = no body; 1 note, 2 structured reference, 3 bound call, 4 encrypted (CTR-MTX-0026)
     bytes   body;    // the schema's encoding; empty iff schema == 0
 }
 ```
@@ -209,7 +209,7 @@ the same `payId` (Codex #8), and a client on the wrong formula fails `PayMetaMis
 becomes `metaPayId(PayMeta calldata meta) returns (bytes32)`; `metaPayId(bytes32, bytes)` goes to legacy.
 `smartcontracts/vectors/metatx/paymeta.json` is **regenerated** by its generator (§7.3).
 
-**Schemas** ([CTR-MTX-26](../../contracts/metatx.md#CTR-MTX-26), family-neutral):
+**Schemas** ([CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026), family-neutral):
 
 | Schema | Body | Change |
 |---|---|---|
@@ -221,7 +221,7 @@ becomes `metaPayId(PayMeta calldata meta) returns (bytes32)`; `metaPayId(bytes32
 
 `body` stays `bytes` on chain: it is the preimage of a commitment the contract never parses, and schema 4 is a ciphertext. The
 node job and every client carry it as **named fields per schema** and build the bytes (§7.1). Q7 records the tension with
-CTR-MTX-29.
+CTR-MTX-0029.
 
 ### 3.2 The check, `_payMeta(bytes32 entryRef, PayMeta calldata m)`
 
@@ -236,7 +236,7 @@ One internal function in `MetaTokenBase`, called by every pay entry after its ga
 | then emit `PaymentMeta(bytes32 indexed payId, string payNo, uint16 schema, bytes body)` | — |
 
 A zero salt is refused because a `payId` over a known `payNo` and no salt can be brute-forced from document numbers
-([CTR-MTX-03](../../contracts/metatx.md#CTR-MTX-03)'s reason); non-zero does not prove entropy: the CSPRNG stays the signer's
+([CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003)'s reason); non-zero does not prove entropy: the CSPRNG stays the signer's
 duty. The event names its fields; the old `PaymentMeta(bytes32 indexed payId, bytes meta)` goes to legacy. Unknown schema values
 are not refused (the contract does not parse; clients treat an undecodable body as opaque data, never as verified facts). No
 contract cap on `body`; the node's `max_pay_meta_bytes` (default 2,048) counts `payNo` and `body`, and is checked before the node
@@ -266,7 +266,7 @@ link the payer's address to the payer; a schema 4 body with an empty `payNo` giv
 - A clear `payNo` or a schema 1 or 2 body is **not recommended**; it is never refused.
 - Wallets (`clientkeys`, every `ua-*` signer, the app) warn before signing a payment whose `PayMeta` has a non-empty `payNo` or a
   schema 1 or 2 body: **once per payee per session**, and the decoded fields are always shown beside the typed data, with the
-  recommendation of schema 4 (F-24; CTR-MTX-26's display rule).
+  recommendation of schema 4 (F-24; CTR-MTX-0026's display rule).
 - `TaxRecipientSet` and the rate are public governance state; they say nothing about a payee.
 
 ## 4. Relay fee with free lanes (O4) — SPECIFIED
@@ -289,14 +289,14 @@ new: UARelayFee(bytes32 from,address target,bytes32 callDataHash,bytes32 payee,u
   bytecode moves, so the CREATE2 addresses of `MtxRelayFee` and its executor move (test-only chains).
 - **Pay-once of a relay fee is gone (O4), pay-once of a signature is not** (F-29): one `UARelayFee` signature runs at most once
   (its nonce). Paying twice for one call needs two signatures and a target that accepts the call twice; a target with its own
-  nonce or guard reverts the second `relay`, which pays nothing. CTR-MTX-27's conformance line "a second `relay` with the same
+  nonce or guard reverts the second `relay`, which pays nothing. CTR-MTX-0027's conformance line "a second `relay` with the same
   `ref` fails (pay lane)" becomes "a second signature for the same call pays only if the target call runs again".
 - The payer may dedicate a lane (for example `batch = 2`) to relay fees; the node's "payer held" rule (job-api review I2) is
   unchanged.
 
 ### 4.1 Regulated kinds: open mode unchanged (O14)
 
-Router open mode stays on kinds 8–13 as on every kind (CTR-MTX-27 unchanged). Accepted limitation: in open mode a frozen relayer
+Router open mode stays on kinds 8–13 as on every kind (CTR-MTX-0027 unchanged). Accepted limitation: in open mode a frozen relayer
 can still collect a relay fee forwarded by the router, because RK-6 checks the router (the signed payee), not the final relayer.
 
 ## 5. Tax on the regulated kinds (O6–O10) — SPECIFIED
@@ -304,7 +304,7 @@ can still collect a relay fee forwarded by the router, because RK-6 checks the r
 ### 5.1 Where (O8, B-2, B-3)
 
 Every regulated kind 8–13 (Hedera: 8, 9). Bit 23 `TAX` is in their `_validBits()`; the plain kinds 0–5 refuse it like every
-regulated bit (`FeatureInvalidForKind(23)`), so CTR-GOV-03's "+0" is untouched. Tax concerns public balances: on 10–13
+regulated bit (`FeatureInvalidForKind(23)`), so CTR-GOV-0003's "+0" is untouched. Tax concerns public balances: on 10–13
 `mtxPayWithTax` moves public balances (the UA ledger and the ERC-20 core, the same public path as `mtxPay` on every kind), and no
 confidential site (shield, transfer, unshield, roll-over) gets a tax leg, so no `ZetherLayer`, `PqzLayer` or library file
 changes. `FeePolicy.requireConfidentialSafe` (`PercentFeeForbiddenOnConfidential`) does **not** apply: the amount of a public pay
@@ -341,10 +341,10 @@ Order, all or nothing, cheap first, under the token's one `nonReentrant` guard f
 5. **One split execution (O13).** `_uaExecuteTransfer` gains two internal arguments, `uint256 withheld, bytes32 withheldTo`
    (every other caller passes `0, 0`); here `d = _uaExecuteTransfer(t, hashStruct(UAPayWithTax), tax, r, auth)`: the seats
    `_regPre`, signature, nonce and `_regFeeTo` as today; the balance check `value + fee` as today (tax is inside `value`); the
-   payer's fee on top, basis `t.value` (CTR-MTX-13, CTR-MTX-08); then `_uaMove(t.from, t.to, t.value − tax)` and, when `tax ≠ 0`,
+   payer's fee on top, basis `t.value` (CTR-MTX-0013, CTR-MTX-0008); then `_uaMove(t.from, t.to, t.value − tax)` and, when `tax ≠ 0`,
    `_uaMove(t.from, r, tax)`, both hooked by `_regMove` (`P`, `F(payer)`, `R(to)`); then `UAPaymentSettled(from, to, value, fee,
    feeTo, entryRef)` (gross, the signed `value`) and `UAMetaTransactionExecuted(…, d, …)`. A frozen payee does not block the tax
-   leg (its `from` is the payer, and credits are never refused for a freeze, CTR-AS-05); no `_poolMove` is used, so the regulated
+   leg (its `from` is the payer, and credits are never refused for a freeze, CTR-AS-0005); no `_poolMove` is used, so the regulated
    spec's list of `_poolMove` callers does not change (F-17 moot).
 6. Emit `PaymentTaxed(bytes32 indexed entryRef, bytes32 indexed payee, bytes32 indexed taxRecipient, bytes32 from, uint8
    taxMode, uint256 tax, bytes32 digest)`, also when `tax == 0` (C6, F-05). Under the B-1 levers the emit may live in
@@ -360,7 +360,7 @@ the payer's fee on `mtxPayWithTax`, or two calls.
 
 ### 5.4 Reconciliation of a taxed payment (C6, F-02, F-07)
 
-The gross-sum rule of CTR-MTX-03's chain → client procedure (`Σ amount ≥ amount_base` ⇒ final) applies **only to rows without
+The gross-sum rule of CTR-MTX-0003's chain → client procedure (`Σ amount ≥ amount_base` ⇒ final) applies **only to rows without
 `PaymentTaxed`**. For a payment row joined with a `PaymentTaxed` (join: same transaction, same token, same `entryRef` and `from`,
 `PaymentTaxed.digest == UAMetaTransactionExecuted.digest`, the `PaymentTaxed` after the `UAPaymentSettled`):
 
@@ -403,14 +403,14 @@ not call it in this group (O17).
 ### 6.1 The bit (O9)
 
 Bit **23** (`0x800000`), the first free bit of the SCaaS band after `OPERATOR_TRANSFER` 22 (bits 13 and 14 are never reused,
-CTR-GOV-14). Type: power, not scalar, no scope. Valid on kinds 8–13. **Any holder** (O9): an EOA, a single-key UA, an `msig` or
+CTR-GOV-0014). Type: power, not scalar, no scope. Valid on kinds 8–13. **Any holder** (O9): an EOA, a single-key UA, an `msig` or
 a contract; bit 23 is in `_roleBits()` of 8–13 and in `GovernanceBits.ISSUER_BITS` (so `init` grants it to `roles.issuer` when it
 is set, F-19), and **not** in `_contractOnlyBits()` nor `REGULATED_ROLES` (the `msig` clause of RK-1 is moot for it). Init must
 not refuse an issuer that holds only bit 23 (`RoleWithoutFeature` checked against the issuer's actual bits, F-19).
 
 **The issuer seat (A-1).** `init` grants one `roles.issuer` id every set issuer bit; bits 5–7 require a contract or an `msig`.
 A token that wants a contract for `FREEZE` / `PAUSE` and an EOA for `TAX` cannot say so in `TokenConfig`: it is created with the
-contract issuer and then `grantRole(23, eoa)` (two calls under `grantDelay`, CTR-GOV-04), and may revoke the contract's bit 23.
+contract issuer and then `grantRole(23, eoa)` (two calls under `grantDelay`, CTR-GOV-0004), and may revoke the contract's bit 23.
 The disclosure says so. A `LIMITED` grant does not bound `setTaxRecipient` (no scalar), so a single key redirects tax revenue at
 once (Q4).
 
@@ -452,7 +452,7 @@ Storage appended to `erc7201:scaas.regulated` (the namespace is new in this bran
   it cannot overflow; `paytax.json` pins `amount = 2^255` and a row where half-up and floor differ (F-27, F-06).
 - **Recipient.** `taxRecipient ≠ 0`, not `pad(UA_POOL)`, `pad(SHIELD_POOL)` or `pad(this)` (`TaxRecipientInvalid(bytes32)`). A
   native id (an authority's address or contract, zero-padded) is valid; a derived id must be registered SIGNING
-  (`MtxPipelineLib._checkTo`), checked at set time (a record never changes kind, CTR-UA-15) (F-21). At set time also `!F(r)` and
+  (`MtxPipelineLib._checkTo`), checked at set time (a record never changes kind, CTR-UA-0015) (F-21). At set time also `!F(r)` and
   `R(r)` (two reads), so an unattested or frozen recipient never turns every taxed payment into a refusal; the pay-time check of
   step 4 stays (F-15). Immediate (Q4).
 - **Creation.** `RegulatedParams` gains `bytes32 taxRecipient` (≠ 0 iff bit 23; else `RegulatedConfigInvalid()`), validated as
@@ -560,7 +560,7 @@ whole tree); dropping or narrowing an entry or a ruling (`payWithTax` on 12, 13,
 | `ua-rs` (the one signer, 3d) and its wrappers `ua-c`, `ua-cxx`, `ua-qt`, `ua-dart-frb` | sign `UAPayWithTax` and the new `UARelayFee`; `metaPayId` v2; `tests/metatx.rs` reads the regenerated `paymeta.json`; `ua-qt`'s `tst_ua.qml` row moves |
 | `zether-prover` | its `typed.rs` relay-fee builder takes the new `UARelayFee` (no proof, statement or tag moves) |
 | native `ua-py`, `ua-go`, `ua-cs`, `ua-dart` | only where one reproduces a pay or relay-fee digest (checked by grep in T41); none expected |
-| App, wallets | display `amount` (tax included), `tax`, mode, the token's configured `taxRecipient`, the decoded `PayMeta`; refuse on a commitment mismatch (as CTR-MTX-26) |
+| App, wallets | display `amount` (tax included), `tax`, mode, the token's configured `taxRecipient`, the decoded `PayMeta`; refuse on a commitment mismatch (as CTR-MTX-0026) |
 
 ### 7.3 Vectors
 
@@ -585,15 +585,15 @@ old formula and the legacy copy of `paymeta.json` (Q10).
 |---|---|---|---|---|
 | EVM, Hedera | this group | this group | persistent nonce map: none needed | this group |
 | Soroban | `pay` / `ua_pay` take `meta` last; `pay_meta` / `ua_pay_meta` to legacy | the once-set `(from, pay_ref)` goes; lane nonce as transfer | persistent storage with TTL extension: the round states it | `relay-fee` router: lane and nonce |
-| Solana | the meta argument on the pay instruction | the per-pay lane PDA becomes the payer's lane | **kept:** `MAX_TTL_S`, the prune delay and the signing horizon (NET-SOL-22, NET-SOL-25) on every lane until persistent generations or tombstones are specified | `relay_fee_<entry>` wrappers, generic router |
+| Solana | the meta argument on the pay instruction | the per-pay lane PDA becomes the payer's lane | **kept:** `MAX_TTL_S`, the prune delay and the signing horizon (NET-SOL-0022, NET-SOL-0025) on every lane until persistent generations or tombstones are specified | `relay_fee_<entry>` wrappers, generic router |
 | Cosmos | the meta field on `Pay` | lane nonce as transfer | persistent: none needed | `relayfee`: lane and nonce |
-| Sui | the meta argument on `pay` | as transfer | **kept:** NET-SUI-12's horizon and `prune` delay on every lane | `scaas::relayfee`: lane and nonce |
-| Aptos | the meta argument on `pay` | as transfer | **kept:** NET-APT-24's horizon and `PRUNE_DELAY_S` on every lane (the different-expiry attack, `aptos.md`) | `scaas::relayfee`: lane and nonce |
+| Sui | the meta argument on `pay` | as transfer | **kept:** NET-SUI-0012's horizon and `prune` delay on every lane | `scaas::relayfee`: lane and nonce |
+| Aptos | the meta argument on `pay` | as transfer | **kept:** NET-APT-0024's horizon and `PRUNE_DELAY_S` on every lane (the different-expiry attack, `aptos.md`) | `scaas::relayfee`: lane and nonce |
 | TON | `OP_PAY` `params` carries `payNo` too | the once-set lanes keep working as nonces | **kept:** two `LANE_TTL` generations and the signing horizon | the escrow key `(payer, ref)` gains the nonce |
 | NEAR | `mtx_pay_meta` merges into `mtx_pay` | as transfer | persistent: none needed | `relay_fee_<entry>`, escrow router |
 | Algorand | `mtx_pay_meta` merges into `mtx_pay`; the 507 B cap counts `payNo` and `body` (a 256 B `payNo` leaves 251 B of body) | as transfer | box storage persistent: none needed | `relayfee` app |
 
-NEAR ≠ Algorand: separate rounds, separate caps. NODE-STO-01 (`max_valid_for_secs ≤ LANE_HORIZON` on a pruning family) stays.
+NEAR ≠ Algorand: separate rounds, separate caps. NODE-STO-0001 (`max_valid_for_secs ≤ LANE_HORIZON` on a pruning family) stays.
 
 ## 9. Doc changes (written in T19, BUILT only with code and tests)
 
@@ -601,14 +601,14 @@ NEAR ≠ Algorand: separate rounds, separate caps. NODE-STO-01 (`max_valid_for_s
 |---|---|
 | `docs/architecture.md` "Three properties" item 2 and **the four-condition test** item 1 | from "no … tax ids or party names" as a prohibition to: "**Recommended:** commitments only; a business document number, tax id or party name in clear is not recommended and never refused by the contracts; the payment metadata may carry it (`payNo`, schema 1 or 2) at the payer's choice, with the wallet's warning; schema 4 for private data"; the three properties of §3.3 |
 | `docs/architecture.md` §10 item 1 | from "never names, document numbers, tax ids, order numbers or free text" to "not recommended … a warning, not a ban"; the scoped factual point (§3.3); the PLANNED CI guard on calldata types lists `PayMeta.payNo` and `PayMeta.body` as declared fields |
-| `docs/decisions.md` | Change lines (§10), the entries of §12; ARCH-POS-04's "no personal data on chain" gets the recommendation wording |
-| `docs/contracts/metatx.md` | CTR-MTX-01, -03, -04, -06, -09, -10, -11, -23, -24, -26, -27 rewritten (§10); the equivalence table; §6 lane table (pay row: a client convention); §12 payers; the privacy bullets of CTR-MTX-26 (§3.3) |
+| `docs/decisions.md` | Change lines (§10), the entries of §12; ARCH-POS-0004's "no personal data on chain" gets the recommendation wording |
+| `docs/contracts/metatx.md` | CTR-MTX-0001, -0003, -0004, -0006, -0009, -0010, -0011, -0023, -0024, -0026, -0027 rewritten (§10); the equivalence table; §6 lane table (pay row: a client convention); §12 payers; the privacy bullets of CTR-MTX-0026 (§3.3) |
 | `docs/contracts/accounts.md` | the pay rows to the merged struct forms with `PayMeta` |
 | `docs/contracts/mandates.md` | the wallets' pay entries with `PayMeta`; `refUsed` is the wallet's rule (§2.4) |
-| `docs/contracts/asset-suite.md` | §2: tax (CTR-AS-18, -19), bit 23, the accepted open-mode limitation (§4.1) |
+| `docs/contracts/asset-suite.md` | §2: tax (CTR-AS-0018, -0019), bit 23, the accepted open-mode limitation (§4.1) |
 | regulated spec (`2026-11-05-regulated-kinds.md`) | the §3.6 runbook row for bit 23; the open-mode limitation beside RK-6 (§4.1) |
 | `docs/integration.md` | payment references: partial payments and refunds on one `entryRef` (O3, PT-1), the UNIQUE constraint on the request stays, the settled sum is the ERP's; the taxed reconciliation formula (§5.4); `payNo`; mode guidance (§5.5); data protection as architecture §10 |
-| `docs/node/job-api.md`, `gateway.md`, `mesh.md`, `indexer-feeds.md`, `submit-lanes.md` (NODE-LANE-11), `ops.md` | §7.1 rows; the operator note; the in-flight `TaxMismatch` ops note |
+| `docs/node/job-api.md`, `gateway.md`, `mesh.md`, `indexer-feeds.md`, `submit-lanes.md` (NODE-LANE-0011), `ops.md` | §7.1 rows; the operator note; the in-flight `TaxMismatch` ops note |
 | `docs/clients/signers-clientkeys.md`, `ua-libraries.md`, `app.md` | builders, the warning, the display |
 | `docs/networks/*.md` | only the EVM, Hedera and README rows that cite the EVM pay forms; each family's own section in its round |
 
@@ -616,22 +616,22 @@ NEAR ≠ Algorand: separate rounds, separate caps. NODE-STO-01 (`max_valid_for_s
 
 | Source | Rule and what it says today | Change needed |
 |---|---|---|
-| O3 | [CTR-MTX-03](../../contracts/metatx.md#CTR-MTX-03): "`entryRef` is 32 random bytes"; a fixed lane per request with nonce 0 "makes each request payable at most once"; "issue one request per instalment" | lane = a client convention; one `entryRef` takes several payments; with O11 the pay `entryRef` is always a `PayMeta` commitment, never a bare random value |
-| O3, C3 | [CTR-MTX-04](../../contracts/metatx.md#CTR-MTX-04): pay-once is a protocol rule, with obligations on issuers, signing clients, contracts and the node | invoice pay-once leaves the protocol; the nonce-lifetime obligations of the pruning families stay (§8) |
-| O3 | [CTR-MTX-10](../../contracts/metatx.md#CTR-MTX-10): "the lane is derived on chain … at most once through `mtxPay`" | no derivation; the key sums amounts (§5.4 for taxed rows) |
-| O3 | [CTR-MTX-06](../../contracts/metatx.md#CTR-MTX-06): receiver-fee shape `batch = payLane(entryRef)`, `nonce = 0` | the two terms go (§2.5) |
-| O2, O11, O7(3), C1 | [CTR-MTX-26](../../contracts/metatx.md#CTR-MTX-26): two entries `mtxPayMeta` / `uaPayMeta`; "Off chain: plain `mtxPay` with `payId = metaPayId(salt, meta)` … nothing is published"; `meta = abi.encode(uint16 schema, bytes body)`; schema 2 with `invoiceNo`; the tag `scaas.pay.meta`; "`payId` stays unlinkable" | one required `PayMeta` last on every pay entry; the off-chain path is gone (O11); the v2 formula with `payNo` (O15); schema 2 without `invoiceNo`; the three privacy properties (§3.3) |
-| O2 | [CTR-MTX-09](../../contracts/metatx.md#CTR-MTX-09), [CTR-MTX-30](../../contracts/metatx.md#CTR-MTX-30) rows R1 and R27 | `mtxPay` takes `UAMetaTransfer t` as a struct; `mtxPayMeta` to legacy |
-| O4 | [CTR-MTX-27](../../contracts/metatx.md#CTR-MTX-27): "lane `payLane(ref)`, nonce 0"; "Atomic and pay-once"; conformance "a second `relay` with the same `ref` fails"; the `UARelayFee` typehash (TS-D19); T20's wallet-display row | new typehash; §4's wording; T20 signs the new row if it has not run yet |
-| O6, O7(2) | [CTR-MTX-11](../../contracts/metatx.md#CTR-MTX-11): "one type per intent means one wallet display" | `UAPayWithTax` is a second payment type signed by the payer (precedent: `UARelayFee`, TS-D19) |
+| O3 | [CTR-MTX-0003](../../contracts/metatx.md#CTR-MTX-0003): "`entryRef` is 32 random bytes"; a fixed lane per request with nonce 0 "makes each request payable at most once"; "issue one request per instalment" | lane = a client convention; one `entryRef` takes several payments; with O11 the pay `entryRef` is always a `PayMeta` commitment, never a bare random value |
+| O3, C3 | [CTR-MTX-0004](../../contracts/metatx.md#CTR-MTX-0004): pay-once is a protocol rule, with obligations on issuers, signing clients, contracts and the node | invoice pay-once leaves the protocol; the nonce-lifetime obligations of the pruning families stay (§8) |
+| O3 | [CTR-MTX-0010](../../contracts/metatx.md#CTR-MTX-0010): "the lane is derived on chain … at most once through `mtxPay`" | no derivation; the key sums amounts (§5.4 for taxed rows) |
+| O3 | [CTR-MTX-0006](../../contracts/metatx.md#CTR-MTX-0006): receiver-fee shape `batch = payLane(entryRef)`, `nonce = 0` | the two terms go (§2.5) |
+| O2, O11, O7(3), C1 | [CTR-MTX-0026](../../contracts/metatx.md#CTR-MTX-0026): two entries `mtxPayMeta` / `uaPayMeta`; "Off chain: plain `mtxPay` with `payId = metaPayId(salt, meta)` … nothing is published"; `meta = abi.encode(uint16 schema, bytes body)`; schema 2 with `invoiceNo`; the tag `scaas.pay.meta`; "`payId` stays unlinkable" | one required `PayMeta` last on every pay entry; the off-chain path is gone (O11); the v2 formula with `payNo` (O15); schema 2 without `invoiceNo`; the three privacy properties (§3.3) |
+| O2 | [CTR-MTX-0009](../../contracts/metatx.md#CTR-MTX-0009), [CTR-MTX-0030](../../contracts/metatx.md#CTR-MTX-0030) rows R1 and R27 | `mtxPay` takes `UAMetaTransfer t` as a struct; `mtxPayMeta` to legacy |
+| O4 | [CTR-MTX-0027](../../contracts/metatx.md#CTR-MTX-0027): "lane `payLane(ref)`, nonce 0"; "Atomic and pay-once"; conformance "a second `relay` with the same `ref` fails"; the `UARelayFee` typehash (TS-D19); T20's wallet-display row | new typehash; §4's wording; T20 signs the new row if it has not run yet |
+| O6, O7(2) | [CTR-MTX-0011](../../contracts/metatx.md#CTR-MTX-0011): "one type per intent means one wallet display" | `UAPayWithTax` is a second payment type signed by the payer (precedent: `UARelayFee`, TS-D19) |
 | O8 | regulated spec §2.1, §7: "No user-facing entry is added or changes form" on 8–13; "kinds 8–13 take their base kind's token rows unchanged" | `mtxPayWithTax` and `payWithTax` (O13) are added on 8–13; the node rows of 8–13 gain them |
-| O11 | `payWithFee` / `payWithFeeToUA` accept any `entryRef`, 0 included ([CTR-MTX-08](../../contracts/metatx.md#CTR-MTX-08)'s entry; [CTR-UA-28](../../contracts/accounts.md#CTR-UA-28)) | always a `PayMeta` commitment |
-| O11, C5 | [CTR-ACC-12](../../contracts/mandates.md#CTR-ACC-12) / mandates.md: the wallets' pay entries and their KAT | the `PayMeta` tail; new addresses |
-| O5 | `architecture.md` §10 item 1, the four-condition test item 1, [ARCH-POS-04](../../decisions.md#ARCH-POS-04)'s "no personal data on chain" | a recommendation (§9) |
-| O7(3) | [CTR-MTX-29](../../decisions.md#ctr-mtx-29--every-parameter-is-explicit): "no packed `bytes` holding several fields" | `PayMeta.body` of schemas 2 and 3 (Q7) |
-| O7(3), Q10 | AGENTS "Clients and vectors": byte formats change everywhere at once | non-EVM families keep the old commitment until their rounds; the versioned tag keeps the two apart (precedent CTR-MTX-30 R31) |
+| O11 | `payWithFee` / `payWithFeeToUA` accept any `entryRef`, 0 included ([CTR-MTX-0008](../../contracts/metatx.md#CTR-MTX-0008)'s entry; [CTR-UA-0028](../../contracts/accounts.md#CTR-UA-0028)) | always a `PayMeta` commitment |
+| O11, C5 | [CTR-ACC-0012](../../contracts/mandates.md#CTR-ACC-0012) / mandates.md: the wallets' pay entries and their KAT | the `PayMeta` tail; new addresses |
+| O5 | `architecture.md` §10 item 1, the four-condition test item 1, [ARCH-POS-0004](../../decisions/ARCH-POS-0004.md)'s "no personal data on chain" | a recommendation (§9) |
+| O7(3) | [CTR-MTX-0029](../../decisions/CTR-MTX-0029.md): "no packed `bytes` holding several fields" | `PayMeta.body` of schemas 2 and 3 (Q7) |
+| O7(3), Q10 | AGENTS "Clients and vectors": byte formats change everywhere at once | non-EVM families keep the old commitment until their rounds; the versioned tag keeps the two apart (precedent CTR-MTX-0030 R31) |
 | O13 | O6's money flow (payer → payee `amount`, payee → recipient `tax`) | a direct split from the payer (the owner's own ruling replaces it) |
-| O12 | [CTR-MTX-01](../../contracts/metatx.md#CTR-MTX-01), [CTR-MTX-23](../../contracts/metatx.md#CTR-MTX-23), [CTR-MTX-24](../../contracts/metatx.md#CTR-MTX-24), NODE-LANE-11, [CTR-TND-01](../../contracts/tender.md#CTR-TND-01) | unchanged (P-3 rejected); CTR-MTX-26's Change states that the generic path lands a payment without `PaymentMeta` and that reconciliation is then off chain |
+| O12 | [CTR-MTX-0001](../../contracts/metatx.md#CTR-MTX-0001), [CTR-MTX-0023](../../contracts/metatx.md#CTR-MTX-0023), [CTR-MTX-0024](../../contracts/metatx.md#CTR-MTX-0024), NODE-LANE-0011, [CTR-TND-0001](../../contracts/tender.md#CTR-TND-0001) | unchanged (P-3 rejected); CTR-MTX-0026's Change states that the generic path lands a payment without `PaymentMeta` and that reconciliation is then off chain |
 
 ## 11. Questions answered by the owner
 
@@ -645,7 +645,7 @@ O17), each as recommended.
 | Q3 | Rounding of PERCENT | **Floor** (`Math.mulDiv`), the rule of `FeePolicy.compute`; ERPs use AMOUNT anyway (§5.5) (O16) |
 | Q4 | `taxRecipient` is not signed (O7(2)) and its change is immediate (O6), by any holder, an EOA too (O9) | **Immediate**, with the set-time `R` / `F` checks, the node alert of `OrderRecorded`'s class and the disclosure (O16) |
 | Q5 | Bit 23 in `_delayedRelaxBits()` (F-08)? | **No** (§6.1): with single-key holders the owner's revoke must be immediate; alerts and an immediate set-back cover the authority's concern (O16) |
-| Q7 | `PayMeta.body` holds several fields in `bytes` for schemas 2 and 3 (CTR-MTX-29) | **`bytes` on chain** (a commitment preimage never parsed, the class of the "kind-specific signature encodings" exception); named fields in node JSON and every client (O16) |
+| Q7 | `PayMeta.body` holds several fields in `bytes` for schemas 2 and 3 (CTR-MTX-0029) | **`bytes` on chain** (a commitment preimage never parsed, the class of the "kind-specific signature encodings" exception); named fields in node JSON and every client (O16) |
 | Q8 | Pays on the mesh | **Not in this group:** refused by name; a later mesh version may add a body (O16) |
 | Q9 | Which notice period | **The factory's `noticePeriod()`**, read in the token and passed to the library; the actual value is shown, 0 possible on a test chain (O16) |
 | Q10 | The shared `paymeta.json` changes formula while its non-EVM consumers keep the old one until their rounds | **The old file copied to `metatx/legacy/ua-mtx-merge/paymeta.json` and its ~35 non-EVM consumers repointed in T41** (8 node adapters, 7 contract families' tests and generators, `clientkeys`' `near` and `algorand` tests, `ua-qt`'s `tst_ua.qml`, `famvec.py`, `.github/ci_changes.py`, two older gate runners); the v2 tag keeps the formulas apart (O16) |
@@ -658,13 +658,13 @@ Each lands in `docs/decisions.md` in T19 with its commit; local labels PT-n map 
 
 | Label | Proposed id | Rule (one line) | Section |
 |---|---|---|---|
-| PT-1 | CTR-MTX-31 | Pay entries are the ERP interface: `(token, payer, payee, entryRef)` is the key; amounts add up (net and tax for taxed rows); a refund is a reverse payment on the same key; a `payId` may be paid many times; pay lanes are free; nonce-lifetime safeguards stay on pruning families | §1, §2.2, §5.4 |
-| PT-2 | CTR-MTX-26 Change | `PayMeta { salt, payNo, schema, body }` is the required last parameter of every pay entry; non-zero salt; schema 0 iff empty body; `payNo ≤ 256 B`; `entryRef == metaPayId(meta)` under `scaas.pay.meta.v2`; `PaymentMeta` always emitted | §3 |
-| PT-3 | CTR-MTX-27 Change | `UARelayFee` carries `batch` and `nonce`; a relay fee is not pay-once, a signature is; open mode unchanged on every kind (O14) | §4 |
-| PT-4 | CTR-AS-18 | `mtxPayWithTax` on the regulated kinds 8–13, public balances only: `UAPayWithTax(payment, taxMode, tax)` signed by the payer, PERCENT checked, AMOUNT as signed, `tax ≤ amount`, split by the payer (payer → payee `amount − tax`, payer → recipient `tax`), the direct twin `payWithTax` for contract payers, the recipient from the token, RK-6 on the tax leg, `PaymentTaxed` with `from` even at 0; no other entry blocked; no tax leg on a confidential op | §5 |
-| PT-5 | CTR-AS-19 | One token-wide PERCENT rate: an increase after the factory's notice period, a decrease at once; floor rounding | §6.2 |
-| PT-6 | CTR-GOV-21 | Bit 23 `TAX`: power, kinds 8–13, any holder (EOA, `msig`, contract), granted with the issuer seat, not delay-relaxed | §6.1 |
-| PT-7 | ARCH-POS-13 | Business identifiers in clear on chain: not recommended, never refused; wallets warn; the three privacy properties | §3.3, §9 |
+| PT-1 | CTR-MTX-0031 | Pay entries are the ERP interface: `(token, payer, payee, entryRef)` is the key; amounts add up (net and tax for taxed rows); a refund is a reverse payment on the same key; a `payId` may be paid many times; pay lanes are free; nonce-lifetime safeguards stay on pruning families | §1, §2.2, §5.4 |
+| PT-2 | CTR-MTX-0026 Change | `PayMeta { salt, payNo, schema, body }` is the required last parameter of every pay entry; non-zero salt; schema 0 iff empty body; `payNo ≤ 256 B`; `entryRef == metaPayId(meta)` under `scaas.pay.meta.v2`; `PaymentMeta` always emitted | §3 |
+| PT-3 | CTR-MTX-0027 Change | `UARelayFee` carries `batch` and `nonce`; a relay fee is not pay-once, a signature is; open mode unchanged on every kind (O14) | §4 |
+| PT-4 | CTR-AS-0018 | `mtxPayWithTax` on the regulated kinds 8–13, public balances only: `UAPayWithTax(payment, taxMode, tax)` signed by the payer, PERCENT checked, AMOUNT as signed, `tax ≤ amount`, split by the payer (payer → payee `amount − tax`, payer → recipient `tax`), the direct twin `payWithTax` for contract payers, the recipient from the token, RK-6 on the tax leg, `PaymentTaxed` with `from` even at 0; no other entry blocked; no tax leg on a confidential op | §5 |
+| PT-5 | CTR-AS-0019 | One token-wide PERCENT rate: an increase after the factory's notice period, a decrease at once; floor rounding | §6.2 |
+| PT-6 | CTR-GOV-0021 | Bit 23 `TAX`: power, kinds 8–13, any holder (EOA, `msig`, contract), granted with the issuer seat, not delay-relaxed | §6.1 |
+| PT-7 | ARCH-POS-0013 | Business identifiers in clear on chain: not recommended, never refused; wallets warn; the three privacy properties | §3.3, §9 |
 
 ## 13. Invariants — SPECIFIED
 
@@ -801,7 +801,7 @@ Every item of the two reviews ([Codex](../../research/paytax-codex-review.md), [
 | Fable Q6 verdict (keep the generic path) | — | closed by owner ruling O12 (kept, as Fable recommended) |
 | Fable Q2 verdict | — | closed by owner ruling O13 (the tax leg is from the payer; no `_poolMove`) |
 | Fable Q3, Q4, Q7, Q8, Q9, Q10, Q11 verdicts | — | agreed; answered by the owner as recommended (O15, O16) with F-15, F-20, F-12 folded in |
-| Fable §10 missing rows (CTR-ACC, INT-ERP, NODE job-api, regulated §2.2, CTR-GOV-09) | — | adopted in §10, except the CTR-GOV-09 row (bit 23 not delayed, F-08) |
+| Fable §10 missing rows (CTR-ACC, INT-ERP, NODE job-api, regulated §2.2, CTR-GOV-0009) | — | adopted in §10, except the CTR-GOV-0009 row (bit 23 not delayed, F-08) |
 | Fable "missing" 14 refunds | — | adopted: PT-1 |
 | A-1 issuer seat, EOA holder | P2 | adopted: §6.1 (with O9) |
 | B-1 sizes of 10–13, kind 13 first | P1 | adopted (and ruled by O8): §6.4, T40 |

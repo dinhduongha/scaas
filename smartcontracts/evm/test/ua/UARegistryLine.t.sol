@@ -582,7 +582,7 @@ contract UARegistryLineTest is UARegistryBase {
         g1.cacheExpandedKey(UAKinds.MLDSA44, pk, 0); // the control: in the holding generation
     }
 
-    /// CTR-UA-29: a verify-only kind's list is its home's.
+    /// CTR-UA-0029: a verify-only kind's list is its home's.
     function test_lists_verifyOnly_forwardToHome() public {
         bytes32 id = _register(reg, 0x0101, _key(0x0101));
         UARegistry g2 = _new(address(reg), _one(_vo(0x0101, _standIn(PC, 0), CAP_VO, 0)));
@@ -625,7 +625,7 @@ contract UARegistryLineTest is UARegistryBase {
             IUARegistry.checkedOf.selector,
             IUARegistry.memberSigHashOf.selector,
             IUARegistry.msigStateOf.selector,
-            IUARegistry.msigAt.selector // CTR-UA-74
+            IUARegistry.msigAt.selector // CTR-UA-0074
         ];
         for (uint256 i; i < sel.length; ++i) {
             FakeRegistry f = new FakeRegistry(chainUidA, 1, address(0));

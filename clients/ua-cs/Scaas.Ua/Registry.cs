@@ -16,7 +16,7 @@ public static partial class UA
     /// <summary>The registration's attributes: <c>KemPkHash</c> non-zero is the KEM hash commit (<c>Kem</c> = the scheme only).</summary>
     public sealed record UAAttrs(byte[] PqzKey, byte[] PqzPopHash, KemKey Kem, byte[] KemPkHash);
     public sealed record MsigMember(ushort Kind, byte[] Id, ushort Weight);
-    /// <summary>CTR-UA-09 key data, typed (TS-D10).</summary>
+    /// <summary>CTR-UA-0009 key data, typed (TS-D10).</summary>
     public sealed record MsigStructure(ushort Threshold, MsigMember[] Members);
     public sealed record WebAuthnKey(byte[] X, byte[] Y, byte[] RpIdHash);
     public sealed record MuSig2Key(byte[] AggKey, byte[][] MemberKeys);
@@ -154,8 +154,8 @@ public static partial class UA
         return [.. Word(32), .. Word((ulong)members.Length), .. heads.SelectMany(h => h), .. tails.SelectMany(t => t)];
     }
 
-    /// <summary>The MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-37): an msig slot's stored bytes are
-    /// <c>abi.encode(InnerSig[])</c>, canonical, at most 16, followed by that member's version tag (CTR-UA-74: 8 bytes big-endian, &gt;= 1, when
+    /// <summary>The MemberSig a copy sends to acceptMembership from the bytes of its UAMemberSig alone, which hash to memberSigHashOf(ua, index) (CTR-UA-0037): an msig slot's stored bytes are
+    /// <c>abi.encode(InnerSig[])</c>, canonical, at most 16, followed by that member's version tag (CTR-UA-0074: 8 bytes big-endian, &gt;= 1, when
     /// the length is 8 mod 32), which comes back as its sig; a signing slot's its sig. UAUnauthorized otherwise.</summary>
     public static MemberSig ReplayedMemberSig(byte[] keyData, ushort index, byte[] stored)
     {
@@ -163,7 +163,7 @@ public static partial class UA
         var refused = new UAException("UAUnauthorized", $"slot {index}");
         if (index >= slots.Length) throw refused;
         if (slots[index].Kind != 0x0120) return new(index, [], stored);
-        // CTR-UA-74: the list followed by the member's version tag (8 bytes big-endian, >= 1) when the length is 8 mod 32
+        // CTR-UA-0074: the list followed by the member's version tag (8 bytes big-endian, >= 1) when the length is 8 mod 32
         byte[] tag = [];
         if (stored.Length % 32 == 8)
         {

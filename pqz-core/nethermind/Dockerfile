@@ -30,7 +30,7 @@ FROM ${RUST} AS rust
 # version the archive no longer serves fails the build
 RUN apt-get update && apt-get install -y --no-install-recommends clang=1:19.0-63 clang-19=1:19.1.7-3+b1 \
       libclang-cpp19=1:19.1.7-3+b1 libllvm19=1:19.1.7-3+b1 && rm -rf /var/lib/apt/lists/*
-# = the root rust-toolchain.toml (ARCH-POS-12); the ffi build needs no wasm32 target
+# = the root rust-toolchain.toml (ARCH-POS-0012); the ffi build needs no wasm32 target
 ENV RUSTUP_TOOLCHAIN=1.100.1 CARGO_BUILD_JOBS=2
 RUN rustup toolchain install 1.100.1 --profile minimal && rustc --version
 WORKDIR /src
@@ -41,7 +41,7 @@ COPY --from=ffisrc /pqz-core/pqzl/lazer pqz-core/pqzl/lazer
 COPY --from=ffisrc /pqz-core/pqzl/params pqz-core/pqzl/params
 # the parameter sets (the crates #[path]-include the chosen set's generated files; pqz-ffi's default n2304-kmax4096)
 COPY --from=ffisrc /pqz-core/params/sets pqz-core/params/sets
-# pqz-ffi's default PQZL backend (CTR-PQZ-09, 2026-10-18): the Rust crate pqzl; the C sources above stay for pqzl-c
+# pqz-ffi's default PQZL backend (CTR-PQZ-0009, 2026-10-18): the Rust crate pqzl; the C sources above stay for pqzl-c
 COPY --from=ffisrc /pqz-core/pqzl/rust pqz-core/pqzl/rust
 COPY --from=ffisrc /pqz-core/stmt pqz-core/stmt
 COPY --from=ffisrc /pqz-core/pqzh/ligero pqz-core/pqzh/ligero

@@ -8,7 +8,7 @@ import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "./UACall.sol";
 import {UARegistryPortableTest} from "./UARegistryPortable.t.sol";
 
-/// CTR-UA-45 / CTR-UA-46 (owner 2026-11-17, N1; pqvault spec §4.1): `requirePortableApp(ua, appId, typedDigest, UASig)`, the open
+/// CTR-UA-0045 / CTR-UA-0046 (owner 2026-11-17, N1; pqvault spec §4.1): `requirePortableApp(ua, appId, typedDigest, UASig)`, the open
 /// portable app namespace: `requirePortable`'s checks under `appPurpose(appId)`, the purpose computed by the registry. The fixtures
 /// are `UARegistryPortableTest`'s (its own tests run here too, unchanged). Every refusal next to its positive control, one change
 /// at a time.

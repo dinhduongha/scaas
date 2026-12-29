@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Arweave as a store of ciphertext (CLI-RPC-13, CLI-RPC-14; feature `arweave`; chains-arweave plan T19): [`Gateways`] reads an
+//! Arweave as a store of ciphertext (CLI-RPC-0013, CLI-RPC-0014; feature `arweave`; chains-arweave plan T19): [`Gateways`] reads an
 //! object by `GET /raw/{id}` within its exact length (failover, or a strict majority by SHA-256), each answer accepted only when
 //! the caller's check passes; `status` and `settled` read GraphQL `transactions(ids:)` and `/info`. [`Bundlers`] posts one signed
 //! data item (`POST /tx`) to the first or every bundler, a receipt counting only when its id is the id computed locally. Every
-//! list is CLI-RPC-02's (ARCH-POS-15), each gateway naming its operator; the crate discovers nothing, follows no redirect, holds
-//! no key and pays nothing (`x-paid-by` is the caller's, sent to one bundler only). Logs carry ids and sizes only (CLI-RPC-11).
+//! list is CLI-RPC-0002's (ARCH-POS-0015), each gateway naming its operator; the crate discovers nothing, follows no redirect, holds
+//! no key and pays nothing (`x-paid-by` is the caller's, sent to one bundler only). Logs carry ids and sizes only (CLI-RPC-0011).
 //! Compiles for wasm32. UNAUDITED.
 use crate::endpoint::{Class, NodeList, Policy, Purpose};
 use crate::error::{EndpointFailure, FailureKind, RpcError};
@@ -15,11 +15,11 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use web_time::Instant;
 
-/// The largest object a read takes: the platform's in-memory cap plus the GCM tag (CLI-RPC-13).
+/// The largest object a read takes: the platform's in-memory cap plus the GCM tag (CLI-RPC-0013).
 pub const READ_MAX: u64 = scaas_ua::file::CAP + scaas_ua::file::TAG;
 /// A `/info`, GraphQL or receipt answer's cap and the depth of its JSON.
 pub const ANSWER_MAX: usize = 64 << 10;
-/// The settlement depth by default (CLI-RPC-13: Arweave blocks come about every 2 minutes).
+/// The settlement depth by default (CLI-RPC-0013: Arweave blocks come about every 2 minutes).
 pub const DEPTH: u64 = 50;
 /// The most bytes of a bundler's own text an outcome keeps.
 const RECEIPT_MAX: usize = 4096;
@@ -65,7 +65,7 @@ impl Gateways {
         }
         Ok(Self {
             http: Http::new(list.timeout_ms)?,
-            // the network is pinned by its `/info` name, which a read that feeds a decryption requires (CLI-RPC-06)
+            // the network is pinned by its `/info` name, which a read that feeds a decryption requires (CLI-RPC-0006)
             pool: Pool::new(&list, true),
             list: Arc::new(list),
             operators,
@@ -112,7 +112,7 @@ impl Gateways {
         Ok((b, h))
     }
 
-    /// The object `id` of exactly `len` bytes whose `check` passes (CLI-RPC-13): `id` and `len` checked before any request;
+    /// The object `id` of exactly `len` bytes whose `check` passes (CLI-RPC-0013): `id` and `len` checked before any request;
     /// failover by default (a body that fails `check` is that gateway's failure), or a strict majority of ⌊n/2⌋ + 1 gateways
     /// returning bytes with one SHA-256 that pass `check`. `purpose` `FeedsDecryption` (every attachment read): discovered
     /// gateways skipped under failover; under agreement `n ≥ 3` and a named or default member.
@@ -280,7 +280,7 @@ impl Gateways {
         })
     }
 
-    /// Whether item `id` is settled (CLI-RPC-13, C16): (a) a strict majority of the named and default gateways, at least two of
+    /// Whether item `id` is settled (CLI-RPC-0013, C16): (a) a strict majority of the named and default gateways, at least two of
     /// them run by different operators, report it in one block; (b) that block is at least `depth` below the tip each of them
     /// reports; (c) one `data` read of `len` bytes returns bytes whose SHA-256 is `object_sha256`. Discovered gateways never
     /// count; with fewer than two operators nothing is ever settled.
@@ -341,7 +341,7 @@ impl Gateways {
 }
 
 /// The normalized address of an item's owner, base64url of SHA-256 of its public key, as an upload address in a payer
-/// request (NODE-SPN-05; the form per type is the T18 probe's to confirm).
+/// request (NODE-SPN-0005; the form per type is the T18 probe's to confirm).
 pub fn owner_address(item: &DataItem) -> String {
     use sha2::Digest as _;
     b64url(&sha2::Sha256::digest(item.owner()))
@@ -349,7 +349,7 @@ pub fn owner_address(item: &DataItem) -> String {
 
 impl Probe for Gateways {
     type Hash = u64;
-    /// `GET /info`'s `network` against the configured one (CLI-RPC-03).
+    /// `GET /info`'s `network` against the configured one (CLI-RPC-0003).
     async fn same_chain(&self, i: usize, d: Option<Instant>) -> Result<bool, EndpointFailure> {
         let v = self.info(i, d).await?;
         let net = v["network"]
@@ -376,7 +376,7 @@ impl Probe for Gateways {
     }
 }
 
-// ---------------------------------------------------------------- bundlers (CLI-RPC-14)
+// ---------------------------------------------------------------- bundlers (CLI-RPC-0014)
 
 /// One bundler's answer to an upload.
 #[derive(Debug, Clone, PartialEq)]
@@ -393,7 +393,7 @@ pub enum BundlerOutcome {
     Unreachable(EndpointFailure),
 }
 
-/// The merge of one upload to several bundlers (CLI-RPC-08): neither arm is final; settlement is read later (CLI-RPC-13).
+/// The merge of one upload to several bundlers (CLI-RPC-0008): neither arm is final; settlement is read later (CLI-RPC-0013).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Upload {
     /// at least one bundler accepted it

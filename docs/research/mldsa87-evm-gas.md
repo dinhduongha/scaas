@@ -3,7 +3,7 @@
 # ML-DSA-87 on the EVM: verification gas, measured (2026-11-04)
 
 Update (2026-11-15, TODO 3zh): the cache is now built in three parts (rows 0–2 | 3–5 | 6–7 ‖ tr ‖ t̂1) at the cap 8,850,000 under
-the 75 % rule; the figures of record are in [accounts.md CTR-UA-39](../contracts/accounts.md#CTR-UA-39)'s Change. This note stays
+the 75 % rule; the figures of record are in [accounts.md CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039)'s Change. This note stays
 as the 2026-11-04 measurement.
 
 The measurement behind [spec 2026-11-04-mldsa87](../superpowers/specs/2026-11-04-mldsa87.md) (owner 2026-11-04: add ML-DSA-87,
@@ -20,7 +20,7 @@ FIPS 204 NIST level V, as a UA kind; spec and measurement first). All figures ar
   `gen-val/json-files/ML-DSA-sigVer-FIPS204/internalProjection.json`, SHA-256 `47cdd6314c7f…fba55437` — the same pinned file
   `clients/clientkeys/scripts/pq-external.mjs` imports for ML-DSA-44/65. The ML-DSA-87 groups kept are those the importer keeps:
   tgId 5 (pure, external interface, contexts 0–255 B) and tgId 12 (internal interface, no external μ): 30 cases, 6 valid,
-  24 invalid (modified message, commitment, hint, `z`). preHash and external-μ groups are outside the kind (CTR-UA-23: pure
+  24 invalid (modified message, commitment, hint, `z`). preHash and external-μ groups are outside the kind (CTR-UA-0023: pure
   signing). `extract.py` (run with `python3 -I`, SHA-256 checked before parsing) writes `acvp87.json`; `noble87.mjs` re-checks
   all 30 with `@noble/post-quantum` 0.7.1 (agrees) and makes one UA-shaped row `ua87.json`: a key from the SEP-0005 test
   mnemonic by `clientkeys`' PQ derivation under the proposed tag `scaas.ua.mldsa87.v1`, a deterministic signature over
@@ -48,7 +48,7 @@ Every ACVP case gives ACVP's verdict on both key forms; the UA row verifies on b
 | least working gas of `verifyCached`, cold pointers (± 1,000) | 4,180,577 | 5,902,586 | **8,763,152** |
 | deployed cap without a precompile | 4,250,000 | 5,950,000 | — (≈ 8.8 M would be its cap) |
 
-The 44 / 65 rows are re-measured in the same run (`PqGas.t.sol`); they match accounts.md CTR-UA-23 within 0.3 %.
+The 44 / 65 rows are re-measured in the same run (`PqGas.t.sol`); they match accounts.md CTR-UA-0023 within 0.3 %.
 
 **The message length matters.** μ = SHAKE256(tr ‖ M') costs about one Keccak permutation (~70 k gas in Solidity) per 136 B.
 ACVP's valid messages are 2.8–7.3 KB, so their gas is higher than the UA row's: raw 33.3–35.7 M, expanded 9.97–12.38 M. The
@@ -74,7 +74,7 @@ with 1.3 M to spare on the second.
 
 ## What it means against the budget
 
-- `UA_VERIFY_BUDGET` 12,000,000 (EIP-7825 chains) / 10,500,000 (Hedera). CTR-UA-23 enables a PQ kind on a chain only if its
+- `UA_VERIFY_BUDGET` 12,000,000 (EIP-7825 chains) / 10,500,000 (Hedera). CTR-UA-0023 enables a PQ kind on a chain only if its
   measured cap is **≤ 66 %** of the budget: 7,920,000 / 6,930,000.
 - **FIPS 204 key:** 31.9 M — over the budget and over the 2^24 (16,777,216) per-transaction cap by itself. Never usable.
 - **Expanded key:** least working 8,763,152, so a cap ≈ 8.8 M: **fits the budget** (73 % of 12 M, 84 % of 10.5 M) and a 2^24

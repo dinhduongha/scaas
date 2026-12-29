@@ -1,0 +1,10 @@
+<a id="CTR-GOV-0021"></a>
+### CTR-GOV-0021 — TAX: bit 23, the regulated kinds, any holder, granted with the issuer seat, not delay-relaxed
+- old: — · status: current · owner: yes · date: 2026-11-06 · normative: decisions/CTR-GOV-0021.md#CTR-GOV-0021 · superseded-by: —
+
+**Rule.** Bit 23 `TAX` (power, not scalar, no scope) is valid on the regulated kinds 8–13 only (a plain kind refuses it, `FeatureInvalidForKind(23)`). Any holder: an EOA, a single-key UA, an `msig` or a contract; it is in `_roleBits()` of 8–13 and in `ISSUER_BITS` (so `init` grants it to `roles.issuer` when set; an issuer holding only bit 23 is accepted), never in `_contractOnlyBits()`, `REGULATED_ROLES` or `_delayedRelaxBits()`. Its powers are `setTaxRate` and `setTaxRecipient` ([CTR-AS-0019](../contracts/asset-suite.md#CTR-AS-0019)), relayed as `mtxSetTaxRate` / `mtxSetTaxRecipient` through the router. A token that wants a contract for 5–7 and an EOA for 23 is created with the contract issuer and then `grantRole(23, eoa)`.
+**Status.** BUILT on branch `ua-mtx-merge`, T39 `0d054f65`; UNAUDITED. Tests `test/as/Tax.t.sol` (`test_taxBit_*`).
+**Why.** Owner O9: the tax collector may be a single key; Q5: with a single-key holder allowed, the owner's revoke of a compromised holder must be immediate, so bit 23 is not delay-relaxed; alerts and an immediate set-back cover the authority's concern.
+**Cost if wrong.** A stolen single key redirects tax revenue at once (bounded by the owner's immediate revoke and the alerts); a delayed revoke would leave it redirecting for up to 30 days.
+**Source.** `superpowers/specs/2026-11-05-pay-meta-tax.md` §6.1, §12 PT-6 (owner O9, O16 on Q5, 2026-11-06).
+Change (owner 2026-11-13, [CTR-GOV-0028](CTR-GOV-0028.md)'s Change; status: BUILT, build 3zb + 3zc, branch `burner-wrap-caps`; UNAUDITED): the holder's direct entry carries the chain word, checked after the caller and before any write: `setTaxRate(uint32 ratePpm, bytes32 chainUid_)`, `setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_)`; `UASetTaxRate` / `UASetTaxRecipient` sign `bytes32 chainUid` after their own fields.

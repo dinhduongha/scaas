@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! The Runner's side of the public topics (plan T14 part C, spec §5.10, CLI-TUI-31; feature `pqchat`): it holds
+//! The Runner's side of the public topics (plan T14 part C, spec §5.10, CLI-TUI-0031; feature `pqchat`): it holds
 //! `pqchat-core`'s `PqChat` over the SDK and turns its topic calls into the view models' answers, review rows and codes. No
 //! topic logic, no cryptography, no signer: every list, read, `resolve_ref` and record is `pqchat-core`'s (`src/topics.rs`).
-//! A write is `pqchat-core`'s `Prepared` (CLI-PQC-21): nothing signed until the user's confirm of its review, then
+//! A write is `pqchat-core`'s `Prepared` (CLI-PQC-0021): nothing signed until the user's confirm of its review, then
 //! `PqChat::confirm` signs it and `PqChat::dispatch` sends it by the path the review showed: relayed by the chain's gateways
 //! (the default, fee 0) or the payer's own transaction, sent on that confirm only when its fresh quote is within the reviewed
 //! one (`Confirmed::within_review`), else after a second review. The only value the TUI picks is a record's nonce (P36): 8
@@ -125,7 +125,7 @@ pub fn conf(chain_profiles: &[ChainProfile]) -> PqChatConfig {
 /// The Runner's `pqchat-core` over the SDK: the topics and (plan B2) the PqChat sessions, one `PqChat` for the process (the
 /// Matrix client attaches to it). Its store is in memory (controller call 2026-11-30, owner: no): a session's consent and
 /// keys last for the process until T15 brings the user profile's store (`ProfileStore`); after a restart the sessions are
-/// found from contract state again, pending again (CLI-PQC-09).
+/// found from contract state again, pending again (CLI-PQC-0009).
 pub struct Topics {
     pub pq: Arc<PqChat>,
     /// plan B2: each session's newest epoch this process signed whose wraps did not all fit its first write, by session id;
@@ -270,7 +270,7 @@ impl Topics {
         Ok((w, extra))
     }
 
-    /// The user's confirm of `w`'s review (CLI-PQC-21): signed now (`PqChat::confirm`), then sent by its path. A relayed
+    /// The user's confirm of `w`'s review (CLI-PQC-0021): signed now (`PqChat::confirm`), then sent by its path. A relayed
     /// record goes to the gateways on this confirm (fee 0, no cost to compare); the payer's call is sent on this confirm only
     /// when its fresh quote is within the reviewed one, else it comes back for a second review. `Err`: nothing signed. A
     /// session's creation (plan B2) is the payer's `createSession` with the wraps that fit, under the same rule.
@@ -395,7 +395,7 @@ impl Topics {
             .collect()
     }
 
-    /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-04: the send
+    /// A text sent by `me` to every store of `s`'s current epoch, its chain stores paid by `payer` (CLI-PQC-0004: the send
     /// is its confirm); how many stores took it and the first refusal's code.
     pub async fn send(&self, s: &SessionRef, me: &Me, text: String, payer: KeyRef) -> R<Sent2> {
         let content = Content::Text {
@@ -865,7 +865,7 @@ impl Exit {
     }
 }
 
-/// A `pqchat-core` write kept for its review: a topic write (CLI-PQC-21), a session's creation or rekey, or its removal or
+/// A `pqchat-core` write kept for its review: a topic write (CLI-PQC-0021), a session's creation or rekey, or its removal or
 /// leave (plan B2).
 pub enum Write {
     Topic(Box<TopicWrite>),

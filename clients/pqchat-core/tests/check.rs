@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan T4 (CLI-PQC-07): every check of a record read, each negative beside its positive control, changing one thing, its drop
+//! Plan T4 (CLI-PQC-0007): every check of a record read, each negative beside its positive control, changing one thing, its drop
 //! reason asserted and no write caused (the recording port). Real keys, signatures and ciphertexts: the SDK on its fake chain.
 #![allow(
     clippy::unwrap_used,
@@ -476,7 +476,7 @@ async fn plain_is_the_contracts_keeps() {
     // bob drops carol who left: plain
     let drops = child_of(&p, &w.bob.ua, without_carol.clone(), p.admins.clone());
     assert_eq!(check::child(&drops, &p, carol, &[]), Ok(()));
-    // (b) bob drops carol who was removed: plain (CTR-CHAT-20); twin: carol not flagged, a membership change by a non-admin
+    // (b) bob drops carol who was removed: plain (CTR-CHAT-0020); twin: carol not flagged, a membership change by a non-admin
     assert_eq!(check::child(&drops, &p, &[], carol), Ok(()));
     assert_eq!(check::child(&drops, &p, &[], &[]), Err(DropReason::Control));
     // a removed carol kept: refused (`_noneRemoved`)

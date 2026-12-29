@@ -7,7 +7,7 @@ name = "pqz_txm4"
 q_fixed = 2^42 - 215
 pqz_L = 4
 log2q = 42
-pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-03 target), checked by e_s1_proof.sage
+pqz_delta = 1.00366       # root-Hermite factor at beta ~ 450 (CTR-PQZ-0003 target), checked by e_s1_proof.sage
 d = 64
 
 m1 = 32 * 4 + 4 + 1 + 4 + 18

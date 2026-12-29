@@ -35,8 +35,8 @@ The spec mixes four layers. Separating them is most of what makes the design cle
 
 | Layer | What it holds | Where it lives in UA-7 | Who must agree on it |
 |---|---|---|---|
-| **Identity** | the UA id, its signing key, its kind | `UARegistry`, the same id on every chain ([CTR-UA-03](../contracts/accounts.md#CTR-UA-03)), portable registration ([CTR-UA-07](../contracts/accounts.md#CTR-UA-07), [CTR-UA-31](../contracts/accounts.md#CTR-UA-31)) | every chain; built |
-| **Key directory** | the UA's KEM public key, versioned, write-once, never revoked | `UARegistry` KEM records ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); ML-KEM-1024 + X25519, 1,601 B with the scheme byte | every chain; built on EVM |
+| **Identity** | the UA id, its signing key, its kind | `UARegistry`, the same id on every chain ([CTR-UA-0003](../contracts/accounts.md#CTR-UA-0003)), portable registration ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007), [CTR-UA-0031](../contracts/accounts.md#CTR-UA-0031)) | every chain; built |
+| **Key directory** | the UA's KEM public key, versioned, write-once, never revoked | `UARegistry` KEM records ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); ML-KEM-1024 + X25519, 1,601 B with the scheme byte | every chain; built on EVM |
 | **Control plane** | sessions, members, epochs, the wrapped epoch key `K` | `PqChat` (C3, C4, C5) | all members of a session, in one order |
 | **Data plane** | messages, attachments, receipts, calls | Matrix (C7) or contract state (C6b) | each recipient; order per sender is enough |
 
@@ -164,7 +164,7 @@ X25519MLKEM768, **SPECIFIED, not built** [repo: [gossip.md](../node/gossip.md)].
 
 1. **Relay only** (what the node does already): the node submits `PqChat` records. This is option (a)'s submit path, not
    a new transport. It needs `call`-table rows for the `PqChat` entries kept equal to the contract's allow-list
-   ([NODE-JOB-01](../node/job-api.md#NODE-JOB-01)).
+   ([NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001)).
 2. **A message store** (a Waku-store / SimpleX-SMP-like role): the node keeps ciphertexts and serves them by session tag.
 3. **A gossip topic** for chat envelopes (a Waku-relay-like role).
 
@@ -172,7 +172,7 @@ What 2 and 3 make the node: **a message server**. The node is open, so the guara
 limits, size limits, deletion) must be written in the node's own spec as a module any operator can run, never as a
 promise to one application. The operator then hosts third parties' ciphertexts (storage abuse, takedown requests),
 needs spam control (Waku uses rate-limiting nullifiers [background]), and still sees IPs and timing. The node never
-calls a client ([ARCH-POS-05](../decisions.md#ARCH-POS-05) non-goals: no webhooks), so it cannot push. [inference]
+calls a client ([ARCH-POS-0005](../decisions/ARCH-POS-0005.md) non-goals: no webhooks), so it cannot push. [inference]
 
 | Question | Answer (2 and 3) |
 |---|---|
@@ -329,7 +329,7 @@ only for option (a) traffic, after the basics.
 | **UA-7 today** | **none in practice** | **only by a new KEM key version + rekey** | [inference, below] |
 
 The epoch key `K` is wrapped on chain to a **long-term** KEM key that is never revoked and stays readable forever
-([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)). Whoever obtains that KEM secret at any time decapsulates **every**
+([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)). Whoever obtains that KEM secret at any time decapsulates **every**
 wrap ever made to it and re-derives every `k_send`: rekeys and any per-sender ratchet give no forward secrecy against
 that compromise, because the chain re-serves the root. A rekey after a compromise gives no PCS either while the same KEM
 key is used: the attacker decapsulates the new wrap too. The spec's C8 says this in part; the consequence is stronger
@@ -354,7 +354,7 @@ decision (overview D6).
 
 ### 5.2 The long-term, write-once KEM key without revocation
 
-By rule there is no revocation ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); this note does not reopen it. What
+By rule there is no revocation ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); this note does not reopen it. What
 follows for clients [inference]:
 
 - A sender may wrap to **any** stored version (C2, C3). After a leak, an honest sender on a chain where the newer
@@ -366,12 +366,12 @@ follows for clients [inference]:
   show a KEM key fingerprint per member, and clients should warn when two UAs list the same key.
 - The hash-commit form may leave `kemKeyAt(ua, 0)` empty until repaired (`checkedOf.kem = NONE`); such a UA cannot be
   invited yet.
-- On a family where a relayer checked the KEM record ([CTR-UA-34](../contracts/accounts.md#CTR-UA-34)), clients
+- On a family where a relayer checked the KEM record ([CTR-UA-0034](../contracts/accounts.md#CTR-UA-0034)), clients
   re-verify the record signature before wrapping to it.
 
 ### 5.3 KEM key well-formedness
 
-The registry checks the scheme byte and the length only ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32)); the
+The registry checks the scheme byte and the length only ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032)); the
 cryptography is UA-7's. Before every encapsulation the client must run the FIPS 203 §7.2 encapsulation-key check (type
 check: `ek` is 1,568 B for ML-KEM-1024; modulus check: `ByteEncode12(ByteDecode12(ek)) == ek`) and refuse an all-zero
 X25519 shared secret (low-order point) [background: FIPS 203; the missing all-zero check was the one confirmed issue in
@@ -386,7 +386,7 @@ One KEM key per UA (owner answer 3) means every device holds the same KEM secret
 loss compromises the UA, and devices share counters. Rules needed now: a **device id** in every sender derivation and
 counter (the spec's GCM-SIV random nonce is a patch for exactly this); device linking off chain (the primary device
 hands the secrets to the new one over an authenticated channel). Per-device KEM keys (keyed `(ua, keyId)`, "later" in
-CTR-UA-32) multiply wraps by the device count: 1,648 B × devices × members per epoch.
+CTR-UA-0032) multiply wraps by the device count: 1,648 B × devices × members per epoch.
 
 ### 5.5 Member add and remove
 
@@ -397,7 +397,7 @@ CTR-UA-32) multiply wraps by the device count: 1,648 B × devices × members per
   new `K` is fresh randomness, not derived from the old one (the spec draws it at random: correct). It still reads every
   epoch it held, forever, from the chain.
 - **Consent:** listing a UA in a session is no consent (the same principle as
-  [CTR-UA-37](../contracts/accounts.md#CTR-UA-37) for `msig` slots); anyone can make a public on-chain link between
+  [CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037) for `msig` slots); anyone can make a public on-chain link between
   themselves and any UA. Clients hide such sessions (owner answer 2); the public link remains.
 
 ### 5.6 Message authentication and deniability
@@ -433,23 +433,23 @@ ML-KEM-1024 and X25519 (or stealing one KEM secret) opens every epoch key wrappe
 captured ciphertexts the history. Matrix ciphertexts are on homeservers only, and the client-server TLS is classical
 unless the server offers a hybrid group. Mitigations: the hybrid KEM (owner answer 1), KEM key rotation with deletion
 (§5.1 item 2), keeping messages off chain by default (§2.5), and the reserved scheme 2 (ML-KEM-1024 + HQC + X25519)
-for diversity of assumptions [repo: CTR-UA-32 scheme byte].
+for diversity of assumptions [repo: CTR-UA-0032 scheme byte].
 
 ### 5.10 Nested `msig` members
 
-A PQ-eligible `msig` may hold a KEM key ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32) holders), signed by a minimal
-quorum of its members, and since [CTR-UA-38](../contracts/accounts.md#CTR-UA-38) its members may be `msig`s one level
+A PQ-eligible `msig` may hold a KEM key ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032) holders), signed by a minimal
+quorum of its members, and since [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038) its members may be `msig`s one level
 down. But an `msig` has **no single KEM secret**: the KEM key is one ML-KEM key that some party generated and holds,
 and ML-KEM has no threshold decapsulation. Options [inference]:
 
 1. **The `msig` is a member with its own KEM key**, the secret shared by its operators off chain. Anyone holding it reads
    everything; the quorum signs the key record, not the decryption.
-2. **Expand the `msig` into its accepted members** (CTR-UA-37 acceptance, two levels per CTR-UA-38): each epoch wraps to
+2. **Expand the `msig` into its accepted members** (CTR-UA-0037 acceptance, two levels per CTR-UA-0038): each epoch wraps to
    each leaf UA's own KEM key; leaving the `msig` means losing the next epoch.
 3. **Refuse `msig` members.**
 
 Writes: an `msig` author would need a quorum of PQ signatures per message (the minimal-form rule, several signatures of
-2.4–3.3 KB each) [repo: CTR-UA-07 minimal form]; impractical per message. Recommendation: option 2, with messages
+2.4–3.3 KB each) [repo: CTR-UA-0007 minimal form]; impractical per message. Recommendation: option 2, with messages
 always authored by a leaf UA, optionally "on behalf of" the `msig` inside the ciphertext.
 
 ## 6. Chat features
@@ -586,7 +586,7 @@ regular(message)  = max(21000 + 16*calldata + verify + 40000, 15000 + 64*calldat
 USD               = gas * gwei * 1e-9 * 2261.87
 ```
 
-**Sizes [estimate unless marked].** KEM ciphertext 1,600 B (ML-KEM-1024 1,568 + X25519 32) [repo: CTR-UA-32]; a wrap =
+**Sizes [estimate unless marked].** KEM ciphertext 1,600 B (ML-KEM-1024 1,568 + X25519 32) [repo: CTR-UA-0032]; a wrap =
 ciphertext ‖ AES-256-GCM(K) = 1,600 + 32 + 16 = **1,648 B** [repo: spec C3]; a 1 KiB text message = 1,024 + 16 tag +
 a 160 B header (session, epoch, sender, nonce, parents) ≈ 1.2 KB; FN-DSA-512 signature 666 B, ML-DSA-65 3,309 B [repo].
 
@@ -616,16 +616,16 @@ The owner's answers in spec §4 stand. These later rules change how they must be
 
 | # | Spec text | Later rule | What changes |
 |---|---|---|---|
-| 1 | `createSession(record, sig)`, `rekey(record, sig)`, `postMessage(record, sig)`; ids `keccak256(TAG ‖ record)` | Every parameter is explicit ([CTR-MTX-29](../contracts/metatx.md#CTR-MTX-29), owner 2026-10-31), named entries ([CTR-MTX-28](../contracts/metatx.md#CTR-MTX-28)), typed EIP-712 records under a portable domain without chain id ([CTR-UA-07](../contracts/accounts.md#CTR-UA-07) typed structs, owner 2026-10-31) | Typed structs `PqChatSession`, `PqChatEpoch`, `PqChatMessage` with named fields, signed as `typed(...)` in a portable domain; the id is the typed digest. Owner answer 4 (chain-independent, fee-less) is kept: the portable domain has no chain id. |
-| 2 | `wrap = ct ‖ AES-256-GCM(...)` as one blob; `wraps[]` | Only one crypto object per `bytes` (CTR-MTX-29) | `Wrap {bytes32 member; uint64 keyId; bytes kemCt; bytes sealedKey}`; the stored bytes may stay one blob (what is stored is what the packed bytes were). |
-| 3 | C6b fee table with a "Signer secp256k1" column; C6b "ML-DSA in Solidity ≈ 6–19 M" | Only PQ kinds may hold a KEM key: `mldsa44`, `mldsa65`, `fndsa512`, a PQ-eligible `msig`; `slhdsa128s` is not a holder ([CTR-UA-32](../contracts/accounts.md#CTR-UA-32), UA8-D12) | A secp256k1 or native UA cannot be a member at all. ML-DSA at 18.9 M exceeds the EIP-7825 regular cap; only the cached key (5.8 M), a precompile or FN-DSA-512 (2.3 M) work. |
-| 4 | C6b stores "the full record and its signature in contract state" | `msig` signatures: hashes in state, bytes as log data (owner 2026-11-03, [CTR-UA-38](../contracts/accounts.md#CTR-UA-38) limits; CTR-UA-33 A) | Not binding on PqChat, but the same choice applies: ciphertext and header in state (never lose ciphertext), the signature's hash in state and its bytes in the event saves 1.0 M (FN-DSA) to 5.0 M (ML-DSA-65) state gas per message. Owner decision. |
+| 1 | `createSession(record, sig)`, `rekey(record, sig)`, `postMessage(record, sig)`; ids `keccak256(TAG ‖ record)` | Every parameter is explicit ([CTR-MTX-0029](../contracts/metatx.md#CTR-MTX-0029), owner 2026-10-31), named entries ([CTR-MTX-0028](../contracts/metatx.md#CTR-MTX-0028)), typed EIP-712 records under a portable domain without chain id ([CTR-UA-0007](../contracts/accounts.md#CTR-UA-0007) typed structs, owner 2026-10-31) | Typed structs `PqChatSession`, `PqChatEpoch`, `PqChatMessage` with named fields, signed as `typed(...)` in a portable domain; the id is the typed digest. Owner answer 4 (chain-independent, fee-less) is kept: the portable domain has no chain id. |
+| 2 | `wrap = ct ‖ AES-256-GCM(...)` as one blob; `wraps[]` | Only one crypto object per `bytes` (CTR-MTX-0029) | `Wrap {bytes32 member; uint64 keyId; bytes kemCt; bytes sealedKey}`; the stored bytes may stay one blob (what is stored is what the packed bytes were). |
+| 3 | C6b fee table with a "Signer secp256k1" column; C6b "ML-DSA in Solidity ≈ 6–19 M" | Only PQ kinds may hold a KEM key: `mldsa44`, `mldsa65`, `fndsa512`, a PQ-eligible `msig`; `slhdsa128s` is not a holder ([CTR-UA-0032](../contracts/accounts.md#CTR-UA-0032), UA8-D12) | A secp256k1 or native UA cannot be a member at all. ML-DSA at 18.9 M exceeds the EIP-7825 regular cap; only the cached key (5.8 M), a precompile or FN-DSA-512 (2.3 M) work. |
+| 4 | C6b stores "the full record and its signature in contract state" | `msig` signatures: hashes in state, bytes as log data (owner 2026-11-03, [CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038) limits; CTR-UA-0033 A) | Not binding on PqChat, but the same choice applies: ciphertext and header in state (never lose ciphertext), the signature's hash in state and its bytes in the event saves 1.0 M (FN-DSA) to 5.0 M (ML-DSA-65) state gas per message. Owner decision. |
 | 5 | C2 "one scheme"; KEM key 1,600 B | Scheme byte first (owner 2026-10-30): `kemPk` = 1,601 B, scheme 2 reserved | Wraps and HKDF info carry the scheme; vectors per scheme. |
 | 6 | C3 members from `kemKeyOf` / any stored version | Version 0 is the `register` key; the hash-commit form may leave it empty (owner 2026-10-31) | Clients check `checkedOf.kem` and repair or skip. |
-| 7 | C3 "anyone may create a session with any UA"; C4 any member rekeys | Listing is no consent ([CTR-UA-37](../contracts/accounts.md#CTR-UA-37), owner 2026-11-02, for `msig`) | Not binding on PqChat; the same principle argues for consent in clients (§5.5). |
-| 8 | Members are UAs; an `msig` member is not discussed | Nested `msig` two levels ([CTR-UA-38](../contracts/accounts.md#CTR-UA-38), owner 2026-11-02) | §5.10: expand to accepted leaf UAs. |
+| 7 | C3 "anyone may create a session with any UA"; C4 any member rekeys | Listing is no consent ([CTR-UA-0037](../contracts/accounts.md#CTR-UA-0037), owner 2026-11-02, for `msig`) | Not binding on PqChat; the same principle argues for consent in clients (§5.5). |
+| 8 | Members are UAs; an `msig` member is not discussed | Nested `msig` two levels ([CTR-UA-0038](../contracts/accounts.md#CTR-UA-0038), owner 2026-11-02) | §5.10: expand to accepted leaf UAs. |
 | 9 | C5 "fits one transaction and one block on every chain we target" | No assumptions about a chain: no block limit of ours (AGENTS.md); EIP-8037 inclusion = regular + state ≤ block limit | Chunked wraps and multi-transaction epochs; no group-size bound by block. |
-| 10 | C1 "relayable by anyone" | The node relays every write it is asked to and keeps its allow-lists equal to the contract's ([NODE-JOB-01](../node/job-api.md#NODE-JOB-01)); the node's guarantees live in the node spec | `PqChat` entries need call-table rows and a node-spec section; nothing consumer-specific. |
+| 10 | C1 "relayable by anyone" | The node relays every write it is asked to and keeps its allow-lists equal to the contract's ([NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001)); the node's guarantees live in the node spec | `PqChat` entries need call-table rows and a node-spec section; nothing consumer-specific. |
 | 11 | C7 "the room id may be stored in the session as a public field" | — (no rule; a metadata finding) | §4.4 item 1: keep the room id off chain or encrypted. |
 
 ## 10. What the spec must add
@@ -650,8 +650,8 @@ The owner's answers in spec §4 stand. These later rules change how they must be
 Verified on 2026-11-04 unless marked [background]. Web pages are cited as data.
 
 - UA-7 spec and repo rules: [`2026-10-25-ua7-pq-e2e-sessions.md`](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md);
-  [accounts.md](../contracts/accounts.md) CTR-UA-03, -07, -31, -32, -33, -34, -37, -38, §1.6 gas; [metatx.md](../contracts/metatx.md)
-  CTR-MTX-27, -28, -29; [networks/evm.md](../networks/evm.md) (EIP-7825, EIP-8037, EIP-7976); [node/README.md](../node/README.md),
+  [accounts.md](../contracts/accounts.md) CTR-UA-0003, -0007, -0031, -0032, -0033, -0034, -0037, -0038, §1.6 gas; [metatx.md](../contracts/metatx.md)
+  CTR-MTX-0027, -0028, -0029; [networks/evm.md](../networks/evm.md) (EIP-7825, EIP-8037, EIP-7976); [node/README.md](../node/README.md),
   [gossip.md](../node/gossip.md).
 - Signal: "Signal Protocol and Post-Quantum Ratchets" (SPQR, triple ratchet), 2025-10-02, https://signal.org/blog/spqr/ ;
   PQXDH specification, https://signal.org/docs/specifications/pqxdh/ [background for the details].

@@ -1,0 +1,7 @@
+### CTR-GEN-0005 — salt = chain_uid in every SCaaS EIP-712 domain and chain-bound digest
+- old: — · status: current · owner: yes · date: 2026-10-08 · normative: contracts/README.md#CTR-GEN-0005 · superseded-by: —
+
+**Why.** Chain ids collide (the private chain's earlier id was a public testnet's), so every domain carries the genesis hash as `salt` through one helper, with one source per contract (an implementation immutable for clones, a constructor argument elsewhere) checked against the RPC by the deploy gate and the node. The owner ruled that a fork of a chain we run is a new chain (new chain id and `chain_key`); a PoA chain re-created from the same genesis is refused by a unique `extraData` nonce.
+**Cost if wrong.** A signature for one chain verifies on another that shares its chain id; a second salt source lets a clone declare another chain.
+**Source.** `history/specs/2026-10-07-metatx-generic.md` §2 (fixed constraints), §3 MG-4, §10 OQ3, §12 (H9, M4).
+Change (2026-11-07, chain-neutral releases, CTR-TOK-0029): the `chain_uid` of a factory-made contract (every token kind, `SCaaSDex`, a generic class such as `PqChat`) is no longer an immutable of its implementation: the factory appends it in the instance's `ChainEnv` to the clone's code, read on every use with no cache; the implementation reads an all-zero env and signs nothing (`ChainUidZero`). `OpenFactory`'s own is set once by `configureChain`. Contracts outside the factory keep their constructor immutable. Status: BUILT (T71 `b61ac38d`, T72 `612981b9`).

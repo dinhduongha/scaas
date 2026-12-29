@@ -53,7 +53,7 @@ contract FeeProbe is MtxRegistryMock {
     }
 }
 
-/// CTR-MTX-20, CTR-MTX-22: fee classes; a contract without a fee override accepts fee mode NONE only.
+/// CTR-MTX-0020, CTR-MTX-0022: fee classes; a contract without a fee override accepts fee mode NONE only.
 contract MetaTxBaseFeeTest is MtxFixture {
     function _modeRun(MetaTxLib.MetaTransaction memory m, uint32 mode, bytes memory err) internal {
         m.mode = mode;

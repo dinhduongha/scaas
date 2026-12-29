@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! `confidential` (spec §9, CLI-SDK-10; plans T15, T16): Zether (feature `zether`) and PQZ (feature `pqz`) keys, balances and
+//! `confidential` (spec §9, CLI-SDK-0010; plans T15, T16): Zether (feature `zether`) and PQZ (feature `pqz`) keys, balances and
 //! operations over the SDK's reading layers ([`read`] for Zether, [`pqz`]'s for PQZ, spec §9.4), and the PQZ verdicts
 //! ([`verdict`], spec §9.3). Zether and PQZ are separate: separate keys, words, facades and features. The key stays in `ua-rs`'s Zether facade: every decryption and proof runs in its JSON `call`, whose
-//! requests carry no key (CLI-UAL-06), over words the reading layer read at one final block. A decryption runs only after the
+//! requests carry no key (CLI-UAL-0006), over words the reading layer read at one final block. A decryption runs only after the
 //! read returned and its result goes to the caller (the holder) only: nothing the SDK sends, reads next or retries depends on
 //! it (spec §9.5). UNAUDITED.
 #[cfg(feature = "pqz")]
@@ -41,7 +41,7 @@ use std::sync::Arc;
 #[cfg(feature = "zether")]
 pub(crate) const ZETHER_KIND: u16 = 0x0141;
 
-/// The Zether key's `<coin>` on an EVM chain: the network's SLIP-44, EVM 60 (CLI-SGN-10).
+/// The Zether key's `<coin>` on an EVM chain: the network's SLIP-44, EVM 60 (CLI-SGN-0010).
 #[cfg(feature = "zether")]
 pub(crate) const COIN_EVM: u32 = 60;
 

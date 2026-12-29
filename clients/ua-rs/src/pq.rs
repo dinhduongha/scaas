@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Feature `pq`: the PQ kinds' verifiers for the off-chain check (`ua_portable::check_*`, UA8-D24, C14), independent of the JS
 //! generator (noble): `ml-dsa`, `slh-dsa`, `falcon-padded-512` / `-1024` (`src/falcon.rs`: falcon-rs's round-3
-//! module on every target, CLI-UAL-66). ML-DSA and SLH-DSA verify `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty
-//! context, Falcon `ua_msg` itself (CTR-UA-23). A kind whose crate disagrees with a KAT row loses its arm in [`verify_raw`], so
+//! module on every target, CLI-UAL-0066). ML-DSA and SLH-DSA verify `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty
+//! context, Falcon `ua_msg` itself (CTR-UA-0023). A kind whose crate disagrees with a KAT row loses its arm in [`verify_raw`], so
 //! it is refused (C14). Signatures and keys are untrusted: anything malformed is `false`, never a panic. UNAUDITED.
 use crate::{keccak, tag};
 use ml_dsa::{EncodedVerifyingKey, MlDsa44, MlDsa65, MlDsa87, MlDsaParams};

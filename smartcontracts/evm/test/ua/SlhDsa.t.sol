@@ -11,7 +11,7 @@ contract SlhHarness {
     }
 }
 
-/// `slhdsa128s` (CTR-UA-23): ACVP SLH-DSA-SHA2-128s sigVer (pure and internal interfaces) and the SCaaS UA vector.
+/// `slhdsa128s` (CTR-UA-0023): ACVP SLH-DSA-SHA2-128s sigVer (pure and internal interfaces) and the SCaaS UA vector.
 contract SlhDsaTest is PqVectors {
     function test_kat_slhdsa128s() public {
         _uaVector("slhdsa128s", address(new SlhdsaVerifier()), PqUA.SLHDSA128S);

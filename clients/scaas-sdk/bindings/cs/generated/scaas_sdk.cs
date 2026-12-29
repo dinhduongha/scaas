@@ -17442,7 +17442,7 @@ class FfiConverterTypeSecretBytes: FfiConverter<SecretBytes, ulong> {
 
 
 /// <summary>
-/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 /// </summary>
 internal interface ISeedBackup {
     /// <summary>
@@ -17462,7 +17462,7 @@ internal interface ISeedBackup {
     bool Verify(SecretBytes @answers);
 }
 /// <summary>
-/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-11).
+/// The words of a seed made here: revealed once, a three-word check, then forgotten (`scaas-ua`'s `SeedBackup`, CLI-SGN-0011).
 /// </summary>
 internal class SeedBackup : ISeedBackup, IDisposable {
     protected ulong pointer;
@@ -19203,7 +19203,7 @@ class FfiConverterTypeWallet: FfiConverter<Wallet, ulong> {
 
 
 /// <summary>
-/// `accept_membership` (CTR-UA-37): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
+/// `accept_membership` (CTR-UA-0037): slot `slot` of the `msig` `ua` accepts on `chain`, sent by `payer`.
 /// </summary>
 internal record AcceptMembership (
     string Chain, 
@@ -19260,7 +19260,7 @@ class FfiConverterTypeAcceptMembership: FfiConverterRustBuffer<AcceptMembership>
 /// </param>
 /// <param name="Delegated">
 /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-/// transaction, so it cannot offer to clear it (CLI-SDK-31).
+/// transaction, so it cannot offer to clear it (CLI-SDK-0031).
 /// </param>
 internal record AccountInfo (
     string Id, 
@@ -19287,7 +19287,7 @@ internal record AccountInfo (
     bool Verified, 
     /// <summary>
     /// An EVM row whose code is an EIP-7702 designator (`0xef0100…`), from [`Account::marks`]; the SDK builds no type-4
-    /// transaction, so it cannot offer to clear it (CLI-SDK-31).
+    /// transaction, so it cannot offer to clear it (CLI-SDK-0031).
     /// </summary>
     bool Delegated
 ) {
@@ -20105,7 +20105,7 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 /// EVM and Hedera
 /// </param>
 /// <param name="ChainUid">
-/// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+/// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
 /// </param>
 /// <param name="Gateways">
 /// scaas-node gateways; empty: no gateway path on this chain
@@ -20133,12 +20133,12 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 /// </param>
 /// <param name="Verifiers">
 /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-/// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+/// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
 /// empty: no verdict on this chain (`VerdictRefused`)
 /// </param>
 /// <param name="Dexes">
-/// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-/// signed (CLI-SGN-35, `DexNotListed`)
+/// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+/// signed (CLI-SGN-0035, `DexNotListed`)
 /// </param>
 /// <param name="Wrappers">
 /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
@@ -20155,15 +20155,15 @@ class FfiConverterTypeCancelWrapOrder: FfiConverterRustBuffer<CancelWrapOrder> {
 /// `Sdk::open` on another family)
 /// </param>
 /// <param name="DisabledKinds">
-/// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+/// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
 /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
 /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
 /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
 /// </param>
 /// <param name="PinnedReads">
-/// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+/// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
 /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-/// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+/// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
 /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
 /// </param>
 internal record ChainProfile (
@@ -20177,7 +20177,7 @@ internal record ChainProfile (
     /// </summary>
     ulong? ChainId, 
     /// <summary>
-    /// `0x` + 64 hex (NET-ALL-24): every SCaaS EIP-712 domain's salt, pinned on every connection
+    /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
     /// </summary>
     string ChainUid, 
     EndpointConfig[] Rpc, 
@@ -20218,14 +20218,14 @@ internal record ChainProfile (
     ulong? MaxValidSecs, 
     /// <summary>
     /// the PQZ verifiers a verifier-mode token's verdict is asked of (spec §9.3): a list of endpoints with its own policy,
-    /// `failover` (the default) or `strict_majority` (ARCH-POS-15; owner 2026-11-19, T16-a), each with its own credential;
+    /// `failover` (the default) or `strict_majority` (ARCH-POS-0015; owner 2026-11-19, T16-a), each with its own credential;
     /// empty: no verdict on this chain (`VerdictRefused`)
     /// </summary>
     EndpointConfig[] Verifiers, 
     Policy VerifierPolicy, 
     /// <summary>
-    /// the SCaaS DEXes of the chain (NET-ALL-24): an order or a cancel naming a DEX not here is refused before anything is
-    /// signed (CLI-SGN-35, `DexNotListed`)
+    /// the SCaaS DEXes of the chain (NET-ALL-0024): an order or a cancel naming a DEX not here is refused before anything is
+    /// signed (CLI-SGN-0035, `DexNotListed`)
     /// </summary>
     ListedDex[] Dexes, 
     /// <summary>
@@ -20246,16 +20246,16 @@ internal record ChainProfile (
     /// </summary>
     L1Fee? L1Fee, 
     /// <summary>
-    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-18 confirmed: OP, Arbitrum, Base mainnet
+    /// the kinds this chain cannot carry, disabled by the owner (2026-11-22, ARCH-POS-0018 confirmed: OP, Arbitrum, Base mainnet
     /// and Celo, the kinds whose largest transaction is above the chain's limit): a UA kind by its name (`mldsa65`), the PQZ token and key
     /// attachment as `pqz`; an operation signed by such a kind, a registration of it, a PQZ operation or attachment is
     /// `KindDisabled` before anything is signed. A name the SDK does not know is `Argument` at `Sdk::open`
     /// </summary>
     string[] DisabledKinds, 
     /// <summary>
-    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-20 (2); the
+    /// Whether the chain's RPC is trusted on a read pinned by block hash (owner 2026-11-22, decisions ARCH-POS-0020 (2); the
     /// chain profile's `pinnedReads`, default true): false on Moonbeam and Moonbase, whose RPC answers a read pinned by a made-up
-    /// hash. With false, every pinned read (CLI-RPC-05: a decisive read, a read feeding a decryption) is refused by name,
+    /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
     /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
     /// </summary>
     bool PinnedReads = true
@@ -20779,7 +20779,7 @@ class FfiConverterTypeDeriveFromSignature: FfiConverterRustBuffer<DeriveFromSign
 
 
 /// <summary>
-/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-02): `{url, class, label, auth}`; `auth` belongs to this endpoint
+/// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
 /// only and is built by the app from its own secret source.
 /// </summary>
 internal record EndpointConfig (
@@ -21044,7 +21044,7 @@ class FfiConverterTypeGasBase: FfiConverterRustBuffer<GasBase> {
 
 
 /// <summary>
-/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65; §13 Gas): the row is
+/// A verify row's registry-line columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065; §13 Gas): the row is
 /// keyed by chain (the table it is in), registry address and signer kind; the verify path, the depth and the write path are
 /// columns. Within one table no two verify rows share signer, registry, path, depth and write.
 /// </summary>
@@ -21346,7 +21346,7 @@ class FfiConverterTypeGasTable: FfiConverterRustBuffer<GasTable> {
 /// the part that grows with a count of the signer's (owner 2026-11-19, I1: `members`, a `0x0121` UA's n); `None`: none
 /// </param>
 /// <param name="Line">
-/// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+/// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
 /// check on any registry (every row before the line)
 /// </param>
 internal record GasVerify (
@@ -21368,7 +21368,7 @@ internal record GasVerify (
     /// </summary>
     GasPerItem? PerItem, 
     /// <summary>
-    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); all absent: the holder's own
+    /// the registry line's columns (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); all absent: the holder's own
     /// check on any registry (every row before the line)
     /// </summary>
     GasLine Line
@@ -21958,7 +21958,7 @@ class FfiConverterTypeLimits: FfiConverterRustBuffer<Limits> {
 
 
 /// <summary>
-/// A liquidity order (`LiquidityOrder`, CTR-DEX-30; dex-liquidity spec §4.2), signed in its DEX's domain.
+/// A liquidity order (`LiquidityOrder`, CTR-DEX-0030; dex-liquidity spec §4.2), signed in its DEX's domain.
 /// </summary>
 /// <param name="Dex">
 /// a DEX of the chain profile's list with its liquidity mark
@@ -22136,8 +22136,8 @@ class FfiConverterTypeLiquidityToken: FfiConverterRustBuffer<LiquidityToken> {
 
 
 /// <summary>
-/// A DEX of the chain profile (NET-ALL-24): its address, its liquidity mark (a module of group 11 among its `modules()`,
-/// CTR-DEX-30) and the position readers reviewed for it, each beside its position manager.
+/// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
+/// CTR-DEX-0030) and the position readers reviewed for it, each beside its position manager.
 /// </summary>
 /// <param name="Address">
 /// `0x` + 40 hex
@@ -22311,7 +22311,7 @@ class FfiConverterTypeMsigLeafValue: FfiConverterRustBuffer<MsigLeafValue> {
 
 
 /// <summary>
-/// One member of an `msig` structure (CTR-UA-09): its kind, its id (`0x` + 64 hex), its weight.
+/// One member of an `msig` structure (CTR-UA-0009): its kind, its id (`0x` + 64 hex), its weight.
 /// </summary>
 internal record MsigMemberArgs (
     ushort Kind, 
@@ -22349,7 +22349,7 @@ class FfiConverterTypeMsigMemberArgs: FfiConverterRustBuffer<MsigMemberArgs> {
 
 /// <summary>
 /// `prepare_msig_register`: the `msig` `structure` registered on `chain` (`registerMsig`), its `pop` signed by `slots` (a
-/// minimal set, CTR-UA-07; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
+/// minimal set, CTR-UA-0007; none: an empty `pop`, a classical-dominant `msig`'s), sent by `payer`.
 /// </summary>
 internal record MsigRegister (
     string Chain, 
@@ -22393,7 +22393,7 @@ class FfiConverterTypeMsigRegister: FfiConverterRustBuffer<MsigRegister> {
 /// One slot of an `msig` as the registry holds it now.
 /// </summary>
 /// <param name="Accepted">
-/// accepted (CTR-UA-37; never cleared, whether enabled or not)
+/// accepted (CTR-UA-0037; never cleared, whether enabled or not)
 /// </param>
 /// <param name="SigHash">
 /// `memberSigHashOf(ua, i)` (`0x` + 64 hex; zero for a slot not accepted): what a copy to another registry checks
@@ -22404,7 +22404,7 @@ internal record MsigSlotState (
     ushort Weight, 
     bool Enabled, 
     /// <summary>
-    /// accepted (CTR-UA-37; never cleared, whether enabled or not)
+    /// accepted (CTR-UA-0037; never cleared, whether enabled or not)
     /// </summary>
     bool Accepted, 
     /// <summary>
@@ -22469,7 +22469,7 @@ class FfiConverterTypeMsigSlotState: FfiConverterRustBuffer<MsigSlotState> {
 /// the weight of the slots enabled and accepted
 /// </param>
 /// <param name="Active">
-/// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+/// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
 /// </param>
 internal record MsigState (
     string Ua, 
@@ -22494,7 +22494,7 @@ internal record MsigState (
     /// </summary>
     uint ActiveWeight, 
     /// <summary>
-    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-37)
+    /// that weight reaches the threshold: until then the `msig` authorizes nothing (CTR-UA-0037)
     /// </summary>
     bool Active
 ) {
@@ -23212,7 +23212,7 @@ class FfiConverterTypePay: FfiConverterRustBuffer<Pay> {
 
 
 /// <summary>
-/// A pay's `PayMeta` v3 (CTR-MTX-26): committed to by the signed `entryRef` (`metaPayId`).
+/// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
 /// </summary>
 /// <param name="Salt">
 /// `0x` + 64 hex; `None`: derived from the pay's canonical terms (owner 2026-11-19, ruling D: a retry of the same pay takes
@@ -23399,7 +23399,7 @@ class FfiConverterTypePayWithTax: FfiConverterRustBuffer<PayWithTax> {
 
 
 /// <summary>
-/// `UAPayeeFee` (CTR-MTX-86): the payee's co-signature of its fee over the payment it expects; signed by the payee.
+/// `UAPayeeFee` (CTR-MTX-0086): the payee's co-signature of its fee over the payment it expects; signed by the payee.
 /// </summary>
 internal record PayeeFee (
     KeyRef Signer, 
@@ -23945,7 +23945,7 @@ class FfiConverterTypePqzTransfer: FfiConverterRustBuffer<PqzTransfer> {
 
 /// <summary>
 /// `UAPqzTransfer` / `UAPqzTransferCompact`: the real `legs` and `decoys` legs of amount 0 the SDK draws from the registry
-/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-29; their count one the set builds, 1, 2, 4 or 8),
+/// line's `0x0142` lists, every leg's position shuffled (CTR-UA-0029; their count one the set builds, 1, 2, 4 or 8),
 /// `decoy_fee` the per-leg fee (decimal; at least the token's `minDecoyFee`, the contract's check).
 /// </summary>
 internal record PqzTransferMulti (
@@ -24546,7 +24546,7 @@ class FfiConverterTypeRegistrationState: FfiConverterRustBuffer<RegistrationStat
 
 
 /// <summary>
-/// `UARelayFee` (CTR-MTX-27): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
+/// `UARelayFee` (CTR-MTX-0027): a fee to `payee` for relaying the operation `call`, bound by the hash of its signed calldata; the
 /// gateway job carries that operation as its `call` (`scaas-ua` `relay_fee_op`; owner 2026-11-19, ruling F).
 /// </summary>
 /// <param name="Call">
@@ -25831,11 +25831,11 @@ class FfiConverterTypeTokenInfo: FfiConverterRustBuffer<TokenInfo> {
 
 
 /// <summary>
-/// A trade order (`TradeOrder`'s named fields, CTR-DEX-15): sold `amount` of `sell_token` for at least `receive_amount` of
+/// A trade order (`TradeOrder`'s named fields, CTR-DEX-0015): sold `amount` of `sell_token` for at least `receive_amount` of
 /// `receive_token`, each settlement at least `min_fill` unless it closes the order.
 /// </summary>
 /// <param name="Dex">
-/// a DEX of the chain profile's list (CLI-SGN-35)
+/// a DEX of the chain profile's list (CLI-SGN-0035)
 /// </param>
 /// <param name="Fee">
 /// the DEX fee rate the order accepts on what it receives, in millionths (at most 10,000)
@@ -25860,7 +25860,7 @@ internal record TradeOrder (
     string Chain, 
     string SellToken, 
     /// <summary>
-    /// a DEX of the chain profile's list (CLI-SGN-35)
+    /// a DEX of the chain profile's list (CLI-SGN-0035)
     /// </summary>
     string Dex, 
     string ReceiveToken, 
@@ -26033,7 +26033,7 @@ class FfiConverterTypeTransfer: FfiConverterRustBuffer<Transfer> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaAcceptAdmin (
     KeyRef Signer, 
@@ -26044,7 +26044,7 @@ internal record UaAcceptAdmin (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26095,7 +26095,7 @@ class FfiConverterTypeUaAcceptAdmin: FfiConverterRustBuffer<UaAcceptAdmin> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveDexRelease (
     KeyRef Signer, 
@@ -26113,7 +26113,7 @@ internal record UaApproveDexRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26185,7 +26185,7 @@ class FfiConverterTypeUaApproveDexRelease: FfiConverterRustBuffer<UaApproveDexRe
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveRelease (
     KeyRef Signer, 
@@ -26207,7 +26207,7 @@ internal record UaApproveRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26291,7 +26291,7 @@ class FfiConverterTypeUaApproveRelease: FfiConverterRustBuffer<UaApproveRelease>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaApproveTokenRelease (
     KeyRef Signer, 
@@ -26310,7 +26310,7 @@ internal record UaApproveTokenRelease (
     string AdminGeneration, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26385,7 +26385,7 @@ class FfiConverterTypeUaApproveTokenRelease: FfiConverterRustBuffer<UaApproveTok
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelGrant (
     KeyRef Signer, 
@@ -26398,7 +26398,7 @@ internal record UaCancelGrant (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26455,7 +26455,7 @@ class FfiConverterTypeUaCancelGrant: FfiConverterRustBuffer<UaCancelGrant> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelNonce (
     KeyRef Signer, 
@@ -26466,7 +26466,7 @@ internal record UaCancelNonce (
     string Batch, 
     string Lane, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26517,7 +26517,7 @@ class FfiConverterTypeUaCancelNonce: FfiConverterRustBuffer<UaCancelNonce> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelNonceFor (
     KeyRef Signer, 
@@ -26529,7 +26529,7 @@ internal record UaCancelNonceFor (
     string Target, 
     string Lane, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26583,7 +26583,7 @@ class FfiConverterTypeUaCancelNonceFor: FfiConverterRustBuffer<UaCancelNonceFor>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCancelRate (
     KeyRef Signer, 
@@ -26594,7 +26594,7 @@ internal record UaCancelRate (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26645,7 +26645,7 @@ class FfiConverterTypeUaCancelRate: FfiConverterRustBuffer<UaCancelRate> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateDex (
     KeyRef Signer, 
@@ -26659,7 +26659,7 @@ internal record UaCreateDex (
     string Salt, 
     string Config, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26719,7 +26719,7 @@ class FfiConverterTypeUaCreateDex: FfiConverterRustBuffer<UaCreateDex> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateInstance (
     KeyRef Signer, 
@@ -26735,7 +26735,7 @@ internal record UaCreateInstance (
     string Salt, 
     string InitCall, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26801,7 +26801,7 @@ class FfiConverterTypeUaCreateInstance: FfiConverterRustBuffer<UaCreateInstance>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaCreateToken (
     KeyRef Signer, 
@@ -26816,7 +26816,7 @@ internal record UaCreateToken (
     string Salt, 
     string Config, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26879,7 +26879,7 @@ class FfiConverterTypeUaCreateToken: FfiConverterRustBuffer<UaCreateToken> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateDex (
     KeyRef Signer, 
@@ -26892,7 +26892,7 @@ internal record UaDeprecateDex (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -26949,7 +26949,7 @@ class FfiConverterTypeUaDeprecateDex: FfiConverterRustBuffer<UaDeprecateDex> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateRelease (
     KeyRef Signer, 
@@ -26964,7 +26964,7 @@ internal record UaDeprecateRelease (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27027,7 +27027,7 @@ class FfiConverterTypeUaDeprecateRelease: FfiConverterRustBuffer<UaDeprecateRele
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDeprecateToken (
     KeyRef Signer, 
@@ -27041,7 +27041,7 @@ internal record UaDeprecateToken (
     string Version, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27101,7 +27101,7 @@ class FfiConverterTypeUaDeprecateToken: FfiConverterRustBuffer<UaDeprecateToken>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDisableFeature (
     KeyRef Signer, 
@@ -27113,7 +27113,7 @@ internal record UaDisableFeature (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27167,7 +27167,7 @@ class FfiConverterTypeUaDisableFeature: FfiConverterRustBuffer<UaDisableFeature>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaDisableWrap (
     KeyRef Signer, 
@@ -27180,7 +27180,7 @@ internal record UaDisableWrap (
     string Leg, 
     string Reason, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27237,7 +27237,7 @@ class FfiConverterTypeUaDisableWrap: FfiConverterRustBuffer<UaDisableWrap> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaEnableFeature (
     KeyRef Signer, 
@@ -27249,7 +27249,7 @@ internal record UaEnableFeature (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27303,7 +27303,7 @@ class FfiConverterTypeUaEnableFeature: FfiConverterRustBuffer<UaEnableFeature> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaExecuteRate (
     KeyRef Signer, 
@@ -27314,7 +27314,7 @@ internal record UaExecuteRate (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27365,7 +27365,7 @@ class FfiConverterTypeUaExecuteRate: FfiConverterRustBuffer<UaExecuteRate> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaForceTransfer (
     KeyRef Signer, 
@@ -27378,7 +27378,7 @@ internal record UaForceTransfer (
     string RecordId, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27435,7 +27435,7 @@ class FfiConverterTypeUaForceTransfer: FfiConverterRustBuffer<UaForceTransfer> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaFreeze (
     KeyRef Signer, 
@@ -27449,7 +27449,7 @@ internal record UaFreeze (
     string RefId, 
     string RecordId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27509,7 +27509,7 @@ class FfiConverterTypeUaFreeze: FfiConverterRustBuffer<UaFreeze> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaGrantRole (
     KeyRef Signer, 
@@ -27522,7 +27522,7 @@ internal record UaGrantRole (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27628,7 +27628,7 @@ class FfiConverterTypeUaLine: FfiConverterRustBuffer<UaLine> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaMint (
     KeyRef Signer, 
@@ -27641,7 +27641,7 @@ internal record UaMint (
     string To, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27698,7 +27698,7 @@ class FfiConverterTypeUaMint: FfiConverterRustBuffer<UaMint> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaMintToUa (
     KeyRef Signer, 
@@ -27711,7 +27711,7 @@ internal record UaMintToUa (
     string To, 
     string Amount, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27768,7 +27768,7 @@ class FfiConverterTypeUaMintToUA: FfiConverterRustBuffer<UaMintToUa> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaOperatorTransfer (
     KeyRef Signer, 
@@ -27783,7 +27783,7 @@ internal record UaOperatorTransfer (
     string Amount, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27846,7 +27846,7 @@ class FfiConverterTypeUaOperatorTransfer: FfiConverterRustBuffer<UaOperatorTrans
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPause (
     KeyRef Signer, 
@@ -27859,7 +27859,7 @@ internal record UaPause (
     string RefId, 
     string Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27916,7 +27916,7 @@ class FfiConverterTypeUaPause: FfiConverterRustBuffer<UaPause> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzCancelVerifier (
     KeyRef Signer, 
@@ -27927,7 +27927,7 @@ internal record UaPqzCancelVerifier (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -27978,7 +27978,7 @@ class FfiConverterTypeUaPqzCancelVerifier: FfiConverterRustBuffer<UaPqzCancelVer
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzRevokeVerifier (
     KeyRef Signer, 
@@ -27989,7 +27989,7 @@ internal record UaPqzRevokeVerifier (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28040,7 +28040,7 @@ class FfiConverterTypeUaPqzRevokeVerifier: FfiConverterRustBuffer<UaPqzRevokeVer
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPqzSetVerifier (
     KeyRef Signer, 
@@ -28052,7 +28052,7 @@ internal record UaPqzSetVerifier (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28106,7 +28106,7 @@ class FfiConverterTypeUaPqzSetVerifier: FfiConverterRustBuffer<UaPqzSetVerifier>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaProposeRate (
     KeyRef Signer, 
@@ -28120,7 +28120,7 @@ internal record UaProposeRate (
     string Num, 
     string Den, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28180,7 +28180,7 @@ class FfiConverterTypeUaProposeRate: FfiConverterRustBuffer<UaProposeRate> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishClassEnv (
     KeyRef Signer, 
@@ -28195,7 +28195,7 @@ internal record UaPublishClassEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28258,7 +28258,7 @@ class FfiConverterTypeUaPublishClassEnv: FfiConverterRustBuffer<UaPublishClassEn
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishDexEnv (
     KeyRef Signer, 
@@ -28271,7 +28271,7 @@ internal record UaPublishDexEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28328,7 +28328,7 @@ class FfiConverterTypeUaPublishDexEnv: FfiConverterRustBuffer<UaPublishDexEnv> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaPublishTokenEnv (
     KeyRef Signer, 
@@ -28342,7 +28342,7 @@ internal record UaPublishTokenEnv (
     string EnvVersion, 
     string Env, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28402,7 +28402,7 @@ class FfiConverterTypeUaPublishTokenEnv: FfiConverterRustBuffer<UaPublishTokenEn
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRecordOrder (
     KeyRef Signer, 
@@ -28419,7 +28419,7 @@ internal record UaRecordOrder (
     string MaxAmount, 
     string FreezeUntil, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28488,7 +28488,7 @@ class FfiConverterTypeUaRecordOrder: FfiConverterRustBuffer<UaRecordOrder> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRenounceAdmin (
     KeyRef Signer, 
@@ -28499,7 +28499,7 @@ internal record UaRenounceAdmin (
     string Batch, 
     string Target, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28550,7 +28550,7 @@ class FfiConverterTypeUaRenounceAdmin: FfiConverterRustBuffer<UaRenounceAdmin> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRenounceRole (
     KeyRef Signer, 
@@ -28562,7 +28562,7 @@ internal record UaRenounceRole (
     string Target, 
     string Bit, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28616,7 +28616,7 @@ class FfiConverterTypeUaRenounceRole: FfiConverterRustBuffer<UaRenounceRole> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeApproval (
     KeyRef Signer, 
@@ -28628,7 +28628,7 @@ internal record UaRevokeApproval (
     string Target, 
     string Key, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28682,7 +28682,7 @@ class FfiConverterTypeUaRevokeApproval: FfiConverterRustBuffer<UaRevokeApproval>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeOrder (
     KeyRef Signer, 
@@ -28695,7 +28695,7 @@ internal record UaRevokeOrder (
     string RecordId, 
     string ReasonRef, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28752,7 +28752,7 @@ class FfiConverterTypeUaRevokeOrder: FfiConverterRustBuffer<UaRevokeOrder> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaRevokeRole (
     KeyRef Signer, 
@@ -28765,7 +28765,7 @@ internal record UaRevokeRole (
     string Bit, 
     string Account, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28822,7 +28822,7 @@ class FfiConverterTypeUaRevokeRole: FfiConverterRustBuffer<UaRevokeRole> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAllowed (
     KeyRef Signer, 
@@ -28835,7 +28835,7 @@ internal record UaSetAllowed (
     string[] Accounts, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28892,7 +28892,7 @@ class FfiConverterTypeUaSetAllowed: FfiConverterRustBuffer<UaSetAllowed> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAuditorKey (
     KeyRef Signer, 
@@ -28906,7 +28906,7 @@ internal record UaSetAuditorKey (
     string Epoch, 
     string Pop, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -28966,7 +28966,7 @@ class FfiConverterTypeUaSetAuditorKey: FfiConverterRustBuffer<UaSetAuditorKey> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetAuditorUa (
     KeyRef Signer, 
@@ -28980,7 +28980,7 @@ internal record UaSetAuditorUa (
     string Epoch, 
     string Consent, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29040,7 +29040,7 @@ class FfiConverterTypeUaSetAuditorUA: FfiConverterRustBuffer<UaSetAuditorUa> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetChainEntries (
     KeyRef Signer, 
@@ -29052,7 +29052,7 @@ internal record UaSetChainEntries (
     string Target, 
     string Entries, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29106,7 +29106,7 @@ class FfiConverterTypeUaSetChainEntries: FfiConverterRustBuffer<UaSetChainEntrie
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetClassKindEnabled (
     KeyRef Signer, 
@@ -29120,7 +29120,7 @@ internal record UaSetClassKindEnabled (
     string Kind, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29180,7 +29180,7 @@ class FfiConverterTypeUaSetClassKindEnabled: FfiConverterRustBuffer<UaSetClassKi
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetCompliance (
     KeyRef Signer, 
@@ -29194,7 +29194,7 @@ internal record UaSetCompliance (
     string[] Flags, 
     string[] Until, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29254,7 +29254,7 @@ class FfiConverterTypeUaSetCompliance: FfiConverterRustBuffer<UaSetCompliance> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetDenied (
     KeyRef Signer, 
@@ -29267,7 +29267,7 @@ internal record UaSetDenied (
     string[] Accounts, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29324,7 +29324,7 @@ class FfiConverterTypeUaSetDenied: FfiConverterRustBuffer<UaSetDenied> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetExchangeTarget (
     KeyRef Signer, 
@@ -29337,7 +29337,7 @@ internal record UaSetExchangeTarget (
     string ExchangeTarget, 
     bool Listed, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29394,7 +29394,7 @@ class FfiConverterTypeUaSetExchangeTarget: FfiConverterRustBuffer<UaSetExchangeT
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetFeeSplit (
     KeyRef Signer, 
@@ -29407,7 +29407,7 @@ internal record UaSetFeeSplit (
     string RelayerSharePpm, 
     string Treasury, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29464,7 +29464,7 @@ class FfiConverterTypeUaSetFeeSplit: FfiConverterRustBuffer<UaSetFeeSplit> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetGrant (
     KeyRef Signer, 
@@ -29478,7 +29478,7 @@ internal record UaSetGrant (
     string Holder, 
     string Terms, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29538,7 +29538,7 @@ class FfiConverterTypeUaSetGrant: FfiConverterRustBuffer<UaSetGrant> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetKycProvider (
     KeyRef Signer, 
@@ -29551,7 +29551,7 @@ internal record UaSetKycProvider (
     string Provider, 
     bool Enabled, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29608,7 +29608,7 @@ class FfiConverterTypeUaSetKycProvider: FfiConverterRustBuffer<UaSetKycProvider>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetListedOnly (
     KeyRef Signer, 
@@ -29620,7 +29620,7 @@ internal record UaSetListedOnly (
     string Target, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29674,7 +29674,7 @@ class FfiConverterTypeUaSetListedOnly: FfiConverterRustBuffer<UaSetListedOnly> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMarket (
     KeyRef Signer, 
@@ -29688,7 +29688,7 @@ internal record UaSetMarket (
     string Quote, 
     bool Listed, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29748,7 +29748,7 @@ class FfiConverterTypeUaSetMarket: FfiConverterRustBuffer<UaSetMarket> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMaxSupply (
     KeyRef Signer, 
@@ -29760,7 +29760,7 @@ internal record UaSetMaxSupply (
     string Target, 
     string MaxSupply, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29814,7 +29814,7 @@ class FfiConverterTypeUaSetMaxSupply: FfiConverterRustBuffer<UaSetMaxSupply> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetMaxWrapSupply (
     KeyRef Signer, 
@@ -29826,7 +29826,7 @@ internal record UaSetMaxWrapSupply (
     string Target, 
     string MaxWrapSupply, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29880,7 +29880,7 @@ class FfiConverterTypeUaSetMaxWrapSupply: FfiConverterRustBuffer<UaSetMaxWrapSup
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetProofStore (
     KeyRef Signer, 
@@ -29892,7 +29892,7 @@ internal record UaSetProofStore (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -29946,7 +29946,7 @@ class FfiConverterTypeUaSetProofStore: FfiConverterRustBuffer<UaSetProofStore> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTaxRate (
     KeyRef Signer, 
@@ -29958,7 +29958,7 @@ internal record UaSetTaxRate (
     string Target, 
     string RatePpm, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30012,7 +30012,7 @@ class FfiConverterTypeUaSetTaxRate: FfiConverterRustBuffer<UaSetTaxRate> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTaxRecipient (
     KeyRef Signer, 
@@ -30024,7 +30024,7 @@ internal record UaSetTaxRecipient (
     string Target, 
     string TaxRecipient, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30078,7 +30078,7 @@ class FfiConverterTypeUaSetTaxRecipient: FfiConverterRustBuffer<UaSetTaxRecipien
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetTokenKindEnabled (
     KeyRef Signer, 
@@ -30091,7 +30091,7 @@ internal record UaSetTokenKindEnabled (
     string Kind, 
     bool On, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30148,7 +30148,7 @@ class FfiConverterTypeUaSetTokenKindEnabled: FfiConverterRustBuffer<UaSetTokenKi
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetVerifierFee (
     KeyRef Signer, 
@@ -30160,7 +30160,7 @@ internal record UaSetVerifierFee (
     string Target, 
     string Next, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30214,7 +30214,7 @@ class FfiConverterTypeUaSetVerifierFee: FfiConverterRustBuffer<UaSetVerifierFee>
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetWrapLimits (
     KeyRef Signer, 
@@ -30229,7 +30229,7 @@ internal record UaSetWrapLimits (
     bool WrapList, 
     bool UnwrapList, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30292,7 +30292,7 @@ class FfiConverterTypeUaSetWrapLimits: FfiConverterRustBuffer<UaSetWrapLimits> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaSetWrapMember (
     KeyRef Signer, 
@@ -30306,7 +30306,7 @@ internal record UaSetWrapMember (
     bool CanWrap, 
     bool CanUnwrap, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30366,7 +30366,7 @@ class FfiConverterTypeUaSetWrapMember: FfiConverterRustBuffer<UaSetWrapMember> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaTransferAdmin (
     KeyRef Signer, 
@@ -30378,7 +30378,7 @@ internal record UaTransferAdmin (
     string Target, 
     string NewAdmin, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30432,7 +30432,7 @@ class FfiConverterTypeUaTransferAdmin: FfiConverterRustBuffer<UaTransferAdmin> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaUnfreeze (
     KeyRef Signer, 
@@ -30445,7 +30445,7 @@ internal record UaUnfreeze (
     string Account, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30502,7 +30502,7 @@ class FfiConverterTypeUaUnfreeze: FfiConverterRustBuffer<UaUnfreeze> {
 /// the lane, decimal
 /// </param>
 /// <param name="ChainUid">
-/// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+/// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
 /// </param>
 internal record UaUnpause (
     KeyRef Signer, 
@@ -30514,7 +30514,7 @@ internal record UaUnpause (
     string Target, 
     string RefId, 
     /// <summary>
-    /// the target's chain word (CTR-GOV-28) where the struct signs one; `None`: the chain profile's `chain_uid`
+    /// the target's chain word (CTR-GOV-0028) where the struct signs one; `None`: the chain profile's `chain_uid`
     /// </summary>
     string? ChainUid, 
     Envelope Envelope
@@ -30767,7 +30767,7 @@ class FfiConverterTypeUnwrapToUa: FfiConverterRustBuffer<UnwrapToUa> {
 
 
 /// <summary>
-/// `update_msig` (CTR-UA-44): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
+/// `update_msig` (CTR-UA-0044): the `msig` `ua` on `chain`'s registry becomes `structure` (every slot, the stored ones unchanged,
 /// new members appended), `enabled` the slots that count, valid to block `valid_until_block`; signed by `slots` of the
 /// **stored** structure, sent by `payer`.
 /// </summary>
@@ -31766,7 +31766,7 @@ class FfiConverterTypeZetherTransfer: FfiConverterRustBuffer<ZetherTransfer> {
 
 /// <summary>
 /// `UAZetherTransfer` / `UAZetherTransferCompact`: the real `recipients` and `decoys` legs of amount 0 drawn uniformly from
-/// the registry's `0x0141` list (CTR-UA-29, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
+/// the registry's `0x0141` list (CTR-UA-0029, the default), every leg's position shuffled. `decoy_fee`: the per-leg fee the
 /// token pays (decimal, `"0"` none; the token's `minDecoyFee` is the contract's check). `ua_signer_gas`: the Zether UA's
 /// verify gas the prover's gas-cap check adds for the relayed build (zether-prover `uaSignerGas`), the app's figure: a verify
 /// row for `0x0141` in the gas tables (chain → module → reference) wins over it (owner 2026-11-19, P1).
@@ -32334,7 +32334,7 @@ class FfiConverterTypeAuthError : FfiConverterRustBuffer<AuthException>, CallSta
 
 
 /// <summary>
-/// What a `Consumed` or `Expired` rests on (CLI-RPC-09, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+/// What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
 /// read at the `finalized` block, or endpoint 0's alone under `failover`.
 /// </summary>
 internal enum Basis: int {
@@ -33061,7 +33061,7 @@ class FfiConverterTypeFamily: FfiConverterRustBuffer<Family> {
 
 
 /// <summary>
-/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-15's Changes of 2026-11-21).
+/// A family's own chain profile data (spec §8.7 rule 2; decisions CLI-SDK-0015's Changes of 2026-11-21).
 /// </summary>
 internal record FamilyParams {
     
@@ -33081,7 +33081,7 @@ internal record FamilyParams {
     /// <summary>
     /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
     /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-    /// (NET-APT-05), as `0x` + 64 lowercase hex (AIP-40's long form)
+    /// (NET-APT-0005), as `0x` + 64 lowercase hex (AIP-40's long form)
     /// </summary>
     public record Aptos (
         byte ChainId,
@@ -33116,7 +33116,7 @@ internal record FamilyParams {
     ) : FamilyParams {}
     
     /// <summary>
-    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-32's Change of 2026-11-22, plan T32's read part): the
+    /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
     /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
     /// SS58 prefix of the chain's addresses (0 to 16,383, not 46 or 47); `balances` of an SS58 id reads its `System.Account`
     /// there. The same params serve the relay chain's Substrate side
@@ -33537,7 +33537,7 @@ internal enum InFlight: int {
     /// </summary>
     SimRefused,
     /// <summary>
-    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-18): its stored state only, never read on the chain or sent
+    /// imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
     /// until the user's word, `Op::follow_imported`
     /// </summary>
     Imported
@@ -33628,9 +33628,9 @@ internal record KeyRef {
     ) : KeyRef {}
     
     /// <summary>
-    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-09, CTR-UA-38),
-    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-07,
-    /// CTR-UA-37, CTR-UA-44). A slot's key is never an `Msig` itself (`Argument`).
+    /// the `msig` UA `ua` (`0x` + 64 hex) of the chain profile's registry, signing by the member slots named (CTR-UA-0009, CTR-UA-0038),
+    /// each slot's key one this SDK holds; a minimal set of enabled and accepted slots of its current structure (CTR-UA-0007,
+    /// CTR-UA-0037, CTR-UA-0044). A slot's key is never an `Msig` itself (`Argument`).
     /// </summary>
     public record Msig (
         string UaValue,
@@ -33967,7 +33967,7 @@ class FfiConverterTypeMsigSlotValue : FfiConverterRustBuffer<MsigSlotValue>{
 
 
 /// <summary>
-/// An operation's state (spec §13.5, CLI-SDK-18): terminal only on a chain fact from a decisive read at the chain profile's final
+/// An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
 /// block.
 /// </summary>
 internal record OpState {
@@ -34306,7 +34306,7 @@ class FfiConverterTypePresence: FfiConverterRustBuffer<Presence> {
 
 
 /// <summary>
-/// A rescue vault's admin operation (CTR-GOV-25): `seq` the vault's shared order, from 1.
+/// A rescue vault's admin operation (CTR-GOV-0025): `seq` the vault's shared order, from 1.
 /// </summary>
 internal record RescueOp {
     
@@ -34639,7 +34639,7 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-38): its keys and debits are the `pqz3k`
+    /// A PQZ token with the sealed opening (`proofSystemId` `PQZL_SPLIT_ID`, CTR-PQZ-0038): its keys and debits are the `pqz3k`
     /// handles', not built in the SDK yet (P-T16-4, controller call 2026-11-19).
     /// </summary>
     public class PqzOpeningUnsupported: SdkException {
@@ -34707,7 +34707,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A registration of a kind whose home (`kindHome(kind)`) is another generation than the bound registry: that registry
-    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-65); nothing is sent.
+    /// carries it verify-only, or not at all (spec 2026-11-19-registry-verify-only-kinds §12, CTR-UA-0065); nothing is sent.
     /// </summary>
     public class RegistrationVerifyOnly: SdkException {
         public RegistrationVerifyOnly(string message): base(message) {}
@@ -34729,7 +34729,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// An order, a cancel or a liquidity order naming a DEX that is not on the chain profile's list, or a wrap order whose
-    /// wrapped token is not on its wrapper list (CLI-SGN-35): refused before anything is signed (plan T17).
+    /// wrapped token is not on its wrapper list (CLI-SGN-0035): refused before anything is signed (plan T17).
     /// </summary>
     public class DexNotListed: SdkException {
         public DexNotListed(string message): base(message) {}
@@ -34737,7 +34737,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A PQZ auditor consent whose auditor is a native (address) key (controller call, owner auto-run 2026-11-19): a native id
-    /// holds no PQZ key (CTR-UA-32), so the token refuses it on chain anyway; refused before anything is read or signed.
+    /// holds no PQZ key (CTR-UA-0032), so the token refuses it on chain anyway; refused before anything is read or signed.
     /// </summary>
     public class PqzAuditorNative: SdkException {
         public PqzAuditorNative(string message): base(message) {}
@@ -34806,7 +34806,7 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// An Arweave upload above the free tier, or refused there, with no payer: none configured, or the operator's node payer
-    /// off (NODE-SPN-05; CLI-SDK-21).
+    /// off (NODE-SPN-0005; CLI-SDK-0021).
     /// </summary>
     public class PayerUnavailable: SdkException {
         public PayerUnavailable(string message): base(message) {}
@@ -34835,21 +34835,21 @@ internal class SdkException: UniffiException {
     
     /// <summary>
     /// A data item that is not one `scaas-ua` built: its verifying parser refused it, or it carries a target, an anchor or a
-    /// tag, or its object is no bucket's (CLI-UAL-64): `scaas-ua`'s code for an item it built.
+    /// tag, or its object is no bucket's (CLI-UAL-0064): `scaas-ua`'s code for an item it built.
     /// </summary>
     public class ArweaveItem: SdkException {
         public ArweaveItem(string message): base(message) {}
     }
     
     /// <summary>
-    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file or object above the platform's cap or the store's largest object (CLI-UAL-0065): `scaas-ua`'s code.
     /// </summary>
     public class FileTooLarge: SdkException {
         public FileTooLarge(string message): base(message) {}
     }
     
     /// <summary>
-    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-65): `scaas-ua`'s code.
+    /// A file object or plaintext whose SHA-256 is not the signed one (CLI-UAL-0065): `scaas-ua`'s code.
     /// </summary>
     public class FileHashMismatch: SdkException {
         public FileHashMismatch(string message): base(message) {}
@@ -34978,7 +34978,7 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-11).
+    /// A `scaas-rpc` error, by its own code (its text redacted by `scaas-rpc`, CLI-RPC-0011).
     /// </summary>
     public class Rpc: SdkException {
         public Rpc(string message): base(message) {}
@@ -35659,7 +35659,7 @@ internal record SmartCall {
     ) : SmartCall {}
     
     /// <summary>
-    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-03)
+    /// `account.initiateRecovery(key)`: the signer's account is `account`'s guardian (CTR-ACC-0003)
     /// </summary>
     public record InitiateRecovery (
         string Account,
@@ -35876,7 +35876,7 @@ internal class StoreException: UniffiException {
     
     
     /// <summary>
-    /// owner 2026-11-28 (CLI-UPR-22's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
+    /// owner 2026-11-28 (CLI-UPR-0022's Change): a writer that waited 120 s on a re-seal; a part's manifest at 65,536 entries
     /// </summary>
     public class ProfileBusy : StoreException {
         public ProfileBusy() : base() {}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! ua-rs-sign T3d: the `UASig` builder over `&dyn Signer` handles and the `msig` member sets (spec §5.2, §9.4; CTR-UA-07 minimal form,
-//! CTR-UA-17 key data, CTR-UA-33 member slots, CTR-UA-37 acceptance), against smartcontracts/vectors/ua/{sign,portable,nested,
+//! ua-rs-sign T3d: the `UASig` builder over `&dyn Signer` handles and the `msig` member sets (spec §5.2, §9.4; CTR-UA-0007 minimal form,
+//! CTR-UA-0017 key data, CTR-UA-0033 member slots, CTR-UA-0037 acceptance), against smartcontracts/vectors/ua/{sign,portable,nested,
 //! pq_signatures}.json (written by clientkeys). Every set the builder returns is checked by the off-chain verifier of `ua_portable.rs`
 //! (the registry's rule); byte-equal where every leaf signs deterministically (ML-DSA through the `vectors` hook, rnd = 0, as the
 //! JS `extraEntropy: false`). T4: a native (`evm-eoa`) member signs typed data (the record's typed data in the portable purposes,
@@ -450,7 +450,7 @@ fn non_minimal_set_refused_at_level_2() {
     assert!(run(vec![(other, None)]) == POP, "outer one of t = 2");
 }
 
-/// Slots are taken in the caller's order and must be strictly increasing at both levels (the registry's form, CTR-UA-07):
+/// Slots are taken in the caller's order and must be strictly increasing at both levels (the registry's form, CTR-UA-0007):
 /// an unsorted set is refused `UAPoP` (never sorted silently), at level 1 and level 2; every set returned is sorted.
 #[test]
 fn slots_sorted() {
@@ -777,7 +777,7 @@ fn all_records(file: &Value) -> Vec<(u16, Vec<u8>)> {
 
 /// `portable.json`: `msig-pq` (two mldsa65 members) at every parameter set and `msig-pq-native` (native + mldsa65, T4: the native
 /// member over the record's typed data), the PQZ key records of `msig-pq-native` at every set, and the acceptances of
-/// `msig-pq-native`'s two members and of `msig-classical`'s native member: 12 (T66a, CTR-UA-32: an msig has no KEM record, the
+/// `msig-pq-native`'s two members and of `msig-classical`'s native member: 12 (T66a, CTR-UA-0032: an msig has no KEM record, the
 /// three of `msig-pq` went), byte for byte with feature `vectors`
 /// (the native leaf is RFC 6979 in every build). Skipped: the acceptances of `msig-classical`'s fixed-seed classical members
 /// (signatures.json's keys, no key here): 3.
@@ -814,7 +814,7 @@ fn nested_json_msig_rows() {
     let records = msig_records(&n);
     let t = check_rows(&n, &records, &keys);
     // registrations msig-inner-pq, -inner-native, -inner-native-2, -inner-heavy, -nested-pq, -nested-native, -nested-twice,
-    // -nested-heavy-inner, -nested-heavy-outer; no kemRecords (T66a, CTR-UA-32); pqzKeyRecords msig-nested-native at every set; the
+    // -nested-heavy-inner, -nested-heavy-outer; no kemRecords (T66a, CTR-UA-0032); pqzKeyRecords msig-nested-native at every set; the
     // authorization two-levels (a native leaf over UAAuth in context A); memberships msig-nested-classical/0. Skipped (a fixed-seed
     // classical member, or the list-on-signing-slot form a `Slot` cannot express): afterAcceptance msig-nested-after-acceptance,
     // authorizations list-on-signing-slot, memberships msig-inner-classical/0, /1, msig-nested-classical/1.
@@ -930,7 +930,7 @@ fn pq_signatures_json_treasury() {
     }
 }
 
-/// A single key's `UASig` (CTR-UA-17, TS-D12): its signature over `uaMessage(kind, purpose, digest)` with the purpose's role,
+/// A single key's `UASig` (CTR-UA-0017, TS-D12): its signature over `uaMessage(kind, purpose, digest)` with the purpose's role,
 /// no members; `keyData` its key data, empty for a stored kind (the PQ kinds) and for the purposes whose `UASig` carries none
 /// (`member`; the portable `pop` v2, `kem`, `pqz-key`, `membership`).
 #[test]
@@ -978,7 +978,7 @@ fn single_key_uasig_forms() {
 }
 
 /// R17: a native key's `UASig` is `{"", signature, []}`, its signature over `UAAuth(id, purpose, digest)` under the registry's domain
-/// (`requireAuthorized`, CTR-UA-24); with no domain, a portable purpose (a native id has no portable record of its own), an unknown
+/// (`requireAuthorized`, CTR-UA-0024); with no domain, a portable purpose (a native id has no portable record of its own), an unknown
 /// purpose, or a key of an ed25519 network: refused.
 #[test]
 fn native_ua_sig_r17() {
@@ -1379,7 +1379,7 @@ fn word_of(v: &Value) -> [u8; 32] {
     w
 }
 
-/// T21 L01 (CTR-UA-44): `portable.json` `msigUpdated` (ml2 disabled, fndsa512 appended and accepted). Through the builder on the
+/// T21 L01 (CTR-UA-0044): `portable.json` `msigUpdated` (ml2 disabled, fndsa512 appended and accepted). Through the builder on the
 /// current structure: the current quorum (native + the appended slot) authorizes `metatx` and the signature passes
 /// `check_authorization_current`, every member digest over the first structure's id; a set with the disabled slot is `Argument`
 /// before anything is signed; the appended slot's acceptance passes `check_membership_current`, which the first-structure builder
@@ -1392,7 +1392,7 @@ fn msig_updated_rows_through_the_builder() {
     let keys = Keys::new(&w);
     let (first, now, ua) = (bytes(&u["keyData"]), bytes(&u["current"]), b32(&u["ua"]));
     let enabled = word_of(&u["enabled"]);
-    // CTR-UA-74: the registry holds version 1 (`msigAt` of 1, the current one)
+    // CTR-UA-0074: the registry holds version 1 (`msigAt` of 1, the current one)
     let version = u["version"].as_u64().unwrap();
     let current = |id: [u8; 32], v: Option<u64>| {
         (id == ua && v.is_none_or(|v| v == version)).then(|| (now.clone(), enabled, version))

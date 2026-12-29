@@ -818,7 +818,7 @@ fn verify_app_record_signers() {
     let (pa, cb) = (portable(&APP, "My App", None), chain_bound("My App", true));
     let d1 = dom(1);
     // inner msig I = {k2, k3}, threshold 2; outer U = {k1 (1), native (1), I (1)}, threshold 2
-    // members in id order (CTR-UA-09)
+    // members in id order (CTR-UA-0009)
     let sorted = |mut m: Vec<(u16, [u8; 32], u16)>| {
         m.sort_by_key(|x| x.1);
         m
@@ -1216,7 +1216,7 @@ fn pqchat_sign_card() {
     );
 }
 
-// --- PqVault's dedicated signing path (owner 2026-11-22, CLI-PQV-12): smartcontracts/vectors/pqvault/records.json ---
+// --- PqVault's dedicated signing path (owner 2026-11-22, CLI-PQV-0012): smartcontracts/vectors/pqvault/records.json ---
 
 use scaas_ua::wallet::{pqvault, SCAAS_APP_IDS};
 
@@ -1327,7 +1327,7 @@ fn pqvault_records_reproduce_the_vectors() {
         refused: None,
     };
     let mut n = 0;
-    // every vault's records, then CTR-PQV-18's `createTreeKem` (groupMode 1, mode 0: signed and hashed as any create record;
+    // every vault's records, then CTR-PQV-0018's `createTreeKem` (groupMode 1, mode 0: signed and hashed as any create record;
     // refused by the contract and pqvault-core for its groupMode)
     let tk = serde_json::json!({"mode": 0, "records": [d["createTreeKem"].clone()]});
     assert_eq!(d["createTreeKem"]["record"]["groupMode"], 1);
@@ -1658,7 +1658,7 @@ fn pqchat_dedicated_paths_still_sign() {
         .expect("PqChat's app root");
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (1) (b)): PqVault's dedicated path signs as an `msig` the way the generic `msig` paths do,
+/// Owner 2026-11-22 (CLI-PQV-0015 (1) (b)): PqVault's dedicated path signs as an `msig` the way the generic `msig` paths do,
 /// with their bounds: an `msig` of a derived key and a native EVM key (threshold 2) over a vault item, path A (`DS_V`, the
 /// native member over the record itself) and path B (`DS_B`, the members over `memberDigest` under `member`, the native one
 /// over `UAAuth` in the registry generation's domain), each verified by `pqvault::verify` beside its twin; the refusals
@@ -1744,7 +1744,7 @@ fn pqvault_msig_signs_both_paths() {
     );
     assert!(!check(&pb, &tb, &flip(&sb), Some(&d1)), "the twin");
     assert!(!check(&pa, &tv, &sb, None), "a path-B signature on path A");
-    // a disabled slot (CTR-UA-44: its `enabled` bit clear in the current structure) signs nothing, beside its twin (every
+    // a disabled slot (CTR-UA-0044: its `enabled` bit clear in the current structure) signs nothing, beside its twin (every
     // slot enabled)
     let enabled = |on: &[u16]| {
         let mut e = [0u8; 32];
@@ -1805,7 +1805,7 @@ fn none_cur(_: [u8; 32], _: Option<u64>) -> Option<(Vec<u8>, [u8; 32], u64)> {
     None
 }
 
-/// Owner 2026-11-22 (CLI-PQV-15 (2)): a generated vault passphrase is 6 BIP-39 English words, one space apart, drawn from
+/// Owner 2026-11-22 (CLI-PQV-0015 (2)): a generated vault passphrase is 6 BIP-39 English words, one space apart, drawn from
 /// the whole list (over 600 draws far more than 256 distinct words: 11 bits each, not a byte).
 #[test]
 fn generated_passphrase_six_bip39_words() {

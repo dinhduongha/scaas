@@ -390,7 +390,7 @@ module scaas::dex {
     }
 
     /// `cancel_signed`'s body: `false` = the order was already closed and nothing changed (`relayfee` pays nothing
-    /// for that, CTR-MTX-27).
+    /// for that, CTR-MTX-0027).
     package fun cancel(
         market: address, order: vector<u8>, pk: vector<u8>, sig: vector<u8>, env: vector<u8>
     ): bool {

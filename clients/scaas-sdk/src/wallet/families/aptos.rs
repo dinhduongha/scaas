@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Aptos's balances (spec §8.7, Aptos row; docs/networks/aptos.md NET-APT-05): through the chain profile's REST endpoints, each
+//! Aptos's balances (spec §8.7, Aptos row; docs/networks/aptos.md NET-APT-0005): through the chain profile's REST endpoints, each
 //! named by the params' chain id (ledger info's `chain_id`). The set is pinned at the answering endpoint's `ledger_version`
 //! (ledger info; a committed version is final), every view of the set asked `?ledger_version=` that version (pinned in the
 //! request, as NEAR's `block_id`: no retry); the failover's floor stays ledger info's `block_height`. The native balance is the

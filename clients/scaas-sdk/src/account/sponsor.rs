@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Sponsored registration (spec §7.1, R16; plan T13b). The receiver's app makes a blob of public data (`registration_blob`:
-//! the registration's named arguments with the PoP, which binds no caller, CTR-UA-07, and the KEM key of version 0 when the
+//! the registration's named arguments with the PoP, which binds no caller, CTR-UA-0007, and the KEM key of version 0 when the
 //! arguments commit to it); the sender's app checks it before anything is sent and prepares the registry writes its payer
 //! pays for (`prepare_submit_registration`): the UA is the one the user means and the one its key data gives
 //! (`RegistrationUaMismatch`), the kind is enabled on the chain (`RegistrationKindDisabled`), the PoP verifies locally by
