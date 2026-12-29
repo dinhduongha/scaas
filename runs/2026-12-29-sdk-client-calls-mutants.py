@@ -231,6 +231,124 @@ TASKS["REFERENCE"] = [
     ),
 ]
 
+QR = "clients/scaas-qr/src/"
+
+
+def qr(name):
+    return f"cd clients/scaas-qr && {RUN} --test vectors -- --exact {name}"
+
+
+_ROWS = qr("every_refusal_beside_its_control")
+_BOUNDS = qr("bounds_before_the_allocation")
+TASKS["FORMAT"] = [
+    (
+        "room-made-for-a-declared-length",
+        [
+            (
+                QR + "cbor.rs",
+                "        let (a, b) = self.rest.split_at_checked(n).ok_or(QrError::Malformed)?;",
+                "        std::hint::black_box(vec![0u8; n.min(1 << 20)]);\n"
+                "        let (a, b) = self.rest.split_at_checked(n).ok_or(QrError::Malformed)?;",
+            )
+        ],
+        _BOUNDS,
+        "bytes for a refused part",
+    ),
+    (
+        "depth-not-counted",
+        [
+            (
+                QR + "cbor.rs",
+                "                let inner = inner.ok_or(QrError::Depth)?;\n                if n > ARRAY {",
+                "                let inner = left;\n                if n > ARRAY {",
+            )
+        ],
+        _BOUNDS,
+        "left",
+    ),
+    (
+        "trailing-bytes-accepted",
+        [(QR + "cbor.rs", "    if !r.rest.is_empty() {", "    if r.rest.len() > 1 {")],
+        _ROWS,
+        "a trailing byte",
+    ),
+    (
+        "another-order-accepted",
+        [(QR + "cbor.rs", "    if encode(&m) != bytes {", "    if encode(&m).len() != bytes.len() {")],
+        _ROWS,
+        "unsorted keys",
+    ),
+    (
+        "a-kind-to-come-as-unknown",
+        [
+            (
+                QR + "request.rs",
+                '            "receive" | "signed-op" | "link" => return Err(QrError::NotBuilt),',
+                '            "receive" | "signed-op" | "link" => return Err(QrError::KindUnknown),',
+            )
+        ],
+        _ROWS,
+        "the kind receive",
+    ),
+]
+
+_VECTORS = sdk("--test tax_invoice_carrier", "carrier_vectors_each_way_and_nothing_asked")
+_WORD = sdk("--test tax_invoice_carrier", "carrier_says_a_signature_is_there_and_never_that_it_holds")
+_CARRIER = CONF + "invoice_carrier.rs"
+_KIND = "            .filter(|_| s.sig.members.is_empty())"
+TASKS["CARRIER"] = [
+    (
+        "a-chain-key-row-of-its-own",
+        [(_CARRIER, "        key: chain_profile.key.clone(),", '        key: "local".into(),')],
+        _VECTORS,
+        "panicked",
+    ),
+    (
+        "a-request-on-read",
+        [
+            (
+                _CARRIER,
+                "    let (pair, chain_id, keys) = chain_of(sdk, chain)?;\n    let p = payload",
+                "    let (pair, chain_id, keys) = chain_of(sdk, chain)?;\n"
+                "    let (_, _, pool) = evm(sdk, chain)?;\n"
+                "    std::thread::spawn(move || {\n"
+                "        let rt = tokio::runtime::Runtime::new().unwrap();\n"
+                "        let _ = rt.block_on(pool.at(scaas_rpc::pool::BlockChoice::Latest, None));\n"
+                "    })\n"
+                "    .join()\n"
+                "    .unwrap();\n"
+                "    let p = payload",
+            )
+        ],
+        _VECTORS,
+        "nothing asked",
+    ),
+    (
+        "a-signature-over-other-fields",
+        [(_CARRIER, "        Some(s) if s.digest != digest =>", "        Some(s) if s.digest == [0; 32] =>")],
+        _WORD,
+        "called `Result::unwrap_err()",
+    ),
+    (
+        "a-signature-as-none",
+        [(_CARRIER, _KIND, _KIND.replace("s.sig.members.is_empty()", "s.sig.members.len() == 1"))],
+        _WORD,
+        "left",
+    ),
+    (
+        "a-field-cut-silently",
+        [(_CARRIER, "        amount: r.amount,", "        amount: r.amount.map(|a| a.chars().take(6).collect()),")],
+        _VECTORS,
+        "panicked",
+    ),
+    (
+        "a-forged-invoice-carried",
+        [(_CARRIER, "    i.checked(chain_id)?;\n", "    let _ = i.checked(chain_id);\n")],
+        _WORD,
+        "called `Result::unwrap_err()",
+    ),
+]
+
 if __name__ == "__main__":
     task = os.environ.get("SCC_TASK", "")
     if task not in TASKS:
