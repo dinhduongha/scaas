@@ -235,6 +235,14 @@ C_aud2_j = [v_j]G + [t_j]Y_c                         (new: C's copy, the leg's o
 - **Proof.** One more commitment `A_aud2_j = [k_vj]G + [k_tj]Y_c` per leg and one more verifier line
   `E6″_j: [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j`, sharing `z_vj` and `z_tj` with E6_j and E6′_j. No new
   response scalar. With `A = 0` the lines E6_j are skipped and E6′_j and E6″_j stay.
+- **The place of E6″ in the merged check** (the core's reading, confirmed 2026-12-29). In every relation of this
+  spec that has it (`Z_TX2` per leg, `Z_TX_TAX2` on leg 0) E6″_j stands right after E6′_j and before E7_j. The lines
+  that are present take consecutive powers of the fold's `ρ` in that order, as built: a skipped E6_j leaves no gap.
+  This is sound because `ρ` is drawn after the statement, every commitment and every response are absorbed, and
+  which lines are present is a function of the statement alone (`Y_a = O`), which the same transcript holds: a
+  prover cannot choose the set of lines after seeing `ρ`, and no two present lines share a power. Tests: the
+  vectors' fold weights in both forms; a verifier that gives E6″_j the power of E6′_j, or that leaves a gap, fails
+  the vector (mutants).
 - **Proof layout and transcript.** The built multi proof with `A_aud2_j` after `A_Daud_j` in each leg:
   `V_b A_y A_D A_deb A_bal A_Vb (V_vj A_out_j A_aud_j A_Daud_j A_aud2_j A_Vvj)_j z_x z_s z_b z_gb (z_vj z_gvj z_tj)_j
   BP…`. `T.absorb("statement", statement)`; `T.absorb("sigma.commit", V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj
@@ -271,6 +279,14 @@ k·C_2 = (1 − k)[v_j]G` with no secret.
 - **The verifier refuses**, beside the built checks, `Y_c = O`, `Y_c = Y_f`, `Y_c = Y_tj` for any `j`, `Y_c = Y_a`,
   `C_aud2_j = O`, `D_aud_j = O`, and two legs sharing `C_aud2` or `D_aud`. The token refuses the same on UAs first
   ([SAU-0004](#SAU-0004)).
+- **With the state's copy absent the token's shared auditor may be the one named as C** (the core's reading,
+  confirmed 2026-12-29; it is [SAU-0006](#SAU-0006)'s rule and SAU-0004 step 4's "with `A = 1`"). With `A = 0` the
+  statement's `Y_a` is `O`, so `Y_c = Y_a` compares against `O` and is covered by `Y_c = O`; the token's shared key
+  is not read for the comparison and `Y_c` may equal it. Nothing is lost: the refusal guards two copies under one
+  `t_j`, and with `A = 0` a leg has one copy under `t_j`, C's. The verifier takes `A` from the statement's `Y_a`
+  alone, never from a flag beside it, so a statement with `Y_a ≠ O` always runs the comparison. Tests: on an
+  `OPTIONAL` token with the copy left out and on a `NONE` token, the shared auditor's UA as C lands; the same UA as
+  C with `A = 1` and the shared auditor as the state's is `SecondAuditorAsParty` (the control).
 
 <a id="SAU-0012"></a>**SAU-0012 — The taxed payment with C, `Z_TX_TAX2`.** `Z_TX_TAX`
 ([ZTX-0010](2026-12-22-zether-taxed-payment.md#ZTX-0010)) with `Y_c` in the statement and one copy `C_aud2_0 =
@@ -321,13 +337,22 @@ its twin. The circuit, its public inputs' shape, the eight hidden-withdraw circu
   `zV_0` is the response L2_0, L5 and L6_0 use, so C's copy holds the `N` that enters the sum and the range proofs.
 - **Transcript.** Init string `"SCAAS-ZETHER-POOL-TAXCREDIT-AUD2-V1"`; ZPX-0004's absorbs in their order with `Y_c`
   (G1) and `secondAuditorUA` (bytes32) after `keyEpoch`, `cA2_0` after `dA0`, and `a7` after `a4_0`; `a5` stays last.
-  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands at
-  L4_0's place plus one, after L3_0 when L4_0 is skipped, and takes the fold weight of that place; the fork that
+  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands
+  right after L4_0, and right after L3_0 when L4_0 is skipped. The lines that are present take consecutive powers of
+  `ρ` in their order, as the built `_link` gives them: a skipped L4_0 leaves no gap, and L7 then has the power L4_0
+  would have had (the core's reading, confirmed 2026-12-29). That is sound for the reason SAU-0010 gives for E6″:
+  `ρ` comes from the transcript after `e`, the responses and the range proofs, and whether L4_0 is present follows
+  from `cA_0`, which is absorbed. The fork that
   weights the equations absorbs the same responses. One transcript row of the vectors is the form without the state's
   copies, its fold weights included. The range proofs' list, predicates and widths are ZPX-0005's; their bytes are
   new, since they run on this transcript.
 - **`ctx`** is ZPX-0003's construction over `ZetherPoolPayWithTaxSecondAuditorCtx`: the twin's members with the
   entry's struct, which holds the twin's fields and `secondAuditorUA`, and `creditHash` over the credit with `cA2_0`.
+  **The credit's order** (the core's reading, confirmed 2026-12-29): `creditHash = keccak256(abi.encode(credit))` as
+  built, the credit being the twin's struct whose leg 0 is a leg type of its own with `cA2` right after `dA` and
+  before `v` (`c`, `cA`, `dA`, `cA2`, `v`), the order the transcript absorbs them in; legs 1 and 2 keep the built
+  leg type. Every member is a point of fixed length, so the encoding is injective and 128 B longer than the twin's,
+  and it enters a `ctx` of another type string: no credit of the twin hashes to a `ctx` of this entry.
   `payId` is the twin's word. The auditor link and the opening proof of `cCpW` take this digest, so neither is copied
   from a plain or a taxed withdraw of the same note.
 - **Keys.** The verifier refuses, beside the twin's checks, `Y_c = O`, `Y_c` equal to `Y_0`, `Y_1`, `Y_2` or `Y_a`,
@@ -391,6 +416,15 @@ group: 64 / 96 / 128 / 128 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax1
     balance the proof id does that: the `S = 1` forms verify under `PQZL_AUD2_SPLIT_ID` alone, which a token without
     the opening never takes ([SAU-0025](#SAU-0025)).
 - In a taxed payment's one-group forms the fee group holds the fee payee and the state's copy only, as built.
+- **The count a form is held to** (the core's reading, confirmed 2026-12-29). A PQZL form of this spec, the transfer
+  and the taxed payment from a balance, is held to its set's accepted count `32·S_AUD` a group, with the state's
+  copy and without it: a transfer with C alone fills it (`32·s`, `s = S_AUD`, the table's first row), which is 96 or
+  128 hints at the three larger sets, as the built transfer with the auditor. A tag of the pool is held to
+  `32·S_AUD` with the state's copy and to 64 without it, the built pool rule ([SAU-0028](#SAU-0028)). "64 without
+  the state's copy" is so the pool's rule alone; for a transfer with C alone it would refuse the groups of `S_AUD`
+  legs this rule and SAU-0022 give. Sound, because the accepted count is of hints on one `(r_g, e1_g)` whoever the
+  reading keys belong to: C's 16 a leg are counted as the state's auditor's are, and no group passes a count its set
+  accepted. The opening-only forms are the only exemption.
 
 <a id="SAU-0022"></a>**SAU-0022 — The transfer with C, `R_TXM2`, on a token without the opening.** `R_TXM`
 ([CTR-PQZ-0026](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) with `M ∈ {1, 2, 4, 8}` legs, the row of
@@ -577,15 +611,33 @@ hash is written by hand.
   `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")`, `<flags>` the four letters `A<0|1>C<0|1>L<0|1>U<0|1>`, a letter
   an op does not vary on being 0. Op 20 is `NOTE-OUT-AUD2` and varies on `U`, the state's copy: two tags. Op 21 is
   `WITHDRAW-HIDDEN-AUD2` and varies on `C` and `U`: four. One layout per `(op, opTag)`, and the decoder takes the
-  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. Op 22's tags
+  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. A layout's
+  length is no mark of its form (a payout with C alone can be as long as a built one with the state's copy): the pair
+  and the id are, and each is a word of the statement. Op 22's tags
   are [SAU-0028](#SAU-0028)'s closed list: of ten possible names a set generates seven, five or six.
+- **The id word decides the grammar of ops 18 and 19, in the core too** (the core's reading, confirmed
+  2026-12-29). For a built op the PQZL core only hashes the statement's id word; for ops 18 and 19 it reads it:
+  `PQZL_AUD2_ID` is `S = 0`, `PQZL_AUD2_SPLIT_ID` is `S = 1`, any other word is refused by the codec's own name
+  before anything else is read. The form is then `(op, S, the header's words)`, `A` from `auditorOn`, `M` or `F`
+  from their words, and the length is required exact for that form; the proof limit is read from the same word.
+  The length cannot say `S`: at `n2048-kmax1024` the taxed forms `S = 0` and `S = 1` with `F = 0`, `A = 1` have one
+  statement length. Sound: the id word is a word of the statement, the transcript absorbs the statement whole, and
+  the two ids differ, so no statement is of two forms and a proof made under one grammar meets another challenge
+  and another relation under the other. The word is the token's, by its opening flag: the contract builds the
+  statement and a caller passes none. Every reader of a statement (the stmt codec, both cores, the precompile, the
+  software verifier) takes `S` from this word and from nothing else. Tests: at `n2048-kmax1024` a valid statement
+  and proof of the form `S = 0`, `F = 0`, `A = 1` with its id word replaced by the split id decodes as the split
+  form and its proof is refused, and the reverse; an id word that is neither is refused by name with no relation
+  chosen; the two lengths equal there (the test's premise, asserted). Mutants: `S` taken from the length; the id
+  compared after the form is chosen.
 - **Prices and codes.** Each op has its own price row
   ([CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)) and each PQZL form its own ABDLOP code, assigned
   by the generator and distinct from every existing code. C's disclosure has no op of its own: it is the built
   disclosure op of `R_DR`, op 5, with its own op tag, under `PQZL_AUD2_ID` ([SAU-0050](#SAU-0050)). A price row is
   keyed by op, id and length, so op 5 under that id is a row of its own, calibrated with ops 18 to 22.
 - **Proof limit of the PQZL forms with C: 147,456 B (owner 2026-12-29).** A proof under `PQZL_AUD2_ID` or
-  `PQZL_AUD2_SPLIT_ID` is at most 147,456 B (144 KiB), at every set; the built PQZL ids keep `MAX_PROOF` 98,304 B and
+  `PQZL_AUD2_SPLIT_ID` is at most 147,456 B (144 KiB), at every set, C's disclosure under `PQZL_AUD2_ID` included
+  (the limit is the id's, not the op's); the built PQZL ids keep `MAX_PROOF` 98,304 B and
   the pool ids `MAX_PROOF_PQZH`, so no built bound, vector or refusal moves. The limit is the id's, read after the
   id as the built per-id limits are ([CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)), in the cores, the precompile,
   the software verifier and the contracts alike. Why: `R_TXM2` with `M = 8`, `A = 1` is computed by the codegen at up
@@ -623,7 +675,11 @@ blob layout with `vAuditor`, proven inside the pool's circuit
 [PQP-0028](2026-11-30-pqz-anonymity-contract.md#PQP-0028)). With C the note-out statement gains `pk_c` and `v_c`
 (SAU-0020 at window 0 of the payout's `(r, e1)`) and the circuit the row that ties `v_c` to the payout's digits: a new
 circuit form under the ids of SAU-0025, in both pool hashes. The merged withdraw (op 21) and step B (op 20) each take
-it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). On an opening token the
+it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). **Where the two
+stand** (the core's reading, confirmed 2026-12-29): `pk_c` after `pk_a`, or after `pk_R` without the state's copy, and
+before `u`; `v_c` after `v_a`, or after `v_R`, and last: `… ‖ pk_R ‖ [pk_a] ‖ pk_c ‖ u ‖ v_R ‖ [v_a] ‖ v_c`, the order
+of SAU-0022 and SAU-0023. The tag says whether `pk_a` and `v_a` are there, so each `(op, opTag)` has one layout of
+one length and no field's place depends on a byte read before it. On an opening token the
 payout gains C's sealed opening as SAU-0023, and C's check there is SAU-0023's whole. 48 hints with both auditors, 32
 with C alone (SAU-0021). The payout's parent seed ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)) of a payout
 with C is, in full:
@@ -753,14 +809,26 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 | pool, step A and step B with C | — | `mtxPoolWithdrawStepASecondAuditor`, `mtxPoolWithdrawStepBSecondAuditor` |
 | pool, taxed payout with C (kinds 10, 11; 12, 13) | `mtxPoolPayWithTaxSecondAuditor`, one step | `mtxPoolPayWithTaxSecondAuditor`, a step B after a step A with C |
 
-- **Parameters.** Each entry takes the structs of its built twin's shape with the new named fields beside them, never
+- **The new fields enter as one named, typed struct** (controller call 2026-12-29, the owner may override; it
+  replaces "beside them as named parameters" where this rule said it). Each entry takes the structs of its built
+  twin and, beside them, one struct of its own that holds every field this spec adds to that entry, each named and
+  typed, and with them the state's auditor's fields where the twin takes those as flat parameters. Flat parameters
+  do not compile: the PQZ transfer in that form is "stack too deep" under solc 0.8.38's legacy code generation (the
+  size probe of the plan's Task 0), and one shape serves every entry. The struct is an argument's shape only: its
+  members are the fields listed below, nothing is packed into `bytes` beyond a ciphertext, an opening, a key and a
+  proof, so the explicit-parameters rule holds; what the payer signs is SAU-0031's and does not change with it, and
+  the statement view takes the same struct. No struct that another entry shares gains a member. The structs' names
+  are controller calls, made with the contract task. Tests: each entry's ABI holds the twin's structs unchanged
+  (their typehashes pinned as built) and one struct more; a field of this spec passed outside it has no entry.
+- **Parameters.** The fields named here are members of that struct; "beside" below means beside the twin's
+  structs, in it. Each entry takes the structs of its built twin's shape with the new named fields beside them, never
   inside a struct that another entry shares (`PqzTransferArgs`, `ZetherMulti` and the pool structs keep their
   typehashes): `bytes32 secondAuditorUA`; on PQZ `uint64 secondAuditorKeyVersion`; per leg C's copy (PQZ `bytes
   vSecondAuditor`; Zether `G1 cAud2`); on an opening token `PqzOpening openingSecondAuditor`; on the transfer and the
   pool payouts `bytes32 payId`; the state's auditor's three fields as on the built twin. A ciphertext, an opening, a
   key and a proof stay `bytes`; nothing else is packed.
 - **The PQZ transfer entry, in full** (D-4). One entry serves `R_TXM2` and, on an opening token, `R_TXS2`. It takes
-  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them as named parameters: `bytes[]
+  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them, as the members of its one struct: `bytes[]
   vSecondAuditor`, one per leg in leg order, its length `M`; and the split fields `bytes uFrom`, `PqzOpening
   openingTo`, `PqzOpening openingAuditor`, `PqzOpening openingSecondAuditor`. On an opening token `M = 1`: several
   payees there are `OpUnsupported()`, tested first, whatever the other fields hold. Then the split fields are
@@ -1418,17 +1486,18 @@ only if its regular gas is at most 2^24 = 16,777,216 and regular plus state gas 
 ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)); 60 M is the reference block. State gas is 1,530 per stored byte
 and 97,920 per new slot. Every payment with C adds two record words and the list word (three slots, about 0.3 M) and
 one count update; a transfer or a pool payout with a `payId` that is not 0 a fourth slot (about 0.1 M); the credit
-index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, once the
-payment-from-state round is built, and are not in the "today" column (SAU-0034). Sources of the "today" column: the
+index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, since the
+payment-from-state round (SAU-0034): the two Zether transfer rows of the "today" column hold them (the probe was run
+again after that round), the other rows are as read on 2026-12-27 and were not read again. Sources of the "today" column: the
 pins in `smartcontracts/evm/test/as/confidential/PqzTaxGas.t.sol`, `test/vectors/sdk_gas/`,
-`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt` (tracked; its rows `bls12381
+`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt` (tracked; its rows `bls12381
 direct bundle on M=1` and `M=8`), the pins of `ZetherTaxGas.t.sol` and `test/vectors/sdk_gas/ZetherToken.json` for the
 taxed and the pool rows, and [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §9.3 and §9.6.
 
 | Form with C | Today (its one-auditor twin), regular + state | C adds, about | Fit at 60 M |
 |---|---|---|---|
-| Zether, one payee (`M = 1`, full record) | 2.80 M + 3.82 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits |
-| Zether, eight payees, full record | 9.47 M + 25.07 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
+| Zether, one payee (`M = 1`, full record) | 2.82 M + 4.01 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits |
+| Zether, eight payees, full record | 9.59 M + 25.95 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
 | Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.5 M | fits |
 | Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.5 M | fits |
 | PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, three slots: 0.3 to 0.7 M + 0.45 M | fits |

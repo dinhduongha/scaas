@@ -83,3 +83,5 @@ with it false (Moonbeam, Moonbase, whose `chain-profile.json` states `"pinnedRea
 `PinnedReadsUntrusted` (a decisive read, a read feeding a decryption, a balance at one block), while a plain read (a native
 send's quote) works; the field false on a non-EVM chain profile is `Argument`. Every binding carries it (regenerated); chain-support's
 Moonbeam SDK and Self-relay cells are BUILT.
+
+Change (2026-12-29; status: as built, a statement of what the code does and no new rule): **on a chain profile with `pinned_reads` false every prepare and every gateway submit is refused `PinnedReadsUntrusted`.** Each begins with the head's number and time (`op::head`), which is read at a block; the three L1-fee reads of a quote and the read of the final block's number are refused the same way. A send that is already written goes on (`c311c3b68`). Nothing more is promised for such a chain (Moonbeam, Moonbase): "a plain read works" above is about the read itself, not about an operation's prepare.

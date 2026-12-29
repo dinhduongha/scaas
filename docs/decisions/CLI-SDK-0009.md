@@ -103,6 +103,7 @@ on a self-relay), never another path's row. The entries with two checks, read fr
 `mtxConfidentialPayWithTax`, each of the envelope's `auth` and the holder's `pqzAuth`. A Zether entry's second
 signature is `ownerSig`, on `mtxRollOverSigned` and `mtxSetRollOverMode`: it is of the holder's Zether key, a kind the
 entry fixes, and is measured inside those rows, so the quote adds no part for it.
+- **Rows, since 2026-12-29** (`57a682ce4`, `0a71764f7`; BUILT, UNAUDITED): all eight entries have a row, the three named below as missing included. An ML-DSA signer on a chain without the ML-DSA precompile is quoted from its kind's `cache` row (the registry's check on the cached expanded key); the table also carries an `uncached` row a kind (the check from the FIPS key), which the parser takes and no quote reads, since no registry accepts that check. The text below is the state before.
 - **Rows.** Five of the eight entries have a row: `mtxPoolDepositHidden`, the two single transfers and the two
   unshields. `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact` and `mtxConfidentialPayWithTax` have none and
   stay `GasUnquoted` on a self-relay until their forge fixtures exist; they are measured after the payment-from-state
