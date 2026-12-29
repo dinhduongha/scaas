@@ -57,14 +57,23 @@ fn each_end_of_a_pqz_withdraw_is_told_by_its_name() {
         let note = line(&scan(&r), no);
         let mut q = p.ask("30", &p.by("2"));
         (q["scan"], q["note"], q["position"]) = (r, note["id"].clone(), note["position"].clone());
-        op_of(&p.withdraw(&q, "y\n"))
+        p.withdraw(&q, "y\n")
     };
-    let paid = op_of(&p.withdraw(&p.ask("30", &p.by("2")), "y\n"));
-    let (revoked, late) = (of(theirs.clone(), given), of(p.req(), mine));
+    let runs = [
+        p.withdraw(&p.ask("30", &p.by("2")), "y\n"),
+        of(theirs.clone(), given),
+        of(p.req(), mine),
+    ];
+    let [paid, revoked, late] = runs.each_ref().map(op_of);
     assert_eq!(p.posts(), [3]);
-    let dead = json!({"intent_id": "x", "state": "dead", "reason": "POOL_REPROVE"});
-    p.g[0].lock().unwrap().intent = Some((200, dead));
-    for op in [&paid, &revoked, &late] {
+    for (op, o) in [&paid, &revoked, &late].into_iter().zip(&runs) {
+        // under the job's own id: the SDK takes no other's word
+        let id = lines(o).into_iter().find(|l| l["prepared"].is_string());
+        let id = id.unwrap()["prepared"].clone();
+        let dead = json!({"intent_id": id, "state": "dead", "reason": "POOL_REPROVE"});
+        p.g[0].lock().unwrap().intent = Some((200, dead));
+        let read = p.state(op);
+        assert_eq!(read["dead"], true, "the gateway's word is read: {read}");
         let v = op_state(&p, op);
         assert!(live(&v), "a gateway's word ended it: {v}");
     }

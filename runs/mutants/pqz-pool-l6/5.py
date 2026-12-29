@@ -83,7 +83,7 @@ TASKS["5"] = [
         "receive-names-the-other-pools-next",
         [(_MAIN, '"`confidential pqz-anon-receive-next` plans', '"`confidential zether-anon-receive-next` plans')],
         _rx("a_pqz_step_that_did_not_land_is_refused"),
-        'next.contains("`confidential pqz-anon-receive-next`")',
+        '"next":"`confidential zether-anon-receive-next` plans',
     ),
     (
         "receive-submit-exits-before-its-send",
