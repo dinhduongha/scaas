@@ -7,9 +7,9 @@
 //! that, the key read after it, not a repeat, not within 500 ms of an earlier `Ctrl-Y`, not in a burst, and the value is not
 //! opaque. Keys read before the review's first frame are drained. UNAUDITED.
 
+use super::registration::{Registration, Stage};
 use super::seeds::Form;
 use crate::ui::Drawn;
-use scaas_sdk::account::RegistrationGas;
 use scaas_sdk::op::{KeyRef, ReviewField, SubmitPath, SubmitQuote};
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
@@ -34,6 +34,8 @@ pub struct Shown {
 pub enum Note {
     /// the SDK refused before it wrote the operation's row (CLI-TUI-0009)
     NothingSigned(&'static str),
+    /// a registration's signing did not finish: none of its signatures is left, nothing was sent
+    NotAllSigned(&'static str),
     /// the quote was refused
     Quote(&'static str),
     /// a resend refused before it sent anything
@@ -69,12 +71,9 @@ pub struct Review {
     /// the submission runs: no key does anything
     pub busy: bool,
     pub note: Option<Note>,
-    /// a split registration (plan T7): this step's place (1-based) and the count; the later steps, each its own review
-    /// after this one is signed
-    pub step: Option<(usize, usize)>,
-    pub then: Vec<Shown>,
-    /// the registration's transactions and gas as the SDK quoted them at prepare
-    pub gas: Option<RegistrationGas>,
+    /// a UA registration: the review of all its writes, one signed write's own, or the outcome (CLI-TUI-0009's Change of
+    /// 2026-12-13)
+    pub reg: Option<Box<Registration>>,
     /// the quote's payer's native balance (CLI-TUI-0013): read after the quote came; `None` while it is read
     pub payer_balance: Option<Result<String, &'static str>>,
     /// a trade order (plan T9): signed and placed at the venue by a gateway of the list; it has no quote (no transaction
@@ -113,9 +112,7 @@ impl Review {
             pressed: None,
             busy: false,
             note: None,
-            step: None,
-            then: vec![],
-            gas: None,
+            reg: None,
             payer_balance: None,
             order: false,
             creation: false,
@@ -130,6 +127,18 @@ impl Review {
     /// the quote again.
     pub fn fixed_path(&self) -> bool {
         !self.prepared.entry.starts_with("mtx")
+    }
+
+    /// Whether this is the review of a whole registration, unsigned: its quote is each write's own, among its rows.
+    pub fn whole(&self) -> bool {
+        self.reg.as_ref().is_some_and(|r| r.stage == Stage::Whole)
+    }
+
+    /// Whether this is a registration's outcome: nothing to confirm.
+    pub fn ended(&self) -> bool {
+        self.reg
+            .as_ref()
+            .is_some_and(|r| matches!(r.stage, Stage::Ended(_)))
     }
 
     /// The document changed under the same quote (the payer's balance came): every line is to be drawn again.
@@ -150,6 +159,11 @@ impl Review {
         (0..len).all(|i| self.seen.contains(&i))
     }
 
+    /// Whether what it costs is on the document: its quote, or the words that say why there is none.
+    pub fn quoted(&self) -> bool {
+        self.quote.is_some() || self.order || self.unquoted || self.relayed || self.whole()
+    }
+
     /// A completed frame `d` at `at` that drew this review.
     pub fn frame(&mut self, d: &Drawn, at: Instant) {
         let key = (self.serial, d.width);
@@ -167,7 +181,7 @@ impl Review {
         }
         let open = uncovered
             && d.prompt
-            && (self.quote.is_some() || self.order || self.unquoted || self.relayed)
+            && self.quoted()
             && (!self.creation || matches!(self.preview, Some(Ok(_))))
             && !self.prepared.opaque
             && self.all_seen(d.len);

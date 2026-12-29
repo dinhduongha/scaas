@@ -7,10 +7,11 @@
 
 use crate::app::{Cmd, Msg};
 use crate::input::secret::Sec;
+use crate::vm::registration::{self, Registration};
 use crate::vm::review::Shown;
 use crate::vm::send::{Req, Smart};
 use scaas_rpc::{FailureKind, RpcError};
-use scaas_sdk::account::RegistryWrite;
+use scaas_sdk::account::{RegistryWrite, UnsignedRegistration};
 use scaas_sdk::op::{Prepared, ReviewField, Source};
 use scaas_sdk::vault::{
     ConfirmRemove, ConfirmRemoveUnbacked, Generate, ImportWords, Remove, SeedBackup, Unlock,
@@ -23,13 +24,15 @@ use tokio::sync::mpsc::UnboundedSender;
 
 type Backups = Arc<Mutex<HashMap<String, Arc<SeedBackup>>>>;
 // ponytail: one entry per prepared value until its submit returns an id; a review left unsubmitted stays (it holds no
-// secret and nothing signed); drop them on lock if the count matters
+// secret, and nothing signed but a stopped registration's writes: public signatures); drop them on lock if the count matters
 type Prepareds = Arc<Mutex<HashMap<String, Kept>>>;
 
 /// What a review's id names: an operation, a registry write, a native send (its quote the one it was prepared with).
 #[derive(Clone)]
 enum Kept {
     Op(Arc<Prepared>),
+    /// a registration as reviewed, unsigned: signed by `account prepare-register`, never quoted or submitted
+    Registration(Arc<UnsignedRegistration>),
     Registry(Arc<RegistryWrite>),
     Native(Box<NativeQuote>),
     /// a trade order (plan T9): signed and placed by `dex place`, never quoted or submitted
@@ -102,6 +105,7 @@ impl Kept {
     fn chain_entry(&self) -> (String, String) {
         match self {
             Kept::Op(p) => (p.chain(), p.entry()),
+            Kept::Registration(v) => (v.chain(), registration::ENTRY.into()),
             Kept::Registry(w) => (w.chain(), w.entry()),
             Kept::Native(q) => (q.chain.clone(), NATIVE_ENTRY.into()),
             #[cfg(feature = "dex")]
@@ -201,15 +205,52 @@ fn keep(m: &Prepareds, r: Result<Arc<Prepared>, &'static str>) -> Result<Shown, 
     Ok(shown)
 }
 
-/// A registration's writes kept, and what each shows: the registry's review, signed by the payer's transaction.
-fn keep_writes(
+/// A reviewed registration kept, and what it shows: the UA, then each write's own rows and quote as the SDK gives them.
+fn keep_registration(
     m: &Prepareds,
-    r: Result<Vec<Arc<RegistryWrite>>, &'static str>,
-) -> Result<(Vec<Shown>, Option<scaas_sdk::account::RegistrationGas>), &'static str> {
-    let writes = r?;
-    let gas = writes.iter().find_map(|w| w.registration_gas());
+    signer: scaas_sdk::op::KeyRef,
+    v: Arc<UnsignedRegistration>,
+) -> Box<Registration> {
+    let whole = Shown {
+        id: format!(
+            "registration-{}",
+            NATIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        ),
+        chain: v.chain(),
+        entry: registration::ENTRY.into(),
+        fields: vec![ReviewField {
+            name: "ua".into(),
+            value: v.ua(),
+            display: v.ua(),
+            source: Source::Derived,
+        }],
+        signer,
+        expires_at: u64::MAX,
+        opaque: false,
+    };
+    let reg = Registration::new(whole, v.writes(), v.families_left_out());
+    m.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(reg.whole.id.clone(), Kept::Registration(v));
+    Box::new(reg)
+}
+
+/// A registry write's quote as the App hears it: none is a write stored on chain already, never a quote of 0.
+pub fn registry_quoted(
+    id: String,
+    serial: u64,
+    r: Result<Option<scaas_sdk::op::SubmitQuote>, &'static str>,
+) -> Msg {
+    match r.transpose() {
+        Some(r) => Msg::Quoted { id, serial, r },
+        None => Msg::RegistryStored { id, serial },
+    }
+}
+
+/// A registration's signed writes kept, and what each shows: the registry's review, signed by the payer's transaction.
+fn keep_writes(m: &Prepareds, writes: Vec<Arc<RegistryWrite>>) -> Vec<Shown> {
     let mut map = m.lock().unwrap_or_else(PoisonError::into_inner);
-    let shown = writes
+    writes
         .into_iter()
         .map(|w| {
             let s = Shown {
@@ -224,8 +265,7 @@ fn keep_writes(
             map.insert(s.id.clone(), Kept::Registry(w));
             s
         })
-        .collect();
-    Ok((shown, gas))
+        .collect()
 }
 
 /// A native send's fields as its review shows them (the transaction's own: to, value, no calldata from this TUI; the sender,
@@ -740,9 +780,10 @@ impl Runner {
                 Cmd::Prepare { seed, req } => 'm: {
                     let op_r = match *req {
                         Req::Register(r) => {
-                            let r = acc.prepare_register(r).await.map_err(&mut code);
-                            break 'm Msg::Writes {
-                                r: keep_writes(&prepared, r),
+                            let key = r.key.clone();
+                            let r = acc.review_register(r).await.map_err(&mut code);
+                            break 'm Msg::Registration {
+                                r: r.map(|v| keep_registration(&prepared, key, v)),
                                 seed,
                             };
                         }
@@ -863,7 +904,27 @@ impl Runner {
                     r: op.resend(id.clone(), *quote).await.map_err(&mut code),
                     op: id,
                 },
-                Cmd::OpQuote { id, path, serial } => {
+                // the confirm of the whole review: exactly the reviewed value signed, nothing sent
+                Cmd::RegisterSign { id } => {
+                    let r = match held(&prepared, &id) {
+                        Ok(Kept::Registration(v)) => {
+                            acc.prepare_register(v).await.map_err(&mut code)
+                        }
+                        Ok(_) => Err("Argument"),
+                        Err(c) => Err(c),
+                    };
+                    Msg::RegisterSigned {
+                        r: r.map(|w| {
+                            prepared
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .remove(&id);
+                            keep_writes(&prepared, w)
+                        }),
+                        id,
+                    }
+                }
+                Cmd::OpQuote { id, path, serial } => 'm: {
                     let r = match held(&prepared, &id) {
                         Ok(Kept::Op(p)) => op.quote(p, path).await.map_err(&mut code),
                         #[cfg(feature = "dex")]
@@ -873,8 +934,10 @@ impl Runner {
                         Ok(Kept::Vault(k)) => k.quote.clone().ok_or("GasUnquoted"),
                         #[cfg(feature = "pqchat")]
                         Ok(Kept::Topic(k)) => k.quote.clone().ok_or("GasUnquoted"),
+                        Ok(Kept::Registration(_)) => Err("Argument"),
                         Ok(Kept::Registry(wr)) => {
-                            acc.quote_registry_write(wr).await.map_err(&mut code)
+                            let r = acc.quote_registry_write(wr).await.map_err(&mut code);
+                            break 'm registry_quoted(id, serial, r);
                         }
                         // a native send's quote is its prepare's: the same request quoted again, kept as the new one
                         Ok(Kept::Native(q)) => {
@@ -916,6 +979,8 @@ impl Runner {
                                 // signed and sent only by `pqchat confirm`
                                 #[cfg(feature = "pqchat")]
                                 Kept::Topic(_) => Err(SdkError::Argument),
+                                // signed only by `account prepare-register`
+                                Kept::Registration(_) => Err(SdkError::Argument),
                                 Kept::Registry(wr) => acc.submit_registry_write(wr, *quote).await,
                                 // the quote as shown, with the request it was quoted for
                                 Kept::Native(q) => {

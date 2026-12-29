@@ -33,7 +33,7 @@ use anvil_chain::{anvil, cast, deploy, funded_holder, REPO};
 use pqvault_core::records::{hex, unhex, Addr, MemberKey, Num, B32};
 use pqvault_core::{Instance, Mode, Passphrase, PqVault, VaultInfo, VaultState, FNDSA512};
 use pty::{contains, dirs, foreign_sequences, screen, Pty};
-use scaas_sdk::account::{AddNative, AddUa, Register, RegisterAttrs};
+use scaas_sdk::account::{AddNative, AddUa, PaymentKemAttrs, Register, RegisterAttrs};
 use scaas_sdk::app_core::AppCall;
 use scaas_sdk::op::{KeyRef, OpState};
 use scaas_sdk::vault::{FileStore, ImportWords};
@@ -144,20 +144,24 @@ fn known(op: &str) {
 /// `key`'s UA registered with its KEM key through the SDK, each write followed to `Landed` (PqVault's e2e's `register`).
 async fn register(sdk: &Arc<Sdk>, key: &KeyRef, payer: &KeyRef) {
     let acc = sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let reviewed = acc
+        .review_register(Register {
             key: key.clone(),
             chain: "anvil".into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem: true,
+                payment_kem: PaymentKemAttrs::NONE,
             },
             payer: payer.clone(),
         })
         .await
         .unwrap();
-    for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+    for w in acc.prepare_register(reviewed).await.unwrap() {
+        // `None`: stored on chain already, no transaction
+        let Some(q) = acc.quote_registry_write(w.clone()).await.unwrap() else {
+            continue;
+        };
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         known(&op);
         let s = follow(sdk, op).await;

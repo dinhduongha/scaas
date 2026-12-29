@@ -92,7 +92,7 @@ impl T {
         let mut app = App::new(vec![], LOOK, Keymap::Basic);
         app.limits = Limits {
             max_fee_per_gas: "90000000001".into(),
-            max_gas: 7_000_003,
+            max_gas: Some(7_000_003),
             max_cost: "500000000000000007".into(),
             ..Limits::default()
         };

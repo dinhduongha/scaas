@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""scaas-tui plan T7's mutants (the SDK plan's runner form: clients/scaas-sdk/runs/mutants_lib.py): the plan's two (the two
-registration steps under one confirm, a hex calldata field) and one per entry family judged a real risk (a token-kind field
+"""scaas-tui plan T7's mutants (the SDK plan's runner form: clients/scaas-sdk/runs/mutants_lib.py): one of the plan's two (a hex
+calldata field; the two registration steps under one confirm: register-mutants.py) and one per entry family judged a real risk (a token-kind field
 dropped from its request, a mandate field read from another, the smart account's key index dropped), the payer's balance not
 voiding what was seen, a native send's ends worded as a relayed one's; each must turn the named test red. Modes `run` and
 `check`."""
@@ -20,12 +20,8 @@ AP = "clients/scaas-tui/src/app.rs"
 OP = "clients/scaas-tui/src/vm/ops.rs"
 AC = "clients/scaas-tui/src/vm/activity.rs"
 MUTANTS = [
-    ("merge the two registration steps under one confirm",
-     [(AP, "        self.writes += 1;\n        vec![c]\n    }\n",
-       "        let more: Vec<Cmd> = self.review().map_or(vec![], |r| {\n"
-       "            r.then.iter().filter_map(|s| Some(Cmd::OpSubmit { id: s.id.clone(), quote: Box::new(r.quote.clone()?) })).collect()\n"
-       "        });\n        self.writes += 1;\n        let mut v = vec![c];\n        v.extend(more);\n        v\n    }\n")],
-     R + "register_pq_split"),
+    # ("merge the two registration steps under one confirm" was the first here, killed at 053d5dc25; the registration is
+    # reviewed whole since dev's SDK of 2026-12-13, and the mutant is register-mutants.py's "every write sent under one confirm")
     ("add a hex calldata field",
      [(OP, "            Op::Execute => (&[WALLET, CALL_TOKEN, CALL_TO, CALL_AMOUNT, LANE], true),\n",
        "            Op::Execute => (&[WALLET, CALL_TOKEN, CALL_TO, CALL_AMOUNT, \"data\", LANE], true),\n")],

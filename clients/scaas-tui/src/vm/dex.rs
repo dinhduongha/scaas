@@ -368,10 +368,11 @@ pub const CANCEL: [&str; 14] = [
     VALID,
 ];
 /// The wrap order's fields (`WrapOrder`'s).
-pub const WRAP: [&str; 12] = [
+pub const WRAP: [&str; 13] = [
     TOKEN,
     WRAPPED,
     AMOUNT,
+    send::FEE_ON_TOP,
     MIN_MINTED,
     MIN_FILL,
     FEE,
@@ -470,6 +471,7 @@ pub fn request(
                 batch: s(f, BATCH)?,
                 nonce: o(f, NONCE),
                 valid_until: n(VALID)?,
+                underlying_fee_on_top: send::yes_no(f, send::FEE_ON_TOP)?,
             }),
             Op::DexCancelWrap => Req::CancelWrap(d::CancelWrapOrder {
                 signer,

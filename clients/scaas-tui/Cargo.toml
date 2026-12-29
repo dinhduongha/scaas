@@ -5,7 +5,7 @@
 name = "scaas-tui"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.97.1"
+rust-version = "1.100.1"
 publish = false
 license-file = "../../LICENSE"
 description = "scaas-tui: the terminal front-end over scaas-sdk (CLI-TUI-0001). UNAUDITED."
@@ -21,8 +21,10 @@ path = "src/main.rs"
 
 [features]
 # spec §3: the SDK's features pass through, one PQZ set per build (the SDK's rule)
-default = ["zether", "pqz", "pqz-set-n2304-kmax4096", "dex"]
+default = ["zether", "zether-anon", "pqz", "pqz-set-n2304-kmax4096", "dex"]
 zether = ["scaas-sdk/zether"]
+# the Zether pool: its codes, events and payment KEM key; its screens are a later plan (CLI-TUI-0035)
+zether-anon = ["zether", "scaas-sdk/zether-anon"]
 pqz = ["scaas-sdk/pqz"]
 pqz-set-n2048-kmax1024 = ["scaas-sdk/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["scaas-sdk/pqz-set-n2304-kmax4096"]
@@ -70,7 +72,7 @@ rustix = { version = "1", features = ["process", "event", "time", "fs"] }
 zeroize = "=1.9.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-toml = { version = "0.9", default-features = false, features = ["parse", "display", "serde", "std"] }
+toml = { version = "1.2", default-features = false, features = ["parse", "display", "serde", "std"] }
 sha2 = "0.11"
 # CLI-TUI-0005: a label's characters by width (the version ratatui takes) and by general category (the version idna takes
 # through scaas-rpc's HTTP stack: no crate added to the graph)
@@ -79,7 +81,7 @@ icu_properties = "2"
 # the endpoints screen's host (userinfo, port, path and query dropped; an IDN as punycode), CLI-TUI-0006: the version scaas-rpc
 # takes; the clipboard's OSC 52 payload (CLI-TUI-0014): a version already in the graph. No crate added to the graph.
 url = "2"
-base64 = "0.22"
+base64 = "0.23"
 
 [build-dependencies]
 sha2 = "0.11"
@@ -94,7 +96,7 @@ tempfile = "3"
 scaas-ua = { path = "../ua-rs", default-features = false, features = ["wallet"] }
 # tests/activity.rs: the SDK's fake chain and gateway (`clients/scaas-sdk/tests/common/fake_chain.rs`, by `#[path]`) for the
 # re-read of the operations over a real `Sdk`; the versions already in the graph under the SDK
-alloy = { version = "~1.6", default-features = false }
+alloy = { version = "~2.8", default-features = false }
 tokio = { version = "1", features = ["net", "io-util"] }
 # tests/vault.rs: the seam `pqvault-core`'s `Net` is (an `async_trait`; the version already in the graph under pqvault-core)
 async-trait = "0.1"

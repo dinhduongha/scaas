@@ -16,6 +16,7 @@ pub mod dex;
 pub mod endpoints;
 pub mod ops;
 pub mod receive;
+pub mod registration;
 pub mod review;
 pub mod seeds;
 pub mod send;

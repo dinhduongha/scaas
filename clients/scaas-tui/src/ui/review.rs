@@ -8,13 +8,14 @@ use super::layout::wrapped;
 use super::messages::said;
 use super::text::{inert_value, Inert};
 use super::Look;
+use crate::vm::registration::{End, Registration, Stage, State};
 use crate::vm::review::{Note, Review};
 use ratatui::layout::Rect;
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 use ratatui::Frame;
-use scaas_sdk::op::{KeyRef, Source, SubmitPath};
+use scaas_sdk::op::{KeyRef, ReviewField, Source, SubmitPath};
 use scaas_sdk::Limits;
 use std::ops::Range;
 
@@ -31,6 +32,10 @@ pub const BUSY: &str = "signing and sending: waiting for the SDK";
 pub const LINKED: &str =
     "on chain: the payer's own transaction carries this operation, so it is linked to the signer";
 pub const READING: &str = "reading";
+/// The total gas cap where neither the build nor `tui.toml` names one (CLI-TUI-0012; ARCH-POS-0033).
+pub const CHAIN_GAS: &str = "the chain's block gas limit";
+/// The regular gas cap where neither names one.
+pub const CHAIN_REGULAR_GAS: &str = "the chain profile's cap of a transaction, where it names one";
 /// A self-relay payer whose balance is below the quote's `max_cost` (CLI-TUI-0013).
 pub const BELOW: &str = "below the max cost";
 /// A router creation's preview (plan T10).
@@ -48,6 +53,27 @@ pub const UNQUOTED: &str =
 pub const RELAYED: &str =
     "relayed: the chain's gateways send this record, fee 0, no transaction from you; p: your payer's own transaction instead";
 pub const RELAY_PROMPT: &str = "Ctrl-Y: sign this record and relay it.  Esc: back, nothing signed.";
+/// A registration's review (CLI-TUI-0009's Change of 2026-12-13): the confirm signs, no write is sent by it.
+pub const REGISTER_PROMPT: &str =
+    "Ctrl-Y: sign this registration; each write is then quoted and confirmed on its own.  Esc: back, nothing signed.";
+/// The same where no write takes a signature of the UA.
+pub const REGISTER_UNSIGNED: &str =
+    "No write below takes a signature of yours: each is the payer's own transaction.";
+/// One write of a registration signed already.
+pub const WRITE_PROMPT: &str = "Ctrl-Y: send this write.  Esc: stop here, this write not sent.";
+/// The write before it is not final yet: no quote is asked (its simulation would revert).
+pub const WAITS: &str = "waiting for the write before this one to land; then its quote is asked";
+pub const SIGNING: &str = "signing: waiting for the SDK";
+/// A registration's signing that did not finish.
+pub const NOT_ALL_SIGNED: &str =
+    "not signed whole: no signature is kept by the TUI and nothing was sent:";
+/// The third outcome's lines.
+pub const STOPPED: &str = "The registration stopped here.";
+pub const NOT_SENT: &str = "signed on this device, not sent";
+pub const NO_SIGNATURE_NOT_SENT: &str = "not sent";
+pub const STORED: &str = "stored on chain already, no transaction";
+pub const NO_RECORD: &str = "no payment KEM record was signed";
+pub const END: &str = "Esc: back. Registering again reviews only what the registry misses.";
 /// The key column of the quote's rows.
 const KEY: usize = 22;
 /// A field's source column.
@@ -112,6 +138,11 @@ pub fn utc(secs: u64) -> String {
     )
 }
 
+/// A gas cap in words: its number, or whose it is when neither the build nor `tui.toml` names one.
+pub fn gas_cap(cap: Option<u64>, chain: &str) -> String {
+    cap.map_or_else(|| chain.into(), |g| g.to_string())
+}
+
 /// `key` at the key column, `text` wrapped after it.
 fn row(key: &'static str, text: &Inert, look: Look, width: usize) -> Vec<Line<'static>> {
     let lead = vec![Span::raw(format!("{key:<KEY$}"))];
@@ -122,6 +153,125 @@ fn row(key: &'static str, text: &Inert, look: Look, width: usize) -> Vec<Line<'s
 fn indented(text: &str, indent: usize, width: usize) -> Vec<Line<'static>> {
     let lead = vec![Span::raw(" ".repeat(indent))];
     wrapped(lead, indent, text, width.saturating_sub(indent))
+}
+
+/// `fields` in the SDK's order: each its source, name, display and value as signed.
+fn field_rows(fields: &[ReviewField], look: Look, width: usize, out: &mut Vec<Line<'static>>) {
+    let warn = look.style(Style::new().fg(Color::Yellow));
+    let v = |s: &str| inert_value(s);
+    for f in fields {
+        let (name, display, value) = (v(&f.name), v(&f.display), v(&f.value));
+        let lead = vec![Span::raw(format!("{:<SRC$}", source(f.source)))];
+        out.extend(wrapped(
+            lead,
+            SRC,
+            name.text(look.ascii),
+            width.saturating_sub(SRC),
+        ));
+        if name.hidden() || display.hidden() || value.hidden() {
+            out.push(Line::styled(format!("{:SRC$}{HIDDEN}", ""), warn));
+        }
+        out.extend(indented(display.text(look.ascii), IND, width));
+        if f.value != f.display {
+            out.extend(indented(
+                &format!("as signed: {}", value.text(look.ascii)),
+                IND,
+                width,
+            ));
+        }
+        if f.name.ends_with("validUntil") {
+            if let Ok(s) = f.value.parse::<u64>() {
+                out.extend(indented(&format!("UTC {}", utc(s)), IND, width));
+            }
+        }
+    }
+}
+
+/// A payment KEM family in words (ZAP-0077).
+fn family(f: u8) -> String {
+    match f {
+        1 => "1 (the Zether pool)".into(),
+        2 => "2 (the PQZ pool)".into(),
+        f => f.to_string(),
+    }
+}
+
+/// Every write of a registration unsigned, or, once it stopped after its signatures, what became of each.
+fn registration_rows(g: &Registration, look: Look, width: usize, out: &mut Vec<Line<'static>>) {
+    let bold = look.style(Style::new().add_modifier(Modifier::BOLD));
+    let v = |s: &str| inert_value(s);
+    let n = g.writes.len();
+    let head =
+        |i: usize, entry: &str| format!("Write {} of {n}: {}", i + 1, v(entry).text(look.ascii));
+    if let Stage::Ended(why) = g.stage {
+        out.push(Line::from(""));
+        out.push(Line::styled(STOPPED, bold));
+        let why = match why {
+            End::Left => "you went back".into(),
+            End::Refused(c) => said(c),
+            End::NotLanded(w) => format!("a write did not land: {w}"),
+            End::Done => "every write left is stored on chain already".into(),
+        };
+        out.extend(row("why", &v(&why), look, width));
+        let (pop, records) = g.signatures();
+        if g.carries() {
+            let pop = if pop {
+                "signed"
+            } else {
+                "not signed: no write takes it"
+            };
+            out.extend(row("the PoP", &v(pop), look, width));
+            let records = match records {
+                0 => NO_RECORD.to_string(),
+                n => format!("{n} signed"),
+            };
+            out.extend(row("payment KEM records", &v(&records), look, width));
+        } else {
+            out.extend(row("signatures", &v("nothing was signed"), look, width));
+        }
+        for (i, (w, s)) in g.writes.iter().enumerate() {
+            out.extend(indented(&head(i, &w.entry), 0, width));
+            let s = match s {
+                State::Kept if w.signatures > 0 => NOT_SENT.to_string(),
+                State::Kept => NO_SIGNATURE_NOT_SENT.to_string(),
+                State::Stored => STORED.to_string(),
+                State::Sent(op) => format!("sent: operation {op}, in the activity list"),
+            };
+            out.extend(indented(v(&s).text(look.ascii), IND, width));
+        }
+        return;
+    }
+    for (i, (w, _)) in g.writes.iter().enumerate() {
+        out.push(Line::from(""));
+        out.extend(
+            indented(&head(i, &w.entry), 0, width)
+                .into_iter()
+                .map(|l| l.style(bold)),
+        );
+        field_rows(&w.review, look, width, out);
+        let gas = |g: Option<u64>| g.map_or("not known".to_string(), |g| g.to_string());
+        out.extend(row("gas limit", &v(&gas(w.gas.gas)), look, width));
+        out.extend(row("regular gas", &v(&gas(w.gas.regular_gas)), look, width));
+        out.extend(row(
+            "max cost",
+            &v(&format!("{} wei", w.max_cost)),
+            look,
+            width,
+        ));
+        out.extend(row(
+            "signatures",
+            &v(&w.signatures.to_string()),
+            look,
+            width,
+        ));
+    }
+    for f in &g.left_out {
+        let t = format!(
+            "payment KEM family {}: not listed by this registry, left out",
+            family(*f)
+        );
+        out.extend(row("left out", &v(&t), look, width));
+    }
 }
 
 /// The document at `width` columns, and whether its last line is the prompt.
@@ -150,42 +300,42 @@ pub fn doc(
             head
         }
     };
-    if let Some((k, n)) = r.step {
+    if let Some(Stage::Write { at, .. }) = r.reg.as_ref().map(|g| &g.stage) {
+        let n = r.reg.as_ref().map_or(0, |g| g.writes.len());
         out.extend(indented(
             &format!(
-                "Step {k} of {n}: {}. Each step is an operation of its own, reviewed and confirmed apart.",
+                "Write {} of {n}: {}. Signed on this device; sent only by its own confirm.",
+                at + 1,
                 v(&p.entry).text(look.ascii)
             ),
             0,
             width,
         ));
-    }
-    out.push(Line::from(""));
-    for f in &p.fields {
-        let (name, display, value) = (v(&f.name), v(&f.display), v(&f.value));
-        let lead = vec![Span::raw(format!("{:<SRC$}", source(f.source)))];
-        out.extend(wrapped(
-            lead,
-            SRC,
-            name.text(look.ascii),
-            width.saturating_sub(SRC),
-        ));
-        if name.hidden() || display.hidden() || value.hidden() {
-            out.push(Line::styled(format!("{:SRC$}{HIDDEN}", ""), warn));
-        }
-        out.extend(indented(display.text(look.ascii), IND, width));
-        if f.value != f.display {
-            out.extend(indented(
-                &format!("as signed: {}", value.text(look.ascii)),
-                IND,
-                width,
-            ));
-        }
-        if f.name.ends_with("validUntil") {
-            if let Ok(s) = f.value.parse::<u64>() {
-                out.extend(indented(&format!("UTC {}", utc(s)), IND, width));
+        // the writes before it whose transaction nobody needs
+        for (i, (w, s)) in r
+            .reg
+            .iter()
+            .flat_map(|g| g.writes.iter().enumerate())
+            .take(*at)
+        {
+            if *s == State::Stored {
+                let t = format!(
+                    "Write {}, {}: {STORED}.",
+                    i + 1,
+                    v(&w.entry).text(look.ascii)
+                );
+                out.extend(indented(&t, 0, width));
             }
         }
+    }
+    out.push(Line::from(""));
+    field_rows(&p.fields, look, width, &mut out);
+    if let Some(g) = r
+        .reg
+        .as_deref()
+        .filter(|g| !matches!(g.stage, Stage::Write { .. }))
+    {
+        registration_rows(g, look, width, &mut out);
     }
     out.push(Line::from(""));
     out.extend(row("chain", &v(&p.chain), look, width));
@@ -196,25 +346,6 @@ pub fn doc(
         s => format!("{} ({s})", utc(s)),
     };
     out.extend(row("expires", &v(&expires), look, width));
-    // a registration carrying its PQZ key's proof: one transaction or two, each step's gas and the total (SDK's)
-    if let Some(g) = &r.gas {
-        let gas = |g: Option<u64>| {
-            g.map_or("known after the step before landed".into(), |g| {
-                g.to_string()
-            })
-        };
-        out.extend(row(
-            "transactions",
-            &v(&g.transactions.to_string()),
-            look,
-            width,
-        ));
-        for (i, st) in g.steps.iter().enumerate() {
-            let t = format!("{}: {}, gas {}", i + 1, st.entry, gas(st.gas));
-            out.extend(row("step", &v(&t), look, width));
-        }
-        out.extend(row("total gas", &v(&gas(g.total_gas)), look, width));
-    }
     // plan T10: a router creation's addresses, as the SDK's CREATE3 preview computes them
     if r.creation {
         out.push(Line::from(""));
@@ -232,23 +363,41 @@ pub fn doc(
     out.push(Line::from(""));
     if r.order {
         out.extend(indented(ORDER, 0, width));
-    } else {
+    } else if r.whole() {
+        if r.reg.as_ref().is_some_and(|g| !g.carries()) {
+            out.extend(indented(REGISTER_UNSIGNED, 0, width));
+        }
+    } else if !r.ended() {
         quote_rows(r, limits, gateways, look, width, &mut out);
     }
     out.push(Line::from(""));
-    let quoted = r.quote.is_some() || r.order || r.unquoted || r.relayed;
-    let last = match (r.note, p.opaque, quoted, r.busy) {
+    if r.ended() {
+        out.extend(indented(END, 0, width));
+        return (out, false);
+    }
+    let waits = r.reg.as_ref().is_some_and(|g| g.waits());
+    let last = match (r.note, p.opaque, r.quoted(), r.busy) {
         (Some(Note::NothingSigned(c)), ..) => Err(format!("{NOTHING_SIGNED} {}", said(c))),
         (Some(Note::Quote(c)), ..) => Err(format!("no quote: {}; p: another path", said(c))),
         (Some(Note::NothingSent(c)), ..) => Err(format!("{NOTHING_SENT} {}", said(c))),
         (None, true, ..) => Err(OPAQUE.into()),
+        (Some(Note::NotAllSigned(c)), ..) => Err(format!("{NOT_ALL_SIGNED} {}", said(c))),
+        (None, false, false, _) if waits => Err(WAITS.into()),
         (None, false, false, _) => Err(WAITING.into()),
+        (None, false, true, true) if r.whole() => Err(SIGNING.into()),
         (None, false, true, true) => Err(BUSY.into()),
         (None, false, true, false) => Ok(()),
     };
     let prompt = last.is_ok();
     match last {
         Ok(()) if r.resend.is_some() => out.push(Line::styled(RESEND_PROMPT, bold)),
+        // too long for a line: wrapped, every line of it is to be seen
+        Ok(()) if r.whole() => out.extend(
+            indented(REGISTER_PROMPT, 0, width)
+                .into_iter()
+                .map(|l| l.style(bold)),
+        ),
+        Ok(()) if r.reg.is_some() => out.push(Line::styled(WRITE_PROMPT, bold)),
         Ok(()) if r.order => out.push(Line::styled(ORDER_PROMPT, bold)),
         Ok(()) if r.relayed => out.push(Line::styled(RELAY_PROMPT, bold)),
         Ok(()) if r.app => out.push(Line::styled(APP_PROMPT, bold)),
@@ -279,6 +428,7 @@ fn quote_rows(
     match &r.quote {
         None if r.relayed => out.extend(indented(RELAYED, 0, width)),
         None if r.unquoted => out.extend(indented(UNQUOTED, 0, width)),
+        None if r.reg.as_ref().is_some_and(|g| g.waits()) => out.push(Line::from(WAITS)),
         None => out.push(Line::from(WAITING)),
         Some(q) => {
             let path = match q.path {
@@ -304,6 +454,12 @@ fn quote_rows(
                 out.extend(row("linked", &v(LINKED), look, width));
             }
             out.extend(row("gas limit", &v(&q.gas_limit.to_string()), look, width));
+            out.extend(row(
+                "regular gas",
+                &v(&q.regular_gas.to_string()),
+                look,
+                width,
+            ));
             let wei = |s: &str| v(&format!("{s} wei"));
             out.extend(row(
                 "max fee per gas",
@@ -327,7 +483,13 @@ fn quote_rows(
             ));
             out.extend(row(
                 "cap: gas",
-                &v(&limits.max_gas.to_string()),
+                &v(&gas_cap(limits.max_gas, CHAIN_GAS)),
+                look,
+                width,
+            ));
+            out.extend(row(
+                "cap: regular gas",
+                &v(&gas_cap(limits.max_regular_gas, CHAIN_REGULAR_GAS)),
                 look,
                 width,
             ));

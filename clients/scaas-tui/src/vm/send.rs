@@ -189,7 +189,7 @@ impl Req {
                 Smart::Execute(_) => "account prepare-smart-execute",
                 Smart::InitiateRecovery(..) => "account prepare-initiate-recovery",
             },
-            Req::Register(_) => "account prepare-register",
+            Req::Register(_) => "account review-register",
             Req::Native(_) => "wallet prepare-native-send",
             #[cfg(feature = "zether")]
             Req::ZetherShield(_) => "confidential prepare-zether-shield",
@@ -532,6 +532,10 @@ pub(crate) fn envelope(f: &Form) -> Result<Envelope, &'static str> {
 }
 
 /// A yes / no field.
+/// The client's own record that the underlying charges the sender a fee on top of the amount (PWR-0015): `yes` is refused by
+/// the SDK before anything is built. The user's answer, never a value of the TUI's.
+pub(crate) const FEE_ON_TOP: &str = "fee on top";
+
 pub(crate) fn yes_no(f: &Form, name: &str) -> Result<bool, &'static str> {
     match needed(f, name)?.as_str() {
         "yes" => Ok(true),

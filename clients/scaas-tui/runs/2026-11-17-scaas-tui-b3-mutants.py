@@ -41,10 +41,11 @@ MUTANTS = [
     # (a registration sent on the gateway path survived at 00ec53f0a: equivalent, a registry write is quoted as its payer's
     # own transaction whatever the form's path, `quote_registry_write` takes none; replaced by this one)
     ("a registration's first write dropped",
-     [("clients/scaas-tui/src/app.rs", "let Some(first) = it.next() else {", "let Some(first) = it.nth(1) else {")],
+     # the anchor moved with the registration's flow (review first, dev's SDK of 2026-12-13)
+     [("clients/scaas-tui/src/app/registration.rs", "self.registration_next(0)", "self.registration_next(1)")],
      REG),
     ("a registration held already not said",
-     [("clients/scaas-tui/src/app.rs", "f.note = Some(REGISTERED);", "f.note = None;")],
+     [("clients/scaas-tui/src/app/registration.rs", "f.note = Some(REGISTERED);", "f.note = None;")],
      REG),
 ]
 

@@ -431,7 +431,8 @@ fn settings_shown() {
         "key map           vim",
         "clipboard         on",
         "chain profile     local",
-        "max_gas         1000000  (lowered from the build's",
+        "max_gas         1000000  (lowered from the chain's block gas limit)",
+        "max_regular_gas the chain profile's cap of a transaction, where it",
     ] {
         assert!(t.contains(want), "{want}:\n{t}");
     }

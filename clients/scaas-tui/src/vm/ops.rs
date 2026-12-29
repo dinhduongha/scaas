@@ -13,7 +13,7 @@ use super::send::{
 };
 use crate::input::secret::Field;
 use scaas_sdk::account::{
-    AccountInfo, Register, RegisterAttrs, SmartCall, SmartOp, SubjectKeyArgs,
+    AccountInfo, PaymentKemAttrs, Register, RegisterAttrs, SmartCall, SmartOp, SubjectKeyArgs,
 };
 use scaas_sdk::op::{KeyRef, SubmitPath};
 use scaas_sdk::wallet as w;
@@ -348,11 +348,12 @@ impl Op {
         let (head, envelope): (&[&'static str], bool) = match self {
             Op::Register => (&[PQZ, KEM, PAYER], false),
             Op::NativeSend => (&[TO, VALUE], false),
-            Op::Burn | Op::Wrap => (&[TOKEN, AMOUNT, LANE], true),
-            Op::WrapLeg | Op::AddReserve => (&[TOKEN, UNDERLYING, AMOUNT, LANE], true),
+            Op::Burn => (&[TOKEN, AMOUNT, LANE], true),
+            Op::Wrap => (&[TOKEN, AMOUNT, FEE_ON_TOP, LANE], true),
+            Op::WrapLeg | Op::AddReserve => (&[TOKEN, UNDERLYING, AMOUNT, FEE_ON_TOP, LANE], true),
             Op::Unwrap => (&[TOKEN, WRAPPED, RECEIVER, MIN_OUT, LANE], true),
             Op::UnwrapLeg => (&[TOKEN, UNDERLYING, WRAPPED, RECEIVER, MIN_OUT, LANE], true),
-            Op::WrapToUa => (&[TOKEN, UNDERLYING, AMOUNT, TO, LANE], true),
+            Op::WrapToUa => (&[TOKEN, UNDERLYING, AMOUNT, FEE_ON_TOP, TO, LANE], true),
             Op::UnwrapToUa => (&[TOKEN, UNDERLYING, WRAPPED, TO, MIN_OUT, LANE], true),
             Op::PayeeFee => (
                 &[
@@ -585,6 +586,11 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             attrs: RegisterAttrs {
                 pqz_key: yes_no(f, PQZ)?,
                 kem: yes_no(f, KEM)?,
+                // the SDK's default (each pool's payment KEM key published), for the pools this build has
+                payment_kem: PaymentKemAttrs {
+                    zether_pool: cfg!(feature = "zether-anon"),
+                    pqz_pool: cfg!(feature = "pqz"),
+                },
             },
             payer: payer.clone(),
         });
@@ -667,13 +673,21 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
         #[cfg(feature = "pqchat")]
         Op::Chat(_) => return Err(EMPTY),
         Op::Burn => plain!(Burn, Burn, TOKEN { amount: s(AMOUNT)? }),
-        Op::Wrap => plain!(Wrap, Wrap, TOKEN { amount: s(AMOUNT)? }),
+        Op::Wrap => plain!(
+            Wrap,
+            Wrap,
+            TOKEN {
+                amount: s(AMOUNT)?,
+                underlying_fee_on_top: yes_no(f, FEE_ON_TOP)?
+            }
+        ),
         Op::WrapLeg => plain!(
             WrapLeg,
             WrapLeg,
             TOKEN {
                 underlying: s(UNDERLYING)?,
-                amount: s(AMOUNT)?
+                amount: s(AMOUNT)?,
+                underlying_fee_on_top: yes_no(f, FEE_ON_TOP)?
             }
         ),
         Op::Unwrap => plain!(
@@ -700,7 +714,8 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             AddReserve,
             TOKEN {
                 underlying: s(UNDERLYING)?,
-                amount: s(AMOUNT)?
+                amount: s(AMOUNT)?,
+                underlying_fee_on_top: yes_no(f, FEE_ON_TOP)?
             }
         ),
         Op::WrapToUa => plain!(
@@ -709,6 +724,7 @@ pub fn request(op: Op, f: &Form) -> Result<(Req, SubmitPath), &'static str> {
             TOKEN {
                 underlying: s(UNDERLYING)?,
                 amount: s(AMOUNT)?,
+                underlying_fee_on_top: yes_no(f, FEE_ON_TOP)?,
                 to: s(TO)?
             }
         ),
@@ -919,6 +935,11 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                     envelope: envelope(f)?,
                     table_bits: None,
                     bound_bits: None,
+                    // the SDK's defaults: the token's mode decides, no check flag, a new payment (no form chooses one)
+                    auditor: None,
+                    auditor_of: None,
+                    auditor_check: 0,
+                    rebuilds: None,
                 })
             }
             #[cfg(feature = "zether")]
@@ -969,6 +990,7 @@ fn confidential(op: Op, f: &Form, ctx: &Ctx) -> Option<Result<(Req, SubmitPath),
                 amount: s(AMOUNT)?,
                 valid_until_block: number(f, VALID_BLOCK)?,
                 envelope: envelope(f)?,
+                rebuilds: None,
             }),
             #[cfg(feature = "pqz")]
             Op::PqzUnshield => Req::PqzUnshield(c::PqzUnshield {

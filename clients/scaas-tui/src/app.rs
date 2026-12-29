@@ -13,6 +13,7 @@ use crate::vm::accounts::{Accounts, View};
 use crate::vm::activity::{lane_of, same_id, Activity};
 use crate::vm::backup::GATE_WORD;
 use crate::vm::ops;
+use crate::vm::registration::{End, Registration, State};
 use crate::vm::review::{Note as Said, Review, Shown};
 use crate::vm::seeds::{Dialog, Form, HiddenSet, Kind, Mark, Note, Seeds, IMPORT_WORDS};
 use crate::vm::send::{self, Req};
@@ -23,7 +24,7 @@ use ratatui::text::Line;
 use ratatui::widgets::{Block, Paragraph};
 use ratatui::Frame;
 use scaas_rpc::FailureKind;
-use scaas_sdk::account::{AccountInfo, RegistrationGas};
+use scaas_sdk::account::AccountInfo;
 use scaas_sdk::op::{KeyRef, SubmitPath, SubmitQuote};
 use scaas_sdk::vault::SeedInfo;
 use scaas_sdk::wallet::{Balances, CancelNonce, OpItem, Pay, TokenInfo, Transfer};
@@ -33,6 +34,7 @@ use std::time::{Duration, Instant};
 
 #[cfg(feature = "pqchat")]
 mod chat;
+mod registration;
 #[cfg(feature = "pqchat")]
 pub use chat::MatrixLogin;
 #[cfg(feature = "pqchat")]
@@ -138,6 +140,10 @@ pub enum Cmd {
         id: String,
         path: SubmitPath,
         serial: u64,
+    },
+    /// the reviewed registration `id` signed, exactly as reviewed (`account prepare-register`); nothing sent
+    RegisterSign {
+        id: String,
     },
     /// the prepared value `id` with the quote shown, as shown (nothing rebuilt)
     OpSubmit {
@@ -394,6 +400,7 @@ impl Cmd {
             Cmd::WalletPrepareTransfer { .. } => "wallet prepare-transfer",
             Cmd::WalletPreparePay { .. } => "wallet prepare-pay",
             Cmd::OpQuote { .. } => "op quote",
+            Cmd::RegisterSign { .. } => "account prepare-register",
             Cmd::OpSubmit { .. } => "op submit",
             Cmd::WalletPrepareCancelNonce { .. } => "wallet prepare-cancel-nonce",
             Cmd::Prepare { req, .. } => req.cli(),
@@ -529,11 +536,20 @@ pub enum Msg {
         serial: u64,
         r: R<SubmitQuote>,
     },
-    /// a registration's writes, in the order they land (a split one: `register`, then `storePqzPop`), each kept by its id,
-    /// and its transactions and gas as quoted at prepare (plan T7)
-    Writes {
+    /// a registration as `account review-register` gave it: every write unsigned, the value kept by its id
+    Registration {
         seed: String,
-        r: R<(Vec<Shown>, Option<RegistrationGas>)>,
+        r: R<Box<Registration>>,
+    },
+    /// the reviewed registration `id` signed: its writes, each kept by its id, nothing sent
+    RegisterSigned {
+        id: String,
+        r: R<Vec<Shown>>,
+    },
+    /// the registry write `id` is stored on chain already: no quote, no transaction
+    RegistryStored {
+        id: String,
+        serial: u64,
     },
     /// `submit` of the prepared value `id` (its chain and entry for the activity row): the operation's id once its row is
     /// written; an `Err` means nothing was signed or sent (CLI-TUI-0009)
@@ -721,7 +737,9 @@ impl Msg {
             Msg::ImportedKeys { r, .. } => e(r),
             Msg::Prepared { r, .. } => e(r),
             Msg::Quoted { r, .. } => e(r),
-            Msg::Writes { r, .. } => e(r),
+            Msg::Registration { r, .. } => e(r),
+            Msg::RegisterSigned { r, .. } => e(r),
+            Msg::RegistryStored { .. } => None,
             Msg::Submitted { r, .. } => e(r),
             Msg::Resumed(r) => e(r),
             Msg::OpRead { r, .. } => e(r),
@@ -791,7 +809,9 @@ impl Msg {
             Msg::ImportedKeys { .. } => "ImportedKeys",
             Msg::Prepared { .. } => "Prepared",
             Msg::Quoted { .. } => "Quoted",
-            Msg::Writes { .. } => "Writes",
+            Msg::Registration { .. } => "Registration",
+            Msg::RegisterSigned { .. } => "RegisterSigned",
+            Msg::RegistryStored { .. } => "RegistryStored",
             Msg::Submitted { .. } => "Submitted",
             Msg::Resumed(_) => "Resumed",
             Msg::OpRead { .. } => "OpRead",
@@ -1180,11 +1200,18 @@ impl App {
             // by line or page only, no jump to the end (CLI-TUI-0008 (2))
             Some(Dialog::Review { .. }) => {
                 let mut v = vec![Action::Up, Action::Down, Action::PageUp, Action::PageDown];
-                // a trade order has no path: the venue places it
-                if !self.review().is_some_and(|r| r.order) {
+                // a trade order has no path: the venue places it; nor a registration before a write's own quote
+                if !self
+                    .review()
+                    .is_some_and(|r| r.order || r.reg.as_ref().is_some_and(|g| !g.quotes()))
+                {
                     v.push(Action::Path);
                 }
-                v.extend([Action::Confirm, Action::Back, Action::Help]);
+                // a registration's outcome confirms nothing
+                if !self.review().is_some_and(Review::ended) {
+                    v.push(Action::Confirm);
+                }
+                v.extend([Action::Back, Action::Help]);
                 v
             }
             None => self.screen_actions(),
@@ -2021,9 +2048,15 @@ impl App {
                 }
             }
         }
-        self.held.entry(seed.into()).or_default().review = Some(Box::new(r));
-        self.dialog = Some(Dialog::Review { seed: seed.into() });
+        self.put_review(r);
         c
+    }
+
+    /// `r` on its seed, open.
+    fn put_review(&mut self, r: Review) {
+        let seed = r.seed.clone();
+        self.held.entry(seed.clone()).or_default().review = Some(Box::new(r));
+        self.dialog = Some(Dialog::Review { seed });
     }
 
     fn act_review(&mut self, a: Action) -> Vec<Cmd> {
@@ -2037,6 +2070,8 @@ impl App {
                 self.help = true;
                 return vec![];
             }
+            // CLI-TUI-0009's Change of 2026-12-13: signed already, so the third outcome, never "nothing signed"
+            Action::Back if self.registration_writes() => return self.registration_end(End::Left),
             Action::Back => return self.back_to_form(None),
             // a topic write's path (CLI-PQC-0021): relayed, or the payer's own transaction; built again for its review
             #[cfg(feature = "pqchat")]
@@ -2059,7 +2094,7 @@ impl App {
             Action::PageUp => r.scroll(-page, view),
             Action::PageDown => r.scroll(page, view),
             // a registry write's or a native send's path is its payer's own transaction: `p` asks the quote again
-            Action::Path if r.order => {}
+            Action::Path if r.order || r.reg.as_ref().is_some_and(|g| !g.quotes()) => {}
             Action::Path if r.fixed_path() => return vec![quote(r)],
             Action::Path => {
                 r.path = match &r.path {
@@ -2109,6 +2144,13 @@ impl App {
             let id = r.prepared.id.clone();
             self.writes += 1;
             return vec![Cmd::VaultConfirm { id }];
+        }
+        // the whole registration reviewed: exactly that value signed, nothing sent
+        if r.whole() {
+            r.busy = true;
+            let id = r.prepared.id.clone();
+            self.writes += 1;
+            return vec![Cmd::RegisterSign { id }];
         }
         let Some(q) = r.quote.clone() else {
             return vec![];
@@ -2656,42 +2698,18 @@ impl App {
                 }
                 Err(code) => self.refused(code),
             },
-            Msg::Writes { seed, r } if operation => {
+            Msg::Registration { seed, r } if operation => {
                 if on.as_ref() != Some(&seed) {
                     return vec![];
                 }
-                match r {
-                    Ok((writes, gas)) => match self.dialog.take() {
-                        Some(Dialog::Form(mut f)) => {
-                            f.busy = false;
-                            f.note = None;
-                            let mut it = writes.into_iter();
-                            let Some(first) = it.next() else {
-                                f.note = Some(REGISTERED);
-                                self.dialog = Some(Dialog::Form(f));
-                                return vec![];
-                            };
-                            let path =
-                                f.op.as_ref()
-                                    .map_or(SubmitPath::Auto { payer: None }, |o| o.path.clone());
-                            let then: Vec<Shown> = it.collect();
-                            let n = then.len() + 1;
-                            let out = self.open_review(&seed, first, path, Some(f));
-                            if let Some(rv) = self.review_mut() {
-                                // spec §5.4: a split registration is two operations, each its own review and confirm
-                                rv.step = (n > 1).then_some((1, n));
-                                rv.then = then;
-                                rv.gas = gas;
-                            }
-                            out
-                        }
-                        d => {
-                            self.dialog = d;
-                            vec![]
-                        }
-                    },
-                    Err(code) => self.refused(code),
-                }
+                self.registration(&seed, r)
+            }
+            Msg::RegisterSigned { id, r } => {
+                self.writes = self.writes.saturating_sub(1);
+                self.registration_signed(&id, r)
+            }
+            Msg::RegistryStored { id, serial } => {
+                self.registration_moved(&id, Some(serial), State::Stored)
             }
             #[cfg(feature = "dex")]
             Msg::DexRead {
@@ -2767,6 +2785,9 @@ impl App {
                         rv.void();
                         return read.into_iter().collect();
                     }
+                    Err(code) if rv.reg.is_some() => {
+                        return self.registration_end(End::Refused(code))
+                    }
                     Err("PreparedStale") => return self.back_to_form(Some(STALE)),
                     // a vault write with no gas row (CLI-PQV-0018): reviewed unquoted, so its send always takes a second review
                     Err("GasUnquoted") if rv.app => {
@@ -2797,35 +2818,24 @@ impl App {
                         .map(|(req, _)| (rv.seed.clone(), req, rv.path.clone()));
                     (rv.prepared.clone(), again)
                 });
-                // a split registration's next step: its own review, opened by this confirm's result (plan T7)
-                let next = mine.filter(|rv| !rv.then.is_empty()).map(|rv| {
-                    let (seed, form, path) = (rv.seed.clone(), rv.form.clone(), rv.path.clone());
-                    (seed, form, path, rv.then.clone(), rv.step, rv.gas.clone())
-                });
+                let writes = mine.is_some_and(|rv| rv.reg.is_some());
                 let mine = mine.is_some();
                 match r {
                     // CLI-TUI-0009: the row exists, whatever the send does: an activity row, never an error
                     Ok(op) => {
                         let (shown, again) = kept.map_or((None, None), |(s, a)| (Some(s), a));
-                        self.activity.add(op, chain, entry, shown, again);
+                        self.activity.add(op.clone(), chain, entry, shown, again);
+                        // a registration's next write: its own review, its quote once this one landed
+                        if writes {
+                            return self.registration_moved(&id, None, State::Sent(op));
+                        }
                         if mine {
                             self.close_review();
-                            if let Some((seed, form, path, then, step, gas)) = next {
-                                let mut it = then.into_iter();
-                                if let Some(first) = it.next() {
-                                    let out = self.open_review(&seed, first, path, form);
-                                    if let Some(rv) = self.review_mut() {
-                                        rv.step = step.map(|(k, n)| (k + 1, n));
-                                        rv.then = it.collect();
-                                        rv.gas = gas;
-                                    }
-                                    return out;
-                                }
-                            }
                             self.screen = Screen::Activity;
                         }
                         vec![]
                     }
+                    Err(code) if writes => self.registration_end(End::Refused(code)),
                     Err("PreparedStale") if mine => self.back_to_form(Some(STALE)),
                     Err(code) => {
                         if let Some(rv) = self.review_mut().filter(|_| mine) {
@@ -2888,6 +2898,7 @@ impl App {
                 match r {
                     Ok(state) => {
                         self.activity.state(&op, &state, false);
+                        return self.registration_followed();
                     }
                     Err(_) => {
                         if let Some(row) = self.activity.get_mut(&op) {
@@ -3010,15 +3021,24 @@ impl App {
                 if self.activity.state(op, state, true) {
                     return self.reread();
                 }
-                vec![]
+                self.registration_followed()
             }
             E::SeedUnlocked { .. }
             | E::KeystoreChanged { .. }
             | E::KeystoreMismatch { .. }
             | E::KeystoreRollback => vec![Cmd::VaultSeeds],
+            // a pool's note changed (known by its name): no screen shows a pool's notes, so nothing is redrawn, and nothing is
+            // asked for it (CLI-TUI-0003)
+            #[cfg(feature = "zether-anon")]
+            E::ZetherAnonNoteChanged { .. } => vec![],
+            #[cfg(feature = "pqz")]
+            E::PqzAnonNoteChanged { .. } => vec![],
             // the user profiles' store (CLI-UPR, plan T15): the TUI opens no user profile yet; the seeds read again, as for
             // the keystore's
-            E::ProfileIndexMismatch | E::ProfileRollback | E::ProfileDamaged => {
+            E::ProfileIndexMismatch
+            | E::ProfileRollback
+            | E::ProfileDamaged
+            | E::ProfileKeychainStale => {
                 vec![Cmd::VaultSeeds]
             }
         }

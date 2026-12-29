@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The settings screen: the session's configuration, each value in words, read from `tui.toml` at start. UNAUDITED.
 
+use super::review::{gas_cap, CHAIN_GAS, CHAIN_REGULAR_GAS};
 use super::Look;
 use crate::config::Keymap;
 use crate::vm::settings::Settings;
@@ -67,8 +68,13 @@ pub fn draw(f: &mut Frame, area: Rect, s: &Settings, look: Look) -> Range<usize>
         ),
         cap(
             "max_gas",
-            &s.caps.max_gas.to_string(),
-            &s.build.max_gas.to_string(),
+            &gas_cap(s.caps.max_gas, CHAIN_GAS),
+            &gas_cap(s.build.max_gas, CHAIN_GAS),
+        ),
+        cap(
+            "max_regular_gas",
+            &gas_cap(s.caps.max_regular_gas, CHAIN_REGULAR_GAS),
+            &gas_cap(s.build.max_regular_gas, CHAIN_REGULAR_GAS),
         ),
         cap("max_cost", &s.caps.max_cost, &s.build.max_cost),
     ];

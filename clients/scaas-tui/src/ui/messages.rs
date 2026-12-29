@@ -543,6 +543,215 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "RelayUnavailable",
         "no gateway relays topic records here: p uses your payer's transaction",
     ),
+    // scaas-sdk's codes since 2026-11-30, in its order
+    (
+        "UnderlyingFeeOnTop",
+        "the underlying charges you a fee on top: nothing is built",
+    ),
+    (
+        "PublicWrapsUnfinished",
+        "not every public wrap was made: the next call reads what landed",
+    ),
+    (
+        "LaneCommitted",
+        "a confidential operation in flight keeps this one back",
+    ),
+    (
+        "QrMalformed",
+        "a payment request whose fields contradict each other",
+    ),
+    (
+        "QrSignatureInvalid",
+        "the payment request's signature is wrong: nothing is built",
+    ),
+    ("QrExpired", "the payment request is past its expiry"),
+    ("QrPayerMismatch", "the payment request names another payer"),
+    (
+        "QrTokenNotAllowed",
+        "the payment request names another token or chain",
+    ),
+    (
+        "QrFieldUnknown",
+        "a tax field or reference on a token with no live tax class",
+    ),
+    (
+        "QrAmountNotAllowed",
+        "the payment request fixes another price",
+    ),
+    (
+        "QrAmountNotScaled",
+        "the price is no whole number of the token's shielded units",
+    ),
+    (
+        "InvoiceUnsigned",
+        "an unsigned payment request: it needs your confirmation",
+    ),
+    (
+        "TaxReadUnconfirmed",
+        "what this taxed payment was built on changed: confirm it again",
+    ),
+    (
+        "PoolSpendEventUnknown",
+        "a pool's log holds an event this build does not know",
+    ),
+    (
+        "AnonDepositUnavailable",
+        "the hidden deposit fits no path, or its fit was not read",
+    ),
+    (
+        "AnonPayeeDepositUnfit",
+        "a hidden deposit for another owner does not fit here",
+    ),
+    (
+        "AnonBlockTooSmall",
+        "the pool transaction is above the chain's block gas limit",
+    ),
+    (
+        "AnonContinuationUnfit",
+        "the withdraw's next step fits no path: nothing is sent",
+    ),
+    (
+        "AnonExitUnfit",
+        "this exit does not fit for the depositor's kind of key",
+    ),
+    (
+        "NoFittingPath",
+        "no signers of the verifier fit this chain: nothing asked",
+    ),
+    (
+        "RecipientUnverified",
+        "the token's verifier could not be read: nothing asked",
+    ),
+    ("ProofNotValid", "the proof does not verify: nothing signed"),
+    (
+        "HandoffMismatch",
+        "the handoff is not this deposit's: nothing signed",
+    ),
+    (
+        "AuditorNotListed",
+        "the auditor is not on the token's list now",
+    ),
+    (
+        "AuditorNotAssigned",
+        "the auditor is not the one the payment's check asks for",
+    ),
+    (
+        "PaymentLanded",
+        "an attempt of this payment landed: it is not built again",
+    ),
+    (
+        "KemKeyNotOwn",
+        "the KEM key on chain is not the one this wallet derives",
+    ),
+    (
+        "KemVersionDedicated",
+        "this KEM key version is dedicated to another use",
+    ),
+    (
+        "KemDedicationsUnconfirmed",
+        "the KEM key's dedications are not confirmed: confirm them first",
+    ),
+    (
+        "AnonRequestForeign",
+        "the payment request is not for this token or chain",
+    ),
+    (
+        "AnonRequestNone",
+        "the payee has no published payment request for this token",
+    ),
+    (
+        "AnonRequestUnverified",
+        "the payment request could not be verified: nothing is sent",
+    ),
+    (
+        "KemHashMismatch",
+        "the KEM key does not match its hash on chain",
+    ),
+    (
+        "AspListRefused",
+        "an association list that does not match its posted root",
+    ),
+    (
+        "OpeningRefused",
+        "the opening does not match its commitment",
+    ),
+    (
+        "CustodyAttestationRefused",
+        "the custody attestation does not verify",
+    ),
+    (
+        "AnonTierRefused",
+        "this view key cannot do that: it only reads",
+    ),
+    (
+        "RegistryReleaseUnsupported",
+        "a registry release this build does not support",
+    ),
+    (
+        "ViewKeyCheckUnconfirmed",
+        "the view key's check is not confirmed",
+    ),
+    (
+        "AnonRecipientKeyMismatch",
+        "the recipient's key is not the one the payment names",
+    ),
+    (
+        "NoFreeRelayer",
+        "every relayer of the list holds a live attempt: wait",
+    ),
+    (
+        "TaxRefusalStands",
+        "the token refused this taxed payment and nothing changed since",
+    ),
+    (
+        "RollOverNeeded",
+        "received amounts cover it: roll over, then prepare it again",
+    ),
+    (
+        "PoolReleaseUnsupported",
+        "a pool of a release this build does not know: nothing is read",
+    ),
+    (
+        "PoolIndexRefused",
+        "the pool records' index is not this wallet's last: scan again",
+    ),
+    (
+        "PaymentNonceSpent",
+        "another operation took this payment's nonce: start a new payment",
+    ),
+    (
+        "StateFull",
+        "no room for another operation: ended ones leave by themselves",
+    ),
+    (
+        "PayoutBundleNotCurrent",
+        "the payout keys are not the UA's current ones",
+    ),
+    (
+        "PayoutBundleRequired",
+        "a hidden payout needs the payee's payout keys",
+    ),
+    (
+        "PayoutBundleMismatch",
+        "the payout key is not the one this wallet holds",
+    ),
+    (
+        "SignerPathUnconfigured",
+        "the chain profile names no endpoint of the token's verifier",
+    ),
+    ("AuditExportVersion", "an audit export of another version"),
+    (
+        "MsigDexFormRefused",
+        "an msig cannot sign this form of order on this DEX",
+    ),
+    (
+        "ReceiverKindNotAccepted",
+        "the receiver's kind of UA is not taken by this operation",
+    ),
+    (
+        "TokenKeyExposureNotAccepted",
+        "the token's own key may be recovered by its verifier: not accepted",
+    ),
 ];
 
 /// The TUI's line for `code`, if it knows the code.

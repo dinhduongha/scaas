@@ -54,6 +54,7 @@ pub enum Keymap {
 pub struct Caps {
     pub max_fee_per_gas: Option<String>,
     pub max_gas: Option<u64>,
+    pub max_regular_gas: Option<u64>,
     pub max_cost: Option<String>,
 }
 
@@ -144,23 +145,41 @@ fn lower(
 
 /// The caps of `tui.toml` applied to `limits`: each may lower the build's (`build`), never raise it (`CapRaised`).
 pub fn apply_caps(caps: &Caps, build: &Limits, limits: &mut Limits) -> Result<(), Refused> {
-    if let Some(v) = lower(
+    let fee = lower(
         &build.max_fee_per_gas,
         &caps.max_fee_per_gas,
         "max_fee_per_gas",
-    )? {
+    )?;
+    let cost = lower(&build.max_cost, &caps.max_cost, "max_cost")?;
+    let max_gas = lower_gas(build.max_gas, caps.max_gas, "max_gas")?;
+    let regular = lower_gas(
+        build.max_regular_gas,
+        caps.max_regular_gas,
+        "max_regular_gas",
+    )?;
+    // every cap checked before one is applied
+    if let Some(v) = fee {
         limits.max_fee_per_gas = v;
     }
-    if let Some(v) = lower(&build.max_cost, &caps.max_cost, "max_cost")? {
+    if let Some(v) = cost {
         limits.max_cost = v;
     }
-    if let Some(g) = caps.max_gas {
-        if g > build.max_gas {
-            return Err(Refused::new("CapRaised", "max_gas"));
-        }
-        limits.max_gas = g;
-    }
+    limits.max_gas = max_gas.or(limits.max_gas);
+    limits.max_regular_gas = regular.or(limits.max_regular_gas);
     Ok(())
+}
+
+/// A gas cap asked, never above the build's. A build that names none leaves the chain's own (the block gas limit, the chain
+/// profile's transaction cap) in force; the SDK takes the lower of that and what is asked, so no value here raises it.
+fn lower_gas(
+    build: Option<u64>,
+    asked: Option<u64>,
+    what: &'static str,
+) -> Result<Option<u64>, Refused> {
+    match (build, asked) {
+        (Some(b), Some(a)) if a > b => Err(Refused::new("CapRaised", what)),
+        _ => Ok(asked),
+    }
 }
 
 #[derive(Deserialize, Default)]

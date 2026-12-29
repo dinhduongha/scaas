@@ -95,6 +95,10 @@ struct ChainProfileRow {
     verifiers: Vec<Ep>,
     #[serde(default)]
     verifier_policy: Pol,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097); read and not used in a build
+    /// without `pqz`
+    #[serde(default)]
+    pqz_signers: Vec<PqzSigner>,
     #[serde(default)]
     dexes: Vec<ListedDex>,
     #[serde(default)]
@@ -106,6 +110,31 @@ struct ChainProfileRow {
     disabled_kinds: Vec<String>,
     #[serde(default = "yes")]
     pinned_reads: bool,
+    /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain; read and not used in a build
+    /// without `zether-anon`
+    zether_pool: Option<PoolRow>,
+}
+
+/// `scaas_sdk::config::ZetherPoolRelease`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
+struct PoolRow {
+    transcript: Vec<Ep>,
+    transcript_sha256: String,
+    valid_blocks: Option<Vec<u64>>,
+}
+
+/// `scaas_sdk::PqzSignerConfig`: a cap left out is the SDK's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(not(feature = "pqz"), allow(dead_code))]
+struct PqzSigner {
+    ua: String,
+    endpoints: Vec<Ep>,
+    sig_max: Option<u32>,
+    request_max_secs: Option<u64>,
+    valid_max_secs: Option<u64>,
 }
 
 fn yes() -> bool {
@@ -120,6 +149,24 @@ enum Fam {
     Solana(SolanaFam),
     Soroban(SorobanFam),
     Sui(SuiFam),
+    Near(GenesisFam),
+    Algorand(GenesisFam),
+    Ton(TonFam),
+}
+
+/// The chain's zero state, root hash and file hash (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TonFam {
+    zero_state_root: String,
+    zero_state_file: String,
+}
+
+/// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GenesisFam {
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -128,6 +175,7 @@ struct SuiFam {
     graphql: Vec<Ep>,
     #[serde(default)]
     graphql_policy: Pol,
+    genesis_checkpoint: String,
 }
 
 #[derive(Deserialize)]
@@ -141,6 +189,7 @@ struct SorobanFam {
 #[serde(deny_unknown_fields)]
 struct SolanaFam {
     program: String,
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -152,6 +201,8 @@ struct CosmosFam {
     rest_policy: Pol,
     denom: String,
     prefix: String,
+    genesis: String,
+    initial_height: u64,
 }
 
 #[derive(Deserialize)]
@@ -169,12 +220,19 @@ fn fam(f: Fam) -> FamilyParams {
             rest_policy: pol(c.rest_policy),
             denom: c.denom,
             prefix: c.prefix,
+            genesis: c.genesis,
+            initial_height: c.initial_height,
         },
         Fam::Aptos(a) => FamilyParams::Aptos {
             chain_id: a.chain_id,
             package: a.package,
         },
-        Fam::Solana(s) => FamilyParams::Solana { program: s.program },
+        Fam::Solana(s) => FamilyParams::Solana {
+            program: s.program,
+            genesis: s.genesis,
+        },
+        Fam::Near(n) => FamilyParams::Near { genesis: n.genesis },
+        Fam::Algorand(a) => FamilyParams::Algorand { genesis: a.genesis },
         Fam::Soroban(s) => FamilyParams::Soroban {
             passphrase: s.passphrase,
             xlm_sac: s.xlm_sac,
@@ -182,6 +240,11 @@ fn fam(f: Fam) -> FamilyParams {
         Fam::Sui(s) => FamilyParams::Sui {
             graphql: eps(s.graphql),
             graphql_policy: pol(s.graphql_policy),
+            genesis_checkpoint: s.genesis_checkpoint,
+        },
+        Fam::Ton(t) => FamilyParams::Ton {
+            zero_state_root: t.zero_state_root,
+            zero_state_file: t.zero_state_file,
         },
     }
 }
@@ -232,11 +295,27 @@ pub fn parse(text: &str) -> Result<Vec<ChainProfile>, Refused> {
             max_valid_secs: p.max_valid_secs,
             verifiers: eps(p.verifiers),
             verifier_policy: pol(p.verifier_policy),
+            #[cfg(feature = "pqz")]
+            pqz_signers: (p.pqz_signers.into_iter())
+                .map(|s| scaas_sdk::PqzSignerConfig {
+                    ua: s.ua,
+                    endpoints: eps(s.endpoints),
+                    sig_max: s.sig_max,
+                    request_max_secs: s.request_max_secs,
+                    valid_max_secs: s.valid_max_secs,
+                })
+                .collect(),
             dexes: p.dexes,
             wrappers: p.wrappers,
             l1_fee: p.l1_fee,
             disabled_kinds: p.disabled_kinds,
             pinned_reads: p.pinned_reads,
+            #[cfg(feature = "zether-anon")]
+            zether_pool: p.zether_pool.map(|z| scaas_sdk::config::ZetherPoolRelease {
+                transcript: eps(z.transcript),
+                transcript_sha256: z.transcript_sha256,
+                valid_blocks: z.valid_blocks,
+            }),
             family_params: p.family_params.map(fam),
         })
         .collect())

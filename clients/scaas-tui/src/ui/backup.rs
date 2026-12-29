@@ -282,8 +282,8 @@ fn intro(kind: Kind) -> &'static [&'static str] {
             "another one. Path: empty (auto), gateway or self-relay. Ctrl-Y signs it.",
         ],
         Kind::Op(Op::Register) => &[
-            "pqz key, kem: yes or no. The payer's transaction sends the registry writes;",
-            "a split one is two operations, each reviewed. Nothing is signed before Ctrl-Y.",
+            "pqz key, kem: yes or no. Every write is reviewed first; nothing is signed before",
+            "Ctrl-Y. Each write is then the payer's own transaction, confirmed on its own.",
         ],
         Kind::Op(Op::NativeSend) => {
             &["The value in wei, to an address; no calldata. Nothing is signed before Ctrl-Y."]
@@ -308,6 +308,15 @@ fn intro(kind: Kind) -> &'static [&'static str] {
         Kind::Op(Op::Chat(_)) => {
             &["A text to the Matrix room (classical encryption). Nothing is signed."]
         }
+        Kind::Op(Op::Wrap | Op::WrapLeg | Op::AddReserve | Op::WrapToUa) => &[
+            "Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y.",
+            "fee on top: yes if the underlying charges you a fee on top of the amount.",
+        ],
+        #[cfg(feature = "dex")]
+        Kind::Op(Op::DexWrapOrder) => &[
+            "Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y.",
+            "fee on top: yes if the underlying charges you a fee on top of the amount.",
+        ],
         Kind::Op(_) => {
             &["Path: empty (auto), gateway or self-relay. Nothing is signed before Ctrl-Y."]
         }

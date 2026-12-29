@@ -509,12 +509,17 @@ impl Instance {
 
     /// The open review read to its end and its quote in, then `Ctrl-Y` past the settle interval (CLI-TUI-0008).
     pub fn confirm(&mut self) {
+        self.confirm_at("Ctrl-Y: sign and send", "max cost");
+    }
+
+    /// [`Self::confirm`] of a review whose prompt starts with `prompt` and whose last figures hold `figures`.
+    pub fn confirm_at(&mut self, prompt: &str, figures: &str) {
         self.wait_long(
             Duration::from_secs(120),
             "Every line below is what you sign",
         );
         let mut downs = 0;
-        while !self.text().contains("Ctrl-Y: sign and send") {
+        while !self.text().contains(prompt) {
             self.key(b"\x1b[B");
             downs += 1;
             assert!(
@@ -524,7 +529,7 @@ impl Instance {
                 self.text()
             );
         }
-        self.wait_long(Duration::from_secs(60), "max cost");
+        self.wait_long(Duration::from_secs(60), figures);
         // the quote's lines came in after the first pass: read again from the top to the end (each read empties what was
         // seen, CLI-TUI-0008)
         for _ in 0..downs + 5 {
@@ -532,9 +537,13 @@ impl Instance {
         }
         loop {
             self.key(b"\x1b[B");
-            if self.text().contains("Ctrl-Y: sign and send") {
+            if self.text().contains(prompt) {
                 break;
             }
+        }
+        // a prompt over more than one line: its last line drawn too
+        for _ in 0..3 {
+            self.key(b"\x1b[B");
         }
         std::thread::sleep(Duration::from_millis(800));
         self.p.write(b"\x19");

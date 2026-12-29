@@ -348,8 +348,9 @@ async fn b3_node_list() {
 }
 
 /// Plan B3 (owner 2026-11-28, 2 and 3): a UA of a PQ kind (FN-DSA-512, `0x0132`, with its KEM key; no PQZ key) registered
-/// through the TUI on the world's chain: each step the SDK gives is reviewed and confirmed on its own (the payer the picker's
-/// default, the quote from the SDK's reference gas rows), the activity shows each landed. Asked again, the registration is
+/// through the TUI on the world's chain: the whole registration reviewed and signed, then each write the SDK gives quoted
+/// and confirmed on its own once the one before it landed (the payer the picker's default, the quote from the SDK's
+/// reference gas rows), the activity shows each landed. Asked again, the registration is
 /// refused by name: the registry holds it. The stream scanned.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "needs anvil, forge, cast and smartcontracts/evm/lib (gate tui-b3-chain)"]
@@ -374,29 +375,32 @@ async fn b3_register() {
     );
     let steps = a
         .text()
-        .split("Step 1 of ")
+        .split("Write 1 of ")
         .nth(1)
         .and_then(|t| t.split(':').next()?.trim().parse::<usize>().ok())
-        .unwrap_or(1);
+        .expect("the first write's place on the review");
+    a.confirm_at("Ctrl-Y: sign this registration", "signatures");
+    println!("[register] signed, {steps} write(s)");
     for k in 1..=steps {
-        if k > 1 {
-            a.wait_long(
-                std::time::Duration::from_secs(180),
-                &format!("Step {k} of {steps}"),
-            );
-        }
-        a.confirm();
-        println!("[register] step {k} of {steps} confirmed");
+        a.wait_long(
+            std::time::Duration::from_secs(180),
+            &format!("Write {k} of {steps}: "),
+        );
+        a.confirm_at("Ctrl-Y: send this write", "max cost");
+        println!("[register] write {k} of {steps} confirmed");
     }
     // the activity (the confirm opens it): every step landed
     a.wait("[Activity]");
     let landed = |b: &[u8]| {
         let t = pty::screen(b).contents();
-        t.matches("landed  register  anvil").count() >= steps
+        t.lines()
+            .filter(|l| l.contains("landed  ") && l.contains("  anvil"))
+            .count()
+            >= steps
     };
     assert!(
         a.p.wait_until(std::time::Duration::from_secs(180), landed),
-        "not every step landed\n{}",
+        "not every write landed\n{}",
         a.text()
     );
     println!("{}", a.text());
@@ -405,7 +409,7 @@ async fn b3_register() {
     a.wait("the registry holds this key's registration already");
     assert!(a.quit().success());
     scanned(&a);
-    println!("b3_register: {steps} step(s) landed, the second ask refused");
+    println!("b3_register: {steps} write(s) landed, the second ask refused");
 }
 
 /// A Normal token created by the deployer through the factory's `createToken` (kind 0, release 1; `cast`), its config

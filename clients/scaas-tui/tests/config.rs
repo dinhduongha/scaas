@@ -20,18 +20,29 @@ fn code<T: std::fmt::Debug>(r: Result<T, scaas_tui::Refused>) -> &'static str {
 
 #[test]
 fn caps_lower_only() {
-    let build = Limits::default();
+    // a build that names its gas caps (the SDK's default names none: the chain's own hold, ARCH-POS-0033)
+    let build = Limits {
+        max_gas: Some(16_777_216),
+        max_regular_gas: Some(8_000_001),
+        ..Limits::default()
+    };
     let up = |s: &str| (s.parse::<u128>().unwrap() + 1).to_string();
     let down = |s: &str| (s.parse::<u128>().unwrap() - 1).to_string();
     let caps = |f: Option<String>, g: Option<u64>, c: Option<String>| Caps {
         max_fee_per_gas: f,
         max_gas: g,
         max_cost: c,
+        max_regular_gas: None,
+    };
+    let regular = |g: u64| Caps {
+        max_regular_gas: Some(g),
+        ..Caps::default()
     };
     // one above the build's, one cap at a time: refused
     for c in [
         caps(Some(up(&build.max_fee_per_gas)), None, None),
-        caps(None, Some(build.max_gas + 1), None),
+        caps(None, Some(16_777_217), None),
+        regular(8_000_002),
         caps(None, None, Some(up(&build.max_cost))),
     ] {
         let mut l = Limits::default();
@@ -42,20 +53,19 @@ fn caps_lower_only() {
     let mut l = Limits::default();
     let c = caps(
         Some(down(&build.max_fee_per_gas)),
-        Some(build.max_gas - 1),
+        Some(16_777_215),
         Some(down(&build.max_cost)),
     );
     assert_eq!(code(apply_caps(&c, &build, &mut l)), "Ok");
     assert_eq!(l.max_fee_per_gas, down(&build.max_fee_per_gas));
-    assert_eq!(l.max_gas, build.max_gas - 1);
+    assert_eq!(l.max_gas, Some(16_777_215));
+    assert_eq!(code(apply_caps(&regular(8_000_000), &build, &mut l)), "Ok");
+    assert_eq!(l.max_regular_gas, Some(8_000_000));
+    assert_eq!(l.max_gas, Some(16_777_215), "one cap leaves the other");
     assert_eq!(l.max_cost, down(&build.max_cost));
     // the build's own value: kept; not a number: refused
     let mut l = Limits::default();
-    let same = caps(
-        Some(build.max_fee_per_gas.clone()),
-        Some(build.max_gas),
-        None,
-    );
+    let same = caps(Some(build.max_fee_per_gas.clone()), build.max_gas, None);
     assert_eq!(code(apply_caps(&same, &build, &mut l)), "Ok");
     let bad = caps(None, None, Some("1e18".into()));
     assert_eq!(
@@ -68,6 +78,12 @@ fn caps_lower_only() {
         code(apply_caps(&t.caps, &build, &mut Limits::default())),
         "CapRaised"
     );
+    // a build that names no gas cap: the value asked is kept, and the SDK takes the lower of it and the chain's own
+    let mut l = Limits::default();
+    assert_eq!((l.max_gas, l.max_regular_gas), (None, None));
+    assert_eq!(code(apply_caps(&t.caps, &Limits::default(), &mut l)), "Ok");
+    assert_eq!(l.max_gas, Some(99_999_999_999));
+    assert_eq!(l.max_regular_gas, None);
 }
 
 #[cfg(unix)]
