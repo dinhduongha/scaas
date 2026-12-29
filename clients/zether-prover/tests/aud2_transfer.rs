@@ -161,12 +161,12 @@ fn aud2_statement_and_transcript_order() {
     }
 }
 
-/// The built form's op tag, its id and a longer statement: the decoder alone refuses each, by name.
+/// The built form's op tag, its id, a longer statement and a fee of another name mod r: the decoder alone refuses each, by name.
 #[test]
 fn aud2_domain_negatives_alone() {
     let g = Gens::<C>::new();
     let cases = domain_cases(&g);
-    assert_eq!(cases.len(), 6);
+    assert_eq!(cases.len(), 8);
     for c in cases {
         assert!(c.alone, "{}: a line fails", c.id);
         let r = SecondTransferStatement::<C>::decode(&c.statement);
@@ -243,9 +243,9 @@ fn aud2_negatives_alone() {
     let cases = transfer_cases(&g);
     for c in &cases {
         only(&g, c).unwrap();
-        // drawn as its control is: but for another Y_c, which the salt covers, the row differs by its change alone
+        // drawn as its control is: but for another auditor's key, which the salt covers, the row differs by its change alone
         let of = &controls[usize::from(c.auditor)].0;
-        if c.statement.y_c == of.y_c {
+        if (c.statement.y_c, c.statement.multi.y_a) == (of.y_c, of.multi.y_a) {
             let salts = [&c.statement, of].map(|s| s.multi.header.salt);
             assert_eq!(
                 salts[0], salts[1],
@@ -257,9 +257,10 @@ fn aud2_negatives_alone() {
     let has = |by| cases.iter().any(|c| c.by == by && !c.auditor);
     for j in 0..2 {
         assert!(has(By::Line("E6''", j)) && has(By::Line("E6'", j)));
-        assert!(has(By::OwnWeight(j)));
+        assert!(has(By::OwnWeight(j)) && has(By::Line("E7", j)));
         assert!(has(By::Line("auditor off but A_aud != O", j)));
     }
+    assert!(has(By::Line("E8", 0)));
     // a wrong D_aud_j without the state's copy: C reads no amount of its copy
     let c = cases
         .iter()
