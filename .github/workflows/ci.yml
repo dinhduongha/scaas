@@ -1483,6 +1483,9 @@ jobs:
           (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-rust,set-$PQZ_SET,prove,test-hooks,pool-circuit-cache-on-demand" --test pool_oom_cold)
           # PQZL=c (ffi/run.sh's C-only configuration) compiles every test target: build only (L0 review group 9, Codex R-13)
           (cd ffi && cargo test --locked --release --no-default-features --features "pqzl-c,set-$PQZ_SET,prove,test-hooks" --tests --no-run)
+          # CLI-UAL-0042: the raw decryption is not nameable without hazmat (compile_fail doctests)
+          (cd ffi && cargo test --locked --release --doc)
+          (cd pqzl/rust && cargo test --locked --release --doc)
       # R_TXM2 M = 8, A = 1 at n2048-kmax1024 (plan 2026-12-27-second-auditor P1): the C prover needs about 4 GB there, more than
       # pqz-ffi's C arena, so pqzl-c refuses the form and Rust proves it; then the C prover and both C verifiers beside Rust
       # on it, in an arena of its own (the only run of the C prover on that form outside pqz-gate.yml)
@@ -1494,9 +1497,6 @@ jobs:
             (cd ffi && cargo test --locked --release --no-default-features --features "$b,set-$PQZ_SET,prove,test-hooks" --test arena_refusal)
           done
           (cd pqzl/rust && cargo test --locked --release --no-default-features --features "set-$PQZ_SET,sv,test-hooks,c-oracle" --test aud2 -- --ignored --nocapture aud2_c_core_proves_the_largest_form)
-          # CLI-UAL-0042: the raw decryption is not nameable without hazmat (compile_fail doctests)
-          (cd ffi && cargo test --locked --release --doc)
-          (cd pqzl/rust && cargo test --locked --release --doc)
       # the browser wallet's module (L0 review group 15, Fable V-2: a P1 unseen from L0 Task 16 on): built at the job's
       # set, no import (its loader refuses any), then its run.sh (wasm = native over opening.json, the raw ABI, the loader)
       - uses: actions/setup-node@v7
