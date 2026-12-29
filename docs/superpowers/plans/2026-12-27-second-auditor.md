@@ -132,7 +132,10 @@ the last resort, for a chain where none of them serves.
   about 113,600 B at `n2816-kmax65536`) and about 96,200 B at `n2304-kmax4096`; computed, not measured
   (`runs/2026-12-29-second-auditor-sizes-summary.txt`, on the PQZ stream's branch). The PQZL forms with C take a
   proof limit of their own under their new ids, 147,456 B at every set; the built ids keep 98,304 B; the largest
-  input at that limit is 511,909 B, inside `MAX_INPUT` 524,288 B (SAU-0025). P1 builds it.
+  input at that limit is 511,909 B, inside `MAX_INPUT` 524,288 B (SAU-0025). P1 builds it. The core builds that form
+at every set; a token admits it only where its release was deployed with the payee cap 8 (SAU-0022, P9). The probes
+show, per set, whether eight payees with both auditors need a per-transaction cap above 2^24 regular gas: at
+`n2048-kmax1024` the calldata is derived at about 274,000 B against about 261,909 B.
 - [ ] **Rows and blocks of every form, with them.** From the same counts, per form and set: randomness groups,
   `R_q`-linear rows, evaluation equations, binary polynomials, exact ℓ2 norm blocks and the witness dimension,
   against what the two implementations hold today (`shape_ok` in the Rust relation; `MAXG`, `NTXQ`, `NTXE`, `NBIN`
@@ -364,6 +367,10 @@ routing; every entry declared in the ABI.
   `PqzSet.sol` is installed here**, generated with `S_AUD2` (never edited): the gate's `gen_set.py --all --check`
   compares the installed copy, so it is in place before P6 and P7 only checks it; the per-set forge run with it (on
   CI) shows no built pin moved.
+- [ ] **Every form, at every set** (SAU-0022, owner 2026-12-29): `R_TXM2` for `M ∈ {1, 2, 4, 8}` with `A` 0 and 1,
+  the eight-payee form with both auditors among them. No payee cap in `set.toml`, in the generator or in the core:
+  the cap is the contracts' constant (P9). Test: the generator's list of forms holds all eight `(M, A)` at every
+  set.
 - [ ] **The proof limit of the two new PQZL ids** (SAU-0025, owner 2026-12-29): 147,456 B at every set under
   `PQZL_AUD2_ID` and `PQZL_AUD2_SPLIT_ID`, from the generator, wherever the built per-id limit is read (the codec, the
   two verifiers, the FFI, the precompile plugin's input check, `PqzSet.sol`). Properties: the built PQZL ids keep
@@ -406,7 +413,8 @@ routing; every entry declared in the ABI.
   table; `e2_c` drawn last in the group and, in `R_TXS2`, last from `seed_leg`; the equal-key guard before any
   ciphertext leaves; ciphertexts equal to the built form's only under the same group membership and accepted sampling
   counter (SAU-0022; at `M = 4`, `A = 0` they differ at `n2048-kmax1024` and `n2304-kmax4096`); every form inside P1's
-  capacities in Rust and in the C oracle, its two records present and met.
+  capacities in Rust and in the C oracle, its two records present and met; **all eight forms `(M, A)` are built,
+  proved and verified at every set**, `M = 8` with `A = 1` included, on every backend that proves `M = 8` today.
 - Tests: rows 2, 3, 4 (PQZ). Mutants: C's copy at window 0 for every leg; group size `S_AUD` with `A = 1`; the
   equal-key guard off; digits of C's row untied from the payee's. Reports the measured proof and statement bytes of
   every form against task 0's figures and the two limits; a form past a limit returns to the owner. Proof vectors and
@@ -526,6 +534,14 @@ routing; every entry declared in the ABI.
   (`M = 1`) and refused elsewhere; three openings bound by what the payer signs; `OpUnsupported` for several payees
   on an opening token, before any field is looked at; a named auditor or flag with `A = 0` answers the twin's
   `AuditorForbidden`.
+- [ ] **The payee cap with both auditors** (SAU-0022). Properties: an immutable of the implementation, given at the
+  release's deployment and checked there to be 1, 2, 4 or 8 (a named revert otherwise); no source constant, nothing
+  in `PqzSet.sol`; a declared view gives it; the entry refuses a larger `M` with `A = 1` by its own named error with
+  `(m, cap)` before a key is loaded or a proof verified; `A = 0` is not capped; the value reaches the entry's body
+  as an argument, so no linked library's or body module's code hash depends on it. Tests and mutants: SAU-0022's.
+  **If the immutable does not fit** the release pins or the link closure as built (the read of them says it does:
+  the verifier's precompile and proof system are implementation immutables already), stop and report it: the
+  fallback is a compile-time constant, which is Fable's to write into the spec first.
 - Tests: rows 2, 5, 6, 7, 8, 16, 21, 23. Mutants: version check dropped; split fields accepted on a `PRECOMPILE`
   token; each new word of the auth struct (`secondAuditorUA`, `secondAuditorKeyVersion`, `payId`, `recordMode`) left
   out of the signed struct or the binding, one at a time.
@@ -614,8 +630,11 @@ routing; every entry declared in the ABI.
   nothing is logged; the payee's read reports on an opening token whether C's copy and opening are the seed's; the
   option on the pool's taxed payout, both steps planned before the first; before any step A with C the fit of both
   ways out of the record, the refusal when none fits, the confirmation's sentence when one does, and the review's line
-  on a step A without a reference (SAU-0070); an opening-only form refused for a token without the opening. Tests:
-  rows 13, 24, 25, 30, 10.
+  on a step A without a reference (SAU-0070); an opening-only form refused for a token without the opening; **the
+  payee cap with both auditors read from the token's view** (SAU-0022), never from a chain list or a chain profile,
+  a larger `M` refused by the entry's name before a proof with the cap and the sentence that a larger payment is
+  several payments, nothing split by the SDK itself. Tests: rows 13, 24, 25, 30, 10, and SAU-0022's SDK cases (a
+  token whose view says 4 and one whose view says 8).
 
 ## Common tasks
 
@@ -625,7 +644,9 @@ routing; every entry declared in the ABI.
   and `selector_audit/`, both directions; job JSON in named fields, unknown fields and hex forms refused; the final
   refusals of SAU-0004 end a job at once, no other job reported `dead` while valid; the pool rows as the pool's, the
   taxed pool payout's as its twin's, admission included; the index aid, which takes the two second-auditor words
-  before it reads an entry and refuses without them; a job the chain cannot include refused `TX_EXCEEDS_CHAIN_LIMIT`.
+  before it reads an entry and refuses without them; a job the chain cannot include refused `TX_EXCEEDS_CHAIN_LIMIT`;
+  a PQZ transfer job with both auditors over the token's payee cap refused by the entry's name, the cap read from
+  the token's view at the job's intake and never from the node's configuration (SAU-0022; test: views 4 and 8).
   The node never chooses C and never decrypts. Tests: rows 12, 13 (the node's fit refusal, per chain profile), 15 (the
   index as a reader: words not supplied, refused), and each JSON refusal by its name (an unknown field, a hex form,
   `recordMode` on the taxed job). Suites: `cargo test`, clippy, the e2e. Note for operators on the job shape.
@@ -659,7 +680,10 @@ routing; every entry declared in the ABI.
   one measured gas row per entry and form, the deploy gas of every new module and library against the block and the
   2^24 cap, the fit refusals per chain profile (row 13). Link closure and environment pins before the freeze. A
   deploy-script change runs the node e2e deploy before the merge. The on-chain run (`matrix.sh`) with entries of every
-  form.
+  form. **Which deployment has which payee cap** (SAU-0022): the deploy script takes the value as a named
+  variable, default 4, and refuses any but 1, 2, 4 and 8 before it sends; the deploy record of each release names
+  the value, checked against the view of a token of that release after the deploy; a release with another value is
+  a new catalogue version, verified on the explorer with its constructor arguments.
 
 ### X3 — Documents
 
@@ -680,7 +704,10 @@ routing; every entry declared in the ABI.
 - [ ] One command per SDK call that takes or returns C; the binding rows; the signer wrappers. Properties as SAU-0071
   states them. How each command takes its inputs: `--second-auditor` a public UA on the command line; C's key from the
   profile; a `salt` from the invoice file or standard input, never a flag; a proof for the excepted class from a file,
-  bounded; no secret, seed, opening or view key on a command line or in a log. Tests: row 31 (CLI and bindings).
+  bounded; no secret, seed, opening or view key on a command line or in a log; the PQZ transfer's command shows the
+  token's payee cap with both auditors, as the SDK read it, and prints the SDK's refusal of a larger `M` with its
+  sentence (SAU-0022); the binding rows carry the cap as a field of what the SDK returns. Tests: row 31 (CLI and
+  bindings).
   Mutants: a secret accepted as a flag's value; C filled from the profile; C's `read` making a request after its
   outcome. After `capped dotnet`, `dotnet build-server shutdown`.
 

@@ -396,7 +396,46 @@ group: 64 / 96 / 128 / 128 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax1
 ([CTR-PQZ-0026](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) with `M ∈ {1, 2, 4, 8}` legs, the row of
 SAU-0020 for every leg, and groups of `s` legs with `s = S_AUD` when `A = 0` and `s = S_AUD2` when `A = 1`: `G = ⌈M /
 s⌉`, `g(j) = ⌊j / s⌋`, `w_j = j mod s`, `v_f` in group 0. A form is `(M, A)`. The payment to one payee is `M = 1`.
+The core builds every form, `M ∈ {1, 2, 4, 8}` with `A` 0 and 1, at every set: one core for every chain, and no
+payee limit in `set.toml`.
 
+- <a id="SAU-0022-cap"></a>**The payee cap with both auditors is the deployment's value, default 4 (owner
+  2026-12-29; its form a controller call the owner may override).** A transfer with both auditors (`A = 1`) takes at
+  most as many payees as the release was deployed with: 1, 2, 4 or 8, the most the core builds. Any deployment may
+  set it; no kind of chain is tied to a value, and which chain's figures carry eight stands only in
+  [SAU-0060](#SAU-0060)'s tables. The rule is one on every chain: the token's own value decides.
+  - **Where it is held.** An immutable of the implementation, given when the release is deployed (the deploy
+    script's variable, default 4) and checked there to be 1, 2, 4 or 8, else the deployment reverts by name. It is no
+    source constant and no value of `set.toml` or `PqzSet.sol`, so no rebuild is needed for another value. This fits
+    how releases are pinned: the verifier's precompile and proof system are implementation immutables given at the
+    deployment already ([CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)), and a catalogue entry records the code
+    hashes of what was deployed. The value is held by the implementation and handed to the entry's body as an
+    argument, so that no linked library's and no body module's code hash depends on it and the link closure of a
+    release is the same for every value.
+  - **The view** `secondAuditorBothMaxPayees()` gives it. **The entry** refuses `M` above it when `A = 1` with
+    `SecondAuditorPayeesOverCap(uint256 m, uint256 cap)`, before any key is loaded and any proof is verified; `M`
+    is the statement's. On an opening token several payees are `OpUnsupported()` first, as built.
+  - **The SDK, the node and the CLI read the cap from the token's view**, never from a list of chains, a chain
+    profile or a configuration of their own, and refuse a larger `M` by the entry's name before a proof is made and
+    before anything is signed; the SDK's refusal carries the cap and says that a larger payment is several payments,
+    which it does not split by itself. The verifier service refuses what the contract refuses, by the same name.
+  - **Raising it is a new release.** A release with a larger value is a new version in the factory's catalogue, with
+    its own implementation address and code hash; its deploy record names the value, and the view tells two
+    releases apart on chain. Tokens already created keep the value of their release: nothing deployed is upgraded.
+  - **Not capped:** `A = 0` (C alone, to `M = 8`), Zether's transfer, the taxed forms and the pool forms.
+  - **Why the default is 4.** With eight payees and both auditors the calldata at `n2048-kmax1024` is derived at
+    about 274,000 B, over the about 261,909 B that a cap of 2^24 regular gas a transaction allows, and the default
+    set needs about 100 M gas in one block ([SAU-0060](#SAU-0060)). A deployment with the value 8 at
+    `n2048-kmax1024` therefore needs a chain whose per-transaction cap is above 2^24 regular gas; whether the other
+    sets need that is shown by the probes. On a chain whose own figures do not hold a form its token's cap admits,
+    the run-time refusal of [SAU-0061](#SAU-0061) stands as for every form.
+  - Tests: on a release deployed with 4, `M = 8`, `A = 1` refused by the name with `(8, 4)` and nothing written,
+    `M = 4`, `A = 1` and `M = 8`, `A = 0` landing (the controls); the same statement landing on a release deployed
+    with 8; the view equal to the deployed value for each of 1, 2, 4 and 8; a deployment with 0, 3 or 16 reverting;
+    the libraries' and modules' code hashes equal between a release with 4 and one with 8; the SDK, the node and the
+    CLI refusing on a token whose view says 4 with zero proofs and zero sends, and passing on one whose view says 8
+    with no other input changed. Mutants: the entry's check dropped; the check applied with `A = 0`; the deploy
+    check dropped; a reader taking the cap from the chain profile or a constant of its own.
 - **Statement.** The op 7 statement with: its own op tag; the id of [SAU-0025](#SAU-0025); one word `payId` after
   the debit header; `pk_c` after `pk_a` (or after the legs' keys when `A = 0`); `v_{c,j}` after the state's copies.
   Header word 14 `auditorOn` is `A`. The decoder reads `(M, A)` from the words and then requires the exact length,
@@ -554,7 +593,8 @@ hash is written by hand.
   113,600 B at `n2816-kmax65536`, and about 96,200 B at `n2304-kmax4096`: over or at 98,304 B. These figures are
   **computed, not measured** (the Task 0 sizes summary of the plan); the core task's measured proofs replace them.
   `MAX_INPUT` 524,288 B stays: the largest input at the new limit is 5 + 364,448 + 147,456 = 511,909 B (`R_TXM2`,
-  `M = 8`, `A = 1`, `n2816-kmax65536`). Tests: under each of the two ids a proof of 147,456 B is inside the bound and
+  `M = 8`, `A = 1`, `n2816-kmax65536`). The limit holds the eight-payee form with both auditors, which the core builds
+  at every set and a token admits only where its release was deployed with the value 8 ([SAU-0022](#SAU-0022-cap)). Tests: under each of the two ids a proof of 147,456 B is inside the bound and
   one of 147,457 B is refused by the bound's own name; a proof over 98,304 B is still refused under every built PQZL
   id (the control: the same bytes under the new id pass the bound); the largest input of every generated form at
   the limit is inside `MAX_INPUT`, per set.
@@ -767,7 +807,8 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 placed where the state's auditor's checks stand today, before them; cheap first; every refusal before the proof and
 before any state change. Named errors of this spec: `SecondAuditorRequired()`, `SecondAuditorKeyMissing(bytes32)`,
 `SecondAuditorKeyMoved(bytes32, uint64, uint64)`, `SecondAuditorAsParty(bytes32)`, `RecordModeUnsupported(uint8)`,
-`NoSecondAuditorCopy(uint8)`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
+`NoSecondAuditorCopy(uint8)`, `SecondAuditorPayeesOverCap(uint256, uint256)` (more payees with both auditors than
+the token's deployed value, [SAU-0022](#SAU-0022-cap)); reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
 opening), `OpUnsupported()` (several payees on an opening token; a form or tag the set does not generate; an
 opening-only one on a token without the opening, [SAU-0021](#SAU-0021)), and every refusal of the built twin. On an
 `OFFCHAIN` token the verdict's checks are the built ones with the id of SAU-0025 (step A with C: the built pool id and
@@ -1399,7 +1440,7 @@ taxed and the pool rows, and [pq-zero-knowledge.md](../../contracts/pq-zero-know
 | PQZ, taxed, opening token, no hidden fee, both | 7.41 M + 50.33 M = 57.74 M | 0.15 M + 2.97 M | **about 60.9 M: over 60 M** |
 | PQZ, taxed, opening token, no hidden fee, C alone | 54.75 M with no auditor | the same | about 57.9 M: fits |
 | PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.9 M | about 53.3 M: fits |
-| PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | does not fit 60 M; the proof is computed at about 96,200 B, inside the 147,456 B limit of the forms with C ([SAU-0025](#SAU-0025)) |
+| PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | does not fit 60 M (about 100 M in one block); the proof is computed at about 96,200 B, inside the 147,456 B limit of the forms with C ([SAU-0025](#SAU-0025)). A token refuses it unless its release was deployed with the payee cap 8; the default is 4 ([SAU-0022](#SAU-0022-cap)); at `n2048-kmax1024` its calldata is derived at about 274,000 B, over what the 2^24 cap allows |
 | PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.45 M state | to measure; 2.7 M regular left |
 | PQZ pool, step B with C, opening token, both | 14.59 M + 46.83 M = 61.42 M: 1.42 M over 60 M today ([§10 of the twin's spec](2026-12-22-pqz-pool-taxed-payment.md)) | 0.16 M + 2.97 M | **about 64.5 M: over 60 M**; there the taxed step B is the record's one way out ([SAU-0070](#SAU-0070)) |
 | PQZ pool, step A with C, `PRECOMPILE`, link on | 8,575,240 execution + 1,664,640 state (`test/vectors/pqz-pool-gas/`; its calldata-floor figure is not in the table) | two more words (`secondAuditorUA` and the nullifier record's `recipient`: two slots, about 0.2 M state; with the
@@ -1465,7 +1506,11 @@ refusal at run time is the last resort, for a chain where none of them serves. T
 limits before proving ([PTX-0041](2026-12-22-pqz-taxed-payment.md#PTX-0041)); the node refuses what the chain cannot
 include (`TX_EXCEEDS_CHAIN_LIMIT`). No form is disabled on a chain by this spec
 ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). The token accepts every form its set generates: no entry has a
-gas, block or width condition, and the generator leaves no form out for gas. The merged pool payout with C is built
+gas, block or width condition, and the generator leaves no form out for gas. One limit of the token is not a
+figure of the connected chain: the payee cap of a PQZ transfer with both auditors, the value its release was
+deployed with, 1, 2, 4 or 8, default 4 ([SAU-0022](#SAU-0022-cap)). The core builds every form
+under it and over it; the SDK, the node and the CLI hold every form too and read the cap from the token's view. The
+merged pool payout with C is built
 beside the two-step payout whatever its figure against 2^24. The measured figures are the data of that refusal and a
 report to the owner; none removes a form and no contract task waits for one. Reported with their numbers: the taxed
 payment on an opening token with both auditors at 60 M; the merged pool payout against 2^24; the step B with C on an
@@ -1510,7 +1555,7 @@ through the reader), and `disclose`. No gas figure in code: the rows are data (S
 
 | Refused by the SDK, before signing and before proving | Name |
 |---|---|
-| what the contract would refuse at the landing, decided from the build read: the steps of SAU-0004, `FULL` with `A = 0`, the record mode, several payees on an opening token, a form or tag not generated at the set, an opening-only one on a token without the opening | the contract's own name (SAU-0032) |
+| what the contract would refuse at the landing, decided from the build read: the steps of SAU-0004, `FULL` with `A = 0`, the record mode, several payees on an opening token, more payees with both auditors than the token's view `secondAuditorBothMaxPayees()` gives (the refusal says that a larger payment is several payments), a form or tag not generated at the set, an opening-only one on a token without the opening | the contract's own name (SAU-0032) |
 | a call that has no form with C: a pool deposit, a burn, an unshield, a public withdraw (§1) | `SecondAuditorFormUnsupported` |
 | a payment from a balance that does not fit the connected chain (SAU-0061) | `TX_EXCEEDS_CHAIN_LIMIT`, the node's name too |
 | a pool payout whose continuation would not fit, or whose fit cannot be read | the pool SDK's own refusal, as built (on PQZ `AnonContinuationUnfit`) |
@@ -1574,7 +1619,8 @@ L7).** SPECIFIED; built after the SDK option, each in its layer's order.
 `guard.rs`, `mtxSelectors`, `_uaAllowed` and `selector_audit/`, both directions; the taxed row priced as its twin. Job
 JSON in named fields, `secondAuditorUA`, `secondAuditorKeyVersion`, `payId` and on the transfer `recordMode` among
 them; an unknown field or an old hex form is refused by name; a job the chain cannot include is
-`TX_EXCEEDS_CHAIN_LIMIT` (SAU-0061). The refusals of SAU-0032 are reported by name; those SAU-0004 lists as final end
+`TX_EXCEEDS_CHAIN_LIMIT` (SAU-0061); a PQZ transfer job with both auditors and more payees than the token's view
+gives is refused by the entry's name, the cap read from the token ([SAU-0022](#SAU-0022-cap)). The refusals of SAU-0032 are reported by name; those SAU-0004 lists as final end
 the job at once, and for every other the node reports no job `dead` while it is valid. The pool entries follow the
 pool's rows ([NODE-JOB-0030](../../decisions/NODE-JOB-0030.md)); the taxed pool payout with C its twin's, admission
 included ([ZPX-0015](2026-12-22-zether-pool-taxed-payment.md#ZPX-0015),
@@ -2000,6 +2046,13 @@ ahead, data written ahead, storage, linked libraries); that refusal is the last 
 them serves ([SAU-0061](#SAU-0061)). This replaces the answer of 2026-12-27 on the merged pool payout with C (measured first, and
 offered with the two-step payout only if it did not fit 2^24): the merged payout with C is built. The contract tasks
 wait for the size probe only, not for a gas figure.
+
+**Owner 2026-12-29, the payee cap with both auditors:** a PQZ transfer with both auditors takes at most a number
+of payees that any deployment may set, up to the 8 the core builds, default 4; no kind of chain is tied to a value;
+the core builds every form to `M = 8`; the token shows the value, its entry refuses a larger `M` by name, and the
+SDK, the node and the CLI read it from the token ([SAU-0022](#SAU-0022-cap)). **Controller call (2026-12-29; the
+owner may override):** the value is an immutable of the implementation given at the release's deployment, not a
+source constant, so no rebuild is needed; the names of the view and the error are this spec's.
 
 **Owner 2026-12-27, payment from state:** one credit index for every Zether transfer, and the origin in every PQZ blob
 ([PFS-0001](2026-12-27-payment-from-state.md#PFS-0001), [PFS-0003](2026-12-27-payment-from-state.md#PFS-0003)). This
