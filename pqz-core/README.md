@@ -336,9 +336,9 @@ Size and time limits:
 | Limit (enforced by `pqz-stmt`) | Value |
 |---|---|
 | `MAX_INPUT` (a larger input makes the call revert) | the set's, `pqz_max_input()`: 524,288 B at all four sets (`n2048-kmax1024` since the R0 review fix of 2026-10-25; it was 393,216 B) |
-| `MAX_PROOF`, PQZL | 98,304 B at every set |
+| `MAX_PROOF`, PQZL | 98,304 B at every set; 147,456 B under the two ids with the second auditor |
 | `MAX_PROOF`, PQZH | the set's `MAX_PROOF_PQZH`: 327,680 B at the three PQZH sets (owner 2026-10-23 for `n2560-kmax16384`, 2026-10-25 for the other two, decisions.md CTR-PQZ-0010; it was 262,144 B); none at `n2816-kmax65536`, which has no PQZH. Largest proof bound: 279,756 / 296,248 / 305,120 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` |
-| Largest possible input | PQZH, proof at `MAX_PROOF_PQZH`: 477,061 / 495,493 / 493,445 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. `n2816-kmax65536` (PQZL only): 394,117 B (R_TXM M = 8 with the auditor: 5 + 295,808 + 98,304). Per relation: [params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2) |
+| Largest possible input | PQZH, proof at `MAX_PROOF_PQZH`: 477,061 / 495,493 / 493,445 B at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`. PQZL, R_TXM2 M = 8 with both auditors at its limit of 147,456 B: 479,141 / 446,373 / 479,141 B there and 511,909 B at `n2816-kmax65536` (5 + 364,448 + 147,456); without the second auditor 394,117 B there. Per relation: [params/sets/README.md](params/sets/README.md#pqzh-per-set-preset-proof-sizes-and-size-limits-bytes-plan-5h-task-8c-part-2) |
 | Proof length | `1 ≤ len(proof) ≤ MAX_PROOF(id)` |
 | Verify time | **≤ 60 ms at p99** on the chain host, and also in wasm32 (owner decision 2026-10-14); checked again at the current ids in plan 5h Task 9 |
 | Calldata | not a `pqz-stmt` limit: a PQZH proof above ≈ 261,909 B does not fit one transaction's calldata under the 2^24 regular-gas cap (EIP-7825 / EIP-7976), so PQZH stays the backup system; options in the research note [pqzh-calldata-cap.md](../docs/research/pqzh-calldata-cap.md) (owner decides) |
