@@ -361,6 +361,48 @@ fn review_shows_every_field() {
     }
 }
 
+/// The rows no form offers, each with the plan that will offer it or why none does. Named one by one: a row the SDK gains is
+/// red here until it is assigned.
+const NOT_OFFERED: [(&str, &str); 26] = [
+    // plan T8's own: decisions §42, controller call of plan T8
+    ("WrapShield", T8),
+    ("UAZetherTransfer", T8),
+    ("UAZetherTransferCompact", T8),
+    ("UAZetherUnshieldUnwrap", T8),
+    ("UARollOverSigned", T8),
+    ("UASetRollOverMode", T8),
+    ("UARollOverBatch", T8),
+    ("ZetherRollOver", T8),
+    ("ZetherSetRollOverMode", T8),
+    ("UAPrepareAcc", T8),
+    ("UAPqzTransferSingleCompact", T8),
+    ("UAPqzTransfer", T8),
+    ("UAPqzTransferCompact", T8),
+    ("UAPqzUnshieldUnwrap", T8),
+    ("PqzRollOver", T8),
+    // the taxed payment's client plan (2026-12-28), Parts Z and P
+    ("UAZetherPayWithTax", TAXED),
+    ("UAPqzPayWithTax", TAXED),
+    // the pools' L7 plans (2026-12-09)
+    ("ZetherPoolDepositPublic", ZETHER_POOL),
+    ("ZetherPoolDepositHidden", ZETHER_POOL),
+    ("ZetherPoolRagequit", ZETHER_POOL),
+    ("UAPqzPoolDepositHidden", PQZ_POOL),
+    ("ZetherPoolAspRoot", OPERATOR),
+    ("UAPqzPoolExclude", OPERATOR),
+    ("UAZetherPoolExclude", OPERATOR),
+    // the router's rows the SDK prepares by no call of its admin module (its `surface::PLANNED`)
+    ("UAEnrolAuditorUA", ROUTER),
+    ("UASetRoleHolderLevel", ROUTER),
+];
+const T8: &str = "T8: wrap-shield, multi and compact transfers, unwrap legs, the owner's statements, the prepare";
+const TAXED: &str = "the taxed payment's client plan";
+const ZETHER_POOL: &str = "the Zether pool's L7 plan";
+const PQZ_POOL: &str = "the PQZ pool's L7 plan";
+const OPERATOR: &str =
+    "not offered: the issuer's and the ASP's calls are on no screen (the pools' L7 plans)";
+const ROUTER: &str = "not offered: the SDK has no entry point for it yet";
+
 /// The SDK's entry list (`scaas-ua` `entry_rows`, what `Op::prepare` builds) against what the TUI offers, both ways. Offered:
 /// plan T5's `mtxPay`, the transfer on ids `mtxExecuteTransfer` (the SDK's `prepare_transfer`, `Draft::ids`: no row of its
 /// own, signed as the `UAMetaTransfer` struct) and the lane's cancel `UACancelNonce`; plan T7's mandate wallet and
@@ -368,7 +410,8 @@ fn review_shows_every_field() {
 /// `ops::Op` whose `row` is listed; plan T8's confidential rows; plan T9's DEX rows (the cancel of one order, the wrap order
 /// and its cancel). Every other row is named by the plan task that offers it or why it is not offered: T8 (the confidential
 /// rows it does not offer), T9 (the nonce invalidations: the SDK's `cancel_all` signs them with no review), T10 (admin, the
-/// router). No row is left unassigned.
+/// router), or `NOT_OFFERED`'s plan and reason. No row is left unassigned, and no row named there is offered or gone from the
+/// SDK. The pools' entries no signature carries (`unsigned_rows`) are the pools' plans' and the taxed payment's too.
 #[test]
 fn review_complete_both_ways() {
     use scaas_tui::vm::ops::Op;
@@ -405,17 +448,26 @@ fn review_complete_both_ways() {
         );
     }
     let later = |r: &scaas_ua::wallet::entries::EntryRow| -> Option<&'static str> {
-        let k = |x: &str| r.kinds.contains(&x);
+        #[cfg(not(any(feature = "zether", feature = "pqz")))]
+        let conf = ["zether", "pqz"].iter().any(|k| r.kinds.contains(k));
+        if let Some((_, why)) = NOT_OFFERED.iter().find(|(n, _)| *n == r.name) {
+            return Some(why);
+        }
         Some(match r.name {
             // the SDK's `cancel_all` signs with no review: not offered (decisions §42, controller call of plan T9)
             "UAInvalidateNonces" | "InvalidateNonces" => "T9",
             // a build without `dex` offers no DEX row
             #[cfg(not(feature = "dex"))]
             "UAWrapOrder" | "CancelUAOrder" | "CancelUAWrapOrder" | "CancelDexOrder" => "T9",
-            // the confidential rows T8 does not offer (wrap-shield, multi and compact transfers, unwrap legs, the owner's
-            // statements, the prepare): decisions §42, controller call of plan T8
-            _ if k("zether") || k("pqz") => "T8",
-            _ if k("gov_router") => "T10",
+            // a build without a family offers none of its rows
+            #[cfg(not(any(feature = "zether", feature = "pqz")))]
+            _ if conf => "T8",
+            #[cfg(all(feature = "pqz", not(feature = "zether")))]
+            n if n.starts_with("UAZether") || n == "UARollOver" => "T8",
+            #[cfg(all(feature = "zether", not(feature = "pqz")))]
+            n if n.starts_with("UAPqz") => "T8",
+            #[cfg(not(feature = "admin"))]
+            _ if r.kinds.contains(&"gov_router") => "T10",
             _ => return None,
         })
     };
@@ -440,6 +492,15 @@ fn review_complete_both_ways() {
             r.entry,
             r.kinds
         );
+    }
+    for (n, why) in NOT_OFFERED {
+        assert!(rows.iter().any(|r| r.name == n), "{n} ({why}): no SDK row");
+        let offered = OFFERED.iter().chain(&t8).chain(&t9).any(|(x, _)| *x == n);
+        assert!(!offered && !t10.contains(&n), "{n} ({why}): offered");
+    }
+    for r in scaas_ua::wallet::entries::unsigned_rows() {
+        let pool = r.name.starts_with("ZetherPool") || r.name.starts_with("PqzPool");
+        assert!(pool, "{} {}: neither offered nor named", r.name, r.entry);
     }
 }
 
@@ -1665,7 +1726,7 @@ fn registration_nothing_signed_only_when_true() {
     assert!(matches!(t.app.dialog, Some(Dialog::Form(_))));
     for (code, nothing) in [
         ("PreparedUnknown", true),
-        ("WalletLocked", true),
+        ("WalletLocked", false),
         ("AuthenticatorRefused", false),
     ] {
         let (mut t, _) = registration(split(), vec![]);

@@ -471,6 +471,9 @@ impl Topics {
                     info,
                     payer,
                     path_refresh_bound: None,
+                    // `groupMode` 1, the default size: the form offers no other
+                    pathless_adds: false,
+                    tree_leaves: None,
                 })
                 .await
                 .map_err(c)?;

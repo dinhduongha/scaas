@@ -65,8 +65,7 @@ pub const WRITE_PROMPT: &str = "Ctrl-Y: send this write.  Esc: stop here, this w
 pub const WAITS: &str = "waiting for the write before this one to land; then its quote is asked";
 pub const SIGNING: &str = "signing: waiting for the SDK";
 /// A registration's signing that did not finish.
-pub const NOT_ALL_SIGNED: &str =
-    "not signed whole: no signature is kept by the TUI and nothing was sent:";
+pub const NOT_ALL_SIGNED: &str = "not signed whole: no signature is kept and nothing was sent:";
 /// The third outcome's lines.
 pub const STOPPED: &str = "The registration stopped here.";
 pub const NOT_SENT: &str = "signed on this device, not sent";

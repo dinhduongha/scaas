@@ -129,8 +129,18 @@ fn every_admin_entry_has_a_form() {
         .map(|r| r.name)
         .collect();
     let names = admin::offered_names();
+    // the rows the SDK's list does not hold: no entry point yet, or the pool's own path (`review_complete_both_ways` says why)
+    let no_call = [
+        "UAEnrolAuditorUA",
+        "UASetRoleHolderLevel",
+        "UAZetherPoolExclude",
+        "UAPqzPoolExclude",
+    ];
     for r in &rows {
-        assert!(names.contains(r), "the router row {r} has no form");
+        assert!(
+            names.contains(r) != no_call.contains(r),
+            "the router row {r} has no form, or one and no SDK call"
+        );
     }
     for n in &names {
         assert!(rows.contains(n), "{n} is no router row");

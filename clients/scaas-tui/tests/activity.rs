@@ -570,6 +570,8 @@ fn in_flight_never_an_end() {
         InFlight::TxFinalFailed,
         InFlight::TxReplaced,
         InFlight::SimRefused,
+        InFlight::VerdictPending,
+        InFlight::VerdictCommitted,
     ];
     for d in details {
         let mut app = App::new(vec![], LOOK, Keymap::Basic);
@@ -981,6 +983,10 @@ async fn open(dir: &std::path::Path, rpc: &str) -> Arc<Sdk> {
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };

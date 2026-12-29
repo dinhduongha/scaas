@@ -443,6 +443,10 @@ async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
@@ -475,6 +479,7 @@ async fn setup(dead: usize, live: usize, extra: &[String]) -> S {
             seed: seed.clone(),
             network: "evm".into(),
             secret: sec(&private),
+            key_passphrase: None,
             vault_passphrase: sec(PASS.as_bytes()),
         })
         .await

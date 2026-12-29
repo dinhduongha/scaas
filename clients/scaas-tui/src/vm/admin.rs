@@ -104,17 +104,29 @@ entries! {
     UaForceTransfer, admin_ua_force_transfer, "UAForceTransfer", "admin ua-force-transfer" { target: s, record_id: s, amount: s }
     UaPause, admin_ua_pause, "UAPause", "admin ua-pause" { target: s, ref_id: s, until: s }
     UaUnpause, admin_ua_unpause, "UAUnpause", "admin ua-unpause" { target: s, ref_id: s }
-    UaRecordOrder, admin_ua_record_order, "UARecordOrder", "admin ua-record-order" { target: s, order_id: s, document_hash: s, subject: s, beneficiary: s, max_amount: s, freeze_until: s }
+    UaRecordOrder, admin_ua_record_order, "UARecordOrder", "admin ua-record-order" { target: s, order_id: s, document_hash: o, subject: s, beneficiary: s, max_amount: s, freeze_until: s }
     UaRevokeOrder, admin_ua_revoke_order, "UARevokeOrder", "admin ua-revoke-order" { target: s, record_id: s, reason_ref: s }
     UaOperatorTransfer, admin_ua_operator_transfer, "UAOperatorTransfer", "admin ua-operator-transfer" { target: s, account: s, to: s, amount: s, ref_id: s }
     UaSetTaxRate, admin_ua_set_tax_rate, "UASetTaxRate", "admin ua-set-tax-rate" { target: s, rate_ppm: n }
     UaSetTaxRecipient, admin_ua_set_tax_recipient, "UASetTaxRecipient", "admin ua-set-tax-recipient" { target: s, tax_recipient: s }
+    UaSetConfTaxClass, admin_ua_set_conf_tax_class, "UASetConfTaxClass", "admin ua-set-conf-tax-class" { target: s, tax_class: n, tax_mode: n, rate_min_ppm: n, rate_max_ppm: n, capped: b, floor: s }
+    UaRetireConfTaxClass, admin_ua_retire_conf_tax_class, "UARetireConfTaxClass", "admin ua-retire-conf-tax-class" { target: s, tax_class: n }
+    UaSetConfMinAmt, admin_ua_set_conf_min_amt, "UASetConfMinAmt", "admin ua-set-conf-min-amt" { target: s, min_amt: s }
+    UaSetConfFeeFloors, admin_ua_set_conf_fee_floors, "UASetConfFeeFloors", "admin ua-set-conf-fee-floors" { target: s, fee_rate_ppm: n, fee_floor: s }
+    UaSetConfTaxAccount, admin_ua_set_conf_tax_account, "UASetConfTaxAccount", "admin ua-set-conf-tax-account" { target: s, account: s }
+    UaSetTaxAccountOf, admin_ua_set_tax_account_of, "UASetTaxAccountOf", "admin ua-set-tax-account-of" { target: s, seller: s, account: s }
     UaPqzSetVerifier, admin_ua_pqz_set_verifier, "UAPqzSetVerifier", "admin ua-pqz-set-verifier" { target: s, next: s }
     UaPqzCancelVerifier, admin_ua_pqz_cancel_verifier, "UAPqzCancelVerifier", "admin ua-pqz-cancel-verifier" { target: s }
     UaPqzRevokeVerifier, admin_ua_pqz_revoke_verifier, "UAPqzRevokeVerifier", "admin ua-pqz-revoke-verifier" { target: s }
     UaSetProofStore, admin_ua_set_proof_store, "UASetProofStore", "admin ua-set-proof-store" { target: s, next: n }
     UaSetAuditorKey, admin_ua_set_auditor_key, "UASetAuditorKey", "admin ua-set-auditor-key" { target: s, new_key: s, epoch: n, pop: x }
     UaSetAuditorUA, admin_ua_set_auditor_ua, "UASetAuditorUA", "admin ua-set-auditor-ua" { target: s, new_auditor: s, epoch: n, consent: xj }
+    UaEnrolAuditorKey, admin_ua_enrol_auditor_key, "UAEnrolAuditorKey", "admin ua-enrol-auditor-key" { target: s, key: s, pop: x }
+    UaEnableAuditor, admin_ua_enable_auditor, "UAEnableAuditor", "admin ua-enable-auditor" { target: s, auditor_ua: s }
+    UaDisableAuditor, admin_ua_disable_auditor, "UADisableAuditor", "admin ua-disable-auditor" { target: s, auditor_ua: s }
+    UaSetUaAuditor, admin_ua_set_ua_auditor, "UASetUaAuditor", "admin ua-set-ua-auditor" { target: s, ua: s, auditor_ua: s }
+    UaSetUaAuditorGroup, admin_ua_set_ua_auditor_group, "UASetUaAuditorGroup", "admin ua-set-ua-auditor-group" { target: s, ua: s, group: n }
+    UaSetGroupAuditor, admin_ua_set_group_auditor, "UASetGroupAuditor", "admin ua-set-group-auditor" { target: s, group: n, auditor_ua: s }
     UaSetVerifierFee, admin_ua_set_verifier_fee, "UASetVerifierFee", "admin ua-set-verifier-fee" { target: s, next: s }
     UaSetWrapLimits, admin_ua_set_wrap_limits, "UASetWrapLimits", "admin ua-set-wrap-limits" { target: s, legs: j, net_unwrap: b, wrap_list: b, unwrap_list: b }
     UaSetWrapMember, admin_ua_set_wrap_member, "UASetWrapMember", "admin ua-set-wrap-member" { target: s, account: s, can_wrap: b, can_unwrap: b }
@@ -133,7 +145,7 @@ entries! {
     UaSetClassKindEnabled, admin_ua_set_class_kind_enabled, "UASetClassKindEnabled", "admin ua-set-class-kind-enabled" { target: s, contract_class: n, kind: n, on: b }
     UaSetKycProvider, admin_ua_set_kyc_provider, "UASetKycProvider", "admin ua-set-kyc-provider" { target: s, provider: s, enabled: b }
     UaSetCompliance, admin_ua_set_compliance, "UASetCompliance", "admin ua-set-compliance" { target: s, accounts: v, flags: v, until: v }
-    UaCreateToken, admin_ua_create_token, "UACreateToken", "admin ua-create-token" { target: s, kind: n, version: s, salt: s, config: xj }
+    UaCreateToken, admin_ua_create_token, "UACreateToken", "admin ua-create-token" { target: s, kind: n, version: s, salt: s, config: xj, pool: po }
     UaCreateDex, admin_ua_create_dex, "UACreateDex", "admin ua-create-dex" { target: s, version: s, salt: s, config: xj }
     UaCreateInstance, admin_ua_create_instance, "UACreateInstance", "admin ua-create-instance" { target: s, contract_class: n, kind: n, version: s, salt: s, init_call: x }
     UaSetChainEntries, admin_ua_set_chain_entries, "UASetChainEntries", "admin ua-set-chain-entries" { target: s, entries: j }
@@ -182,6 +194,11 @@ pub fn request(i: usize, f: &Form, ctx: &Ctx) -> Result<(Req, SubmitPath), &'sta
     m.insert("chain".into(), json!(ctx.chain));
     m.insert("batch".into(), json!(needed(f, LANE)?));
     for (name, class) in e.fields {
+        // an optional field of the SDK's: empty is not given, never a value of this TUI's
+        if matches!(*class, "o" | "po") {
+            m.insert((*name).into(), json!(optional(f, label(name))));
+            continue;
+        }
         let t = needed(f, label(name))?;
         let v = match *class {
             "b" => match t.as_str() {

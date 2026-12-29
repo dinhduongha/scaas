@@ -68,6 +68,8 @@ pub fn failure(k: FailureKind) -> &'static str {
         FailureKind::BlockChanged => "its block changed during the read",
         FailureKind::FailoverRevert => "a revert from a later endpoint (no verdict)",
         FailureKind::AnswerRefused => "its answer failed the check",
+        FailureKind::RowExpiry => "a store's row out of its time window",
+        FailureKind::NoCredential => "no credential for a store's row",
     }
 }
 

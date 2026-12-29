@@ -456,7 +456,10 @@ pub const MESSAGES: &[(&str, &str)] = &[
         "ProfileInUse",
         "the user profile is in use by another process",
     ),
-    ("ProfileOpen", "a user profile is already open"),
+    (
+        "ProfileOpen",
+        "that name and passphrase open no user profile",
+    ),
     ("ProfileUnknown", "no user profile of that name or id"),
     ("ProfileNameTaken", "another user profile has this name"),
     ("ProfileNameInvalid", "the user profile name is not valid"),
@@ -475,7 +478,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "ProfilePassphraseRequired",
-        "this user profile needs its passphrase",
+        "set this user profile's passphrase first: it keeps no secret without",
     ),
     (
         "ProfilePassphraseWeak",
@@ -503,7 +506,7 @@ pub const MESSAGES: &[(&str, &str)] = &[
     ),
     (
         "ProfileImportOpen",
-        "close the user profile before importing into it",
+        "the export file does not open with that passphrase",
     ),
     (
         "ProfileExportTooLarge",

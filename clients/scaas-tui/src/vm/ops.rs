@@ -8,8 +8,8 @@
 
 use super::seeds::{Form, Kind};
 use super::send::{
-    self, envelope, meta, needed, optional, path, yes_no, Ctx, Req, Smart, EMPTY, LANE, NOTE,
-    NUMBER, PATH, PAYER, PAY_NO, RECIPIENT, RELAYER, SAVE, TO, TOKEN, VALID, VALUE,
+    self, envelope, meta, needed, optional, path, yes_no, Ctx, Req, Smart, EMPTY, FEE_ON_TOP, LANE,
+    NOTE, NUMBER, PATH, PAYER, PAY_NO, RECIPIENT, RELAYER, SAVE, TO, TOKEN, VALID, VALUE,
 };
 use crate::input::secret::Field;
 use scaas_sdk::account::{

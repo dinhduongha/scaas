@@ -125,7 +125,7 @@ struct PoolRow {
     valid_blocks: Option<Vec<u64>>,
 }
 
-/// `scaas_sdk::PqzSignerConfig`: a cap left out is the SDK's.
+/// `scaas_sdk::config::PqzSignerConfig`: a cap left out is the SDK's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 #[cfg_attr(not(feature = "pqz"), allow(dead_code))]
@@ -297,7 +297,7 @@ pub fn parse(text: &str) -> Result<Vec<ChainProfile>, Refused> {
             verifier_policy: pol(p.verifier_policy),
             #[cfg(feature = "pqz")]
             pqz_signers: (p.pqz_signers.into_iter())
-                .map(|s| scaas_sdk::PqzSignerConfig {
+                .map(|s| scaas_sdk::config::PqzSignerConfig {
                     ua: s.ua,
                     endpoints: eps(s.endpoints),
                     sig_max: s.sig_max,

@@ -60,10 +60,10 @@ impl App {
             }
             Err(code) => {
                 rv.busy = false;
-                // these two leave the value unsigned (`Account::prepare_register`); any other may come after a signature was
-                // made, and says only that none is left and nothing was sent
+                // `PreparedUnknown` comes before any signature (`Account::prepare_register`); any other may come after one was
+                // made and dropped (CLI-TUI-0009's Change of 2026-12-29)
                 rv.note = Some(match code {
-                    "PreparedUnknown" | "WalletLocked" => Note::NothingSigned(code),
+                    "PreparedUnknown" => Note::NothingSigned(code),
                     c => Note::NotAllSigned(c),
                 });
                 vec![]
