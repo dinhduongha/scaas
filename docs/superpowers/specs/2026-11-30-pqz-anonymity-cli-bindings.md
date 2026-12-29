@@ -1,6 +1,12 @@
 # PQZ anonymity: L6, CLI and bindings
 
-**Status:** SPECIFIED; §28.8 says what is BUILT today, without the pool; nothing of the pool is built. Written
+**Status:** BUILT, UNAUDITED, in `dev` since pull request 226 (`79bb4c000`; [the L6
+plan](../plans/2026-12-09-pqz-anonymity-l6.md), its Tasks 1 to 15 and 20 to 29): the pool's commands (§28.9), its rows
+in the bindings' list, the eight wrappers' readers and the browser custody tests (§28.10), and the tests of §28.11 but
+for the clauses that section names. **Not built:** an `OFFCHAIN` token's cells beyond their refusals (the plan's Task
+16, with [the `OFFCHAIN` landing](../plans/2026-12-29-offchain-pool-landing.md)); the local end-to-end through the
+binary (its Task 18); the web build with the pool, PLANNED (§28.10). §28.12's questions are open where no answer
+stands. The tags were set on 2026-12-29 by reading `dev` at `e4433ff19`; nothing was run. Written
 2026-12-08 from the frame of 2026-12-01 (owner 2026-12-01: one file per layer), kept to the frame's two rules (owner
 2026-12-08): this file adds no rule id. Reviewed twice by Fable (2026-12-08); revision 3 is not reviewed again. Everything cryptographic is **UNAUDITED**
 ([ARCH-POS-0014](../../decisions/ARCH-POS-0014.md)). The overview, [2026-11-30-pqz-anonymity.md](2026-11-30-pqz-anonymity.md),
@@ -53,7 +59,7 @@ is added.
 
 ## 28. CLI and bindings (part of §28)
 
-### 28.8 What exists today, and what L6 adds (BUILT, without the pool)
+### 28.8 What existed before the pool, and what L6 added (BUILT)
 
 L6 holds no logic. Its two parts are built for the SDK's calls of today, and the pool's calls enter both by the same
 means:
@@ -66,10 +72,10 @@ means:
 
 Both libraries and the CLI link the SDK's `pqz` feature with one set, `n2304-kmax4096`; a token of another set is the
 SDK's existing `PqzSetMismatch`. A pool call added to the SDK's `Confidential` or `Admin` object fails those tests
-until it has a command or an `EXCLUDED` row, and a list entry or a Rust-only row. What L6 builds for the pool is those
-rows and the tests of §28.11.
+until it has a command or an `EXCLUDED` row, and a list entry or a Rust-only row. What L6 built for the pool is those
+rows and the tests of §28.11; the pool's rows are in both tables since pull request 226.
 
-### 28.9 The CLI (SPECIFIED)
+### 28.9 The CLI (BUILT, UNAUDITED)
 
 <a id="PQP-0122"></a>**PQP-0122 — The CLI.** One command per SDK call of PQP-0116, named after it, its options the
 call's named inputs, its `--json` the SDK's API ([CLI-CMD-0002](../../clients/scaas-cli.md#CLI-CMD-0002)), every refusal
@@ -118,7 +124,7 @@ How the CLI's existing rules read for the pool's commands; none of this is new:
 | The send: the command waits at most 30 s for the SDK's state and prints it; an operation ends only on a chain fact; `op state` and `op resume` follow it (scaas-cli §2, [CLI-SDK-0018](../../clients/scaas-sdk.md#CLI-SDK-0018)) | a pool operation ends on PQP-0116's facts and has no cancel; the command prints the SDK's state, never "failed" for a row that may still land |
 | Nothing decrypts for another party and lets it learn the result ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md), [CLI-SDK-0010](../../clients/scaas-sdk.md#CLI-SDK-0010)) | the result of `pqz-anon-import-opening` goes to the command's own output and exit code; the CLI makes no request that depends on it |
 
-### 28.10 Bindings (SPECIFIED)
+### 28.10 Bindings (BUILT, UNAUDITED; the web build with the pool PLANNED)
 
 <a id="PQP-0125"></a>**PQP-0125 — Bindings** (split from PQP-0123, 2026-12-01). Every call of PQP-0116 is bound by the
 SDK's generated bindings ([CLI-SDK-0012](../../clients/scaas-sdk.md#CLI-SDK-0012)) or named in
@@ -143,7 +149,17 @@ The pool runs through `ua-rs` compiled to wasm for JS and for Dart through `dart
 sealed transfer for PQP-0126's confirmed export to a watching device. Each device holds its own opaque
 handle and computes its own `check`. This test applies regardless of the open question about proving time.
 
-### 28.11 Tests (SPECIFIED)
+### 28.11 Tests (BUILT, UNAUDITED, but for the clauses named here)
+
+The pool's tests through the binary are `clients/scaas-cli/tests/common/pqz_*_tests.rs` and `registration_tests.rs`
+(built with the feature `dev-chain-profiles`), beside the three of `tests/cli.rs` the table names; the browser's are
+`clients/scaas-sdk/bindings/js/test/pool.test.mjs`, run by the same `run.sh`. **No test was found, at the reading of
+2026-12-29, for these clauses of the table, which stay SPECIFIED:** `pqz-anon-publish-request` answered `n` as a
+command of its own (row "reaches its confirm"; its step is declined inside `publish-kem`); the export's bytes absent
+under `--json`, and a handle still unconfirmed after `pqz_anon_view_key_check_confirm` answered `n` (row "the view
+key's file"); an oversized list refused with nothing of it parsed, as an assertion, and `--asp-file` on the view
+handle's scan (row "the ASP lists' files"); a `storePqzPop` write printed before the answer (row "the registration's
+review"). The zeroization test in a separate test build (row "browser custody") was not confirmed.
 
 Each negative has its positive control and is run once with its guard removed, through `scripts/mutant_guard.py`
 (AGENTS.md "Security").

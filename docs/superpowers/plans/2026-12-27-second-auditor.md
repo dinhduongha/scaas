@@ -13,8 +13,10 @@ its tests are the rows of SAU-0080 it names, by number, and its mutants the ones
 here. This plan adds no rule and no option, and writes no signature: the implementer picks names and types that
 satisfy the stated properties, following the neighbouring code and the spec's field names.
 
-**Status:** PLAN (2026-12-27). Not reviewed. UNAUDITED. **Code starts after the PQZ pool's L6 is in `dev`** (owner
-2026-12-27); nothing is started. The spec's open questions are answered (its §14): the answers are in the tasks below,
+**Status:** PLAN (2026-12-27). Not reviewed. UNAUDITED. **The start condition is met** (owner 2026-12-27: code starts
+after the PQZ pool's L6 is in `dev`): the pool's L6 and the SDK's gas table are in `dev` (pull requests 226 and 225,
+`79bb4c000`) and `dev` is in `main` (pull request 228). Task 0 has started on the streams' branches; nothing of this
+plan is in `dev`. The spec's open questions are answered (its §14): the answers are in the tasks below,
 and every measured figure goes to the owner before the freeze. Ask before any gas or timing run.
 
 **Scope.** `pqz-core`, `clients/zether-prover`, `smartcontracts/evm`, `smartcontracts/vectors`, `clients/ua-rs`,
@@ -65,12 +67,12 @@ flowchart TD
 
 | Task | Waits for |
 |---|---|
-| every task | the PQZ pool's L6 in `dev` (owner 2026-12-27) |
+| every task | the PQZ pool's L6 in `dev` (owner 2026-12-27): met, pull request 226 (`79bb4c000`) |
 | Z5 to Z9, P8 to P12 | task 0's size probe: which bodies move to linked libraries (the owner's word only for a body module of its own). No gas figure: every form is built ([SAU-0061](../specs/2026-12-27-second-auditor.md#SAU-0061), owner 2026-12-29) |
 | Z3t, Z8t, P4t, P11t (the taxed pool payout) | nothing of their own: both twins are built. Z3t before ZR, P4t before PR, so the reviews, the full gate and the calibration still run once |
 | Z10's reader for C | the Zether auditor reader: the Zether pool's CLI layer in `dev` |
 | Z10, P13 readers; N1; the SDK option (Z11, P14) | the auditor-by-sender plan's tasks 3 to 7 (node verdicts and routes, readers, SDK) |
-| P14, V1 | the PQZ pool's second SDK part in `dev` (same verifier files) |
+| P14, V1 | the PQZ pool's second SDK part in `dev` (same verifier files): met, pull request 197 |
 | P1 | task 0's proof sizes; the owner's word on `S_AUD2` (spec §14, question 5) |
 | P6 | P1 to P5 and the core review PR with its fixes; every later core edit and gate-script count pulled forward |
 | P7 | PR and its fixes: the core's ops, ids and statement lengths are final |

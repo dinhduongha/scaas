@@ -1,7 +1,8 @@
 # A second auditor on a confidential payment: an optional third party with its own copy on chain
 
 **Status:** SPECIFIED; nothing is built. **UNAUDITED**. Date 2026-12-27. The rules SAU-0001 to SAU-0080 are defined
-here. Code starts after the PQZ pool's L6 is in `dev` (owner 2026-12-27). Ruling:
+here. Code starts after the PQZ pool's L6 is in `dev` (owner 2026-12-27): it is, since pull request 226
+(`79bb4c000`). Ruling:
 [CTR-GOV-0039](../../decisions/CTR-GOV-0039.md) (owner 2026-12-27). What the owner ruled and what is a controller call
 the owner may override is listed in [§13](#13-what-is-ruled-and-what-is-a-controller-call--specified). Background, the
 alternatives and the figures' sources: the research note
