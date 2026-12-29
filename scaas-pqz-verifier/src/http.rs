@@ -346,7 +346,7 @@ async fn fetch(
     Ok(answer(kept.ok_or_else(unknown)?))
 }
 
-/// An item of the link proof store (VS-0027): no authentication, no chain, no proof check, no signature. None is a normal answer.
+/// The kept proof of a pool link (VS-0027): no authentication, no chain, no proof check, no signature. None is a normal answer.
 async fn link_proof(
     State(app): State<Arc<App>>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -358,7 +358,7 @@ async fn link_proof(
             "the token, the link's state key and the proof's hash: 20, 32 and 32 bytes in hex";
         return Err(refuse("BAD_REQUEST", what).into());
     };
-    let item = app.svc.link_proof(&token, &link, &proof).await?;
+    let item = app.svc.link_proof(&token, &link, &proof).await;
     let item =
         item.ok_or_else(|| refuse("UNKNOWN_LINK_PROOF", "no item of this link and proof"))?;
     Ok(([(CONTENT_TYPE, Encoding::Abi.content_type())], item).into_response())

@@ -7,7 +7,6 @@
 use alloy::signers::SignerSync;
 use alloy::sol_types::SolStruct;
 use scaas_pqz_verifier::lean::{read, Encoding, SIG_MAX_LEAST};
-use scaas_pqz_verifier::records::Sqlite;
 use scaas_pqz_verifier::{registry_domain, verdict_auth_digest, verdict_digest};
 
 use super::*;
@@ -216,6 +215,8 @@ pub struct Stage {
     pub generation: u8,
     pub key: PrivateKeySigner,
     pub svc: Arc<Service>,
+    /// the file of the service's records and of what it keeps
+    pub store: std::path::PathBuf,
     /// the configuration of the service without its tables
     config: String,
     releases: String,
@@ -228,21 +229,31 @@ impl Drop for Stage {
     }
 }
 
-/// The service of `cfg` under `key`, its records in a file of their own in `dir`.
-async fn started(cfg: &Config, key: &PrivateKeySigner, dir: &std::path::Path) -> Arc<Service> {
-    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-    let pqz: Pqz = Arc::new(|input: &[u8]| {
+/// The service of `cfg` under `key`, its records and what it keeps in the file `store`; a registration's proof is answered
+/// `registered`, any other valid.
+async fn started(
+    cfg: &mut Config,
+    key: &PrivateKeySigner,
+    store: std::path::PathBuf,
+    registered: pqz_ffi::Word,
+) -> Arc<Service> {
+    let pqz: Pqz = Arc::new(move |input: &[u8]| {
         pqz_ffi::decode(input).unwrap_or_else(|e| panic!("op {}: {e:?}", input[0]));
-        Ok(VALID)
+        let registers = input[0] == pqz_ffi::stmt::OP_REGISTER;
+        Ok(if registers { registered } else { VALID })
     });
+    cfg.record_store = store;
     let nodes = Rpc::connect(&cfg.rpc_urls, CHAIN_ID).await.unwrap();
     check_pins(&nodes, cfg).await.unwrap();
     let svc = Service::new(Arc::new(nodes), pqz, verdict_key(key), cfg).unwrap();
-    let svc = svc.with_stores(cfg.stores().unwrap());
+    Arc::new(svc.with_stores(cfg.stores().unwrap()))
+}
+
+/// A file of its own in `dir`.
+fn a_store(dir: &std::path::Path) -> std::path::PathBuf {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    Arc::new(svc.with_records(Arc::new(Sqlite::open(
-        &dir.join(format!("records-{n}.sqlite")),
-    ))))
+    dir.join(format!("records-{n}.sqlite"))
 }
 
 impl Stage {
@@ -293,8 +304,9 @@ list_max = 100
         let dir =
             std::env::temp_dir().join(format!("scaas-ver-anvil-stage-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let cfg = Config::parse(&format!("rpc_urls = [\"{rpc}\"]\n{config}{releases}")).unwrap();
-        let svc = started(&cfg, &key, &dir).await;
+        let mut cfg =
+            Config::parse(&format!("rpc_urls = [\"{rpc}\"]\n{config}{releases}")).unwrap();
+        let svc = started(&mut cfg, &key, a_store(&dir), VALID).await;
         Self {
             _anvil: anvil,
             rpc,
@@ -304,6 +316,7 @@ list_max = 100
             generation,
             key,
             svc,
+            store: cfg.record_store,
             config,
             releases,
             dir,
@@ -322,8 +335,19 @@ list_max = 100
             "rpc_urls = {nodes:?}\n{}{keys}\n{}{tables}",
             self.config, self.releases
         );
-        let cfg = Config::parse(&text).unwrap();
-        let svc = started(&cfg, key, &self.dir).await;
+        let mut cfg = Config::parse(&text).unwrap();
+        let svc = started(&mut cfg, key, a_store(&self.dir), VALID).await;
+        (cfg, svc)
+    }
+
+    /// The service's signer started over the file `store`; a registration's proof is answered `registered`.
+    pub async fn over(&self, store: &str, registered: pqz_ffi::Word) -> (Config, Arc<Service>) {
+        let text = format!(
+            "rpc_urls = [\"{}\"]\n{}{}",
+            self.rpc, self.config, self.releases
+        );
+        let mut cfg = Config::parse(&text).unwrap();
+        let svc = started(&mut cfg, &self.key, self.dir.join(store), registered).await;
         (cfg, svc)
     }
 
@@ -517,7 +541,11 @@ list_max = 100
 
     /// The service's verdict for `q` as the token's argument.
     pub async fn verdict(&self, q: &Value) -> Value {
-        let done = self.svc.run(&decoded(q), Encoding::Json).await;
+        Self::verdict_of(&self.svc, q).await
+    }
+
+    pub async fn verdict_of(svc: &Service, q: &Value) -> Value {
+        let done = svc.run(&decoded(q), Encoding::Json).await;
         let done = done.unwrap_or_else(|e| panic!("{}: {e:?}", q["op"]["entry"]));
         let v: Value = serde_json::from_slice(&done.result.unwrap()).unwrap();
         assert!(v["pqzVerdict"].is_object(), "{}: {v}", q["op"]["entry"]);

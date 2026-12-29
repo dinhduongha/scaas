@@ -93,13 +93,22 @@ list_max = 100
 # the pause between two passes over one store, and between two passes of the records' own work (default 2000)
 poll_ms = 2000
 
-# the link proof store (VS-0027), an option, off by default: the arguments and the proof of each pool link (mtxPoolLink) this
-# signer answered valid, public data only, kept in the record store's file and served to whoever names the link and the proof's
-# hash. It promises nothing. link_keep_bytes is required with it: the most bytes of all items together; a full store keeps no
-# new one. link_keep_secs is an item's age (default 0: no end)
-# link_keep = true
-# link_keep_bytes = 1073741824
-# link_keep_secs = 0
+# what the signer keeps (VS-0027), public data only, in the record store's file; each on by default, none required, and nothing kept
+# decides an answer. No backup, no warning, no guarantee: an item may be dropped or lost.
+# the kind and the public signing key of each UA it served
+# keep_signing_keys = true
+# each public PQZ key that passed its check, so that a restart does not check its registration proof again
+# keep_pqz_keys = true
+# the public KEM keys of each UA it served
+# keep_kem_keys = true
+# the arguments and the proof of each request it answered valid, a disclosure's never. A pool link's proof is served to whoever names
+# the link and the proof's hash; no other item is served, and no key
+# keep_proofs = true
+# the most bytes of all kept keys together (default 256 MiB: 12,103 UAs at 22,178 B) and of all kept proofs together (default 4 GiB:
+# at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items.
+# A disk smaller than both bounds fills, and then requests end VERIFIER_FAULT: size it for both, or lower them
+# keep_keys_bytes = 268435456
+# keep_proofs_bytes = 4294967296
 
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start

@@ -364,9 +364,9 @@ mod tests {
     use std::sync::Arc;
 
     use super::*;
-    use crate::links::Links;
+    use crate::kept::{Kept, PROOFS};
 
-    /// The endpoints of a signer that start together on a store nobody has made yet: every handle, of the records and of the links,
+    /// The endpoints of a signer that start together on a store nobody has made yet: every handle, of the records and of what is kept,
     /// opens several connections at once, and no call is refused as busy.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn handles_that_make_a_new_store_together_all_write() {
@@ -375,8 +375,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         for round in 0..40 {
             let path = dir.join(format!("{round}.sqlite"));
-            let handles =
-                [(); 3].map(|()| Arc::new((Sqlite::open(&path), Links::open(&path, 1 << 20, 0))));
+            let handles = [(); 3].map(|()| Arc::new((Sqlite::open(&path), Kept::at(&path))));
             let mut calls = tokio::task::JoinSet::new();
             for i in 0..12u8 {
                 let h = handles[i as usize % 3].clone();
@@ -384,7 +383,7 @@ mod tests {
                     let id = B256::repeat_byte(i);
                     h.0.create(&id, Encoding::Json, 9).await?;
                     h.0.expire(9, 9).await?;
-                    h.1.expire(9).await?;
+                    h.1.put(&PROOFS, &id[..], &[i], 1 << 20).await?;
                     h.0.claim(&id, &id, 1, 12).await
                 });
             }

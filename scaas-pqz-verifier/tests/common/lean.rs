@@ -2,7 +2,6 @@
 //! A request of the lean routes and the service it is asked of, over the fake chain of `world.rs`, under a clock the test sets.
 #![allow(dead_code)] // each test file takes its part
 
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 
@@ -21,26 +20,22 @@ pub const NOW: u64 = 1_800_000_000;
 pub const SINGLE: &str = "mtxConfidentialTransferSingle";
 pub const TAX: &str = "mtxConfidentialPayWithTax";
 
-/// A directory of the test's own, gone with it.
-pub struct Dir(pub PathBuf);
-
-impl Dir {
-    pub fn new() -> Self {
-        static MADE: AtomicU64 = AtomicU64::new(0);
-        let name = format!(
-            "pqzv-lean-{}-{}",
-            std::process::id(),
-            MADE.fetch_add(1, SeqCst)
-        );
-        let d = std::env::temp_dir().join(name);
-        std::fs::create_dir_all(&d).unwrap();
-        Dir(d)
-    }
+/// A connection of the test's own to the store in `dir`.
+pub async fn store(dir: &Dir) -> sqlx::SqliteConnection {
+    let options = sqlx::sqlite::SqliteConnectOptions::new()
+        .filename(dir.0.join("records.sqlite"))
+        .create_if_missing(true);
+    sqlx::ConnectOptions::connect(&options).await.unwrap()
 }
 
-impl Drop for Dir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.0);
+pub const PROOFS: &str = "SELECT id, item FROM kept_proofs ORDER BY at";
+pub const KEYS: &str = "SELECT id, item FROM kept_keys ORDER BY at";
+
+/// The items a query of the test's reads, each its key and its bytes, the oldest first; none where nothing ever made the table.
+pub async fn kept(dir: &Dir, query: &'static str) -> Vec<(Vec<u8>, Vec<u8>)> {
+    match sqlx::query_as(query).fetch_all(&mut store(dir).await).await {
+        Err(e) if e.to_string().contains("no such table") => vec![],
+        rows => rows.unwrap(),
     }
 }
 
@@ -71,9 +66,10 @@ impl Lean {
         let fake = Arc::new(Fake(Mutex::new(w)));
         let now = Arc::new(AtomicU64::new(NOW));
         let clock = now.clone();
-        let cfg = Config::parse(config).unwrap();
+        let mut cfg = Config::parse(config).unwrap();
+        cfg.record_store = dir.0.join("records.sqlite");
         let svc = Service::new(fake.clone(), pqz, key, &cfg).unwrap();
-        let store = Sqlite::open(&dir.0.join("records.sqlite"));
+        let store = Sqlite::open(&cfg.record_store);
         let svc = svc
             .with_clock(Arc::new(move || clock.load(SeqCst)))
             .with_records(Arc::new(store));

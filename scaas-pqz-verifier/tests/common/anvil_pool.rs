@@ -137,6 +137,71 @@ async fn landed(
     eprintln!("ok pool_entry_{entry}_verdict_accepted_by_the_token: gas {gas}");
 }
 
+/// The proof the service kept of the link that landed under `nf` (VS-0027), fetched by the words of the token's own record and nothing
+/// else: the call's arguments and the proof.
+async fn kept_link(s: &Stage, t: &Face, nf: &Value, args: &Value) {
+    let word = |w: &str| nf[w].as_str().unwrap().parse::<U256>().unwrap();
+    let nf = abi::PqzPoolDigest {
+        w0: word("w0"),
+        w1: word("w1"),
+    };
+    let key = keccak256(nf.abi_encode());
+    let record = view(&s.rpc, t.at, abi::IPqzPool::poolLinkCall { nf }).await;
+    assert!(record.linked);
+    s.svc.settled().await;
+    let item = s.svc.link_proof(&t.at, &key, &record.proofHash).await;
+    let item = abi::PqzPoolLinkProofWire::abi_decode(&item.expect("a kept proof")).unwrap();
+    assert_eq!((item.token, &item.proof[..]), (t.at, &PROOF[..]));
+    assert_eq!(hx(&item.link.u), args["link"]["u"]);
+    assert_eq!(hx(&item.link.v), args["link"]["v"]);
+    assert_eq!(hx(item.l.linkHash), args["l"]["linkHash"]);
+    eprintln!("ok kept_link_proof_by_the_words_of_the_landed_record");
+}
+
+/// Of the two UAs the same link served, the auditor's signing key is kept as the registry holds it, and nothing of the subject's: an EVM
+/// account, of which the registry answers each view with none, never a revert.
+async fn kept_uas(s: &Stage, native: B256, auditor: B256) {
+    let key_of = |ua| view(&s.rpc, s.registry, IUARegistry::keyOfCall { ua });
+    let kind_of = |ua| view(&s.rpc, s.registry, IUARegistry::kindOfCall { ua });
+    assert_eq!((kind_of(native).await, key_of(native).await.len()), (0, 0));
+    let kem = view(&s.rpc, s.registry, IUARegistry::kemKeyOfCall { ua: native }).await;
+    let listed = view(&s.rpc, s.registry, IUARegistry::paymentKemFamiliesCall {}).await;
+    assert_eq!((kem.kem.scheme, listed.bit(2)), (0, true));
+    let last = IUARegistry::paymentKemLatestCall {
+        ua: native,
+        family: 2,
+    };
+    let version = view(&s.rpc, s.registry, last).await;
+    let record = IUARegistry::paymentKemAtCall {
+        ua: native,
+        family: 2,
+        version,
+    };
+    let record = view(&s.rpc, s.registry, record).await;
+    assert_eq!((version, record.kemPkHash), (0, B256::ZERO));
+
+    let store = sqlx::sqlite::SqliteConnectOptions::new().filename(&s.store);
+    let mut store = sqlx::ConnectOptions::connect(&store).await.unwrap();
+    let rows: Vec<(Vec<u8>, Vec<u8>)> = sqlx::query_as("SELECT id, item FROM kept_keys")
+        .fetch_all(&mut store)
+        .await
+        .unwrap();
+    let of = |ua: B256, kind: u8| {
+        let mine = rows.iter().filter(move |r| r.0[0] == kind);
+        let mine = mine.filter(move |r| r.0[1..33] == ua[..]);
+        mine.map(|r| r.1.clone()).collect::<Vec<_>>()
+    };
+    let key = [
+        &kind_of(auditor).await.to_be_bytes()[..],
+        &key_of(auditor).await[..],
+    ]
+    .concat();
+    assert_eq!(of(auditor, 1), [key]);
+    assert_eq!(of(auditor, 2).len(), 1);
+    assert!([1, 2, 4].iter().all(|kind| of(native, *kind).is_empty()));
+    eprintln!("ok kept_keys_of_a_link_asked_by_an_evm_account");
+}
+
 /// Every pool entry an `OFFCHAIN` token takes lands with the verdict the service gives for it (its line printed as
 /// `pool_entry_<entry>_verdict_accepted_by_the_token`), and is refused `PqzVerdictMismatch(2)` with the same verdict under the
 /// other of the token's proof systems. The merged hidden withdraw (op 10) has no `OFFCHAIN` token: the token refuses the entry
@@ -274,6 +339,8 @@ async fn pool_entries_land_with_their_verdicts() {
     );
     land(&s, &t4, "mtxPoolWithdraw", w, native, &by).await;
     land(&s, &t4, "mtxPoolLink", link(4_000), native, &by).await;
+    kept_link(&s, &t4, &digest(4_000), &link(4_000)).await;
+    kept_uas(&s, native, keys["aud"].ua).await;
     let a = spend(
         s.root(&t4).await,
         5_000,

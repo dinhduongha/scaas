@@ -36,6 +36,8 @@ fn sources() -> Vec<String> {
     let text = |f: std::io::Result<std::fs::DirEntry>| std::fs::read_to_string(f.unwrap().path());
     let all: Vec<String> = files.map(|f| code_of(&text(f).unwrap())).collect();
     assert!(all.len() > 8);
+    // the store of what is kept among them (VS-0027)
+    assert!(all.iter().any(|c| c.contains("struct Kept {")));
     all
 }
 
@@ -185,6 +187,8 @@ fn fields(code: &str) -> Vec<String> {
     body.lines().filter_map(field).collect()
 }
 
+/// Switches of what the signer keeps, public keys alone (VS-0027).
+const KEPT: [&str; 2] = ["keep_pqz_keys", "keep_kem_keys"];
 const VERDICT_KEY: [&str; 9] = [
     "keystore",
     "keystore_password_env",
@@ -203,7 +207,7 @@ fn other_secrets(fields: &[String]) -> Vec<&String> {
         "key", "secret", "seed", "sk", "dk", "mnemonic", "password", "kem", "pqz", "zether",
     ];
     let speaks = |f: &&String| f.split('_').any(|w| words.contains(&w));
-    let own = |f: &&String| VERDICT_KEY.contains(&&***f);
+    let own = |f: &&String| VERDICT_KEY.contains(&&***f) || KEPT.contains(&&***f);
     fields.iter().filter(speaks).filter(|f| !own(f)).collect()
 }
 
@@ -281,8 +285,12 @@ async fn seen(w: World, q: &Value, pqz: Pqz) -> Seen {
     let s = Svc {
         app: http::router(l.svc.clone(), &Config::parse(&SERVED).unwrap()),
         fake: l.fake.clone(),
+        svc: l.svc.clone(),
+        dir: l.dir.clone(),
     };
     let ((status, v), log) = logged(post(&s, "/v1/pqz-verify", q.to_string())).await;
+    // its keeping ends with it, not in the next one's log
+    l.svc.settled().await;
     // the request's own three hashes, which name it
     let r = decoded(q).unwrap();
     let mut log = log;
