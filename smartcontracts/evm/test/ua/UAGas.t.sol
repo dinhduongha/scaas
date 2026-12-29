@@ -22,6 +22,7 @@ import {BlsMultiKit} from "./BlsMultiKit.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 
 /// T-GAS (accounts.md §1.15/§1.16) for the UA-2a registry: the `msig` per-member overhead behind `MSIG_MEMBER_GAS`,
 /// the structure bound, the native paths, and the gas a `register` of the heaviest kind needs. Per-kind verifier
@@ -770,7 +771,7 @@ contract UAGasBlsMultiTest is Test {
             if (
                 acc[i].kind == VmSafe.AccountAccessKind.Create && !acc[i].reverted
                     && acc[i].account != address(UARegistryCoreLib) && acc[i].account != address(UARegistryAuxLib)
-                    && acc[i].account != address(UARegistryRegLib)
+                    && acc[i].account != address(UARegistryRegLib) && acc[i].account != address(UARegistryPayLib)
             ) {
                 codeBytes += acc[i].deployedCode.length;
                 ++accounts;

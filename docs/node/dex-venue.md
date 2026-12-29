@@ -190,6 +190,20 @@ DEX can report any fill and take the signed `amount`; the owner accepted that re
 the defence off chain — clients refuse to sign for an unlisted `dex` ([CLI-SGN-0035](../clients/signers-clientkeys.md#CLI-SGN-0035))
 and the node never carries such an order. Cost: a new DEX needs a chain-profile entry before the venue serves it.
 
+<a id="NODE-DEX-0083"></a>**NODE-DEX-0083** — **A settlement job's state gas is bounded: under Amsterdam its gas limit is at most
+2^24 + `DEX_SETTLE_STATE_GAS` (2^24)** ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md) (1), owner 2026-11-30; the allowance's
+value a controller call). `TokenCall`'s `TOKEN_GAS` caps an outside-token call's regular gas only
+([dex.md](../contracts/dex.md)): under EIP-8037 the callee draws state gas from the transaction's reservoir, which no call
+caps, and the reservoir is the gas limit above 2^24. So `mtxSettle`'s sizing ([NODE-LANE-0023](submit-lanes.md#NODE-LANE-0023):
+the estimate + 20 %, raised x 1.5 until every settlement settles) never goes past `MAX_TX_GAS + DEX_SETTLE_STATE_GAS`,
+whatever `max_gas_per_tx` and the block allow: a hostile token draws at most that allowance from the reservoir, and the
+relayer pays at most that gas limit for the job. A settlement that settles only above it is refused with the failing
+settlements named, nothing sent; the contract still fails it closed (`MatchFailed`) if it lands short, and the DEX stays
+open to any token. Before Amsterdam 2^24 caps the whole limit, as for every job. Why the value: about 171 new slots of
+state, far above a settlement's own (about one new slot per transfer into a fresh account; the T1 probe's SCaaS transfer
+129,014 with its state, `smartcontracts/evm/runs/2026-11-30-gas8037-sites-summary.txt`). Status: BUILT (`guard::DEX_SETTLE_STATE_GAS`, `guard::gas_capped`;
+`submit::tests::the_guard_derives_its_facts_from_the_chain_and_the_config`).
+
 ## 4. OrderRouter
 
 <a id="order-router"></a><a id="4-tradeengine"></a><a id="trade-engine"></a><a id="NODE-DEX-0017"></a>**NODE-DEX-0017** — **The `OrderRouter` executes orders against AMMs through
@@ -256,7 +270,8 @@ anvil, `tests/e2e.rs` `liquidity_pre_checks_on_a_chain`, which also found the st
 Spam controls at the door: body ≤ 64 KiB; amounts `0 < amount < 2^128`; `nonce < 2^128` (the chain refuses a larger one, `NonceAboveCap`, review C6-5); `validUntil ∈ (now + 5 s, now + 30 days]`; a
 per-market minimum (`min_base_amount`: an ask compares `amount`, a bid `receiveAmount`); at most
 `MAX_OPEN_PER_MAKER = 50` open orders per maker per chain; a whole-book cap `MAX_RESTING = 10 000`; a duplicate hash ⇒
-refused; the order open on chain (`pulled`, `minNonce`), its signature valid; the committed-balance rule above.
+refused; the chain reads: the order open on chain (`pulled`, `minNonce`), its signature valid, the committed-balance rule above
+(the DEX has no view that answers these at once, [dex.md](../contracts/dex.md#10-intake-reads-and-invariants)).
 
 - **Relayer binding**: by default (home-bound markets) an order must name this node's relayer; `relayer = 0` is refused
   at the door — an open order anyone can settle lets a mempool watcher insert its own pair at the worst price within
@@ -409,14 +424,14 @@ Roles:
 - **Claimant** of an unbound order (`relayer = 0`, market `unbound = 1`) = the node that won the deterministic claim;
   every node may later match it.
 - **Replica** = `dex_replica` rows ([store.md#gossip-tables](store.md#gossip-tables)) for orders we do not hold as
-  home. Bound replicas are read-only; unbound replicas that passed our `checkOrder` are matchable in our venue.
+  home. Bound replicas are read-only; unbound replicas that passed our own [intake](#intake) reads are matchable in our venue.
 - RPC-less nodes keep no replica: they forward dex traffic only (replicas need chain events).
 
 Messages (`scaas-dex/1`, wire format in [gossip.md#wire](gossip.md#wire)):
 
 | `type` | From | Effect at the home / claimant | Effect elsewhere |
 |---|---|---|---|
-| `route_order` | anyone: a gateway that received a **bound** order for another home | intake exactly as `POST /v1/dex/orders` (`checkOrder`, per-maker caps, cumulative commitment) | forward only |
+| `route_order` | anyone: a gateway that received a **bound** order for another home | intake exactly as `POST /v1/dex/orders` (the chain reads, per-maker caps, cumulative commitment) | forward only |
 | `route_cancel`, `route_invalidate` | anyone | bound: as `POST /v1/dex/cancel` / `cancel-all` (remove now, on-chain job). Unbound: stop matching it now, submit the on-chain cancel | bound: replica `closed` only after the home's `book` or the chain event. Unbound: stop matching it now (honest nodes); `closed` only when `OrderCancelled`/`NoncesInvalidated` is mined |
 | `book` | home / claimant only, on every change: rest, partial fill, close (fill, cancel, expiry, IOC rest) | — | replica merge |
 | `head` | home / claimant, every 30 s per market | — | compare `max_home_seq` then `digest` ⇒ `/scaas/sync/1` `book` when different |
@@ -484,7 +499,7 @@ Relayer-unbound orders (market option `unbound = 1`; requires `gossip = 1` and a
 1. **What may be unbound.** Only resting GTC maker orders. Unbound IOC/FOK orders are refused at intake (they are
    takers: bound to the matching node) and are never gossiped. A maker chooses per order (`relayer = 0`) and only where
    the market allows it.
-2. **Intake** at any node: the intake checks incl. `checkOrder` (RPC). The node then publishes a `book` with
+2. **Intake** at any node: the [intake](#intake) checks, the chain reads among them. The node then publishes a `book` with
    `claim_until = published_at + claim_ms` (default 10 s, arbitrary) and becomes a **candidate claimant**.
 3. **Deterministic claim.** Several nodes may receive the same order (the wallet posted it twice). Every node keeps, per
    `order_hash`, the candidate with the **lowest** `claim_rank = SHA-256(order_hash ‖ peer_id)` among valid `book`s
@@ -492,7 +507,7 @@ Relayer-unbound orders (market option `unbound = 1`; requires `gossip = 1` and a
    `first_seen_ms + claim_grace`. Each node independently computes the same winner from the same set of candidates; a
    candidate arriving after the grace is ignored.
 4. **Claim window.** Until `claim_until`, only the claimant matches the order (honest nodes). After it, any node with
-   the order in its replica and `checked_ok = 1` (its own `checkOrder`, within budget) loads it into its venue and
+   the order in its replica and `checked_ok = 1` (its own intake reads, within budget) loads it into its venue and
    matches its **own bound** takers against it; settle simulation (`eth_call settle`) must succeed before sending. Two
    nodes that match the same maker in one block: the second pair fails `Overfill`/`MatchFailed` on chain, the loser
    restores its taker; a batch with no surviving pair reverts `NothingSettled`, which the simulation usually catches.
@@ -514,7 +529,7 @@ funded EOAs and 20 cheap settles in 14 days gains trust; bounded by demotion and
 counterparty-count heuristic; add funding-graph analysis if farming shows up.`
 
 Inputs come from our DEX watcher (`Matched`, `OrderFilled`, `MatchFailed`) plus one `eth_getTransactionByHash` per
-settle tx of a candidate home (within the `checkOrder`-class RPC budget).
+settle tx of a candidate home (within the RPC budget of the intake reads).
 
 - **Credited settle** (one row per settled pair `ref` in `dex_home_credit`), all of: (1) the settle tx's `from` (=
   `msg.sender`) is a relayer address that **only** this home proves (a shared lane credits nobody); (2) the maker order
@@ -583,8 +598,10 @@ the market until `pausedUntil`, `Unpaused` reopens it, and it reopens at `paused
 halted market waits unacked. A settlement or leg probe that reverts `TokenPaused` blames no order: the market halts until
 the revert's `until` and the taker is refused `PAUSED` (F-16). The venue never assumes its own `ELIGIBLE_CONTRACT` rows (an
 operator step of the registry admin, owner 2026-11-06, [ops.md](ops.md#regulated-legs)): at load it alerts
-`VENUE_NOT_ELIGIBLE` for the DEX and its puller by name, and intake refuses as above. Tests: `dex::venue::tests::{
-market_halts_on_paused_and_reopens, token_paused_not_grief_scored, regulated_leg_precheck_refuses_by_name,
+`VENUE_NOT_ELIGIBLE` for the DEX and its puller by name, and intake refuses as above. A token of a regulated kind by the factory
+(`versionOf(token).kind` 8 to 13) that does not answer that id is of a release this node does not know: its markets halt, the load
+alerts and intake refuses `REGULATED_INTERFACE_UNKNOWN`; it is never taken for a plain token. Tests: `dex::venue::tests::{
+an_unknown_regulated_interface_is_refused_by_name, market_halts_on_paused_and_reopens, token_paused_not_grief_scored, regulated_leg_precheck_refuses_by_name,
 account_frozen_drops_the_makers_orders}`. **Still SPECIFIED:** the managed-market config (`managed`, `unbound`, `gossip`,
 `eligibility_tokens`, `UNBOUND_FORBIDDEN`, `FEE_FORBIDDEN`), the fee-split recipients' `canReceive`, the explicit
 pre-settle re-check (the settlement simulation is the check today), drops on `Attested` with flags 0 and on

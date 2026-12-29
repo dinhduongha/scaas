@@ -120,7 +120,7 @@ contract NativeLegTest is V2Fixture {
     function test_native_wrapAndUnwrap() public {
         WrappedToken t = _native();
         assertEq(t.underlying(), address(0));
-        (,,, uint8 dec,) = t.legOf(address(0));
+        (,,, uint8 dec,,) = t.legOf(address(0));
         assertEq(dec, 18);
         vm.deal(alice, 3 ether);
         vm.expectEmit(address(t));
@@ -135,7 +135,7 @@ contract NativeLegTest is V2Fixture {
         vm.prank(alice);
         assertEq(t.unwrap(1 ether, bob, 1 ether), 1 ether);
         assertEq(bob.balance, 1 ether);
-        (,, uint256 reserve,,) = t.legOf(address(0));
+        (,, uint256 reserve,,,) = t.legOf(address(0));
         assertEq(reserve, 2 ether);
         assertEq(t.totalSupply(), 2 ether);
     }
@@ -149,6 +149,23 @@ contract NativeLegTest is V2Fixture {
         vm.expectRevert(abi.encodeWithSelector(IWrappedToken.NativeValueMismatch.selector, 0, 1 ether));
         t.addReserve(address(0), 1 ether);
         vm.stopPrank();
+    }
+
+    /// Fable C-4 (CTR-TOK-0004 Change, T2d): the native leg takes `msg.value == used`, never `amount`. At 1e18 wei per unit a
+    /// wrap of 1.5e18 uses 1e18: `msg.value = amount` is `NativeValueMismatch(1.5e18, 1e18)`; `msg.value = used` mints 1,
+    /// the reserve 1e18, and the remainder never leaves the sender.
+    function test_native_valueIsTheUsedMultiple() public {
+        WrappedToken t = _single(address(0), 0, 1, 1 ether, _fixedRate());
+        vm.deal(alice, 3 ether);
+        vm.startPrank(alice);
+        vm.expectRevert(abi.encodeWithSelector(IWrappedToken.NativeValueMismatch.selector, 1.5 ether, 1 ether));
+        t.wrap{value: 1.5 ether}(1.5 ether);
+        assertEq(t.wrap{value: 1 ether}(1.5 ether), 1);
+        vm.stopPrank();
+        assertEq(t.balanceOf(alice), 1);
+        (,, uint256 reserve,,,) = t.legOf(address(0));
+        assertEq(reserve, 1 ether);
+        assertEq(alice.balance, 2 ether);
     }
 
     function test_native_erc20LegRefusesValue() public {
@@ -183,7 +200,7 @@ contract NativeLegTest is V2Fixture {
         WrappedToken t = _native();
         _wrapNative(t, alice, 1 ether);
         vm.deal(address(t), 5 ether); // selfdestruct / block reward
-        (,, uint256 reserve,,) = t.legOf(address(0));
+        (,, uint256 reserve,,,) = t.legOf(address(0));
         assertEq(reserve, 1 ether);
         assertEq(t.collateralValue(), 1 ether);
         vm.prank(alice);
@@ -284,7 +301,7 @@ contract NativeLegTest is V2Fixture {
         adm.exec(address(t), abi.encodeCall(t.executeRate, (EnvKit.codeUidOf(address(t)))));
         vm.deal(address(t), 1 ether);
         adm.exec(address(t), abi.encodeCall(t.executeRate, (EnvKit.codeUidOf(address(t)))));
-        (uint96 n, uint96 d,,,) = t.legOf(address(0));
+        (uint96 n, uint96 d,,,,) = t.legOf(address(0));
         assertEq(abi.encode(n, d), abi.encode(uint96(101), uint96(100)));
     }
 
@@ -300,7 +317,7 @@ contract NativeLegTest is V2Fixture {
                 _singleInit(address(0), 8, 1, 1, _fixedRate())
             )
         );
-        (,,, uint8 dec,) = h.legOf(address(0));
+        (,,, uint8 dec,,) = h.legOf(address(0));
         assertEq(dec, 8);
     }
 }

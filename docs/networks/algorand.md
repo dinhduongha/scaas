@@ -180,7 +180,9 @@ clients); `vectors/algorand-tx.json` pins the node's msgpack against py-algorand
 
 <a id="NET-ALG-0022"></a>**NET-ALG-0022** — **Every time check compares with `Global.latest_timestamp`**, the previous
 block's timestamp: `valid_until`, mandate and order expiry, the recovery delay. A signer allows for one block of lag.
-BUILT.
+BUILT. The node's read that ends a job by time takes the lane by a simulation of `lane_nonce`, whose answer names its
+round (`last-round`), an absent box too
+([NODE-LANE-0009](../node/submit-lanes.md#expiry-family-read); BUILT on branch `node-generic-lane`, UNAUDITED).
 
 ## 6. Signatures
 
@@ -237,7 +239,7 @@ base64, chain key `algorand:<b64>`; `params.account_app` (required), `token` app
 `dex_app`, `relayfee_app` (no `relay_fee.router`: refused with a pointer), `algod_token_env` (the env var of the API token: a name,
 endpoint 0's token only, or a list of names, one per `rpc_urls` entry, `""` for none; a later endpoint gets no token unless one
 is configured for it: scaas-rpc T24.10, owner 2026-11-18), `max_min_fee` and `max_fee_per_byte` (µALGO, defaults 10,000 and 100: algod's `min-fee` or `fee` above its cap is
-`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-0005, scaas-rpc T24.4, owner 2026-11-18); price key `relay_fee.min_microalgo_value = { "<token app id>" = µALGO per base unit }`; listed targets
+`Transport`, no verdict, whichever endpoint quoted it; CLI-RPC-0005, scaas-rpc T24.4, owner 2026-11-18); the fee file's `rate` is µALGO per base unit ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)); listed targets
 `relay_fee.targets = { "<app id>" = ["method(args)ret", …] }`, matched by ARC-4 selector (an app of the deployment, an
 empty list or `add_key_native` is a startup error). Job `payload` = hex of label ‖ ARC-4 `MetaOp`, `signature` = hex of
 the entry's `auth`, `contract` = the token app id; a relay fee adds `op.extra.call` and the target's `accounts`,
@@ -267,7 +269,7 @@ no `add_key_native`, the allowlist (the tokens' 6 entries, the account app's 9 k
 listed targets per method, exact argument count); target ops with relayer zero (the mandate funding op names the
 mandate), valid ≥ 120 s; payees never an app or the executor; mandate expiry ≥ 120 s; settle orders open or bound to
 this lane, both tokens configured, expiries and legs ≥ 120 s; passkey origins parsed as `account.py`; a fee that is the
-node's × `min_microalgo_value` ≥ fee + MBR. DEX pair checks, same-token balance and unopened-subject origins are not
+node's, on a token whose rule converts, × its `rate` ≥ fee + MBR ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)). DEX pair checks, same-token balance and unopened-subject origins are not
 replicated: the exact simulate runs the target before the router's pay in one state. BUILT.
 
 ```toml
@@ -277,7 +279,8 @@ rpc_urls = ["http://127.0.0.1:4001"]                     # algod REST, simulate 
 lanes = [0, 1]
 tokens = [{ address = "1001", decimals = 6 }]            # token app ids
 params = { account_app = 1004, mandate_app = 1005, dex_app = 1006, relayfee_app = 1002, algod_token_env = "SCAAS_ALGOD_TOKEN",
-           relay_fee = { min_amount = 1, min_microalgo_value = { "1001" = 1000 }, targets = { "2001" = ["ping(uint64)void"] } } }
+           relay_fee = { targets = { "2001" = ["ping(uint64)void"] } } }
+# the fee file (fee_file = "node.fee.toml"): ["algorand:<genesis hash>".relay_fee."1001"] charge = true, convert = true, rate = 1000
 ```
 
 Endpoints (BUILT, scaas-rpc T18): `rpc_urls` are read through the crate's family client (16 MiB, no redirect, 20 s a
@@ -453,6 +456,7 @@ form below. Status BUILT.
 
 - **Pay-meta.** ABI `mtx_pay_meta(op, auth, salt: byte[32], meta: byte[])`, `meta` ≤ 507 B; once per `(payer, payId)`,
   for good.
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-algorand`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). `mtx_pay_meta` accepts, beside `payLane(pay_ref)`, a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0, as built, and the round sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain. The change covers the contract, the node's Algorand adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 
 <a id="NET-ALG-0012"></a>**NET-ALG-0012** — **One atomic group, no escrow; the target is sent by a keyless executor
 LogicSig, never the lane.** Group: [MBR → router]? … [MBR → target]? [target app call, sender = executor, fee 0]

@@ -601,8 +601,8 @@ bind `relayer` to the venue node by default, quote owed fees into the minima and
   `abi.rs` the `sol!` types and the function. Kind `dex`, target rule unchanged: a DEX on the chain profile's DEX list
   ([NODE-JOB-0020](../../node/job-api.md#NODE-JOB-0020), NET-ALL-0024). The table row in `job-api.md`'s `dex, plain` line.
 - **Equal to the contract's, both ways**, by the test that exists (ua-mtx-merge T14, `guard.rs`): every `SIGNED` entry of
-  `SCaaSDex` and of each token kind in `test/vectors/selector_audit.json` is a row of its kind or a `NOT_ROWS` entry with its
-  reason, and every row is such an entry. `selector_audit.json` gains `mtxLiquidity` (`SCaaSDex`) and `mtxLiquidityPull` (every
+  `SCaaSDex` and of each token kind in `test/vectors/selector_audit/` is a row of its kind or a `NOT_ROWS` entry with its
+  reason, and every row is such an entry. `selector_audit/` gains `mtxLiquidity` (`SCaaSDex`) and `mtxLiquidityPull` (every
   kind); `NOT_ROWS` gains `("mtxLiquidityPull", …, "the DEX's pull (NotLiquidityDex and no valid digest for any other
   caller)")` beside `mtxTrade` and `restorePulled` (review P3), and a `call` job naming it on a token is refused. The token's
   `mtxSelectors` is checked not to contain it.
@@ -778,7 +778,7 @@ allowance; for every executed order each token's `pulled[h] ≤` its signed maxi
 has at least its signed liquidity; each signer's balance change equals its refunds minus its pulls plus what it received, with
 a refund allowed above its pull (the collected fees, step 7; never `refunded ≤ pulled`).
 
-**Node:** the row and its selector; the both-ways equality against `selector_audit.json` with the new `NOT_ROWS` entry; the token
+**Node:** the row and its selector; the both-ways equality against `selector_audit/` with the new `NOT_ROWS` entry; the token
 entry refused; decode bounds (nine inputs or extra tokens, a nested struct where a field is atomic, `int24` out of range, a dirty
 address); the digest against every vector row, the negative tick included; the relayer and deadline pre-checks;
 `DEX_NOT_LIQUIDITY` (a DEX whose `modules()` has no group 11); `LIQUIDITY_TOKEN_UNSUPPORTED`; `LIQUIDITY_TOO_LARGE` (three
@@ -787,7 +787,7 @@ the eight-item bound; M-N4 zero-extend `int24`; M-N5 drop the liquidity mark; M-
 
 **Wiring and layout:** `LinkClosure` (the DEX's closure ∪ both modules), the opcode scan of the new module (`module-opcodes.json`)
 and module T's new `STATICCALL` to its caller (T7) recorded in its rows,
-its storage layout row equal to the DEX's (`test/v2/layout/`), `selector_audit.json` rows for `mtxLiquidity` and every kind's
+its storage layout row equal to the DEX's (`test/v2/layout/`), `selector_audit/` rows for `mtxLiquidity` and every kind's
 `mtxLiquidityPull`, the size gate (§9.3).
 
 ## 15. On-chain matrix rows — SPECIFIED
@@ -839,11 +839,11 @@ One rule, one place; each lands SPECIFIED, BUILT only with code and tests.
 | **L0** | **Rename `SCaaSDexD` → `SCaaSDexGovernanceModule`** (R7), no logic change; `GROUP_D` → `GROUP_GOVERNANCE` (id 10 kept); the file `SCaaSDexAdmin.sol` keeps its name (it also holds the base `SCaaSDexGovernance`). The tracked references outside `legacy/` [measured, `git grep`, 35 in 17 files]: `src/dex/SCaaSDex.sol`, `src/dex/SCaaSDexAdmin.sol`, `script/DeployBase.sol` (the artifact id `SCaaSDexAdmin.sol:SCaaSDexGovernanceModule`), `script/KindModules.sol`, `script/modules/gen_faces.py`, `script/onchain/Dex.s.sol`, `Misc.s.sol`, `groups.json`, `test/ua/UADexAdmin.t.sol`, `test/v2/LinkClosure.t.sol`, `test/v2/module-opcodes.json`, `docs/contracts/token-wrappers.md`; the key in `deployments/31337-releases.json`; `size-baseline.json` has no module row today (only `SCaaSDex` and its form), so it moves only if the gate's row for `SCaaSDex` does; run records under `runs/` keep the old name (they record what ran) and `coverage.json` is regenerated. **Old → new:** the module's runtime and init-code hashes, its CREATE2 address, and the same for `SCaaSDex` and every contract whose compilation imports `SCaaSDexAdmin.sol` (the metadata hash covers the sources), in the commit and a runs note; the SCaaS testnet's Step 5 deploy keeps the old address until its next deploy (test-only, no migration). Gates: the DEX suites (`test/v2/Dex*.t.sol`, `test/ua/UADex*.t.sol`), `LinkClosure`, the layout and opcode tests, the size gate, `python3 scripts/docs_check.py check` | after Step 5b's commits (it edits `script/onchain/` in this worktree) | 0.5–0.75 |
 | R | Fable review: done 2026-11-10 (approve with fixes, applied, §19); a Fable re-check of the P0 / P1 fixes before L1 | — | controller |
 | L1 | Red tests and mocks (§14): every test red on today's tree, the reason recorded | R | 2.75 |
-| L2 | Token side: `LiquidityLib`, `ITradeToken` structs, events and `NotLiquidityDex`, `ILiquidityPullToken`, `_mtxLiquidityPullBody` with T7, `entries.json` + `gen_faces.py` on 12 kinds, module A's `supportsInterface`, `selector_audit.json`; module-T sizes per kind | L1 | 2.25 |
+| L2 | Token side: `LiquidityLib`, `ITradeToken` structs, events and `NotLiquidityDex`, `ILiquidityPullToken`, `_mtxLiquidityPullBody` with T7, `entries.json` + `gen_faces.py` on 12 kinds, module A's `supportsInterface`, `selector_audit/`; module-T sizes per kind | L1 | 2.25 |
 | L3 | DEX side: `SCaaSDexCore` extraction, `SCaaSDexLiquidityModule`, the stubs, the two-module constructor, `_interact`'s selectors, `DeployBase` / env pins / `releases.json` / `LinkClosure` / opcode scan / layout row, the size gate and §9.3's stop rule | L0, L2 | 3–3.5 |
 | L4 | `IPositionReader`, `V3PositionReader`, `V4PositionReader`; their listing in the deploy scripts where a manager exists | L1 | 1–1.5 |
 | L5 | Vectors: `gen_liquidity.py`, `liquidity_kat.json`, the forge KAT, `clientkeys` builder, checks and test | L2, L3 | 1.5–2 |
-| L6 | Node: `abi.rs`, `typed.rs` rows, `selector_audit.json` equality and `NOT_ROWS`, the liquidity mark, refusals, pre-checks, completion, indexer, the operators' note, mutants | L5 | 1.75–2.25 |
+| L6 | Node: `abi.rs`, `typed.rs` rows, `selector_audit/` equality and `NOT_ROWS`, the liquidity mark, refusals, pre-checks, completion, indexer, the operators' note, mutants | L5 | 1.75–2.25 |
 | L7 | `ua-rs` (branch `ua-rs-sign`): builder, refusals, display, the vectors; bindings' smoke rows | L5 | 1–1.5 |
 | L8 | `DexGas` rows, the mutant harness (§14), the invariant handler | L3, L4 | 1.5 |
 | L9 | On-chain matrix rows (local, then SCaaS testnet through its RPC only), the fork cases (opt-in) | L3, L4, L0 | 1.5 |
@@ -882,7 +882,7 @@ on path (a) without a callback (§8.2); an executor form adds an entry, a stub, 
 
 Each finding was checked against the code before its fix: `SCaaSDex._interact` refuses neither `mtxLiquidityPull` nor
 `setApprovalForAll` in today's release (P1-2); `RelayFeeExecutor.exec` is the target's caller (`RelayFeeRouter.sol:26`, P2-3);
-the node's T14 test already holds the both-ways equality against `selector_audit.json` with `NOT_ROWS` (P3), so the spec's own
+the node's T14 test already holds the both-ways equality against `selector_audit/` with `NOT_ROWS` (P3), so the spec's own
 `dexEntries` list is dropped.
 
 | Finding | Fix | Section |

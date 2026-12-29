@@ -75,8 +75,8 @@ MUTANTS = [
         [
             (
                 G,
-                "b.saturating_add(v).saturating_add(s).saturating_add(inner),",
-                "b.saturating_add(s).saturating_add(inner),",
+                "let checks = own.saturating_add(s).saturating_add(inner);",
+                "let checks = s.saturating_add(inner);",
             )
         ],
         U + "gas_lookup_order_and_opt_in",
@@ -106,7 +106,7 @@ MUTANTS = [
     # the app's total
     (
         "the app's figure ignored",
-        [(G, "        _ => app.map(|g| (g, GasSources::both(GasFrom::App))),", "        _ => app.and(None),")],
+        [(G, "        _ => app.map(|g| Execution {", "        _ => app.filter(|_| false).map(|g| Execution {")],
         U + "quote_names_its_gas_source_in_order",
     ),
     (
@@ -114,9 +114,10 @@ MUTANTS = [
         [
             (
                 G,
-                "        _ => app.map(|g| (g, GasSources::both(GasFrom::App))),",
-                "        (Some((b, _)), None, _) => app.map(|g| (g + b, GasSources::both(GasFrom::App))),\n"
-                "        _ => app.map(|g| (g, GasSources::both(GasFrom::App))),",
+                "        _ => app.map(|g| Execution {",
+                "        (Some(((b, _), _)), None, _) => app.map(|g| Execution {\n            total: g + b,\n            regular: g + b,\n"
+                "            sig_bytes: 0,\n            from: GasSources::both(GasFrom::App),\n        }),\n"
+                "        _ => app.map(|g| Execution {",
             )
         ],
         U + "gas_parts_are_looked_up_independently",
@@ -134,8 +135,10 @@ MUTANTS = [
     ),
     (
         "an app figure above max_gas accepted",
-        [(Q, "        if gas > self.sdk.limits.max_gas {", "        if false {")],
-        U + "quote_names_its_gas_source_in_order",
+        # the anchor moved (2026-11-30, the gas ruling's `Limits::max_gas: Option`); a self-relay's cost check holds the same
+        # cap, so the gateway path observes it
+        [(Q, "        if self.sdk.limits.max_gas.is_some_and(|m| gas > m) {", "        if false {")],
+        U + "gateway_quote_carries_gas_or_reports_it_unquoted",
     ),
     # the paths
     (
@@ -208,7 +211,7 @@ MUTANTS = [
     ),
     (
         "a reference row away from its source",
-        [("clients/scaas-sdk/gas/reference.json", "\"measured\": 151969,", "\"measured\": 151000,")],  # part 3b's table
+        [("clients/scaas-sdk/gas/reference", "\"measured\": 151969,", "\"measured\": 151000,")],  # part 3b's table
         U + "reference_rows_hold_their_sources",
     ),
     (

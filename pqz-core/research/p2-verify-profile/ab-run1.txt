@@ -1,0 +1,25 @@
+[capped] slot acquired
+round 1 | BASE | op9-mds |  206074  | consts  5.122 / 6.189  | vc  0.000 / 0.001  | whole  20.847 / 23.164 
+round 1 | BASE | op9-p2 |  219176  | consts  6.503 / 8.550  | vc  0.000 / 0.001  | whole  25.588 / 29.454 
+round 1 | P1 | op9-mds |  206074  | consts  1.201 / 1.967  | vc  0.000 / 0.001  | whole  16.957 / 19.225 
+round 1 | P1 | op9-p2 |  219176  | consts  1.480 / 2.069  | vc  0.000 / 0.001  | whole  20.433 / 24.531 
+round 1 | P1P2 | op9-mds |  206074  | consts  1.198 / 1.766  | vc  0.000 / 0.001  | whole  15.861 / 18.875 
+round 1 | P1P2 | op9-p2 |  219176  | consts  1.465 / 2.302  | vc  0.000 / 0.001  | whole  19.236 / 22.734 
+round 1 | P1BP2 | op9-mds |  206074  | consts  0.446 / 0.713  | vc  0.000 / 0.001  | whole  15.119 / 17.617 
+round 1 | P1BP2 | op9-p2 |  219176  | consts  0.500 / 0.796  | vc  0.000 / 0.001  | whole  18.377 / 21.280 
+round 2 | BASE | op9-mds |  206074  | consts  5.156 / 6.196  | vc  0.000 / 0.001  | whole  20.888 / 23.221 
+round 2 | BASE | op9-p2 |  219176  | consts  6.478 / 7.691  | vc  0.000 / 0.001  | whole  25.643 / 28.146 
+round 2 | P1 | op9-mds |  206074  | consts  1.194 / 1.715  | vc  0.000 / 0.001  | whole  16.912 / 20.654 
+round 2 | P1 | op9-p2 |  219176  | consts  1.480 / 2.098  | vc  0.000 / 0.002  | whole  20.428 / 23.590 
+round 2 | P1P2 | op9-mds |  206074  | consts  1.189 / 1.771  | vc  0.000 / 0.001  | whole  15.840 / 19.651 
+round 2 | P1P2 | op9-p2 |  219176  | consts  1.470 / 2.228  | vc  0.000 / 0.001  | whole  19.339 / 22.636 
+round 2 | P1BP2 | op9-mds |  206074  | consts  0.462 / 0.745  | vc  0.000 / 0.001  | whole  15.191 / 17.828 
+round 2 | P1BP2 | op9-p2 |  219176  | consts  0.493 / 0.792  | vc  0.000 / 0.001  | whole  18.246 / 21.168 
+round 3 | BASE | op9-mds |  206074  | consts  5.378 / 6.827  | vc  0.000 / 0.001  | whole  21.174 / 25.502 
+round 3 | BASE | op9-p2 |  219176  | consts  6.499 / 7.860  | vc  0.000 / 0.001  | whole  25.418 / 28.297 
+round 3 | P1 | op9-mds |  206074  | consts  1.200 / 1.575  | vc  0.001 / 0.001  | whole  16.893 / 19.555 
+round 3 | P1 | op9-p2 |  219176  | consts  1.519 / 2.385  | vc  0.000 / 0.001  | whole  21.021 / 27.622 
+round 3 | P1P2 | op9-mds |  206074  | consts  1.198 / 1.711  | vc  0.000 / 0.001  | whole  15.863 / 18.933 
+round 3 | P1P2 | op9-p2 |  219176  | consts  1.497 / 2.187  | vc  0.000 / 0.001  | whole  19.546 / 23.395 
+round 3 | P1BP2 | op9-mds |  206074  | consts  0.448 / 0.683  | vc  0.000 / 0.001  | whole  15.183 / 17.490 
+round 3 | P1BP2 | op9-p2 |  219176  | consts  0.500 / 0.654  | vc  0.000 / 0.001  | whole  18.302 / 20.441 

@@ -19,7 +19,7 @@ contract RescueVaultTest is Test {
         hex"7fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe03601600081602082378035828234f58015156039578182fd5b8082525050506014600cf3";
     bytes32 constant SALT = keccak256("scaas.rescue-vault.v1");
     address constant DEV_EOA = 0x0389f77E846ff687d44db57bcC9DCB55dd6f4131; // the first rescuer
-    address constant ADMIN = 0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C; // the first admin, as a native UA (owner 2026-11-12)
+    address constant ADMIN = 0xc2c7d325ab26063a7e6b0385a829b97f92902788; // the first admin, as a native UA (owner 2026-12-03)
     address constant STRANGER = address(0x5757);
     address constant PAYEE = address(0xBEEF);
     string constant KAT = "../vectors/governance/rescue_vault_kat.json";
@@ -90,7 +90,7 @@ contract RescueVaultTest is Test {
     /// and keeps a counterfactual balance.
     function test_addressIsTheConstant() public {
         bytes memory init = vm.parseBytes(vm.readFile(INIT));
-        assertEq(keccak256(init), 0xb1b6e85f947e53a49c191b664a5edb563df540c71075a808942d0ae93fc663c6, "init code pin");
+        assertEq(keccak256(init), 0x98109de3ea9a2bf0381ac289407696fae3f517510601ddd2ae753f85c37bc9c0, "init code pin");
         address a = vm.computeCreate2Address(SALT, keccak256(init), DEPLOYER);
         assertEq(a, RescueLib.SCAAS_DEV_RESCUE, "the constant");
         vm.deal(a, 3 ether); // counterfactual: funds before the vault exists

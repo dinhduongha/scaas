@@ -1,0 +1,6 @@
+# 21 mutants at commit 4de27ec70 (name | outcome | test)
+al-skip-sigma | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAuditorLink.t.sol' --match-test 'test_valueMismatch_BadAuditorLink'
+al-skip-pok | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAuditorLink.t.sol' --match-test 'test_linkPok_BadOpeningPok'
+al-epoch-not-absorbed | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAuditorLink.t.sol' --match-test 'test_linkUnderCurrentKeyOnly'
+al-record-not-stored | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolAuditorLink.t.sol' --match-test 'test_acceptedLinkedWithdraw'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,14 @@
+# fndsa512-multi L0/L1 Task 11: the pqz-ffi export (spec CTR-PQZ-0051)
+step | rc | counts
+red: cargo test --features fndsa-multi,test-hooks --test fndsa_multi (before the export) | 101 | error[E0432]: unresolved import `pqz_ffi::multi`; unresolved imports `pqz_ffi::pqz_fndsa_multi`, `pqz_ffi::pqz_fndsa_multi_max_input`
+red: aerie_lock_check.py sources pqz-core/ffi (metadata without --all-features) | 1 | "sources: 0 akita-* packages": the optional dependency unseen; fixed with --all-features
+tests/fndsa_multi.rs | 0 | 6 passed: 20 rows (4 kat, 16 negative) their word; hi(512) + 1 status 1 zeroed, hi(512) status 0; bad args status 2, nothing written; panic hook status 3 ...00, fault hook status 4 untouched; header; default build and wallet-wasm carry no fndsa-multi (control: --features fndsa-multi does)
+ffi/run.sh 2026-12-14-fndsa-multi-t11 (n2304-kmax4096) | 0 | every test binary ok; c_abi ok (0 failures, fndsa-multi limit 548244); C ABI exports = pqz_ffi.h's 7; native = wasm32 30 lines; wallet-wasm 13 pass
+ffi/run.sh, first run | 1 | tests/fndsa_multi.rs's bad-args control raced the panic hook (fixed: it takes the hook lock); wallet-wasm: clients/clientkeys node_modules missing in this work tree (npm ci --ignore-scripts)
+per-set ffi step at n2048-kmax1024, n2560-kmax16384, n2816-kmax65536 | on CI | pqz-gate.yml (other-set runs go to CI, coordinator)
+cargo build --no-default-features --features pqzl-c,set-n2304-kmax4096 --lib (cc 1.4.4 compiles the C core) | 0 | builds
+backends.sh locks (now also ../ffi) | 0 | ffi lock 111 packages below aerie-* / akita-*; ok
+format.sh --check rust c sh toml py yaml; docs_check; decisions_split --check | 0 | ok; 0 errors
+Note: pqz-core/ffi/Cargo.lock holds Aerie (feature fndsa-multi), so its shared packages follow the pinned Aerie lock
+(cc 1.12.0 -> 1.4.4, sha2 0.11.1 -> 0.11.0, zeroize 1.9.1 -> 1.9.0, const-oid, cpufeatures, cfg-if, find-msvc-tools,
+proc-macro2, quote, syn, unicode-ident): ARCH-POS-0030 Change (controller 2026-12-14), deps_exceptions.toml row cc.

@@ -1,0 +1,9 @@
+# merkle-13 mutants at commit 36b74ec1d (name | outcome | test)
+t13-installed-swap | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Installed_schedule_starts_with_pool' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh; rc=$?; grep -A2 'Error Message' pqz-core/nethermind/runs/$(date +%F)-test-filtered.txt; exit $rc
+t13-installed-fndsa-off-table | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Installed_schedule_starts_with_pool' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh; rc=$?; grep -A2 'Error Message' pqz-core/nethermind/runs/$(date +%F)-test-filtered.txt; exit $rc
+t13-pool-selftest-unchecked | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+t13-pool-field-dropped | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+t13-merge-noisy-ignored | killed | python3 -I pqz-core/nethermind/runs/2026-12-13-t13-pool.py --check
+t13-merge-discard-ignored | killed | python3 -I pqz-core/nethermind/runs/2026-12-13-t13-pool.py --check
+t13-ids-no-pool | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py | tee /dev/stderr | grep -q "engine-pqz.json (n2304-kmax4096): ok"
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

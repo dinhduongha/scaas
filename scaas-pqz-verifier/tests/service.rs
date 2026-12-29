@@ -3,536 +3,11 @@
 //! views, with pqz-ffi real (the set's vector rows: real statements, real proofs, the real `R_REG` row) or faked where
 //! a negative path must not depend on the proof. Positive control first, then one change at a time.
 
-use std::collections::HashMap;
-use std::net::SocketAddr;
-use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
-use std::sync::{Arc, Mutex, OnceLock};
+#![recursion_limit = "256"] // `json!` of the taxed payment's 41 fields
 
-use alloy::primitives::hex;
-use alloy::primitives::{address, b256, keccak256, Address, Bytes, Signature, B256, U256};
-use alloy::signers::local::PrivateKeySigner;
-use alloy::signers::SignerSync;
-use alloy::sol_types::{Eip712Domain, SolCall, SolStruct, SolValue};
-use async_trait::async_trait;
-use axum::body::Body;
-use axum::extract::ConnectInfo;
-use axum::http::Request;
-use pqz_ffi::stmt;
-use serde_json::{json, Value};
-use tower::ServiceExt;
-
-use scaas_pqz_verifier::abi::{
-    IPqzToken as T, IUARegistry as R, KemKey, PqzVerdict, PqzVerifyConfig, UAAttrs,
-};
-use scaas_pqz_verifier::chain::{Block, Chain, ChainError, Rpc};
-use scaas_pqz_verifier::VerdictKey;
-use scaas_pqz_verifier::{
-    body_limit, check_pins, http, pqz_key_hash, purpose_pqz_verdict, registry_domain,
-    statement_lengths, verdict_auth_digest, verdict_digest, Config, Pqz, ProbeRequest, Service,
-    PROBE_STATEMENT, VALID,
-};
-
-alloy::sol! {
-    /// The registry's view the service used to sign before Fable C-1; the fake answers it with a forged hash.
-    function uaAuthDigest(bytes32 ua, bytes32 purposeTag, bytes32 digest) external view returns (bytes32);
-}
-
-const DIR: &str = concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/../smartcontracts/vectors/pqz/"
-);
-const TOKEN: Address = address!("7A7a7A7a7a7a7a7A7a7a7a7A7a7a7A7A7A7a7A7a");
-const REGISTRY: Address = address!("5CA5000000000000000000000000000000000001");
-/// A registry of the attacker's (Fable C-1): it answers every view as the real one, and a forged `uaAuthDigest`.
-const ROGUE: Address = address!("BADBAD0000000000000000000000000000000001");
-/// What a lying RPC or a rogue registry answers for `uaAuthDigest`.
-const FORGED: B256 = B256::repeat_byte(0x66);
-const RELEASE: Address = address!("5CA5000000000000000000000000000000000002");
-const CHAIN_ID: u64 = 22779;
-const CHAIN_UID: B256 = b256!("24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464");
-/// The fixed test scalar of `verdict.json`'s writer (`PqzVerdictVectors.t.sol`, `VKEY = 0xA77E57`): a vector key.
-const TEST_KEY: B256 = b256!("0000000000000000000000000000000000000000000000000000000000a77e57");
-const PK: usize = stmt::PK_BYTES;
-const A: B256 = B256::repeat_byte(0xa1);
-const B: B256 = B256::repeat_byte(0xb2);
-const C: B256 = B256::repeat_byte(0xc3);
-const D: B256 = B256::repeat_byte(0xd4);
-const AUD: B256 = B256::repeat_byte(0xad);
-const EPOCH: u32 = 3;
-/// A debit's `ownTag` (group 3h): a named field of every debit's args.
-const TAG: B256 = B256::repeat_byte(0x7a);
-const CONFIG: &str = r#"
-bind = "127.0.0.1:0"
-rpc_urls = ["http://127.0.0.1:1"]
-chain_id = 22779
-chain_uid = "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464"
-registry = "0x5CA5000000000000000000000000000000000001"
-registry_generation = 1
-keystore = "unused-in-tests.json"
-keystore_password_env = "UNUSED_IN_TESTS"
-valid_minutes = 5
-concurrency = 2
-queue = 8
-rate_per_minute = 1000
-[releases]
-"0x5CA5000000000000000000000000000000000002" = "n2304-kmax4096"
-"#;
-
-// ------------------------------------------------------------------ vectors
-
-fn json_file(path: &str) -> Value {
-    serde_json::from_slice(&std::fs::read(format!("{DIR}{path}")).unwrap()).unwrap()
-}
-
-fn bytes(v: &Value) -> Vec<u8> {
-    hex::decode(v.as_str().unwrap()).unwrap()
-}
-
-fn word(v: &Value) -> B256 {
-    v.as_str().unwrap().parse().unwrap()
-}
-
-fn uint(v: &Value) -> u64 {
-    v.as_u64()
-        .unwrap_or_else(|| v.as_str().unwrap().parse().unwrap())
-}
-
-/// `(statement, proof)` of `proof_pqzl.json`'s row `form` (op 7: `case`), the statement from its file under the PQZL id.
-fn vector(form: &str, case: Option<&str>) -> (Vec<u8>, Vec<u8>) {
-    static PROOFS: OnceLock<Value> = OnceLock::new();
-    let p = PROOFS.get_or_init(|| json_file("n2304-kmax4096/proof_pqzl.json"));
-    let row = p["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|r| r["form"] == form && case.is_none_or(|c| r["statement"]["case"] == c))
-        .unwrap();
-    let f = json_file(&format!(
-        "n2304-kmax4096/{}",
-        row["statement"]["file"].as_str().unwrap()
-    ));
-    let s = f["rows"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|s| s["form"] == form && case.is_none_or(|c| s["case"] == c))
-        .unwrap();
-    let st = bytes(&s["stmt"]);
-    assert_eq!(
-        hex::encode(keccak256(&st)),
-        row["stmt_keccak"].as_str().unwrap(),
-        "the PQZL-id statement of {form}"
-    );
-    (st, bytes(&row["proof"]))
-}
-
-// ------------------------------------------------------------------ the fake chain
-
-#[derive(Clone, Default)]
-struct Key {
-    pk: Vec<u8>,
-    pop: Vec<u8>,
-    pop_hash: B256,
-    sig: Vec<u8>,
-}
-
-fn key(pk: &[u8], pop: &[u8]) -> Key {
-    Key {
-        pk: pk.to_vec(),
-        pop: pop.to_vec(),
-        pop_hash: keccak256(pop),
-        sig: vec![],
-    }
-}
-
-#[derive(Default)]
-struct World {
-    release: Address,
-    /// the registry and `chainUid` the token's code names
-    named: (Address, B256),
-    /// what the registry answers for `generation()` and `chainUid()`
-    pins: (u8, B256),
-    mode: u8,
-    verifier: B256,
-    epoch: u32,
-    auditor: B256,
-    /// what every statement view of the token answers
-    statement: Vec<u8>,
-    keys: HashMap<(B256, u64), Key>,
-    current: HashMap<B256, u64>,
-    owner: HashMap<B256, B256>,
-    /// `uaMessage(0x0142, purpose, digest)` answers set by a test (the real `R_REG` row's message)
-    message: HashMap<(B256, B256), B256>,
-    /// what `pqzEntryBlob` answers
-    blob: Vec<u8>,
-    /// the token's key class (CTR-PQZ-0037): `pqzOwnKey`, `pqzOpening`; its `proofSystemId()` (zero: `PQZL_ID`)
-    own: bool,
-    opening: bool,
-    psid: B256,
-    /// how many nodes the chain has (at least one); node `n` is at block `100 + n`
-    nodes: usize,
-    /// node → how many reads it answers before it stops answering (0: down, its head too)
-    down: HashMap<usize, usize>,
-    /// every read as `(node, block)`, in order
-    seen: Vec<(usize, u64)>,
-    /// plan T9: a read by number alone refused (the strict-majority path reads by hash only)
-    by_hash: bool,
-    /// node → the UA its registry answers as every key's `keyOwner` (a node lying on a key record)
-    lie: HashMap<usize, B256>,
-    /// how many reads had been made when the proof runner ran, per run
-    proof_at: Vec<usize>,
-}
-
-struct Fake(Mutex<World>);
-
-fn ptr(ua: B256, v: u64) -> Address {
-    Address::from_word(keccak256((ua, v).abi_encode()))
-}
-
-/// A fake pure view: the hash of its name and arguments, so another path or argument gives another answer.
-fn tagged(name: &str, args: Vec<u8>) -> B256 {
-    keccak256([name.as_bytes(), &args].concat())
-}
-
-fn registry_separator() -> B256 {
-    Eip712Domain::new(
-        Some("SCaaS UARegistry".into()),
-        Some("1".into()),
-        Some(U256::from(CHAIN_ID)),
-        Some(REGISTRY),
-        Some(CHAIN_UID),
-    )
-    .separator()
-}
-
-/// `UAKinds.uaAuthDigest(sep, ua, purpose, digest)`.
-fn ua_auth_digest_at(sep: B256, ua: B256, purpose: B256, digest: B256) -> B256 {
-    let th = keccak256("UAAuth(bytes32 ua,bytes32 purpose,bytes32 digest)");
-    keccak256(
-        [
-            &[0x19, 0x01][..],
-            sep.as_slice(),
-            keccak256((th, ua, purpose, digest).abi_encode()).as_slice(),
-        ]
-        .concat(),
-    )
-}
-
-macro_rules! answer {
-    ($sel:ident, $data:ident; $($c:ty => |$x:pat_param| $e:expr),* $(,)?) => {
-        $(if $sel == <$c>::SELECTOR {
-            let $x = <$c>::abi_decode(&$data).unwrap();
-            return Ok(<$c>::abi_encode_returns(&$e).into());
-        })*
-    };
-}
-
-impl Fake {
-    /// One read by `node` at `block`: recorded, then refused when the node has stopped answering.
-    fn reach(&self, node: usize, block: Block) -> Result<(), ChainError> {
-        let mut w = self.0.lock().unwrap();
-        let block = match block {
-            Block::Number(_) if w.by_hash => {
-                return Err(ChainError::Rpc("a read by number alone".into()))
-            }
-            Block::Number(n) => n,
-            Block::Hash(h) => U256::from_be_bytes(h.0).to::<u64>(),
-        };
-        let before = w.seen.iter().filter(|s| s.0 == node).count();
-        w.seen.push((node, block));
-        match w.down.get(&node) {
-            Some(&n) if before >= n => Err(ChainError::Rpc(format!("node {node} down"))),
-            _ => Ok(()),
-        }
-    }
-}
-
-#[async_trait]
-impl Chain for Fake {
-    fn nodes(&self) -> usize {
-        self.0.lock().unwrap().nodes.max(1)
-    }
-
-    async fn head(&self, node: usize) -> Result<u64, ChainError> {
-        match self.0.lock().unwrap().down.get(&node) {
-            Some(0) => Err(ChainError::Rpc(format!("node {node} down"))),
-            _ => Ok(100 + node as u64),
-        }
-    }
-
-    /// Block `n`'s hash is `n` as a word, on every node.
-    async fn header(&self, _node: usize, number: u64) -> Result<B256, ChainError> {
-        Ok(B256::from(U256::from(number)))
-    }
-
-    async fn code(&self, node: usize, block: Block, at: Address) -> Result<Bytes, ChainError> {
-        self.reach(node, block)?;
-        let w = self.0.lock().unwrap();
-        if at == TOKEN {
-            // ChainEnvCode: proxy(release) ‖ chainUid ‖ registry ‖ govRouter ‖ ska ‖ hedera ‖ counts
-            let mut c = hex!("363d3d373d3d3d363d73").to_vec();
-            c.extend(w.release);
-            c.extend(hex!("5af43d82803e903d91602b57fd5bf3"));
-            c.extend(w.named.1);
-            c.extend(w.named.0);
-            c.extend([0u8; 43]);
-            return Ok(c.into());
-        }
-        let k = w.keys.iter().find(|((u, v), _)| ptr(*u, *v) == at);
-        Ok(k.map(|(_, k)| [&[0u8][..], &k.pk].concat().into())
-            .unwrap_or_default())
-    }
-
-    async fn call(
-        &self,
-        node: usize,
-        block: Block,
-        to: Address,
-        data: Bytes,
-    ) -> Result<Bytes, ChainError> {
-        self.reach(node, block)?;
-        let w = self.0.lock().unwrap();
-        let sel: [u8; 4] = data[..4].try_into().unwrap();
-        let st = || Bytes::from(w.statement.clone());
-        let at = |ua: B256, v: u64| w.keys.get(&(ua, v)).cloned().unwrap_or_default();
-        if to == TOKEN {
-            answer! { sel, data;
-                T::transferStatementCall => |_| st(),
-                T::transferSingleStatementCall => |_| st(),
-                T::burnStatementCall => |_| st(),
-                T::unshieldUnwrapStatementCall => |_| st(),
-                T::disclosureStatementCall => |_| st(),
-                T::proofSystemIdCall => |_| if w.psid.is_zero() { B256::from(stmt::PQZL_ID) } else { w.psid },
-                T::auditorUACall => |_| w.auditor,
-                T::pqzEntryBlobCall => |_| Bytes::from(w.blob.clone()),
-                T::pqzVerifyConfigCall => |_| PqzVerifyConfig { pqzVerifyMode: w.mode, verifier: w.verifier, fixed_: false,
-                    pqzVerifierEpoch: w.epoch, pending: B256::ZERO, eta: 0, noticePeriod: 0, verifierFee: 0, verifierFeeMax: 0,
-                    verifierFeePending: 0, verifierFeeEta: 0, pqzOwnKey: w.own, pqzOpening: w.opening },
-            }
-        }
-        if to == REGISTRY || to == ROGUE {
-            answer! { sel, data;
-                uaAuthDigestCall => |_| FORGED,
-                R::generationCall => |_| w.pins.0,
-                R::chainUidCall => |_| w.pins.1,
-                R::pqzKeyOfCall => |c| {
-                    let v = w.current.get(&c.ua).copied().unwrap_or(0);
-                    R::pqzKeyOfReturn { version: v, ptr: ptr(c.ua, v), pqzPopHash: at(c.ua, v).pop_hash, proven: false }
-                },
-                R::pqzKeyAtCall => |c| match w.keys.get(&(c.ua, c.version)) {
-                    Some(k) => R::pqzKeyAtReturn { ptr: ptr(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
-                    None => R::pqzKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
-                },
-                R::pqzPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
-                // the scoped records (K3-0003) from the same map: one token, one scope per test
-                R::pqzScopedKeyOfCall => |c| {
-                    let v = w.current.get(&c.ua).copied().unwrap_or(0);
-                    R::pqzScopedKeyOfReturn { version: v, ptr: ptr(c.ua, v), pqzPopHash: at(c.ua, v).pop_hash, proven: false }
-                },
-                R::pqzScopedKeyAtCall => |c| match w.keys.get(&(c.ua, c.version)) {
-                    Some(k) => R::pqzScopedKeyAtReturn { ptr: ptr(c.ua, c.version), pqzPopHash: k.pop_hash, proven: false },
-                    None => R::pqzScopedKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
-                },
-                R::pqzScopedPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
-                R::pqzScopedKeyDigestCall => |c| tagged("scoped", (c.ua, u16::from(c.keyClass), c.chainUid, c.token, c.version, c.pqzKeyHash)
-                    .abi_encode()),
-                R::pqzKeySigOfCall => |c| Bytes::from(at(c.ua, c.version).sig),
-                R::keyOwnerCall => |c| w.lie.get(&node).copied().or(w.owner.get(&c.keyHash).copied()).unwrap_or_default(),
-                R::kindOfCall => |_| 0x0130u16,
-                R::registrationOfCall => |_| R::registrationOfReturn { kind: 0x0130, keyData: Bytes::new(),
-                    attrs: UAAttrs { pqzKey: Bytes::new(), pqzPopHash: B256::ZERO,
-                        kem: KemKey { scheme: 0, mlkemEk: Bytes::new(), x25519: B256::ZERO }, kemPkHash: B256::ZERO },
-                    pop: Bytes::new(), pqzPop: Bytes::new() },
-                R::kemRecordHashCall => |c| tagged("kem", (c.ua, c.version).abi_encode()),
-                R::portableRecordDigestCall => |c| tagged("portable", (c.ua, c.kind, c.pqzKeyHash, c.kemRecordHash).abi_encode()),
-                R::pqzKeyDigestCall => |c| tagged("key", (c.ua, c.pqzKeyHash).abi_encode()),
-                R::pqzKeyVersionDigestCall => |c| tagged("version", (c.ua, c.version, c.pqzKeyHash).abi_encode()),
-                R::uaMessageCall => |c| w.message.get(&(c.purposeTag, c.digest)).copied()
-                    .unwrap_or_else(|| tagged("message", (c.kind, c.purposeTag, c.digest).abi_encode())),
-            }
-        }
-        Err(ChainError::Revert(Bytes::new()))
-    }
-}
-
-// ------------------------------------------------------------------ the service under test
-
-fn signer() -> VerdictKey {
-    VerdictKey::from_secret(zeroize::Zeroizing::new(TEST_KEY.to_vec())).unwrap()
-}
-
-/// An OFFCHAIN token naming this verifier at `EPOCH`; `uas[i]` holds the statement's key `i` (at `640 + i·PK`) as
-/// version 0 with stored proof bytes `[i + 1; 8]`.
-fn world(st: &[u8], uas: &[B256]) -> World {
-    let mut w = World {
-        release: RELEASE,
-        named: (REGISTRY, CHAIN_UID),
-        pins: (1, CHAIN_UID),
-        mode: 1,
-        verifier: signer().address().into_word(),
-        epoch: EPOCH,
-        auditor: AUD,
-        statement: st.to_vec(),
-        ..Default::default()
-    };
-    for (i, &u) in uas.iter().enumerate() {
-        w.keys.insert(
-            (u, 0),
-            key(&st[640 + i * PK..640 + (i + 1) * PK], &[i as u8 + 1; 8]),
-        );
-    }
-    w
-}
-
-/// pqz-ffi on the operation; `R_REG` accepted (the vectors hold no `R_REG` proof of the statement rows' keys)
-fn real_op() -> Pqz {
-    Arc::new(|i: &[u8]| {
-        if i[0] == stmt::OP_REGISTER {
-            Ok(VALID)
-        } else {
-            pqz_ffi::precompile(i)
-        }
-    })
-}
-
-fn all_valid() -> Pqz {
-    Arc::new(|_: &[u8]| Ok(VALID))
-}
-
-struct Svc {
-    app: axum::Router,
-    fake: Arc<Fake>,
-}
-
-impl Svc {
-    fn world(&self) -> std::sync::MutexGuard<'_, World> {
-        self.fake.0.lock().unwrap()
-    }
-}
-
-fn service(w: World, pqz: Pqz) -> Svc {
-    let fake = Arc::new(Fake(Mutex::new(w)));
-    let cfg = Config::parse(CONFIG).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
-    Svc {
-        app: http::router(svc, &cfg),
-        fake,
-    }
-}
-
-async fn post(s: &Svc, path: &str, body: impl Into<Body>) -> (u16, Value) {
-    let req = Request::post(path)
-        .header("content-type", "application/json")
-        .extension(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 9))))
-        .body(body.into())
-        .unwrap();
-    let res = s.app.clone().oneshot(req).await.unwrap();
-    let status = res.status().as_u16();
-    let b = axum::body::to_bytes(res.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    (status, serde_json::from_slice(&b).unwrap_or(Value::Null))
-}
-
-async fn verdict(s: &Svc, req: &Value) -> (u16, Value) {
-    post(s, "/v1/pqz-verdict", req.to_string()).await
-}
-
-/// The empty `PqzOpening` (a token without the opening).
-static NO_OPENING: std::sync::LazyLock<Value> = std::sync::LazyLock::new(
-    || json!({"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"}),
-);
-
-fn hx(b: &[u8]) -> String {
-    hex::encode_prefixed(b)
-}
-
-fn request(op: Value, st: &[u8], proof: &[u8]) -> Value {
-    json!({"token": TOKEN, "chainId": CHAIN_ID, "op": op, "statement": hx(st), "proof": hx(proof), "pqzVerifierEpoch": EPOCH})
-}
-
-fn single(from: B256, kv: u64, to: B256) -> Value {
-    json!({"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0",
-        "fromUA": from, "keyVersion": kv, "toUA": to, "beneficiaryUA": B256::ZERO, "salt": hx(&[0; 16]), "ownTag": TAG, "u": "0x",
-        "vTo": "0x", "vFrom": "0x", "vAuditor": "0x", "uFrom": "0x", "sealedMemo": "0x", "openingTo": NO_OPENING.clone(),
-        "openingAuditor": NO_OPENING.clone()}})
-}
-
-/// op 7 to `legs`, the parts at their real sizes (`G` groups of `u`, a `v` and `vAuditor` per leg, the memo)
-fn multi(from: B256, legs: &[B256], aud: bool) -> Value {
-    let g = stmt::groups(legs.len(), aud);
-    let v = hx(&[0; stmt::V_BYTES]);
-    let va = if aud { v.clone() } else { "0x".into() };
-    json!({"entry": "mtxConfidentialTransfer", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0", "fromUA": from,
-        "keyVersion": 0, "beneficiaryUA": B256::ZERO, "decoyFee": "0", "salt": hx(&[0; 16]), "ownTag": TAG,
-        "u": vec![hx(&[0; PK]); g], "legs": legs.iter().map(|l| json!({"ua": l, "v": v, "vAuditor": va})).collect::<Vec<_>>(),
-        "vFrom": v, "sealedMemo": hx(&vec![0; 2 + 40 * legs.len()])}})
-}
-
-fn unshield(from: B256, kv: u64) -> Value {
-    json!({"entry": "mtxUnshield", "args": {"p": 0, "validUntilBlock": "100", "shieldIn": "0", "fromUA": from,
-        "keyVersion": kv, "beneficiaryUA": B256::ZERO, "ownTag": TAG, "u": "0x", "vFrom": "0x"}, "amount": "5", "recipient": C})
-}
-
-/// Signed by this verifier: the verdict exactly the expected one, the signature over the registry's `uaAuthDigest` of
-/// its digest in the token's domain, `validUntil` within the configured minutes.
-fn assert_signed(r: &(u16, Value), statement_hash: B256, proof_hash: B256) {
-    assert_signed_as(r, statement_hash, proof_hash, stmt::PQZL_ID.into());
-}
-
-/// `assert_signed` under the token's `proofSystemId` `psid` (K3-0004: `PQZL_SPLIT_ID` on an opening token).
-fn assert_signed_as(r: &(u16, Value), statement_hash: B256, proof_hash: B256, psid: B256) {
-    assert_eq!(r.0, 200, "{}", r.1);
-    let valid_until = r.1["pqzVerdict"]["validUntil"].as_u64().unwrap();
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap()
-        .as_secs();
-    assert!(
-        valid_until > now && valid_until <= now + 5 * 60,
-        "validUntil {valid_until}"
-    );
-    let v = PqzVerdict {
-        token: TOKEN,
-        chainId: U256::from(CHAIN_ID),
-        proofSystemId: psid,
-        statementHash: statement_hash,
-        proofHash: proof_hash,
-        pqzVerifierEpoch: EPOCH,
-        validUntil: valid_until,
-    };
-    assert_eq!(r.1["pqzVerdict"], serde_json::to_value(&v).unwrap());
-    let sig = &r.1["pqzVerdictSig"];
-    assert_eq!(
-        (
-            sig["keyData"].as_str(),
-            sig["members"].as_array().map(Vec::len)
-        ),
-        (Some("0x"), Some(0))
-    );
-    let auth = ua_auth_digest_at(
-        registry_separator(),
-        signer().address().into_word(),
-        purpose_pqz_verdict(),
-        verdict_digest(&v, CHAIN_UID),
-    );
-    let s = Signature::from_raw(&bytes(&sig["signature"])).unwrap();
-    assert_eq!(
-        s.recover_address_from_prehash(&auth).unwrap(),
-        signer().address()
-    );
-    assert_ne!(
-        s.recover_address_from_prehash(&FORGED).ok(),
-        Some(signer().address()),
-        "the RPC's uaAuthDigest signed"
-    );
-}
-
-fn assert_refused(r: &(u16, Value), error: &str) {
-    assert_eq!(r.1["error"], error, "{} {}", r.0, r.1);
-    assert_ne!(r.0, 200);
-    assert!(r.1.get("pqzVerdictSig").is_none() && r.1.get("pqzVerdict").is_none());
-}
+#[path = "common/world.rs"]
+mod world;
+use world::*;
 
 // ------------------------------------------------------------------ tests
 
@@ -553,6 +28,97 @@ async fn signs_valid_statement() {
         keccak256(&st),
         keccak256(&proof),
     );
+}
+
+/// verifier-pq-sign Task 1 (Q1, Q12): an `mldsa65` verdict key signs through `ua-rs`: the answer's `UASig` has empty
+/// `keyData`, no `members`, a 3,309-byte signature that `ua-rs`'s verifier accepts as `uaMessage(mldsa65,
+/// PURPOSE_PQZ_VERDICT, digest)` over the verdict's digest, and refuses with one byte changed.
+#[tokio::test]
+async fn signs_with_an_mldsa65_key() {
+    let (st, proof) = vector("TRANSFER", None);
+    let key = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(vec![0x5d; 32])).unwrap();
+    let (ua, pk) = (key.ua(), key.key_data());
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = ua;
+    let s = service_with(w, real_op(), key);
+    let r = verdict(&s, &request(single(A, 0, B), &st, &proof)).await;
+    assert_eq!(r.0, 200, "{}", r.1);
+    let v = PqzVerdict {
+        token: TOKEN,
+        chainId: U256::from(CHAIN_ID),
+        proofSystemId: stmt::PQZL_ID.into(),
+        statementHash: keccak256(&st),
+        proofHash: keccak256(&proof),
+        pqzVerifierEpoch: EPOCH,
+        validUntil: r.1["pqzVerdict"]["validUntil"].as_u64().unwrap(),
+    };
+    assert_eq!(r.1["pqzVerdict"], serde_json::to_value(&v).unwrap());
+    let sig = &r.1["pqzVerdictSig"];
+    assert_eq!(
+        (
+            sig["keyData"].as_str(),
+            sig["members"].as_array().map(Vec::len)
+        ),
+        (Some("0x"), Some(0))
+    );
+    let mut sig = bytes(&sig["signature"]);
+    assert_eq!(sig.len(), 3309);
+    let msg = scaas_ua::ua_message(
+        0x0131,
+        &purpose_pqz_verdict().0,
+        &verdict_digest(&v, CHAIN_UID).0,
+    )
+    .unwrap();
+    assert!(scaas_ua::verify::verify(
+        0x0131, &pk, &msg, &sig, false, false
+    ));
+    sig[7] ^= 1;
+    assert!(!scaas_ua::verify::verify(
+        0x0131, &pk, &msg, &sig, false, false
+    ));
+}
+
+/// A verdict key whose signature fails (`ua-rs`'s `Error::Rng`: its randomness).
+struct FailingKey(B256);
+impl VerdictSigner for FailingKey {
+    fn ua(&self) -> B256 {
+        self.0
+    }
+    fn kind(&self) -> u16 {
+        MLDSA65
+    }
+    fn sign_verdict(
+        &self,
+        _: &Eip712Domain,
+        _: B256,
+    ) -> anyhow::Result<scaas_pqz_verifier::WireSig> {
+        anyhow::bail!("the verifier key: Rng (nothing signed)")
+    }
+}
+
+/// Q13: a signing failure at request time answers `VERIFIER_FAULT` with no signature and no other key; the positive control
+/// (the same request, the same world, a working key) signs.
+#[tokio::test]
+async fn signing_failure_fails_closed() {
+    let (st, proof) = vector("TRANSFER", None);
+    let ua = B256::repeat_byte(0x31);
+    let key = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(vec![0x5d; 32])).unwrap();
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = key.ua();
+    let ok = verdict(
+        &service_with(w, real_op(), key),
+        &request(single(A, 0, B), &st, &proof),
+    )
+    .await;
+    assert_eq!(ok.0, 200, "control: {}", ok.1);
+    let mut w = world(&st, &[A, B, AUD]);
+    w.verifier = ua;
+    let r = verdict(
+        &service_with(w, real_op(), FailingKey(ua)),
+        &request(single(A, 0, B), &st, &proof),
+    )
+    .await;
+    assert_refused(&r, "VERIFIER_FAULT");
 }
 
 #[tokio::test]
@@ -747,11 +313,20 @@ async fn refuses_wrong_set_length() {
     let (st, proof) = vector("TRANSFER", None);
     let s = service(world(&st, &[A, B, AUD]), all_valid());
     // the view builds the same bytes each time: only the set's lengths refuse. A word more; R_REG's length (no token
-    // builds it); op 1's length at n2048-kmax1024
+    // builds it); op 1's length at another set (n2048-kmax1024's, or n2304-kmax4096's at n2048-kmax1024)
+    let other = if stmt::SET == "n2048-kmax1024" {
+        93_312
+    } else {
+        83_072
+    };
     for bad in [
         [&st[..], &[0; 32]].concat(),
         st[..stmt::Form::Register.stmt_len()].to_vec(),
-        st[..83_072].to_vec(),
+        {
+            let mut b = st.clone();
+            b.resize(other, 0);
+            b
+        },
     ] {
         s.world().statement = bad.clone();
         assert_refused(
@@ -765,6 +340,34 @@ async fn refuses_wrong_set_length() {
         keccak256(&st),
         keccak256(&proof),
     );
+}
+
+/// VS-0003: a proof over the set's bound is refused before any read of a chain, whatever the entry; one at the bound is read.
+#[tokio::test]
+async fn oversized_proof_refused_before_any_read() {
+    let max = stmt::MAX_PROOF_PQZL;
+    let (s1, _) = vector("TRANSFER", None);
+    let (s7, _) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let (sd, _) = vector("DISCLOSE-RECEIVER", None);
+    let (st, _) = tax_vector("S0F1A1");
+    let (b, _) = vector("BURN", None);
+    let ops = [
+        ("op 1", single(A, 0, B), s1),
+        ("op 7", multi(A, &[C, D], true), s7),
+        ("a burn", unshield(A, 0), b),
+        ("a disclosure", disclose(U256::ZERO, 1), sd),
+        ("op 16", tax_op(&st, false), st.clone()),
+    ];
+    for (what, op, st) in ops {
+        let s = service(world(&st, &[]), all_valid());
+        let r = verdict(&s, &request(op.clone(), &st, &vec![1; max + 1])).await;
+        assert_refused(&r, "PROOF_TOO_LARGE");
+        assert_eq!(r.0, 422, "{what}");
+        assert!(s.world().seen.is_empty(), "{what}: no read");
+        let r = verdict(&s, &request(op, &st, &vec![1; max])).await;
+        assert_ne!(r.1["error"], "PROOF_TOO_LARGE", "{what}: at the bound");
+        assert!(!s.world().seen.is_empty(), "{what}: at the bound, read");
+    }
 }
 
 #[tokio::test]
@@ -802,6 +405,26 @@ async fn refuses_token_config_mismatch() {
     assert_signed(&verdict(&s, &req).await, keccak256(&st), keccak256(&proof));
 }
 
+/// An entry the configuration leaves out is refused by its name before any read; one of no service is still `UNKNOWN_ENTRY`.
+#[tokio::test]
+async fn entry_the_configuration_leaves_out_is_not_served() {
+    let (st, proof) = vector("TRANSFER", None);
+    let without = |entry: &str| {
+        let text = CONFIG.replace(&format!("\"{entry}\", "), "");
+        assert_ne!(text, *CONFIG);
+        let w = world(&st, &[A, B, AUD]);
+        service_at(&Arc::new(Dir::new()), w, real_op(), signer(), &text)
+    };
+    let mut req = request(single(A, 0, B), &st, &proof);
+    let s = without("mtxConfidentialTransferSingle");
+    assert_refused(&verdict(&s, &req).await, "OP_NOT_SERVED");
+    assert!(s.world().seen.is_empty() && s.world().heads == 0);
+    let s = without("mtxConfidentialTransferSingleCompact");
+    assert_signed(&verdict(&s, &req).await, keccak256(&st), keccak256(&proof));
+    req["op"]["entry"] = json!("approve");
+    assert_refused(&verdict(&s, &req).await, "UNKNOWN_ENTRY");
+}
+
 /// The three-key model (K3-0003, CTR-PQZ-0030 per scope): an `OFFCHAIN` token's key is a scoped record, and its stored `R_REG`
 /// proves over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, pqzScopedKeyDigest(ua, keyClass, chainUid, scope, version, keyHash))`:
 /// the register row's real proof verifies under class 2 (scope 0); the same record read as class 3 (scope the token), at
@@ -809,7 +432,7 @@ async fn refuses_token_config_mismatch() {
 #[tokio::test]
 async fn rreg_message_scoped_real_vector() {
     // the register row's key, message and real proof; the burn's own proof faked (no burn by this key in the vectors)
-    let reg = &json_file("n2304-kmax4096/statement_register.json")["rows"][0];
+    let reg = &set_file("statement_register.json")["rows"][0];
     let rst = bytes(&reg["stmt"]);
     let (message, pk) = (B256::from_slice(&rst[64..96]), rst[96..].to_vec());
     let (_, rproof) = vector("REGISTER", None);
@@ -901,7 +524,7 @@ async fn split_id_follows_the_opening() {
 /// `…00` on the same input (why the service runs pqz-offchain); one flipped proof byte → `VERDICT_ZERO`.
 #[tokio::test]
 async fn signs_real_split_proof() {
-    let f = json_file("n2304-kmax4096/proof_pqzl_split.json");
+    let f = set_file("proof_pqzl_split.json");
     let row = f["rows"]
         .as_array()
         .unwrap()
@@ -943,7 +566,7 @@ async fn signs_real_split_proof() {
 
 #[tokio::test]
 async fn disclosure_names_the_leg_owner() {
-    // an op blob `salt ‖ u_0 ‖ (v_j ‖ UA_j)_{j<2} ‖ P(v_f) ‖ ownTag ‖ kv(8·2) ‖ u8(2)`, packed at PACK_BITS = q's bit length
+    // an op blob `salt ‖ u_0 ‖ (v_j ‖ UA_j)_{j<2} ‖ P(v_f) ‖ ownTag ‖ kv(8·2) ‖ origin ‖ u8(2)`, packed at PACK_BITS = q's bit length
     // (group 3h: PqzCore.rOf, _legOf)
     let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
     let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
@@ -957,6 +580,7 @@ async fn disclosure_names_the_leg_owner() {
         &vec![0; vp],
         TAG.as_slice(),
         &[0; 16],
+        &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
         &[2],
     ]
     .concat();
@@ -987,23 +611,136 @@ async fn disclosure_names_the_leg_owner() {
         "UNKNOWN_ENTRY",
     );
     let mut w = world(&st, &[]);
-    (w.blob, w.keys) = (blob, keys);
+    (w.blob, w.keys) = (blob.clone(), keys);
     w.keys.remove(&(D, 0));
     let s2 = service(w, real_op());
     assert_refused(
         &verdict(&s2, &request(op(0, 1), &st, &proof)).await,
         "KEY_MISMATCH",
     );
-    s2.world().keys.insert((AUD, 0), disclosed);
-    assert_signed(
-        &verdict(&s2, &request(op(1, 2), &st, &proof)).await,
-        keccak256(&st),
-        keccak256(&proof),
+    // kind 2 with the auditor's own vector (cx B-8: a statement of the requested kind), the auditor's key
+    let (sta, proofa) = vector("DISCLOSE-AUDITOR", None);
+    let mut w = world(&sta, &[]);
+    w.blob = blob.clone();
+    w.keys.insert(
+        (AUD, 0),
+        key(
+            &sta[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+            &[7; 8],
+        ),
     );
+    let s3 = service(w, real_op());
+    assert_signed(
+        &verdict(&s3, &request(op(1, 2), &sta, &proofa)).await,
+        keccak256(&sta),
+        keccak256(&proofa),
+    );
+    // PFS-0003: a pool payout's origin beside; a blob of the built layout, which had none, and an unknown kind name no leg
+    let end = blob.len() - 42;
+    let with = |origin: &[u8]| [&blob[..end], origin, &[2]].concat();
+    let (pool, unknown) = (
+        [&[0xF0; 64][..], &[2]].concat(),
+        [&[0xF0; 40][..], &[3]].concat(),
+    );
+    for (origin, known) in [(&pool[..], true), (&[], false), (&unknown, false)] {
+        let mut w = world(&st, &[]);
+        w.blob = with(origin);
+        w.keys.insert((D, 0), disclosed.clone());
+        let v = verdict(&service(w, real_op()), &request(op(1, 1), &st, &proof)).await;
+        match known {
+            true => assert_signed(&v, keccak256(&st), keccak256(&proof)),
+            false => assert_refused(&v, "UNKNOWN_ENTRY"),
+        }
+    }
     // a disclosure is direct: a binding is not its field
     let mut bad = request(op(1, 1), &st, &proof);
     bad["op"]["binding"] = json!(B256::repeat_byte(1));
     assert_refused(&verdict(&s, &bad).await, "BAD_REQUEST");
+}
+
+/// CPZ-3 (CTR-PQZ-0043): a kind-2 disclosure names the auditor of the entry's epoch, `auditorUAOf(entryRef)` as `_legOf`
+/// reads it, not the current `auditorUA()`: A audited the entry at epoch 0, B replaced A, A's key discloses the entry.
+/// Control: an entry of B's epoch with B's key. Each its own service (one key, one owner).
+#[tokio::test]
+async fn auditor_disclosure_names_the_entrys_auditor() {
+    let (st, proof) = vector("DISCLOSE-AUDITOR", None);
+    let disclosed = key(
+        &st[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+        &[7; 8],
+    );
+    let (old, new) = (B256::repeat_byte(0xe0), B256::repeat_byte(0xe1));
+    let op = |entry: B256| {
+        json!({"entry": "verifyTransferAmount",
+        "args": {"entryRef": entry, "leg": "0", "amount": "5", "kind": 2, "keyVersion": 0}})
+    };
+    let at = |entry: B256, auditor: B256| {
+        let mut w = world(&st, &[]);
+        w.auditor = B;
+        w.auditor_of.insert(entry, auditor);
+        w.keys.insert((auditor, 0), disclosed.clone());
+        service(w, real_op())
+    };
+    assert_signed(
+        &verdict(&at(old, A), &request(op(old), &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    assert_signed(
+        &verdict(&at(new, B), &request(op(new), &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+}
+
+/// CPZ-4 (CTR-PQZ-0040): on an opening token the entry's op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`
+/// (`PqzCore._transferBlob`); the leg owner is read from `R` as `rOf` cuts it, with one reader and with two. Kind 0
+/// (`SENDER_S`, the one kind an opening token serves). The non-opening blob: `disclosure_names_the_leg_owner`.
+#[tokio::test]
+async fn disclosure_names_the_leg_owner_on_an_opening_token() {
+    // one opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)` (`PqzCore.OPEN`)
+    const OPEN: usize = 1568 + 32 + 48;
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    // kind 0 with a sender statement (cx B-8), relabelled with the split id: the tree has no split `R_DS` vector, so the
+    // proof check is `all_valid` here; the statement's kind is the request's
+    let (mut st, proof) = vector("DISCLOSE-SENDER", None);
+    st[32..64].copy_from_slice(&stmt::PQZL_SPLIT_ID);
+    for auditor_on in [false, true] {
+        let n = 1 + usize::from(auditor_on);
+        let blob = [
+            &[0u8; 16][..],
+            &vec![0; pkp],
+            &vec![0; vp * n],
+            C.as_slice(),
+            &vec![0; pkp],
+            &vec![0; vp],
+            &vec![0; n * OPEN],
+            TAG.as_slice(),
+            &vec![0; 8 * n],
+            &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
+            &[n as u8],
+        ]
+        .concat();
+        let mut w = world(&st, &[]);
+        (w.blob, w.opening, w.own) = (blob, true, true);
+        w.psid = B256::from(stmt::PQZL_SPLIT_ID);
+        w.keys.insert(
+            (C, 0),
+            key(
+                &st[stmt::DISC_WORDS * 32..stmt::DISC_WORDS * 32 + PK],
+                &[7; 8],
+            ),
+        );
+        let s = service(w, all_valid());
+        let op = json!({"entry": "verifyTransferAmount",
+            "args": {"entryRef": B256::repeat_byte(0xee), "leg": "0", "amount": "5", "kind": 0, "keyVersion": 0}});
+        assert_signed_as(
+            &verdict(&s, &request(op, &st, &proof)).await,
+            keccak256(&st),
+            keccak256(&proof),
+            stmt::PQZL_SPLIT_ID.into(),
+        );
+    }
 }
 
 #[tokio::test]
@@ -1059,6 +796,36 @@ async fn probe_refuses_token_not_served() {
     );
 }
 
+/// cx B-4: the probe checks the token's `proofSystemId` as a verdict does (its class's PQZL id: `PQZL_SPLIT_ID` with the
+/// opening, `PQZL_ID` without), on both probes: an allowed release whose token holds another set's id, or the other class's,
+/// is refused `PROOF_SYSTEM`, never signed. Controls: the plain id on a plain token, the split id on an opening token.
+#[tokio::test]
+async fn probe_checks_the_proof_system_id() {
+    let req = json!({"token": TOKEN, "chainId": CHAIN_ID}).to_string();
+    let proposal = json!({"token": TOKEN, "chainId": CHAIN_ID, "proposal": true}).to_string();
+    let foreign = B256::repeat_byte(0x5e);
+    for (opening, psid, ok) in [
+        (false, B256::from(stmt::PQZL_ID), true),
+        (true, B256::from(stmt::PQZL_SPLIT_ID), true),
+        (false, foreign, false),
+        (true, foreign, false),
+        (false, B256::from(stmt::PQZL_SPLIT_ID), false),
+        (true, B256::from(stmt::PQZL_ID), false),
+    ] {
+        let mut w = world(&[], &[]);
+        (w.opening, w.psid) = (opening, psid);
+        let s = service(w, all_valid());
+        for body in [&req, &proposal] {
+            let r = post(&s, "/v1/pqz-verdict/probe", body.clone()).await;
+            if ok {
+                assert_signed_as(&r, keccak256(PROBE_STATEMENT), keccak256(b""), psid);
+            } else {
+                assert_refused(&r, "PROOF_SYSTEM");
+            }
+        }
+    }
+}
+
 /// The probe's `statementHash` is no real op statement's: its 27 bytes are shorter than every statement length of the
 /// set, each at least 640 bytes, and its keccak is none of the
 /// vector rows' (every form). A real debit's `_check` refuses a probe verdict on chain: `tests/anvil.rs`.
@@ -1068,7 +835,7 @@ fn probe_statement_is_no_op_statement() {
     assert!(statement_lengths()
         .iter()
         .all(|&n| n >= stmt::HEADER_BYTES && n != PROBE_STATEMENT.len()));
-    let rows = json_file("n2304-kmax4096/proof_pqzl.json");
+    let rows = set_file("proof_pqzl.json");
     let ours = hex::encode(keccak256(PROBE_STATEMENT));
     let rows = rows["rows"].as_array().unwrap();
     assert!(
@@ -1186,7 +953,7 @@ async fn slow_body_holds_no_queue_place() {
         .into_make_service_with_connect_info::<SocketAddr>();
     tokio::spawn(async move { axum::serve(l, app).await.unwrap() });
     let mut slow = Vec::new();
-    for _ in 0..Config::parse(CONFIG).unwrap().queue {
+    for _ in 0..Config::parse(&CONFIG).unwrap().queue {
         let mut c = tokio::net::TcpStream::connect(at).await.unwrap();
         c.write_all(b"POST /v1/pqz-verdict/probe HTTP/1.1\r\nhost: v\r\ncontent-type: application/json\r\ncontent-length: 64\r\n\r\n{")
             .await.unwrap();
@@ -1281,8 +1048,9 @@ async fn silent_node_times_out_and_fails_over() {
         Arc::new(rpc),
         all_valid(),
         signer(),
-        &Config::parse(CONFIG).unwrap(),
-    );
+        &Config::parse(&CONFIG).unwrap(),
+    )
+    .unwrap();
     let r = tokio::time::timeout(
         bound,
         svc.probe(ProbeRequest {
@@ -1330,7 +1098,7 @@ async fn only_a_revert_is_a_revert() {
 #[tokio::test]
 async fn start_pins_generation_and_chain_uid() {
     let s = service(world(&[], &[]), all_valid());
-    let cfg = Config::parse(CONFIG).unwrap();
+    let cfg = Config::parse(&CONFIG).unwrap();
     check_pins(&*s.fake, &cfg).await.unwrap();
     s.world().pins.0 = 2;
     let e = check_pins(&*s.fake, &cfg).await.unwrap_err().to_string();
@@ -1338,6 +1106,59 @@ async fn start_pins_generation_and_chain_uid() {
     s.world().pins = (1, B256::repeat_byte(7));
     let e = check_pins(&*s.fake, &cfg).await.unwrap_err().to_string();
     assert!(e.contains("has chainUid"), "{e}");
+}
+
+/// CPZ-6 (CTR-UA-0070, `UARegistry.MAX_GENERATION` = 16): `registry_generation` is 1 to 16; a pin that differs from the
+/// registry's `generation()` is still refused at start.
+#[tokio::test]
+async fn registry_generation_is_1_to_16() {
+    let with = |g: u32| {
+        CONFIG.replace(
+            "registry_generation = 1\n",
+            &format!("registry_generation = {g}\n"),
+        )
+    };
+    for g in [1, 2, 3, 16] {
+        assert!(Config::parse(&with(g)).is_ok(), "generation {g}");
+    }
+    for g in [0, 17] {
+        assert!(Config::parse(&with(g)).is_err(), "generation {g}");
+    }
+    let s = service(world(&[], &[]), all_valid());
+    s.world().pins.0 = 3;
+    let e = check_pins(&*s.fake, &Config::parse(&with(16)).unwrap())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("is generation 3, the config pins 16"), "{e}");
+    check_pins(&*s.fake, &Config::parse(&with(3)).unwrap())
+        .await
+        .unwrap();
+}
+
+/// Fable F-4 (F-CPZ-2's class): the start-up checks run `OP_SELFTEST` (every relation's specialised-verifier setup, the KAT,
+/// the `R_REG` proofs) and refuse to start unless it gives the set's `selftest.json` hash; the control: that hash starts.
+#[tokio::test]
+async fn start_runs_the_self_test() {
+    let s = service(world(&[], &[]), all_valid());
+    let cfg = Config::parse(&CONFIG).unwrap();
+    let want = set_file("selftest.json")["hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    check_pins_with(&*s.fake, &cfg, &want).await.unwrap();
+    let mut other = want.into_bytes();
+    other[0] = if other[0] == b'0' { b'1' } else { b'0' };
+    let e = check_pins_with(&*s.fake, &cfg, std::str::from_utf8(&other).unwrap())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("PQZ self-test"), "{e}");
+    assert_eq!(
+        scaas_pqz_verifier::selftest_hash(),
+        set_file("selftest.json")["hash"].as_str().unwrap(),
+        "the compiled-in expectation is the set's vector"
+    );
 }
 
 /// A node of chain `CHAIN_ID` whose block 0 has hash `zero` (`None`: a node without block 0).
@@ -1354,15 +1175,37 @@ async fn rpc_with_block_0(zero: Option<B256>) -> String {
     }))).await
 }
 
-/// Fable code review T13 S11 (CLI-RPC-0003): the service starts with `Rpc::connect_pinned`: every node's block 0 is the pinned
-/// `chain_uid`; a node of another genesis, or one without block 0, and it does not start. Control: two nodes of the pin.
+/// Fable code review T13 S11 (CLI-RPC-0003): the service starts with `Rpc::connect_pinned`: every node's block 0 derives the
+/// pinned `chain_uid` with the chain id (NET-ALL-0022); a node of another genesis, or one without block 0, and it does not start;
+/// a pin that is the raw block 0 hash neither. Control: two nodes of the pin. A free word: the nodes serve genesis `g`, the
+/// pin is its word.
 #[tokio::test]
 async fn start_pins_block_0() {
-    let uid = Config::parse(CONFIG).unwrap().chain_uid;
-    let ours = rpc_with_block_0(Some(uid)).await;
+    let g = B256::repeat_byte(0x5c);
+    // keccak256("scaas.chain-uid.v1" || genesisHash || uint256(chainId)), as scaas_ua::chain_uid
+    let uid = keccak256(
+        [
+            b"scaas.chain-uid.v1".as_slice(),
+            g.as_slice(),
+            &U256::from(CHAIN_ID).to_be_bytes::<32>(),
+        ]
+        .concat(),
+    );
+    let ours = rpc_with_block_0(Some(g)).await;
+    let e = Rpc::connect_pinned(std::slice::from_ref(&ours), CHAIN_ID, g)
+        .await
+        .err()
+        .expect("a raw pin");
+    assert!(e.to_string().contains("rpc_urls[0]: chain identity"), "{e}");
+    // review B-2: the operator is told why (the pin is the raw block 0 hash) and the word to pin
+    assert!(
+        e.to_string().contains("the pin is the raw block 0 hash")
+            && e.to_string().contains(&format!("{uid:#x}")),
+        "{e}"
+    );
     assert_eq!(
         Rpc::connect_pinned(
-            &[ours.clone(), rpc_with_block_0(Some(uid)).await],
+            &[ours.clone(), rpc_with_block_0(Some(g)).await],
             CHAIN_ID,
             uid
         )
@@ -1383,6 +1226,10 @@ async fn start_pins_block_0() {
     .err()
     .expect("another genesis");
     assert!(e.to_string().contains("rpc_urls[1]: chain identity"), "{e}");
+    assert!(
+        e.to_string().contains("derives") && !e.to_string().contains("raw block 0"),
+        "{e}"
+    );
     let e = Rpc::connect_pinned(
         &[rpc_with_block_0(Some(B256::repeat_byte(7))).await],
         CHAIN_ID,
@@ -1437,14 +1284,53 @@ async fn start_pins_chain_id() {
 /// `views_are_the_contracts`); the opt-in anvil test reads the artifact itself.
 #[test]
 fn views_are_the_contracts() {
-    use scaas_pqz_verifier::abi::IPqzToken as T;
-    // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too)
-    assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("50f9be2f"));
-    assert_eq!(T::transferStatementCall::SELECTOR, hex!("8a2161ba"));
+    // the three-key round: `uFrom` and the two `PqzOpening`s in `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f (the node's pin too);
+    // ABS-0010, the named auditor: 0x50f9be2f -> 0x422d9eb6, 0x8a2161ba -> 0xd70229ff, `taxStatement` 0x44df76d2 -> 0x08a51b58
+    assert_eq!(T::transferSingleStatementCall::SELECTOR, hex!("422d9eb6"));
+    assert_eq!(T::transferStatementCall::SELECTOR, hex!("d70229ff"));
     assert_eq!(T::burnStatementCall::SELECTOR, hex!("da8c9eed"));
     assert_eq!(T::unshieldUnwrapStatementCall::SELECTOR, hex!("8e4ccf2e"));
     assert_eq!(T::pqzVerifyConfigCall::SELECTOR, hex!("dc59c66e"));
     assert_eq!(T::proofSystemIdCall::SELECTOR, hex!("1f3b28f2"));
+    // the taxed payment's, from `out/IPqzTaxedPayment.sol/IPqzTaxedPayment.json`
+    let args = &tax_op(&tax_vector("S0F0A0").0, false)["args"];
+    let args: PqzPayWithTaxArgs = serde_json::from_value(args.clone()).unwrap();
+    assert_eq!(
+        tax_statement_call(&args, AUD, 7, 2, TAG)[..4],
+        hex!("08a51b58")
+    );
+    assert_eq!(X::proofSystemIdTaxCall::SELECTOR, hex!("d4fe0b9b"));
+    assert_eq!(X::taxedEntryCall::SELECTOR, hex!("568eda34"));
+    // a selector holds neither a field's name nor a returned struct: both structs by name and order, from the interface's source
+    let ours: Vec<String> = format!("{args:#?}")
+        .lines()
+        .filter_map(|l| l.strip_prefix("    ")?.split_once(": "))
+        .filter(|(name, _)| !name.starts_with([' ', '}']))
+        .map(|(name, _)| name.into())
+        .collect();
+    let theirs = solidity_fields("PqzPayWithTaxArgs");
+    assert_eq!(theirs.len(), 41);
+    assert_eq!(ours, theirs.iter().map(|f| &f.1[..]).collect::<Vec<_>>());
+    let record: Vec<String> = solidity_fields("TaxedBlobView")
+        .into_iter()
+        .map(|(ty, name)| format!("{ty} {name}"))
+        .collect();
+    assert_eq!(
+        TaxedBlobView::eip712_root_type(),
+        format!("TaxedBlobView({})", record.join(","))
+    );
+}
+
+/// The fields `(type, name)` of `IPqzTaxedPayment.sol`'s struct `name`, in order (what the ABI JSON's `components` list).
+fn solidity_fields(name: &str) -> Vec<(String, String)> {
+    let src =
+        std::fs::read_to_string(format!("{DIR}../../evm/src/pqz/IPqzTaxedPayment.sol")).unwrap();
+    let body = src.split_once(&format!("struct {name} {{")).unwrap().1;
+    let body = body.split_once('}').unwrap().0;
+    body.split_terminator(';')
+        .filter_map(|f| f.trim().split_once(' '))
+        .map(|(ty, name)| (ty.into(), name.into()))
+        .collect()
 }
 
 /// `smartcontracts/vectors/pqz/<set>/verdict.json` (the contracts' forge writer; T-05: the set's own directory, `pqz/` for
@@ -1456,6 +1342,16 @@ fn verdict_vectors() {
     } else {
         format!("{}/", stmt::SET)
     };
+    // the contracts' writer has committed the default set's file only; every other set without one says so (cx B-7)
+    if !std::path::Path::new(&format!("{DIR}{dir}verdict.json")).exists() {
+        assert_ne!(
+            stmt::SET,
+            "n2304-kmax4096",
+            "the default set's verdict.json"
+        );
+        eprintln!("verdict_vectors: no verdict.json at {}", stmt::SET);
+        return;
+    }
     let v = json_file(&format!("{dir}verdict.json"));
     assert_eq!(v["set"], stmt::SET);
     assert_eq!(
@@ -1532,26 +1428,6 @@ fn verdict_vectors() {
 
 // ------------------------------------------------------------------ plan T9: rpc_policy = "strict_majority" (CLI-RPC-0012)
 
-/// The service over three fake nodes that answer by hash only, under `strict_majority`.
-fn strict_service(w: World, pqz: Pqz) -> Svc {
-    let fake = Arc::new(Fake(Mutex::new(World {
-        nodes: 3,
-        by_hash: true,
-        ..w
-    })));
-    let cfg = Config::parse(&strict_config()).unwrap();
-    let svc = Arc::new(Service::new(fake.clone(), pqz, signer(), &cfg));
-    Svc {
-        app: http::router(svc, &cfg),
-        fake,
-    }
-}
-
-fn strict_config() -> String {
-    CONFIG.replace(r#"rpc_urls = ["http://127.0.0.1:1"]"#,
-        "rpc_urls = [\"http://127.0.0.1:1\", \"http://127.0.0.1:2\", \"http://127.0.0.1:3\"]\nrpc_policy = \"strict_majority\"")
-}
-
 #[tokio::test]
 async fn strict_majority_signs_the_honest_answer() {
     let (st, proof) = vector("TRANSFER", None);
@@ -1615,6 +1491,23 @@ async fn probe_runs_under_agree_too() {
 #[tokio::test]
 async fn no_chain_read_after_the_proof_check_under_strict_majority() {
     let (st, proof) = vector("TRANSFER", None);
+    reads_agreed_then_proof(world(&st, &[A, B, AUD]), single(A, 0, B), &st, &proof).await;
+    // a taxed payment's own reads, and a disclosure's: `taxedEntry` and the fee blob's code (leg 2)
+    let (st, proof) = tax_vector("S0F1A1");
+    let w = tax_world(&st, false);
+    reads_agreed_then_proof(w, tax_op(&st, false), &st, &proof).await;
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let w = disclosing(&st, tax_entry(false, true, true), B);
+    reads_agreed_then_proof(w, disclose(U256::from(2), 1), &st, &proof).await;
+}
+
+/// `op` signed under `strict_majority`: no read after the first proof (one outside the agreed reads is made again, of one node,
+/// once the statement's proof ran).
+async fn reads_agreed_then_proof(w: World, op: Value, st: &[u8], proof: &[u8]) {
+    let psid = match op["entry"].as_str() {
+        Some("mtxConfidentialPayWithTax") => tax_id(false),
+        _ => stmt::PQZL_ID.into(),
+    };
     let cell: Arc<std::sync::OnceLock<Arc<Fake>>> = Default::default();
     let c2 = cell.clone();
     let pqz: Pqz = Arc::new(move |_: &[u8]| {
@@ -1624,12 +1517,13 @@ async fn no_chain_read_after_the_proof_check_under_strict_majority() {
         w.proof_at.push(n);
         Ok(VALID)
     });
-    let s = strict_service(world(&st, &[A, B, AUD]), pqz);
+    let s = strict_service(w, pqz);
     let _ = cell.set(s.fake.clone());
-    assert_signed(
-        &verdict(&s, &request(single(A, 0, B), &st, &proof)).await,
-        keccak256(&st),
-        keccak256(&proof),
+    assert_signed_as(
+        &verdict(&s, &request(op, st, proof)).await,
+        keccak256(st),
+        keccak256(proof),
+        psid,
     );
     let w = s.world();
     assert!(!w.proof_at.is_empty(), "the proof and every R_REG ran");
@@ -1677,7 +1571,7 @@ async fn the_refusal_is_the_same_under_both_policies() {
 async fn failover_is_the_default() {
     let (st, proof) = vector("TRANSFER", None);
     assert_eq!(
-        Config::parse(CONFIG).unwrap().rpc_policy,
+        Config::parse(&CONFIG).unwrap().rpc_policy,
         scaas_pqz_verifier::RpcPolicy::Failover
     );
     let s = service(
@@ -1764,5 +1658,724 @@ async fn the_classifier_is_the_crates() {
     assert!(
         matches!(call(3).await, Err(ChainError::Rpc(_))),
         "Nethermind's own timeout"
+    );
+}
+
+/// Re-review RR1-B-2's class: `Service::new` on a hand-built `Config` (no `Config::parse`) with `strict_majority` over one
+/// node is the named refusal, never a panic; the control: two nodes build.
+#[test]
+fn strict_majority_over_one_node_is_refused_by_the_constructor() {
+    let mut cfg = Config::parse(&CONFIG).unwrap();
+    cfg.rpc_policy = scaas_pqz_verifier::RpcPolicy::StrictMajority;
+    let chain = |nodes| {
+        Arc::new(Fake(Mutex::new(World {
+            nodes,
+            ..World::default()
+        })))
+    };
+    let r = std::panic::catch_unwind(|| {
+        Service::new(chain(1), all_valid(), signer(), &cfg)
+            .err()
+            .map(|e| format!("{e:#}"))
+    });
+    assert_eq!(
+        r.ok(),
+        Some(Some(
+            "rpc_policy strict_majority: two rpc_urls or more".into()
+        )),
+        "one node, strict_majority: refused, not a panic"
+    );
+    assert!(
+        Service::new(chain(2), all_valid(), signer(), &cfg).is_ok(),
+        "control: two nodes"
+    );
+}
+
+// ------------------------------------------------------------------ the taxed payment (pqz-tax B2; PTX-0033, PTX-0034, VS-0003)
+
+/// ABS-0010: a payment names its auditor in three required fields; an operation without a copy to name one takes none.
+#[tokio::test]
+async fn named_auditor_fields() {
+    let (st, proof) = tax_vector("S0F1A1");
+    let s = service(tax_world(&st, false), real_offchain());
+    let ask = |op: Value| request(op, &st, &proof);
+    let good = tax_op(&st, false);
+    assert_eq!(verdict(&s, &ask(good.clone())).await.0, 200, "control");
+    for k in ["auditorUA", "auditorKeyVersion", "auditorCheck"] {
+        for op in [good.clone(), single(A, 0, C), multi(A, &[C], false)] {
+            let mut op = op;
+            op.as_object_mut().unwrap().remove(k);
+            assert_refused(&verdict(&s, &ask(op)).await, "BAD_REQUEST");
+        }
+        let mut burn = unshield(A, 0);
+        burn[k] = good[k].clone();
+        assert_refused(&verdict(&s, &ask(burn)).await, "BAD_REQUEST");
+    }
+}
+
+// ------------------------------------------------------------------ the auditor the sender names (ABS-0001, ABS-0007, ABS-0010)
+
+/// ABS-0010: op 1, op 7 and op 16 that name an auditor of the list get their verdict, by the real proofs, whatever the shared auditor's key
+/// is: another one, or none stored at all.
+#[tokio::test]
+async fn named_list_auditor_signs() {
+    for op in [1, 7, 16] {
+        for strict in [false, true] {
+            for shared_has_a_key in [true, false] {
+                let (o, st, proof, psid, mut w) = audited(op);
+                if !shared_has_a_key {
+                    w.keys.remove(&(AUD, 4));
+                }
+                let r = verdict(&under(strict, w, real_offchain()), &request(o, &st, &proof)).await;
+                assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+            }
+        }
+    }
+}
+
+/// ABS-0001, ABS-0007: words that do not match the chain are refused by the contract's name, in the node's two classes: `AUDITOR_REFUSED`
+/// (the list or an assignment may flip back) and `AUDITOR_KEY_MOVED` with both versions (final only when the signed one is below the
+/// current one). Nothing is signed and no proof is run; the text is the error alone, public state. Beside each, the same request signed
+/// once the state is right.
+#[tokio::test]
+async fn named_auditor_refusals() {
+    let not_listed = format!("AuditorNotListed(AuditorNotListed {{ auditorUA: {LISTED:?} }})");
+    let not_assigned = format!(
+        "AuditorNotAssigned(AuditorNotAssigned {{ auditorUA: {LISTED:?}, resolved: {AUD:?} }})"
+    );
+    let moved = |signed: u64, current: u64| {
+        format!(
+            "AuditorKeyMoved(AuditorKeyMoved {{ auditorUA: {LISTED:?}, signedVersion: {signed}, currentVersion: {current} }})"
+        )
+    };
+    type Set = fn(&mut World, &[B256]);
+    let none: Set = |_, _| {};
+    // the flag, the signed version, the state that refuses, the refusal, the state that signs (`None`: no state does for these words)
+    type Row = (u8, u64, Set, &'static str, String, Option<Set>);
+    let rows: [Row; 7] = [
+        (
+            0,
+            4,
+            |w, _| w.listed.clear(),
+            "AUDITOR_REFUSED",
+            not_listed.clone(),
+            Some(none),
+        ),
+        (
+            0,
+            4,
+            |w, _| {
+                w.current.insert(LISTED, 5);
+            },
+            "AUDITOR_KEY_MOVED",
+            moved(4, 5),
+            Some(none),
+        ),
+        (0, 5, none, "AUDITOR_KEY_MOVED", moved(5, 4), None),
+        (
+            1,
+            4,
+            // the recipients' assignment does not answer for the sender
+            |w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED))),
+            "AUDITOR_REFUSED",
+            not_assigned.clone(),
+            Some(|w, p| {
+                w.assigned.insert(p[0], LISTED);
+            }),
+        ),
+        (
+            2,
+            4,
+            |w, p| {
+                w.assigned.insert(p[0], LISTED);
+            },
+            "AUDITOR_REFUSED",
+            not_assigned.clone(),
+            Some(|w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED)))),
+        ),
+        (
+            2,
+            4,
+            // every recipient but the last
+            |w, p| {
+                w.assigned
+                    .extend(p[1..p.len() - 1].iter().map(|u| (*u, LISTED)))
+            },
+            "AUDITOR_REFUSED",
+            not_assigned,
+            Some(|w, p| w.assigned.extend(p[1..].iter().map(|u| (*u, LISTED)))),
+        ),
+        (
+            2,
+            4,
+            |w, p| {
+                w.assigned.extend(p.iter().map(|u| (*u, LISTED)));
+                w.listed.clear();
+            },
+            "AUDITOR_REFUSED",
+            not_listed,
+            Some(|w, p| w.assigned.extend(p.iter().map(|u| (*u, LISTED)))),
+        ),
+    ];
+    for op in [1, 7, 16] {
+        for strict in [false, true] {
+            for (i, (check, signed, bad, error, detail, good)) in rows.iter().enumerate() {
+                let (mut o, st, proof, psid, mut w) = audited(op);
+                let parties = match op {
+                    1 => vec![A, B],
+                    7 => vec![A, C, D],
+                    _ => vec![st_word(&st, stmt::H_FROM), st_word(&st, 20)],
+                };
+                (o["auditorCheck"], o["auditorKeyVersion"]) = (json!(check), json!(signed));
+                let req = request(o, &st, &proof);
+                bad(&mut w, &parties);
+                let runs = Arc::new(AtomicUsize::new(0));
+                let r2 = runs.clone();
+                let pqz: Pqz = Arc::new(move |_: &[u8]| {
+                    r2.fetch_add(1, SeqCst);
+                    Ok(VALID)
+                });
+                let r = verdict(&under(strict, w, pqz), &req).await;
+                assert_refused(&r, error);
+                assert_eq!(r.0, 422);
+                assert_eq!(r.1["detail"], *detail, "op {op}, row {i}");
+                assert_eq!(runs.load(SeqCst), 0, "op {op}, row {i}: a proof was run");
+                if let Some(good) = good {
+                    let mut w = audited(op).4;
+                    good(&mut w, &parties);
+                    let r = verdict(&under(strict, w, all_valid()), &req).await;
+                    assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+                }
+            }
+        }
+    }
+}
+
+/// ABS-0015, ABS-0001: a flag above 2 is the request's fault, refused before any read; an auditor named on a statement without the
+/// auditor's copy is the view's refusal (`AuditorForbidden`), and a payment that names none there is signed.
+#[tokio::test]
+async fn named_auditor_shape() {
+    for op in [1, 7, 16] {
+        let (mut o, st, proof, _, w) = audited(op);
+        o["auditorCheck"] = json!(3);
+        let s = service(w, all_valid());
+        assert_refused(&verdict(&s, &request(o, &st, &proof)).await, "BAD_REQUEST");
+        assert!(
+            s.world().seen.is_empty(),
+            "op {op}: refused before any read"
+        );
+    }
+    let (st, proof) = vector("TRANSFER-MULTI", Some("M2-off"));
+    let off = multi(A, &[C, D], false);
+    let ask = |k: &str, v: Value| {
+        let mut o = off.clone();
+        o[k] = v;
+        request(o, &st, &proof)
+    };
+    let s = || {
+        let mut w = world(&st, &[A, C, D]);
+        w.listed.insert(LISTED);
+        service(w, all_valid())
+    };
+    for (k, v) in [
+        ("auditorUA", json!(LISTED)),
+        ("auditorKeyVersion", json!(1)),
+        ("auditorCheck", json!(1)),
+    ] {
+        let r = verdict(&s(), &ask(k, v)).await;
+        assert_refused(&r, "STATEMENT_VIEW_REVERTED");
+    }
+    let r = verdict(&s(), &request(off.clone(), &st, &proof)).await;
+    assert_signed(&r, keccak256(&st), keccak256(&proof));
+}
+
+/// Spec §6 on the named auditor's own scoped key, at the version it was named with: its proof bytes stored and right, its record the
+/// statement's key, no other owner. Each refusal names the auditor.
+#[tokio::test]
+async fn named_auditor_key_checked() {
+    type Set = fn(&mut World, &[u8]);
+    let rows: [(Set, &str); 4] = [
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pop.clear(),
+            "POP_NOT_STORED",
+        ),
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pop = vec![9; 8],
+            "POP_HASH",
+        ),
+        (
+            |w, _| w.keys.get_mut(&(LISTED, 4)).unwrap().pk[0] ^= 1,
+            "KEY_MISMATCH",
+        ),
+        (
+            |w, pk| {
+                w.owner.insert(pqz_key_hash(pk), AUD);
+            },
+            "KEY_OWNED_ELSEWHERE",
+        ),
+    ];
+    for op in [1, 7, 16] {
+        for (bad, error) in rows {
+            let (o, st, proof, psid, mut w) = audited(op);
+            let pk = w.keys[&(LISTED, 4)].pk.clone();
+            bad(&mut w, &pk);
+            let req = request(o, &st, &proof);
+            let r = verdict(&service(w, all_valid()), &req).await;
+            assert_refused(&r, error);
+            if error != "KEY_OWNED_ELSEWHERE" {
+                let d = r.1["detail"].as_str().unwrap();
+                assert!(d.contains(&LISTED.to_string()), "op {op}: {d}");
+            }
+            let r = verdict(&service(audited(op).4, all_valid()), &req).await;
+            assert_signed_as(&r, keccak256(&st), keccak256(&proof), psid);
+        }
+    }
+}
+
+/// The three refusals the service reads by name are the contracts' own: each selector is one declared in the interfaces' sources.
+#[test]
+fn auditor_errors_are_the_contracts() {
+    let src = ["confidential/IConfidentialToken", "pqz/IPqzToken"]
+        .map(|f| std::fs::read_to_string(format!("{DIR}../../evm/src/{f}.sol")).unwrap())
+        .concat();
+    let declared: HashSet<[u8; 4]> = src
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("error ")?.strip_suffix(");"))
+        .filter_map(|e| e.split_once('('))
+        .map(|(name, args)| {
+            let types: Vec<&str> = args
+                .split(',')
+                .filter_map(|a| a.split_whitespace().next())
+                .collect();
+            keccak256(format!("{name}({})", types.join(",")))[..4]
+                .try_into()
+                .unwrap()
+        })
+        .collect();
+    assert!(declared.len() > 40, "{}", declared.len());
+    let ours: Vec<[u8; 4]> = IPqzAuditor::IPqzAuditorErrors::selectors().collect();
+    assert_eq!(ours.len(), 3);
+    assert!(ours.iter().all(|s| declared.contains(s)), "{ours:?}");
+}
+
+/// PTX-0021, VS-0003's Change: a verdict per tax id, by the real proofs, carries that id; the length is checked before the id
+/// at each step; the statement's id, the token's tax-id view, the arguments and the binding each refused alone.
+#[tokio::test]
+async fn tax_verdict_id() {
+    for (case, opening) in [("S0F1A1", false), ("S1F1A1", true)] {
+        let (st, proof) = tax_vector(case);
+        let s = service(tax_world(&st, opening), real_offchain());
+        assert_signed_as(
+            &verdict(&s, &request(tax_op(&st, opening), &st, &proof)).await,
+            keccak256(&st),
+            keccak256(&proof),
+            tax_id(opening),
+        );
+        let mut bad = proof.clone();
+        let n = bad.len() / 2;
+        bad[n] ^= 1;
+        assert_refused(
+            &verdict(&s, &request(tax_op(&st, opening), &st, &bad)).await,
+            "VERDICT_ZERO",
+        );
+    }
+    let (st, proof) = tax_vector("S0F1A1");
+    let relabel = |st: &[u8], id: B256| {
+        let mut s = st.to_vec();
+        s[32..64].copy_from_slice(id.as_slice());
+        s
+    };
+    // word 1 alone: the token's ordinary id, the other tax id
+    for (id, error) in [
+        (stmt::PQZL_ID.into(), "STATEMENT_PROOF_SYSTEM"),
+        (tax_id(true), "PROOF_SYSTEM"),
+    ] {
+        let bad = relabel(&st, id);
+        let s = service(tax_world(&bad, false), all_valid());
+        assert_refused(
+            &verdict(&s, &request(tax_op(&bad, false), &bad, &proof)).await,
+            error,
+        );
+    }
+    // an op 1 statement whose word 1 alone is a tax id, under its own entry; whole, under the taxed one: its length first
+    let (st1, proof1) = vector("TRANSFER", None);
+    let bad = relabel(&st1, tax_id(false));
+    let s = service(world(&bad, &[A, B, AUD]), all_valid());
+    assert_refused(
+        &verdict(&s, &request(single(A, 0, B), &bad, &proof1)).await,
+        "STATEMENT_PROOF_SYSTEM",
+    );
+    let s = service(tax_world(&st, false), all_valid());
+    assert_refused(
+        &verdict(&s, &request(tax_op(&st, false), &st1, &proof1)).await,
+        "STATEMENT_LENGTH",
+    );
+    // a whole statement of the other opening flag: the length before the id again
+    let (st2, proof2) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st2, false), all_valid());
+    assert_refused(
+        &verdict(&s, &request(tax_op(&st2, false), &st2, &proof2)).await,
+        "STATEMENT_LENGTH",
+    );
+    // the token's tax-id view answers another id; the same request then signed with the view's right one
+    let s = service(tax_world(&st, false), all_valid());
+    let req = request(tax_op(&st, false), &st, &proof);
+    s.world().tax_psid = Some(stmt::PQZL_ID.into());
+    assert_refused(&verdict(&s, &req).await, "PROOF_SYSTEM");
+    s.world().tax_psid = None;
+    // the relaying envelope's binding and each argument reach the view
+    let mut bad = req.clone();
+    bad["op"]["binding"] = json!(B256::ZERO);
+    assert_refused(&verdict(&s, &bad).await, "STATEMENT_MISMATCH");
+    let mut bad = req.clone();
+    bad["op"]["args"]["taxRateLo"] = json!(0);
+    assert_refused(&verdict(&s, &bad).await, "STATEMENT_MISMATCH");
+    assert_signed_as(
+        &verdict(&s, &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(false),
+    );
+}
+
+/// PTX-0033 step 3: every key a taxed statement names has its `R_REG` checked, two cases per party: a key whose stored proof does
+/// not verify (what a key related to another party's has), and one whose record holds only the proof's hash; each refuses the
+/// verdict, nothing signed.
+#[tokio::test]
+async fn tax_keys_all_checked() {
+    for (case, keys) in [("S0F0A0", 3), ("S0F1A1", 5)] {
+        let (st, proof) = tax_vector(case);
+        let parties = tax_parties(&st);
+        assert_eq!(parties.len(), keys);
+        let req = request(tax_op(&st, false), &st, &proof);
+        assert_signed_as(
+            &verdict(&service(tax_world(&st, false), all_valid()), &req).await,
+            keccak256(&st),
+            keccak256(&proof),
+            tax_id(false),
+        );
+        for i in 0..keys {
+            let related = st[1024 + i * PK..1024 + (i + 1) * PK].to_vec();
+            // `u8(op) ‖ be32(len) ‖ opTag ‖ id ‖ message ‖ pk ‖ proof`
+            let pqz: Pqz = Arc::new(move |x: &[u8]| {
+                let bad = x[0] == stmt::OP_REGISTER && x[5 + 96..5 + 96 + PK] == related[..];
+                Ok(if bad { pqz_ffi::INVALID } else { VALID })
+            });
+            let mut hash_only = tax_world(&st, false);
+            let version = if i == 0 { 1 } else { 3 };
+            let k = hash_only.keys.get_mut(&(parties[i], version)).unwrap();
+            k.pop.clear();
+            for (w, pqz, error) in [
+                (tax_world(&st, false), pqz, "POP_INVALID"),
+                (hash_only, all_valid(), "POP_NOT_STORED"),
+            ] {
+                let r = verdict(&service(w, pqz), &req).await;
+                assert_refused(&r, error);
+                let who = parties[i].to_string();
+                assert!(
+                    r.1["detail"].as_str().unwrap().contains(&who),
+                    "key {i}: {}",
+                    r.1
+                );
+            }
+        }
+    }
+}
+
+/// VS-0005: the built route's bounds hold the largest taxed request (three containers below the request object), and `op.args` is
+/// decoded strictly.
+#[tokio::test]
+async fn tax_request_shape_http() {
+    let (st, proof) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st, true), all_valid());
+    let req = request(tax_op(&st, true), &st, &proof);
+    assert!(req.to_string().len() < body_limit());
+    assert!(
+        st.len() < *statement_lengths().iter().max().unwrap(),
+        "body_limit does not move"
+    );
+    assert_signed_as(
+        &verdict(&s, &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(true),
+    );
+    let with = |at: &str, v: Value| {
+        let mut r = req.clone();
+        *r.pointer_mut(at).unwrap() = v;
+        r
+    };
+    let mut args = req["op"]["args"].clone();
+    args["sellerSig"] = json!("0x");
+    assert_refused(&verdict(&s, &with("/op/args", args)).await, "BAD_REQUEST");
+    let mut args = req["op"]["args"].clone();
+    args.as_object_mut().unwrap().remove("taxCap");
+    assert_refused(&verdict(&s, &with("/op/args", args)).await, "BAD_REQUEST");
+    let mut op = req["op"].clone();
+    op["amount"] = json!("5");
+    assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    // absent, not null (VS-0003)
+    for field in ["amount", "recipient", "unwrap"] {
+        let mut op = req["op"].clone();
+        op[field] = Value::Null;
+        assert_refused(&verdict(&s, &with("/op", op)).await, "BAD_REQUEST");
+    }
+    // named fields only: the same values as an array in the struct's order, for each struct of the request
+    let in_order = |v: &Value, names: &[&str]| names.iter().map(|n| v[n].clone()).collect();
+    let fields = solidity_fields("PqzPayWithTaxArgs");
+    let fields: Vec<&str> = fields.iter().map(|f| &f.1[..]).collect();
+    for (at, names) in [
+        (
+            "",
+            &[
+                "token",
+                "chainId",
+                "op",
+                "statement",
+                "proof",
+                "pqzVerifierEpoch",
+            ][..],
+        ),
+        ("/op/args", &fields),
+        (
+            "/op/args/openingPayee",
+            &["mlkemCt", "x25519Eph", "sealedSeed"],
+        ),
+    ] {
+        let array = Value::Array(in_order(req.pointer(at).unwrap(), names));
+        assert_refused(&verdict(&s, &with(at, array)).await, "BAD_REQUEST");
+    }
+    // one level below an opening: read, then refused by its type; two levels: before any decoding
+    let at = "/op/args/openingPayee/sealedSeed";
+    assert_refused(
+        &verdict(&s, &with(at, json!({"a": 1}))).await,
+        "BAD_REQUEST",
+    );
+    assert_refused(
+        &verdict(&s, &with(at, json!({"a": {"a": 1}}))).await,
+        "JSON_TOO_DEEP",
+    );
+}
+
+/// VS-0003: a name given twice is refused at every depth, in `op.args` and in a struct within it too, whichever value comes last
+/// and whatever its spelling; never read as the last one.
+#[tokio::test]
+async fn name_given_twice_is_refused() {
+    let (st, proof) = tax_vector("S1F1A1");
+    let s = service(tax_world(&st, true), all_valid());
+    let req = request(tax_op(&st, true), &st, &proof);
+    let good = req.to_string();
+    let send = async |body: String| post(&s, "/v1/pqz-verdict", body).await;
+    assert_signed_as(
+        &send(good.clone()).await,
+        keccak256(&st),
+        keccak256(&proof),
+        tax_id(true),
+    );
+    // each object's own first member again, so the last value is the one the good request holds
+    for at in ["", "/op", "/op/args", "/op/args/openingPayee"] {
+        let o = req.pointer(at).unwrap();
+        let (name, value) = o.as_object().unwrap().iter().next().unwrap();
+        let text = o.to_string();
+        let escaped = format!("\\u{:04x}{}", name.as_bytes()[0], &name[1..]);
+        for name in [name.clone(), escaped] {
+            let twice = format!("{{\"{name}\":{value},{}", &text[1..]);
+            let r = send(good.replacen(&text, &twice, 1)).await;
+            assert_refused(&r, "BAD_REQUEST");
+            assert!(
+                r.1["detail"].as_str().unwrap().contains("duplicate field"),
+                "{at}: {}",
+                r.1
+            );
+        }
+    }
+    // a leg of op 7, in an array
+    let (st, proof) = vector("TRANSFER-MULTI", Some("M2-on"));
+    let good = request(multi(A, &[C, D], true), &st, &proof).to_string();
+    let leg = format!("\"ua\":{}", json!(D));
+    assert_eq!(good.matches(&leg).count(), 1);
+    let s = service(world(&st, &[A, C, D, AUD]), all_valid());
+    let r = post(&s, "/v1/pqz-verdict", good.clone()).await;
+    assert_signed(&r, keccak256(&st), keccak256(&proof));
+    let twice = good.replace(&leg, &format!("\"ua\":{},{leg}", json!(C)));
+    assert_refused(&post(&s, "/v1/pqz-verdict", twice).await, "BAD_REQUEST");
+}
+
+/// PTX-0034 (3): a taxed entry's leg owner is found by the blob record, the fee payee's in the fee blob, and the verdict is
+/// under the token's ordinary id; a leg the entry lacks is the token's view's refusal; an op 7 entry of the same token
+/// (`part` 0) keeps the built path.
+#[tokio::test]
+async fn tax_disclose_owner_by_record() {
+    for (opening, aud) in [(false, true), (true, true), (false, false), (true, false)] {
+        let (mut st, proof) = vector(
+            if opening {
+                "DISCLOSE-SENDER"
+            } else {
+                "DISCLOSE-RECEIVER"
+            },
+            None,
+        );
+        let mut id = B256::from(stmt::PQZL_ID);
+        if opening {
+            id = stmt::PQZL_SPLIT_ID.into();
+            st[32..64].copy_from_slice(id.as_slice());
+        }
+        let kind = u8::from(!opening);
+        for (leg, owner) in LEGS.into_iter().enumerate() {
+            let req = request(disclose(U256::from(leg), kind), &st, &proof);
+            let mut w = disclosing(&st, tax_entry(opening, true, aud), owner);
+            w.view_refuses = true;
+            assert_signed_as(
+                &verdict(&service(w, all_valid()), &req).await,
+                keccak256(&st),
+                keccak256(&proof),
+                id,
+            );
+            // the leg's owner without that key: refused, so the record above is the one that was read
+            let other = LEGS[(leg + 1) % 3];
+            let w = disclosing(&st, tax_entry(opening, true, aud), other);
+            assert_refused(
+                &verdict(&service(w, all_valid()), &req).await,
+                "KEY_MISMATCH",
+            );
+        }
+        for (fee, leg) in [(false, 2u64), (true, 3)] {
+            let mut w = disclosing(&st, tax_entry(opening, fee, aud), B);
+            w.view_refuses = true;
+            let req = request(disclose(U256::from(leg), kind), &st, &proof);
+            assert_refused(
+                &verdict(&service(w, all_valid()), &req).await,
+                "STATEMENT_VIEW_REVERTED",
+            );
+        }
+    }
+    // the control: an op 7 blob, two legs, no auditor
+    let group = (u64::BITS - stmt::Q.leading_zeros()) as usize / 2;
+    let (pkp, vp) = (PK / 32 * group, stmt::V_BYTES / 32 * group);
+    let op7 = [
+        &vec![0x5e; 16 + pkp + vp][..],
+        C.as_slice(),
+        &vec![0x5e; vp],
+        D.as_slice(),
+        &vec![0x5e; vp],
+        TAG.as_slice(),
+        &[0; 16],
+        &[&[0xF0; 40][..], &[1]].concat(), // the origin of a payment from a balance (PFS-0003)
+        &[2],
+    ]
+    .concat();
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    for (leg, owner) in [(0u64, C), (1, D)] {
+        let w = disclosing(&st, (TaxedBlobView::default(), op7.clone(), vec![]), owner);
+        assert_signed(
+            &verdict(
+                &service(w, all_valid()),
+                &request(disclose(U256::from(leg), 1), &st, &proof),
+            )
+            .await,
+            keccak256(&st),
+            keccak256(&proof),
+        );
+    }
+}
+
+/// CLI-RPC-0050 Q5: the token's `kind()`, read at the request's node and block, says whether it has `taxedEntry`: a kind without
+/// the taxed payment is not asked, so whatever that call would answer changes nothing.
+#[tokio::test]
+async fn tax_view_asked_of_its_kinds_alone() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let req = request(disclose(U256::ZERO, 1), &st, &proof);
+    let run = async |kind: u8, record: Option<TaxedBlobView>| {
+        let (_, blob, fee) = tax_entry(false, true, false);
+        let mut w = disclosing(&st, (TaxedBlobView::default(), blob, fee), C);
+        (w.record, w.record_revert, w.kind) = (record, vec![1; 4], Some(kind));
+        let s = service(w, all_valid());
+        let r = verdict(&s, &req).await;
+        let seen = s.world().seen.clone();
+        assert!(seen.iter().all(|&at| at == (0, 100)), "kind {kind}");
+        r
+    };
+    let record = || Some(tax_entry(false, true, false).0);
+    for kind in [12, 13] {
+        let r = run(kind, record()).await;
+        assert_signed(&r, keccak256(&st), keccak256(&proof));
+    }
+    // the taxed blob read by the built lookup, which finds no leg in it: the view was not asked, a revert of it told nothing
+    for kind in [4, 5] {
+        for record in [record(), None] {
+            let r = run(kind, record).await;
+            assert_refused(&r, "UNKNOWN_ENTRY");
+        }
+    }
+}
+
+/// The lookup's own refusal, behind a view that answers every leg: `UNKNOWN_ENTRY` for a leg the record lacks, whatever `other`
+/// holds; kind 2's owner is the record's `auditorUA` and, of an entry that opted out, none, although `auditorUAOf` answers.
+/// A `taxedEntry` that reverts on a kind that has the view (12, 13), with data or without, is refused by name, and so is a record
+/// that is no main blob's (CLI-RPC-0050 Q5).
+#[tokio::test]
+async fn tax_leg_owner_lookup_refuses() {
+    let (st, proof) = vector("DISCLOSE-RECEIVER", None);
+    let ask =
+        |leg: U256, kind: u8, st: &[u8], proof: &[u8]| request(disclose(leg, kind), st, proof);
+    let mut no_fee = tax_entry(false, true, false);
+    no_fee.0.feeLeg = false;
+    let s = service(disclosing(&st, no_fee, D), all_valid());
+    assert_signed(
+        &verdict(&s, &ask(U256::from(1), 1, &st, &proof)).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    assert_refused(
+        &verdict(&s, &ask(U256::from(2), 1, &st, &proof)).await,
+        "UNKNOWN_ENTRY",
+    );
+    for leg in [U256::from(3), U256::from(1) << 64] {
+        let s = service(
+            disclosing(&st, tax_entry(false, true, false), D),
+            all_valid(),
+        );
+        assert_refused(
+            &verdict(&s, &ask(leg, 1, &st, &proof)).await,
+            "UNKNOWN_ENTRY",
+        );
+    }
+    for kind in [12, 13] {
+        for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
+            let mut w = disclosing(&st, tax_entry(false, true, false), C);
+            (w.record, w.record_revert, w.kind) = (None, data, Some(kind));
+            let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+            assert_refused(&r, "CHAIN_READ_REVERTED");
+        }
+    }
+    // nor is a `kind()` that reverts a kind without the view
+    for data in [vec![], vec![0xba, 0xad, 0xf0, 0x0d]] {
+        let mut w = disclosing(&st, tax_entry(false, true, false), C);
+        w.kind_revert = Some(data);
+        let r = verdict(&service(w, all_valid()), &ask(U256::ZERO, 1, &st, &proof)).await;
+        assert_refused(&r, "CHAIN_READ_REVERTED");
+    }
+    let mut fee_part = tax_entry(false, true, false);
+    fee_part.0.part = 2;
+    let s = service(disclosing(&st, fee_part, C), all_valid());
+    assert_refused(
+        &verdict(&s, &ask(U256::ZERO, 1, &st, &proof)).await,
+        "CHAIN_READ_FAILED",
+    );
+    let (st, proof) = vector("DISCLOSE-AUDITOR", None);
+    let req = ask(U256::from(0), 2, &st, &proof);
+    // `auditorUAOf` answers A for both entries; only the record's auditor holds the key of the first
+    let mut w = disclosing(&st, tax_entry(false, false, true), AUD);
+    w.auditor = A;
+    assert_signed(
+        &verdict(&service(w, all_valid()), &req).await,
+        keccak256(&st),
+        keccak256(&proof),
+    );
+    let mut w = disclosing(&st, tax_entry(false, false, false), A);
+    w.auditor = A;
+    assert_refused(
+        &verdict(&service(w, all_valid()), &req).await,
+        "UNKNOWN_ENTRY",
     );
 }

@@ -295,13 +295,15 @@ contract PqzStateProto {
 /// Gas of the proposed layout (execution gas as it counts against the 2^24 transaction cap: cold accesses as in a fresh
 /// transaction via `vm.cool`, refunds not subtracted). Run:
 ///   cd smartcontracts/evm && ../../scripts/capped forge test --match-path test/research/PqzStateGas.t.sol -vv \
-///     --gas-limit 60000000000
+///     --gas-limit 120000000000
 /// Logs: smartcontracts/evm/runs/2026-10-20-5h-state-gas.txt.
 abstract contract PqzGasBase is Test {
-    /// @dev The large-`n` series run only with the documented `--gas-limit 60000000000`
-    ///      (runs/2026-10-20-5h-state-gas.txt); the default `forge test` skips them instead of failing on `create`.
+    /// @dev The large-`n` series run only with the documented `--gas-limit 120000000000` (CI: contract-evm-pins); under a lower
+    ///      limit they are skipped instead of failing on `create`. Why so much: `test_rollover_n2048` deploys the data of 2,545
+    ///      credits in one test. At 200 gas a byte that was 8.07e9 in all (runs/2026-10-20-5h-state-gas.txt, at 6e10); under
+    ///      Amsterdam a byte of code costs 1,530, so it is 6.11e10 (`test_rollover_n2816`, 1,569: 5.57e10).
     function _needsHighGasLimit() internal {
-        vm.skip(gasleft() < 10_000_000_000);
+        vm.skip(gasleft() < 100_000_000_000);
     }
 
     uint256 internal constant Q42 = 4_398_046_510_889; // 2^42 − 215

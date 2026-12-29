@@ -1,0 +1,10 @@
+# gas-8037 T3 (ARCH-POS-33): runs/2026-11-30-gas8037-splitter-mutants.py on b9220d23f (cargo test --features pqchat-records --lib pqchat_tree::).
+# Full output in git-ignored .log files. Each line: verdict | mutant | file | rc | the tests that failed.
+step | commit | rc | counts
+baseline (unmutated) | b9220d23f | 0 | 16 passed
+killed   | M1 no cap in the loop | pqchat_tree.rs | rc=101 | 1 failed: pqchat_tree::tests::the_trees_size_caps_the_adds_per_commit
+killed   | M2 1,024 read as 512 | pqchat_tree.rs | rc=101 | 1 failed: pqchat_tree::tests::the_trees_size_caps_the_adds_per_commit
+killed   | M3 the Removes not counted | pqchat_tree.rs | rc=101 | 1 failed: pqchat_tree::tests::the_trees_size_caps_the_adds_per_commit
+killed   | M4 no ML-DSA-87 cap at 512 | pqchat_tree.rs | rc=101 | 1 failed: pqchat_tree::tests::the_trees_size_caps_the_adds_per_commit
+killed   | M5 no refusal without room | pqchat_tree.rs | rc=101 | 1 failed: pqchat_tree::tests::the_trees_size_caps_the_adds_per_commit
+# 5 / 5 killed

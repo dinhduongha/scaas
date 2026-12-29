@@ -1,0 +1,5 @@
+n | N | input bits m | BKZ b | core-SVP classical / quantum | ring products per node | adds per node | native us per node (1-2 adds per ns) | precompile gas per node | per depth-32 insert | circuit slots per level | rows at depth 32 | proof bytes at depth 32 | fits calldata
+1 | 64 | 5376 | 774 | 226 / 205 | 84 | 344,064 | 172-344 | 61,759-123,519 | 1.98-3.95 M | 13,440 | 619 | 594,114 | no
+2 | 128 | 10752 | 1567 | 458 / 415 | 336 | 1,376,256 | 688-1376 | 247,038-494,076 | 7.91-15.81 M | 26,880 | 1238 | 1,043,508 | no
+4 | 256 | 21504 | > 3000 | > 876 / > 795 | 1344 | 5,505,024 | 2753-5505 | 988,152-1,976,304 | 31.62-63.24 M | 53,760 | 2476 | 1,942,296 | no
+n = 1: the deepest tree whose path alone fits the calldata ceiling: 8 levels

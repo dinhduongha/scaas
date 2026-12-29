@@ -25,38 +25,42 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
         return n;
     }
     if (kind == 2) {
-        n = new string[](4);
+        n = new string[](5);
         n[0] = "NormalZetherTokenModules.sol:NormalZetherTokenP";
         n[1] = "NormalZetherTokenModules.sol:NormalZetherTokenT";
         n[2] = "NormalZetherTokenModules.sol:NormalZetherTokenA";
         n[3] = "NormalZetherTokenModules.sol:NormalZetherTokenZ";
+        n[4] = "NormalZetherTokenModules.sol:NormalZetherTokenO";
         return n;
     }
     if (kind == 3) {
-        n = new string[](5);
+        n = new string[](6);
         n[0] = "WrappedZetherTokenModules.sol:WrappedZetherTokenP";
         n[1] = "WrappedZetherTokenModules.sol:WrappedZetherTokenT";
         n[2] = "WrappedZetherTokenModules.sol:WrappedZetherTokenA";
         n[3] = "WrappedZetherTokenModules.sol:WrappedZetherTokenW";
         n[4] = "WrappedZetherTokenModules.sol:WrappedZetherTokenZ";
+        n[5] = "WrappedZetherTokenModules.sol:WrappedZetherTokenO";
         return n;
     }
     if (kind == 4) {
-        n = new string[](4);
+        n = new string[](5);
         n[0] = "NormalPqzTokenModules.sol:NormalPqzTokenP";
         n[1] = "NormalPqzTokenModules.sol:NormalPqzTokenT";
         n[2] = "NormalPqzTokenModules.sol:NormalPqzTokenA";
         n[3] = "NormalPqzTokenModules.sol:NormalPqzTokenQ";
+        n[4] = "NormalPqzTokenModules.sol:NormalPqzTokenO";
         return n;
     }
     if (kind == 5) {
-        n = new string[](6);
+        n = new string[](7);
         n[0] = "WrappedPqzTokenModules.sol:WrappedPqzTokenP";
         n[1] = "WrappedPqzTokenModules.sol:WrappedPqzTokenT";
         n[2] = "WrappedPqzTokenModules.sol:WrappedPqzTokenA";
         n[3] = "WrappedPqzTokenModules.sol:WrappedPqzTokenW";
         n[4] = "WrappedPqzTokenModules.sol:WrappedPqzTokenQ";
         n[5] = "WrappedPqzTokenModules.sol:WrappedPqzTokenS";
+        n[6] = "WrappedPqzTokenModules.sol:WrappedPqzTokenO";
         return n;
     }
     if (kind == 8) {
@@ -77,36 +81,39 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
         return n;
     }
     if (kind == 10) {
-        n = new string[](5);
+        n = new string[](6);
         n[0] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenP";
         n[1] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenT";
         n[2] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenA";
         n[3] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenZ";
         n[4] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenR";
+        n[5] = "NormalZetherRegulatedTokenModules.sol:NormalZetherRegulatedTokenO";
         return n;
     }
     if (kind == 11) {
-        n = new string[](6);
+        n = new string[](7);
         n[0] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenP";
         n[1] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenT";
         n[2] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenA";
         n[3] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenW";
         n[4] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenZ";
         n[5] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenR";
+        n[6] = "WrappedZetherRegulatedTokenModules.sol:WrappedZetherRegulatedTokenO";
         return n;
     }
     if (kind == 12) {
-        n = new string[](6);
+        n = new string[](7);
         n[0] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenP";
         n[1] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenT";
         n[2] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenA";
         n[3] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenQ";
         n[4] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenS";
         n[5] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenR";
+        n[6] = "NormalPqzRegulatedTokenModules.sol:NormalPqzRegulatedTokenO";
         return n;
     }
     if (kind == 13) {
-        n = new string[](7);
+        n = new string[](8);
         n[0] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenP";
         n[1] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenT";
         n[2] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenA";
@@ -114,6 +121,7 @@ function kindModuleNames(uint8 kind) pure returns (string[] memory n) {
         n[4] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenQ";
         n[5] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenS";
         n[6] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenR";
+        n[7] = "WrappedPqzRegulatedTokenModules.sol:WrappedPqzRegulatedTokenO";
         return n;
     }
     revert("no such token kind");

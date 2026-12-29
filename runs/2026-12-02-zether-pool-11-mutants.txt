@@ -1,0 +1,13 @@
+# 11 mutants at commit 2ee3857b7 (name | outcome | test)
+rq-drop-leaf | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_leaf
+rq-drop-v | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_v
+rq-free-label | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_label
+rq-drop-index | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_index
+rq-drop-poolid | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_pool_id
+rq-drop-ak | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_ak
+rq-drop-ivk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_ivk
+rq-drop-owner | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_owner
+rq-drop-nf-nk | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_nf_nk
+rq-drop-bool | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_passed_two
+rq-free-nf-rho | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test ragequit cheat_rq_nf_rho
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

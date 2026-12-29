@@ -1,0 +1,7 @@
+# 5 mutants at commit d32801353 (name | outcome | test)
+wire-kempk-length-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_wire -- --exact wire_refusals
+wire-sealednote-length-any | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_wire -- --exact wire_refusals
+wire-bundle-on-note-only | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_wire -- --exact wire_refusals
+wire-ak-allows-q | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_wire -- --exact ak_word_at_q_refused_below_q_accepted
+wire-k-zero-allowed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_wire -- --exact k_zero_refused_max_taken
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

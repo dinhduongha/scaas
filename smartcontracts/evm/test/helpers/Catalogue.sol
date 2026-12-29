@@ -7,6 +7,7 @@ import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
@@ -15,15 +16,38 @@ import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {TradeLib} from "../../src/trade/TradeLib.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
 import {ZetherWrappedLib} from "../../src/zether/ZetherWrappedLib.sol";
+import {ZetherAuditorLib} from "../../src/zether/ZetherAuditorLib.sol";
+import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
+import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
+import {ZetherPoolLib} from "../../src/zether/pool/ZetherPoolLib.sol";
+import {ZetherPoolSpendLib} from "../../src/zether/pool/ZetherPoolSpendLib.sol";
+import {ZetherPoolTaxLib} from "../../src/zether/pool/ZetherPoolTaxLib.sol";
+import {PoseidonBls} from "../../src/zether/pool/PoseidonBls.sol";
 import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
+import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
 import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
 import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
+import {PqzPoolInitLib} from "../../src/pqz/pool/PqzPoolInitLib.sol";
+import {PqzPoolDepositLib} from "../../src/pqz/pool/PqzPoolDepositLib.sol";
+import {PqzPoolStmtLib} from "../../src/pqz/pool/PqzPoolStmtLib.sol";
+import {PqzPoolWithdrawLib} from "../../src/pqz/pool/PqzPoolWithdrawLib.sol";
+import {PqzPoolExitLib} from "../../src/pqz/pool/PqzPoolExitLib.sol";
+import {PqzPoolViewLib} from "../../src/pqz/pool/PqzPoolViewLib.sol";
+import {PqzPoolHashMds} from "../../src/pqz/pool/PqzPoolHashMds.sol";
+import {PqzPoolHashP2} from "../../src/pqz/pool/PqzPoolHashP2.sol";
 import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
+import {ConfTaxLib} from "../../src/regulated/ConfTaxLib.sol";
+import {FaceLedgerLib} from "../../src/metatx/FaceLedgerLib.sol";
+import {PqzAuditorLib} from "../../src/pqz/PqzAuditorLib.sol";
+import {PqzTaxLib} from "../../src/pqz/PqzTaxLib.sol";
+import {PqzPoolTaxLib} from "../../src/pqz/pool/PqzPoolTaxLib.sol";
 import {ComplianceRegistry} from "../../src/regulated/ComplianceRegistry.sol";
 import {deployKindModules, deployDexModules, kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {ImplArgs} from "../../src/metatx/ITokenModule.sol";
@@ -67,15 +91,24 @@ function zetherEnv(
     (e.deps[0], e.deps[1], e.deps[2], e.deps[3]) = (transfer, burn, innerProduct, disclosure);
 }
 
-/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`; the libraries are the kind's link closure
-///         (`Catalogue.env` pins them, task 6).
+/// @notice A `*_PQZ` environment: `deps` = the `PqzKeyVerifier`, the pool's sink key pointer (`ENV_PQZ_POOL_SINK`,
+///         PQP-0005; 0 here: pool-off tokens read nothing, a pool token reverts `PoolSinkKeyMismatch`); the libraries are
+///         the kind's link closure (`Catalogue.env` pins them, task 6).
 function pqzEnv(address factory, bytes32 uid, address registry, address verifier)
     pure
     returns (IFactoryToken.Env memory e)
 {
+    return pqzEnv(factory, uid, registry, verifier, address(0));
+}
+
+/// @notice The same with the sink key pointer `sink` (pqz-pool L2 Task 7).
+function pqzEnv(address factory, bytes32 uid, address registry, address verifier, address sink)
+    pure
+    returns (IFactoryToken.Env memory e)
+{
     e = plainEnv(factory, address(0), uid, registry, false);
-    e.deps = new address[](1);
-    e.deps[0] = verifier;
+    e.deps = new address[](2);
+    (e.deps[0], e.deps[1]) = (verifier, sink);
 }
 
 /// @notice The instance env a factory on chain `uid` with router `govRouter` composes from `e` (chain-neutral spec §3.2).
@@ -91,13 +124,23 @@ function instanceEnv(IFactoryToken.Env memory e, bytes32 uid, address govRouter)
 ///         library with its code hash. Checked against the artifacts' `linkReferences` by `LinkClosure.t.sol`.
 function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory l) {
     if (uint8(kind) >= 8) {
-        // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1)
+        // a regulated kind 8-13: its base kind's closure and `RegulatedLib` (regulated-kinds spec §6.1); the kinds that offer
+        // the taxed confidential payment (10 to 13) also `ConfTaxLib` (module R's link reference), then 10 and 11
+        // `ZetherTaxLib` (the face's and module Z's) and `ZetherPoolTaxLib` (module O's; CTR-ZTH-0094), 12 and 13 `PqzTaxLib`
+        // (module R's) and `PqzPoolTaxLib` (module O's)
         address[] memory base = closureLibs(IOpenFactory.TokenKind(uint8(kind) - 8));
-        l = new address[](base.length + 1);
+        bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
+            || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
+        bool ptax =
+            kind == IOpenFactory.TokenKind.NORMAL_PQZ_REGULATED || kind == IOpenFactory.TokenKind.WRAPPED_PQZ_REGULATED;
+        l = new address[](base.length + (ztax || ptax ? 4 : 1));
         for (uint256 i; i < base.length; ++i) {
             l[i] = base[i];
         }
         l[base.length] = address(RegulatedLib);
+        if (ztax || ptax) l[base.length + 1] = address(ConfTaxLib);
+        if (ztax) (l[base.length + 2], l[base.length + 3]) = (address(ZetherTaxLib), address(ZetherPoolTaxLib));
+        if (ptax) (l[base.length + 2], l[base.length + 3]) = (address(PqzTaxLib), address(PqzPoolTaxLib));
         return l;
     }
     bool und = kind == IOpenFactory.TokenKind.WRAPPED || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER
@@ -107,27 +150,49 @@ function closureLibs(IOpenFactory.TokenKind kind) view returns (address[] memory
     bool zwr = kind == IOpenFactory.TokenKind.WRAPPED_ZETHER;
     bool pwr = kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
     // T66b: the face and its body modules; `TradeLib` is no longer in it (module T compiles its code in, rule 4)
-    l = new address[](3 + (und ? 1 : 0) + (zth ? 1 : 0) + (zwr ? 1 : 0) + (pqz ? 4 : 0) + (pwr ? 1 : 0));
+    l = new address[](4 + (und ? 1 : 0) + (zth ? 6 : 0) + (zwr ? 1 : 0) + (pqz ? 13 : 0) + (pwr ? 2 : 0));
     (l[0], l[1], l[2]) = (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib));
-    uint256 n = 3;
+    l[3] = address(RoleHolderLevelLib); // module A's link reference (CTR-GOV-0038)
+    uint256 n = 4;
     if (und) l[n++] = address(WrappedLib);
     if (zth) l[n++] = address(ZetherLib);
+    if (zth) l[n++] = address(ZetherPoolLib); // zether-pool L2 Task 14: `ZetherLib.init` links it (ZAP-0002)
+    if (zth) l[n++] = address(PoseidonBls); // Task 17: `ZetherPoolLib`'s deposit links it (the leaf, the trees)
+    if (zth) l[n++] = address(ZetherPoolSpendLib); // controller call 32: module O's spends link it (the split by flow)
+    if (zth) (l[n], l[n + 1]) = (address(FaceLedgerLib), address(ZetherAuditorLib)); // the face's (ABS-0003)
+    if (zth) n += 2;
     if (zwr) l[n++] = address(ZetherWrappedLib);
     if (pqz) {
         (l[n], l[n + 1], l[n + 2], l[n + 3]) =
         (address(PqzStateLib), address(PqzTransferLib), address(PqzBurnLib), address(PqzViewLib));
-        n += 4;
+        l[n + 4] = address(PqzPoolInitLib); // PqzStateLib's link reference (the pool's resolution, PQP-0002)
+        l[n + 5] = address(PqzPoolDepositLib); // module O's link reference (step 1, PQP-0020; Task 10)
+        l[n + 6] = address(PqzPoolStmtLib); // PqzPoolDepositLib's and module O's link reference (step 2, PQP-0021; Task 11)
+        (l[n + 7], l[n + 8]) = (address(PqzPoolHashMds), address(PqzPoolHashP2)); // module O's `_poolHash` (T11-1)
+        l[n + 9] = address(PqzPoolWithdrawLib); // module O's link reference (the spends, PQP-0026; Task 13)
+        l[n + 10] = address(PqzPoolExitLib); // module O's link reference (the ragequit, PQP-0030; Task 17)
+        l[n + 11] = address(PqzPoolViewLib); // module O's link reference (the views, PQP-0042; Task 21)
+        l[n + 12] = address(PqzAuditorLib); // the face's and the payment libraries' link reference (CTR-GOV-0037)
+        n += 13;
     }
-    if (pwr) l[n] = address(PqzWrappedLib);
+    if (pwr) (l[n], l[n + 1]) = (address(PqzWrappedLib), address(FaceLedgerLib)); // the second the face's, at its size line
+}
+
+/// @notice The link closure of the DEX's release (its modules' link references; CTR-DEX-0024, CTR-GOV-0038).
+function dexClosureLibs() pure returns (address[] memory l) {
+    l = new address[](3);
+    (l[0], l[1], l[2]) = (address(GovernanceLib), address(TradeLib), address(RoleHolderLevelLib));
 }
 
 /// @notice The link closure of `UARegistry` (typed-signing R2; T66b 3.1b: two libraries by domain; owner 2026-11-19: three,
-///         `UARegistryRegLib` split from the core; in the order of its `linkReferences`, by source path, each library's own
+///         `UARegistryRegLib` split from the core; owner 2026-12-06, plan 2026-12-05-pqz-anonymity-l2 Task 25-0: four,
+///         + `UARegistryPayLib`; in the order of its `linkReferences`, by source path, each library's own
 ///         first). No release env pins it: the registry has no factory, its init code embeds the
 ///         addresses. Checked against `linkReferences` by `LinkClosure.t.sol`.
 function registryClosureLibs() pure returns (address[] memory l) {
-    l = new address[](3);
-    (l[0], l[1], l[2]) = (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib));
+    l = new address[](4);
+    (l[0], l[1], l[2], l[3]) =
+    (address(UARegistryAuxLib), address(UARegistryCoreLib), address(UARegistryRegLib), address(UARegistryPayLib));
 }
 
 /// @notice `e` with `kind`'s link closure pinned (libraries and their code hashes).
@@ -138,6 +203,13 @@ function pinned(IFactoryToken.Env memory e, IOpenFactory.TokenKind kind) view re
         e.libCodeHashes[i] = e.libs[i].codehash;
     }
     return e;
+}
+
+/// @notice A copy of `e`'s head and arrays' references (the release helpers then replace `libs` / `libCodeHashes` on the copy,
+///         never on the caller's struct: pqz-pool L2 Task 7 found a setUp reusing one env for four kinds whose fourth release
+///         carried the three before's modules, 35 libraries > `MAX_LIBS`).
+function envCopy(IFactoryToken.Env memory e) pure returns (IFactoryToken.Env memory) {
+    return IFactoryToken.Env(e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes);
 }
 
 /// @notice `e` with the release's body modules pinned too (T66b §4.5: `OpenFactory` refuses a module outside the env).
@@ -159,8 +231,55 @@ function withModules(IFactoryToken.Env memory e, address[] memory ms) view retur
 library Catalogue {
     Vm internal constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
 
+    /// @dev ZTX-0025: `e` for kinds 10 and 11 with the taxed release's positions added to a base env of four (position 4
+    ///      zero, no pool) or five (the pool, with its own taxed verifier); any other env as it is. The verifiers are at
+    ///      CREATE2 addresses of the caller, so equal envs stay equal.
+    function taxed(IOpenFactory.TokenKind kind, IFactoryToken.Env memory e)
+        internal
+        returns (IFactoryToken.Env memory)
+    {
+        bool ztax = kind == IOpenFactory.TokenKind.NORMAL_ZETHER_REGULATED
+            || kind == IOpenFactory.TokenKind.WRAPPED_ZETHER_REGULATED;
+        uint256 n = e.deps.length;
+        if (!ztax || (n != 4 && n != 5)) return e;
+        e = envCopy(e);
+        address[] memory d = new address[](n + 2);
+        for (uint256 i; i < n; ++i) {
+            d[i] = e.deps[i];
+        }
+        d[5] = taxVerifier(e.deps[2]);
+        if (n == 5) {
+            d[6] = poolTaxVerifier(d[5]);
+        }
+        e.deps = d;
+        return e;
+    }
+
+    /// The pool's taxed verifier on the inner-product verifier of the balance's (`ENV_ZETHER_POOL_TAX`).
+    function poolTaxVerifier(address tax) internal returns (address) {
+        return _once(
+            "ZetherPoolTaxVerifier.sol:ZetherPoolTaxVerifier",
+            abi.encode(address(IZetherTaxVerifier(tax).innerProduct()))
+        );
+    }
+
+    /// @dev The taxed verifier over the built inner-product verifier `ip`, by CREATE2 from artifacts (no creation code in
+    ///      the test's own bytecode), deployed once.
+    function taxVerifier(address ip) internal returns (address) {
+        return _once(
+            "ZetherTaxVerifier.sol:ZetherTaxVerifierBls12381",
+            abi.encode(_once("ZetherTaxInnerProduct.sol:ZetherTaxInnerProductVerifierBls12381", abi.encode(ip)))
+        );
+    }
+
+    function _once(string memory artifact, bytes memory args) private returns (address at) {
+        at = vm.computeCreate2Address(0, keccak256(bytes.concat(vm.getCode(artifact), args)), address(this));
+        if (at.code.length == 0) assert(vm.deployCode(artifact, args, bytes32(0)) == at);
+    }
+
     /// @dev `e` as the kind's latest env: reused when equal to the latest, else published as the next version.
     function env(OpenFactory f, IOpenFactory.TokenKind kind, IFactoryToken.Env memory e) internal returns (uint16 v) {
+        e = taxed(kind, e);
         if (e.libs.length == 0) e = pinned(e, kind); // an env with no pins gets the kind's link closure
         v = f.latestTokenEnvVersion(kind);
         if (v != 0 && keccak256(abi.encode(f.tokenEnvOf(kind, v))) == keccak256(abi.encode(e))) return v;
@@ -192,6 +311,7 @@ library Catalogue {
         bytes memory coreArgs
     ) internal returns (address) {
         (address[] memory ms, bytes memory implArgs) = deployKindModules(uint8(kind), address(f), coreArgs);
+        e = envCopy(e); // `pinned` and `withModules` write their argument: a caller's env reused for another kind stays its own
         uint16 v = env(f, kind, withModules(e.libs.length == 0 ? pinned(e, kind) : e, ms));
         return _deployRelease(f, kind, version, v, code, implArgs);
     }
@@ -206,8 +326,50 @@ library Catalogue {
         bytes memory implArgs
     ) private returns (address) {
         bytes32 u = EnvKit.uidOf(address(f));
+        bool pool = kind == IOpenFactory.TokenKind.NORMAL_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
+        PoolSchedule memory was;
+        if (pool) was = poolScheduleOn();
         vm.prank(address(uint160(uint256(f.admin()))));
-        return f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        address at = f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+        if (pool) poolScheduleOff(was);
+        return at;
+    }
+
+    /// @dev How `poolScheduleOn` answered op 15 for a deploy: by a mock (`word` the mocked word before) or by code
+    ///      etched (`code` the code before).
+    struct PoolSchedule {
+        uint8 how; // 0 nothing done, 1 mocked, 2 etched
+        bytes32 word;
+        bytes code;
+    }
+
+    /// @dev PWR-0016 (pqz-pool L2 Task 24b): a kind 4 / 5 release under a verifier env publishes only where op 15
+    ///      answers `POOL_SELFTEST`. For the deploy alone: code at the precompile's address (a stand-in) is replaced by a
+    ///      one-word responder (its code back after, its storage kept, never called here: an unconfigured stand-in fails
+    ///      the test on op 15); without code (or the one byte a mock leaves) a mocked word is mocked to `POOL_SELFTEST`
+    ///      and back, and no answer is a responder etched and removed after. A fixture's tokens after the deploy see the
+    ///      precompile they saw before (pool-off, or the stand-in).
+    function poolScheduleOn() internal returns (PoolSchedule memory was) {
+        if (!PqzSet.HAS_POOL) return was;
+        address pqz = PqzSafety.PQZ;
+        was.code = pqz.code;
+        if (was.code.length <= 1) {
+            (bool ok, bytes memory ret) = pqz.staticcall(hex"0f00000000");
+            if (ok && ret.length == 32) {
+                was.word = bytes32(ret);
+                if (was.word == PqzSet.POOL_SELFTEST) return was;
+                vm.mockCall(pqz, hex"0f00000000", abi.encode(PqzSet.POOL_SELFTEST));
+                was.how = 1;
+                return was;
+            }
+        }
+        vm.etch(pqz, abi.encodePacked(hex"7f", PqzSet.POOL_SELFTEST, hex"60005260206000f3"));
+        was.how = 2;
+    }
+
+    function poolScheduleOff(PoolSchedule memory was) internal {
+        if (was.how == 1) vm.mockCall(PqzSafety.PQZ, hex"0f00000000", abi.encode(was.word));
+        else if (was.how == 2) vm.etch(PqzSafety.PQZ, was.code);
     }
 
     /// @dev A plain release on `plainEnv(f, ska, f.chainUid(), registry, hedera)`.
@@ -255,10 +417,7 @@ library Catalogue {
         returns (IFactoryToken.Env memory e)
     {
         e = plainEnv(address(f), ska, f.chainUid(), registry, false);
-        e.libs = new address[](2);
-        (e.libs[0], e.libs[1]) = (address(GovernanceLib), address(TradeLib));
-        e.libCodeHashes = new bytes32[](2);
-        (e.libCodeHashes[0], e.libCodeHashes[1]) = (address(GovernanceLib).codehash, address(TradeLib).codehash);
+        e = withModules(e, dexClosureLibs());
         e = withModules(e, ms);
     }
 
@@ -267,9 +426,9 @@ library Catalogue {
         uint16 v = f.latestDexEnvVersion();
         if (v != 0) {
             address[] memory l = f.dexEnvOf(v).libs;
-            if (l.length == 4 && l[2].code.length != 0 && l[3].code.length != 0) {
+            if (l.length == 5 && l[3].code.length != 0 && l[4].code.length != 0) {
                 ms = new address[](2);
-                (ms[0], ms[1]) = (l[2], l[3]);
+                (ms[0], ms[1]) = (l[3], l[4]);
                 return (ms, abi.encode(ImplArgs(ms)));
             }
         }

@@ -10,9 +10,9 @@
 //! the standard digest of the values as supplied (no canonical step). The ports read the same `sign.json` `policy` rows as
 //! clientkeys. `now` is an input (no clock inside `ua-rs`; wasm32 has none). UNAUDITED.
 use super::eip712::{
-    self, eip712_digest, from_hex, liquidity_order_typed_data, op_row, op_types, scaas_typed_data,
-    to_hex, typed_data_of, u256_add, u256_dec, u256_div, u256_from, u256_mul_add, u256_to_dec,
-    Erc7739Wallet, Fields, TypedData, U256, ZERO_ADDRESS,
+    self, eip712_digest, encode_atom, from_hex, liquidity_order_typed_data, op_row, op_types,
+    pqz_pool_typed_data, scaas_typed_data, to_hex, typed_data_of, u256_add, u256_dec, u256_div,
+    u256_from, u256_mul_add, u256_to_dec, Erc7739Wallet, Fields, TypedData, U256, ZERO_ADDRESS,
 };
 use super::signer::{SignRequest, Signer};
 use super::{bounded, Error, NativeKey, Result};
@@ -249,8 +249,109 @@ pub enum Expect {
         chain_id: u64,
         chain_uid: [u8; 32],
     },
+    /// PQP-0114's public deposit row: the terms shown before a `PqzPoolPublicDeposit` is signed. `creator`: the token's
+    /// ragequit mode shown is `CREATOR` (the payee's note stays revocable by the depositor), else `LINEAGE` (no ragequit by
+    /// the depositor alone); with `payee` it gives the struct's `passed` (PQP-0024: 1 exactly for another owner's note under
+    /// `CREATOR`). Checked by the pool's deposit calls alone (`facade::pqz_pool`): the depositor's builds the deposit on
+    /// `payee`'s request (`None`: "self") and seals its delivery itself; a cosigner's holds `payee` to the attestation.
+    PqzPoolPublicDeposit {
+        token: [u8; 20],
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        depositor: [u8; 32],
+        denomination: u64,
+        creator: bool,
+        payee: Option<PqzPoolPayee>,
+        batch: String,
+        nonce: String,
+        valid_until_block: u64,
+    },
+    /// PQP-0114's ragequit row: the terms shown before a `PqzPoolRagequitAuth` is signed, the payout to `depositor`'s own
+    /// account. Checked by `facade::pqz_pool::sign_ragequit` alone, which hashes the proof itself. Signed and not compared
+    /// here (PQP-0114 shows every named field, so a wallet shows them beside these): `leafIndex`, `nullifier`, `salt`,
+    /// `openingsHash`, and on payout 1 `keyVersion`; the token ignores `keyVersion` and `openingsHash` on payout 1.
+    PqzPoolRagequit {
+        token: [u8; 20],
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        depositor: [u8; 32],
+        deposit_no: u64,
+        payout: PqzPoolRagequitPayout,
+        valid_until_block: u64,
+    },
+    /// PQP-0114's ASP root row: the terms shown before a `PqzPoolAspRoot` is signed (`root` the digest's eight words; its
+    /// sequence is assigned at landing and not signed). Checked by `facade::pqz_pool::sign_asp_root` alone.
+    PqzPoolAspRoot {
+        token: [u8; 20],
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        root: [u64; 8],
+        batch: String,
+        nonce: String,
+        valid_until_block: u64,
+    },
+    /// PTX-0032's shown terms of a taxed confidential payment, checked before its `PqzTaxAuth` is signed; no amount is a word of
+    /// it. Checked by the payment's own calls alone (`facade::pqz::TaxTerms`), which hash the statement body and the proof
+    /// themselves. Signed and not compared here: `registry`, `psid`, `sendCounter`, `p`, `binding`, `salt`, `memoHash`, `envHash`.
+    PqzTaxPayment {
+        token: [u8; 20],
+        chain_id: u64,
+        chain_uid: [u8; 32],
+        from: [u8; 32],
+        payee: [u8; 32],
+        tax_account: [u8; 32],
+        /// 0: no fee leg
+        fee_payee: [u8; 32],
+        /// the public fee and who is paid it; 0 and 0 without one
+        fee: u64,
+        beneficiary: [u8; 32],
+        shield_in: u64,
+        tax_class: u8,
+        tax_rate_lo: u32,
+        tax_floor: u64,
+        tax_rate_hi: u32,
+        tax_cap: u64,
+        min_amt: u64,
+        fee_rate_lo: u32,
+        fee_floor: u64,
+        pay_id: [u8; 32],
+        auditor_on: bool,
+        /// The auditor the payment names (ABS-0001), its key version and the check flag; 0, 0 and 0 without a copy.
+        auditor: [u8; 32],
+        auditor_key_version: u64,
+        auditor_check: u8,
+        valid_until_block: u64,
+    },
     /// No SCaaS check: the standard digest of the values as supplied.
     Any(AllowAnyTypedData),
+}
+
+/// The five payee terms of the payment request a PQZ pool deposit pays (PQP-0114): shown together, compared with the request.
+/// Prints its name alone: a log line of the terms a deposit was shown (an [`Expect`]) must not link the deposit to its payee
+/// (row 16's class, review MC-1 / ME-1).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct PqzPoolPayee {
+    pub recipient: [u8; 32],
+    pub kem_version: u64,
+    pub kem_pk_hash: [u8; 32],
+    pub k: u32,
+    pub a_k: [u64; 8],
+}
+
+impl core::fmt::Debug for PqzPoolPayee {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("PqzPoolPayee")
+    }
+}
+
+/// A PQZ pool ragequit's payout as shown (PQP-0030, PQP-0114).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PqzPoolRagequitPayout {
+    /// Payout 1: the note's whole value, public.
+    Public { value: u64 },
+    /// Payout 2: a hidden credit at the depositor's `key_version`. The struct carries `amount` 0 and no value, so no
+    /// signature can check the note's value shown: that is the proving call's (it builds the credit).
+    Credit { key_version: u64 },
 }
 
 /// A decoded call of [`Expect::Execute`]: `ua-rs` builds its `(target, value, data)`.
@@ -659,8 +760,13 @@ impl NativeKey {
     }
 }
 
-/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy).
+/// [`NativeKey::sign_typed`] by any [`Signer`] (spec §9.4: an external key's typed data passes the same policy). A struct of
+/// either pool family (`pool_struct`) is `Argument` under a checked expectation (review A-4, plan call 13 (a):
+/// only the pool's checked calls sign them); `Expect::Any` signs the value as supplied (class (d)).
 pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result<Vec<u8>> {
+    if pool_struct(td) && !matches!(expect, Expect::Any(_)) {
+        return Err(Error::Argument);
+    }
     let req = eip712::request(td)?;
     let SignRequest::Eip712 {
         domain_separator,
@@ -684,19 +790,25 @@ pub fn sign_typed_by(key: &dyn Signer, td: &TypedData, expect: Expect) -> Result
 /// owner statements `ZetherRollOver` and `ZetherSetRollOverMode` (`ZetherLib`, owner 2026-11-19 C3; the outer `UA*` forms carry
 /// that signature as `ownerSig`), `zether-auth` for `PqzRollOver` (`PqzStateLib`, CTR-PQZ-0041) and a debit's `PqzAuth`
 /// (`PqzCore.requireHolder`, P-T16-1), `auditor-consent` for
-/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. `Expect::Any` and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
+/// `AuditorConsent` (`PqzStateLib`, CTR-PQZ-0043), `metatx` for every other envelope. A native key is `Argument` for
+/// `AuditorConsent`: its contract checks it through the registry (`requireAuthorized`), so a native id would sign the
+/// registry-domain `UAAuth(id, purpose, digest)` digest, which this function cannot build (it takes no registry domain;
+/// [`sign_auditor_consent_native`] does). A struct of either pool family (`pool_struct`) is
+/// `Argument` for every key: only the pool's checked calls sign them (zether-pool L3 Tasks 16, 19; U-6; pqz-pool L3 Task 11). `Expect::Any`
+/// and `Expect::Erc7739` are `Argument` here: a SCaaS entry is always signed under its check.
 pub fn sign_scaas(
     key: &dyn Signer,
     td: &TypedData,
     expect: Expect,
 ) -> Result<crate::ua_portable::UASig> {
     // review A2-8: an ERC-7739 nested signature is an app's typed data, never a SCaaS entry's
-    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) || pool_struct(td) {
         return Err(Error::Argument);
     }
     if let super::signer::KeyRef::Native { .. } = key.key_ref() {
-        // the token checks a consent through the registry, never the digest itself: [`sign_auditor_consent_native`]
-        if td.primary_type() == "AuditorConsent" {
+        // checked through the registry, never the digest itself: a native id signs the registry-domain `UAAuth` digest
+        // ([`sign_auditor_consent_native`] for a consent)
+        if matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent") {
             return Err(Error::Argument);
         }
         return Ok(crate::ua_portable::UASig {
@@ -712,8 +824,140 @@ pub fn sign_scaas(
     super::uasig::ua_sig(key, None, &scaas_purpose(td)?, &digest)
 }
 
-/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2): the PQZ token checks it
-/// through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
+/// The checked member call (CLI-SGN-0088): one slot's `MemberSig` of the `msig` whose first structure is `first`, over the typed
+/// SCaaS struct `td` for its named entry, once `expect` approves it as [`sign_scaas`] requires. The typed digest, the structure
+/// message under the entry's purpose ([`scaas_purpose`]) and each level's member message are built here from `td`, `first` and
+/// `slot`; no digest is taken. `domain`, `current`, `inner`, `slot`: as [`super::msig_slot_sig_current`], which signs a caller's
+/// digest instead, as [`super::UaKey::sign_member`] signs a caller's structure message. `PolicyRefused` or `Argument`, nothing
+/// signed: what `sign_scaas` refuses for a UA key (a taxed payment is signed by `facade::pqz::TaxTerms`), and a debit's
+/// `PqzAuth` unless it is of a token without the opening in this build's set, and every `PqzRollOver`, which only a token with the
+/// opening takes: a member signs those from the operator's proposal container (MOK-0007: `pqz3k::RollProposal`; MOK-0010:
+/// `pqz3k::DebitProposal`). `own_shield`: what the caller read of the token, for a shield to the group's own UA; without it, or
+/// with a [`OwnShield::Opening`] of another group, chain or token, `Argument` (MOK-0003).
+#[allow(clippy::too_many_arguments)]
+pub fn sign_scaas_member(
+    first: &[u8],
+    current: &crate::ua_portable::MsigAt,
+    inner: &crate::ua_portable::Inner,
+    domain: Option<&crate::Domain>,
+    slot: &super::Slot,
+    td: &TypedData,
+    expect: &Expect,
+    own_shield: Option<&OwnShield>,
+) -> Result<crate::ua_portable::MemberSig> {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
+        || pool_struct(td)
+        || (td.primary_type() == "PqzAuth" && !debit_without_opening(td))
+        || td.primary_type() == "PqzRollOver"
+        || !own_shield_read(first, td, own_shield)?
+    {
+        return Err(Error::Argument);
+    }
+    let digest = confirmed(td, expect)?;
+    super::msig_slot_sig_current(
+        first,
+        current,
+        inner,
+        &scaas_purpose(td)?,
+        &digest,
+        domain,
+        None,
+        slot,
+    )
+}
+
+/// What a cosigner's wallet read of the token a shield to the group's own UA goes to (MOK-0003).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OwnShield {
+    /// The token has no sealed opening, by the first word of its `scaas.pqz` storage, whose byte 25 is `pqzOpening` (a token that is
+    /// not a PQZ token reads 0 there): refused with the opening, for another token or chain, and unless a strict majority of
+    /// nodes gave the word (ARCH-POS-0015).
+    NoOpening {
+        chain_uid: [u8; 32],
+        token: [u8; 20],
+        token_slot0: [u8; 32],
+        strict_majority: bool,
+    },
+    /// It has: the group's current record takes the shield. The person was shown [`crate::pqz3k::GroupShield::notice`].
+    #[cfg(feature = "pqz")]
+    Opening(crate::pqz3k::GroupShield),
+}
+
+/// Whether `td` is no shield to the UA of `first`, or `read` answers for it.
+fn own_shield_read(first: &[u8], td: &TypedData, read: Option<&OwnShield>) -> Result<bool> {
+    // `WrapShield` is an address's own: no `msig` signs it
+    if td.primary_type() != "UAShield" {
+        return Ok(true);
+    }
+    let ua = crate::derive_ua(0x0120, first, false)?;
+    if encode_atom("bytes32", td.message().get("toUA"))? != ua {
+        return Ok(true);
+    }
+    let word = |ty, k| encode_atom(ty, td.domain().get(k));
+    let of = |chain_uid: &[u8; 32], token: &[u8; 20]| -> Result<bool> {
+        Ok(word("bytes32", "salt")? == *chain_uid
+            && word("address", "verifyingContract")?.ends_with(token))
+    };
+    match read {
+        None => Ok(false),
+        Some(OwnShield::NoOpening {
+            chain_uid,
+            token,
+            token_slot0,
+            strict_majority,
+        }) => Ok(*strict_majority && token_slot0[31 - 25] == 0 && of(chain_uid, token)?),
+        #[cfg(feature = "pqz")]
+        Some(OwnShield::Opening(g)) => Ok(g.ua == ua && of(&g.chain_uid, &g.token)?),
+    }
+}
+
+/// Whether the `PqzAuth` `td` is of a relation without the opening, by its `psid`: this build's set only, so another set's id and,
+/// in a build without PQZ, every id is `false`.
+fn debit_without_opening(td: &TypedData) -> bool {
+    #[cfg(feature = "pqz")]
+    let ok = td
+        .message()
+        .get("psid")
+        .and_then(|v| In::fixed(v).ok())
+        .is_some_and(|id| crate::facade::pqz::system(&id).is_ok());
+    #[cfg(not(feature = "pqz"))]
+    let ok = {
+        let _ = td;
+        false
+    };
+    ok
+}
+
+/// zether-pool L3 Task 16 (plan review U-6; controller call 13 (a)), pqz-pool L3 Task 11 (controller call 12 (a)): a struct
+/// or record of either pool family, which only the pool's checked calls sign (they take ZAP-0075's / PQP-0114's shown terms
+/// and build any proof hash themselves): the Zether pool's four statements, every `PqzPool…` struct, both families' custody
+/// records, the router's two exclusions, the PQZ pool's relayed step-1 envelope and `PqzVerifyRequest`; and any struct a
+/// `bytes32` of which is `POOL_SINK` (PQP-0005): a hidden deposit's step 1 is a `PqzAuth` to it, and the token refuses it in
+/// every other struct (a transfer's receiver or leg, a beneficiary, a shield's or an unshield's receiver). The generic
+/// routes ([`sign_scaas`], [`sign_scaas_bls_multi`], [`sign_typed_by`] under a check) and the `msig` routes handed a record
+/// refuse them for every key (`Argument`, nothing signed), as do the two calls that sign a PQZ debit's digest they built (the
+/// scoped handle's, an `msig` cosigner's).
+pub(crate) fn pool_struct(td: &TypedData) -> bool {
+    matches!(
+        td.primary_type(),
+        "ZetherPoolDepositPublic"
+            | "ZetherPoolDepositHidden"
+            | "ZetherPoolRagequit"
+            | "ZetherPoolAspRoot"
+            | "UAZetherPoolExclude"
+            // PTX-0042: signed by the taxed payment's own checked calls only (`facade::pqz::TaxTerms`)
+            | "PqzTaxAuth"
+            | "ZetherPoolCustody"
+            | "ZetherPoolCustodyDeposit"
+            | "UAPqzPoolDepositHidden"
+            | "UAPqzPoolExclude"
+            | "PqzVerifyRequest"
+    ) || td.primary_type().starts_with("PqzPool")
+        || td.names_word(&crate::pqz_pool_sink())
+}
+
+/// A native (EVM address) auditor's consent to a set-auditor (`AuditorConsent`, set-auditor spec §5.2) or to a token's list
+/// (`AuditorListConsent`, ABS-0006), each named by the caller's `expect`: the PQZ token checks it through the registry (`PqzStateLib._auditorChecks`: `requireAuthorized(auditor, PURPOSE_AUDITOR_CONSENT, digest, consent)`),
 /// so the key signs `UAAuth(id, auditor-consent, digest)` under the registry's domain `registry` over the consent's typed
 /// digest, never that digest bare: `{"", r ‖ s ‖ v, []}`. Checked against `expect` as [`sign_scaas`] checks a UA key
 /// (`PolicyRefused`, nothing signed); `Argument` for a key other than a native EVM key, another primary type, or a consent
@@ -725,7 +969,7 @@ pub fn sign_auditor_consent_native(
     registry: &crate::Domain,
 ) -> Result<crate::ua_portable::UASig> {
     if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. })
-        || td.primary_type() != "AuditorConsent"
+        || !matches!(td.primary_type(), "AuditorConsent" | "AuditorListConsent")
     {
         return Err(Error::Argument);
     }
@@ -756,12 +1000,20 @@ pub fn sign_auditor_consent_native(
 /// caller computes the challenge or `ua_msg` the device signs before asking it: owner 2026-11-19, P1).
 pub fn scaas_purpose(td: &TypedData) -> Result<[u8; 32]> {
     Ok(crate::purpose_tag(match td.primary_type() {
+        "PqzPoolPublicDeposit" | "PqzPoolRagequitAuth" | "PqzPoolAspRoot" => {
+            return Ok(crate::pqz_pool_purpose_tag())
+        }
+        "PqzTaxAuth" => return Ok(crate::pqz_tax_auth_purpose_tag()),
         "UAPayeeFee" => "payee-fee",
-        "UAWrapOrder" | "UATradeOrder" | "CancelUAOrder" | "CancelUAWrapOrder"
-        | "UAInvalidateNonces" => "trade",
+        "UAWrapOrder" | "UATradeOrder" | "LiquidityOrder" | "CancelUAOrder"
+        | "CancelUAWrapOrder" | "UAInvalidateNonces" => "trade",
         "ZetherRollOver" | "ZetherSetRollOverMode" => "zether-owner",
         "PqzRollOver" | "PqzAuth" => "zether-auth",
-        "AuditorConsent" => "auditor-consent",
+        "AuditorConsent" | "AuditorListConsent" => "auditor-consent",
+        "ZetherPoolDepositPublic"
+        | "ZetherPoolDepositHidden"
+        | "ZetherPoolRagequit"
+        | "ZetherPoolAspRoot" => "zether-pool",
         _ => "metatx",
     })?)
 }
@@ -784,7 +1036,7 @@ pub fn sign_scaas_bls_multi(
     td: &TypedData,
     expect: Expect,
 ) -> Result<Vec<u8>> {
-    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) {
+    if matches!(expect, Expect::Any(_) | Expect::Erc7739 { .. }) || pool_struct(td) {
         return Err(Error::Argument);
     }
     if check(td, &expect)? != td.digest()? {
@@ -797,6 +1049,35 @@ pub fn sign_scaas_bls_multi(
     })
 }
 
+/// The digest of `td` once `expect` rebuilds it (`PolicyRefused`): what the checked calls sign.
+pub(crate) fn confirmed(td: &TypedData, expect: &Expect) -> Result<[u8; 32]> {
+    let digest = td.digest()?;
+    if check(td, expect)? != digest {
+        return Err(Error::PolicyRefused);
+    }
+    Ok(digest)
+}
+
+/// `key`'s signature of the relayed struct `td` of digest `digest` for its entry, its checks done: a UA key under
+/// `PURPOSE_METATX`, a native EVM key over the digest itself (`{"", r ‖ s ‖ v, []}`, CTR-MTX-0028).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn metatx_sig(
+    key: &dyn Signer,
+    td: &TypedData,
+    digest: &[u8; 32],
+) -> Result<crate::ua_portable::UASig> {
+    match key.key_ref() {
+        super::signer::KeyRef::Native { .. } => Ok(crate::ua_portable::UASig {
+            key_data: vec![],
+            signature: key.sign_request(&eip712::request(td)?)?,
+            members: vec![],
+        }),
+        super::signer::KeyRef::Ua { .. } => {
+            super::ua_sig(key, None, &crate::purpose_tag("metatx")?, digest)
+        }
+    }
+}
+
 // --- the ports of clientkeys `evm.js` (same order of checks; every refusal is `PolicyRefused`) ---
 
 fn refuse<T>() -> Result<T> {
@@ -805,6 +1086,149 @@ fn refuse<T>() -> Result<T> {
 /// What the user asked for, as the digest of its rebuilt typed data.
 fn check(td: &TypedData, e: &Expect) -> Result<[u8; 32]> {
     match e {
+        Expect::PqzPoolPublicDeposit {
+            token,
+            chain_id,
+            chain_uid,
+            depositor,
+            denomination,
+            creator,
+            payee,
+            batch,
+            nonce,
+            valid_until_block,
+        } => pqz_pool(
+            td,
+            "PqzPoolPublicDeposit",
+            (token, *chain_id, chain_uid),
+            false,
+            vec![
+                ("depositor", to_hex(depositor).into()),
+                ("denomination", (*denomination).into()),
+                ("passed", u8::from(*creator && payee.is_some()).into()),
+                ("batch", dec(&uint_str(batch)?)),
+                ("nonce", dec(&uint_str(nonce)?)),
+                ("validUntilBlock", (*valid_until_block).into()),
+            ],
+        ),
+        Expect::PqzPoolRagequit {
+            token,
+            chain_id,
+            chain_uid,
+            depositor,
+            deposit_no,
+            payout,
+            valid_until_block,
+        } => {
+            let mut terms = vec![
+                ("depositor", to_hex(depositor).into()),
+                ("depositNo", (*deposit_no).into()),
+                ("validUntilBlock", (*valid_until_block).into()),
+            ];
+            match payout {
+                PqzPoolRagequitPayout::Public { value } => {
+                    terms.extend([("payout", 1.into()), ("amount", (*value).into())]);
+                }
+                PqzPoolRagequitPayout::Credit { key_version } => terms.extend([
+                    ("payout", 2.into()),
+                    ("amount", 0.into()),
+                    ("keyVersion", (*key_version).into()),
+                ]),
+            }
+            pqz_pool(
+                td,
+                "PqzPoolRagequitAuth",
+                (token, *chain_id, chain_uid),
+                true,
+                terms,
+            )
+        }
+        Expect::PqzPoolAspRoot {
+            token,
+            chain_id,
+            chain_uid,
+            root,
+            batch,
+            nonce,
+            valid_until_block,
+        } => pqz_pool(
+            td,
+            "PqzPoolAspRoot",
+            (token, *chain_id, chain_uid),
+            false,
+            vec![
+                ("root", pool_digest(root)),
+                ("batch", dec(&uint_str(batch)?)),
+                ("nonce", dec(&uint_str(nonce)?)),
+                ("validUntilBlock", (*valid_until_block).into()),
+            ],
+        ),
+        Expect::PqzTaxPayment {
+            token,
+            chain_id,
+            chain_uid,
+            from,
+            payee,
+            tax_account,
+            fee_payee,
+            fee,
+            beneficiary,
+            shield_in,
+            tax_class,
+            tax_rate_lo,
+            tax_floor,
+            tax_rate_hi,
+            tax_cap,
+            min_amt,
+            fee_rate_lo,
+            fee_floor,
+            pay_id,
+            auditor_on,
+            auditor,
+            auditor_key_version,
+            auditor_check,
+            valid_until_block,
+        } => {
+            let zero = || Value::from(to_hex(&[0; 32]));
+            let mut m = obj(td.message());
+            for (k, v) in [
+                ("op", 16.into()),
+                (
+                    "opTag",
+                    to_hex(&keccak256(b"SCAAS-PQZ-OP-TRANSFER-TAX-V1")).into(),
+                ),
+                ("chainId", (*chain_id).into()),
+                ("token", to_hex(token).into()),
+                ("chainUid", to_hex(chain_uid).into()),
+                ("from", to_hex(from).into()),
+                ("to", zero()),
+                ("recipient", zero()),
+                ("amount", 0.into()),
+                ("payee", to_hex(payee).into()),
+                ("taxAccount", to_hex(tax_account).into()),
+                ("feePayee", to_hex(fee_payee).into()),
+                ("fee", (*fee).into()),
+                ("beneficiary", to_hex(beneficiary).into()),
+                ("shieldIn", (*shield_in).into()),
+                ("taxClass", (*tax_class).into()),
+                ("taxRateLo", (*tax_rate_lo).into()),
+                ("taxFloor", (*tax_floor).into()),
+                ("taxRateHi", (*tax_rate_hi).into()),
+                ("taxCap", (*tax_cap).into()),
+                ("minAmt", (*min_amt).into()),
+                ("feeRateLo", (*fee_rate_lo).into()),
+                ("feeFloor", (*fee_floor).into()),
+                ("payId", to_hex(pay_id).into()),
+                ("auditorOn", (*auditor_on).into()),
+                ("auditorUA", to_hex(auditor).into()),
+                ("auditorKeyVersion", (*auditor_key_version).into()),
+                ("auditorCheck", (*auditor_check).into()),
+                ("validUntilBlock", (*valid_until_block).into()),
+            ] {
+                m.insert(k.into(), v);
+            }
+            build("PqzTaxAuth", None, token, *chain_id, chain_uid, m)
+        }
         Expect::Payment {
             account,
             chain_id,
@@ -1216,6 +1640,40 @@ fn to_base(amount: &str, decimals: u32) -> Result<U256> {
         return refuse();
     }
     uint_str(&format!("{int}{frac:0<w$}", w = decimals as usize))
+}
+/// The digest of the PQZ pool struct `primary` rebuilt on the token and chain confirmed, `terms` in place of the values of
+/// `td`'s message (of its member `op`, where `in_op`); a value the builder refuses is refused.
+fn pqz_pool(
+    td: &TypedData,
+    primary: &str,
+    (token, chain_id, chain_uid): (&[u8; 20], u64, &[u8; 32]),
+    in_op: bool,
+    terms: Vec<(&str, Value)>,
+) -> Result<[u8; 32]> {
+    let mut message = obj(td.message());
+    let mut fields = if in_op {
+        obj(get(&message, "op").unwrap_or(&Value::Null))
+    } else {
+        std::mem::take(&mut message)
+    };
+    fields.insert("chainUid".into(), to_hex(chain_uid).into());
+    fields.insert("token".into(), to_hex(token).into());
+    for (k, v) in terms {
+        fields.insert(k.into(), v);
+    }
+    if in_op {
+        message.insert("op".into(), fields.into());
+    } else {
+        message = fields;
+    }
+    pqz_pool_typed_data(primary, token, chain_id, chain_uid, &message.into())
+        .and_then(|t| t.digest())
+        .map_err(|_| Error::PolicyRefused)
+}
+/// A pool digest's eight words as `PqzPoolDigest` (PQP-0008: four `u64` per member, the first word high).
+pub(crate) fn pool_digest(e: &[u64; 8]) -> Value {
+    let half = |w: &[u64]| to_hex(&w.iter().flat_map(|x| x.to_be_bytes()).collect::<Vec<u8>>());
+    serde_json::json!({"w0": half(&e[..4]), "w1": half(&e[4..])})
 }
 /// The digest of the SCaaS builder's value; a value it refuses is refused.
 fn build(

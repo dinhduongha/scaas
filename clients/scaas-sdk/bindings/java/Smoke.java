@@ -4,8 +4,8 @@
 // each container is the Java store's `keystore`. Valid rows list their seeds and every seed opens with the rows' passphrase
 // (its accounts listed); refused rows fail with their named error. Then: a Java async authenticator's PRF through the copy call
 // (passkey unlock), `next` on the subscription, a panic as Internal, a Java exception in the store and in the authenticator
-// (Unexpected on the Rust side: the SDK's error, no panic), the load check. Secrets go in only by the copy call. Run by
-// ./run.sh (gate `bind-java`).
+// (Unexpected on the Rust side: the SDK's error, no panic), the load check; the user profiles (plan W7). Secrets go in only by
+// the copy call. Run by ./run.sh (gate `bind-java`).
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -279,5 +279,32 @@ public final class Smoke {
         check(ep.equals("Internal"), "panic: " + ep);
         check(sdk.vault().seeds().get().size() == 1, "control: after the panic");
         System.out.println("ok panic " + ep);
+
+        // user-profiles plan W7: a temporary root (0700); new, list shows "default", create, open, sdk, lock, open again;
+        // the refusals by code
+        Path root = Files.createTempDirectory("scaas-sdk-java-user-profiles-");
+        try {
+            UserProfiles ps = ScaasSdk.userProfilesNew(
+                    new ProfilesConfig(1, ScaasSdk.features(), root.toString(), ScaasSdk.limitsDefault(), 1 << 20), null, null).get();
+            check(ps.list().get().stream().map(UserProfileInfo::name).toList().equals(List.of("default")), "user profiles: first run default");
+            UserProfileInfo work = ps.create("Work").get();
+            check(ps.list().get().size() == 2, "user profiles: created");
+            UserProfile p = ps.open(work.id(), null).get();
+            String inUse = failure(() -> ps.open(work.id(), null));
+            check(inUse.equals("ProfileInUse"), "user profiles: a second open " + inUse);
+            String unknown = failure(() -> ps.open("01890000-0000-7000-8000-000000000000", null));
+            check(unknown.equals("ProfileUnknown"), "user profiles: no such profile " + unknown);
+            Sdk psdk = p.sdk(new ProfileSdkConfig(List.of(), null, List.of(), null)).get();
+            check(psdk.vault().seeds().get().isEmpty(), "user profiles: the user profile's Sdk answers");
+            p.lock().get();
+            String locked = failure(() -> psdk.vault().seeds());
+            check(locked.equals("ProfileLocked"), "user profiles: the lock closed the Sdk " + locked);
+            ps.open(work.id(), null).get().lock().get();
+            System.out.println("ok user profiles: " + inUse + ", " + unknown + ", " + locked);
+        } finally {
+            try (var walk = Files.walk(root)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(f -> f.toFile().delete());
+            }
+        }
     }
 }

@@ -697,7 +697,7 @@ func TestKemRecord(t *testing.T) {
 		t.Fatal("the zero record is not signed")
 	}
 	// known answer shared with ua-rs: pins the 8-byte version word
-	if d, err := KemRecordDigest(ua, ^uint64(0), kemKey(1601, 1)); err != nil || hx(d[:]) != "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07" {
+	if d, err := KemRecordDigest(ua, ^uint64(0), kemKey(1601, 1)); err != nil || hx(d[:]) != "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123" {
 		t.Fatal("max version")
 	}
 	if c := ChainKeyHash(1<<40 + 7); hx(c[:]) != "0x6e45d591a544f53396f6e86d49f5809196c5725f9d99dbd2ca97f9925c7ce950" { // keccak256("evm:1099511627783")
@@ -981,10 +981,33 @@ func TestHolderRefusals(t *testing.T) {
 	}
 }
 
-// kemKey is n bytes: the scheme byte, then zeros.
+// CTR-UA-0079: every `admission` row of pqchat/tree.json, through the check and the record builder.
+func TestKemAdmission(t *testing.T) {
+	a := load(t, "../pqchat/tree.json")["admission"].(obj)
+	accepted, refused := rows(a, "accepted"), rows(a, "refused")
+	if len(accepted) < 7 || len(refused) < 17 {
+		t.Fatal("admission rows", len(accepted), len(refused))
+	}
+	for _, r := range accepted {
+		if _, err := KemRecordDigest([32]byte{1}, 1, bs(r["kemPk"])); err != nil || KemAdmission(bs(r["kemPk"])) != "" {
+			t.Fatal(r["name"], err)
+		}
+	}
+	for _, r := range refused {
+		want, ok := map[string]string{"wrong scheme byte": "UAKemScheme", "wrong length": "UAKemKeyLength"}[r["error"].(string)]
+		if !ok {
+			want = "UAKemCheck"
+		}
+		if _, err := KemRecordDigest([32]byte{1}, 1, bs(r["kemPk"])); code(err) != want || KemAdmission(bs(r["kemPk"])) != r["error"] {
+			t.Fatal(r["name"], err)
+		}
+	}
+}
+
+// kemKey is n bytes: the scheme byte, zeros, 9.
 func kemKey(n int, scheme byte) []byte {
 	k := make([]byte, n)
-	k[0] = scheme
+	k[0], k[n-1] = scheme, 9 // pk_X the public check admits (CTR-UA-0079)
 	return k
 }
 
@@ -1131,12 +1154,12 @@ func TestRegistrationHashCommitWhenOverLimit(t *testing.T) {
 	x, no := input("n2560-kmax16384", 20480), false
 	x.KemCommit = &no
 	full, fill, err := RegistrationArgs(x)
-	if err != nil || fill != nil || full.CalldataLength() != 262_116 {
+	if err != nil || fill != nil || full.CalldataLength() != 262_180 {
 		t.Fatal(err, fill, full.CalldataLength())
 	}
 	x.KemCommit = nil
 	auto, fill, err := RegistrationArgs(x)
-	if err != nil || fill == nil || auto.CalldataLength() != 260_548 || fill.CalldataLength() != 2020 {
+	if err != nil || fill == nil || auto.CalldataLength() != 260_612 || fill.CalldataLength() != 2020 {
 		t.Fatal(err, fill)
 	}
 	id, _ := UAOf(0x0131, x.KeyData)
@@ -1159,11 +1182,11 @@ func TestRegistrationArgsTypedKeys(t *testing.T) {
 		size := 0
 		switch kind(v["kind"]) {
 		case 0x0100:
-			entry, size = "registerWebAuthn", 580
+			entry, size = "registerWebAuthn", 644
 		case 0x0110, 0x0112:
-			entry, size = "registerMuSig2", 1124
+			entry, size = "registerMuSig2", 1188
 		case 0x0111, 0x0113:
-			entry, size = "registerFrost", 2308
+			entry, size = "registerFrost", 2372
 		default:
 			continue
 		}
@@ -1171,6 +1194,14 @@ func TestRegistrationArgsTypedKeys(t *testing.T) {
 		a, _, err := RegistrationArgs(RegistrationInput{Kind: kind(v["kind"]), KeyData: d, Pop: make([]byte, 32)})
 		if err != nil || a.Entry != entry || a.CalldataLength() != size {
 			t.Fatal(v["name"], err, a.CalldataLength())
+		}
+		if entry == "registerWebAuthn" { // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+			ms := []MemberSig{{Index: 2, Members: []InnerSig{{Index: 3, Sig: Hex{0x66}}}, Sig: Hex{0x77}}}
+			kem := KemKey{Scheme: 1, MlkemEk: Hex{0x11, 0x22}, X25519: make(Hex, 32)}
+			a.Attrs.PaymentKems = []UAPaymentKemAttr{{1, 7, kem, NewUASig([]byte{0x33}, []byte{0x44, 0x55}, ms)}}
+			if a.CalldataLength() != 1604 {
+				t.Fatal("paymentKems", a.CalldataLength())
+			}
 		}
 		var packed []byte
 		switch key := a.Key.(type) {
@@ -1611,7 +1642,7 @@ func TestBlsMulti(t *testing.T) {
 		}
 		sameJSON(t, name, args, row["args"])
 		m := len(args.Key.(*BlsMultiKey).Members)
-		if args.CalldataLength() != 4+128+96+288+32+384*m+288+160+32 { // empty attrs, a 128-byte pop, no pqzPop
+		if args.CalldataLength() != 4+128+96+288+32+384*m+352+160+32 { // empty attrs, a 128-byte pop, no pqzPop
 			t.Fatal(name, args.CalldataLength())
 		}
 	}

@@ -8,6 +8,11 @@ package uniffi.scaas_sdk;
 public class GasBase {
     private java.lang.String entry;
     private java.lang.String kind;
+    /**
+     * a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+     * order; `None`: an entry without one
+     */
+    private java.lang.String variant;
     private boolean fresh;
     private long gas;
     /**
@@ -32,6 +37,11 @@ public class GasBase {
      */
     private GasPerItem perItem;
     /**
+     * a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+     * creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+     */
+    private GasPerItem perItemAlso;
+    /**
      * the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
      * auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
      * figure is held to the cap
@@ -41,6 +51,7 @@ public class GasBase {
     public GasBase(
         java.lang.String entry, 
         java.lang.String kind, 
+        java.lang.String variant, 
         boolean fresh, 
         long gas, 
         GasPerByte perByte, 
@@ -48,12 +59,15 @@ public class GasBase {
         java.lang.Long feeExtra, 
         java.lang.Long uaExtra, 
         GasPerItem perItem, 
+        GasPerItem perItemAlso, 
         java.lang.Long regular
     ) {
         
         this.entry = entry;
         
         this.kind = kind;
+        
+        this.variant = variant;
         
         this.fresh = fresh;
         
@@ -69,6 +83,8 @@ public class GasBase {
         
         this.perItem = perItem;
         
+        this.perItemAlso = perItemAlso;
+        
         this.regular = regular;
     }
     
@@ -78,6 +94,10 @@ public class GasBase {
     
     public java.lang.String kind() {
         return this.kind;
+    }
+    
+    public java.lang.String variant() {
+        return this.variant;
     }
     
     public boolean fresh() {
@@ -108,6 +128,10 @@ public class GasBase {
         return this.perItem;
     }
     
+    public GasPerItem perItemAlso() {
+        return this.perItemAlso;
+    }
+    
     public java.lang.Long regular() {
         return this.regular;
     }
@@ -116,6 +140,9 @@ public class GasBase {
     }
     public void setKind(java.lang.String kind) {
         this.kind = kind;
+    }
+    public void setVariant(java.lang.String variant) {
+        this.variant = variant;
     }
     public void setFresh(boolean fresh) {
         this.fresh = fresh;
@@ -138,6 +165,9 @@ public class GasBase {
     public void setPerItem(GasPerItem perItem) {
         this.perItem = perItem;
     }
+    public void setPerItemAlso(GasPerItem perItemAlso) {
+        this.perItemAlso = perItemAlso;
+    }
     public void setRegular(java.lang.Long regular) {
         this.regular = regular;
     }
@@ -154,6 +184,8 @@ public class GasBase {
               
               java.util.Objects.equals(kind, t.kind) && 
               
+              java.util.Objects.equals(variant, t.variant) && 
+              
               fresh == t.fresh && 
               
               gas == t.gas && 
@@ -168,6 +200,8 @@ public class GasBase {
               
               java.util.Objects.equals(perItem, t.perItem) && 
               
+              java.util.Objects.equals(perItemAlso, t.perItemAlso) && 
+              
               java.util.Objects.equals(regular, t.regular)
               
             );
@@ -179,6 +213,7 @@ public class GasBase {
         int result = 17;
         result = 31 * result + java.util.Objects.hashCode(entry);
         result = 31 * result + java.util.Objects.hashCode(kind);
+        result = 31 * result + java.util.Objects.hashCode(variant);
         result = 31 * result + java.lang.Boolean.hashCode(fresh);
         result = 31 * result + java.lang.Long.hashCode(gas);
         result = 31 * result + java.util.Objects.hashCode(perByte);
@@ -186,6 +221,7 @@ public class GasBase {
         result = 31 * result + java.util.Objects.hashCode(feeExtra);
         result = 31 * result + java.util.Objects.hashCode(uaExtra);
         result = 31 * result + java.util.Objects.hashCode(perItem);
+        result = 31 * result + java.util.Objects.hashCode(perItemAlso);
         result = 31 * result + java.util.Objects.hashCode(regular);
         return result;
     }

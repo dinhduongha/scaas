@@ -1,0 +1,19 @@
+# 25 mutants at commit 6f37521bc (name | outcome | test)
+uac-opening-outcome-replaced | killed | python3 -m unittest tests.test_vectors.PoolDelivery
+uapy-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.PoolDelivery.test_opening_rows
+uago-opening-outcome-replaced | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run 'TestPoolDeliverySecretRows$' ./wallet/
+uacs-opening-outcome-replaced | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.DeliverySecretRows; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+uacxx-opening-outcome-replaced | killed | ./build/pool_test delivery_secret_rows
+uafrb-opening-outcome-replaced | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'delivery_secret_rows'
+d6-py-test-build-loaded | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_binding_refuses_the_test_only_library
+d6-go-test-build-loaded | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run '^TestPoolBindingRefusesTheTestOnlyLibrary$' ./wallet/
+d6-cs-test-build-loaded | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.BindingRefusesTheTestOnlyLibrary; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+d6-cxx-test-build-loaded | killed | ./build/pool_test binding_refuses_the_test_only_library
+d6-frb-test-build-loaded | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'binding_refuses_the_test_only_library'
+d6-c-status-51-renamed | killed | python3 -m unittest tests.test_vectors.PoolPayment
+d6-py-status-51-renamed | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped python3 -m unittest tests.test_pool.WalletPool.test_status_codes_44_to_51
+d6-go-status-51-renamed | killed | CGO_LDFLAGS=-L$UC LD_LIBRARY_PATH=$UC ../../scripts/capped go test -count=1 -run '^TestPoolStatusCodes44To51$' ./wallet/
+d6-cs-status-51-renamed | killed | SCAAS_UA_C_LIB=$PWD/../ua-c/target/debug/libscaas_ua_c.so ../../scripts/capped dotnet test Scaas.Ua.Tests --filter FullyQualifiedName~PoolTests.StatusCodes44To51; rc=$?; dotnet build-server shutdown >/dev/null 2>&1; exit $rc
+d6-cxx-status-51-renamed | killed | ./build/pool_test payment_rows
+d6-frb-status-51-renamed | killed | ../../scripts/capped dart test test/pool_test.dart --plain-name 'payment_rows'
+17 mutants, 17 killed, 0 survived (0 killed elsewhere), 0 not loaded

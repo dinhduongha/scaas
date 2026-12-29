@@ -8,9 +8,7 @@ import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 import {SCaaSDex} from "../../src/dex/SCaaSDex.sol";
-import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
-import {TradeLib} from "../../src/trade/TradeLib.sol";
-import {plainEnv, pinned, withModules} from "../helpers/Catalogue.sol";
+import {plainEnv, pinned, withModules, dexClosureLibs} from "../helpers/Catalogue.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {normalInit} from "../v2/helpers/V2Fixture.sol";
 
@@ -54,10 +52,7 @@ contract UAModulePinsTest is Test {
 
     function _dexEnv(address[] memory ms) internal view returns (IFactoryToken.Env memory e) {
         e = plainEnv(address(f), address(0), UID, address(0), false);
-        e.libs = new address[](2);
-        (e.libs[0], e.libs[1]) = (address(GovernanceLib), address(TradeLib));
-        e.libCodeHashes = new bytes32[](2);
-        (e.libCodeHashes[0], e.libCodeHashes[1]) = (address(GovernanceLib).codehash, address(TradeLib).codehash);
+        e = withModules(e, dexClosureLibs());
         e = withModules(e, ms);
     }
 

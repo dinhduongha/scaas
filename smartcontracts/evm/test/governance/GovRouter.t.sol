@@ -121,6 +121,7 @@ abstract contract GovRouterFixture is UARegistryBase {
     uint256 constant SET_EXCHANGE_TARGET = 16;
     uint256 constant SET_LISTED_ONLY = 17;
     uint256 constant SET_FEE_SPLIT = 18;
+    uint256 constant SET_LEVEL = 19;
 
     struct Row {
         string name;
@@ -128,7 +129,7 @@ abstract contract GovRouterFixture is UARegistryBase {
         bytes4 sel;
     }
 
-    Row[19] internal rows;
+    Row[20] internal rows;
     UARegistry internal preg;
     GovernanceRouter internal router;
     MockERC20 internal usd = new MockERC20("USD", "USD", 6);
@@ -146,7 +147,7 @@ abstract contract GovRouterFixture is UARegistryBase {
     bytes32 internal eoa;
     bytes32 internal next;
     bytes32 internal stranger;
-    bytes32 internal wallet; // a native id with code (ERC-1271): holds the contract-only RATE_ADJUSTABLE
+    bytes32 internal wallet; // a native id with code (ERC-1271): holds RATE_ADJUSTABLE
 
     /// The test is the factory of every clone: it registered no token, so a leg is outside and a market is `KIND_OUTSIDE`.
     function isRegisteredToken(address) external pure returns (bool) {
@@ -257,6 +258,8 @@ abstract contract GovRouterFixture is UARegistryBase {
         rows[SET_FEE_SPLIT] = Row(
             "SetFeeSplit", ",uint32 relayerSharePpm,address treasury,bytes32 chainUid", router.mtxSetFeeSplit.selector
         );
+        rows[SET_LEVEL] =
+            Row("SetRoleHolderLevel", ",uint8 level,bytes32 chainUid", router.mtxSetRoleHolderLevel.selector);
     }
 
     // ------------------------------------------------------------------ governed contracts
@@ -504,7 +507,7 @@ abstract contract GovRouterFixture is UARegistryBase {
 contract GovRouterTest is GovRouterFixture {
     // ------------------------------------------------------------------ every op, native and derived
 
-    /// The 19 ops of the closed table, in an order where each one's effect is read on a real token, wrapped token and DEX.
+    /// The 20 ops of the closed table, in an order where each one's effect is read on a real token, wrapped token and DEX.
     /// `s` owns all three and is the guardian; `w` (a native id with code) is the rate admin; `y` takes the token over.
     function _everyOp(bytes32 s, bytes32 y, bytes32 w) internal {
         NormalToken t = _normal(s, s, 1 hours);
@@ -533,6 +536,9 @@ contract GovRouterTest is GovRouterFixture {
         assertFalse(t.hasRole(MINT, s), "RenounceRole");
         _do(DISABLE_FEATURE, s, address(t), abi.encode(MINT, EnvKit.codeUidOf(address(t))));
         assertEq(t.features() & (uint256(1) << MINT), 0, "DisableFeature");
+        _do(SET_LEVEL, s, address(t), abi.encode(uint8(2)));
+        (uint8 level,,) = t.roleHolderLevel();
+        assertEq(level, 2, "SetRoleHolderLevel");
         _do(TRANSFER_ADMIN, s, address(t), abi.encode(y, EnvKit.codeUidOf(address(t))));
         assertEq(t.pendingAdmin(), y, "TransferAdmin");
         _do(ACCEPT_ADMIN, y, address(t), "");
@@ -551,11 +557,11 @@ contract GovRouterTest is GovRouterFixture {
         _do(PROPOSE_RATE, w, address(wt), abi.encode(address(usd), uint96(101), uint96(100)));
         vm.warp(block.timestamp + 2 days);
         _do(EXECUTE_RATE, w, address(wt), "");
-        (num,,,,) = wt.legOf(address(usd));
+        (num,,,,,) = wt.legOf(address(usd));
         assertEq(num, 101, "ExecuteRate");
         _do(DISABLE_WRAP, s, address(wt), abi.encode(address(usd), bytes32("r")));
-        (,,,, bool on) = wt.legOf(address(usd));
-        assertFalse(on, "DisableWrap");
+        (,,,, bool on, bytes32 reason) = wt.legOf(address(usd));
+        assertTrue(!on && reason == "r", "DisableWrap");
     }
 
     function _dexOps(bytes32 s, address quote, SCaaSDex d) internal {
@@ -926,13 +932,51 @@ contract GovRouterTest is GovRouterFixture {
         assertEq(t.features() & (uint256(1) << MINT), 0, "DisableFeature");
     }
 
+    /// CTR-GOV-0038, relayed at fee 0: a sibling's word, a stranger's op, the minter's (a role holder's) and a level above 2 are
+    /// refused by the target, nonces unspent; the admin's own, native and derived, lands: a raise, a lower proposed, ended.
+    function test_setRoleHolderLevel_relayed() public {
+        for (uint256 i; i < 2; ++i) {
+            bytes32 a = i == 0 ? eoa : pq;
+            bytes32 other = i == 0 ? pq : eoa;
+            NormalToken t = _normal(a, other, 1 hours);
+            bytes32 u = EnvKit.codeUidOf(address(t));
+            bytes32 sib = keccak256("a sibling with the same chain id");
+            (uint256 n0, uint256 n1) = (router.mtxNonce(a, 0), router.mtxNonce(other, 0));
+            (signWord, sendWord) = (sib, sib);
+            bytes memory cd = _op(SET_LEVEL, a, address(t), abi.encode(uint8(2)));
+            (signWord, sendWord) = (0, 0);
+            vm.expectRevert(abi.encodeWithSelector(IAdmin.ChainUidMismatch.selector, u, sib));
+            _run(cd);
+            cd = _op(SET_LEVEL, other, address(t), abi.encode(uint8(2)));
+            vm.expectRevert(abi.encodeWithSelector(IAdmin.NotAdmin.selector, other));
+            _run(cd);
+            cd = _op(SET_LEVEL, a, address(t), abi.encode(uint8(3)));
+            vm.expectRevert(abi.encodeWithSelector(IGovernance.RoleHolderLevelInvalid.selector, uint8(3)));
+            _run(cd);
+            assertEq(router.mtxNonce(a, 0), n0, "nonces unspent");
+            assertEq(router.mtxNonce(other, 0), n1, "nonces unspent");
+            _levelIs(t, 0, 0, 0);
+            _do(SET_LEVEL, a, address(t), abi.encode(uint8(2)));
+            _levelIs(t, 2, 0, 0);
+            _do(SET_LEVEL, a, address(t), abi.encode(uint8(1)));
+            _levelIs(t, 2, 1, uint64(block.timestamp + 1 hours));
+            _do(SET_LEVEL, a, address(t), abi.encode(uint8(2)));
+            _levelIs(t, 2, 0, 0);
+        }
+    }
+
+    function _levelIs(NormalToken t, uint8 level, uint8 pending, uint64 eta) internal view {
+        (uint8 l, uint8 p, uint64 e) = t.roleHolderLevel();
+        assertTrue(l == level && p == pending && e == eta, "level");
+    }
+
     /// Round 3zb + 3zc (CTR-GOV-0028 Change, owner 2026-11-13, option (2), merged into round 3zb + 3zc): every role holder's op signs
     /// the target's word. Signed and sent for a sibling (another word): the target refuses it by name, nothing written, the
     /// nonce unspent; signed for the own word but sent with another: another digest, `MetaTxBadSignature`; the own word, the
     /// control, is `_everyOp` (`test_eachOpByNative`).
     function test_holderOps_siblingWordRefused() public {
         NormalToken t = _normal(eoa, eoa, 0);
-        WrappedToken wt = _wrapped(eoa, eoa, wallet); // `wallet` holds the contract-only RATE_ADJUSTABLE
+        WrappedToken wt = _wrapped(eoa, eoa, wallet); // `wallet` holds RATE_ADJUSTABLE
         SCaaSDex d = _dex(eoa);
         bytes32 sib = keccak256("a sibling with the same chain id");
         uint256[10] memory ops = [
@@ -1279,29 +1323,38 @@ contract GovRouterRegulatedTest is GovRouterFixture {
         uint64 day = uint64(block.timestamp + 1 days);
         _rdo(R_PAUSE, i, address(t), abi.encode(REF, day));
         assertEq(t.regulatedConfig().pausedUntil, day, "Pause");
+        assertTrue(t.regulatedConfig().pauseRef == REF && t.regulatedConfig().pauseAct == 1, "PFS-0023");
         if (last == R_PAUSE) return;
         _rdo(R_UNPAUSE, i, address(t), abi.encode(REF));
         assertEq(t.regulatedConfig().pausedUntil, block.timestamp, "Unpause");
+        assertTrue(t.regulatedConfig().pauseRef == REF && t.regulatedConfig().pauseAct == 2, "PFS-0023");
         if (last == R_UNPAUSE) return;
         bytes32 rid = keccak256(abi.encode(bytes32("order"), bob, ben));
         _rdo(R_RECORD, c, address(t), abi.encode(bytes32("order"), keccak256("doc"), bob, ben, uint256(100), day));
         assertEq(t.order(rid).subject, bob, "RecordOrder");
+        assertEq(t.order(rid).orderId, "order");
+        assertEq(t.order(rid).documentHash, keccak256("doc"));
         if (last == R_RECORD) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(bob, REF, rid));
         assertTrue(t.isFrozen(bob), "Freeze");
+        assertTrue(t.freezeOf(bob).ref == REF && t.freezeOf(bob).refAct == 1, "PFS-0023");
         if (last == R_FREEZE) return;
         _rdo(R_FORCE, i, address(t), abi.encode(rid, uint256(30)));
         assertEq(t.balanceOf(TREASURY), 30, "ForceTransfer");
         if (last == R_FORCE) return;
         _rdo(R_REVOKE, c, address(t), abi.encode(rid, bytes32("why")));
         assertTrue(t.order(rid).revoked && !t.isFrozen(bob), "RevokeOrder");
+        assertEq(t.order(rid).reasonRef, "why");
+        assertTrue(t.freezeOf(bob).ref == "why" && t.freezeOf(bob).refAct == 3, "PFS-0023");
         if (last == R_REVOKE) return;
         _rdo(R_FREEZE, i, address(t), abi.encode(_pad(OTHER), REF, bytes32(0)));
         _rdo(R_UNFREEZE, i, address(t), abi.encode(_pad(OTHER), REF));
         assertFalse(t.isFrozen(_pad(OTHER)), "Unfreeze");
+        assertTrue(t.freezeOf(_pad(OTHER)).ref == REF && t.freezeOf(_pad(OTHER)).refAct == 2, "PFS-0023");
         if (last == R_UNFREEZE) return;
         _rdo(R_OPERATOR, o, address(t), abi.encode(bob, ben, uint256(5), REF));
         assertEq(t.balanceOf(TREASURY), 35, "OperatorTransfer");
+        assertTrue(t.operatorRefOf(bob) == REF && t.operatorRefOf(ben) == 0, "PFS-0023");
         assertEq(t.balanceOf(BOB), 965);
     }
 
@@ -1355,6 +1408,18 @@ contract GovRouterRegulatedTest is GovRouterFixture {
 
     function test_routerRow_RecordOrder() public {
         _row(R_RECORD);
+    }
+
+    /// PFS-0021: a signed order with no document hash lands; the record says none.
+    function test_routerRow_RecordOrder_noDocumentHash() public {
+        NormalRegulatedToken t = _regulated(wallet, msig, wallet);
+        (bytes32 bob, bytes32 ben) = (_pad(BOB), _pad(TREASURY));
+        bytes memory args = abi.encode(bytes32("order"), bytes32(0), bob, ben, uint256(100), uint64(0));
+        _rdo(R_RECORD, msig, address(t), args);
+        bytes32 rid = keccak256(abi.encode(bytes32("order"), bob, ben));
+        assertEq(t.order(rid).orderId, "order");
+        assertEq(t.order(rid).documentHash, 0);
+        assertEq(t.order(rid).maxAmount, 100);
     }
 
     function test_routerRow_Freeze() public {

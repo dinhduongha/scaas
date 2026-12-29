@@ -51,7 +51,7 @@ const BAL: u64 = 1_000_000;
 
 fn fx<C: ZCurve>() -> Fx<C> {
     let from = key::<C>(0);
-    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64));
+    let acc = encrypt(&from.y, BAL, &Fr::<C>::from(987654321u64)).unwrap();
     Fx {
         gens: Gens::new(),
         from,
@@ -452,7 +452,7 @@ fn large_values<C: ZCurve>() {
     };
     let from = key::<C>(0);
     let bal: u64 = (1 << 44) + 12_345;
-    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64));
+    let acc = encrypt(&from.y, bal, &Fr::<C>::from(55u64)).unwrap();
     let gens = Gens::<C>::new();
     let to = key::<C>(1);
     let v: u64 = (1 << 33) + 7;
@@ -502,7 +502,7 @@ fn large_values<C: ZCurve>() {
     let mut h = header(0);
     h.fee = u64::MAX;
     h.beneficiary = [0x22; 32];
-    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64));
+    let big = encrypt(&from.y, u64::MAX, &Fr::<C>::from(9u64)).unwrap();
     assert!(prove_transfer(
         &gens,
         &from,
@@ -753,7 +753,7 @@ fn multi_decoy_fee_bls12_381() {
         prove(header(300), u64::MAX / 2, &rs).is_err(),
         "txFee + M · d >= 2^64"
     );
-    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 8 without a decoy fee (16.2 M regular), 7 with one;
+    // the decoy payout's gas: bls12-381 BUNDLE without the auditor, direct, fits M = 15 without a decoy fee (15.2 M regular), at most 14 with one;
     // a leg costs 116,698 under Amsterdam (F185 ZetherDecoyFee.test_gas_decoyFeePerLeg; 28,663 on Osaka)
     const {
         assert!(
@@ -762,10 +762,10 @@ fn multi_decoy_fee_bls12_381() {
         )
     };
     assert_eq!(
-        build_gas::<C>(TransferMode::Bundle, false, false, 8, true, 0),
-        transfer_gas::<C>(TransferMode::Bundle, false, false, 8) + 8 * DECOY_LEG_GAS
+        build_gas::<C>(TransferMode::Bundle, false, false, 15, true, 0).unwrap(),
+        transfer_gas::<C>(TransferMode::Bundle, false, false, 15) + 15 * DECOY_LEG_GAS
     );
-    let rs8: Vec<(G<C>, u64)> = (0..8).map(|i| (key::<C>(10 + i).y, 1)).collect();
+    let rs15: Vec<(G<C>, u64)> = (0..15).map(|i| (key::<C>(10 + i).y, 1)).collect();
     let none = |d| {
         prove_transfer_multi(
             &f.gens,
@@ -773,7 +773,7 @@ fn multi_decoy_fee_bls12_381() {
             header(0),
             d,
             TransferMode::Bundle,
-            &rs8,
+            &rs15,
             G::<C>::zero(),
             f.acc,
             BAL,
@@ -783,8 +783,10 @@ fn multi_decoy_fee_bls12_381() {
     };
     assert!(none(0).is_ok());
     match none(1) {
-        Err(ZError::GasCap { m: 8, max_m: 7, .. }) => {}
-        other => panic!("M = 8 with a decoy fee not refused: {other:?}"),
+        Err(ZError::GasCap {
+            m: 15, max_m: 14, ..
+        }) => {}
+        other => panic!("M = 15 with a decoy fee not refused: {other:?}"),
     }
 }
 
@@ -815,7 +817,7 @@ fn multi_negatives<C: ZCurve>() {
     bad(pm(&[(y(10), 1), (y(10), 2)], header(0), &mut r)); // duplicate
     bad(pm(&[(y(10), 1), (f.from.y, 2)], header(0), &mut r)); // self
     bad(pm(&[(y(10), BAL), (y(11), 1)], header(0), &mut r)); // Σv > balance
-                                                             // 16 = MAX_RECIPIENTS is the statement's bound (no form builds 16 under the gas cap: `gas_table_edges`): a 16-leg
+                                                             // 16 = MAX_RECIPIENTS is the statement's bound (which forms build 16 under the gas cap: `gas_table_edges`): a 16-leg
                                                              // statement validates and round-trips, a 17-leg one does not
     let (st, _, _) = multi(&f, header(0), TransferMode::Hash, true, &[0, 500, 0]);
     let mut s16 = st.clone();
@@ -921,8 +923,8 @@ fn single_has_no_memo_hash() {
 
 /// Review T1 I1, final review I1: the most recipients per (stored form, auditor in / out) under the EIP-7825 cap less
 /// the 1 % margin, from the measured transaction gas limits (zether.md §19), direct and relayed (a build with an
-/// envelope binding takes the relayed column): the edge builds, one more is refused with the estimate. Columns:
-/// compact, bundle; each (auditor in, out).
+/// envelope binding takes the relayed column): the edge builds, one more is refused with the estimate, or by the statement
+/// where the edge is [`MAX_RECIPIENTS`]. Columns: compact, bundle; each (auditor in, out).
 fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
     let f = fx::<C>();
     let ya = f.aud.y;
@@ -938,7 +940,6 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
             let what = format!("{} {mode:?} auditor {aud} relayed {relayed}", C::NAME);
             assert_eq!(max_recipients::<C>(mode, aud, relayed), max, "{what}");
             assert!(transfer_gas::<C>(mode, aud, relayed, max) <= TX_GAS_CAP - GAS_MARGIN);
-            assert!(transfer_gas::<C>(mode, aud, relayed, max + 1) > TX_GAS_CAP - GAS_MARGIN);
             let rs = |n: usize| {
                 (0..n as u32)
                     .map(|i| (key::<C>(10 + i).y, 1))
@@ -961,9 +962,11 @@ fn gas_table_edges<C: ZCurve>(relayed: bool, want: [[usize; 2]; 2]) {
             };
             assert!(build(max).is_ok(), "{what}: M = {max} builds");
             match build(max + 1).map(|_| ()) {
+                Err(ZError::BadStatement(_)) if max == MAX_RECIPIENTS => {}
                 Err(ZError::GasCap {
                     m, gas, cap, max_m, ..
                 }) => {
+                    assert!(gas > TX_GAS_CAP - GAS_MARGIN, "{what}");
                     let want = (
                         max + 1,
                         transfer_gas::<C>(mode, aud, relayed, max + 1),
@@ -987,8 +990,8 @@ fn gas_table_edges_bn254() {
 
 #[test]
 fn gas_table_edges_bls12_381() {
-    gas_table_edges::<Bls12381>(false, [[8, 8], [7, 8]]);
-    gas_table_edges::<Bls12381>(true, [[8, 8], [7, 8]]);
+    gas_table_edges::<Bls12381>(false, [[16, 16], [14, 16]]);
+    gas_table_edges::<Bls12381>(true, [[16, 16], [14, 16]]);
 }
 
 /// The relayed column is the dearer one: at `M` = 9 a bn254 compact transfer without the auditor fits direct, not
@@ -1092,6 +1095,7 @@ fn s_inputs() {
 }
 
 /// CTR-ZTH-0050: the memo opens under the sender's key and header to the flag and the legs, and under nothing else.
+#[cfg(feature = "hazmat")] // `open_memo` is `pub` only there (ARCH-POS-0013, L0 M10)
 #[test]
 fn memo_roundtrip() {
     let (x, ua, salt) = (Fr::<Bls12381>::from(7u64), [0x77u8; 32], [0x5a; 16]);
@@ -1099,7 +1103,8 @@ fn memo_roundtrip() {
         generator::<Bls12381>() * Fr::<Bls12381>::from(3u64),
         generator::<Bls12381>(),
     );
-    let memo = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[(y1, 1200u64), (y2, 0)]);
+    let memo =
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[(y1, 1200u64), (y2, 0)]).unwrap();
     assert_eq!(memo.len(), memo_len(2));
     assert_eq!(memo.len(), 17 + 2 * 40);
     assert_eq!(&memo[..16], &salt, "the salt in clear");
@@ -1131,17 +1136,42 @@ fn memo_roundtrip() {
         open_memo::<Bls12381>(&x, &header(0), &ua, &memo[..memo.len() - 1]).is_err(),
         "length"
     );
-    // review T1 m4: the longest memo (M = MAX_RECIPIENTS, 657 B), which no build reaches under the gas cap
+    // review T1 m4: the longest memo (M = MAX_RECIPIENTS, 657 B)
     let legs16: Vec<_> = (1..=16u64)
         .map(|i| (generator::<Bls12381>() * Fr::<Bls12381>::from(i), i))
         .collect();
-    let long = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs16);
+    let long = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs16).unwrap();
     assert_eq!(long.len(), 657);
     assert_eq!(
         open_memo::<Bls12381>(&x, &header(0), &ua, &long).unwrap().2[15].amount,
         16
     );
-    let off = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, false, &[(y1, 1200u64)]);
+    // review CX2 A-2 (Codex round 2): more legs than MAX_RECIPIENTS refused before any buffer grows or a keystream
+    // is drawn, and a memo longer than the longest refused by length
+    let legs17: Vec<_> = (1..=17u64)
+        .map(|i| (generator::<Bls12381>() * Fr::<Bls12381>::from(i), i))
+        .collect();
+    assert!(
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &legs17).is_err(),
+        "17 legs sealed"
+    );
+    assert!(
+        seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, true, &[]).is_err(),
+        "no leg sealed"
+    );
+    let mut longer = long.clone();
+    longer.extend([0u8; 40]);
+    assert!(
+        open_memo::<Bls12381>(&x, &header(0), &ua, &longer).is_err(),
+        "a memo of 17 legs opened"
+    );
+    let huge = vec![0u8; 17 + 40 * 300_000];
+    assert!(
+        std::panic::catch_unwind(|| open_memo::<Bls12381>(&x, &header(0), &ua, &huge).is_err())
+            .unwrap_or(false),
+        "a memo past the keystream's limit not refused"
+    );
+    let off = seal_memo::<Bls12381>(&x, &header(0), &ua, &salt, false, &[(y1, 1200u64)]).unwrap();
     assert!(
         !open_memo::<Bls12381>(&x, &header(0), &ua, &off).unwrap().1,
         "the auditor flag"
@@ -1427,8 +1457,8 @@ fn v2_vectors_refused() {
     );
 }
 
-/// C3-2: a `uaExecute` relay adds `_uaAuthorize` (the signer kind's verify cap) to the `mtxExecute` figures. BLS
-/// compact with the auditor at M = 7 is 15.63 M relayed and builds; under an `fndsa512` UA it is 18.1 M and is refused.
+/// C3-2: a `uaExecute` relay adds `_uaAuthorize` (the signer kind's verify cap) to the `mtxExecute` figures. A BLS
+/// bundle with the auditor at M = 14 is 15.6 M relayed and builds; under an `fndsa512` UA it is 18.1 M and is refused.
 #[test]
 fn ua_execute_adds_the_signer_kinds_verify_cap() {
     assert_eq!(
@@ -1452,7 +1482,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
     );
     type C = Bls12381;
     let f = fx::<C>();
-    let rs = (0..7).map(|i| (key::<C>(10 + i).y, 1)).collect::<Vec<_>>();
+    let rs = (0..14).map(|i| (key::<C>(10 + i).y, 1)).collect::<Vec<_>>();
     let h = Header {
         binding: Binding::Relayed([0x33; 32]),
         ..header(0)
@@ -1463,7 +1493,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
             &f.from,
             h.clone(),
             0,
-            TransferMode::Hash,
+            TransferMode::Bundle,
             &rs,
             f.aud.y,
             f.acc,
@@ -1474,12 +1504,18 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         .map(|_| ())
     };
     assert!(go(0).is_ok(), "mtxExecute relay");
+    // early audit CZT-4: a caller's `uaSignerGas` near 2^64 is refused, never wrapped below the cap
+    let r = go(u64::MAX);
+    assert!(
+        matches!(r, Err(ZError::BadStatement(_))),
+        "CZT-4: uaSignerGas 2^64 - 1 not refused: {r:?}"
+    );
     match go(2_500_000) {
         Err(ZError::GasCap { m, gas, .. }) => assert_eq!(
             (m, gas),
             (
-                7,
-                build_gas::<C>(TransferMode::Hash, true, true, 7, false, 2_500_000)
+                14,
+                build_gas::<C>(TransferMode::Bundle, true, true, 14, false, 2_500_000).unwrap()
             )
         ),
         other => panic!("not refused: {other:?}"),
@@ -1494,7 +1530,7 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         &f.from,
         d,
         0,
-        TransferMode::Hash,
+        TransferMode::Bundle,
         &rs,
         f.aud.y,
         f.acc,
@@ -1503,4 +1539,150 @@ fn ua_execute_adds_the_signer_kinds_verify_cap() {
         &mut rng()
     )
     .is_ok());
+}
+
+/// An RNG whose source failed, like `OsRng` when `getrandom` fails: `try_fill_bytes` errs, the infallible calls panic.
+struct FailRng;
+impl rand_chacha::rand_core::RngCore for FailRng {
+    fn next_u32(&mut self) -> u32 {
+        panic!("next_u32 on a failed RNG")
+    }
+    fn next_u64(&mut self) -> u64 {
+        panic!("next_u64 on a failed RNG")
+    }
+    fn fill_bytes(&mut self, _: &mut [u8]) {
+        panic!("fill_bytes on a failed RNG")
+    }
+    fn try_fill_bytes(&mut self, _: &mut [u8]) -> Result<(), rand_chacha::rand_core::Error> {
+        Err(
+            core::num::NonZeroU32::new(rand_chacha::rand_core::Error::CUSTOM_START)
+                .unwrap()
+                .into(),
+        )
+    }
+}
+impl rand_chacha::rand_core::CryptoRng for FailRng {}
+
+/// Early audit CZT-5: a failed RNG is the named error `ZError::Rng` at every draw (nonces, the salt, `encrypt`'s `r`), never
+/// a panic (a trap in wasm, an unwind towards a C host).
+#[test]
+fn rng_failure_is_an_error() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let r = prove_transfer(
+        &f.gens,
+        &f.from,
+        header(0),
+        f.to.y,
+        f.aud.y,
+        f.acc,
+        BAL,
+        5,
+        &mut FailRng,
+    );
+    assert!(matches!(r, Err(ZError::Rng)), "the salt: {:?}", r.err());
+    let w = |b: u8| format!("0x{}", hex::encode([b; 32]));
+    let y = format!(
+        "0x{}",
+        hex::encode(zether_prover::curve::encode_point::<C>(&f.to.y))
+    );
+    for (cmd, req) in [
+        (
+            "uaSig",
+            serde_json::json!({"purpose": "metatx", "digest": w(0x78)}),
+        ),
+        ("ownerAuth", serde_json::json!({"digest": w(0x77)})),
+        ("pop", serde_json::json!({})),
+        (
+            "auditorPop",
+            serde_json::json!({"chainId": 31337, "chainUid": w(0x24), "token": format!("0x{}", hex::encode([0x11; 20])), "epoch": 1}),
+        ),
+        ("encrypt", serde_json::json!({"Y": y, "amount": 5})),
+    ] {
+        let e = zether_prover::api::call_with_key(cmd, &req, &f.from, &mut FailRng).unwrap_err();
+        assert_eq!(e, ZError::Rng.to_string(), "{cmd}");
+    }
+}
+
+/// An RNG stuck on one output (a cloned VM, a forked entropy source).
+struct Stuck;
+impl rand_chacha::rand_core::RngCore for Stuck {
+    fn next_u32(&mut self) -> u32 {
+        7
+    }
+    fn next_u64(&mut self) -> u64 {
+        7
+    }
+    fn fill_bytes(&mut self, d: &mut [u8]) {
+        d.fill(7)
+    }
+    fn try_fill_bytes(&mut self, d: &mut [u8]) -> Result<(), rand_chacha::rand_core::Error> {
+        d.fill(7);
+        Ok(())
+    }
+}
+impl rand_chacha::rand_core::CryptoRng for Stuck {}
+
+/// Early audit CZT-2: the salt is hedged like the proof nonces (`H(x ‖ the build ‖ rng)`): under a stuck RNG two builds at
+/// one `sendCounter` with other amounts never share the salt, so never `s`, a `t_j` or the memo keystream.
+#[test]
+fn salt_hedged_against_a_stuck_rng() {
+    type C = Bls12381;
+    let f = fx::<C>();
+    let single = |v| {
+        prove_transfer(
+            &f.gens,
+            &f.from,
+            header(0),
+            f.to.y,
+            f.aud.y,
+            f.acc,
+            BAL,
+            v,
+            &mut Stuck,
+        )
+        .unwrap()
+        .0
+        .header
+        .salt
+    };
+    assert_ne!(
+        single(5),
+        single(6),
+        "CZT-2: one salt for two amounts (single)"
+    );
+    let multi = |v| {
+        prove_transfer_multi(
+            &f.gens,
+            &f.from,
+            header(0),
+            0,
+            TransferMode::Hash,
+            &[(f.to.y, v), (key::<C>(3).y, 1)],
+            f.aud.y,
+            f.acc,
+            BAL,
+            &mut Stuck,
+        )
+        .map(|r| r.0.header.salt)
+    };
+    let (a, b) = (multi(5), multi(6));
+    assert!(a.is_ok(), "{:?}", a.err());
+    assert_ne!(
+        a.unwrap(),
+        b.unwrap(),
+        "CZT-2: one salt for two amounts (multi)"
+    );
+}
+
+/// cx F-4 (zether.md §3, `Y ≠ O` for every key): the native `elgamal::encrypt` refuses the identity key (its `C` would be
+/// `[amount]G`, the amount readable); the valid-key twin encrypts.
+#[test]
+fn encrypt_refuses_the_identity_key() {
+    let r = Fr::<Bls12381>::from(9u64);
+    assert_eq!(
+        encrypt(&G::<Bls12381>::zero(), 5, &r).err(),
+        Some(ZError::BadPoint("the identity key: no key to encrypt to"))
+    );
+    assert!(encrypt(&key::<Bls12381>(0).y, 5, &r).is_ok());
 }

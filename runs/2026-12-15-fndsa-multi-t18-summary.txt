@@ -1,0 +1,20 @@
+# fndsa512-multi Part C Task 18 (plan 2026-12-13-fndsa-multi-l01; owner 2026-12-15: at most 1,024 signers): the cap
+# in the core (L0). Code 4228282a1. UNAUDITED. Pins old -> new: MAX_COUNT 512 -> 1,024; MAX_BODY 68,438 -> 68,604
+# (tests/max_body.rs over k = 3 to 10, N = 513 and 1,024 both 68,604); MAX_INPUT = hi(1,024) 548,244 -> 1,028,154;
+# the vector file 3,615,036 -> 3,615,038 B (one line: neg-count-513 -> neg-count-1025, kat-8 with count 1,025).
+# Peak resident memory (backends.sh peak, /usr/bin/time; not a timing), beside the Task 9 figures of N = 512
+# (runs/2026-12-14-fndsa-multi-t9-summary.txt: verify 14,288 KB, prove 77,420 KB):
+#   verify N = 1 / 64 / 512 / 1,024: 12,096 / 13,372 / 14,588 / 15,452 KB
+#   prove  N = 1 / 64 / 512 / 1,024: 34,992 / 40,452 / 78,176 / 94,432 KB
+step | commit | rc | counts
+red: verify, prove, sequence_512_1024_512, sequence_513_1_513 (the new tests on b5e5cb64c's crate) | b5e5cb64c + tests | 101 | verify 4 failed (count 513: Err(BadCount) not Err(BadLength); (512, 548244) not (1024, 1028154); N = 513 Err(BadCount)); prove at_most_1024_records failed; sequence N = 1,024 Err(ProofTooLong); sequence N = 513 Err(BadCount)
+red: max_body over k = 3 to 10 | b5e5cb64c + tests | 101 | MAX_BODY 68438, derived 68604
+fndsa-multi-vectors --check (new generator, old file) | 4228282a1 tree | 1 | first difference line 22 (neg-count-1025), the only line that differs
+backends.sh tests (default and test-hooks) | 4228282a1 tree | 0 | 29 test binaries ok; 73 passed, 2 ignored
+backends.sh locks | 4228282a1 tree | 0 | ., wasm32, ../fuzz, ../ffi ok
+backends.sh native | 4228282a1 tree | 0 | scalar, avx2: every row its word and refusal, every proof byte-identical
+backends.sh grid | 4228282a1 tree | 0 | 9216 rows identical (sha256 83e0f22168dac8dc)
+backends.sh wasm32 | 4228282a1 tree | 0 | simd128, scalar: 20 verify rows and 6 prove rows identical to native; kat-8 proved in wasm32 verifies natively
+exact_threshold with a panic, a copy of the tree (Task 2 inventory at k = 10) | 4228282a1 tree | 0 | not reached: prove and verify at N = 1,024 (at_most_1024_records), N = 513 (sequence_513_1_513)
+backends.sh peak | 4228282a1 tree | 0 | above
+mutants t18 (runs/2026-12-14-fndsa-multi-t18-mutants.txt) | 4228282a1 | 0 | 7 mutants, 7 killed, 0 survived, 0 not loaded

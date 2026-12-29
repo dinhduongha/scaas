@@ -13,11 +13,12 @@ import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IPqzSigned} from "../as/confidential/PqzRegFixture.sol";
-import {transferJson, burnJson, T_TRANSFER, T_BURN, T_UNWRAP} from "../merge/PqzPairs.t.sol";
+import {transferJson, burnJson, multiJson, T_TRANSFER, T_BURN, T_UNWRAP, T_LEG, T_MULTI} from "../merge/PqzPairs.t.sol";
 import {n, a, h} from "../metatx/NamedEntry.t.sol";
 import {typedDigest} from "../zether/ZetherTyped.t.sol";
 import {noVerdict} from "../pqz/helpers/PqzVerdicts.sol";
 import {GasBurner} from "../pqz/PqzStateGas.t.sol";
+import {PqzNamed, T_NAMED} from "../pqz/helpers/PqzNamed.sol";
 
 /// The enveloped (relayed) forms of the `pqz` kind's non-debit entries the SDK prepares (`entries/pqz.rs`, `zether.rs`'s
 /// shields).
@@ -65,11 +66,16 @@ interface ISdkGasPqz {
 /// `mtxUnshieldUnwrap`, `test_sdkGas_pqzConfDebit…`) with stand-ins (`stand_in`) for what the fixture mocks: the `PQZ`
 /// precompile a `GasBurner` at the set's calibrated row (`test/vectors/pqz-gas/n2304-kmax4096.json`, calibrated rows
 /// 2026-11-15: the worse of `TRANSFER` and `TRANSFER0`, or `BURN`) plus 3 gas a word of the row's input (CTR-PQZ-0011), less
-/// 2,900 (a cold stand-in against a warm precompile); the holder's ML-DSA-65 authorization a `GasBurner` at 100,006 (as
+/// 2,900 (a cold stand-in against a warm precompile); the holder's ML-DSA-65 authorization a `GasBurner` at 151,718 (as
 /// `PqzStateGas._precompiles`); the proof a filler of the row's proof length, so the calldata's handling is the real size.
-/// The multi transfers (P2) are not here yet.
+///
+/// P2 (owner 2026-11-19): the multi transfers (`mtxConfidentialTransfer`, `…Compact`, `test_sdkGas_pqzConfMulti…`) counted by
+/// their legs at 1, 2, 4 and 8 (every count the token takes, decoys counted), auditor on, each receiver holding nothing before,
+/// the same stand-ins, the `PQZ` precompile at the count's own calibrated row (`M<legs>-on`) and the proof of that row's
+/// length. The price steps with the auditor's randomness groups, and one line over the four counts would refuse a transfer that
+/// fits, so each entry has a line a band of the legs, keyed `<entry>_le2` (1 and 2) and `<entry>_le8` (4 and 8).
 contract SdkGasConfPqzTest is SdkGasPqzBase {
-    /// The SDK's gas table (`test/vectors/sdk_gas.json`, `clients/scaas-sdk/gas/reference.json`) is measured at the committed
+    /// The SDK's gas table (`test/vectors/sdk_gas/`, `clients/scaas-sdk/gas/reference/`) is measured at the committed
     /// set, the one every generated `PqzSet.sol` names ("The committed one is <set>;", `gen_set.py`). At another set
     /// (`script/pqz/at-set.sh`) every row runs and nothing is pinned: the proof, the window (`ROLL_MAX`) and the precompile's
     /// rows are the set's own (PR #22 CI, 2026-11-20).
@@ -206,13 +212,13 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
         }
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new GasBurner(g - 2_900)).code);
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
-        pProof = new bytes(vm.parseJsonUint(f, string.concat(".pqzl.", op, ".proof")));
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
+        pProof = new bytes(vm.parseJsonUint(f, string.concat(".pqzl['", op, "'].proof")));
     }
 
     /// A calibrated row's price: `row + 3 · ⌈input / 32⌉`.
     function _pRow(string memory f, string memory op) internal pure returns (uint256) {
-        string memory k = string.concat(".pqzl.", op);
+        string memory k = string.concat(".pqzl['", op, "']");
         return vm.parseJsonUint(f, string.concat(k, ".row")) + 3
             * ((vm.parseJsonUint(f, string.concat(k, ".input")) + 31) / 32);
     }
@@ -245,6 +251,75 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
 
     function test_sdkGas_pqzConfDebitRegulatedWrapped() public {
         _pDebitRows(true, true);
+    }
+
+    /// The multi transfers' receivers, each holding nothing (`more[3]` holds an entry, so it is none of them).
+    bytes32[] internal pRec;
+
+    /// P2: one multi transfer of `alice` at each count of legs, with the stand-ins of the count (one entry a test: the four
+    /// counts of both do not fit the test's own gas limit).
+    function _pMultiRows(bool compact, bool reg, bool wrapped) internal {
+        pRec = [bob, carol, more[2], more[4], more[5], more[6], more[7], _pqzUA(_pk(90), 90)];
+        if (reg) {
+            _pAttest();
+            for (uint256 i; i < pRec.length; ++i) {
+                _sgAttest(pRec[i]);
+            }
+        }
+        (address t, string memory v) = _pToken(wrapped, reg);
+        string memory entry = compact ? "mtxConfidentialTransferCompact_le" : "mtxConfidentialTransfer_le";
+        _pMultiBand(compact, string.concat(entry, "2"), v, t, 1);
+        _pMultiBand(compact, string.concat(entry, "8"), v, t, 4);
+    }
+
+    /// The counts `lo` and `2 lo`, and the line through them.
+    function _pMultiBand(bool compact, string memory entry, string memory v, address t, uint256 lo) internal {
+        bytes32 from = _sgFrom();
+        uint256[] memory counts = new uint256[](2);
+        string[] memory tags = new string[](2);
+        for (uint256 i; i < 2; ++i) {
+            counts[i] = lo << i;
+            tags[i] = string.concat("n", vm.toString(counts[i]), "_");
+        }
+        for (uint256 i; i < 2; ++i) {
+            _pStandIns(string.concat("M", vm.toString(counts[i]), "-on"));
+            (sgCount, sgPoint, sgCountTag) = (counts[i], i, tags[i]);
+            _both("pqz", entry, v, t, from, compact ? _pMultiCompact : _pMultiFull);
+        }
+        (sgCount, sgPoint, sgCountTag) = (0, 0, "");
+        if (_sgPinned()) _sgLine("pqz", entry, v, counts, tags); // no line at another build than the table's
+    }
+
+    function test_sdkGas_pqzConfMulti() public {
+        _pMultiRows(false, false, false);
+    }
+
+    function test_sdkGas_pqzConfMultiWrapped() public {
+        _pMultiRows(false, false, true);
+    }
+
+    function test_sdkGas_pqzConfMultiRegulated() public {
+        _pMultiRows(false, true, false);
+    }
+
+    function test_sdkGas_pqzConfMultiRegulatedWrapped() public {
+        _pMultiRows(false, true, true);
+    }
+
+    function test_sdkGas_pqzConfMultiCompact() public {
+        _pMultiRows(true, false, false);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactWrapped() public {
+        _pMultiRows(true, false, true);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactRegulated() public {
+        _pMultiRows(true, true, false);
+    }
+
+    function test_sdkGas_pqzConfMultiCompactRegulatedWrapped() public {
+        _pMultiRows(true, true, true);
     }
 
     function test_sdkGas_pqzConf() public {
@@ -290,16 +365,20 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
             typedDigest(
                 address(tok),
                 compact ? "UAPqzTransferSingleCompact" : "UAPqzTransferSingle",
-                _argFields(true, "PqzTransferArgs", ""),
+                _argFields(true, "PqzTransferArgs", T_NAMED),
                 string.concat(",", T_TRANSFER),
-                _msgOf(u, _argMsg(transferJson(x), "", pProof, ""))
+                _msgOf(u, _argMsg(transferJson(x), PqzNamed.json(PqzNamed.aud(address(tok), x)), pProof, ""))
             )
         );
         return compact
             ? abi.encodeCall(
-                IPqzSigned.mtxConfidentialTransferSingleCompact, (u, x, pProof, _pqAuth(), "", s, noVerdict())
+                IPqzSigned.mtxConfidentialTransferSingleCompact,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
             )
-            : abi.encodeCall(IPqzSigned.mtxConfidentialTransferSingle, (u, x, pProof, _pqAuth(), "", s, noVerdict()));
+            : abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferSingle,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+            );
     }
 
     function _pSingle(address, uint256 nonce) internal view returns (bytes memory) {
@@ -308,6 +387,42 @@ contract SdkGasConfPqzTest is SdkGasPqzBase {
 
     function _pSingleCompact(address, uint256 nonce) internal view returns (bytes memory) {
         return _pSingleOf(true, nonce);
+    }
+
+    /// `alice`'s transfer to `_sgN(1)` receivers, each holding nothing.
+    function _pMultiOf(bool compact, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory u = _sgE(nonce);
+        bytes32[] memory rec = new bytes32[](_sgN(1));
+        for (uint256 i; i < rec.length; ++i) {
+            rec[i] = pRec[i];
+        }
+        IPqzToken.PqzMultiArgs memory x = _multi(compact, rec, 0, 0, compact ? 87 : 86);
+        IUARegistry.UASig memory s = _sgUaSig(
+            typedDigest(
+                address(tok),
+                compact ? "UAPqzTransferCompact" : "UAPqzTransfer",
+                _argFields(true, "PqzMultiArgs", T_NAMED),
+                string.concat(",", T_LEG, ",", T_MULTI),
+                _msgOf(u, _argMsg(multiJson(x), PqzNamed.json(PqzNamed.aud(address(tok), x)), pProof, ""))
+            )
+        );
+        return compact
+            ? abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransferCompact,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+            )
+            : abi.encodeCall(
+                IPqzSigned.mtxConfidentialTransfer,
+                (u, x, PqzNamed.aud(address(tok), x), 0, 0, pProof, _pqAuth(), "", s, noVerdict())
+            );
+    }
+
+    function _pMultiFull(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pMultiOf(false, nonce);
+    }
+
+    function _pMultiCompact(address, uint256 nonce) internal view returns (bytes memory) {
+        return _pMultiOf(true, nonce);
     }
 
     /// `alice`'s unshield of 5 to `0xD00D`.

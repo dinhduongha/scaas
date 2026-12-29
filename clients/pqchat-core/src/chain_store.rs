@@ -144,7 +144,7 @@ impl PqChat {
         let a = json!({"v": "1", "hint": hex(&out.sealed.hint), "env": hex(&out.sealed.env)});
         let call = self
             .net
-            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer)
+            .prepare(&c.chain, &contract, "IPqChat.storeMessage", a, payer, None)
             .await?;
         self.net.submit(call).await
     }
@@ -164,6 +164,7 @@ impl PqChat {
                 "IPqChat.postMessage",
                 out.post_args(),
                 payer,
+                None,
             )
             .await?;
         self.net.submit(call).await

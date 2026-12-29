@@ -1,0 +1,19 @@
+# pqz-pool L0 Task R3: Tasks 1-5 regated on the merged, reworked tree (after R0-R2 and 4a) at every set
+# step | commit | rc | counts
+R-stmt whole crate, n2304-kmax4096 / n2048-kmax1024 / n2560-kmax16384 / n2816-kmax65536 | cfe2246f1 (stmt unchanged since) | 0 | 35 / 36 / 35 / 35 passed
+R-ligero whole crate (pool_hash included), n2304-kmax4096 / n2048-kmax1024 / n2560-kmax16384 | 78f430739 (pool hash unchanged since) | 0 | 59 / 59 / 59 passed
+forge at-set.sh n2304-kmax4096 sensitive | 3f687c58f | 0 | 14 runs, 2193 passed, 0 failed
+forge at-set.sh n2048-kmax1024 sensitive | 3f687c58f | 0 | 14 runs, 2196 passed, 0 failed
+forge at-set.sh n2560-kmax16384 sensitive | 3f687c58f | 0 | 14 runs, 2190 passed, 0 failed
+forge at-set.sh n2816-kmax65536 sensitive | 3f687c58f | 0 | 14 runs, 2177 passed, 0 failed
+size gate (forge build src --sizes, size-baseline.json) | 3f687c58f | 0 | 0 errors, 188 contracts
+moved pins | 3f687c58f | - | none from this plan's files (SET_DIGEST x4 moved by Task 4a, recorded in 3996f841c)
+plugin run-tests.sh Name~Provisional_schedule n2304-kmax4096 | 3f687c58f | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2048-kmax1024 | 3f687c58f | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2560-kmax16384 | 3f687c58f | 0 | 1 passed
+plugin run-tests.sh Name~Provisional_schedule n2816-kmax65536 | 3f687c58f | 0 | 1 passed
+# the plugin reports each worktree library "NOT equal" to its pin: the library is unpinned from the merge to Task 28 (plan, the reconciliation's row 28)
+POOL_TASK=3 mutants | a07c8e076 | 0 | 2 of 2 killed by the named tests (runs/2026-12-02-pqz-pool-3-mutants.txt)
+POOL_TASK=5 mutants | 3f687c58f | 0 | 2 of 2 killed by the named tests (runs/2026-12-02-pqz-pool-5-mutants.txt)
+sh pqz-core/gate-controls.sh (test_gen_set.py's 29 controls included), rerun with no job of this worktree running, load 3.8-6 | a07c8e076 | 0 | 17 ok, 0 BAD (the earlier BAD was one run under load 20-22, R0's record)
+# the full every-directory matrix at the four sets: CI ci-full at the round's end (controller call 24)

@@ -11,6 +11,7 @@ runs as it is; its section 7 (the proof path, run in Step 5) is replaced by `ext
   - the classical entries of a kind-0 token (and kind 12's public layer) signed by an ML-DSA-65 UA (alice) and relayed:
     mtxTransfer (fee 0), mtxTransferWithFee, mtxPay (save true, false; paymentCount / paymentsOf), mtxExecuteTransfer,
     mtxBatchTransfer, mtxExecute, mtxBurn and mtxCancelNonce (named UA envelopes), mtxInvalidateNonces;
+  - the taxed payment (op 16) of kinds 12 and 13, the tax setters and the auditor list of the PQZ kinds (`pqztax.py`);
   - negatives by eth_call (a wrong ML-DSA signature, a transfer above the balance).
 Every transaction is recorded (runs/…-step5b/records-<net>-pq.jsonl, book deployments/onchain-<net>-pq.json).
   python3 -I script/onchain/pq.py --net local --rpc http://<copy signer>:8545     (EVM_OUT: a build at the default set)
@@ -25,8 +26,9 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EVM = os.path.abspath(os.path.join(HERE, "../.."))
-sys.path.insert(0, os.path.join(EVM, "script/pqz"))
+sys.path[:0] = [os.path.join(EVM, "script/pqz"), HERE]
 import e2e as E  # noqa: E402
+import pqztax  # noqa: E402
 
 OUTD = os.path.join(EVM, os.environ.get("MATRIX_OUT") or time.strftime("runs/%Y-%m-%d-matrix"))  # matrix.sh's run dir
 REC, LAST, DEP = [], {}, []
@@ -73,12 +75,14 @@ def _send(self, to, data, what, gas=None):
     if gas is None:
         # e2e's own limit (estimate x 1.15 + 50 k) left an ML-DSA-signed named mtxShield out of gas on the Amsterdam copy:
         # estimated 346 k at send time, it needed 453 k (reverted with no data; the same call at 30 M succeeds). The harness
-        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit.
+        # asks estimate x 1.5 + 300 k, never above 60 M nor the block's limit; an estimate above 60 M (the pool release's
+        # kind 13 implementation, deployTokenImplementation 62,139,894 in Task 28's runs: out of gas at 60 M, pqz-pool L2
+        # Task 29) is asked at e2e's own limit (estimate x 1.15 + 50 k, its T28 runs' deploy), under the block's limit.
         tx = {"from": self.addr, "data": "0x" + data.hex(), **({"to": to} if to else {})}
         try:
             est = int(_rpc0("eth_estimateGas", [tx]), 16)
             lim = int(_rpc0("eth_getBlockByNumber", ["latest", False])["gasLimit"], 16)
-            gas = row["asked"] = min(lim, 60_000_000, int(est * 1.5) + 300_000)
+            gas = row["asked"] = min(lim, max(60_000_000, int(est * 1.15) + 50_000), int(est * 1.5) + 300_000)
         except RuntimeError:
             gas = None  # e2e's own path reports the refused estimate
     try:
@@ -161,13 +165,13 @@ def bal_ua(tok, who):
 
 
 def neg(frm, to, data, want, what):
-    """A negative by eth_call: refused with error selector `want` (hex)."""
+    """A negative by eth_call: refused with `want` (hex): an error's whole data, or its selector alone."""
     try:
         _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    ok = want.lower() in got.lower()
+    ok = E.refused_with(got, want)
     E.check(ok, f"negative {what}: refused with {want}" + ("" if ok else f" (got {got[:160]})"))
     REC.append(
         {
@@ -182,6 +186,23 @@ def neg(frm, to, data, want, what):
             "script": GROUP,
         }
     )
+
+
+def lands(frm, to, data, what):
+    """The positive control of the negatives built from one call: the call unchanged answers on the same node, asked as
+    `neg` asks them, never sent. Its record names no selector: an eth_call is no call of the entry."""
+    try:
+        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
+        got = ""
+    except RuntimeError as e:
+        got = f" (got {str(e)[:160]})"
+    E.check(not got, f"control {what}: the unchanged call answers{got}")
+    REC.append({"net": NET, "to": to.lower(), "sel": "", "tx": "", "gas": 0, "status": int(not got),
+                "what": f"control: {what}", "script": GROUP})  # fmt: skip
+    return not got
+
+
+E.neg = neg  # e2e.py's own negatives (erin's refused shape) recorded too
 
 
 def sel_hex(sig):
@@ -253,7 +274,7 @@ def create_cfg(sd, fac, kind, name, sym, legs, feat, salt, conf=None, reg=None, 
         0,
         legs,
         [0, 0],
-        conf or [b""] + [0] * 14,
+        (conf or [b""] + [0] * 14) + E.NO_POOLS,  # PQP-0001, ZAP-0001: both pools off
         0,
         0,
         0,
@@ -344,6 +365,8 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
     s.send("Shield", [alice.ua, 9], "pqR12 signed mtxShield(alice, 9), ML-DSA-65")
     C.set_next(bal=[(alice, 9)], total=9)
     C.commit()
+    by = E.debit_signer(alice, sd)  # beside her own pqzAuth: the EOA where ML-DSA verifies on the cached key
+    how = "ML-DSA-65" if by is alice else "the EOA's UASig"
     E.transfer(
         pq,
         sd,
@@ -353,10 +376,10 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
         E.ZERO32,
         5,
         True,
-        "pqR12 named mtxConfidentialTransferSingle alice→bob 5, ML-DSA-65",
-        signed=sg(alice),
+        f"pqR12 named mtxConfidentialTransferSingle alice→bob 5, {how}",
+        signed=sg(by),
     )
-    E.burn(pq, sd, C, alice, 3, sd.addr, "pqR12 named mtxUnshield alice 3, ML-DSA-65", signed=sg(alice))
+    E.burn(pq, sd, C, alice, 3, sd.addr, f"pqR12 named mtxUnshield alice 3, {how}", signed=sg(by))
     E.check_public(C, "pqR12 after its ops")
     E.restore(C, "pqR12")
     lists(sd, t12, "pqR12")
@@ -391,6 +414,7 @@ def mine(pq, sd, sr, U, aud, DEC, tusd, fac, D):
     router = D.deploy("RelayFeeRouter", b"", label="RelayFeeRouter")
     toks = [(D.addr[x], x) for x in ("pqN0", "pqUSD", "pqW", "pqR12", "pqR13") if x in D.addr]
     public(pq, sd, sr, alice, bob, toks, tusd, router)
+    pqztax.taxed(sys.modules[__name__], pq, sd, sr, U, aud, DEC, tusd, fac, D)
 
 
 def lists(sd, t, nm):
@@ -675,7 +699,7 @@ def ml_classical(pq, sr, tok, nm, alice, bob, burn=True):
 def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     """Section 10 (spec 2026-11-06-attested-verify, group 3f; e2e --zero-dep: the PQZ releases on deps = [0x0], every PQZ
     token OFFCHAIN, its verifier a native id whose key signs a `PqzVerdict` per proof after pqz-ffi verified it off chain):
-    a FIXED verifier (kind 4) and TRANSFERABLE ones (e2e's pqUSD and pqW, kinds 4 and 5; kind 4 on a second factory with a
+    a FIXED verifier (kind 4; and one that is an ML-DSA-65 UA, verifier-pq-sign) and TRANSFERABLE ones (e2e's pqUSD and pqW, kinds 4 and 5; kind 4 on a second factory with a
     30 s notice period): the main ops, the verifier change through the GovernanceRouter (propose, the notice, confirm),
     cancel, revoke (every proof refused) and re-assignment, the direct owner entries, setProofStore both ways, and the
     negatives (wrong verdict, missing verdict, a non-verifier's verdict, a revoked verifier, the five-argument disclosure,
@@ -792,12 +816,12 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         "pqOF mtxSetProofStore(NONE) through the router",
     )
     E.check(u(E.call(tf, E.cd("proofStore()", []))) == 0, "pqOF proofStore() = NONE after the router")
-    mm = sel_hex("PqzVerdictMismatch(uint8)")
+    mm = lambda field: "0x" + E.named_error(("PqzVerdictMismatch(uint8)", field))  # noqa: E731  (PqzVerdict's field)
     neg(
         sd.addr,
         tf,
         calldata_with(lambda t, st, p: E.NO_VERDICT, CF, "missing verdict"),
-        mm,
+        mm(0),
         "pqOF op 1 without a verdict",
     )
 
@@ -808,7 +832,9 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         v[0][3] = E.kc("another statement")
         return v
 
-    neg(sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm, "pqOF op 1 with a verdict over another statement")
+    neg(
+        sd.addr, tf, calldata_with(wrong, CF, "wrong verdict"), mm(3), "pqOF op 1 with a verdict over another statement"
+    )
     neg(
         sd.addr,
         tf,
@@ -832,6 +858,46 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     )
     E.check_public(CF, "pqOF")
     E.restore(CF, "pqOF")
+
+    # 1b. verifier-pq-sign (plan 2026-12-16-verifier-pq-sign, CTR-PQZ-0028): a FIXED verifier that is an ML-DSA-65 UA (e2e's
+    #     carol), every verdict its ML-DSA-65 signature through the registry; the deployer's ECDSA verdict refused there
+    vq = U["carol"]
+
+    def ml_signed(tok, stmt, proof):
+        c = E.words(E.call(tok, E.cd("pqzVerifyConfig()", [])), 4)
+        v = [
+            tok,
+            E.CTX[0],
+            E.hb(E.call(tok, E.cd("proofSystemId()", []))),
+            E.keccak256(stmt),
+            E.keccak256(proof),
+            int.from_bytes(c[3], "big"),
+            int(time.time()) + E.VERDICT_LIFE,
+        ]
+        return [v, E.ua_sig(pq, vq, E.P_VERDICT, E.verdict_hashes(v, E.CTX[1])[2])]
+
+    cq = conf(1)
+    cq[8] = vq.ua
+    tq = create_cfg(
+        sd, fac, 4, "PQZ offchain ML-DSA verifier", "pqOQ", [], 1 | 2 | 4 | 1 << 24, b"t66b-5b-oq", cq, issuer=sd.addr
+    )
+    D.addr["pqOQ"] = tq
+    E.check(E.words(E.call(tq, E.cd("pqzVerifyConfig()", [])), 2)[1] == vq.ua, "pqOQ verifier = carol's ML-DSA-65 UA")
+    CQ = E.Client(tq, "pqOQ")
+    E.verdict = ml_signed
+    try:
+        life(tq, "pqOQ", CQ)
+    finally:
+        E.verdict = v0
+    neg(
+        sd.addr,
+        tq,
+        calldata_with(signed_by(sd.key, vq.ua), CQ, "ECDSA verdict for an ML-DSA-65 verifier"),
+        sel_hex("PqzVerdictRejected()"),
+        "pqOQ op 1 with an ECDSA verdict for the ML-DSA-65 verifier",
+    )
+    E.check_public(CQ, "pqOQ")
+    E.restore(CQ, "pqOQ")
 
     # 2. TRANSFERABLE on a notice-0 factory: e2e's pqW (kind 5: wrap-shield, op 1, unshield-unwrap) and pqUSD (direct owner
     #    entries: a change applies at once with notice 0, spec §4.2)
@@ -902,8 +968,11 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         _, ml = D.linked(mn, src)
         libs += [x for x in ml if x not in libs]
         ms.append(D.deploy2(mn, E.encs(["w", "b"], [fac2, E.core_args(4)]), f"module {mn} (factory 2)", src=src))
+        E.require_pinned(mn, ms[-1], D.libs)  # L2 review G-6
     libs += ms
     hashes = [E.keccak256(E.hb(_rpc0("eth_getCode", [x, "latest"]))) for x in libs]
+    deps = [0]
+    E.PG.harness_env(deps)  # PWR-0016: factory 2's release holds no pool (one dependency, zero), before any send of it
     sd.send(
         fac2,
         E.cd(
@@ -912,11 +981,11 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
             4,
             1,
             E.CTX[1],
-            [reg, 0, 0, [0], [], libs, hashes],
+            [reg, 0, 0, deps, [], libs, hashes],
         ),
         "factory 2 publishTokenEnv(kind 4, 1), deps [0x0]",
     )
-    sd.send(
+    r = sd.send(
         fac2,
         E.cd(
             "deployTokenImplementation(uint8,uint64,uint16,bytes,bytes,bytes32)",
@@ -930,6 +999,8 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
         ),
         "factory 2 deployTokenImplementation(kind 4, 1)",
     )
+    lg = next(x for x in r["logs"] if x["address"].lower() == fac2.lower() and len(x["topics"]) == 4)
+    E.require_pinned("NormalPqzToken", "0x" + lg["topics"][3][-40:], D.libs)
     sd.send(
         fac2,
         E.cd("setTokenKindEnabled(uint8,bool,bytes32)", ["w"] * 3, 4, 1, E.CTX[1]),
@@ -1044,6 +1115,7 @@ def offchain(pq, sd, reg, create, U, aud, DEC, sk, tusd):
     E.VERIFIER[0] = sd
     E.transfer(pq, sd, CT, alice, bob, E.ZERO32, 3, True, "pqOT op 1 alice→bob 3 after the re-assignment")
     E.restore(CT, "pqOT")
+    pqztax.offchain(sys.modules[__name__], pq, sd, sr, U, aud, DEC, fac)
     verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, life, router_op, calldata_with)
 
 
@@ -1182,7 +1254,7 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
         )
         pl = list(pl)
         pl[6] = E.DEC_FEE - k
-        data = E.cd(E.API["transfer"], [E.MULTI_T] + E.AUTH_T + [E.SV_T], pl, proof, auth, hint, sv)
+        data = E.cd(E.API["transfer"], [E.MULTI_T] + E.PAY_T + [E.SV_T], pl, *E.K.NO_AUDITOR, proof, auth, hint, sv)
         neg(sd.addr, tf, data, AUTH_REJ, f"pqVF direct op 7 resubmitted with d {E.DEC_FEE - k} after Δvf = {2 * k:+}")
         set_fee(
             tf, "pqVF", VF, "back to vf", ["VerifierFeeSet"] if nxt > VF else ["VerifierFeeProposed", "VerifierFeeSet"]
@@ -1251,7 +1323,7 @@ def verifier_fee(pq, sd, sr, s3, alice, bob, DEC, aud, tusd, fac, fac2, N, D, li
     if 13 in E.SKIP_KINDS:
         E.log("      kind 13 skipped on this chain (--skip-kind 13)")
     else:
-        # FREEZE (bit 5) is contract-only (RoleNotContract): the issuer seat is an OnchainForwarder of the deployer
+        # the issuer seat (FREEZE, bit 5) is a contract, an OnchainForwarder of the deployer
         fw = D.deploy("OnchainForwarder", b"", label="OnchainForwarder (pqVF13 issuer)")
         t13 = create_cfg(
             sd,
@@ -1365,7 +1437,7 @@ def standalone(a):
     its test seeds, a UA id is the key's, registry-free; key version 0, which the full run leaves for these holders)."""
     E.RPC = a.rpc
     chain = int(_rpc0("eth_chainId"), 16)
-    E.CTX[:] = [chain, E.hb(_rpc0("eth_getBlockByNumber", ["0x0", False])["hash"])]
+    E.set_ctx(chain, _rpc0("eth_getBlockByNumber", ["0x0", False])["hash"])
     book = json.load(open(os.path.join(EVM, f"deployments/onchain-{NET}-{GROUP}.json")))
     by = {}
     for x, lab in book.items():
@@ -1511,6 +1583,13 @@ def main():
     ]
     if a.offchain:  # group 3f: e2e's deploy on deps = [0x0], its PQZ tokens OFFCHAIN; sections 1-3, then `offchain`
         sys.argv += ["--zero-dep", "--proof-path-only"]
+        import pqzpool  # its probe alone
+
+        if not pqzpool.plugin(a.rpc):  # scaas-testnet-noprecompile (ARCH-POS-0018)
+            E.NO_PQZ = True
+            print(
+                "pqoff: no PQZ precompile on the node: no 0x0142 kind, the holders' pqz-mlwe keys unproven", flush=True
+            )
     rc = 0
     try:
         E.main()

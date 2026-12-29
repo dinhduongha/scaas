@@ -43,7 +43,11 @@ on them. One mechanism serves inbound subsidies ("to wallet W, value ≥ X ⇒ f
 control. The gas a policy books and caps is the transaction's whole charged gas, regular **plus** EIP-8037 state gas,
 as its receipt charges it (`gas_used × effective_gas_price`, BUILT); a policy that budgets by gas units counts the same sum, so a
 state-heavy job (a 64-member `registerBlsMulti` ≈ 28 M, [CTR-UA-0052](../contracts/accounts.md#CTR-UA-0052)) is priced in full, never
-by its regular part (SPECIFIED for the state part: no test yet books a job with state gas).
+by its regular part (SPECIFIED for the state part: no test yet books a job with state gas). A registration with the anonymity designs' payment KEM entries (on by default, SPECIFIED, owner 2026-12-02;
+ZAP-0054 of the Zether anonymity design) costs several times a plain one and, relayed split, comes as up to two more
+`setPaymentKemKey` jobs; a registration policy and the per-chain registration quota count per registration, with the
+follow-up jobs the node's own split creates from one `POST /v1/ua/register`, never per job; a `setPaymentKemKey` that
+arrives as its own job is counted and priced by its own row ([NODE-GW-0003](gateway.md#NODE-GW-0003)'s operator note).
 
 **Client namespaces: `unsponsored` means "booked to the namespace".** (A review finding said the node "silently spends
 lane gas" on unmatched jobs: that is the namespace's default; what was missing was the statement and the mark.) The node pays gas for every client job and books
@@ -120,7 +124,8 @@ match(job) -> Option<policy>:                                  -- accept, after 
              ∧ p.selector ∈ {selector_of(job), '*'}
              ∧ (p.receiver IS NULL ∨ p.receiver == receiver_of(job))   -- call jobs: receiver must be NULL
              ∧ value_of(job) ≥ p.min_value                   -- call jobs: min_value must be '0'
-admit(job, p):                                                 -- accept, inside the step-8 transaction
+admit(job, p):                                                 -- accept, inside the step-8 transaction, for a new
+                                                               -- insertion only (after the idempotency lookup)
   public door (~gateway, ~mesh) ∧ metatx/signed_op ⇒ verify the payer signature locally (ECDSA secp256k1, Ed25519,
       P-256: no RPC); contract (ERC-1271) payers are not sponsored on public doors; bad signature ⇒ 422 BAD_SIGNATURE
   job.valid_until < now + p.min_valid_secs ⇒ ¬ok (TOO_SHORT)

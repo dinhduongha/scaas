@@ -150,7 +150,7 @@ cost, P3 polish.
     name (`AttestVerifierUnregistered`) so the node does not misreport.
 
 13. **P3 — §14 ids are not next-free.** Highest today: CTR-PQZ-0026, NODE-JOB-0021 (`docs/` scan). The spec proposes
-    CTR-PQZ-81…84 and NODE-JOB-82; CTR-UA-0041 and CTR-ZTH-0095 are next-free. Fix: CTR-PQZ-0027…0030, NODE-JOB-0022 (T19 allocates).
+    CTR-PQZ-0081…84 and NODE-JOB-82; CTR-UA-0041 and CTR-ZTH-0095 are next-free. Fix: CTR-PQZ-0027…0030, NODE-JOB-0022 (T19 allocates).
 
 14. **P3 — §8 statement size.** `STMT_TRANSFER = 93,312` B (`PqzSet.sol:38`), not "83 KB"; keccak ≈ 17.6 k. The
     estimate's band still holds.

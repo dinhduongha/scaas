@@ -6,7 +6,7 @@ use ark_ff::{PrimeField, Zero};
 use hkdf::Hkdf;
 use rand_core::{CryptoRng, RngCore};
 use sha2::Sha256;
-use zeroize::Zeroize;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::bulletproofs::{self as bp, msm, nz_challenge, Gens, RangeProof};
 use crate::curve::{
@@ -40,6 +40,26 @@ pub fn op_tag_burn() -> [u8; 32] {
     keccak256(b"SCAAS-ZETHER-OP-BURN-V1")
 }
 
+/// NET-ALL-0022: the chain's word, `keccak256("scaas.chain-uid.v1" ‖ genesis ‖ chain_id_be)` (the chain id as its 32-byte
+/// unsigned big-endian word), for the reader's R2 (`zether-read-balance`); this crate's one copy (it does not depend on
+/// `ua-rs`). KAT: `smartcontracts/vectors/chainuid/chain_uid.json` (`tests/chain_uid.rs`).
+pub fn chain_uid_raw(genesis: &[u8; 32], chain_id_be: &[u8; 32]) -> [u8; 32] {
+    use sha3::{Digest, Keccak256};
+    Keccak256::new()
+        .chain_update(b"scaas.chain-uid.v1")
+        .chain_update(genesis)
+        .chain_update(chain_id_be)
+        .finalize()
+        .into()
+}
+
+/// [`chain_uid_raw`] with the chain id zero-extended from `u64`.
+pub fn chain_uid(genesis: &[u8; 32], chain_id: u64) -> [u8; 32] {
+    let mut id = [0u8; 32];
+    id[24..].copy_from_slice(&chain_id.to_be_bytes());
+    chain_uid_raw(genesis, &id)
+}
+
 /// `bindingTag` + `envelopeBinding` (zether.md §7, §12).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Binding {
@@ -47,8 +67,10 @@ pub enum Binding {
     Direct,
     /// `ZTX_V1_RELAYED` with `envelopeBinding` from [`crate::envelope::envelope_binding`].
     Relayed([u8; 32]),
-    /// `ZTX_V1_DIRECT` with [`crate::envelope::unwrap_binding`]: a direct `mtxUnshieldUnwrap` binds its leg and
-    /// `minOut` (controller ruling, pending the owner).
+    /// `ZTX_V1_DIRECT` with a word that is not 0, by the operation: [`crate::envelope::unwrap_binding`] on a direct
+    /// `mtxUnshieldUnwrap`, its leg and `minOut` (controller ruling, pending the owner); a payment's
+    /// [`crate::envelope::NamedAuditor::binding`] (ABS-0011); the statement digest on a pool deposit's transfer
+    /// ([`prove_pool_deposit`]; ZAP-0015 (7)).
     Unwrap([u8; 32]),
 }
 
@@ -58,7 +80,7 @@ pub enum Binding {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Header {
     pub chain_id: u64,
-    /// The token's `chainUid()`: the chain's genesis hash (CTR-GEN-0005).
+    /// The token's `chainUid()`: the chain's `chain_uid`, derived from its genesis hash and chain id (NET-ALL-0022, CTR-GEN-0005).
     pub chain_uid: [u8; 32],
     pub token: [u8; 20],
     pub binding: Binding,
@@ -71,7 +93,7 @@ pub struct Header {
     pub amount: u64,
     /// Burn only (transfer: 0): the recipient id, a padded address or a derived SIGNING UA (CTR-ZTH-0051; word 12).
     pub recipient: [u8; 32],
-    /// Transfer only (burn: 0): 16 fresh random bytes per build, an input of [`derive_s`]; the prove functions draw it.
+    /// Transfer only (burn: 0): 16 bytes per build, hedged ([`draw_salt`], CZT-2), an input of [`derive_s`]; the prove functions draw it.
     pub salt: [u8; 16],
     /// Commit-reveal only (else 0): `keccak256` of the sender memo the payload ends with ([`seal_memo`]).
     pub memo_hash: [u8; 32],
@@ -85,7 +107,7 @@ fn salt_word(salt: &[u8; 16]) -> [u8; 32] {
     o
 }
 
-fn be32_u64(v: u64) -> [u8; 32] {
+pub(crate) fn be32_u64(v: u64) -> [u8; 32] {
     let mut o = [0u8; 32];
     o[24..].copy_from_slice(&v.to_be_bytes());
     o
@@ -116,7 +138,7 @@ impl Header {
         self.encode_with(op_tag, proof_system_id::<C>())
     }
 
-    fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
+    pub(crate) fn encode_with(&self, op_tag: [u8; 32], psid: [u8; 32]) -> Vec<u8> {
         let (tag, binding) = match self.binding {
             Binding::Direct => (keccak256(b"ZTX_V1_DIRECT"), [0u8; 32]),
             Binding::Relayed(b) => (keccak256(b"ZTX_V1_RELAYED"), b),
@@ -147,7 +169,7 @@ impl Header {
         Self::decode_with(b, op_tag, proof_system_id::<C>())
     }
 
-    fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
+    pub(crate) fn decode_with(b: &[u8], op_tag: [u8; 32], psid: [u8; 32]) -> Result<Self, ZError> {
         if b.len() < HEADER_LEN {
             return Err(ZError::BadStatement("short header"));
         }
@@ -240,11 +262,11 @@ impl<'a, C: ZCurve> Reader<'a, C> {
     }
 }
 
-fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
+pub(crate) fn cat<C: ZCurve>(pts: &[&G<C>]) -> Vec<u8> {
     pts.iter().flat_map(|p| encode_point::<C>(p)).collect()
 }
 
-fn cat_s<C: ZCurve>(ss: &[&Fr<C>]) -> Vec<u8> {
+pub(crate) fn cat_s<C: ZCurve>(ss: &[&Fr<C>]) -> Vec<u8> {
     ss.iter().flat_map(|s| encode_scalar::<C>(s)).collect()
 }
 
@@ -388,7 +410,7 @@ fn payload_head(h: &Header) -> Vec<u8> {
 
 /// With the auditor on, the auditor key is neither the sender nor a recipient (`AuditorKeyAsParty`, review C0-1 note;
 /// the Zether twin of PQZ F-4): `C_out_j` or `C_deb` under `Y_a` would sit next to the auditor copies.
-fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
+pub(crate) fn no_auditor_party<C: ZCurve>(y_a: G<C>, parties: &[G<C>]) -> Result<(), ZError> {
     if !y_a.is_zero() && parties.contains(&y_a) {
         return Err(ZError::BadStatement(
             "AuditorKeyAsParty: the auditor key is the sender or a recipient",
@@ -509,8 +531,15 @@ impl<C: ZCurve> TransferProof<C> {
     }
 }
 
-fn witness_bytes<C: ZCurve>(ss: &[&Fr<C>], statement: &[u8]) -> zeroize::Zeroizing<Vec<u8>> {
-    let mut b = zeroize::Zeroizing::new(cat_s::<C>(ss));
+pub(crate) fn witness_bytes<C: ZCurve>(
+    ss: &[&Fr<C>],
+    statement: &[u8],
+) -> zeroize::Zeroizing<Vec<u8>> {
+    // Fable F-3 / cx D-12: the final size first (`cat_s`'s collect grows), each scalar's bytes wiped
+    let mut b = zeroize::Zeroizing::new(Vec::with_capacity(32 * ss.len() + statement.len()));
+    for s in ss {
+        b.extend_from_slice(&zeroize::Zeroizing::new(encode_scalar::<C>(s))[..]);
+    }
     b.extend_from_slice(statement);
     b
 }
@@ -534,22 +563,17 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
             &stmt,
         ),
         rng,
-    );
-    let (k_x, k_v, k_s, k_b, k_gv, k_gb) = (
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-        n.next::<C>(),
-    );
+    )?;
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 6]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_v, k_s, k_b, k_gv, k_gb] = &*ks;
     let v_v = g * w.v + hb * w.gamma_v;
     let v_b = g * w.b_prime + hb * w.gamma_b;
     let a_y = g * k_x;
     let a_d = g * k_s;
     let a_out = g * k_v + st.y_t * k_s;
     let a_deb = g * k_v + st.y_f * k_s;
-    let a_bal = g * k_b + secret_mul(&(st.acc.d - st.d_out), &k_x)?;
+    let a_bal = g * k_b + secret_mul(&(st.acc.d - st.d_out), k_x)?;
     let a_aud = if st.auditor_on() {
         g * k_v + st.y_a * k_s
     } else {
@@ -567,8 +591,8 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         ]),
     );
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_v = bp::prove_low_bits(&mut tr, gens, N_V, &w.v, &w.gamma_v, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(TransferProof {
         v_v,
         v_b,
@@ -580,12 +604,12 @@ pub fn prove_transfer_core<C: ZCurve, R: RngCore + CryptoRng>(
         a_aud,
         a_vv,
         a_vb,
-        z_x: k_x + c * w.x,
-        z_v: k_v + c * w.v,
-        z_s: k_s + c * w.s,
-        z_b: k_b + c * w.b_prime,
-        z_gv: k_gv + c * w.gamma_v,
-        z_gb: k_gb + c * w.gamma_b,
+        z_x: *k_x + c * w.x,
+        z_v: *k_v + c * w.v,
+        z_s: *k_s + c * w.s,
+        z_b: *k_b + c * w.b_prime,
+        z_gv: *k_gv + c * w.gamma_v,
+        z_gb: *k_gb + c * w.gamma_b,
         bp_v,
         bp_b,
     })
@@ -641,7 +665,7 @@ pub fn verify_transfer<C: ZCurve>(
 }
 
 /// `info = tag ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt` (CTR-ZTH-0030, CTR-ZTH-0050).
-fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
+pub(crate) fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> Vec<u8> {
     [
         tag,
         &h.chain_uid,
@@ -655,7 +679,7 @@ fn sender_info(tag: &[u8], h: &Header, from_ua: &[u8; 32], salt: &[u8; 16]) -> V
 
 /// `HKDF-SHA256(IKM = seed_zether, salt = ∅, info, L)`; `seed_zether` is the R33 conf key `x` (the per-account Zether
 /// secret the wallet seed determines; controller ruling, pending the owner).
-fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
+pub(crate) fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
     let mut ikm = encode_scalar::<C>(x);
     Hkdf::<Sha256>::new(None, &ikm)
         .expand(info, out)
@@ -664,7 +688,7 @@ fn sender_hkdf<C: ZCurve>(x: &Fr<C>, info: &[u8], out: &mut [u8]) {
 }
 
 /// The transfer randomness `s` (CTR-ZTH-0030): `OKM mod r`, `OKM = HKDF-SHA256(seed_zether, "ZTX/s/v2" ‖ chainUid ‖ token
-/// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 fresh random bytes per build, re-drawn on `s = 0`) and
+/// ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`. The salt (16 hedged bytes per build, [`draw_salt`], re-drawn on `s = 0`) and
 /// `sendCounter` are on chain, so the sender rebuilds `s` from its key and chain data alone, remembers no amount, and two
 /// builds at one counter (a retry after a failed transaction) never share `s` (which would leak `v1 − v2` through
 /// `C_aud`). One `s` per transfer, every recipient (owner Z3).
@@ -697,25 +721,88 @@ pub fn derive_t<C: ZCurve>(
     t
 }
 
-/// A fresh salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-0030: re-drawn on 0), and those.
-fn draw_salt<C: ZCurve, R: RngCore>(
+/// What a build's salt is hedged over besides `x` (early audit CZT-2): the header as the prover holds it before the salt
+/// (binding, counters, fee, beneficiary, expiry), `acc`, the auditor key and every `(Y_j, v_j)`.
+pub(crate) fn salt_context<C: ZCurve>(
+    h: &Header,
+    acc: &Ciphertext<C>,
+    y_aud: &G<C>,
+    legs: &[(G<C>, u64)],
+) -> Zeroizing<Vec<u8>> {
+    let binding = match h.binding {
+        Binding::Direct => [0u8; 33],
+        Binding::Relayed(b) => {
+            let mut o = [1u8; 33];
+            o[1..].copy_from_slice(&b);
+            o
+        }
+        Binding::Unwrap(b) => {
+            let mut o = [2u8; 33];
+            o[1..].copy_from_slice(&b);
+            o
+        }
+    };
+    // at its final size, so no grown block keeps an amount unwiped
+    let size = 33 + 40 + 32 + (3 + legs.len()) * point_len::<C>() + 8 * legs.len();
+    let mut c = Zeroizing::new(Vec::with_capacity(size));
+    c.extend_from_slice(&binding);
+    for n in [
+        h.chain_id,
+        h.send_counter,
+        h.acc_seq,
+        h.fee,
+        h.valid_until_block,
+    ] {
+        c.extend_from_slice(&n.to_be_bytes());
+    }
+    c.extend_from_slice(&h.beneficiary);
+    c.extend(cat::<C>(&[&acc.c, &acc.d, y_aud]));
+    for (y, v) in legs {
+        c.extend(encode_point::<C>(y));
+        c.extend_from_slice(&v.to_be_bytes());
+    }
+    c
+}
+
+/// A salt whose `s` and first `n_t` auditor randomness `t_j` are not 0 (CTR-ZTH-0030: re-drawn on 0), and those;
+/// `ZError::Rng` if the RNG fails (early audit CZT-5). Hedged as the proof nonces are (early audit CZT-2, ZTH §14):
+/// `salt = SHA-512("ZETHER-SALT-v1" ‖ be8(|x ‖ ctx|) ‖ x ‖ ctx ‖ rng16 ‖ be8(i))[..16]` (16 RNG bytes, as before), `ctx` = [`salt_context`], `i` the
+/// draw; a stuck RNG then repeats a salt only for a byte-identical build. The salt stays an opaque on-chain value: recovery,
+/// the statement and the verifier do not change.
+pub(crate) fn draw_salt<C: ZCurve, R: RngCore>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
     n_t: usize,
+    ctx: &[u8],
     rng: &mut R,
-) -> ([u8; 16], Fr<C>, Vec<Fr<C>>) {
-    loop {
+) -> Result<([u8; 16], Fr<C>, Vec<Fr<C>>), ZError> {
+    use sha2::{Digest, Sha512};
+    let xs = Zeroizing::new(encode_scalar::<C>(x));
+    let secret = crate::secret_cat(&[&xs[..], ctx]);
+    for i in 0u64.. {
+        let mut r = Zeroizing::new([0u8; 16]);
+        rng.try_fill_bytes(&mut r[..]).map_err(|_| ZError::Rng)?;
+        let mut d = Sha512::new();
+        d.update(b"ZETHER-SALT-v1");
+        d.update((secret.len() as u64).to_be_bytes());
+        d.update(&secret[..]);
+        d.update(&r[..]);
+        d.update(i.to_be_bytes());
         let mut salt = [0u8; 16];
-        rng.fill_bytes(&mut salt);
+        salt.copy_from_slice(&d.finalize()[..16]);
         let s = derive_s::<C>(x, h, from_ua, &salt);
-        let t: Vec<Fr<C>> = (0..n_t)
-            .map(|j| derive_t::<C>(x, h, from_ua, &salt, j))
-            .collect();
+        // early audit CZT-3: a re-drawn salt's `t` is wiped
+        let mut t: Zeroizing<Vec<Fr<C>>> = Zeroizing::new(
+            (0..n_t)
+                .map(|j| derive_t::<C>(x, h, from_ua, &salt, j))
+                .collect(),
+        );
         if !s.is_zero() && t.iter().all(|t| !t.is_zero()) {
-            return (salt, s, t);
+            return Ok((salt, s, std::mem::take(&mut *t)));
         }
     }
+    unreachable!("2^64 draws")
 }
 
 /// Length of the sender memo of `m` legs: `17 + 40·m` (CTR-ZTH-0050).
@@ -731,10 +818,10 @@ fn memo_stream<C: ZCurve>(
     from_ua: &[u8; 32],
     salt: &[u8; 16],
     len: usize,
-) -> Vec<u8> {
+) -> Zeroizing<Vec<u8>> {
     let mut key = [0u8; 32];
     sender_hkdf::<C>(x, &sender_info(b"ZTX/memo/v1", h, from_ua, salt), &mut key);
-    let mut ks = vec![0u8; len];
+    let mut ks = Zeroizing::new(vec![0u8; len]);
     Hkdf::<Sha256>::from_prk(&key)
         .expect("32-byte PRK")
         .expand(b"ZTX/memo/ks/v1", &mut ks)
@@ -754,39 +841,81 @@ pub fn seal_memo<C: ZCurve>(
     salt: &[u8; 16],
     auditor: bool,
     legs: &[(G<C>, u64)],
-) -> Vec<u8> {
-    let mut plain = vec![u8::from(auditor)];
-    for (y, v) in legs {
+) -> Result<Vec<u8>, ZError> {
+    seal_memo_to::<C>(
+        x,
+        h,
+        from_ua,
+        salt,
+        auditor,
+        legs.iter().map(|(y, v)| (*v, ua_of::<C>(y))),
+    )
+}
+
+/// [`seal_memo`] over `(v_j, toUA_j)`: the pool deposit's leg names no UA (`toUA_1 = 0`, ZAP-0015 (7)). The pairs stream
+/// into the one wiped plaintext buffer, never a second list (review Z-4, Codex A-5).
+fn seal_memo_to<C: ZCurve>(
+    x: &Fr<C>,
+    h: &Header,
+    from_ua: &[u8; 32],
+    salt: &[u8; 16],
+    auditor: bool,
+    legs: impl Iterator<Item = (u64, [u8; 32])>,
+) -> Result<Vec<u8>, ZError> {
+    // sized once for the most legs, so no growth leaves a partial plaintext behind in a freed buffer; a leg past
+    // MAX_RECIPIENTS refused before it is written (review CX2 A-2)
+    let mut plain = Zeroizing::new(Vec::with_capacity(memo_len(MAX_RECIPIENTS)));
+    plain.push(u8::from(auditor));
+    for (i, (v, ua)) in legs.enumerate() {
+        if i == MAX_RECIPIENTS {
+            return Err(ZError::BadStatement("memo: more legs than MAX_RECIPIENTS"));
+        }
         plain.extend_from_slice(&v.to_be_bytes());
-        plain.extend_from_slice(&ua_of::<C>(y));
+        plain.extend_from_slice(&ua);
+    }
+    if plain.len() == 1 {
+        return Err(ZError::BadStatement("memo: no leg"));
     }
     let ks = memo_stream::<C>(x, h, from_ua, salt, plain.len());
     let mut memo = salt.to_vec();
-    memo.extend(plain.iter().zip(&ks).map(|(a, b)| a ^ b));
-    memo
+    memo.extend(plain.iter().zip(ks.iter()).map(|(a, b)| a ^ b));
+    Ok(memo)
+}
+
+/// Prints no amount: a log line holds none.
+impl core::fmt::Debug for MemoLeg {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("MemoLeg").finish_non_exhaustive()
+    }
 }
 
 /// One leg of an opened memo.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct MemoLeg {
     pub amount: u64,
     pub to_ua: [u8; 32],
 }
 
+hazmat_pub! {
 /// [`seal_memo`] backwards: the salt, the auditor flag and every `(v_j, toUA_j)`; `h` needs `chainUid`, `token` and
 /// `sendCounter`. A wrong key gives garbage, caught by the commitment.
-pub fn open_memo<C: ZCurve>(
+fn open_memo<C: ZCurve>(
     x: &Fr<C>,
     h: &Header,
     from_ua: &[u8; 32],
     memo: &[u8],
 ) -> Result<([u8; 16], bool, Vec<MemoLeg>), ZError> {
-    if memo.len() < memo_len(1) || !(memo.len() - 17).is_multiple_of(40) {
+    // 1 to MAX_RECIPIENTS legs, checked before the keystream is drawn (review CX2 A-2)
+    if memo.len() < memo_len(1)
+        || memo.len() > memo_len(MAX_RECIPIENTS)
+        || !(memo.len() - 17).is_multiple_of(40)
+    {
         return Err(ZError::BadStatement("memo length"));
     }
     let salt: [u8; 16] = memo[..16].try_into().unwrap();
     let ks = memo_stream::<C>(x, h, from_ua, &salt, memo.len() - 16);
-    let plain: Vec<u8> = memo[16..].iter().zip(&ks).map(|(a, b)| a ^ b).collect();
+    let plain: Zeroizing<Vec<u8>> =
+        Zeroizing::new(memo[16..].iter().zip(ks.iter()).map(|(a, b)| a ^ b).collect());
     let legs = plain[1..]
         .chunks(40)
         .map(|c| MemoLeg {
@@ -795,6 +924,7 @@ pub fn open_memo<C: ZCurve>(
         })
         .collect();
     Ok((salt, plain[0] & 1 == 1, legs))
+}
 }
 
 /// Build the statement from the sender's state and prove it.
@@ -825,7 +955,8 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(v as u128 + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, rng);
+    let ctx = salt_context::<C>(&header, &acc, &y_aud, &[(y_to, v)]);
+    let (salt, s, _) = draw_salt::<C, R>(&key.x, &header, &key.ua(), 0, &ctx, rng)?;
     (header.salt, header.memo_hash) = (salt, [0; 32]); // the single format has no memo
     let (vf, sf) = (Fr::<C>::from(v), s);
     let st = TransferStatement {
@@ -844,7 +975,7 @@ pub fn prove_transfer<C: ZCurve, R: RngCore + CryptoRng>(
         header,
     };
     st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = TransferWitness {
         x: key.x,
         v: vf,
@@ -867,21 +998,22 @@ pub const MAX_RECIPIENTS: usize = 16;
 /// EIP-7825: 2^24. Under Amsterdam (EIP-8037, every chain after its Glamsterdam fork, owner 2026-10-21) it caps a
 /// transaction's REGULAR gas (intrinsic, calldata floor, execution); state gas (new slots 97,920 each) comes on top, so
 /// the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from this table: the largest admitted
-/// cells need up to 37.9 M in total (BLS12-381, 2026-10-27: bundle with the auditor, M = 7, relayed: 15.6 M regular + 22.2 M
-/// state; `ZetherGasLimit` `test_edge_*` settles them at `2^24 + 40 M`).
+/// cells need up to 60.7 M in total (BLS12-381, 2026-12-28: bundle with the auditor, M = 14, relayed: 15.8 M regular + 44.9 M
+/// state; `ZetherGasLimit` `test_edge_*` settles them at `2^24 + 60 M`).
 pub const TX_GAS_CAP: u64 = 16_777_216;
 /// Headroom the prover keeps under [`TX_GAS_CAP`]: 1 % (167,772 gas) for bytecode, calldata and state drift; the
 /// measured limits are already the dear case (cold accounts, every account's first credit).
 pub const GAS_MARGIN: u64 = TX_GAS_CAP / 100;
 
 /// zether.md §19 (a): the REGULAR gas (EIP-7825's dimension: intrinsic 21,000, the calldata floor, execution) of a
-/// transfer to `M = 1, 2, …` recipients, BLS12-381, measured 2026-10-27 on the `…/v3` code (controller):
-/// `ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`, every call its own isolated transaction (cold accounts and slots, every
-/// account's first credit, inner fee paid), `vm.lastCallGas()`; forge gas is deterministic. The EIP-8037 STATE gas of the
+/// transfer to `M = 1, 2, …` recipients, BLS12-381, measured 2026-12-28
+/// (`smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt`): `ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=true`, every call
+/// its own isolated transaction (cold accounts and slots, every account's first credit, inner fee paid),
+/// `vm.lastCallGas()`; forge gas is deterministic. The EIP-8037 STATE gas of the
 /// same transaction (new slots, the SSTORE2 record) is NOT in these rows: it comes on top of the cap and a sender's
 /// gas limit covers it (`eth_estimateGas`; figures in zether.md §19). Relayed = through `mtxExecute` (the envelope).
-/// A row ends at the first `M` over the cap less the margin. Re-measure with §19 and the edges move (`gas_table_edges`
-/// pins them; `ZetherGasLimit` `test_edge_*` settles each form's largest `M` on chain).
+/// A row ends at the first `M` over the cap less the margin, or at [`MAX_RECIPIENTS`]. Re-measure with §19 and the edges
+/// move (`gas_table_edges` pins them; `ZetherGasLimit` `test_edge_*` settles each form's largest `M` on chain).
 /// The bn254 rows are LEGACY: minimum gas limits measured on Osaka before UA-6 and before the audited `…/v3` legs, kept
 /// as they were (no bn254 verifier is deployed any more, so forge cannot re-measure them; the stop-gap
 /// [`HASH_RECORD_GAS`] still rides on bn254 compact).
@@ -921,36 +1053,42 @@ fn gas_limits(bls: bool, mode: TransferMode, auditor: bool, relayed: bool) -> &'
             16_295_902, 18_111_911,
         ],
         (true, Hash, true, false) => &[
-            3_668_948, 5_395_844, 7_112_613, 8_832_001, 10_553_767, 12_280_288, 14_017_143,
-            15_746_755, 17_478_898,
+            2_626_065, 3_362_110, 4_091_796, 4_827_420, 5_569_033, 6_318_842, 7_082_300, 7_842_312,
+            8_607_984, 9_392_184, 10_170_612, 10_955_834, 11_747_167, 12_557_351, 13_361_937,
+            14_173_578,
         ],
         (true, Hash, true, true) => &[
-            3_739_409, 5_469_533, 7_189_978, 8_913_154, 10_638_882, 12_369_693, 14_110_830,
-            15_845_170, 17_582_157,
+            2_705_673, 3_445_757, 4_179_691, 4_920_076, 5_666_842, 6_421_651, 7_190_699, 7_956_706,
+            8_728_478, 9_518_973, 10_303_962, 11_096_064, 11_894_660, 12_712_242, 13_524_745,
+            14_344_535,
         ],
         (true, Hash, false, false) => &[
-            3_586_211, 5_229_117, 6_860_942, 8_493_722, 10_128_010, 11_765_713, 13_412_496,
-            15_050_888, 16_690_653,
+            2_615_376, 3_342_939, 4_063_490, 4_789_327, 5_520_060, 6_257_954, 7_008_896, 7_755_211,
+            8_506_597, 9_275_921, 10_038_223, 10_806_704, 11_580_310, 12_371_841, 13_157_027,
+            13_948_497,
         ],
         (true, Hash, false, true) => &[
-            3_656_636, 5_302_974, 6_938_139, 8_574_923, 10_213_185, 11_854_974, 13_506_363,
-            15_149_411, 16_793_840,
+            2_695_030, 3_426_935, 4_151_797, 4_882_171, 5_617_857, 6_361_175, 7_117_651, 7_870_062,
+            8_627_302, 9_402_866, 10_171_951, 10_947_270, 11_728_038, 12_527_093, 13_320_299,
+            14_119_854,
         ],
         (true, Bundle, true, false) => &[
-            3_866_396, 5_806_396, 7_748_737, 9_693_084, 11_639_701, 13_588_563, 15_539_766,
-            17_493_789,
+            2_822_981, 3_772_216, 4_726_774, 5_687_386, 6_653_399, 7_625_855, 8_603_912, 9_588_215,
+            10_578_422, 11_574_514, 12_577_143, 13_586_111, 14_601_441, 15_622_911, 16_650_761,
         ],
         (true, Bundle, true, true) => &[
-            3_936_711, 5_880_167, 7_825_701, 9_773_852, 11_724_153, 13_677_358, 15_633_050,
-            17_591_776,
+            2_902_334, 3_855_590, 4_814_670, 5_779_740, 6_750_666, 7_728_139, 8_711_835, 9_701_881,
+            10_697_840, 11_700_678, 12_709_664, 13_725_229, 14_747_620, 15_776_567, 16_812_229,
         ],
         (true, Bundle, false, false) => &[
-            3_703_599, 5_479_837, 7_256_826, 9_034_673, 10_813_764, 12_593_845, 14_375_144,
-            16_157_755, 17_941_923,
+            2_732_232, 3_593_141, 4_458_711, 5_329_060, 6_204_253, 7_084_803, 7_970_347, 8_861_173,
+            9_757_049, 10_658_098, 11_564_913, 12_477_176, 13_394_262, 14_317_364, 15_245_919,
+            16_180_347,
         ],
         (true, Bundle, false, true) => &[
-            3_774_010, 5_553_524, 7_333_778, 9_115_525, 10_898_552, 12_682_676, 14_468_428,
-            16_255_778, 18_044_925,
+            2_811_811, 3_676_803, 4_546_610, 5_421_672, 6_301_852, 7_187_471, 8_078_478, 8_975_051,
+            9_876_804, 10_784_531, 11_697_421, 12_616_430, 13_541_003, 14_470_965, 15_407_589,
+            16_349_783,
         ],
     }
 }
@@ -1016,7 +1154,8 @@ pub fn ua_signer_gas(kind: &str) -> Option<u64> {
 }
 
 /// [`transfer_gas`] plus [`DECOY_LEG_GAS`] per leg when the build pays a `decoyFee`, plus `signer_gas` (a `uaExecute`
-/// relay's [`ua_signer_gas`]; a direct build has no UA envelope, so it adds nothing there).
+/// relay's [`ua_signer_gas`]; a direct build has no UA envelope, so it adds nothing there). A sum past `u64` (a caller's
+/// `uaSignerGas` near 2^64, early audit CZT-4) is refused, never wrapped below the cap.
 pub fn build_gas<C: ZCurve>(
     mode: TransferMode,
     auditor: bool,
@@ -1024,15 +1163,23 @@ pub fn build_gas<C: ZCurve>(
     m: usize,
     decoy: bool,
     signer_gas: u64,
-) -> u64 {
-    transfer_gas::<C>(mode, auditor, relayed, m)
-        + if decoy { m as u64 * DECOY_LEG_GAS } else { 0 }
-        + if relayed { signer_gas } else { 0 }
+) -> Result<u64, ZError> {
+    let decoy_gas = if decoy {
+        (m as u64).checked_mul(DECOY_LEG_GAS)
+    } else {
+        Some(0)
+    };
+    decoy_gas
+        .and_then(|d| transfer_gas::<C>(mode, auditor, relayed, m).checked_add(d))
+        .and_then(|g| g.checked_add(if relayed { signer_gas } else { 0 }))
+        .ok_or(ZError::BadStatement(
+            "gas estimate overflows u64 (uaSignerGas)",
+        ))
 }
 
 /// Refuse a build over the cap, naming the estimate, the most recipients this form takes and the cheaper forms that
 /// fit at this `M` (leaving the auditor out is the sender's choice on an `OPTIONAL` token only; `bundle`
-/// need a `BUNDLE` token). `relayed`: the build carries an envelope binding, so the relayed column applies; `decoy`:
+/// need a `BUNDLE` token). `relayed`: the build carries a binding, so the relayed column applies; `decoy`:
 /// it pays a `decoyFee` ([`build_gas`]).
 fn check_gas<C: ZCurve>(
     mode: TransferMode,
@@ -1042,9 +1189,11 @@ fn check_gas<C: ZCurve>(
     decoy: bool,
     signer_gas: u64,
 ) -> Result<(), ZError> {
-    let fits =
-        |f, a, n| build_gas::<C>(f, a, relayed, n, decoy, signer_gas) <= TX_GAS_CAP - GAS_MARGIN;
-    let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas);
+    let fits = |f, a, n| {
+        build_gas::<C>(f, a, relayed, n, decoy, signer_gas)
+            .is_ok_and(|g| g <= TX_GAS_CAP - GAS_MARGIN)
+    };
+    let gas = build_gas::<C>(mode, auditor, relayed, m, decoy, signer_gas)?;
     if gas <= TX_GAS_CAP - GAS_MARGIN {
         return Ok(());
     }
@@ -1060,7 +1209,7 @@ fn check_gas<C: ZCurve>(
         .flat_map(|f| [(f, true), (f, false)])
         .filter(|&(f, a)| (a <= auditor) && (f, a) != (mode, auditor))
         .filter_map(|(f, a)| {
-            let g = build_gas::<C>(f, a, relayed, m, decoy, signer_gas);
+            let g = build_gas::<C>(f, a, relayed, m, decoy, signer_gas).ok()?;
             fits(f, a, m).then(|| format!("{} {} (~{g})", f.name(), aud(a)))
         })
         .collect::<Vec<_>>()
@@ -1127,6 +1276,22 @@ impl TransferMode {
     fn from_tag(t: &[u8]) -> Option<Self> {
         Self::ALL.into_iter().find(|m| m.op_tag() == t)
     }
+
+    fn from_pool_tag(t: &[u8]) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|m| op_tag_pool_deposit(*m == Self::Bundle) == t)
+    }
+}
+
+/// The pool deposit's multi-transfer opTag (overview §2, ZAP-0015 (7)): `keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/" ‖
+/// mode)`, `BUNDLE` or `HASH` (commit-reveal) as the token's mode. Relation and transcript are the multi transfer's.
+pub fn op_tag_pool_deposit(bundle: bool) -> [u8; 32] {
+    keccak256(if bundle {
+        b"SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/BUNDLE".as_slice()
+    } else {
+        b"SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH"
+    })
 }
 
 /// One recipient: `Y_t`, `C_out = [v]G + [s]Y_t`, and the auditor copy under its own randomness `t` (review C0-1, owner
@@ -1145,6 +1310,8 @@ pub struct Leg<C: ZCurve> {
 pub struct MultiTransferStatement<C: ZCurve> {
     pub header: Header,
     pub mode: TransferMode,
+    /// A pool deposit's transfer ([`prove_pool_deposit`]): the pool opTag, one leg to `H_pool`.
+    pub pool: bool,
     pub y_f: G<C>,
     pub y_a: G<C>,
     pub acc: Ciphertext<C>,
@@ -1161,11 +1328,20 @@ impl<C: ZCurve> MultiTransferStatement<C> {
             .collect()
     }
 
+    /// Word 0: the mode's multi-transfer opTag, or the pool deposit's.
+    pub fn op_tag(&self) -> [u8; 32] {
+        if self.pool {
+            op_tag_pool_deposit(self.mode == TransferMode::Bundle)
+        } else {
+            self.mode.op_tag()
+        }
+    }
+
     /// `header ‖ Y_f ‖ Y_a ‖ C_acc ‖ D_acc ‖ D_out ‖ C_deb ‖ be32(M) ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j`.
     pub fn encode(&self) -> Vec<u8> {
         let mut b = self
             .header
-            .encode_with(self.mode.op_tag(), proof_system_id_multi::<C>());
+            .encode_with(self.op_tag(), proof_system_id_multi::<C>());
         b.extend(cat::<C>(&[
             &self.y_f,
             &self.y_a,
@@ -1179,19 +1355,39 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         b
     }
 
-    /// The mode comes from `opTag`.
+    /// The mode comes from `opTag`; a pool deposit's opTag is refused (`BadStatement("opTag")`, [`Self::decode_pool`]).
     pub fn decode(b: &[u8]) -> Result<Self, ZError> {
+        Self::decode_as(b, false)
+    }
+
+    /// A pool deposit's transfer: the pool opTags only.
+    pub fn decode_pool(b: &[u8]) -> Result<Self, ZError> {
+        Self::decode_as(b, true)
+    }
+
+    fn decode_as(b: &[u8], pool: bool) -> Result<Self, ZError> {
         let p = point_len::<C>();
         let at_m = HEADER_LEN + 6 * p;
         if b.len() < at_m + 32 {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
-        let mode = TransferMode::from_tag(&b[..32]).ok_or(ZError::BadStatement("opTag"))?;
-        let m = u64_of(&b[at_m..at_m + 32])? as usize;
-        if m == 0 || m > MAX_RECIPIENTS || b.len() != at_m + 32 + 4 * p * m {
+        let mode = if pool {
+            TransferMode::from_pool_tag(&b[..32])
+        } else {
+            TransferMode::from_tag(&b[..32])
+        }
+        .ok_or(ZError::BadStatement("opTag"))?;
+        // bounded as a u64 before the cast (L0 M23: wasm32 read 2^32 + M as M)
+        let m = u64_of(&b[at_m..at_m + 32])?;
+        if m == 0 || m > MAX_RECIPIENTS as u64 {
             return Err(ZError::BadStatement("multi transfer statement length"));
         }
-        let header = Header::decode_with(b, mode.op_tag(), proof_system_id_multi::<C>())?;
+        let m = m as usize;
+        if b.len() != at_m + 32 + 4 * p * m {
+            return Err(ZError::BadStatement("multi transfer statement length"));
+        }
+        let header =
+            Header::decode_with(b, b[..32].try_into().unwrap(), proof_system_id_multi::<C>())?;
         let mut r = Reader::<C>::new(b, HEADER_LEN);
         let (y_f, y_a) = (r.point()?, r.point()?);
         let acc = Ciphertext {
@@ -1213,6 +1409,7 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         Ok(Self {
             header,
             mode,
+            pool,
             y_f,
             y_a,
             acc,
@@ -1264,6 +1461,23 @@ impl<C: ZCurve> MultiTransferStatement<C> {
         }
         if self.legs.is_empty() || self.legs.len() > MAX_RECIPIENTS {
             return Err(ZError::BadStatement("recipient count"));
+        }
+        // ZAP-0015 (7): one leg (to H_pool), ZTX_V1_DIRECT with envelopeBinding = statementDigest (never 0)
+        if self.pool
+            && (self.legs.len() != 1 || !matches!(h.binding, Binding::Unwrap(b) if b != [0u8; 32]))
+        {
+            return Err(ZError::BadStatement(
+                "pool deposit: one leg, direct, binding = statementDigest",
+            ));
+        }
+        // ZAP-0015 (2) `PoolSinkKey`: the one leg's key is this token's H_pool (review Z-6)
+        if self.pool
+            && encode_point::<C>(&self.legs[0].y_t)
+                != crate::pool::h_pool_bytes(&h.chain_uid, &h.token)
+        {
+            return Err(ZError::BadStatement(
+                "pool deposit: the leg's key is not the token's H_pool",
+            ));
         }
         if h.beneficiary == [0u8; 32] && !h.fee.is_multiple_of(self.legs.len() as u64) {
             return Err(ZError::BadStatement(
@@ -1374,7 +1588,7 @@ pub struct MultiTransferProof<C: ZCurve> {
 impl<C: ZCurve> MultiTransferProof<C> {
     /// `V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj ‖ A_out_j ‖ A_aud_j ‖ A_Daud_j ‖ A_Vvj)_j` — what `sigma.commit`
     /// absorbs.
-    fn commit_bytes(&self) -> Vec<u8> {
+    pub(crate) fn commit_bytes(&self) -> Vec<u8> {
         let mut b = cat::<C>(&[
             &self.v_b,
             &self.a_y,
@@ -1468,44 +1682,113 @@ impl<C: ZCurve> MultiTransferProof<C> {
     }
 }
 
-/// Σ (E1–E8 with E3_j/E6_j/E6′_j/E7_j per recipient) + one Bulletproof per `v_j` + one for `b'`, one
-/// transcript. No consistency checks, as [`prove_transfer_core`].
-#[doc(hidden)]
-pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
+/// The points of a multi-recipient statement its Σ part speaks of; the taxed payment (ZTX-0012) proves the same relation
+/// over a statement of its own.
+pub(crate) struct SigmaPoints<'a, C: ZCurve> {
+    pub y_f: G<C>,
+    pub y_a: G<C>,
+    pub acc: Ciphertext<C>,
+    pub d_out: G<C>,
+    pub legs: &'a [Leg<C>],
+}
+
+/// The Σ part of a multi-recipient proof: commitments and responses, the range proofs still to come.
+pub(crate) struct SigmaMulti<C: ZCurve> {
+    head: [G<C>; 6],
+    legs: Vec<[G<C>; 5]>,
+    /// `z_x z_s z_b z_gb`
+    z: [Fr<C>; 4],
+    /// `z_vj z_gvj z_tj`
+    z_legs: Vec<[Fr<C>; 3]>,
+}
+
+impl<C: ZCurve> SigmaMulti<C> {
+    /// The proof with the range proofs of `v_1 … v_M` and of `b'`.
+    pub(crate) fn with_ranges(
+        self,
+        bps: Vec<RangeProof<C>>,
+        bp_b: RangeProof<C>,
+    ) -> MultiTransferProof<C> {
+        let [v_b, a_y, a_d, a_deb, a_bal, a_vb] = self.head;
+        let [z_x, z_s, z_b, z_gb] = self.z;
+        let legs = self.legs.into_iter().zip(self.z_legs).zip(bps);
+        MultiTransferProof {
+            v_b,
+            a_y,
+            a_d,
+            a_deb,
+            a_bal,
+            a_vb,
+            z_x,
+            z_s,
+            z_b,
+            z_gb,
+            legs: legs
+                .map(
+                    |(([v_v, a_out, a_aud, a_daud, a_vv], [z_v, z_gv, z_t]), bp_v)| LegProof {
+                        v_v,
+                        a_out,
+                        a_aud,
+                        a_daud,
+                        a_vv,
+                        z_v,
+                        z_gv,
+                        z_t,
+                        bp_v,
+                    },
+                )
+                .collect(),
+            bp_b,
+        }
+    }
+}
+
+/// Σ (E1–E8 with E3_j/E6_j/E6′_j/E7_j per recipient) over the statement's bytes `stmt`: the transcript after `sigma.c` and
+/// the nonces the range proofs go on with. `commitments` sees each leg's `V_j A_out_j A_aud_j A_Daud_j A_Vj` before they are
+/// absorbed: a test hook's junk, nothing in every other caller.
+pub(crate) fn prove_sigma_multi<C: ZCurve, R: RngCore + CryptoRng>(
     gens: &Gens<C>,
-    st: &MultiTransferStatement<C>,
+    stmt: &[u8],
+    st: &SigmaPoints<C>,
     w: &MultiTransferWitness<C>,
+    commitments: impl FnOnce(&mut [[G<C>; 5]]),
     rng: &mut R,
-) -> Result<MultiTransferProof<C>, ZError> {
+) -> Result<(SigmaMulti<C>, Transcript, Nonces), ZError> {
     let (g, hb) = (gens.g, gens.h);
-    let stmt = st.encode();
-    let aud = st.auditor_on();
+    let aud = !st.y_a.is_zero();
+    let m = st.legs.len();
+    if w.v.len() != m || w.gamma_v.len() != m || w.t.len() != m {
+        return Err(ZError::BadStatement("witness: one v, gamma and t a leg"));
+    }
     let mut secrets = vec![&w.x, &w.s, &w.b_prime, &w.gamma_b];
     secrets.extend(w.v.iter().chain(&w.t).chain(&w.gamma_v));
-    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, &stmt), rng);
-    let (k_x, k_s, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>(), n.next::<C>());
-    // (k_vj, k_gvj, k_tj)
-    let k: Vec<(Fr<C>, Fr<C>, Fr<C>)> = st
-        .legs
-        .iter()
-        .map(|_| (n.next::<C>(), n.next::<C>(), n.next::<C>()))
-        .collect();
-    let k_v_sum: Fr<C> = k.iter().map(|x| x.0).sum();
+    let mut n = Nonces::new(&witness_bytes::<C>(&secrets, stmt), rng)?;
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 4]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_s, k_b, k_gb] = &*ks;
+    // [k_vj, k_gvj, k_tj]
+    let k: Zeroizing<Vec<[Fr<C>; 3]>> = Zeroizing::new(
+        st.legs
+            .iter()
+            .map(|_| std::array::from_fn(|_| n.next::<C>()))
+            .collect(),
+    );
+    let k_v_sum: Zeroizing<Fr<C>> = Zeroizing::new(k.iter().map(|x| x[0]).sum());
     let head = [
-        g * w.b_prime + hb * w.gamma_b,                      // V_b
-        g * k_x,                                             // A_y
-        g * k_s,                                             // A_D
-        g * k_v_sum + st.y_f * k_s,                          // A_deb
-        g * k_b + secret_mul(&(st.acc.d - st.d_out), &k_x)?, // A_bal
-        g * k_b + hb * k_gb,                                 // A_Vb
+        g * w.b_prime + hb * w.gamma_b,                     // V_b
+        g * k_x,                                            // A_y
+        g * k_s,                                            // A_D
+        g * *k_v_sum + st.y_f * k_s,                        // A_deb
+        g * k_b + secret_mul(&(st.acc.d - st.d_out), k_x)?, // A_bal
+        g * k_b + hb * k_gb,                                // A_Vb
     ];
     let o = G::<C>::zero();
-    let leg_pts: Vec<[G<C>; 5]> = st
+    let mut legs: Vec<[G<C>; 5]> = st
         .legs
         .iter()
-        .zip(&k)
+        .zip(k.iter())
         .enumerate()
-        .map(|(j, (l, &(k_v, k_gv, k_t)))| {
+        .map(|(j, (l, [k_v, k_gv, k_t]))| {
             [
                 g * w.v[j] + hb * w.gamma_v[j],               // V_vj
                 g * k_v + l.y_t * k_s,                        // A_out_j
@@ -1515,50 +1798,70 @@ pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
             ]
         })
         .collect();
+    commitments(&mut legs);
     let mut commits = cat::<C>(&head.iter().collect::<Vec<_>>());
-    for l in &leg_pts {
+    for l in &legs {
         commits.extend(cat::<C>(&l.iter().collect::<Vec<_>>()));
     }
     let mut tr = Transcript::new();
-    tr.absorb("statement", &stmt);
+    tr.absorb("statement", stmt);
     tr.absorb("sigma.commit", &commits);
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let mut legs = Vec::with_capacity(leg_pts.len());
-    for (j, [v_v, a_out, a_aud, a_daud, a_vv]) in leg_pts.into_iter().enumerate() {
-        let bp_v = bp::prove_unchecked(&mut tr, gens, N_V, &w.v[j], &w.gamma_v[j], &mut n)?;
-        let (k_v, k_gv, k_t) = k[j];
-        legs.push(LegProof {
-            v_v,
-            a_out,
-            a_aud,
-            a_daud,
-            a_vv,
-            z_v: k_v + c * w.v[j],
-            z_gv: k_gv + c * w.gamma_v[j],
-            z_t: if aud {
-                k_t + c * w.t[j]
-            } else {
-                Fr::<C>::zero()
-            },
-            bp_v,
-        });
-    }
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
-    let [v_b, a_y, a_d, a_deb, a_bal, a_vb] = head;
-    Ok(MultiTransferProof {
-        v_b,
-        a_y,
-        a_d,
-        a_deb,
-        a_bal,
-        a_vb,
-        z_x: k_x + c * w.x,
-        z_s: k_s + c * w.s,
-        z_b: k_b + c * w.b_prime,
-        z_gb: k_gb + c * w.gamma_b,
-        legs,
-        bp_b,
-    })
+    let z_legs = k
+        .iter()
+        .enumerate()
+        .map(|(j, [k_v, k_gv, k_t])| {
+            [
+                *k_v + c * w.v[j],
+                *k_gv + c * w.gamma_v[j],
+                if aud {
+                    *k_t + c * w.t[j]
+                } else {
+                    Fr::<C>::zero()
+                },
+            ]
+        })
+        .collect();
+    let z = [
+        *k_x + c * w.x,
+        *k_s + c * w.s,
+        *k_b + c * w.b_prime,
+        *k_gb + c * w.gamma_b,
+    ];
+    Ok((
+        SigmaMulti {
+            head,
+            legs,
+            z,
+            z_legs,
+        },
+        tr,
+        n,
+    ))
+}
+
+/// Σ ([`prove_sigma_multi`]) + one Bulletproof per `v_j` + one for `b'`, one transcript. No consistency checks, as
+/// [`prove_transfer_core`].
+#[doc(hidden)]
+pub fn prove_transfer_multi_core<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    st: &MultiTransferStatement<C>,
+    w: &MultiTransferWitness<C>,
+    rng: &mut R,
+) -> Result<MultiTransferProof<C>, ZError> {
+    let points = SigmaPoints {
+        y_f: st.y_f,
+        y_a: st.y_a,
+        acc: st.acc,
+        d_out: st.d_out,
+        legs: &st.legs,
+    };
+    let (sigma, mut tr, mut n) = prove_sigma_multi(gens, &st.encode(), &points, w, |_| (), rng)?;
+    let bps = (w.v.iter().zip(&w.gamma_v))
+        .map(|(v, g)| bp::prove_low_bits(&mut tr, gens, N_V, v, g, &mut n))
+        .collect::<Result<_, _>>()?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    Ok(sigma.with_ranges(bps, bp_b))
 }
 
 /// Native mirror of the on-chain multi-recipient verifier.
@@ -1673,6 +1976,136 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     ),
     ZError,
 > {
+    let (st, w) = build_multi(
+        key, header, decoy_fee, mode, false, recipients, y_aud, acc, balance, signer_gas, rng,
+    )?;
+    prove_built(gens, st, w, rng)
+}
+
+/// The pool deposit's transfer (overview §2, ZAP-0015 (7)): the multi-transfer relation under the pool opTag of `mode`,
+/// one leg of `v` to the sink key `h_pool` ([`crate::pool::h_pool`] of the header's `chainUid` and token, another key
+/// refused: ZAP-0015 (2); no UA, no registry lookup), `bindingTag = ZTX_V1_DIRECT` with `envelopeBinding =
+/// statementDigest` (the deposit's signed statement digest, never 0), no decoy fee (`minDecoyFee` does not apply), and
+/// on commit-reveal the memo's `toUA_1 = 0`. `header.fee` is the txFee.
+///
+/// Two steps (review Z-5): the digest covers the typed transfer (its salt, points and memo) and the leaf, so the
+/// transfer is built first ([`prepare_pool_deposit`], its `envelopeBinding` still 0, the salt hedged over the build
+/// without it: CTR-ZTH-0030's "as the prover holds it before the salt"), the caller computes the digest over
+/// [`PoolDeposit::statement`], and [`prove_pool_deposit`] proves that same transfer with the digest bound.
+pub struct PoolDeposit<C: ZCurve> {
+    st: MultiTransferStatement<C>,
+    w: MultiTransferWitness<C>,
+}
+
+impl<C: ZCurve> PoolDeposit<C> {
+    /// The transfer the deposit's statement digest is computed over (`envelopeBinding` still 0).
+    pub fn statement(&self) -> &MultiTransferStatement<C> {
+        &self.st
+    }
+
+    /// The sender memo (commit-reveal; empty otherwise).
+    pub fn memo(&self) -> &[u8] {
+        &self.w.memo
+    }
+}
+
+/// Step 1 of the pool deposit's transfer: the salt, the leg to `h_pool` and the memo, no proof.
+#[allow(clippy::too_many_arguments)]
+pub fn prepare_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
+    key: &ZetherKey<C>,
+    header: Header,
+    mode: TransferMode,
+    h_pool: G<C>,
+    v: u64,
+    y_aud: G<C>,
+    acc: Ciphertext<C>,
+    balance: u64,
+    rng: &mut R,
+) -> Result<PoolDeposit<C>, ZError> {
+    // ZAP-0015 (2) before anything is encrypted to the sink (review R2-1; `validate` repeats it in step 2)
+    if encode_point::<C>(&h_pool) != crate::pool::h_pool_bytes(&header.chain_uid, &header.token) {
+        return Err(ZError::BadStatement(
+            "pool deposit: the leg's key is not the token's H_pool",
+        ));
+    }
+    let header = Header {
+        binding: Binding::Unwrap([0u8; 32]),
+        ..header
+    };
+    let (st, w) = build_multi(
+        key,
+        header,
+        0,
+        mode,
+        true,
+        &[(h_pool, v)],
+        y_aud,
+        acc,
+        balance,
+        0,
+        rng,
+    )?;
+    Ok(PoolDeposit { st, w })
+}
+
+/// Step 2: the prepared transfer with `envelopeBinding = statement_digest`, checked and proved; nothing else changes.
+pub fn prove_pool_deposit<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    prep: PoolDeposit<C>,
+    statement_digest: [u8; 32],
+    rng: &mut R,
+) -> Result<
+    (
+        MultiTransferStatement<C>,
+        MultiTransferProof<C>,
+        MultiTransferWitness<C>,
+    ),
+    ZError,
+> {
+    if statement_digest == [0u8; 32] {
+        return Err(ZError::BadStatement("pool deposit: statementDigest = 0"));
+    }
+    let PoolDeposit { mut st, w } = prep;
+    st.header.binding = Binding::Unwrap(statement_digest);
+    prove_built(gens, st, w, rng)
+}
+
+/// The legs `(Y_j, C_out_j, C_aud_j, D_aud_j)` of the values `vs` under the shared `s` and each copy's own `t_j` (all `O`
+/// when `y_aud` is).
+pub(crate) fn encrypt_legs<C: ZCurve>(
+    keys: impl Iterator<Item = G<C>>,
+    vs: &[Fr<C>],
+    s: &Fr<C>,
+    y_aud: &G<C>,
+    t: &[Fr<C>],
+) -> Vec<Leg<C>> {
+    let (g, o, aud) = (generator::<C>(), G::<C>::zero(), !y_aud.is_zero());
+    keys.zip(vs)
+        .zip(t)
+        .map(|((y, v), t)| Leg {
+            y_t: y,
+            c_out: g * v + y * s,
+            c_aud: if aud { g * v + *y_aud * t } else { o },
+            d_aud: if aud { g * t } else { o },
+        })
+        .collect()
+}
+
+/// Build a multi transfer (salt, legs, memo) without its proof: the statement and the witness, `γ` still unset.
+#[allow(clippy::too_many_arguments)]
+fn build_multi<C: ZCurve, R: RngCore + CryptoRng>(
+    key: &ZetherKey<C>,
+    header: Header,
+    decoy_fee: u64,
+    mode: TransferMode,
+    pool: bool,
+    recipients: &[(G<C>, u64)],
+    y_aud: G<C>,
+    acc: Ciphertext<C>,
+    balance: u64,
+    signer_gas: u64,
+    rng: &mut R,
+) -> Result<(MultiTransferStatement<C>, MultiTransferWitness<C>), ZError> {
     let mut header = header;
     let g = generator::<C>();
     if acc.c - secret_mul(&acc.d, &key.x)? != g * Fr::<C>::from(balance) {
@@ -1693,7 +2126,12 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     let b_prime = (balance as u128)
         .checked_sub(total + header.fee as u128)
         .ok_or(ZError::BadStatement("insufficient balance"))? as u64;
-    let relayed = matches!(header.binding, Binding::Relayed(_));
+    // ABS-0011: a direct payment that names its auditor takes the relayed column, the safe side
+    let relayed = match header.binding {
+        Binding::Direct => false,
+        Binding::Relayed(_) => true,
+        Binding::Unwrap(_) => !pool,
+    };
     let aud = !y_aud.is_zero();
     check_gas::<C>(
         mode,
@@ -1708,8 +2146,9 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         &header,
         &key.ua(),
         if aud { recipients.len() } else { 0 },
+        &salt_context::<C>(&header, &acc, &y_aud, recipients),
         rng,
-    );
+    )?;
     let t = if aud {
         t
     } else {
@@ -1717,7 +2156,10 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
     };
     header.salt = salt;
     let memo = if mode == TransferMode::Hash {
-        seal_memo::<C>(&key.x, &header, &key.ua(), &salt, aud, recipients)
+        let to = recipients
+            .iter()
+            .map(|(y, v)| (*v, if pool { [0u8; 32] } else { ua_of::<C>(y) }));
+        seal_memo_to::<C>(&key.x, &header, &key.ua(), &salt, aud, to)?
     } else {
         Vec::new()
     };
@@ -1727,20 +2169,10 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         keccak256(&memo)
     };
     let vs: Vec<Fr<C>> = recipients.iter().map(|(_, v)| Fr::<C>::from(*v)).collect();
-    let o = G::<C>::zero();
-    let legs = recipients
-        .iter()
-        .zip(&vs)
-        .zip(&t)
-        .map(|(((y, _), v), t)| Leg {
-            y_t: *y,
-            c_out: g * *v + *y * s,
-            c_aud: if aud { g * *v + y_aud * *t } else { o },
-            d_aud: if aud { g * *t } else { o },
-        })
-        .collect();
+    let legs = encrypt_legs(recipients.iter().map(|(y, _)| *y), &vs, &s, &y_aud, &t);
     let st = MultiTransferStatement {
         mode,
+        pool,
         y_f: key.y,
         y_a: y_aud,
         acc,
@@ -1749,20 +2181,40 @@ pub fn prove_transfer_multi_ua<C: ZCurve, R: RngCore + CryptoRng>(
         legs,
         header,
     };
-    st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
     let w = MultiTransferWitness {
         x: key.x,
         s,
-        gamma_v: vs.iter().map(|_| n.next::<C>()).collect(),
+        gamma_v: Vec::new(),
         v: vs,
         t,
         b: Fr::<C>::from(balance),
         b_prime: Fr::<C>::from(b_prime),
-        gamma_b: n.next::<C>(),
+        gamma_b: Fr::<C>::zero(),
         memo,
         decoy_fee,
     };
+    Ok((st, w))
+}
+
+/// The statement's checks, the commitment blinds `γ` (hedged over the final statement) and the proof of a built
+/// transfer.
+fn prove_built<C: ZCurve, R: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    st: MultiTransferStatement<C>,
+    mut w: MultiTransferWitness<C>,
+    rng: &mut R,
+) -> Result<
+    (
+        MultiTransferStatement<C>,
+        MultiTransferProof<C>,
+        MultiTransferWitness<C>,
+    ),
+    ZError,
+> {
+    st.validate()?;
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&w.x], &st.encode()), rng)?;
+    w.gamma_v = w.v.iter().map(|_| n.next::<C>()).collect();
+    w.gamma_b = n.next::<C>();
     let p = prove_transfer_multi_core(gens, &st, &w, rng)?;
     Ok((st, p, w))
 }
@@ -1905,25 +2357,27 @@ pub fn prove_burn_core<C: ZCurve, R: RngCore + CryptoRng>(
     let mut n = Nonces::new(
         &witness_bytes::<C>(&[&w.x, &w.b_prime, &w.gamma_b], &stmt),
         rng,
-    );
-    let (k_x, k_b, k_gb) = (n.next::<C>(), n.next::<C>(), n.next::<C>());
+    )?;
+    // early audit CZT-3: the Σ nonces wiped on every exit
+    let ks: Zeroizing<[Fr<C>; 3]> = Zeroizing::new(std::array::from_fn(|_| n.next::<C>()));
+    let [k_x, k_b, k_gb] = &*ks;
     let v_b = g * w.b_prime + hb * w.gamma_b;
     let a_y = g * k_x;
-    let a_bal = g * k_b + secret_mul(&st.acc.d, &k_x)?;
+    let a_bal = g * k_b + secret_mul(&st.acc.d, k_x)?;
     let a_vb = g * k_b + hb * k_gb;
     let mut tr = Transcript::new();
     tr.absorb("statement", &stmt);
     tr.absorb("sigma.commit", &cat::<C>(&[&v_b, &a_y, &a_bal, &a_vb]));
     let c = nz_challenge::<C>(&mut tr, "sigma.c")?;
-    let bp_b = bp::prove_unchecked(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
+    let bp_b = bp::prove_low_bits(&mut tr, gens, N_B, &w.b_prime, &w.gamma_b, &mut n)?;
     Ok(BurnProof {
         v_b,
         a_y,
         a_bal,
         a_vb,
-        z_x: k_x + c * w.x,
-        z_b: k_b + c * w.b_prime,
-        z_gb: k_gb + c * w.gamma_b,
+        z_x: *k_x + c * w.x,
+        z_b: *k_b + c * w.b_prime,
+        z_gb: *k_gb + c * w.gamma_b,
         bp_b,
     })
 }
@@ -1974,7 +2428,7 @@ pub fn prove_burn<C: ZCurve, R: RngCore + CryptoRng>(
         acc,
     };
     st.validate()?;
-    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng);
+    let mut n = Nonces::new(&witness_bytes::<C>(&[&key.x], &st.encode()), rng)?;
     let w = BurnWitness {
         x: key.x,
         b: Fr::<C>::from(balance),
@@ -1983,4 +2437,233 @@ pub fn prove_burn<C: ZCurve, R: RngCore + CryptoRng>(
     };
     let p = prove_burn_core(gens, &st, &w, rng)?;
     Ok((st, p, w))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::curve::Bls12381;
+    use crate::elgamal::encrypt;
+    use crate::pool::h_pool;
+    use rand_chacha::rand_core::SeedableRng;
+    use rand_chacha::ChaCha20Rng;
+
+    /// Overview §2, ZAP-0015 (7): the multi-transfer builder under both pool opTags, `H_pool` the one receiver key,
+    /// `bindingTag = ZTX_V1_DIRECT` with `envelopeBinding = statementDigest`, the memo's `toUA_1 = 0`; the plain
+    /// multi-transfer decoder refuses a pool statement and the pool decoder a plain one.
+    #[test]
+    fn pool_tags_roundtrip() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64)).unwrap();
+        let (uid, token, digest) = ([0x24u8; 32], [0x11u8; 20], [0x5du8; 32]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        let hp = h_pool(&uid, &token);
+        let mut rng = ChaCha20Rng::seed_from_u64(42);
+        assert_ne!(op_tag_pool_deposit(true), op_tag_pool_deposit(false));
+        for mode in TransferMode::ALL {
+            let prep = prepare_pool_deposit(
+                &key,
+                header.clone(),
+                mode,
+                hp,
+                250_000,
+                G::<C>::zero(),
+                acc,
+                1_000_000,
+                &mut rng,
+            )
+            .unwrap();
+            let (st, p, w) = prove_pool_deposit(&gens, prep, digest, &mut rng).unwrap();
+            let b = st.encode();
+            assert_eq!(b[..32], op_tag_pool_deposit(mode == TransferMode::Bundle));
+            assert_eq!(b[160..192], keccak256(b"ZTX_V1_DIRECT"), "bindingTag");
+            assert_eq!(b[192..224], digest, "envelopeBinding = statementDigest");
+            assert_eq!(st.legs.len(), 1);
+            assert!(st.legs[0].y_t == hp);
+            let back = MultiTransferStatement::<C>::decode_pool(&b).unwrap();
+            assert!(back == st);
+            verify_transfer_multi(&gens, &back, &p).unwrap();
+            assert!(matches!(
+                MultiTransferStatement::<C>::decode(&b),
+                Err(ZError::BadStatement("opTag"))
+            ));
+            let mut plain = b.clone();
+            plain[..32].copy_from_slice(&mode.op_tag());
+            assert!(matches!(
+                MultiTransferStatement::<C>::decode_pool(&plain),
+                Err(ZError::BadStatement("opTag"))
+            ));
+            if mode == TransferMode::Hash {
+                let (_, _, legs) = open_memo::<C>(&key.x, &st.header, &key.ua(), &w.memo).unwrap();
+                assert_eq!(
+                    (legs[0].amount, legs[0].to_ua),
+                    (250_000, [0u8; 32]),
+                    "toUA_1 = 0"
+                );
+            }
+        }
+        let prep = prepare_pool_deposit(
+            &key,
+            header,
+            TransferMode::Bundle,
+            hp,
+            1,
+            G::<C>::zero(),
+            acc,
+            1_000_000,
+            &mut rng,
+        )
+        .unwrap();
+        let zero = prove_pool_deposit(&gens, prep, [0u8; 32], &mut rng);
+        assert!(matches!(zero, Err(ZError::BadStatement(_))));
+    }
+
+    /// Review Z-6 (ZAP-0015 (2) `PoolSinkKey`): the pool deposit's one leg must be this token's `H_pool`; another
+    /// token's sink, or any other key, is refused by the builder (before the amount is encrypted to it) and by the
+    /// statement check; the token's own sink is accepted.
+    #[test]
+    fn pool_sink_is_the_tokens() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64)).unwrap();
+        let (uid, token) = ([0x24u8; 32], [0x11u8; 20]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        let mut rng = ChaCha20Rng::seed_from_u64(43);
+        let mut deposit = |sink: G<C>| {
+            let prep = prepare_pool_deposit(
+                &key,
+                header.clone(),
+                TransferMode::Bundle,
+                sink,
+                250_000,
+                G::<C>::zero(),
+                acc,
+                1_000_000,
+                &mut rng,
+            )?;
+            prove_pool_deposit(&gens, prep, [0x5d; 32], &mut rng)
+        };
+        let (st, _, _) = deposit(h_pool(&uid, &token)).unwrap();
+        for (name, sink) in [
+            ("another token's sink", h_pool(&uid, &[0x12; 20])),
+            ("another chain's sink", h_pool(&[0x25; 32], &token)),
+            ("an account key", key.y),
+        ] {
+            assert!(
+                matches!(deposit(sink), Err(ZError::BadStatement(_))),
+                "{name} accepted"
+            );
+            // refused by step 1 in both modes, before the amount is encrypted to it (review R2-1, CX2 A-1)
+            for mode in [TransferMode::Bundle, TransferMode::Hash] {
+                let prep = prepare_pool_deposit(
+                    &key,
+                    header.clone(),
+                    mode,
+                    sink,
+                    250_000,
+                    G::<C>::zero(),
+                    acc,
+                    1_000_000,
+                    &mut ChaCha20Rng::seed_from_u64(44),
+                );
+                assert!(
+                    matches!(prep, Err(ZError::BadStatement(_))),
+                    "{name}, {mode:?}: prepared, the amount encrypted to it"
+                );
+            }
+            let mut bad = st.clone();
+            bad.legs[0].y_t = sink;
+            assert!(bad.validate().is_err(), "{name} passed the statement check");
+        }
+    }
+
+    /// Review Z-5 (Codex A-7, X-3, C-1, E-1): the pool deposit's transfer is built once, its digest computed over it, and
+    /// that same transfer proved with the digest bound: under either digest every field but `envelopeBinding` is the
+    /// prepared one, in both storage modes, and the proof verifies.
+    #[test]
+    fn pool_transfer_independent_of_digest() {
+        type C = Bls12381;
+        let gens = Gens::<C>::new();
+        let key = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+        let acc = encrypt(&key.y, 1_000_000, &Fr::<C>::from(987_654_321u64)).unwrap();
+        let (uid, token) = ([0x24u8; 32], [0x11u8; 20]);
+        let header = Header {
+            chain_id: 31337,
+            chain_uid: uid,
+            token,
+            binding: Binding::Direct,
+            send_counter: 3,
+            acc_seq: 5,
+            fee: 0,
+            beneficiary: [0; 32],
+            amount: 0,
+            recipient: [0; 32],
+            salt: [0; 16],
+            memo_hash: [0; 32],
+            valid_until_block: 1_000,
+        };
+        for mode in TransferMode::ALL {
+            let prep = || {
+                prepare_pool_deposit(
+                    &key,
+                    header.clone(),
+                    mode,
+                    h_pool(&uid, &token),
+                    250_000,
+                    G::<C>::zero(),
+                    acc,
+                    1_000_000,
+                    &mut ChaCha20Rng::seed_from_u64(44),
+                )
+                .unwrap()
+            };
+            let built = prep().statement().clone();
+            // the caller's digest of the built transfer (a stand-in for §5's typed digest)
+            let digest = keccak256(&built.encode());
+            for d in [digest, [0x5e; 32]] {
+                let (st, p, _) =
+                    prove_pool_deposit(&gens, prep(), d, &mut ChaCha20Rng::seed_from_u64(45))
+                        .unwrap();
+                let mut back = st.clone();
+                back.header.binding = Binding::Unwrap([0u8; 32]);
+                assert!(
+                    back == built,
+                    "{mode:?}: the proved transfer is not the prepared one"
+                );
+                assert_eq!(st.encode()[192..224], d, "envelopeBinding");
+                verify_transfer_multi(&gens, &st, &p).unwrap();
+            }
+        }
+    }
 }

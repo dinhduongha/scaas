@@ -1,0 +1,30 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-07)
+# workflow pqz-gate.yml (ARCH-POS-26), run https://github.com/dinhduongha/scaas/actions/runs/47695781208
+# branch pqz-gate/2026-12-07-l0l1-final on pqz-anonymity-build 2174db87f (the pool L0+L1 final core tree; plan
+# 2026-12-02-pqz-anonymity-l0-l1, Task 28); two parts per set (a: kat..diff, b: fnv..fuzz), one runner each; every
+# tree id n<set>-157a01efb9b18767. CI run 47695771494 on the same commit: 70/70 green (one dart keystore timeout on
+# attempt 1, green on rerun).
+# Affected-steps rerun on top of it: the rv3 fix d6071400b changes pqz-core/ffi/tests/pool_oom.rs only, compiled only
+# under feature test-hooks (the crate cfg, line 8; owner 2026-11-16: affected steps, no full gate). Its step, ffi at
+# n2304-kmax4096, n2048-kmax1024, n2560-kmax16384 (the sets with a pool), rc 0 each:
+# runs/2026-12-07-pqz-pool-rv3-ffi-step-summary.txt (feb0d6770). The other commits after 2174db87f touch no gated path
+# (calibration inputs under pqz-core/nethermind, specs, plan, runs/ records).
+# Per-step logs are in the run's artifacts; nothing local is committed. Cell: rc, parts ok (time).
+
+step | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+--- | --- | --- | --- | ---
+kat | 0 (0h0m23s) | 0 (0h0m19s) | 0 (0h0m11s) | 0 (0h0m17s)
+tbox | 0 (0h1m32s) | 0 (0h2m23s) | 0 (0h1m34s) | 0 (0h2m22s)
+sv | 0 (0h3m6s) | 0 (0h5m24s) | 0 (0h3m31s) | 0 (0h6m31s)
+ct | 0 (0h18m4s) | 0 (0h31m20s) | 0 (0h18m9s) | 0 (0h44m27s)
+cth | 0, 2 ok (0h5m20s) | 0, 2 ok (0h10m10s) | 0, 2 ok (0h5m1s) | skipped (no PQZH in the set)
+ub | 0 (0h0m43s) | 0 (0h1m5s) | 0 (0h0m38s) | 0 (0h0m59s)
+diff | 0, 3 ok (0h54m51s) | 0, 3 ok (1h36m4s) | 0, 3 ok (1h12m59s) | 0, 3 ok (2h7m11s)
+fnv | 0, 3 ok (0h7m41s) | 0, 3 ok (0h9m24s) | 0, 3 ok (0h10m13s) | 0, 4 ok (0h17m13s)
+vectors | 0, 8 ok (0h14m14s) | 0, 8 ok (0h24m16s) | 0, 8 ok (0h24m26s) | 0, 6 ok (0h31m8s)
+ffi | 0, 5 ok (0h9m27s) | 0, 5 ok (0h13m59s) | 0, 5 ok (0h11m53s) | 0, 5 ok (0h9m9s)
+rust | 0, 25 ok (0h44m1s) | 0, 25 ok (0h54m41s) | 0, 25 ok (1h2m2s) | 0, 25 ok (1h2m50s)
+cargo | 0, 3 ok (0h5m22s) | 0, 3 ok (0h8m44s) | 0, 3 ok (0h7m45s) | 0, 1 ok (0h0m1s)
+xcheck | 0, 2 ok (0h1m29s) | 0, 1 ok (0h0m20s) | 0, 1 ok (0h0m20s) | skipped (no PQZH in the set)
+fuzz | 0, 11 ok (0h21m52s) | 0, 11 ok (0h36m11s) | 0, 11 ok (0h23m56s) | 0, 11 ok (0h17m0s)
+gate | PASS | PASS | PASS | PASS

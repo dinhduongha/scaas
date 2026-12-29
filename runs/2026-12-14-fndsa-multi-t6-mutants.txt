@@ -1,0 +1,13 @@
+# t6 mutants at commit f6aba87cc (name | outcome | test)
+the count comparison skipped (Aerie RecordCount) | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact frames_other_than_the_round3_per_record_frame_are_bad_frame'
+the common-salt frame accepted | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact the_common_salt_frame_is_bad_frame'
+a key coefficient bound <= q | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact bad_keys_name_their_record'
+the message applied to all records but the last | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact control_verifies'
+the keys sliced one byte off | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact control_verifies'
+a refusal turned into valid | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact a_changed_statement_or_salt_is_rejected'
+the trailing-byte check skipped (Aerie read_pcs_section) | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact frames_other_than_the_round3_per_record_frame_are_bad_frame'
+the wrapper kept per k | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test sequence_1_8_1 -- --exact verdicts_do_not_depend_on_earlier_calls'
+the upper length bound taken as the proof's bound without the keys | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact length_bounds_are_the_specs'
+the key header's degree check dropped: the other parameter set's key | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --lib -- --exact tests::a_key_of_the_other_parameter_set_is_refused'
+the key header's degree check dropped: a 0x0a header in the input | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact bad_keys_name_their_record'
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded

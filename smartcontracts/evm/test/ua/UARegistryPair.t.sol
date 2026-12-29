@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {UACall} from "./UACall.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UARegistryCoreLib} from "../../src/ua/UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "../../src/ua/UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "../../src/ua/UARegistryRegLib.sol";
+import {UARegistryPayLib} from "../../src/ua/UARegistryPayLib.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UARegistryBase} from "./UARegistryBase.sol";
 import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
@@ -207,7 +209,7 @@ contract UARegistryPairTest is UARegistryBase {
         (address k, address r, bytes32 ua) =
             (address(UARegistryAuxLib), address(UARegistryCoreLib), bytes32(uint256(7)));
         _routed(k, r, UARegistryAuxLib.registrationOf.selector); // D1 (owner 2026-11-15): moved from the core library
-        reg.registrationOf(ua);
+        UACall.registrationOf(address(reg), ua);
         _routed(r, k, UARegistryCoreLib.uaCount.selector);
         reg.uaCount(0x0103);
         // spec 2026-11-19-registry-verify-only-kinds §11.2 (controller call): the PQZ readers moved to the core library (Aux's size)
@@ -232,6 +234,20 @@ contract UARegistryPairTest is UARegistryBase {
         _try(abi.encodeCall(UARegistry.uaAt, (0x0103, 0)));
         reg.uaPage(0x0103, 0, 4);
         _try(abi.encodeCall(UARegistry.uaIndex, (ua)));
+        // PQZ pool L2 plan Task 25-0 (owner 2026-12-06): the typed key reads no contract makes on chain run in the fourth library
+        bytes4[4] memory pay = [
+            UARegistryPayLib.keyOf.selector,
+            UARegistryPayLib.kemKeyOf.selector,
+            UARegistryPayLib.muSig2KeyOf.selector,
+            UARegistryPayLib.frostKeyOf.selector
+        ];
+        for (uint256 i; i < pay.length; ++i) {
+            _routed(address(UARegistryPayLib), k, pay[i]);
+        }
+        reg.keyOf(ua);
+        reg.kemKeyOf(ua);
+        reg.muSig2KeyOf(ua);
+        reg.frostKeyOf(ua);
     }
 
     function test_b_hotViewsRunInNoLibrary() public {
@@ -240,20 +256,17 @@ contract UARegistryPairTest is UARegistryBase {
         vm.expectCall(address(UARegistryCoreLib), "", 0);
         vm.expectCall(address(UARegistryAuxLib), "", 0);
         vm.expectCall(address(UARegistryRegLib), "", 0);
+        vm.expectCall(address(UARegistryPayLib), "", 0);
         _try(abi.encodeCall(UARegistry.requireAuthorized, (ua, bytes32(0), bytes32(0), none)));
         reg.kindOf(ua);
         reg.recordOf(ua);
         reg.checkedOf(ua);
-        reg.keyOf(ua);
         reg.keyOwner(ua);
         reg.pqzKeyOf(ua);
-        reg.kemKeyOf(ua);
         reg.msigOf(ua);
         reg.memberAccepted(ua, 0);
         reg.memberSigHashOf(ua, 0);
         reg.uaAuthDigest(ua, bytes32(0), bytes32(0));
-        reg.muSig2KeyOf(ua);
-        reg.frostKeyOf(ua);
     }
 
     /// The registry library split (owner 2026-11-19, candidate (2)): the `register` forms run in `UARegistryRegLib`, never in the
@@ -375,7 +388,7 @@ contract UARegistryPairTest is UARegistryBase {
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](2);
         c[0] = UARegistry.KindConfig(0x0101, address(mock), 400_000, false, 0);
         c[1] = UARegistry.KindConfig(
-            UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "")), 4_250_000, false, 0
+            UAKinds.MLDSA44, address(new MldsaVerifier(UAKinds.MLDSA44, address(0), "", "", 0)), 4_250_000, false, 0
         );
         UARegistry r = _deploy(REG_C, chainUidA, address(0), false, BUDGET, address(0), true, c);
         vm.expectCall(address(UARegistryRegLib), abi.encodeWithSelector(UARegistryRegLib.keyUa.selector), 1);

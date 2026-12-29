@@ -1,0 +1,6 @@
+# 6 mutants at commit e7b464ca4 (name | outcome | test)
+P4's variable check inspects the verifier instead of the node | killed | python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py bundle; r=$?; kill $S; exit $r
+the verifier started with its password in a variable | killed | python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py bundle; r=$?; kill $S; exit $r
+a P7 negative on the healthy configuration | killed | python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py bundle; r=$?; kill $S; exit $r
+the stand-in's key check removed | killed | python3 -I docker/e2e.py standin >/dev/null 2>&1 & S=$!; python3 -I docker/e2e.py bundle; r=$?; kill $S; exit $r
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

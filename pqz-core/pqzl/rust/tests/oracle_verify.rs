@@ -129,8 +129,11 @@ fn mutated_eq_c() {
     eprintln!("mutated_eq_c: {done} outputs, Rust = C ({acc} accepted by both)");
 }
 
+/// early audit 2026-12-02 Fable PQL-1 (d): the committed cheating fixtures reach the C specialised verifier too
+/// (`pqz_verify_fast`), not only the C generic one
 #[test]
 fn cheating_eq_c() {
+    use pqzl::c_oracle::c_verify_fast;
     let mut ctx = Ctx::new();
     for (case, op, stmt, proof, honest) in common::cheating() {
         assert_eq!(
@@ -138,6 +141,7 @@ fn cheating_eq_c() {
             (honest, honest),
             "{case}"
         );
+        assert_eq!(c_verify_fast(op, &stmt, &proof), honest, "{case}: C fast");
     }
 }
 

@@ -230,24 +230,26 @@ impl Vault {
         pin: &str,
         prf: Option<&PrfEnvelope>,
     ) -> Result<(Vault, Dek)> {
-        check_passphrase(pin)?;
-        if !is_vault_id(id) || (prf.is_some() && key_locked(label)) {
-            return Err(Error::Argument);
-        }
-        let dek = Zeroizing::new(random::<32>()?);
-        let data = gcm_seal(&dek, secret, &aad(id, label, "data"))?;
-        let pin = pin_envelope(id, label, &dek, pin)?;
-        let prf = prf.map(|p| prf_envelope(id, label, &dek, p)).transpose()?;
-        Ok((
-            Vault {
-                id: id.to_owned(),
-                label: label.to_owned(),
-                data,
-                pin,
-                prf,
-            },
-            dek,
-        ))
+        super::store::cleared(|| {
+            check_passphrase(pin)?;
+            if !is_vault_id(id) || (prf.is_some() && key_locked(label)) {
+                return Err(Error::Argument);
+            }
+            let dek = Zeroizing::new(random::<32>()?);
+            let data = gcm_seal(&dek, secret, &aad(id, label, "data"))?;
+            let pin = pin_envelope(id, label, &dek, pin)?;
+            let prf = prf.map(|p| prf_envelope(id, label, &dek, p)).transpose()?;
+            Ok((
+                Vault {
+                    id: id.to_owned(),
+                    label: label.to_owned(),
+                    data,
+                    pin,
+                    prf,
+                },
+                dek,
+            ))
+        })
     }
 
     /// This vault with `data` replaced by `secret` sealed under `dek` (its DEK) and a fresh IV, both envelopes kept.
@@ -262,7 +264,7 @@ impl Vault {
     /// PRF envelopes are kept byte for byte, so a session opened by either can persist a change and both still open it
     /// (clientkeys `resealData`; scaas-sdk spec §6.10). Errors as [`Vault::open`].
     pub fn reseal_data(&self, unlock: Unlock, secret: &[u8]) -> Result<Vault> {
-        self.with_data(&*self.dek(unlock)?, secret)
+        super::store::cleared(|| self.with_data(&*self.dek(unlock)?, secret))
     }
 
     /// The DEK: the PRF envelope (`Argument` if the vault has none) or the pin envelope, its parameters checked before scrypt
@@ -299,25 +301,29 @@ impl Vault {
 
     /// [`Vault::open`] and the DEK.
     pub(crate) fn open_dek(&self, unlock: Unlock) -> Result<(Zeroizing<Vec<u8>>, Dek)> {
-        let dek = self.dek(unlock)?;
-        Ok((
-            gcm_open(&dek, &self.data, &aad(&self.id, &self.label, "data"))?,
-            dek,
-        ))
+        super::store::cleared(|| {
+            let dek = self.dek(unlock)?;
+            Ok((
+                gcm_open(&dek, &self.data, &aad(&self.id, &self.label, "data"))?,
+                dek,
+            ))
+        })
     }
 
     /// [`Vault::open_dek`] through the PRF envelope with its key-encryption key `kek` already derived ([`prf_key`]): `Argument`
     /// for a vault without a PRF envelope, `VaultOpen` for another key or an altered envelope.
     pub(crate) fn open_dek_prf_kek(&self, kek: &[u8; 32]) -> Result<(Zeroizing<Vec<u8>>, Dek)> {
-        let p = self.prf.as_ref().ok_or(Error::Argument)?;
-        let dek = key32(
-            gcm_open(kek, &p.sealed, &aad(&self.id, &self.label, "prf"))?,
-            Error::VaultOpen,
-        )?;
-        Ok((
-            gcm_open(&dek, &self.data, &aad(&self.id, &self.label, "data"))?,
-            dek,
-        ))
+        super::store::cleared(|| {
+            let p = self.prf.as_ref().ok_or(Error::Argument)?;
+            let dek = key32(
+                gcm_open(kek, &p.sealed, &aad(&self.id, &self.label, "prf"))?,
+                Error::VaultOpen,
+            )?;
+            Ok((
+                gcm_open(&dek, &self.data, &aad(&self.id, &self.label, "data"))?,
+                dek,
+            ))
+        })
     }
 
     /// What the vault holds: `seed`, `manifest`, `native-import:<network>:<n>`, …
@@ -339,23 +345,27 @@ impl Vault {
     /// envelopes are untouched. It rotates the passphrase KEK, **not** the DEK: it revokes nothing from someone who learnt the
     /// DEK (C-12); a DEK compromise needs a new vault.
     pub fn rewrap_pin(&self, old: &str, new: &str) -> Result<Vault> {
-        check_passphrase(new)?;
-        let dek = self.dek(Unlock::VaultPassphrase(old))?;
-        Ok(Vault {
-            pin: pin_envelope(&self.id, &self.label, &dek, new)?,
-            ..self.clone()
+        super::store::cleared(|| {
+            check_passphrase(new)?;
+            let dek = self.dek(Unlock::VaultPassphrase(old))?;
+            Ok(Vault {
+                pin: pin_envelope(&self.id, &self.label, &dek, new)?,
+                ..self.clone()
+            })
         })
     }
 
     /// The vault with a PRF envelope (replacing one it had), opened by the passphrase once; `Argument` for a key-locked label.
     pub fn enable_prf(&self, pin: &str, prf: &PrfEnvelope) -> Result<Vault> {
-        if key_locked(&self.label) {
-            return Err(Error::Argument);
-        }
-        let dek = self.dek(Unlock::VaultPassphrase(pin))?;
-        Ok(Vault {
-            prf: Some(prf_envelope(&self.id, &self.label, &dek, prf)?),
-            ..self.clone()
+        super::store::cleared(|| {
+            if key_locked(&self.label) {
+                return Err(Error::Argument);
+            }
+            let dek = self.dek(Unlock::VaultPassphrase(pin))?;
+            Ok(Vault {
+                prf: Some(prf_envelope(&self.id, &self.label, &dek, prf)?),
+                ..self.clone()
+            })
         })
     }
 

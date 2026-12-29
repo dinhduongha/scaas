@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# Foundry from its GitHub release tarball, checked against the sha256 pinned below, the download retried. It replaces
+# foundry-rs/foundry-toolchain, whose `foundryup --install` failed often on CI fetching the release's attestation file
+# (HTTP 618); the tarball's sha256 here is the same pin. A Foundry bump adds its tarball's sha256 (the release's
+# `foundry_<v>_linux_amd64.tar.gz` digest); an unpinned version fails.
+name: foundry
+description: Foundry at a pinned release (linux amd64), its tarball checked by sha256
+inputs:
+  version:
+    description: the Foundry release tag, e.g. v1.9.0
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: install Foundry ${{ inputs.version }}
+      shell: bash
+      env:
+        V: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        [ "$RUNNER_OS-$RUNNER_ARCH" = Linux-X64 ] || { echo "::error::Linux X64 runners only"; exit 1; }
+        case "$V" in
+          v1.9.0) SHA=8d17599b42e3139f1a9c171be3798c4ed8e743ae17b84cc3435e57bf2a51ae99 ;;
+          *) echo "::error::no sha256 pinned for Foundry $V in .github/actions/foundry/action.yml"; exit 1 ;;
+        esac
+        T=$(mktemp -d)
+        F="foundry_${V}_linux_amd64.tar.gz"
+        curl --proto '=https' --tlsv1.2 -fsSL --retry 8 --retry-all-errors --retry-delay 5 \
+          -o "$T/$F" "https://github.com/foundry-rs/foundry/releases/download/$V/$F"
+        echo "$SHA  $T/$F" | sha256sum -c -
+        mkdir -p "$HOME/.foundry/bin"
+        tar -xzf "$T/$F" -C "$HOME/.foundry/bin"
+        rm -rf "$T"
+        echo "$HOME/.foundry/bin" >> "$GITHUB_PATH"
+        "$HOME/.foundry/bin/forge" --version

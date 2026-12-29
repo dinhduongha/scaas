@@ -1,0 +1,8 @@
+# 26 mutants at commit 4de27ec70 (name | outcome | test)
+vw-page-skips-excluded | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolViews.t.sol' --match-test 'test_pagesInOrder'
+vw-spends-without-credit | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolViews.t.sol' --match-test 'test_recoveryNeedsNoKeyedRead'
+vw-page-clamped | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolViews.t.sol' --match-test 'test_pageBound'
+sel-pool-entry-on-mtx-list | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolViews.t.sol' --match-test 'test_noPoolSelectorOnAllowLists'
+abi-exclude-on-plain-face | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolViews.t.sol' --match-test 'test_plainFaces_haveNoPoolExclude|test_everyEntryDeclaredOnItsKinds'
+sel-audit-row-dropped | killed | ../../scripts/capped forge test --match-path 'test/governance/SelectorAudit.t.sol' --match-test 'test_zetherPoolRowsAsZap0084|test_everySelectorIsClassified'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

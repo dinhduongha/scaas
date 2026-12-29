@@ -34,6 +34,9 @@ const E_RELAY_UNKNOWN = 744 // no escrow for (payer, ref)
 const E_RELAY_EARLY = 745 // RelayRefund of a funded escrow before the deadline
 
 const RELAY_TIMEOUT = 3600 // the latest deadline a RelayCall may set, seconds after it arrives
+// The largest served call, in distinct cells (an honest one with a W5R1 StateInit is 29): the router and the executor
+// walk the call several times, so its size bounds their gas; above it the gas constants would not hold (review T-1).
+const MAX_CALL_CELLS = 64
 const SETTLE_RING = 16 // settlements kept to undo on a bounce (it arrives in the next transaction)
 
 struct Escrow {
@@ -116,6 +119,16 @@ fun Router.save(self) {
 struct CodeSet {
     wallet: int
     mandate: int
+}
+
+/// The whole code set fixed at deploy (review T-4): what a deployer checks against `node scripts/codes.js`.
+struct FullCodeSet {
+    walletHash: int
+    walletDepth: int
+    walletCells: int
+    walletBits: int
+    mandateHash: int
+    executorHash: int
 }
 
 struct Budget {
@@ -206,6 +219,8 @@ fun RouterCodes.relayBudget(self, msg: RelayCall, t: RelayCallTail, extra: int):
 /// The target is a SCaaS contract of our code set (its StateInit derives its address), and the call one of its
 /// served fee-less entries, its excess back to the executor (the relayer's TON), never a router-bound op (R18).
 fun RouterCodes.servedCall(self, msg: RelayCall, t: RelayCallTail, from: address) {
+    val (_c, _b, _r, small) = t.call.calculateSize(MAX_CALL_CELLS);
+    assert (small) throw E_RELAY_SHAPE;
     val target: AutoDeployAddress = { stateInit: msg.targetInit };
     assert (target.calculateAddress() == msg.target) throw E_RELAY_SHAPE;
     val code = msg.targetInit.code.hash();
@@ -510,4 +525,12 @@ get fun get_exec_keep(): int {
 get fun get_codes(): CodeSet {
     val c = Router.load().codes.load();
     return { wallet: c.wallet.hash, mandate: c.mandateHash };
+}
+
+get fun get_code_set(): FullCodeSet {
+    val c = Router.load().codes.load();
+    return {
+        walletHash: c.wallet.hash, walletDepth: c.wallet.depth, walletCells: c.walletCells, walletBits: c.walletBits,
+        mandateHash: c.mandateHash, executorHash: c.executorCode.hash(),
+    };
 }

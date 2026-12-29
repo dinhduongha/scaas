@@ -317,12 +317,12 @@ async fn b3_node_list() {
         live != "0" && blank == "0",
         "the control: the nodes disagree ({live} / {blank})"
     );
-    let profiles = json!({"chain_profiles": [
-        w.profile(chain::CHAIN, &[&dead, &w.chain.rpc], "failover"),
-        w.profile("anvil-majority", &[&w.chain.rpc, &other], "strict_majority"),
+    let chain_profiles = json!({"chain_profiles": [
+        w.chain_profile(chain::CHAIN, &[&dead, &w.chain.rpc], "failover"),
+        w.chain_profile("anvil-majority", &[&w.chain.rpc, &other], "strict_majority"),
     ]})
     .to_string();
-    let mut a = w.instance_with(0, &profiles).await;
+    let mut a = w.instance_with(0, &chain_profiles).await;
     a.unlock();
     assert_eq!(
         a.balances("payer"),
@@ -356,7 +356,7 @@ async fn b3_node_list() {
 async fn b3_register() {
     let w = World::chain(1).await;
     let mut a = w
-        .instance_extra(0, &w.profiles, &[(7, chain::FNDSA512, "fresh")])
+        .instance_extra(0, &w.chain_profiles, &[(7, chain::FNDSA512, "fresh")])
         .await;
     a.unlock();
     let register = |a: &mut Instance| {
@@ -503,7 +503,7 @@ async fn b3_tokens() {
     group::clock_to_now(&w);
     let ua1 = w.mes[1].ua.clone();
     let mut a = w
-        .instance_extra(0, &w.profiles, &[(1, chain::KIND, "ua1")])
+        .instance_extra(0, &w.chain_profiles, &[(1, chain::KIND, "ua1")])
         .await;
     a.unlock();
     let payer = payer_address();

@@ -64,6 +64,7 @@ def main():
         ("ua_registry_core_lib", "UARegistryCoreLib"),
         ("ua_registry_aux_lib", "UARegistryAuxLib"),
         ("ua_registry_reg_lib", "UARegistryRegLib"),
+        ("ua_registry_pay_lib", "UARegistryPayLib"),
         ("governance_router", "GovernanceRouter"),
         ("token_factory", "OpenFactory"),
         ("open_factory_lib", "OpenFactoryLib"),
@@ -77,6 +78,10 @@ def main():
         ("zether_verifier_bls12381", "ZetherTransferVerifierBls12381"),
         ("zether_burn_verifier_bls12381", "ZetherBurnVerifierBls12381"),
         ("zether_inner_product_verifier_bls12381", "ZetherInnerProductVerifierBls12381"),
+        ("zether_tax_inner_product_verifier_bls12381", "ZetherTaxInnerProductVerifierBls12381"),
+        ("zether_tax_verifier_bls12381", "ZetherTaxVerifierBls12381"),  # ZTX-0025
+        ("zether_pool_verifier_set", "ZetherPoolVerifier"),  # zether-pool L2 Task 31
+        ("zether_pool_tax_verifier", "ZetherPoolTaxVerifier"),  # ZTX-0025
         ("dex_implementation", "SCaaSDex"),
         ("demo_token", "NormalToken"),
         ("demo_token_2", "NormalToken"),

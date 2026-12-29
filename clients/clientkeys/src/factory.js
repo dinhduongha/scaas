@@ -4,7 +4,7 @@
 // env appended to every clone's code. Against smartcontracts/vectors/factory/create3_kat.json (written by forge,
 // Create3Kat.t.sol). The address says nothing about the version, the code or the configuration on a chain: read
 // `infoOf(addr)` and the instance per chain (spec §4.3). UNAUDITED.
-import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes } from "./bytes.js";
+import { hex, fromHex, keccak_256, concatBytes, abiEncode, utf8ToBytes, intOf } from "./bytes.js";
 
 /** `PUSH8 363d3d37363d34f0 RETURNDATASIZE MSTORE PUSH1 8 PUSH1 24 RETURN`: deposits the proxy's runtime. */
 export const PROXY_INITCODE = "0x67363d3d37363d34f03d5260086018f3";
@@ -47,9 +47,9 @@ export function create3Address({ factory, creatorId, contractClass, kind, salt }
 }
 
 /** The env bytes of a clone: `chainUid ‖ registry ‖ govRouter ‖ smartKeyAccountImpl ‖ hedera ‖ nDeps ‖ deps ‖ nParams ‖
- *  params` (at most 4 deps, 2 params). */
+ *  params` (at most 7 deps, 2 params; ZTX-0025, was 5). */
 export function chainEnvBytes({ chainUid, registry, govRouter, smartKeyAccountImpl, hedera, deps = [], params = [] }) {
-  if (deps.length > 4 || params.length > 2) throw new Error("ChainEnv: at most 4 deps and 2 params");
+  if (deps.length > 7 || params.length > 2) throw new Error("ChainEnv: at most 7 deps and 2 params");
   return concatBytes(
     b32(chainUid, "chainUid"),
     addr(registry),
@@ -157,7 +157,34 @@ const CONF = [
   ["verifierFeeMax", "uint64"],
   ["pqzOwnKey", "bool"],
   ["pqzOpening", "bool"],
-]; // the three-key model (CTR-PQZ-0037)
+  // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, `pqzPool` then `zetherPool`, every field named (`mode` too)
+  [
+    "pqzPool",
+    [
+      ["mode", "uint8"],
+      ["hashMatrix", "uint8"],
+      ["hashKind", "uint8"],
+      ["ragequitMode", "uint8"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["auditorLink", "bool"],
+      ["denominations", { of: "uint64" }],
+      ["maxFee", "uint64"],
+    ],
+  ],
+  [
+    "zetherPool",
+    [
+      ["mode", "uint8"],
+      ["denominations", { of: "uint64" }],
+      ["ragequitMode", "uint8"],
+      ["auditorLink", "bool"],
+      ["associationMode", "uint8"],
+      ["aspUA", "bytes32"],
+      ["depositProofSystem", "uint8"],
+    ],
+  ],
+]; // the three-key model (CTR-PQZ-0037); the pool fields (PQP-0001, ZAP-0001)
 const REG = [
   ["complianceRegistry", "address"],
   ["requiredFlags", "uint64"],
@@ -212,7 +239,9 @@ function valueOf(t, v, path) {
     return t.map(([n, x]) => valueOf(x, v[n], `${path}.${n}`));
   }
   if (t.startsWith("uint")) {
-    const n = BigInt(v);
+    // review R2 E-9: an integer as given (a bigint, a safe integer, decimal digits); `BigInt("")` / `BigInt(false)` are 0,
+    // which would sign a pool's DEFAULT from a malformed mode
+    const n = intOf(v, path);
     if (n < 0n || n >= 1n << BigInt(t.slice(4))) throw new Error(`${path}: out of ${t}`);
     return n;
   }
@@ -249,4 +278,57 @@ export function instanceInitCall(contractClass, kind, config) {
   const w = new Uint8Array(32);
   w[31] = v;
   return hex(concatBytes(keccak_256(utf8ToBytes("initialize(bytes32,uint8)")).subarray(0, 4), owner, w));
+}
+
+// Public wraps (PWR-0004, PWR-0015; ua-rs `factory.rs`): `wrapKind` is "zether" or "pqz" (the ABI's `PublicWrapKind` 0 / 1),
+// the token kind 3 / 5 lives only inside the address formula. Against public_wraps.json (PWR-0016).
+const WRAP_KINDS = { zether: { abi: 0, tokenKind: 3 }, pqz: { abi: 1, tokenKind: 5 } };
+const wrapKindOf = (k) => {
+  if (!Object.hasOwn(WRAP_KINDS, k)) throw new Error(`PublicWrapKind: "zether" or "pqz", not ${String(k)}`);
+  return WRAP_KINDS[k];
+};
+
+/** The public creation's salt `keccak256(abi.encode(underlying, uint8(d)))`, `d` 0, 2 or 6 (else `PublicWrapD`). */
+export function publicWrapSalt({ underlying, d }) {
+  if (![0, 2, 6].includes(d)) throw new Error(`PublicWrapD: 0, 2 or 6, not ${d}`);
+  return hex(keccak_256(abiEncode(["address", "uint8"], [hex(addr(underlying)), BigInt(d)])));
+}
+
+/** The public wrap of `(underlying, wrapKind, d)` made by `factory`: the CREATE3 instance under the public creator id
+ *  `bytes32(uint256(uint160(factory)))`, class `CLASS_TOKEN`, the token kind 3 / 5. It proves the arithmetic, not that the
+ *  wrap exists. */
+export function publicWrapAddress({ factory, underlying, wrapKind, d }) {
+  const { tokenKind } = wrapKindOf(wrapKind);
+  const salt = publicWrapSalt({ underlying, d });
+  const creatorId = "0x" + "00".repeat(12) + hex(addr(factory)).slice(2);
+  return create3Address({ factory, creatorId, contractClass: CLASS_TOKEN, kind: tokenKind, salt }).instance;
+}
+
+/** `createPublicWraps(address underlying, uint8 kind)`'s calldata, from its named fields. */
+export function createPublicWrapsCalldata({ underlying, wrapKind }) {
+  const { abi } = wrapKindOf(wrapKind);
+  const sel = keccak_256(utf8ToBytes("createPublicWraps(address,uint8)")).slice(0, 4);
+  return hex(concatBytes(sel, abiEncode(["address", "uint8"], [hex(addr(underlying)), BigInt(abi)])));
+}
+
+const addressWords = (ret, n) => {
+  const b = fromHex(ret);
+  if (b.length !== 32 * n) throw new Error(`PublicWrapLength: ${32 * n} bytes, not ${b.length}`);
+  return Array.from({ length: n }, (_, i) => {
+    const w = b.subarray(32 * i, 32 * i + 32);
+    if (w.subarray(0, 12).some((x) => x !== 0)) throw new Error(`PublicWrapNotAnAddress: word ${i}`);
+    return hex(w.subarray(12));
+  });
+};
+
+/** `publicWraps(underlying)`'s return: exactly six address words (192 bytes), into `{zether: {d0, d2, d6}, pqz: {…}}`. */
+export function decodePublicWraps(ret) {
+  const [z0, z2, z6, p0, p2, p6] = addressWords(ret, 6);
+  return { zether: { d0: z0, d2: z2, d6: z6 }, pqz: { d0: p0, d2: p2, d6: p6 } };
+}
+
+/** `createPublicWraps`'s own return (a simulation's): exactly three address words (96 bytes), into `{d0, d2, d6}`. */
+export function decodeCreatedPublicWraps(ret) {
+  const [d0, d2, d6] = addressWords(ret, 3);
+  return { d0, d2, d6 };
 }

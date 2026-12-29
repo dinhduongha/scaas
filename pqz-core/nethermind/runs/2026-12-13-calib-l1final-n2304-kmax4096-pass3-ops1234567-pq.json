@@ -1,0 +1,806 @@
+{
+  "pass": "2026-12-13-calib-l1final-n2304-kmax4096-pass3-ops1234567",
+  "tEcMs": 0.01612,
+  "rows": [
+    {
+      "id": "fndsa512-timed-valid-0000",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 0,
+      "p99Ms": 0.030898,
+      "gas": 12000
+    },
+    {
+      "id": "fndsa512-timed-valid-0032",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 32,
+      "p99Ms": 0.029616,
+      "gas": 12000
+    },
+    {
+      "id": "fndsa512-timed-valid-0095",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 95,
+      "p99Ms": 0.02647,
+      "gas": 10000
+    },
+    {
+      "id": "fndsa512-timed-valid-0096",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 96,
+      "p99Ms": 0.029586,
+      "gas": 12000
+    },
+    {
+      "id": "fndsa512-timed-valid-0231",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 231,
+      "p99Ms": 0.028744,
+      "gas": 11000
+    },
+    {
+      "id": "fndsa512-timed-valid-0232",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 232,
+      "p99Ms": 0.032562,
+      "gas": 13000
+    },
+    {
+      "id": "fndsa512-timed-valid-1024",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 1024,
+      "p99Ms": 0.034164,
+      "gas": 13000
+    },
+    {
+      "id": "fndsa512-timed-valid-2048",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 2048,
+      "p99Ms": 0.036809,
+      "gas": 14000
+    },
+    {
+      "id": "fndsa512-timed-valid-4096",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 4096,
+      "p99Ms": 0.050916,
+      "gas": 19000
+    },
+    {
+      "id": "fndsa512-timed-valid-65536",
+      "kind": "fndsa512",
+      "class": "timed-valid",
+      "msgLen": 65536,
+      "p99Ms": 0.296028,
+      "gas": 111000
+    },
+    {
+      "id": "fndsa512-timed-late-0000",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 0,
+      "p99Ms": 0.045485,
+      "gas": 17000
+    },
+    {
+      "id": "fndsa512-timed-late-0032",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 32,
+      "p99Ms": 0.023685,
+      "gas": 9000
+    },
+    {
+      "id": "fndsa512-timed-late-0095",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 95,
+      "p99Ms": 0.024196,
+      "gas": 10000
+    },
+    {
+      "id": "fndsa512-timed-late-0096",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 96,
+      "p99Ms": 0.024216,
+      "gas": 10000
+    },
+    {
+      "id": "fndsa512-timed-late-0231",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 231,
+      "p99Ms": 0.030007,
+      "gas": 12000
+    },
+    {
+      "id": "fndsa512-timed-late-0232",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 232,
+      "p99Ms": 0.027673,
+      "gas": 11000
+    },
+    {
+      "id": "fndsa512-timed-late-1024",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 1024,
+      "p99Ms": 0.02674,
+      "gas": 10000
+    },
+    {
+      "id": "fndsa512-timed-late-2048",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 2048,
+      "p99Ms": 0.029826,
+      "gas": 12000
+    },
+    {
+      "id": "fndsa512-timed-late-4096",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 4096,
+      "p99Ms": 0.046628,
+      "gas": 18000
+    },
+    {
+      "id": "fndsa512-timed-late-65536",
+      "kind": "fndsa512",
+      "class": "timed-late",
+      "msgLen": 65536,
+      "p99Ms": 0.286119,
+      "gas": 107000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0000",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 0,
+      "p99Ms": 0.060625,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0032",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 32,
+      "p99Ms": 0.046488,
+      "gas": 18000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0095",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 95,
+      "p99Ms": 0.060404,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0096",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 96,
+      "p99Ms": 0.049934,
+      "gas": 19000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0231",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 231,
+      "p99Ms": 0.060524,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-valid-0232",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 232,
+      "p99Ms": 0.052129,
+      "gas": 20000
+    },
+    {
+      "id": "fndsa1024-timed-valid-1024",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 1024,
+      "p99Ms": 0.063479,
+      "gas": 24000
+    },
+    {
+      "id": "fndsa1024-timed-valid-2048",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 2048,
+      "p99Ms": 0.058741,
+      "gas": 22000
+    },
+    {
+      "id": "fndsa1024-timed-valid-4096",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 4096,
+      "p99Ms": 0.076193,
+      "gas": 29000
+    },
+    {
+      "id": "fndsa1024-timed-valid-65536",
+      "kind": "fndsa1024",
+      "class": "timed-valid",
+      "msgLen": 65536,
+      "p99Ms": 0.32347,
+      "gas": 121000
+    },
+    {
+      "id": "fndsa1024-timed-late-0000",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 0,
+      "p99Ms": 0.049192,
+      "gas": 19000
+    },
+    {
+      "id": "fndsa1024-timed-late-0032",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 32,
+      "p99Ms": 0.060675,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-late-0095",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 95,
+      "p99Ms": 0.054423,
+      "gas": 21000
+    },
+    {
+      "id": "fndsa1024-timed-late-0096",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 96,
+      "p99Ms": 0.060885,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-late-0231",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 231,
+      "p99Ms": 0.052669,
+      "gas": 20000
+    },
+    {
+      "id": "fndsa1024-timed-late-0232",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 232,
+      "p99Ms": 0.061416,
+      "gas": 23000
+    },
+    {
+      "id": "fndsa1024-timed-late-1024",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 1024,
+      "p99Ms": 0.06372,
+      "gas": 24000
+    },
+    {
+      "id": "fndsa1024-timed-late-2048",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 2048,
+      "p99Ms": 0.100319,
+      "gas": 38000
+    },
+    {
+      "id": "fndsa1024-timed-late-4096",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 4096,
+      "p99Ms": 0.077586,
+      "gas": 29000
+    },
+    {
+      "id": "fndsa1024-timed-late-65536",
+      "kind": "fndsa1024",
+      "class": "timed-late",
+      "msgLen": 65536,
+      "p99Ms": 0.331535,
+      "gas": 124000
+    },
+    {
+      "id": "mldsa44-timed-valid-0000",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 0,
+      "p99Ms": 0.151716,
+      "gas": 57000
+    },
+    {
+      "id": "mldsa44-timed-late-0000",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 0,
+      "p99Ms": 0.168117,
+      "gas": 63000
+    },
+    {
+      "id": "mldsa44-timed-valid-0032",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 32,
+      "p99Ms": 0.126769,
+      "gas": 48000
+    },
+    {
+      "id": "mldsa44-timed-late-0032",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 32,
+      "p99Ms": 0.149592,
+      "gas": 56000
+    },
+    {
+      "id": "mldsa44-timed-valid-0070",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 70,
+      "p99Ms": 0.149342,
+      "gas": 56000
+    },
+    {
+      "id": "mldsa44-timed-late-0070",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 70,
+      "p99Ms": 0.13832,
+      "gas": 52000
+    },
+    {
+      "id": "mldsa44-timed-valid-0071",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 71,
+      "p99Ms": 0.151115,
+      "gas": 57000
+    },
+    {
+      "id": "mldsa44-timed-late-0071",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 71,
+      "p99Ms": 0.182945,
+      "gas": 69000
+    },
+    {
+      "id": "mldsa44-timed-valid-0206",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 206,
+      "p99Ms": 0.151536,
+      "gas": 57000
+    },
+    {
+      "id": "mldsa44-timed-late-0206",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 206,
+      "p99Ms": 0.14363,
+      "gas": 54000
+    },
+    {
+      "id": "mldsa44-timed-valid-0207",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 207,
+      "p99Ms": 0.156395,
+      "gas": 59000
+    },
+    {
+      "id": "mldsa44-timed-late-0207",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 207,
+      "p99Ms": 0.149632,
+      "gas": 56000
+    },
+    {
+      "id": "mldsa44-timed-valid-1024",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 1024,
+      "p99Ms": 0.153901,
+      "gas": 58000
+    },
+    {
+      "id": "mldsa44-timed-late-1024",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 1024,
+      "p99Ms": 0.161315,
+      "gas": 61000
+    },
+    {
+      "id": "mldsa44-timed-valid-2048",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 2048,
+      "p99Ms": 0.17485,
+      "gas": 66000
+    },
+    {
+      "id": "mldsa44-timed-late-2048",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 2048,
+      "p99Ms": 0.157056,
+      "gas": 59000
+    },
+    {
+      "id": "mldsa44-timed-valid-4096",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 4096,
+      "p99Ms": 0.171403,
+      "gas": 64000
+    },
+    {
+      "id": "mldsa44-timed-late-4096",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 4096,
+      "p99Ms": 0.16431,
+      "gas": 62000
+    },
+    {
+      "id": "mldsa44-timed-valid-65536",
+      "kind": "mldsa44",
+      "class": "timed-valid",
+      "msgLen": 65536,
+      "p99Ms": 0.324371,
+      "gas": 121000
+    },
+    {
+      "id": "mldsa44-timed-late-65536",
+      "kind": "mldsa44",
+      "class": "timed-late",
+      "msgLen": 65536,
+      "p99Ms": 0.323279,
+      "gas": 121000
+    },
+    {
+      "id": "mldsa65-timed-valid-0000",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 0,
+      "p99Ms": 0.21774,
+      "gas": 82000
+    },
+    {
+      "id": "mldsa65-timed-late-0000",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 0,
+      "p99Ms": 0.246084,
+      "gas": 92000
+    },
+    {
+      "id": "mldsa65-timed-valid-0032",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 32,
+      "p99Ms": 0.230555,
+      "gas": 86000
+    },
+    {
+      "id": "mldsa65-timed-late-0032",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 32,
+      "p99Ms": 0.234673,
+      "gas": 88000
+    },
+    {
+      "id": "mldsa65-timed-valid-0070",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 70,
+      "p99Ms": 0.241765,
+      "gas": 90000
+    },
+    {
+      "id": "mldsa65-timed-late-0070",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 70,
+      "p99Ms": 0.245343,
+      "gas": 92000
+    },
+    {
+      "id": "mldsa65-timed-valid-0071",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 71,
+      "p99Ms": 0.221297,
+      "gas": 83000
+    },
+    {
+      "id": "mldsa65-timed-late-0071",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 71,
+      "p99Ms": 0.231106,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-valid-0206",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 206,
+      "p99Ms": 0.231787,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-late-0206",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 206,
+      "p99Ms": 0.231908,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-valid-0207",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 207,
+      "p99Ms": 0.23338,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-late-0207",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 207,
+      "p99Ms": 0.232719,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-valid-1024",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 1024,
+      "p99Ms": 0.199847,
+      "gas": 75000
+    },
+    {
+      "id": "mldsa65-timed-late-1024",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 1024,
+      "p99Ms": 0.23343,
+      "gas": 87000
+    },
+    {
+      "id": "mldsa65-timed-valid-2048",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 2048,
+      "p99Ms": 0.217159,
+      "gas": 81000
+    },
+    {
+      "id": "mldsa65-timed-late-2048",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 2048,
+      "p99Ms": 0.236245,
+      "gas": 88000
+    },
+    {
+      "id": "mldsa65-timed-valid-4096",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 4096,
+      "p99Ms": 0.249731,
+      "gas": 93000
+    },
+    {
+      "id": "mldsa65-timed-late-4096",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 4096,
+      "p99Ms": 0.221458,
+      "gas": 83000
+    },
+    {
+      "id": "mldsa65-timed-valid-65536",
+      "kind": "mldsa65",
+      "class": "timed-valid",
+      "msgLen": 65536,
+      "p99Ms": 0.396868,
+      "gas": 148000
+    },
+    {
+      "id": "mldsa65-timed-late-65536",
+      "kind": "mldsa65",
+      "class": "timed-late",
+      "msgLen": 65536,
+      "p99Ms": 0.452974,
+      "gas": 169000
+    },
+    {
+      "id": "mldsa87-timed-valid-0000",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 0,
+      "p99Ms": 0.370227,
+      "gas": 138000
+    },
+    {
+      "id": "mldsa87-timed-late-0000",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 0,
+      "p99Ms": 0.464155,
+      "gas": 173000
+    },
+    {
+      "id": "mldsa87-timed-valid-0032",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 32,
+      "p99Ms": 0.522245,
+      "gas": 195000
+    },
+    {
+      "id": "mldsa87-timed-late-0032",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 32,
+      "p99Ms": 0.460158,
+      "gas": 172000
+    },
+    {
+      "id": "mldsa87-timed-valid-0070",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 70,
+      "p99Ms": 0.436693,
+      "gas": 163000
+    },
+    {
+      "id": "mldsa87-timed-late-0070",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 70,
+      "p99Ms": 0.434248,
+      "gas": 162000
+    },
+    {
+      "id": "mldsa87-timed-valid-0071",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 71,
+      "p99Ms": 0.440921,
+      "gas": 165000
+    },
+    {
+      "id": "mldsa87-timed-late-0071",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 71,
+      "p99Ms": 0.423869,
+      "gas": 158000
+    },
+    {
+      "id": "mldsa87-timed-valid-0206",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 206,
+      "p99Ms": 0.374496,
+      "gas": 140000
+    },
+    {
+      "id": "mldsa87-timed-late-0206",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 206,
+      "p99Ms": 0.359238,
+      "gas": 134000
+    },
+    {
+      "id": "mldsa87-timed-valid-0207",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 207,
+      "p99Ms": 0.386479,
+      "gas": 144000
+    },
+    {
+      "id": "mldsa87-timed-late-0207",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 207,
+      "p99Ms": 0.329602,
+      "gas": 123000
+    },
+    {
+      "id": "mldsa87-timed-valid-1024",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 1024,
+      "p99Ms": 0.384465,
+      "gas": 144000
+    },
+    {
+      "id": "mldsa87-timed-late-1024",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 1024,
+      "p99Ms": 0.383243,
+      "gas": 143000
+    },
+    {
+      "id": "mldsa87-timed-valid-2048",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 2048,
+      "p99Ms": 0.385377,
+      "gas": 144000
+    },
+    {
+      "id": "mldsa87-timed-late-2048",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 2048,
+      "p99Ms": 0.349048,
+      "gas": 130000
+    },
+    {
+      "id": "mldsa87-timed-valid-4096",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 4096,
+      "p99Ms": 0.435781,
+      "gas": 163000
+    },
+    {
+      "id": "mldsa87-timed-late-4096",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 4096,
+      "p99Ms": 0.354097,
+      "gas": 132000
+    },
+    {
+      "id": "mldsa87-timed-valid-65536",
+      "kind": "mldsa87",
+      "class": "timed-valid",
+      "msgLen": 65536,
+      "p99Ms": 0.555737,
+      "gas": 207000
+    },
+    {
+      "id": "mldsa87-timed-late-65536",
+      "kind": "mldsa87",
+      "class": "timed-late",
+      "msgLen": 65536,
+      "p99Ms": 0.529669,
+      "gas": 198000
+    }
+  ]
+}

@@ -12,7 +12,7 @@
 //! [`SERVICE_PULL_MAX`] / [`SERVICE_PULL_DEPTH`]; past a cap `Argument` before any parse.
 use crate::ua_portable::{
     registration_args, replayed_member_sig, InnerSig, KemKey, MemberSig, RegisterArgs,
-    RegistrationInput, SetKemKeyArgs, UAAttrs, UASig,
+    RegistrationInput, SetKemKeyArgs, UAAttrs, UAPaymentKemAttr, UASig,
 };
 use crate::UAError;
 use serde_json::{json, Value};
@@ -142,7 +142,7 @@ pub fn replayed_member_sig_json(key_data: &[u8], index: u16, stored: &[u8]) -> J
 pub const JSON_MAX: usize = 1 << 20;
 /// Their deepest nesting: a `sig` `{members: [{members: [{index, sig}]}]}` inside the input object.
 pub const JSON_DEPTH: usize = 6;
-/// [`service_pull_json`]'s caps: the typed-data cap's 64 KiB, and the depth of `relayFee.feeAuth`'s `UASig`.
+/// [`service_pull_json`]'s caps: 64 KiB, and the depth of `relayFee.feeAuth`'s `UASig`.
 pub const SERVICE_PULL_MAX: usize = 64 << 10;
 pub const SERVICE_PULL_DEPTH: usize = 7;
 
@@ -252,7 +252,35 @@ fn input(t: &str) -> JsonResult<RegistrationInput> {
             _ => return Err(Argument),
         },
         inners: inners_in(&v["inner"])?,
+        payment_kems: payment_kems_in(&v["paymentKems"])?,
     })
+}
+/// ZAP-0054: `paymentKems` absent or `[{family, version, kemPk, sig}]`, `version` decimal digits (the node's form) or a number.
+fn payment_kems_in(v: &Value) -> JsonResult<Vec<UAPaymentKemAttr>> {
+    let Some(list) = v.as_array() else {
+        return if v.is_null() {
+            Ok(vec![])
+        } else {
+            Err(Argument)
+        };
+    };
+    list.iter()
+        .map(|e| {
+            let version = match &e["version"] {
+                Value::String(d) if !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()) => {
+                    d.parse().map_err(|_| Argument)?
+                }
+                x => x.as_u64().ok_or(Argument)?,
+            };
+            Ok(UAPaymentKemAttr {
+                family: u8::try_from(e["family"].as_u64().ok_or(Argument)?)
+                    .map_err(|_| Argument)?,
+                version,
+                kem: KemKey::from_kem_pk(&unhex(&e["kemPk"])?)?,
+                sig: sig_in(&e["sig"])?,
+            })
+        })
+        .collect()
 }
 
 fn hx(b: &[u8]) -> String {
@@ -267,7 +295,7 @@ fn hxs(l: &[Vec<u8>]) -> Vec<String> {
 fn kem_json(k: &KemKey) -> Value {
     json!({ "scheme": k.scheme, "mlkemEk": hx(&k.mlkem_ek), "x25519": hx(&k.x25519) })
 }
-fn members_json(m: &[MemberSig]) -> Value {
+pub(crate) fn members_json(m: &[MemberSig]) -> Value {
     let inner = |l: &[InnerSig]| {
         l.iter()
             .map(|x| json!({ "index": x.index, "sig": hx(&x.sig) }))
@@ -278,7 +306,13 @@ fn members_json(m: &[MemberSig]) -> Value {
         .collect()
 }
 fn attrs_json(a: &UAAttrs) -> Value {
-    json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash) })
+    let payment_kems: Vec<Value> = a
+        .payment_kems
+        .iter()
+        // review C-3: a `uint64` as decimal digits, the node's form (job-api.md: wider than 32 bits, a string)
+        .map(|e| json!({ "family": e.family, "version": e.version.to_string(), "kem": kem_json(&e.kem), "sig": sig_json(&e.sig) }))
+        .collect();
+    json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash), "paymentKems": payment_kems })
 }
 fn args_json(r: &RegisterArgs) -> Value {
     let tail = |entry: &str, attrs: &UAAttrs, pqz_pop: &[u8]| json!({ "entry": entry, "attrs": attrs_json(attrs), "pqzPop": hx(pqz_pop) });
@@ -378,7 +412,7 @@ fn args_json(r: &RegisterArgs) -> Value {
         .extend(extra.as_object().unwrap().clone());
     o
 }
-fn sig_json(s: &UASig) -> Value {
+pub(crate) fn sig_json(s: &UASig) -> Value {
     json!({ "keyData": hx(&s.key_data), "signature": hx(&s.signature), "members": members_json(&s.members) })
 }
 /// A `UASig` as the `sig` the `_args` calls take, `{keyData, signature, members: [{index, members: [{index, sig}], sig}]}` (the
@@ -393,9 +427,26 @@ fn fill_json(f: &SetKemKeyArgs) -> Value {
 pub fn registration_args_json(t: &str) -> JsonResult<String> {
     let r = registration_args(&input(t)?)?;
     let fill = r.kem_fill.as_ref();
+    let split: Vec<Value> = r
+        .payment_kem_keys
+        .iter()
+        .map(|a| json!({ "ua": hx(&a.ua), "family": a.family, "version": a.version.to_string(), "kem": kem_json(&a.kem),
+            "sig": sig_json(&a.sig), "calldataLength": a.calldata_len() }))
+        .collect();
     let out = json!({ "args": args_json(&r.args), "kemFill": fill.map(fill_json), "calldataLength": r.args.calldata_len(),
-        "kemFillCalldataLength": fill.map(SetKemKeyArgs::calldata_len) });
+        "kemFillCalldataLength": fill.map(SetKemKeyArgs::calldata_len), "paymentKemKeys": split });
     Ok(out.to_string())
+}
+
+/// The registry call of a registration's `args` (as `registration_args_json` gives them, `entry` naming the registry
+/// function, `attrs.paymentKems` its payment KEM entries): `{calldata}`, `wallet::entries::registry_call` byte for byte
+/// (zether-pool L3 Task 25: each wrapper's registration call held to Task 9's calldata rows). Anything else `Argument`.
+#[cfg(feature = "wallet")]
+pub fn registry_call_json(t: &str) -> JsonResult<String> {
+    let v = parse(t)?;
+    let entry = v["entry"].as_str().ok_or(Argument)?;
+    let data = crate::wallet::entries::registry_call(entry, &v).map_err(|_| Argument)?;
+    Ok(json!({ "calldata": hx(&data) }).to_string())
 }
 
 pub fn set_kem_key_args_json(t: &str) -> JsonResult<String> {
@@ -650,4 +701,49 @@ pub fn service_pull_json(t: &str) -> JsonResult<String> {
         }
     }
     Ok(out.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Review C-3: payment_request.json's `mldsaRegistration` row: its entry written by `attrs_json` equals the row's JSON
+    /// (`version` "0", a decimal string, the form the node parses), and ua-rs's `registry_call` reads the row back.
+    #[test]
+    fn payment_kem_entry_version_is_a_decimal_string() {
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let g = &v["mldsaRegistration"];
+        let row = &g["attrs"]["paymentKems"][0];
+        let b = |x: &Value| hex::decode(x.as_str().unwrap().trim_start_matches("0x")).unwrap();
+        let kem_pk = b(&v["kemRecords"][1]["record"]["kemPk"]);
+        let a = UAAttrs {
+            payment_kems: vec![UAPaymentKemAttr {
+                family: 2,
+                version: 0,
+                kem: KemKey::from_kem_pk(&kem_pk).unwrap(),
+                sig: UASig {
+                    signature: b(&row["sig"]["signature"]),
+                    ..Default::default()
+                },
+            }],
+            ..Default::default()
+        };
+        let out = attrs_json(&a);
+        assert_eq!(out["paymentKems"][0], *row);
+        assert_eq!(out["paymentKems"][0]["version"], json!("0"));
+        #[cfg(feature = "wallet")]
+        // the registry call builder is the wallet's (the `json` cell builds without it)
+        {
+            let args = json!({ "entry": "register", "kind": g["kind"], "keyData": g["keyData"], "attrs": g["attrs"],
+                "pop": g["pop"], "pqzPop": g["pqzPop"] });
+            assert!(crate::wallet::entries::registry_call("register", &args).is_ok());
+        }
+    }
 }

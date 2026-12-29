@@ -1,0 +1,7 @@
+# 24 mutants at commit 4de27ec70 (name | outcome | test)
+ex-holder-check-only | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_authority_FeatureNotSet'
+ex-use-check-only | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_authority_siblingChainWord'
+ex-window-not-restarted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_excludedLabelCannotWithdraw'
+ex-label-removed-from-list | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_readerRebuildsTreeFromPages'
+ex-pause-checked | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolExclude.t.sol' --match-test 'test_openUnderPause'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

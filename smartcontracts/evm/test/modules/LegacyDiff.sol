@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {IPqzPool} from "../../src/pqz/pool/IPqzPool.sol";
+import {IPqzTaxedPayment} from "../../src/pqz/IPqzTaxedPayment.sol";
 import {Test, Vm} from "forge-std/Test.sol";
 import {VmSafe} from "forge-std/Vm.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
@@ -10,11 +12,28 @@ import {IMetaTokenV2} from "../../src/metatx/IMetaTokenV2.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MtxHash} from "../helpers/MtxHash.sol";
 import {Erc7739Kit} from "../helpers/Erc7739Kit.sol";
+import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
+import {IUALedger} from "../../src/metatx/IUALedger.sol";
+import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
+import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {UAKinds} from "../../src/ua/UAKinds.sol";
 
 interface ILive {
     function kind() external view returns (uint8);
     function factory() external view returns (address);
     function COMPLIANCE_REGISTRY_CODEHASH() external view returns (bytes32);
+}
+
+/// @dev The direct (unsigned) Zether entries that check `beneficiaryUA` first (`_intendedBeneficiary`), one name each; the
+///      payments left the differential (`_argsMoved`, ABS-0010).
+interface IZetherDirect {
+    function mtxUnshield(IZetherToken.ZetherBurn calldata, uint256, bytes32, bytes calldata) external;
+    function mtxUnshieldUnwrap(
+        IZetherToken.ZetherBurn calldata,
+        IConfidentialWrappedToken.Unwrap calldata,
+        bytes calldata
+    ) external;
 }
 
 /// @notice T66b §10, the differential test per entry (the registry's R2 `test_diff` pattern): the pre-split body (the
@@ -187,6 +206,8 @@ abstract contract LegacyDiff is Test {
         vm.revertToStateAndDelete(snap);
         o.ret = _intended(token, data, o);
         _r3Old(o);
+        _intendedBeneficiary(token, data, n, o);
+        _intendedWrapTooSmall(token, data, n, o);
         assertEq(n.ok, o.ok, string.concat(what, ": outcome"));
         assertEq(n.ret, o.ret, string.concat(what, ": return / revert data"));
         assertEq(n.logs.length, o.logs.length, string.concat(what, ": log count"));
@@ -232,16 +253,38 @@ abstract contract LegacyDiff is Test {
         if (o.ok && o.ret.length == 7 * 32 && bytes4(data) == bytes4(keccak256("pqzVerifyConfig()"))) {
             return bytes.concat(o.ret, new bytes(6 * 32));
         }
+        // payment from state: four views of the regulated kinds 8-13 append fields to their old words, all 0 on the
+        // differential's tokens (no freeze, pause, order or rate change): `freezeOf` its `ref` and `refAct`, `regulatedConfig`
+        // its `pauseRef` and `pauseAct` (PFS-0023), `order` its `orderId`, `documentHash` and `reasonRef` (PFS-0020),
+        // `taxConfig` its `rateVersion` (PFS-0014)
+        if (o.ok && _kindOf(token) >= 8 && _kindOf(token) <= 13) {
+            bytes4 s = bytes4(data);
+            if (s == bytes4(keccak256("freezeOf(bytes32)")) && o.ret.length == 5 * 32) {
+                return bytes.concat(o.ret, new bytes(2 * 32));
+            }
+            if (s == bytes4(keccak256("regulatedConfig()")) && o.ret.length == 7 * 32) {
+                return bytes.concat(o.ret, new bytes(2 * 32));
+            }
+            if (s == bytes4(keccak256("order(bytes32)")) && o.ret.length == 6 * 32) {
+                return bytes.concat(o.ret, new bytes(3 * 32));
+            }
+            if (s == bytes4(keccak256("taxConfig()")) && o.ret.length == 7 * 32) {
+                return bytes.concat(o.ret, new bytes(32));
+            }
+        }
         // the three-key model (CTR-PQZ-0041): `pqzAccount` appends `rollSeq` (0: no signed rollover in the differential)
         if (o.ok && o.ret.length == 10 * 32 && bytes4(data) == bytes4(keccak256("pqzAccount(bytes32,uint64)"))) {
             return bytes.concat(o.ret, new bytes(32));
         }
-        // the three-key model (CTR-PQZ-0041): the PQZ kinds' allow-list appends `mtxRollOverSigned`, `ABSOLUTE` (fee class 1)
+        // the three-key model (CTR-PQZ-0041): the PQZ kinds' allow-list appends `mtxRollOverSigned`, `ABSOLUTE` (fee class 1);
+        // then the pool's hidden deposit (PQP-0020): `mtxPoolDepositHidden`'s direct overload, `ABSOLUTE`; on 12 and 13 last the
+        // taxed confidential payment (PTX-0030): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`
         if (o.ok && bytes4(data) == bytes4(keccak256("mtxSelectors()")) && _pqzKind(_kindOf(token))) {
             (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = abi.decode(o.ret, (bytes4[], uint8[], uint8[]));
-            bytes4[] memory s2 = new bytes4[](s.length + 1);
-            uint8[] memory c2 = new uint8[](s.length + 1);
-            uint8[] memory a2 = new uint8[](s.length + 1);
+            uint256 more = uint8(_kindOf(token)) >= 12 ? 3 : 2;
+            bytes4[] memory s2 = new bytes4[](s.length + more);
+            uint8[] memory c2 = new uint8[](s.length + more);
+            uint8[] memory a2 = new uint8[](s.length + more);
             for (uint256 i; i < s.length; ++i) {
                 (s2[i], c2[i], a2[i]) = (_argsMovedSel(s[i]), c[i], a[i]);
             }
@@ -254,6 +297,23 @@ abstract contract LegacyDiff is Test {
                 ),
                 1
             );
+            (s2[s.length + 1], c2[s.length + 1]) = (IPqzPool.mtxPoolDepositHidden.selector, 1);
+            if (more == 3) {
+                (s2[s.length + 2], c2[s.length + 2]) = (IPqzTaxedPayment.mtxConfidentialPayWithTax.selector, 1);
+            }
+            return abi.encode(s2, c2, a2);
+        }
+        // ABS-0010: the Zether kinds' three payments under their new selectors (`_argsMovedSel`); on 10 and 11 last the taxed
+        // confidential payment (ZTX-0020): `mtxConfidentialPayWithTax`'s direct overload, `ABSOLUTE`
+        if (o.ok && bytes4(data) == bytes4(keccak256("mtxSelectors()")) && _zetherKind(_kindOf(token))) {
+            (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = abi.decode(o.ret, (bytes4[], uint8[], uint8[]));
+            uint256 n = s.length + (_kindOf(token) >= 10 ? 1 : 0);
+            (bytes4[] memory s2, uint8[] memory c2, uint8[] memory a2) =
+                (new bytes4[](n), new uint8[](n), new uint8[](n));
+            for (uint256 i; i < s.length; ++i) {
+                (s2[i], c2[i], a2[i]) = (_argsMovedSel(s[i]), c[i], a[i]);
+            }
+            if (n > s.length) (s2[n - 1], c2[n - 1]) = (0x0297f1c5, 1);
             return abi.encode(s2, c2, a2);
         }
         if (o.ok && o.ret.length == 32 && bytes4(data) == bytes4(0x7c4fa261)) {
@@ -312,7 +372,101 @@ abstract contract LegacyDiff is Test {
         }
         // set-auditor A1 (CTR-GOV-0031): bit 32 `AUDITOR` on the confidential kinds 2-5 and 10-13
         if ((k >= 2 && k <= 5) || (k >= 10 && k <= 13)) b |= GovernanceBits.AUDITOR_BITS;
+        // CTR-GOV-0035, CTR-GOV-0036: bits 33, 34 on the kinds of the taxed confidential payment
+        if (k >= 10 && k <= 13) b |= GovernanceBits.CONF_TAX_BITS;
         return abi.encode(b);
+    }
+
+    /// @dev CTR-ZTH-0005's Change of 2026-12-08 (owner 2026-12-15, on the fuzz counterexample `DiffZetherReg10Test.
+    ///      test_diff_unregisteredBeneficiary`): the direct Zether transfer and unshield entries check a non-zero
+    ///      `beneficiaryUA` under the unshield's recipient rule (`ZetherLayer._requireBeneficiary`) before the library;
+    ///      d142b57c went on to the library (and `mtxUnshield` to its recipient's checks). Where both sides reverted and the
+    ///      new side's revert is that rule's error on `beneficiaryUA`, the expected side is that error, the old side's calls
+    ///      out before the check, then the check's own `kindOf(beneficiaryUA)` read of the UA registry (a derived id only).
+    ///      Every other run is compared as before.
+    function _intendedBeneficiary(address token, bytes memory data, Run memory n, Run memory o) internal view {
+        if (o.ok || n.ok || data.length < 4 + 5 * 32) return;
+        bytes4 s = bytes4(data);
+        if (s != IZetherDirect.mtxUnshield.selector && s != IZetherDirect.mtxUnshieldUnwrap.selector) return;
+        uint256 at = 4 + 3 * 32; // the byte offset of `beneficiaryUA` in `data`: word 3 of ZetherBurn
+        if (at + 32 > data.length) return;
+        bytes32 b = _wordAt(data, at);
+        if (b == 0) return;
+        address reg = IUALedger(token).registry();
+        bytes memory err;
+        bool read = !UAKinds.inNativeSpace(b);
+        if (!read) {
+            address a = address(uint160(uint256(b)));
+            if (a == MetaTxLib.SHIELD_POOL) err = abi.encodeWithSelector(IUALedger.ShieldPoolNotPayable.selector);
+            else if (a == MetaTxLib.UA_POOL) err = abi.encodeWithSelector(IUALedger.UAPoolNotPayable.selector);
+            else return;
+        } else {
+            uint16 k = IUARegistry(reg).kindOf(b);
+            if (k == 0) err = abi.encodeWithSelector(IUALedger.UANotRegistered.selector, b);
+            else if (!UAKinds.isSigning(k)) err = abi.encodeWithSelector(IUALedger.UAKindNotAccepted.selector, b, k);
+            else return;
+        }
+        if (keccak256(n.ret) != keccak256(err)) return;
+        uint256 m = n.calls.length;
+        if (read) {
+            if (m == 0) return;
+            --m;
+        }
+        if (o.calls.length < m) return;
+        bytes[] memory c = new bytes[](n.calls.length);
+        for (uint256 i; i < m; ++i) {
+            c[i] = o.calls[i];
+        }
+        if (read) {
+            c[m] = abi.encode(
+                VmSafe.AccountAccessKind.StaticCall, reg, uint256(0), abi.encodeCall(IUARegistry.kindOf, (b)), true
+            );
+        }
+        (o.ret, o.calls) = (err, c);
+    }
+
+    /// @dev CTR-TOK-0004's Change of 2026-12-04 (owner; on the fuzz counterexample `DiffRegulatedTest.test_diff_wrapZero`):
+    ///      a wrap pulls only `used`, the least amount that mints `⌊amount·num/den⌋`, and `used == 0` is `WrapTooSmall`
+    ///      before any transfer (`WrappedLib._used`); d142b57c pulled `amount` first (its reserve check, `transferFrom`, the
+    ///      measured delta) and refused a zero mint after the pull. For the direct wraps (`wrap` both forms, `wrapToUA`,
+    ///      `mtxWrapShield`) where both sides reverted, the new side's revert is `WrapTooSmall` and the amount's nominal mint
+    ///      is 0 (`previewWrap`), the expected side is that error and the old side's calls out before its first call to the
+    ///      leg's underlying. Every other run is compared as before.
+    function _intendedWrapTooSmall(address token, bytes memory data, Run memory n, Run memory o) internal view {
+        bytes memory err = abi.encodeWithSelector(IWrappedToken.WrapTooSmall.selector);
+        if (o.ok || n.ok || keccak256(n.ret) != keccak256(err) || data.length < 4 + 32) return;
+        bytes4 s = bytes4(data);
+        address u;
+        uint256 amount;
+        if (s == bytes4(keccak256("wrap(uint256)"))) {
+            (u, amount) = (IWrappedToken(token).underlying(), uint256(_wordAt(data, 4)));
+        } else if (
+            s == bytes4(keccak256("wrap(address,uint256)")) || s == IWrappedToken.wrapToUA.selector
+                || s == IConfidentialWrappedToken.mtxWrapShield.selector
+        ) {
+            if (data.length < 4 + 2 * 32) return;
+            (u, amount) = (address(uint160(uint256(_wordAt(data, 4)))), uint256(_wordAt(data, 4 + 32)));
+        } else {
+            return;
+        }
+        (bool ok, bytes memory r) = token.staticcall(abi.encodeCall(IWrappedToken.previewWrap, (u, amount)));
+        if (!ok || abi.decode(r, (uint256)) != 0) return;
+        uint256 m;
+        for (; m < o.calls.length; ++m) {
+            (, address a,,,) = abi.decode(o.calls[m], (VmSafe.AccountAccessKind, address, uint256, bytes, bool));
+            if (a == u) break;
+        }
+        bytes[] memory c = new bytes[](m);
+        for (uint256 i; i < m; ++i) {
+            c[i] = o.calls[i];
+        }
+        (o.ret, o.calls) = (err, c);
+    }
+
+    function _wordAt(bytes memory d, uint256 at) internal pure returns (bytes32 w) {
+        assembly ("memory-safe") {
+            w := mload(add(add(d, 32), at))
+        }
     }
 
     /// @dev Round 3zc (CTR-GOV-0030, spec 2026-11-13-burner-wrap-caps.md §3.3): every wrap and unwrap writes the counter
@@ -606,11 +760,19 @@ abstract contract LegacyDiff is Test {
     /// @dev The three-key model (CTR-PQZ-0038, -0040): `PqzTransferArgs` gained `uFrom` and the two openings, so d142b57c's
     ///      single-transfer entries (direct, commit-reveal, their signed forms, `transferSingleStatement`) have no selector
     ///      on the new side; they are not comparable and leave the differential. Their new forms are covered by
-    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites).
+    ///      `test/pqz` (`PqzThreeKeys`, the OFFCHAIN and typed suites). ABS-0010: a PQZ payment and its statement gained
+    ///      `auditorUA`, `auditorKeyVersion`, `auditorCheck`, a Zether one `auditorUA`, `auditorCheck`, so the entries over
+    ///      `PqzMultiArgs`, `ZetherSingle` and `ZetherMulti` (direct, signed, the statements) leave it too; `test/pqz` and
+    ///      `test/zether` cover their new forms.
     function _argsMoved(string memory sig) internal pure returns (bool) {
-        bytes memory s = bytes(sig);
-        bytes memory t =
-            "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes)";
+        return _contains(
+            sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,bytes32,bytes16,bytes32,bytes,bytes,bytes,bytes,bytes)"
+        ) || _contains(sig, "(uint64,uint256,uint256,bytes32,uint64,bytes32,uint256,bytes16,bytes32,bytes[],")
+            || _contains(sig, "(uint64,uint64,uint256,bytes16,bytes32,");
+    }
+
+    function _contains(string memory sig, string memory part) internal pure returns (bool) {
+        (bytes memory s, bytes memory t) = (bytes(sig), bytes(part));
         for (uint256 i; i + t.length <= s.length; ++i) {
             bool m = true;
             for (uint256 j; j < t.length && m; ++j) {
@@ -621,11 +783,31 @@ abstract contract LegacyDiff is Test {
         return false;
     }
 
-    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040), old -> new; any other as is.
+    /// @dev The index of the row of `token`'s kind whose signature starts with `name`.
+    function _rowOf(address token, string memory name) internal view returns (uint256 i) {
+        string memory j = _kindFile(_kindOf(token));
+        while (!_contains(
+                string.concat(";", vm.parseJsonString(j, string.concat(".rows[", vm.toString(i), "].sig"))),
+                string.concat(";", name)
+            )) ++i;
+    }
+
+    /// @dev The two single-transfer selectors `PqzTransferArgs`'s new fields moved (CTR-PQZ-0040) and, with them, the two
+    ///      multi-recipient ones the three auditor fields moved, and the three Zether payments `auditorUA`, `auditorCheck`
+    ///      moved (ABS-0010), old -> new; any other as is.
     function _argsMovedSel(bytes4 s) internal pure returns (bytes4) {
-        if (s == 0xc92100fe) return 0x8f913be5; // mtxConfidentialTransferSingle
-        if (s == 0x240ecea3) return 0xa4f6024d; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc92100fe) return 0x2edeb298; // mtxConfidentialTransferSingle
+        if (s == 0x240ecea3) return 0x4479c18c; // mtxConfidentialTransferSingleCompact
+        if (s == 0xc62c8a3a) return 0x94d32360; // PQZ mtxConfidentialTransfer
+        if (s == 0x46066652) return 0xfd98acef; // PQZ mtxConfidentialTransferCompact
+        if (s == 0x42459440) return 0x1a5670a0; // Zether mtxConfidentialTransfer
+        if (s == 0x3624c406) return 0xd7701f04; // Zether mtxConfidentialTransferCompact
+        if (s == 0x923dc4c9) return 0x34ad43e9; // Zether mtxConfidentialTransferSingle
         return s;
+    }
+
+    function _zetherKind(uint8 k) internal pure returns (bool) {
+        return k == 2 || k == 3 || k == 10 || k == 11;
     }
 
     function _pqzKind(uint8 k) internal pure returns (bool) {

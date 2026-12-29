@@ -13,7 +13,9 @@ crate-type = ["cdylib", "staticlib"]
 # default): the arena `mlock`ed and no-dump on Unix, compiled out elsewhere. The Zether facade (T14, `zether`) on by default (MD-5,
 # as ua-rs). The PQZ facade (T15, `pqz` with exactly one `pqz-set-*`) on by default at n2304-kmax4096 (MD-5, as ua-rs; stripped
 # x86-64 release cdylib 4,107,472 -> 5,380,640 B); another set: `--no-default-features --features mlock,zether,pqz,pqz-set-<set>`.
-# `scaas_ua_features()` reports what scaas-ua was built with. Never `vectors` (lib.rs refuses it).
+# `scaas_ua_features()` reports what scaas-ua was built with. Never `vectors` in a shipped build (lib.rs refuses it): the feature
+# below is the test runner's build only, apart in `--target-dir target/vectors` (zether-pool L3 controller call 25d), for the
+# rows that need a secret, fixed randomness or the test string (`scaas_ua_vectors_pool_call`, not in the header).
 [features]
 default = ["mlock", "zether", "pqz", "pqz-set-n2304-kmax4096"]
 mlock = ["scaas-ua/mlock"]
@@ -23,6 +25,7 @@ pqz-set-n2048-kmax1024 = ["scaas-ua/pqz-set-n2048-kmax1024"]
 pqz-set-n2304-kmax4096 = ["scaas-ua/pqz-set-n2304-kmax4096"]
 pqz-set-n2560-kmax16384 = ["scaas-ua/pqz-set-n2560-kmax16384"]
 pqz-set-n2816-kmax65536 = ["scaas-ua/pqz-set-n2816-kmax65536"]
+vectors = ["zether", "scaas-ua/vectors"]
 
 [dependencies]
 # plan T42: every family, the C ABI keeps every network

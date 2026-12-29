@@ -22,13 +22,13 @@
 //!   `proveTransfer`, `proveBurn`, `proveRefresh`, `proveTransferMulti`, `auditRead`, `proveDisclose`, `proveDiscloseSender`,
 //!   `openMemo`; the raw `dec` and `raw*` commands only under feature `vectors`): named-field JSON (bounded reader, 4 MiB, depth 8), each field on its
 //!   command's allow-list (so no `key`, `seed32`, `s`, `e` or witness field passes, at any depth: the only nested objects are
-//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::enc`), `dec` (`dec` / `dec_win`), the proofs
-//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG` over `pqz_reg_message` / the `setPqzKey` message of the named key
+//!   the legs `{pk, ua, amount}`), parsed into typed values. `enc` (`pqzl::try_enc_win`), `dec` (`try_dec_win`), the proofs
+//!   `proveRegister` / `proveKeyRecord` (op 3 `R_REG`, under the build's PQZL id only (CTR-UA-0043), over `pqz_reg_message` / the `setPqzKey` message of the named key
 //!   `version`: `UAPqzKey` at 0, `UAPqzKeyVersion` from 1, group 3g), `proveTransfer`
 //!   (op 1, `R_TX` / `R_TX0`) and `proveTransferMulti` (op 7), each with an explicit `mode` (owner 2026-11-06; T15b, T15k): `HASH`
 //!   with the sender memo `memo::seal` under `seed32` (op 1: op 7's encoding with M = 1, `PqzCore.SEALED` = 42, T36a),
 //!   `BUNDLE` without; `proveBurn`, `proveRefresh` (op 2). Every debit carries release 3h's `ownTag` (proof-path spec PP-3, C4:
-//!   `HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
+//!   `HMAC-SHA256(HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32), chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
 //!   keccak256(P(u) ‖ P(v_f)))`, `u` its `u_0` / `u′`, `P` the stored form, `seed32` the debited version's) in its answer and
 //!   `memoHash = keccak256(memo ‖ ownTag)` in its statement (C3; the memo `salt ‖ sealedMemo` on `HASH`, empty on `BUNDLE`,
 //!   a burn and a refresh), as the 3h `PqzCore` statements; the pre-3h words are in `legacy/ua-rs-sign/`, never built
@@ -37,8 +37,10 @@
 //!   auditor), `openMemo`; path (B) `provenOpen`, `provenAdd`, `provenCancel`, `balanceProven` (submodule `proven`). Statements are `pqz-stmt`'s builders, witnesses pqz-ffi's layouts (`fixture::wit_*`), proofs
 //!   `pqz_ffi::prove` with `rnd32` from the OS RNG (hedged, CTR-PQZ-0019). The debit's balance is `Dec(T)` with the handle's key.
 //! - **Encryption randomness** (CTR-PQZ-0019): a transfer (op 1, op 7) draws a fresh 16-byte `salt` and encrypts from
-//!   `seed_enc = HKDF-SHA256(seed32, "SCAAS-PQZ-ENC-V2", chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt)`, so the
-//!   sender re-derives it for `SENDER_S`; burn and refresh encrypt from a fresh OS-RNG seed.
+//!   `seed_enc = HKDF-SHA256(seed32, "SCAAS-PQZ-ENC-V2", chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt)`, so the
+//!   sender re-derives it for `SENDER_S`; burn and refresh encrypt from a fresh OS-RNG seed. `sendCounter` enters `seed_enc`,
+//!   `ownTag` and the memo key as the 32-byte statement word `H_SEND_COUNTER` (owner 2026-12-02: no width conversion, no
+//!   bound).
 //! - **Balance cache** (as §10.1's box): AES-256-GCM under `HKDF-SHA256(seed32, no salt, "scaas-pqz-balance-cache-v1", 32)`,
 //!   AAD `pqz-cache:<set>`, the box `{iv, ct}` in unpadded base64url.
 //!
@@ -55,9 +57,11 @@
 )]
 
 use super::pqz_pack::{unpack, ACC_WORDS, CTP, PKP, VP};
+use super::pqz_path::pool_entry_ref;
+use crate::pqz3k::Origin;
 use crate::wallet::{
-    aead_open, aead_seal, bounded, from_hex, hkdf_sha256, to_hex, Alg, Error, Handle, KeyId,
-    Result, SecretStore,
+    aead_open, aead_seal, bounded, from_hex, hkdf_sha256, store_seal, to_hex, Alg, Error, Handle,
+    KeyId, Result, SecretStore,
 };
 use base64ct::{Base64UrlUnpadded, Encoding};
 use hkdf::Hkdf;
@@ -67,10 +71,11 @@ use pqz_ffi::selftest::digits;
 use pqz_ffi::stmt::{
     built_legs, check_pk, coeffs_ok, legs_per_group, u64_word, Debit, Disclose, Form, Multi,
     Register, Stmt, Word, DELTA, DISC_WORDS, DW_AMOUNT, H_AMOUNT, H_BENEFICIARY, H_CHAIN_ID,
-    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_PLAIN_USED, H_RECIPIENT,
-    H_RECIPIENTS_HASH, H_REGISTRY, H_SALT, H_SEND_COUNTER, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
+    H_CHAIN_UID, H_ENVELOPE, H_FEE, H_FROM, H_MEMO_HASH, H_P, H_RECIPIENT, H_RECIPIENTS_HASH,
+    H_REGISTRY, H_SALT, H_SEND_COUNTER, H_SHIELD_IN, H_TO, H_TOKEN, H_VALID_UNTIL, PQZH_ID,
     PQZL_ID, Q,
 };
+use pqz_ffi::ProveError;
 use rand_core::{OsRng, RngCore};
 use serde_json::{json, Map, Value};
 use sha2::Sha256;
@@ -82,8 +87,56 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// An auditor's reads of a balance entry.
+mod audit;
+/// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
+mod cosign;
+/// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
+mod leg;
+/// The debits of a token with the opening (CTR-PQZ-0040), for the scoped handle.
+pub(crate) mod opening;
 /// Path (B), the proof path (no-oracle spec §4.14; T20d4).
 mod proven;
+/// The two steps of a hidden pool deposit over op 1 (pqz-pool L3 Task 13).
+mod step1;
+mod tax;
+/// The taxed payment's stored blobs and the sender's own read of them.
+pub(crate) mod tax_blob;
+/// The taxed payment's builder and its single key's signature.
+pub(crate) mod tax_build;
+/// The taxed payment's build read.
+pub(crate) mod tax_read;
+/// The rebuild of a past taxed statement.
+mod tax_rebuild;
+pub(crate) mod token_key;
+pub use super::tax_read::{
+    HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
+    TaxPayment, TermsRead,
+};
+pub use audit::{entry_parts, EntryParts, TaxAuditAt};
+pub use cosign::{CosignLeg, CosignTerms};
+pub(crate) use leg::CheckedAmount;
+#[cfg(feature = "vectors")]
+pub use leg::{LegCheck, OwnLeg};
+/// `salt ‖ payNo`: what a payment's reference opens to.
+pub use pqz_ffi::tax::Reference;
+#[cfg(feature = "vectors")]
+pub use step1::Step1Drawn;
+pub(crate) use step1::{step1_system, SinkCredit, SinkLeg};
+pub use tax::{TaxAmounts, TaxTerms};
+pub use tax_blob::{
+    BlobRefusal, FeeBlob, LandedTerms, MainBlob, ReferenceKeys, SentAt, SentTax, SharedFee,
+    StoredEnvelope, TaxedBlob,
+};
+pub use tax_build::{PayEnvelope, ProvenTax, TaxShown};
+pub use tax_read::{
+    AuditorRead, BuildRead, KeyCache, KeyEntry, KeyRecord, PartyRead, TaxError, TokenKeyClass,
+};
+pub use tax_rebuild::{
+    HeaderFrom, KeyAt, LandedFee, LoggedHeader, PendingAt, Predecessor, RebuildRefusal, Rebuilt,
+    TaxCall, TaxRebuild,
+};
+pub use token_key::{AcceptTokenKeyExposure, PqzTokenKey};
 
 // one parameter set per build (owner 2026-10-21): pqz-stmt refuses two, and silently takes n2048-kmax1024 for none
 const _: () = assert!(
@@ -111,6 +164,7 @@ pub const OUT_MAX: usize = 2 * pqz_ffi::MAX_INPUT + 4096;
 /// The set-description JSON's caps ([`PqzSet::from_json`]).
 pub const SET_MAX: usize = 1024;
 const CACHE_INFO: &[u8] = b"scaas-pqz-balance-cache-v1";
+const PAYMENT_TAG: &[u8] = b"scaas/pqz/v1/payment-tag";
 /// CTR-PQZ-0019's HKDF salt of a transfer's `seed_enc`.
 const ENC_SALT: &[u8] = b"SCAAS-PQZ-ENC-V2";
 
@@ -162,6 +216,14 @@ impl PqzSet {
 /// opening tokens' `proofSystemId` (CTR-PQZ-0038) and a ciphertext part `v`'s length (a statement's offsets).
 pub use pqz_ffi::stmt::{K_MAX, PQZL_SPLIT_ID, V_BYTES};
 
+/// The byte lengths of a taxed payment's parts and of the longest proof the verifier takes: what a caller counts a calldata by before a
+/// proof is made.
+pub mod lengths {
+    pub use pqz_ffi::opening::{MLKEM_CT, SEALED};
+    pub use pqz_ffi::stmt::MAX_PROOF_PQZL;
+    pub use pqz_ffi::tax::{ENVELOPE, SEALED_REF};
+}
+
 /// This build's parameter set.
 pub fn pqz_set() -> PqzSet {
     PqzSet {
@@ -182,7 +244,7 @@ pub fn check_set(deployed: &PqzSet) -> Result<()> {
 }
 
 /// `id` if it is one of this build's `proofSystemId`s, else `PqzSetMismatch`.
-fn system(id: &Word) -> Result<Word> {
+pub(crate) fn system(id: &Word) -> Result<Word> {
     if *id == PQZL_ID || (pqz_ffi::PQZH && *id == PQZH_ID) {
         Ok(*id)
     } else {
@@ -202,7 +264,13 @@ fn stmt_id(stmt: &[u8]) -> Result<Word> {
     )
 }
 
-/// `pqzl::enc` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
+/// The core's answer: its refusal of the inputs is `Argument`; a fault of this process, which says nothing of them, is
+/// `InternalFault`.
+fn answered<T>(r: core::result::Result<Option<T>, pqz_ffi::NodeFault>) -> Result<T> {
+    r.map_err(|_| Error::InternalFault)?.ok_or(Error::Argument)
+}
+
+/// `pqzl::try_enc_win` to `pks` (each `PK` bytes, canonical) of `values` (one each), from a fresh OS-RNG seed: `u` and one `v` per
 /// recipient. Public data only (the randomness is dropped).
 pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     if pks.is_empty() || pks.len() != values.len() {
@@ -210,7 +278,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
     }
     let pks: Vec<&[u8; PK_BYTES]> = pks.iter().map(|p| pk_ref(p)).collect::<Result<_>>()?;
     let msgs: Vec<[u8; 16]> = values.iter().map(|&v| digits(v)).collect();
-    let c = Wiped(pqzl::enc(&pks, &msgs, &os32()?).ok_or(Error::Argument)?);
+    let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &os32()?))?);
     Ok((c.0.u.to_vec(), c.0.vs.iter().map(|v| v.to_vec()).collect()))
 }
 
@@ -239,13 +307,16 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   statement names (`pk_f`, `pkT` or each leg's `pk`, `pkA`) differs from the others (the contract's `KeyReused`: one
 ///   randomness under one key twice would cancel the masks, and a reverted transaction's calldata is public too);
 /// - `auditRead {chainId, entryRef, fromUA, sendCounter, entryPtr, leg, auditorMode, entryAuditorEpoch, auditorUASlot, auditorUA,
-///   keyVersion}` on the auditor's handle → `{amount}`;
+///   keyVersion}` on the auditor's handle → `{amount}`; refused on a token with its own key or with the opening (ABS-0017);
 /// - `proveDisclose {chainId, registry, entryRef, fromUA, sendCounter, entryPtr, leg, kind, [auditorMode, entryAuditorEpoch,
 ///   auditorUASlot, auditorUA, keyVersion]}`, `kind` `RECEIVER_X` (the leg's owner's handle) or `AUDITOR` (the auditor's) →
 ///   `{stmt, proof, amount}` (op 5). An auditor read is the entry's auditor's (CTR-PQZ-0043, set-auditor spec §9, T11): the
 ///   entry's epoch (`entryAuditorEpoch`, at most the token's `auditorEpoch`) names the auditor UA, read at its slot
 ///   (`auditorUASlot`: 7 for the current epoch, `auditorUAs[epoch]` at 25 otherwise), pinned to the auditor's key version in
 ///   the entry's tail (`keyVersion` = `kv_a`); a handle that is not that auditor is refused before its key is used;
+///   both take a pool payout by its nullifier key (PQP-0112; pqz-pool L3 Task 19): `nullifierKey`, `spendSlot`, `spendWord` (the
+///   spend record's first word, `outBlob` the `entryPtr`) in the place of `fromUA`, `sendCounter` and `entryAuditorEpoch`, whose
+///   `auditorEpoch` names the auditor; `entryRef` then belongs to `proveDisclose` alone;
 /// - `proveDiscloseSender {chainId, registry, entryRef, fromUA, sendCounter, entryPtr, leg, legKeyRecords}` on the sender's handle
 ///   (`keyRecord` `fromUA`'s at the handle's version, `legKeyRecords` the registry's `pqzKey[UA_j][x]` of each version x the
 ///   leg may be under, 1 to 64, each code in `blobs`) → `{stmt, proof, amount, legKey}`, `legKey` the index in
@@ -253,7 +324,9 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   re-derivation (else `Argument` before any leg is tried: another version of the sender, try the next), then each listed
 ///   key is tried on its own, so a sender with `n` versions and a leg UA with `m` costs `n + m` tries, never `n · m`
 ///   (op 4 `SENDER_S`, the amount the entry's own);
-/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`;
+/// - `openMemo {chainId, entryRef, fromUA, sendCounter, entryPtr, memo}` on the sender's handle → `{auditorOn, legs}`. On an op 16 entry
+///   `auditRead`, `proveDisclose` and `openMemo` are not built: its legs are found by its record (PTX-0034), not by the blob's
+///   length, and `Argument` there does not say that the entry is damaged;
 /// - `pickDecoys {candidates, exclude, count, weights?, recipient?}` → `{decoys}`, with `recipient` `{decoys, legs}` (`legs` the
 ///   shuffled leg order to use) (T15n, CTR-UA-0029: [`super::decoys`]; op 7's decoy legs; the handle's key is not used).
 ///
@@ -262,8 +335,11 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   1]`, absent exactly when `lastDebit = 0`; `pending` exactly `[p_last, p)`; `blobs` the key's and `accBlob`'s codes) →
 ///   `{session, p, sendCounter, need}`: the own `v_f` checked by its `ownTag` (`K_v` from the seed, never `s`);
 /// - `provenAdd {session, blobs, credits}` (each credit `{index, fromUA, sendCounter, form, record, senderPending?,
-///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused}`: each credit checked on its own,
-///   keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else by P);
+///   keyRecords?, proof?, header? | call?}`, the codes once per request) → `{accepted, refused, feeUnmatched?}`: each credit checked
+///   on its own, keyless (P over the rebuilt statement with the handle's `pk` at its leg, a migration credit by re-encryption, else
+///   by P); on an `OFFCHAIN` token a `call` gives `verifierFees` (the fee's rows, 0 where none precedes) and the verdict's
+///   `statementHash`, which decides the fee word before the one verification (PFS-0016): `feeUnmatched` names the refused credits
+///   that fit none, and is absent where there are none;
 /// - `provenCancel {session}` → `{}`; `balanceProven {session}` → `{value, p, sendCounter, parts}` once every `need` index is
 ///   accepted (the key's one use);
 /// - `proveTransferProven`, `proveTransferMultiProven`, `proveBurnProven`, `proveRefreshProven` (T20d5) `{session, chainId,
@@ -331,8 +407,9 @@ pub const COMMANDS: &[&str] = &[
 ///   `ptr(160) ‖ proven(8) ‖ added(8)`), the holder's; `keyVersions`: the registry's `pqzVersions[ua]` (slot 17,
 ///   `keccak256(ua ‖ 17)`: `latest(64) ‖ current(64) ‖ listed(8)`); `keyVersion` the `v` read;
 /// - `psid`: slot 2; `auditorMode`: slot 0 (`pqz(160) ‖ disclosureMode(8) ‖ auditorMode(8) ‖ pqzVerifyMode(8) ‖ proofStore(8) ‖
-///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32)`); `auditorUA`: slot 7, an earlier epoch's `auditorUAs[e]` slot 25
-///   (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043);
+///   pqzOwnKey(8) ‖ pqzOpening(8) ‖ auditorEpoch(32) ‖ auditorList(8)`); `auditorUA`: slot 7, an earlier epoch's
+///   `auditorUAs[e]` slot 25 (`keccak256(e ‖ root + 25)`); `entryAuditorEpoch[entryRef]`: slot 26 (CTR-PQZ-0043), the contract's
+///   `entryAuditorMeta` (ABS-0008): `epoch(32) ‖ auditorCheck(8) ‖ shared(8)`;
 ///   `entryPtr`: `entryPtr[entryRef]` (slot 9); `memo`: the bytes of `memos[entryRef]` (slot 10).
 pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("disclosureMode", 0, 0, 20, 1),
@@ -353,6 +430,12 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     ("acct[U][7].pending[3]", 8, 4, 0, 32),
     ("acct[U][7].accWords[0]", 8, 5, 0, 32),
     ("entryPtr[V]", 9, 0, 0, 20),
+    // PFS-0011, PFS-0015: the numbers of a taxed payment's landing in its pointer word, all 0 on any other entry
+    ("entryPtr[V].termsVersion", 9, 0, 20, 2),
+    ("entryPtr[V].minAmtVersion", 9, 0, 22, 2),
+    ("entryPtr[V].feeFloorsVersion", 9, 0, 24, 2),
+    ("entryPtr[V].verifierFeeVersion", 9, 0, 26, 2),
+    ("entryPtr[V].publicFee", 9, 0, 28, 1),
     ("memos[V]", 10, 0, 0, 32),
     ("sendCounter[U]", 12, 0, 0, 8),
     // the proof path (T20d4, T20d8): a NONE header's fee, a debit's record `debitRec[ua][k]` (`w0`, `w1`)
@@ -360,12 +443,16 @@ pub const STATE_LAYOUT: &[(&str, u64, u64, usize, usize)] = &[
     // the token's verification (T21 L83): `PRECOMPILE` 0 / `OFFCHAIN` 1, and `OFFCHAIN`'s fee in the fee word (round 3t)
     ("pqzVerifyMode", 0, 0, 22, 1),
     ("verifierFee", 20, 0, 0, 8),
+    // PFS-0015: the version of the verifier fee in force and a row per version (from 1), `fee ‖ fromBlock ‖ inForceFrom`
+    ("verifierFeeVersion", 22, 0, 16, 2),
+    ("verifierFeeRows[E].fee", 28, 0, 0, 8),
+    ("verifierFeeRows[E].fromBlock", 28, 0, 8, 8),
     ("debitRec[U][7].w0", 19, 0, 0, 32),
     ("debitRec[U][7].w1", 19, 1, 0, 32),
     // set-auditor (CTR-PQZ-0043): the token's auditor epoch, an earlier epoch's auditor, the entry's epoch
     ("auditorEpoch", 0, 0, 26, 4),
     ("auditorUAs[E]", 25, 0, 0, 32),
-    ("entryAuditorEpoch[V]", 26, 0, 0, 4),
+    ("entryAuditorMeta[V].epoch", 26, 0, 0, 4),
     // scaas-sdk T16 (owner 2026-11-19, T16-b): `proofStore` (NONE 0 / LOG 1) read as a storage word, never by `eth_call`; the
     // verifier UA and its epoch a verdict is checked against (spec §9.3)
     ("proofStore", 0, 0, 23, 1),
@@ -382,6 +469,15 @@ const PQZ_ROOT: Word = [
     0xda, 0x86, 0x5e, 0xc1, 0x72, 0x14, 0xf2, 0x5b, 0x93, 0xcd, 0xb1, 0x33, 0xd7, 0x19, 0xc7, 0x93,
     0x92, 0xc2, 0x90, 0xa4, 0xb9, 0x08, 0x9f, 0xd0, 0xbb, 0xa1, 0x56, 0x25, 0x6c, 0x52, 0x15, 0x00,
 ];
+
+/// The namespace `scaas.pqz.pool`, and its mappings `spends` and `links` (the pin: `test/v2/layout/namespaces.json`).
+const POOL_ROOT: Word = [
+    0x99, 0x7b, 0x26, 0x7b, 0x15, 0x21, 0x88, 0x52, 0x16, 0x82, 0x9d, 0xbe, 0x1f, 0x28, 0xe2, 0xdd,
+    0xf1, 0x0c, 0x1e, 0x4e, 0x8d, 0x7d, 0x36, 0x05, 0xae, 0x7d, 0x1a, 0x67, 0x7a, 0x88, 0x51, 0x00,
+];
+pub(super) const POOL_SPENDS: u64 = 129;
+pub(super) const POOL_STEP_A: u64 = 130;
+pub(super) const POOL_LINKS: u64 = 135;
 
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token), the `MAT` flag (`acc` in `accWords`).
 const INLINE_MAX: u64 = 16;
@@ -430,6 +526,9 @@ const AUDITOR: &[&str] = &[
     "auditorUA",
     "keyVersion",
 ];
+/// A pool payout's location for a reader without `nf` (PQP-0112; pqz-pool L3 Task 19), in the place of `fromUA`, `sendCounter` and
+/// `entryAuditorEpoch`: the nullifier key of its `poolSpends` entry, the slot of that key's spend record and the word there.
+const PAYOUT: &[&str] = &["nullifierKey", "spendSlot", "spendWord"];
 /// The raw debits' header fields (feature `vectors`: the vector files give `T` and `p`).
 #[cfg(feature = "vectors")]
 const HEADER: &[&str] = &[
@@ -442,7 +541,7 @@ const HEADER: &[&str] = &[
     "sendCounter",
     "p",
     "validUntilBlock",
-    "plainUsed",
+    "shieldIn",
     "chainUid",
     "envelopeBinding",
 ];
@@ -503,9 +602,13 @@ fn allowed(cmd: &str, field: &str) -> bool {
         "proveBurn" => debit(&["amount", "recipient"]),
         "proveRefresh" => debit(&[]),
         "proveTransferMulti" => debit(&["legs", "pkA", "mode"]),
-        "auditRead" => has(LOC) || has(ENTRY) || has(&["ua", "leg"]) || has(AUDITOR),
+        "auditRead" => has(LOC) || has(ENTRY) || has(&["ua", "leg"]) || has(AUDITOR) || has(PAYOUT),
         "proveDisclose" => {
-            has(LOC) || has(ENTRY) || has(&["ua", "registry", "leg", "kind"]) || has(AUDITOR)
+            has(LOC)
+                || has(ENTRY)
+                || has(&["ua", "registry", "leg", "kind"])
+                || has(AUDITOR)
+                || has(PAYOUT)
         }
         "openMemo" => has(LOC) || has(ENTRY) || field == "memo",
         "pickDecoys" => has(&["candidates", "exclude", "count", "weights", "recipient"]),
@@ -613,13 +716,20 @@ impl<'a> Fields<'a> {
             send_counter: self.u64("sendCounter")?,
             p: self.u64("p")?,
             valid_until_block: self.u64("validUntilBlock")?,
-            plain_used: self.u64("plainUsed")?,
+            shield_in: self.u64("shieldIn")?,
             chain_uid: self.word("chainUid")?,
             envelope_binding: self.word("envelopeBinding")?,
         })
     }
     fn id(&self) -> Result<Word> {
         system(&self.word("proofSystemId")?)
+    }
+    /// An `R_REG` proof's `proofSystemId`: the build's PQZL id only (CTR-UA-0043, core-l0 CPZ-5); another, the PQZH id
+    /// included, is `PqzSetMismatch`.
+    fn reg_id(&self) -> Result<Word> {
+        Some(self.id()?)
+            .filter(|id| *id == PQZL_ID)
+            .ok_or(Error::PqzSetMismatch)
     }
     /// The op 7 legs `{pk, ua, amount}`.
     fn legs(&self) -> Result<Vec<(Vec<u8>, Word, u64)>> {
@@ -666,7 +776,7 @@ fn stand_in(x: usize) -> [u8; PK_BYTES] {
 
 /// The debit header words a caller gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Header {
+pub(crate) struct Header {
     chain_id: u64,
     token: [u8; 20],
     registry: [u8; 20],
@@ -676,7 +786,7 @@ struct Header {
     send_counter: u64,
     p: u64,
     valid_until_block: u64,
-    plain_used: u64,
+    shield_in: u64,
     chain_uid: Word,
     envelope_binding: Word,
 }
@@ -700,7 +810,7 @@ impl Header {
             (H_SEND_COUNTER, u64_word(self.send_counter)),
             (H_P, u64_word(self.p)),
             (H_VALID_UNTIL, u64_word(self.valid_until_block)),
-            (H_PLAIN_USED, u64_word(self.plain_used)),
+            (H_SHIELD_IN, u64_word(self.shield_in)),
             (H_CHAIN_UID, self.chain_uid),
             (H_ENVELOPE, self.envelope_binding),
         ] {
@@ -820,27 +930,108 @@ pub fn unwrap_envelope(binding: &Word, underlying: &[u8; 20], min_out: u64) -> W
     }
 }
 
+/// The auditor a payment names (ABS-0001): its UA, its key version (the one the statement's `pk_a` is) and the check flag. The
+/// default, all 0, is what a debit without the auditor's copy signs, and a burn, a refresh and a pool deposit always.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct NamedAuditor {
+    pub ua: Word,
+    pub key_version: u64,
+    pub check: u8,
+}
+
 /// The typed `PqzAuth` message of a debit statement (`PqzCore.authDigest`; plan T16): `op` and the 20 header words by name,
-/// `bodyHash = keccak256(stmt[640..])`; signed by the holder under `zether-auth` in the token's domain (the header's chainId,
-/// token, chainUid). `Argument`: a statement shorter than its header or an `op` other than 1, 2, 7.
-pub fn pqz_auth_message(op: u8, stmt: &[u8]) -> Result<Value> {
+/// `bodyHash = keccak256(stmt[640..])`, `proofHash = keccak256(proof)` (ARCH-POS-0033: signed after proving, the one signature
+/// binds the proof the token hashes from calldata), then the payment's named `auditor` (ABS-0001); signed by the holder under
+/// `zether-auth` in the token's domain (the header's chainId, token, chainUid). `Argument`: a statement shorter than its header,
+/// an `op` other than 1, 2, 7, or an auditor named without its copy (the token's `AuditorForbidden`).
+pub fn pqz_auth_message(
+    op: u8,
+    stmt: &[u8],
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
     if !matches!(op, 1 | 2 | 7) {
         return Err(Error::Argument);
     }
-    if stmt.len() < 640 {
-        return Err(Error::Argument);
+    auth_message(op, stmt, 640, proof, auditor)
+}
+
+/// The typed `PqzTaxAuth` message of a taxed statement (PTX-0032): [`pqz_auth_message`]'s fields, the rule block's twelve words by
+/// name, the class, and `bodyHash` over the statement after header and block.
+pub(crate) fn pqz_tax_auth_message(
+    stmt: &[u8],
+    tax_class: u8,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
+    let head = 640 + pqz_ffi::stmt::tax::TAX_BLOCK_BYTES;
+    let mut m = auth_message(
+        pqz_ffi::stmt::tax::OP_TRANSFER_TAX,
+        stmt,
+        head,
+        proof,
+        auditor,
+    )?;
+    let words = stmt.get(640..head).ok_or(Error::Argument)?.as_chunks().0;
+    let o = m.as_object_mut().ok_or(Error::InternalFault)?;
+    for (i, (name, w)) in TAX_BLOCK_NAMES.iter().zip(words).enumerate() {
+        let v = if (3..10).contains(&i) {
+            crate::wallet::u256_to_dec(w)
+        } else {
+            to_hex(w)
+        };
+        o.insert((*name).into(), v.into());
     }
-    let (head, body) = stmt.split_at(640);
-    let words: Vec<Word> = head.as_chunks::<32>().0.to_vec();
+    o.insert("taxClass".into(), tax_class.into());
+    Ok(m)
+}
+
+/// PTX-0001's block words, in order.
+const TAX_BLOCK_NAMES: [&str; 12] = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+];
+
+/// The header's words by name; `bodyHash` over the statement from byte `body_at`; the named `auditor`.
+fn auth_message(
+    op: u8,
+    stmt: &[u8],
+    body_at: usize,
+    proof: &[u8],
+    auditor: &NamedAuditor,
+) -> Result<Value> {
+    let body = stmt.get(body_at..).ok_or(Error::Argument)?;
+    let words: Vec<Word> = stmt
+        .get(..640)
+        .ok_or(Error::Argument)?
+        .as_chunks::<32>()
+        .0
+        .to_vec();
     let w = |i: usize| -> Word { words.get(i).copied().unwrap_or_default() };
     let n = |i: usize| crate::wallet::u256_to_dec(&w(i));
     let a = |i: usize| to_hex(w(i).get(12..).unwrap_or_default());
     let x = |i: usize| to_hex(&w(i));
+    let auditor_on = w(14).iter().any(|b| *b != 0);
+    if !auditor_on && *auditor != NamedAuditor::default() {
+        return Err(Error::Argument);
+    }
     Ok(
         json!({"op": op, "opTag": x(0), "psid": x(1), "chainId": n(2), "token": a(3), "registry": a(4), "from": x(5),
         "to": x(6), "beneficiary": x(7), "fee": n(8), "amount": n(9), "recipient": x(10), "sendCounter": n(11), "p": n(12),
-        "validUntilBlock": n(13), "auditorOn": w(14).iter().any(|b| *b != 0), "shieldIn": n(15), "chainUid": x(16),
-        "binding": x(17), "salt": n(18), "memoHash": x(19), "bodyHash": to_hex(&crate::keccak256(body))}),
+        "validUntilBlock": n(13), "auditorOn": auditor_on, "shieldIn": n(15), "chainUid": x(16),
+        "binding": x(17), "salt": n(18), "memoHash": x(19), "bodyHash": to_hex(&crate::keccak256(body)),
+        "proofHash": to_hex(&crate::keccak256(proof)), "auditorUA": to_hex(&auditor.ua),
+        "auditorKeyVersion": auditor.key_version.to_string(), "auditorCheck": auditor.check}),
     )
 }
 
@@ -853,18 +1044,18 @@ fn lo(w: &Word, at: usize, n: usize) -> Result<&[u8]> {
     w.get(32 - at - n..32 - at).ok_or(Error::Argument)
 }
 
-fn lo_u64(w: &Word, at: usize, n: usize) -> Result<u64> {
+pub(super) fn lo_u64(w: &Word, at: usize, n: usize) -> Result<u64> {
     Ok(lo(w, at, n)?
         .iter()
         .fold(0u64, |a, b| a << 8 | u64::from(*b)))
 }
 
-fn lo_addr(w: &Word, at: usize) -> Result<[u8; 20]> {
+pub(super) fn lo_addr(w: &Word, at: usize) -> Result<[u8; 20]> {
     lo(w, at, 20)?.try_into().map_err(|_| Error::Argument)
 }
 
 /// Every byte of `w` above the low `used` bytes is zero (nothing else is packed there).
-fn only_low(w: &Word, used: usize) -> Result<()> {
+pub(super) fn only_low(w: &Word, used: usize) -> Result<()> {
     w.get(..32 - used)
         .filter(|h| h.iter().all(|b| *b == 0))
         .map(|_| ())
@@ -941,7 +1132,7 @@ fn offchain(f: &Fields<'_>) -> Result<bool> {
 
 /// `u ‖ v` (64-bit lanes) of a stored entry: the packed `u` at byte `u_off`, `v` at `v_off` of the data (`PqzCt.loadBlob`); an
 /// offset outside the data is refused (the contract would read zeros past the code).
-fn load(d: &[u8], u_off: usize, v_off: usize) -> Result<Vec<u8>> {
+pub(super) fn load(d: &[u8], u_off: usize, v_off: usize) -> Result<Vec<u8>> {
     let part = |o: usize, n: usize| d.get(o..o.checked_add(n)?).and_then(unpack);
     Ok([
         part(u_off, PKP).ok_or(Error::Argument)?,
@@ -1134,23 +1325,8 @@ fn own(f: &Fields<'_>, op7: bool, debit: bool) -> Result<(Word, Own)> {
     ))
 }
 
-/// `entryRef = keccak256(abi.encode(TAG_ENTRY, chainId, chainUid, token, fromUA, sendCounter))` (`PqzCore.entryRefOf`).
-fn entry_ref(chain_id: u64, chain_uid: &Word, token: &[u8; 20], from: &Word, counter: u64) -> Word {
-    let tag = crate::keccak256(b"SCAAS-PQZ-ENTRY-V1");
-    crate::keccak256(
-        &[
-            tag,
-            u64_word(chain_id),
-            *chain_uid,
-            addr(token),
-            *from,
-            u64_word(counter),
-        ]
-        .concat(),
-    )
-}
-
-/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them):
+/// An old entry, located by its sender's `fromUA` and `sendCounter` (the request's `entryRef` must recompute from them, and from
+/// the origin the blob holds, PFS-0003):
 /// `R` of its op blob (3h: the data before `P(v_f)` and the tail, [`super::pqz_path::tail`]) and the blob's shape `(G, M,
 /// auditorOn)`.
 struct Entry {
@@ -1161,25 +1337,101 @@ struct Entry {
     entry_ref: Word,
     /// The auditor's key version the tail records (its last `kv`), with the copies on.
     kv_a: Option<u64>,
+    /// A pool payout's: the epoch of its auditor copy, from its spend record.
+    epoch: Option<u64>,
+}
+
+/// The blob and the auditor epoch of a pool payout, from its spend record's first word (`outBlob ‖ auditorEpoch ‖ w`) at
+/// `nullifierKey`'s own slot; `w` is 0 beside a blob.
+fn payout(f: &Fields<'_>) -> Result<(Word, u64)> {
+    payout_at(
+        &f.word("nullifierKey")?,
+        &f.word("spendSlot")?,
+        &f.word("spendWord")?,
+    )
+}
+
+fn payout_at(key: &Word, slot: &Word, w: &Word) -> Result<(Word, u64)> {
+    only_low(w, 24)?;
+    if *slot != pool_slot(key, POOL_SPENDS) {
+        return Err(Error::Argument);
+    }
+    Ok((addr(&lo_addr(w, 0)?), lo_u64(w, 20, 4)?))
 }
 
 fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
+    if PAYOUT.iter().any(|x| f.has(x)) {
+        if ["fromUA", "sendCounter", "entryAuditorEpoch"]
+            .iter()
+            .any(|x| f.has(x))
+        {
+            return Err(Error::Argument);
+        }
+        // a pool payout is read by the registry's key on a `PRECOMPILE` token: on an `OFFCHAIN` one no precompile admitted the
+        // ciphertext (ARCH-POS-0013), by the caller's word or by the token's own slot 0. The one read there is an `auditRead` under
+        // the token's own key where it has no opening, whose holder accepted what that exposes (CTR-PQZ-0037, PQP-0035);
+        // `audit::of_registry` keeps the registry's key from it
+        let m = TokenModes::of(&f.opt_word("auditorMode")?)?;
+        let own = m.own_without_opening() && offchain(f)? && !f.has("kind");
+        if !own && (offchain(f)? || m.offchain) {
+            return Err(Error::Argument);
+        }
+        let (ptr, epoch) = payout(f)?;
+        if f.word("entryPtr")? != ptr {
+            return Err(Error::Argument);
+        }
+        // the pages name no `entryRef`: the blob's nullifier gives it, the one of this spend's key and of the caller's word
+        let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
+        let key = f.word("nullifierKey")?;
+        let said = f.has("entryRef").then(|| f.word("entryRef")).transpose()?;
+        let mut e = entry_at(&ptr, blobs, |o| {
+            let er = paid_ref(o, &key, &chain_uid, &token)?;
+            said.is_none_or(|x| x == er).then_some(er)
+        })?;
+        e.epoch = Some(epoch);
+        return Ok(e);
+    }
     let (chain_uid, token) = (f.word("chainUid")?, f.arr("token")?);
-    let er = entry_ref(
-        f.u64("chainId")?,
-        &chain_uid,
-        &token,
-        &f.word("fromUA")?,
-        f.u64("sendCounter")?,
-    );
+    let of = Origin::Balance {
+        from_ua: f.word("fromUA")?,
+        send_counter: f.u64("sendCounter")?,
+    };
+    let er = of.entry_ref(f.u64("chainId")?, &chain_uid, &token);
     if er != f.word("entryRef")? {
         return Err(Error::Argument);
     }
-    let ptr = f.word("entryPtr")?;
-    only_low(&ptr, 20)?;
-    let d = blobs.data(&lo_addr(&ptr, 0)?)?;
+    entry_at(&f.word("entryPtr")?, blobs, |o| (*o == of).then_some(er))
+}
+
+/// The reference of the pool payout of `o`, the spend whose nullifier's key is `key`; `None` for another origin.
+fn paid_ref(o: &Origin, key: &Word, chain_uid: &Word, token: &[u8; 20]) -> Option<Word> {
+    let Origin::Pool { nullifier } = o else {
+        return None;
+    };
+    let nf: Vec<u8> = nullifier.iter().flat_map(|w| w.to_be_bytes()).collect();
+    (crate::keccak256(&nf) == *key).then(|| pool_entry_ref(chain_uid, token, nullifier))
+}
+
+/// The entry of the blob at `ptr`, `entry_ref` its reference from the blob's origin; `None`: the blob is another payment's.
+fn entry_at(
+    ptr: &Word,
+    blobs: &mut Blobs,
+    entry_ref: impl FnOnce(&Origin) -> Option<Word>,
+) -> Result<Entry> {
+    // PFS-0011, PFS-0015: four versions above the address, then the flag of the public fee
+    only_low(ptr, 29)?;
+    if lo_u64(ptr, 28, 1)? > 1 {
+        return Err(Error::Argument);
+    }
+    let d = blobs.data(&lo_addr(ptr, 0)?)?;
     let t = super::pqz_path::tail(d)?;
-    let r = d.get(..t.r_len).ok_or(Error::Argument)?.to_vec();
+    let er = t.origin.as_ref().and_then(entry_ref);
+    entry_of(d, t.r_len, &t, er.ok_or(Error::Argument)?)
+}
+
+/// The entry of the op blob's data `d` whose `R` is `r_len` long and whose tail is `t`.
+fn entry_of(d: &[u8], r_len: usize, t: &super::pqz_path::Tail, entry_ref: Word) -> Result<Entry> {
+    let r = d.get(..r_len).ok_or(Error::Argument)?.to_vec();
     // `PqzCore._bundleShape`, exactly one fit (Fable P3-6)
     let (g, m, aud) = super::pqz_path::bundle_shape(r.len(), PKP, VP)?;
     let kv_a = if aud {
@@ -1192,8 +1444,9 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         g,
         m,
         aud,
-        entry_ref: er,
+        entry_ref,
         kv_a,
+        epoch: None,
     })
 }
 
@@ -1225,42 +1478,211 @@ impl Entry {
     }
 }
 
+/// What a token's raw slot 0 says of its keys (CTR-PQZ-0037): `pqzVerifyMode` is `OFFCHAIN`, the key's scope is the token
+/// (`pqzOwnKey`), credits carry a sealed opening (`pqzOpening`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TokenModes {
+    pub(crate) offchain: bool,
+    pub(crate) own_key: bool,
+    pub(crate) opening: bool,
+}
+
+impl TokenModes {
+    /// `Argument`: one of the three is neither 0 nor 1, or a byte above `auditorList` is set.
+    pub(crate) fn of(slot0: &Word) -> Result<Self> {
+        only_low(slot0, 31)?;
+        let flag = |at| match lo_u64(slot0, at, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        Ok(Self {
+            offchain: flag(22)?,
+            own_key: flag(24)?,
+            opening: flag(25)?,
+        })
+    }
+
+    /// A token with its own key and no opening (CTR-PQZ-0037), whose key exists on its holder's acceptance alone.
+    pub(crate) fn own_without_opening(&self) -> bool {
+        self.offchain && self.own_key && !self.opening
+    }
+}
+
 /// The auditor of the entry `e` (CTR-PQZ-0043, set-auditor spec §9) from raw words: `auditorMode` (slot 0, nothing above
-/// `auditorEpoch`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
-/// `entryAuditorEpoch` (the word of `entryAuditorEpoch[entryRef]`, 0 when absent) at most the token's `auditorEpoch`, then
+/// `auditorList`, the mode not NONE; review I1: `pqzVerifyMode`, `proofStore`, `pqzOwnKey` and `pqzOpening` are read past),
+/// `entryAuditorEpoch` (the word of `entryAuditorMeta[entryRef]`, 0 when absent; ABS-0008: `epoch(32) ‖ auditorCheck(8) ‖
+/// shared(8)`, `shared` set exactly on a token with `auditorList`, so an entry of a listed auditor is refused here) with an
+/// epoch at most the token's `auditorEpoch`, then
 /// `auditorUA` read at `auditorUASlot`, which must be that epoch's slot (7 for the current epoch, `auditorUAs[epoch]` at 25
 /// otherwise), and `keyVersion` the auditor's version in the entry's tail (`kv_a`). Public data: no key is used.
 fn auditor(f: &Fields<'_>, e: &Entry) -> Result<Word> {
     if Some(f.u64("keyVersion")?) != e.kv_a {
         return Err(Error::Argument);
     }
-    entry_auditor(f)
+    match e.epoch {
+        // before any secret: the auditor of the payout's own epoch, for two auditors can hold equal key versions (PQP-0112)
+        Some(at) => auditor_at(f, at),
+        None => entry_auditor(f),
+    }
 }
 
 /// [`auditor`]'s words without the key version: `auditorMode`, `entryAuditorEpoch`, `auditorUASlot`, `auditorUA`, checked the
 /// same way. The proven path (no-oracle §4.14.4) resolves each audited credit's and the own debit's auditor by it (Fable C1).
 fn entry_auditor(f: &Fields<'_>) -> Result<Word> {
-    let w = f.word("auditorMode")?;
-    only_low(&w, 30)?;
-    if !matches!(lo_u64(&w, 21, 1)?, 1 | 2) {
-        return Err(Error::Argument);
-    }
-    let current = lo_u64(&w, 26, 4)?;
     let ew = f.word("entryAuditorEpoch")?;
-    only_low(&ew, 4)?;
-    let at = lo_u64(&ew, 0, 4)?;
-    if at > current {
+    only_low(&ew, 6)?;
+    if lo_u64(&ew, 4, 1)? > 2 || lo_u64(&ew, 5, 1)? != lo_u64(&f.word("auditorMode")?, 30, 1)? {
         return Err(Error::Argument);
     }
-    let slot = if at == current {
-        slot_add(&PQZ_ROOT, 7)
-    } else {
-        crate::keccak256(&[u64_word(at), slot_add(&PQZ_ROOT, 25)].concat())
-    };
-    if f.word("auditorUASlot")? != slot {
+    auditor_at(f, lo_u64(&ew, 0, 4)?)
+}
+
+/// The shared auditor of epoch `at`; a pool payout's on every token (ABS-0009).
+fn auditor_at(f: &Fields<'_>, at: u64) -> Result<Word> {
+    if f.word("auditorUASlot")? != auditor_slot(&f.word("auditorMode")?, at)? {
         return Err(Error::Argument);
     }
     f.word("auditorUA")
+}
+
+/// Where the token keeps the auditor of epoch `at`, by its slot 0 word `w` (nothing above `auditorList`).
+pub(super) fn auditor_slot(w: &Word, at: u64) -> Result<Word> {
+    only_low(w, 31)?;
+    if !matches!(lo_u64(w, 21, 1)?, 1 | 2) {
+        return Err(Error::Argument);
+    }
+    let current = lo_u64(w, 26, 4)?;
+    if at > current {
+        return Err(Error::Argument);
+    }
+    Ok(if at == current {
+        slot_add(&PQZ_ROOT, 7)
+    } else {
+        crate::keccak256(&[u64_word(at), slot_add(&PQZ_ROOT, 25)].concat())
+    })
+}
+
+/// A pool payout's one leg as the token reads it for a disclosure (`PqzCore.disclosureBuffer`; pqz-pool L3 Task 21), from raw
+/// words: whose it is, never who asks. Public data, no key.
+pub(super) struct PaidLeg {
+    pub(super) receiver: Word,
+    /// The auditor of the payout's epoch, where the blob has its copies.
+    pub(super) auditor: Option<Word>,
+    /// The token carries openings (`pqzOpening`).
+    pub(super) opening: bool,
+    /// The scope of the PQZ keys the token reads (1 `registry`, 2 `offchain-shared`, 3 `offchain-token`).
+    pub(super) scope: u8,
+    e: Entry,
+}
+
+impl PaidLeg {
+    /// The payout's reference, from its blob's nullifier.
+    pub(super) fn entry_ref(&self) -> &Word {
+        &self.e.entry_ref
+    }
+}
+
+impl PaidLeg {
+    /// `key`, `slot` and `word`: the nullifier key, the slot of its spend record and the word there; `code` the SSTORE2 code read
+    /// at that word's pointer, whose origin must be the nullifier of `key`; `mode` the token's slot 0; `at` and `auditor` the
+    /// auditor's slot and UA, read only with the copies.
+    pub(super) fn of(
+        (chain_uid, token): (&Word, &[u8; 20]),
+        [key, slot, word]: [&Word; 3],
+        code: &[u8],
+        mode: &Word,
+        [at, auditor]: [&Word; 2],
+    ) -> Result<PaidLeg> {
+        let (ptr, epoch) = payout_at(key, slot, word)?;
+        let d = match code.split_first() {
+            Some((0, d)) if ptr != [0; 32] => d,
+            _ => return Err(Error::Argument),
+        };
+        only_low(mode, 31)?;
+        let flag = |i| match lo_u64(mode, i, 1)? {
+            0 => Ok(false),
+            1 => Ok(true),
+            _ => Err(Error::Argument),
+        };
+        let (offchain, own_key, opening) = (flag(22)?, flag(24)?, flag(25)?);
+        let t = super::pqz_path::tail(d)?;
+        let of = |o| paid_ref(o, key, chain_uid, token);
+        let er = t.origin.as_ref().and_then(of).ok_or(Error::Argument)?;
+        // `PqzCore.rOf`: an opening token keeps `P(u_f)` and one opening per reader beside `P(v_f)`
+        let more = if opening {
+            PKP + t.kv.len() * crate::pqz3k::OPENING
+        } else {
+            0
+        };
+        let r_len = t.r_len.checked_sub(more).ok_or(Error::Argument)?;
+        let e = entry_of(d, r_len, &t, er)?;
+        if e.m != 1 {
+            return Err(Error::Argument);
+        }
+        if e.aud && *at != auditor_slot(mode, epoch)? {
+            return Err(Error::Argument);
+        }
+        Ok(PaidLeg {
+            receiver: e.owner(0)?,
+            auditor: e.aud.then_some(*auditor),
+            opening,
+            scope: match (offchain, own_key) {
+                (false, _) => 1,
+                (true, false) => 2,
+                (true, true) => 3,
+            },
+            e,
+        })
+    }
+
+    /// `(op, statement)` of the leg's disclosure of `amount` under `kind` (`OpeningKind`) against the key `pk` of its owner, `at` the
+    /// statement's chain id, chain UID, token, registry and entry reference. `PqzSetMismatch` for an `id` the token's proof system
+    /// is not.
+    pub(super) fn disclosure(
+        &self,
+        id: &Word,
+        at: [Word; 5],
+        amount: u64,
+        kind: u8,
+        pk: &[u8],
+    ) -> Result<(u8, Vec<u8>)> {
+        let form = match kind {
+            0 => Form::DiscloseSender,
+            1 => Form::DiscloseReceiver,
+            2 => Form::DiscloseAuditor,
+            _ => return Err(Error::Argument),
+        };
+        if self.opening != (*id == PQZL_SPLIT_ID) {
+            return Err(Error::PqzSetMismatch);
+        }
+        if !self.opening {
+            system(id)?;
+        }
+        let mut words = Disclose::words(form, id);
+        for (w, x) in words
+            .iter_mut()
+            .skip(2)
+            .zip(at.into_iter().chain([u64_word(amount)]))
+        {
+            *w = x;
+        }
+        let ct = self.e.ct(0, kind == 2)?;
+        let (u, v) = ct.split_at_checked(PK_BYTES).ok_or(Error::Argument)?;
+        let stmt = Stmt::Disclose(Disclose {
+            form,
+            words,
+            pk: pk_ref(pk)?,
+            u,
+            v,
+        });
+        Ok((form.op(), stmt.encode().map_err(|_| Error::Argument)?))
+    }
+}
+
+/// The first slot of the record `key` in the pool's mapping `map` (`PqzPoolStore.Layout`).
+pub(super) fn pool_slot(key: &Word, map: u64) -> Word {
+    crate::keccak256(&[*key, slot_add(&POOL_ROOT, map)].concat())
 }
 
 /// `root + n` (mod 2^256), big-endian: a namespace slot.
@@ -1304,8 +1726,10 @@ fn disc_words(
     Ok(words)
 }
 
-/// The typed request of a command.
-#[derive(Clone, Debug, PartialEq, Eq)]
+name_alone!(Req);
+
+/// The typed request of a command: its amounts are in no `Debug`.
+#[derive(Clone, PartialEq, Eq)]
 enum Req {
     Enc {
         pks: Vec<Vec<u8>>,
@@ -1439,7 +1863,7 @@ fn own_header(f: &Fields<'_>, o: &Own) -> Result<Header> {
         send_counter: o.send_counter,
         p: o.p,
         valid_until_block: f.u64("validUntilBlock")?,
-        plain_used: f.u64("shieldIn")?,
+        shield_in: f.u64("shieldIn")?,
         chain_uid: f.word("chainUid")?,
         envelope_binding: f.word("envelopeBinding")?,
     })
@@ -1518,7 +1942,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         }
         "proveRegister" => (
             Req::Register {
-                id: f.id()?,
+                id: f.reg_id()?,
                 kind: u16::try_from(f.u64("kind")?).map_err(|_| Error::Argument)?,
                 ua: f.word("ua")?,
                 kem_pk: f.has("kemPk").then(|| f.bytes("kemPk")).transpose()?,
@@ -1527,7 +1951,7 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
         ),
         "proveKeyRecord" => (
             Req::KeyRecord {
-                id: f.id()?,
+                id: f.reg_id()?,
                 ua: f.word("ua")?,
                 version: f.u64("version")?,
             },
@@ -1735,7 +2159,12 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
             };
             let auditor_read = form != Some(Form::DiscloseReceiver);
             // the role: the leg's owner, or the entry's auditor (its words only then, and the entry has the copies)
-            if AUDITOR.iter().any(|x| f.has(x) != auditor_read) {
+            let given = |x: &str| e.epoch.is_some() && x == "entryAuditorEpoch";
+            if AUDITOR
+                .iter()
+                .any(|x| f.has(x) != (auditor_read && !given(x)))
+                || (e.epoch.is_some() && f.has("entryRef") != form.is_some())
+            {
                 return Err(Error::Argument);
             }
             let holder = if auditor_read {
@@ -1838,12 +2267,22 @@ fn req(cmd: &str, f: &Fields<'_>) -> Result<(Req, Option<Vec<u8>>)> {
 
 /// A PQZ command as the facade runs it: its name, its fields (each on the command's allow-list), their typed values and, for a
 /// words command, the registered key the handle must hold. Public data only.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct PqzCmd {
     cmd: &'static str,
     v: Map<String, Value>,
     req: Req,
     key: Option<Vec<u8>>,
+}
+
+/// Prints the command's name alone: its fields and typed request hold amounts (`enc`'s `values`, a debit's `amount`; row
+/// 16's class); so does [`Req`].
+impl core::fmt::Debug for PqzCmd {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("PqzCmd")
+            .field("cmd", &self.cmd)
+            .finish_non_exhaustive()
+    }
 }
 
 impl PqzCmd {
@@ -1925,26 +2364,27 @@ impl PqzCmd {
 pub struct Draw {
     rnd32: [u8; 32],
     seed_enc: Option<[u8; 32]>,
-    #[cfg(feature = "vectors")]
+    /// The deposit's own fresh salt (step 1, which binds it in the commitment too), or the generator's; else drawn.
     salt: Option<[u8; 16]>,
+    /// Step 1 of a hidden pool deposit: op 1's `memoHash` word to the folded one (PQP-0020).
+    fold: Option<step1::Fold>,
     #[cfg(feature = "vectors")]
     memo_key: Option<[u8; 32]>,
 }
 
 impl Draw {
-    fn os() -> Result<Draw> {
+    pub(crate) fn os() -> Result<Draw> {
         Ok(Draw {
             rnd32: os32()?,
             seed_enc: None,
-            #[cfg(feature = "vectors")]
             salt: None,
+            fold: None,
             #[cfg(feature = "vectors")]
             memo_key: None,
         })
     }
-    /// A transfer's salt: fresh from the OS RNG (feature `vectors`: the generator's, when given).
+    /// A transfer's salt: fresh from the OS RNG, unless given (step 1's; feature `vectors`: the generator's).
     fn salt(&self) -> Result<[u8; 16]> {
-        #[cfg(feature = "vectors")]
         if let Some(s) = self.salt {
             return Ok(s);
         }
@@ -1970,6 +2410,7 @@ impl Draw {
             rnd32,
             seed_enc,
             salt,
+            fold: None,
             memo_key,
         }
     }
@@ -2023,9 +2464,15 @@ impl Drop for WipedMulti {
     }
 }
 
+/// `pqzl::try_dec_win`'s answer: the 16 digits and their noise.
+type Decrypted = ([i64; 16], [i64; 16]);
+
 /// `Σ M_i 16^i` of a decryption, as a `u64` (else `Argument`: not a balance); the noise wiped (CTR-PQZ-0014: it never leaves).
-fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
-    let (m, mut noise) = d.ok_or(Error::Argument)?;
+/// `InternalFault` when the core did not run, for which no ciphertext is the cause ([`pqzl::try_dec_win`], ARCH-POS-0013).
+fn value(d: core::result::Result<Option<Decrypted>, pqz_ffi::NodeFault>) -> Result<u64> {
+    #[cfg(feature = "vectors")]
+    DECRYPTS.with(|n| n.set(n.get() + 1));
+    let (m, mut noise) = answered(d)?;
     noise.zeroize();
     let v = m
         .iter()
@@ -2037,7 +2484,7 @@ fn value(d: Option<([i64; 16], [i64; 16])>) -> Result<u64> {
 /// The amount a leg `v` carries over the sender's re-encryption of zero `v0` (the same randomness and key): each of the 16
 /// coefficients `(v − v0) mod q` is `Δ·digit`, the digit counted branch-free (`digit < 16`); and whether `v` is exactly `v0 +
 /// Δ·digits` (constant time). A `v` that is not the sender's encryption of some amount gives `false`.
-fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
+pub(crate) fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
     let delta = DELTA.unsigned_abs();
     let lane = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
     let (mut amount, mut want) = (0u64, Vec::with_capacity(v0.len()));
@@ -2056,21 +2503,63 @@ fn sender_amount(v: &[u8], v0: &[u8]) -> (u64, Choice) {
         amount |= k << (4 * i);
         want.extend(((z + delta * k) % Q).to_be_bytes());
     }
-    (amount, want.ct_eq(v))
+    // a `v` cut at its end must not compare on the lanes left (Codex part A A-2, review OA-1)
+    (
+        amount,
+        want.ct_eq(v) & Choice::from(u8::from(v.len() == v0.len())),
+    )
+}
+
+/// `InternalFault` for code -1 alone: with the Rust core (this crate's) the worker or the `Ctx` was not there, before the
+/// statement was looked at. Every other failure is the one `Argument` (ARCH-POS-0013), code 2 too: the prover asks for most of
+/// its memory only after the witness has passed the relation, so whether it runs out can depend on what the statement's
+/// ciphertext decrypts to.
+fn prove_error(e: ProveError) -> Error {
+    match e {
+        ProveError::Pqzl(-1) => Error::InternalFault,
+        _ => Error::Argument,
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_missing_worker_is_an_internal_fault() {
+    assert_eq!(prove_error(ProveError::Pqzl(-1)), Error::InternalFault);
+    // code 2 (memory asked for behind the relation's check) would tell of the witness: ARCH-POS-0013
+    for code in [1, 2, 3, 4] {
+        let e = prove_error(ProveError::Pqzl(code));
+        assert_eq!(e, Error::Argument, "code {code}");
+    }
+    // a panic below the prover, caught, as code 2
+    assert_eq!(prove_error(ProveError::Panic), Error::Argument);
 }
 
 fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8>> {
     #[cfg(feature = "vectors")]
     PROVER_CALLS.with(|n| n.set(n.get() + 1));
-    pqz_ffi::prove(op, stmt, wit, rnd32).map_err(|_| Error::Argument)
+    let proof = pqz_ffi::prove(op, stmt, wit, rnd32).map_err(prove_error);
+    #[cfg(feature = "vectors")]
+    if let Some(f) = PROVED.with(|p| p.borrow_mut().take()) {
+        f();
+    }
+    proof
 }
 
 #[cfg(feature = "vectors")]
 thread_local! {
+    static PROVED: core::cell::RefCell<Option<Box<dyn FnOnce()>>> = const { core::cell::RefCell::new(None) };
     static PROVER_CALLS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static KEY_USES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static SENDER_TRIALS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
     static VERIFIES: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    static DECRYPTS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
+/// Test-only (feature `vectors`): how many ciphertexts this thread's handles decrypted (step 2 recovers its credit by
+/// re-encryption and decrypts none).
+#[cfg(feature = "vectors")]
+pub fn vectors_decrypts() -> usize {
+    DECRYPTS.with(|n| n.get())
 }
 
 /// Test-only (feature `vectors`): how many statements path (B) handed to `pqz_ffi::precompile` on this thread (T20d8: a request
@@ -2102,6 +2591,13 @@ pub fn vectors_prover_calls() -> usize {
     PROVER_CALLS.with(|n| n.get())
 }
 
+/// Test-only (feature `vectors`): `f` runs once, on this thread, when its next proof is made, before anything of the call that
+/// asked for it ends: a test then knows that `lock()` waits for the proof, with no clock.
+#[cfg(feature = "vectors")]
+pub fn vectors_pause_in_prove(f: impl FnOnce() + 'static) {
+    PROVED.with(|p| *p.borrow_mut() = Some(Box::new(f)));
+}
+
 /// A debit's answer with the `p` it was proven at (the transaction's `p`).
 fn with_p(mut v: Value, h: &Header) -> Value {
     if let Some(o) = v.as_object_mut() {
@@ -2114,17 +2610,17 @@ fn proved(stmt: &[u8], proof: &[u8]) -> Value {
     json!({"stmt": to_hex(stmt), "proof": to_hex(proof)})
 }
 
-/// CTR-PQZ-0019: a transfer's `seed_enc` from `seed32` and the build's public words.
+/// CTR-PQZ-0019: a transfer's `seed_enc` from `seed32` and the build's public words, `sendCounter` as its 32-byte statement word.
 fn seed_enc(
     seed32: &[u8],
     chain_uid: &Word,
     token: &[u8; 20],
     from_ua: &Word,
-    send_counter: u64,
+    send_counter: &Word,
     salt: &[u8; 16],
 ) -> Result<[u8; 32]> {
-    let ctr = u32::try_from(send_counter).map_err(|_| Error::Argument)?;
-    let info = [&chain_uid[..], token, from_ua, &ctr.to_be_bytes(), salt].concat();
+    // the counter's 32-byte word exactly as the statement holds it, no width conversion (CTR-PQZ-0019; Codex part A A-1)
+    let info = [&chain_uid[..], token, from_ua, send_counter, salt].concat();
     let mut out = [0u8; 32];
     Hkdf::<Sha256>::new(Some(ENC_SALT), seed32)
         .expand(&info, &mut out)
@@ -2133,13 +2629,11 @@ fn seed_enc(
 }
 
 /// `ownTag` (proof-path spec §3.1 PP-3, C4; no-oracle spec §4.14.5): `K = HKDF-SHA256(seed32, "", "PQZ/owntag/v1", 32)` of the
-/// debited version's seed, `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))`, the
-/// location from the debit's header `hd`, `u` its `u_0` / `u′` and `v_f` in 64-bit lanes, `P` the stored form. A counter at or
-/// above 2^32 is `Argument` (as `seed_enc`).
+/// debited version's seed, `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u) ‖ P(v_f)))`, the
+/// location from the debit's header `hd` (`sendCounter` its 32-byte word as it stands), `u` its `u_0` / `u′` and `v_f` in 64-bit
+/// lanes, `P` the stored form.
 fn own_tag(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Result<Word> {
     let w = |i: usize| hd.get(i).ok_or(Error::Argument);
-    let ctr = u32::try_from(pqz_ffi::stmt::word_u64(w(H_SEND_COUNTER)?).ok_or(Error::Argument)?)
-        .map_err(|_| Error::Argument)?;
     let parts = [
         super::pqz_pack::pack(u).ok_or(Error::Argument)?,
         super::pqz_pack::pack(v_f).ok_or(Error::Argument)?,
@@ -2150,7 +2644,7 @@ fn own_tag(seed32: &[u8], hd: &[Word; 20], u: &[u8], v_f: &[u8]) -> Result<Word>
         &w(H_CHAIN_UID)?[..],
         token,
         &w(H_FROM)?[..],
-        &ctr.to_be_bytes(),
+        &w(H_SEND_COUNTER)?[..],
         &crate::keccak256(&parts),
     ]
     .concat();
@@ -2188,7 +2682,7 @@ fn with_tag(mut v: Value, tag: &Word) -> Value {
 /// `burn`, `refresh`, `unwrap`), `blobs` and `credits` (as `provenAdd`'s) → `{parts, sum}`: the own last debit and each credit by
 /// its P with `pk` at the quorum's leg and as the own debit's `pk_f` (a source names no key the check certifies against: a
 /// `keyRecords` entry of the quorum at the version checked is `Argument`; an older version's key is a sender key), the stored
-/// form of the parts' sum mod `q`; any failure is `Argument` (no parts). The bounds of [`PqzKey::call`]: [`CMD_MAX`],
+/// form of the parts' sum mod `q`; any failure is `Argument` (no parts), a debit no verifier fee given fits `PqzFeeUnmatched`. The bounds of [`PqzKey::call`]: [`CMD_MAX`],
 /// [`CMD_DEPTH`], at most `K_MAX` parts. Decrypts nothing, uses no key.
 pub fn check_proven(request_json: &[u8]) -> Result<String> {
     let Value::Object(v) = bounded::json(request_json, CMD_MAX, CMD_DEPTH)? else {
@@ -2238,7 +2732,56 @@ impl zeroize::ZeroizeOnDrop for PqzKey {}
 
 fn keygen(seed32: &[u8]) -> Result<Sk> {
     let seed: &[u8; 32] = seed32.try_into().map_err(|_| Error::Argument)?;
-    Ok(Sk(pqzl::keygen(seed).ok_or(Error::Argument)?))
+    Ok(Sk(answered(pqzl::try_keygen(seed))?))
+}
+
+/// Op 2's encryption, statement and proof (burn, refresh), under the header's own proof system: the registry key's debit and the
+/// opening token's ([`opening`]). `dr` the new balance's digits: `(stmt, proof, ownTag)`.
+#[allow(clippy::too_many_arguments)]
+fn own_debit(
+    seed32: &[u8],
+    sk: &Sk,
+    d: &Draw,
+    form: Form,
+    mut hd: [Word; 20],
+    t: &[u8],
+    dr: [u8; 16],
+    memo_hash: Option<&Word>,
+) -> Result<(Vec<u8>, Vec<u8>, Word)> {
+    let seed = Zeroizing::new(match d.seed_enc {
+        Some(s) => s,
+        None => os32()?,
+    });
+    let c = Wiped(answered(pqzl::try_enc_win(
+        &[&sk.0.pk],
+        None,
+        &[dr],
+        &seed,
+    ))?);
+    let v_f = c.0.vs.first().ok_or(Error::Argument)?;
+    // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
+    let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
+    *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
+        Some(w) => *w,
+        None => crate::keccak256(&tag),
+    };
+    let st = Debit {
+        form,
+        header: hd,
+        pk_f: &sk.0.pk[..],
+        pk_t: None,
+        pk_a: None,
+        t,
+        u: &c.0.u[..],
+        v_t: None,
+        v_f,
+        v_a: None,
+        u_f: None,
+    };
+    let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
+    let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
+    let proof = prove(form.op(), &stmt, &wit, &d.rnd32)?;
+    Ok((stmt, proof, tag))
 }
 
 /// Op 3 `R_REG` over `message` of the key of `seed32` under proof system `id` (this build's): `(stmt, proof)`. The three-key handle's
@@ -2281,6 +2824,32 @@ pub(crate) fn derive(
     }
     let (secret, pk) = store.key(KeyId::Pqz(account, index, version), |seed| {
         let seed32 = hkdf_pq_version(seed, TAG, account, index, version, 32)?;
+        let pk = keygen(&seed32)?.0.pk.to_vec();
+        Ok((seed32, pk))
+    })?;
+    Ok(PqzKey {
+        account,
+        index,
+        pk,
+        secret,
+        session: Default::default(),
+    })
+}
+
+/// [`derive`] at version 0 from a UA key handle's own store (zether-pool L3 Task 9: the PQZ key of a UA key's account and
+/// index that `registration_build` proves with and `registration_sign` checks; no other wallet can be named).
+pub(crate) fn derive_of(
+    handle: &crate::wallet::Handle,
+    account: u32,
+    index: u32,
+) -> Result<PqzKey> {
+    use crate::wallet::derive::{hkdf_pq_version, HARDENED};
+    super::release_or_unlocked()?;
+    if account >= HARDENED || index >= HARDENED {
+        return Err(Error::Argument);
+    }
+    let (secret, pk) = handle.derive(KeyId::Pqz(account, index, 0), |seed| {
+        let seed32 = hkdf_pq_version(seed, TAG, account, index, 0, 32)?;
         let pk = keygen(&seed32)?.0.pk.to_vec();
         Ok((seed32, pk))
     })?;
@@ -2384,6 +2953,11 @@ impl PqzKey {
         self.secret.lease()
     }
 
+    /// The key's store, as an identity.
+    pub(crate) fn store_id(&self) -> crate::wallet::StoreId {
+        self.secret.store_id()
+    }
+
     /// `seed32` in the clear ([`crate::wallet::Wallet::export_pqz_leaf_raw`] and the k-of-n backup under a lease only).
     pub(crate) fn leaf(&self) -> Result<Zeroizing<[u8; 32]>> {
         self.secret.with(|s| {
@@ -2401,12 +2975,24 @@ impl PqzKey {
         self.secret.with(|seed32| f(seed32, &keygen(seed32)?))?
     }
 
+    /// `f` over the sender's side of a debit whose total ciphertext is `t`, opened with this key inside the store's guard.
+    fn with_sender<T>(&self, t: &[u8], f: impl FnOnce(&opening::Sender) -> Result<T>) -> Result<T> {
+        #[cfg(feature = "vectors")]
+        KEY_USES.with(|n| n.set(n.get() + 1));
+        self.secret.with(|seed32| {
+            let seed32 = seed32.try_into().map_err(|_| Error::Argument)?;
+            f(&opening::Sender::open(seed32, t)?)
+        })?
+    }
+
     /// Command `cmd` of [`COMMANDS`] on `request_json` (named fields, `0x` hex bytes, `u64` numbers) with this handle's key:
     /// its JSON answer (`enc`: `{u, vs}`; `dec`: `{value}`; a proof: `{stmt, proof}` and `message` (op 3) or `memo` (op 1 and op 7, `HASH`);
     /// `openMemo`: `{auditorOn, legs: [{amount, ua}]}`). A prover refusal (a balance below amount and fee, a statement that is not
     /// the key's) is `Argument`, no detail.
     pub fn call(&self, cmd: &str, request_json: &[u8]) -> Result<String> {
-        self.run(&PqzCmd::from_json(cmd, request_json)?, &Draw::os()?)
+        let c = PqzCmd::from_json(cmd, request_json)?;
+        audit::of_registry(&c)?;
+        self.run(&c, &Draw::os()?)
     }
 
     fn run(&self, c: &PqzCmd, d: &Draw) -> Result<String> {
@@ -2433,7 +3019,7 @@ impl PqzKey {
             #[cfg(feature = "vectors")]
             Req::Dec { ct, window } => {
                 let ct: &[u8; CT_BYTES] = ct.as_slice().try_into().map_err(|_| Error::Argument)?;
-                json!({"value": self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, *window)))?})
+                json!({"value": self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, *window)))?})
             }
             Req::Register {
                 id,
@@ -2457,7 +3043,7 @@ impl PqzKey {
             }
             Req::Balance { t, p, send_counter } => {
                 let t: &[u8; CT_BYTES] = t.as_slice().try_into().map_err(|_| Error::Argument)?;
-                json!({"value": self.with_sk(|_, sk| value(pqzl::dec(&sk.0.s, t)))?, "p": p, "sendCounter": send_counter})
+                json!({"value": self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, t, 0)))?, "p": p, "sendCounter": send_counter})
             }
             Req::Transfer {
                 id,
@@ -2628,7 +3214,8 @@ impl PqzKey {
                 window,
             } => {
                 let ct: &[u8; CT_BYTES] = ct.as_slice().try_into().map_err(|_| Error::Argument)?;
-                let amount = self.with_sk(|_, sk| value(pqzl::dec_win(&sk.0.s, ct, *window)))?;
+                let amount =
+                    self.with_sk(|_, sk| value(pqzl::try_dec_win(&sk.0.s, ct, *window)))?;
                 match form {
                     None => json!({"amount": amount}),
                     Some(form) => {
@@ -2720,7 +3307,7 @@ impl PqzKey {
     /// The balance of `t` (this key's `T`) less `debit`, as digits, else `Argument`.
     fn rest(sk: &Sk, t: &[u8], debit: Option<u64>) -> Result<(u64, [u8; 16])> {
         let t: &[u8; CT_BYTES] = t.try_into().map_err(|_| Error::Argument)?;
-        let bal = value(pqzl::dec(&sk.0.s, t))?;
+        let bal = value(pqzl::try_dec_win(&sk.0.s, t, 0))?;
         let rest = debit
             .and_then(|x| bal.checked_sub(x))
             .ok_or(Error::Argument)?;
@@ -2736,44 +3323,15 @@ impl PqzKey {
         sk: &Sk,
         d: &Draw,
         form: Form,
-        mut hd: [Word; 20],
+        hd: [Word; 20],
         t: &[u8],
         debit: Option<u64>,
         memo_hash: Option<&Word>,
     ) -> Result<Value> {
         system(hd.get(1).ok_or(Error::Argument)?)?;
         let (_, dr) = Self::rest(sk, t, debit)?;
-        let seed = Zeroizing::new(match d.seed_enc {
-            Some(s) => s,
-            None => os32()?,
-        });
-        let c = Wiped(pqzl::enc(&[&sk.0.pk], &[dr], &seed).ok_or(Error::Argument)?);
-        let v_f = c.0.vs.first().ok_or(Error::Argument)?;
-        // 3h (proof-path spec C3): `memoHash = keccak256(ownTag)` on a burn, a refresh and an unwrap (the memo is empty)
-        let tag = own_tag(seed32, &hd, &c.0.u[..], v_f)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo_hash {
-            Some(w) => *w,
-            None => crate::keccak256(&tag),
-        };
-        let st = Debit {
-            form,
-            header: hd,
-            pk_f: &sk.0.pk[..],
-            pk_t: None,
-            pk_a: None,
-            t,
-            u: &c.0.u[..],
-            v_t: None,
-            v_f,
-            v_a: None,
-            u_f: None,
-        };
-        let stmt = Stmt::Debit(st).encode().map_err(|_| Error::Argument)?;
-        let wit = Zeroizing::new(wit_debit(&sk.0, &c.0, &[dr]));
-        Ok(with_tag(
-            proved(&stmt, &prove(form.op(), &stmt, &wit, &d.rnd32)?),
-            &tag,
-        ))
+        let (stmt, proof, tag) = own_debit(seed32, sk, d, form, hd, t, dr, memo_hash)?;
+        Ok(with_tag(proved(&stmt, &proof), &tag))
     }
 
     /// Op 1: `Enc([pk_t, pk_f, pk_a], [amount, balance − amount − fee, amount])` from CTR-PQZ-0019's `seed_enc`; on `HASH` the
@@ -2823,7 +3381,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -2834,16 +3392,20 @@ impl PqzKey {
             pks.push(pk_ref(a)?);
             msgs.push(dv);
         }
-        let c = Wiped(pqzl::enc(&pks, &msgs, &seed).ok_or(Error::Argument)?);
+        let c = Wiped(answered(pqzl::try_enc_win(&pks, None, &msgs, &seed))?);
         let v = |i: usize| c.0.vs.get(i).map(|v| &v[..]).ok_or(Error::Argument);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)`, the memo `salt ‖ sealedMemo` on HASH, empty on BUNDLE
         let tag = own_tag(seed32, &hd, &c.0.u[..], v(1)?)?;
-        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match memo {
+        let m1 = match memo {
             #[cfg(feature = "vectors")]
             Memo::Given(w) => *w,
             Memo::Mode(_) => {
                 crate::keccak256(&[sealed.as_deref().unwrap_or_default(), &tag[..]].concat())
             }
+        };
+        *hd.get_mut(H_MEMO_HASH).ok_or(Error::Argument)? = match &d.fold {
+            Some(fold) => fold(&m1)?,
+            None => m1,
         };
         let st = Debit {
             form,
@@ -2918,7 +3480,7 @@ impl PqzKey {
                 &h.chain_uid,
                 &h.token,
                 &h.from_ua,
-                h.send_counter,
+                &u64_word(h.send_counter),
                 &salt,
             )?,
         });
@@ -2929,9 +3491,9 @@ impl PqzKey {
             .map(|(l, dl)| Ok((pk_ref(&l.0)?, *dl)))
             .collect::<Result<_>>()?;
         let pk_a_ref = pk_a.map(pk_ref).transpose()?;
-        let c = WipedMulti(
-            pqzl::enc_multi(&sk.0.pk, df, &enc_legs, pk_a_ref, &seed).ok_or(Error::Argument)?,
-        );
+        let c = WipedMulti(answered(pqzl::enc_multi(
+            &sk.0.pk, df, &enc_legs, pk_a_ref, &seed,
+        ))?);
         // 3h (proof-path spec C3): `memoHash = keccak256(memo ‖ ownTag)` over `u_0` and `v_f`, the memo empty on BUNDLE
         let tag = own_tag(
             seed32,
@@ -3104,7 +3666,14 @@ impl PqzKey {
             .ok_or(Error::Argument)?;
         Ok(Zeroizing::new(match d.seed_enc {
             Some(x) => x,
-            None => seed_enc(seed32, chain_uid, &token, from_ua, send_counter, salt)?,
+            None => seed_enc(
+                seed32,
+                chain_uid,
+                &token,
+                from_ua,
+                &u64_word(send_counter),
+                salt,
+            )?,
         }))
     }
 
@@ -3150,9 +3719,27 @@ impl PqzKey {
         *msgs.get_mut(i).ok_or(Error::Argument)? = dv;
         let seed = Zeroizing::new(seed);
         Ok((
-            Wiped(pqzl::enc_win(&pks, win.as_deref(), &msgs, &seed).ok_or(Error::Argument)?),
+            Wiped(answered(pqzl::try_enc_win(
+                &pks,
+                win.as_deref(),
+                &msgs,
+                &seed,
+            ))?),
             i,
         ))
+    }
+
+    /// A keyed tag of `data` by which this key's holder alone knows a payment of its own again ([`store_seal`]): to anyone else
+    /// it is random, and two tags of one payment show no tie.
+    pub fn payment_tag(&self, data: &[u8]) -> Result<[u8; 48]> {
+        self.secret
+            .with(|s| store_seal::payment_tag(s, PAYMENT_TAG, data))?
+    }
+
+    /// Whether `tag` is this key's [`Self::payment_tag`] of `data`.
+    pub fn is_payment_tag(&self, tag: &[u8], data: &[u8]) -> Result<bool> {
+        self.secret
+            .with(|s| store_seal::is_payment_tag(s, PAYMENT_TAG, tag, data))?
     }
 
     fn cache_key(seed32: &[u8]) -> Result<Zeroizing<[u8; 32]>> {

@@ -1,0 +1,5 @@
+# t5c mutants (name | outcome | commit | test | first failure line)
+CZT-6 the identity accepted as Y | killed | f53aedd33 dirty | ../../scripts/capped cargo test --locked --test call_with_key encrypt_and_shield_refuse_the_identity_key | panicked at tests/call_with_key.rs:129:9:
+CZT-9 a multi payload of 0 or 17 legs accepted | killed | f53aedd33 dirty | ../../scripts/capped cargo test --locked --test typed_ops named_call_refuses_a_leg_count_out_of_range | panicked at tests/typed_ops.rs:457:13:
+ZP-CZT-7 the wasm request unbounded | killed | f53aedd33 dirty | ../../scripts/capped ./wasm-smoke.sh | AssertionError [ERR_ASSERTION]: The input did not match the regular expression /above 1048576 bytes/. Input:
+3 mutants, 3 killed, 0 survived, 0 not loaded, 0 other failure

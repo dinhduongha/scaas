@@ -1,0 +1,6 @@
+# rxfc1 mutants at commit 3ac6dc6f6 (name | outcome | test)
+rx-fc1-op10-digit-limbs | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden cheat_h_digit_16
+rx-fc1-op11-digit-limbs | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hidden cheat_noteout_digit_16
+rx-fc1-op12-digit-limbs | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_ragequit_link cheat_rq_digit_16
+rx-fc1-op14-digit-limbs | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_ragequit_link cheat_link_digit_16
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,11 @@
+id-pad-branch | b8ae1f249 | 0 | id_pad 1628 ids, 2017 files, 53989 tokens; decisions_split 1375 entries; both --check 0
+merge-dev | 7f0c91d7a | 0 | origin/dev ff4fe85ce; 32 conflicted files, 0 code hunks hand-merged (dev's side comment padding only)
+id-pad-check | 7f0c91d7a | 0 | id_pad --check 0 ids to change; decisions_split --check 1375 entry files, 0 problems
+docs-check | 7f0c91d7a | 0 | check 0 errors, 8 warnings (doc budgets), 15 notes; paths 0; test_docs_check ok
+forge-build | 7f0c91d7a | 143 | whole tree (685 files): oom-kill at capped's 3 GB, not a compile error
+forge-build-src | 7f0c91d7a | 0 | forge build src, default set: compiled
+forge-uakinds | 7f0c91d7a | 0 | test/ua/UAKinds.t.sol: 30 passed, 0 failed
+forge-proofpath-pins | 7f0c91d7a | 0 | ProofPathInvariants test_P7_zetherPinsUnchanged: 1 passed, 0 failed
+cargo-check | 7f0c91d7a | 0 | check --all-targets --locked: scaas-node, scaas-sdk, ua-rs, zether-prover/pool
+format-check | 7f0c91d7a | 1 | every part ok but sh (clients/zether-prover/pool/bench.sh, since 51c9eb01c); dart ok with Dart 3.14.1
+format-sh | 319e317cc | 0 | shfmt output on bench.sh; format.sh --check sh ok

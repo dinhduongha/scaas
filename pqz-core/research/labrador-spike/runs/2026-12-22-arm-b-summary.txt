@@ -1,0 +1,33 @@
+LaBRADOR spike, arm B (pqzl's LNP22 with quadratic input constraints, in front of LaBRADOR at the set's q), 2026-12-22
+UNAUDITED research code. Host: AMD Ryzen 5 7235HS, no AVX-512, shared. Single runs. Stopped at wall 1 (no arm B proof).
+
+wall 1, LaBRADOR at a 46-bit modulus [measured]:
+  data.h fixes q = 2^LOGQ - QOFF, LOGQ in {32,36,38}, L = 3 limbs of 14 bits, K = 6 CRT primes, QOFF < 2^13 in SIMD.
+  set q = 61275424977257 = 2^45.80; 2^46 - q = 9093319200407 (2^43.05): not of that form.
+  nearest form: q46 = 2^46 - 635, tables from upstream data256.py (256 46): K = 8, L = 4 (data256.py reproduces the
+  shipped data38.c byte for byte: positive control). q46.sed + data46.c on a private copy; bin/replay46.
+  statement: the ciphertext lifting gadget (coefficients < 2^8, equations over Z, centred: REPLAY_LIFT=1)
+statement / build                      | zk | witness check | proof B (pibits) | prove ms | verify ms | honest proof
+ct gadget, replay38 (positive control) | 0  | ok            |          106,723 |    3,349 |     2,959 | accepted
+ct gadget, replay46 (q46)              | 0  | ok            |          108,730 |    3,007 |       250 | REJECTED (reduction round 2)
+ct gadget, replay46 (q46)              | 1  | ok            |                - |        - |         - | prover aborts: LNP-Lite
+                                       |    |               |                  |          |           | cannot decompose Pi*s + umask
+Poseidon2 x1, replay38                 | 0  | ok            |          109,614 |   10,225 |     6,848 | accepted
+Poseidon2 x1, replay46 (lifted)        | 0  | FAILS         |                - |        - |         - | not liftable: MDS constants
+                                       |    |               |                  |          |           | >= 2^38 were reduced mod q'
+  -> a table-only port is not enough: LaBRADOR's prover/verifier need a new arithmetic layer for a 46-bit q (and a
+     general reduction for the set's q itself). Size at 46 bits from the parameter generator: +1.9 % (ct gadget, zk 0).
+
+wall 2, LNP22 as the ZK round [inference, code read]:
+  pqzl's LNP22 has quadratic equations, but as per-relation generated tbox code at ring degree 64, with at most 3
+  non-zero polys in a quadratic term (lnp-tbox.h QUADEQ_*_MAXQ) and dimensions fixed at compile time. LaBRADOS hands
+  over thousands of degree-256 polys with quadratic garbage terms: a new relation family, a new proofSystemId, vectors,
+  full gate. Not attempted.
+
+estimates [estimate, from arm A slopes, this machine, AVX2]:
+  Poseidon2 native mod q, 4 F_q values per ring element (q = 9 mod 16), digits: ~957 ring elements per permutation,
+  ~9.8 M coefficients per withdraw -> verify ~9.6 s + 9.8 x 1.7 s ~ 26 s; prove ~15 s + 9.8 x 5.4 s ~ 68 s;
+  proof ~125-135 KB. Fixed recursion unchanged: paper AVX-512 0.9 s -> 344 M gas, 20x 2^24.
+security at the set's q under LaBRADOR's rank rule (lattice-estimator 53da598): BKZ 339, core-SVP 2^99.0,
+  MATZOV 2^126.0-2^127.4. The ZK round's MLWE at arm A's dimension (7 x 256, ternary): q' 2^38 -> core-SVP 2^125.3,
+  the set's q -> 2^97.2 (uSVP beta 333): at the set's q the masking needs a larger MLWE dimension.

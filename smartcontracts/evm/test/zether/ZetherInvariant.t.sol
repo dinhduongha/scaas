@@ -60,9 +60,25 @@ contract ZetherHandler is ZetherFixture {
         c.legs = new IFactoryToken.Leg[](2);
         c.legs[0] = IFactoryToken.Leg(address(leg[0]), 1, 1);
         c.legs[1] = IFactoryToken.Leg(address(leg[1]), 3, 7);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            "", SCALE, MAX, FEE, 0, 0, MIN_DECOY, 0, bytes32(0), false, 0, 0, 0, false, false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: MAX,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: MIN_DECOY,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         w = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "inv"))
         );
@@ -73,7 +89,7 @@ contract ZetherHandler is ZetherFixture {
 
     /// @dev At least `units` public units by a leg-0 wrap of `⌈units·den/num⌉` (the rate may have changed).
     function _public(NormalZetherToken t, address to, uint256 units) internal override {
-        (uint96 num, uint96 den,,,) = w.legOf(address(leg[0]));
+        (uint96 num, uint96 den,,,,) = w.legOf(address(leg[0]));
         uint256 inAmt = (units * den + num - 1) / num;
         leg[0].mint(address(this), inAmt);
         leg[0].approve(address(t), inAmt);
@@ -104,7 +120,7 @@ contract ZetherHandler is ZetherFixture {
     }
 
     function _ws(uint256 i, uint256 l, uint256 amt) internal {
-        (uint96 num, uint96 den,,,) = w.legOf(address(leg[l]));
+        (uint96 num, uint96 den,,,,) = w.legOf(address(leg[l]));
         uint256 inAmt = (amt * SCALE * den + num - 1) / num; // ⌈k·S·den/num⌉
         (uint256 m,) = w.previewWrap(address(leg[l]), inAmt);
         if (m != amt * SCALE) return; // no exact amount at this rate
@@ -193,7 +209,7 @@ contract ZetherHandler is ZetherFixture {
         Tx memory t = _proveMulti(tok, us[i], to, vs, acc[i], ben, ZetherTypes.TransferMode.BUNDLE);
         decoyFee = 0;
         s0 = w.totalSupply();
-        tok.mtxConfidentialTransfer(_zMulti(t.payload, ben), t.proof);
+        tok.mtxConfidentialTransfer(_zMulti(t.payload, ben), _namedAud(_zMulti(t.payload, ben)), 0, t.proof);
         require(w.totalSupply() == s0, "fees do not change the supply");
         feeUA[j] += d * SCALE;
         feeUA[o] += d * SCALE;
@@ -222,7 +238,7 @@ contract ZetherHandler is ZetherFixture {
     /// @dev The leg's payout for `amt` units, 0 when it is nothing or exceeds the reserve.
     function _uuOut(uint8 l, uint256 amt) internal view returns (uint256 out) {
         (out,) = w.previewUnwrap(address(leg[l]), amt * SCALE);
-        (,, uint256 r,,) = w.legOf(address(leg[l]));
+        (,, uint256 r,,,) = w.legOf(address(leg[l]));
         if (out > r) out = 0;
     }
 
@@ -259,7 +275,7 @@ contract ZetherHandler is ZetherFixture {
         uint256 bal = w.balanceOf(address(this));
         if (bal == 0) return;
         (uint256 out,) = w.previewUnwrap(address(leg[l]), bound(amt, 1, bal));
-        (,, uint256 r,,) = w.legOf(address(leg[l]));
+        (,, uint256 r,,,) = w.legOf(address(leg[l]));
         if (out == 0 || out > r) return;
         (uint256 o,) = w.unwrap(address(leg[l]), bound(amt, 1, bal), address(0xD00D), 0);
         paid[l] += o;
@@ -269,7 +285,7 @@ contract ZetherHandler is ZetherFixture {
     function rate(uint8 l, uint256 bps, bool up) external {
         l %= 2;
         bps = bound(bps, 1, 1000);
-        (uint96 n, uint96 d,,,) = w.legOf(address(leg[l]));
+        (uint96 n, uint96 d,,,,) = w.legOf(address(leg[l]));
         (uint256 sn, uint256 sd) = n < 1e6 ? (uint256(n) * 1000, uint256(d) * 1000) : (uint256(n), uint256(d));
         // Down rounds up: a floored down-step at bps = maxRateStepBps overshoots it (RateStepTooLarge).
         uint256 nn = up ? sn * (10_000 + bps) / 10_000 : (sn * (10_000 - bps) + 9_999) / 10_000;
@@ -299,7 +315,7 @@ contract ZetherHandler is ZetherFixture {
         }
         require(sum == w.totalShielded(), "sum == totalShielded");
         for (uint256 l; l < 2; ++l) {
-            (,, uint256 r,,) = w.legOf(address(leg[l]));
+            (,, uint256 r,,,) = w.legOf(address(leg[l]));
             require(leg[l].balanceOf(address(w)) == r, "balance == reserve");
             require(leg[l].balanceOf(address(0xD00D)) == paid[l], "paid ghost");
         }

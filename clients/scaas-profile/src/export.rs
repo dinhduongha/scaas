@@ -445,9 +445,46 @@ fn field<'a>(v: &'a mut Ordered, key: &str) -> Option<&'a mut Ordered> {
     }
 }
 
+/// `sdk.state` as an export holds it (OPL-0009): without a Pending row, an operation `signed` whose verdict request has no
+/// verdict `attached` (nothing of it left the SDK, and on another device its state would be false). One whose request is
+/// `at-request` is Committed, not Pending (OPL-0005 (b)): what lands it may have left, so it is exported. Bytes of another form,
+/// or without such a row, as they are.
+fn exported(bytes: Zeroizing<Vec<u8>>) -> Result<Zeroizing<Vec<u8>>, Error> {
+    use serde_json::Value;
+    let Ok(mut v) = serde_json::from_slice::<Ordered>(&bytes) else {
+        return Ok(bytes);
+    };
+    let Some(Ordered::Array(ops)) = field(&mut v, "ops") else {
+        return Ok(bytes);
+    };
+    let n = ops.len();
+    ops.retain_mut(|r| {
+        let signed =
+            matches!(field(r, "state"), Some(Ordered::Leaf(Value::String(s))) if s == "signed");
+        let asked = match field(r, "verdict") {
+            Some(v @ Ordered::Object(_)) => {
+                let c = field(v, "request").and_then(|r| field(r, "commitment"));
+                let committed =
+                    matches!(c, Some(Ordered::Leaf(Value::String(c))) if c == "at-request");
+                !committed && field(v, "attached").is_none()
+            }
+            _ => false,
+        };
+        !(signed && asked)
+    });
+    if ops.len() == n {
+        return Ok(bytes);
+    }
+    let mut out = Zeroizing::new(Vec::with_capacity(bytes.len()));
+    serde_json::to_writer(&mut *out, &v).map_err(|_| Error::ProfileFormat)?;
+    Ok(out)
+}
+
 /// `sdk.state` with every operation a chain fact has not ended (`landed`, `reverted`, `consumed`, `expired`) marked
-/// `imported` in its `state`: none is sent or followed without the user's word; its `cursors` dropped (review B-10: a
-/// cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again). Its other
+/// `imported` in its `state`, a taxed payment's `reverted` one too (its bytes may still land, OPL-0010): none is sent or followed
+/// without the user's word; its `cursors` dropped (review B-10: a cursor as written would set where a watch starts, `u64::MAX` silencing it for good; the watch starts again), its `tax`
+/// dropped (PTX-0043: the keys a payment is encrypted to come from the SDK's own read, never the export author's), and each
+/// operation's `refusal` (reviews R2-E-1, R2-F-1: the reason `Op::refusal` shows is the SDK's own). Its other
 /// keys keep their order (the SDK's own: `rev` first). A state of no such form (`ops`, each with a string `state`) is
 /// refused (`item`).
 // ponytail: the parsed strings are plain heap copies, freed unwiped, as the SDK's parse of the same item
@@ -458,17 +495,24 @@ fn mark_imported(bytes: &[u8]) -> Result<Zeroizing<Vec<u8>>, Refusal> {
     }
     let mut v: Ordered = serde_json::from_slice(bytes).map_err(|_| no("item"))?;
     if let Ordered::Object(f) = &mut v {
-        f.retain(|(k, _)| k != "cursors");
+        f.retain(|(k, _)| k != "cursors" && k != "tax");
     }
     let Some(Ordered::Array(ops)) = field(&mut v, "ops") else {
         return Err(no("item"));
     };
     for op in ops {
+        // reviews R2-E-1, R2-F-1: a refusal reason is the SDK's own (`Op::refusal`), never the export author's
+        let mut pays = false;
+        if let Ordered::Object(f) = op {
+            f.retain(|(k, _)| k != "refusal");
+            pays = f.iter().any(|(k, _)| k == "payment");
+        }
         let Some(Ordered::Leaf(Value::String(s))) = field(op, "state") else {
             return Err(no("item"));
         };
         match s.as_str() {
-            "landed" | "reverted" | "consumed" | "expired" => {}
+            "landed" | "consumed" | "expired" => {}
+            "reverted" if !pays => {}
             _ => *s = "imported".into(),
         }
     }
@@ -516,7 +560,7 @@ impl OpenProfile {
     /// name typed again (`ConfirmationMissing`), `export_pass` under the profile passphrase's rule (`ProfilePassphraseWeak`),
     /// `kdf` (default 64 MiB / 3) within the bounds (`ProfileFormat`, `ProfileKdfTooLarge`), all before any KDF; then
     /// `profile_pass` checked against the `pass` wrap (`ProfileOpen`). The payload: the label (name, hidden flag), the
-    /// settings without credential references, `keystore` and `sdk.state`.
+    /// settings without credential references, `keystore` and `sdk.state` ([`exported`]).
     pub fn export(
         &self,
         confirm_name: &[u8],
@@ -544,6 +588,7 @@ impl OpenProfile {
         let mut items = Vec::new();
         for n in ITEMS {
             if let Some((pt, _)) = self.core.get(ProfilePart::Sdk, n)? {
+                let pt = if n == "sdk.state" { exported(pt)? } else { pt };
                 items.push((n, pt));
             }
         }

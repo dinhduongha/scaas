@@ -1,0 +1,10 @@
+# fndsa512-multi L0/L1 Task 12: OP_SELFTEST (spec CTR-PQZ-0052)
+step | rc | counts
+red: cargo test --features fndsa-multi,test-hooks --test fndsa_multi_selftest (before the op) | 101 | error[E0432]: unresolved imports `pqz_ffi::multi::selftest_digest`, `pqz_ffi::multi::OP_SELFTEST`, `pqz_ffi::multi::SELFTEST_VERIFIES`
+tests/fndsa_multi_selftest.rs | 0 | 3 passed: a forced failure first (status 4, nothing written, not kept), then keccak256("scaas/fndsa-multi/selftest/v1" ‖ 01 ‖ 00) with 2 verifications, the next call cached (0 more); kat-8 (N = 8) ...01 after it in that process; each other verdict pair gives another digest; [2, 0], [2, 2], [0, 2], [3], [] give ...00
+tests/fndsa_multi.rs (the cold control: kat-8 in a process without the self-test; header PQZ_FNDSA_MULTI_OP_SELFTEST) | 0 | 6 passed
+digest | - | 0x1cf845ca2dffe15900ab1b2e5c5a2eeb18efffc6304766a40278b1cb15af4306 (cast keccak of the preimage; the plugin's constant, Task 13)
+clippy (lib, both tests; prove, test-hooks, fndsa-multi) on the new files | 0 | no lint in src/multi.rs, build.rs, tests/fndsa_multi*.rs
+format.sh --check rust c | 0 | ok
+Note: the vector is kat-1's input, read in place from vectors.json by build.rs (feature fndsa-multi only), as the PQZ
+self-test reads its vectors; "the last message bit" is bit 0 of the message's last byte (input byte 34).

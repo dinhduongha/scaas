@@ -1,0 +1,196 @@
+SPDX-License-Identifier: MIT OR Apache-2.0
+Patch to Aerie (https://github.com/a16z/aerie) at 49b6c212c209286c536196f53618823ffdf0e899.
+Copyright (c) 2026 a16z and LayerZero Labs (upstream; LICENSE-MIT, LICENSE-APACHE of the package). This patch is
+offered under the same terms. Applied by scripts/vendor.sh install (vendor/aerie-49b6c21.VENDORED.md), in file order.
+What (owner ruling 2026-12-14): the catalog audit of aerie-pcs-config's schedule_catalog_regen test reads the Akita
+revision from the workspace lock and refuses a path source ("path patches are not supported for audits"), which the
+join of 0001-join-akita.patch makes every Akita package. The audit now also accepts the vendored Akita, by a pin check:
+every audited akita-* package is one package resolved by path, the workspace points it at ../akita-e023b6a, and
+`scripts/vendor.sh pin akita-e023b6a <vendor dir>` passes (commit e023b6a46143f7b23199ccecb2684192baf7b640, sha256 and
+git tree id of the row); the revision is then that commit. Any other tree fails by name (VENDORED_AKITA,
+VENDORED_AKITA_PIN, VENDORED_AKITA_COMMIT); the canonical git check and its own test are unchanged. New test
+vendored_akita_is_accepted_only_at_its_pin: the joined tree (control), a git source, another path, a copy of the tree
+untouched (control), with one byte changed, and gone; a pin row naming another commit.
+
+diff --git a/crates/aerie-pcs-config/tests/schedule_catalog_regen.rs b/crates/aerie-pcs-config/tests/schedule_catalog_regen.rs
+index 6a793e8..c1fed2c 100644
+--- a/crates/aerie-pcs-config/tests/schedule_catalog_regen.rs
++++ b/crates/aerie-pcs-config/tests/schedule_catalog_regen.rs
+@@ -29,7 +29,8 @@
+ //! `specs/scripts/falcon_pcs_catalog_audit.json`. Canonical audit export and
+ //! checking read the resolved canonical Git revision of Akita from the workspace
+ //! `Cargo.lock` without running Cargo or accessing the network. Local path-patched
+-//! Akita builds are rejected.
++//! Akita builds are rejected, except (SCaaS patch 0003) the vendored Akita joined by
++//! patch 0001 when it passes its `scripts/vendor.sh` pins at the pinned commit.
+ //!
+ //! Check drift without rewriting anything, one of six shards at a time
+ //! (`AKITA_SCHEDULE_GEN_JOBS` bounds the planner workers):
+@@ -539,9 +540,167 @@ fn audit_akita_revision() -> String {
+     let lockfile = std::fs::read_to_string(&path)
+         .unwrap_or_else(|error| panic!("read workspace lockfile {}: {error}", path.display()));
+     audit_revision_from_lockfile(&lockfile)
++        .or_else(|canonical| {
++            let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
++            let manifest = std::fs::read_to_string(workspace.join("Cargo.toml"))
++                .map_err(|error| format!("read workspace manifest: {error}"))?;
++            vendored_akita_revision(
++                &lockfile,
++                &manifest,
++                &workspace.join(".."),
++                &workspace.join("../../scripts/vendor.sh"),
++            )
++            .map_err(|vendored| format!("{canonical}; {vendored}"))
++        })
+         .unwrap_or_else(|error| panic!("canonical catalog audit revision: {error}"))
+ }
+ 
++/// SCaaS patch 0003 (owner ruling 2026-12-14): the commit of the vendored Akita, as
++/// `scripts/vendor.sh` pins it.
++const VENDORED_AKITA_COMMIT: &str = "e023b6a46143f7b23199ccecb2684192baf7b640";
++
++/// SCaaS patch 0003: the joined workspace (patch 0001) resolves Akita by path to
++/// `../akita-e023b6a`. Accepted only when every audited package is that path and the tree
++/// passes its pins (`scripts/vendor.sh pin akita-e023b6a <vendor dir>`: the commit
++/// `VENDORED_AKITA_COMMIT`, the sha256 and the git tree id); then the revision is that commit.
++fn vendored_akita_revision(
++    lockfile: &str,
++    manifest: &str,
++    vendor_dir: &Path,
++    vendor_sh: &Path,
++) -> Result<String, String> {
++    let packages = locked_packages(lockfile)?;
++    for name in [
++        "akita-planner",
++        "akita-config",
++        "akita-params",
++        "akita-schedules",
++    ] {
++        let mut matches = packages
++            .iter()
++            .filter(|package| package.name.as_deref() == Some(name));
++        let package = matches
++            .next()
++            .ok_or_else(|| format!("VENDORED_AKITA: Cargo.lock is missing {name}"))?;
++        if matches.next().is_some() || package.source.is_some() {
++            return Err(format!(
++                "VENDORED_AKITA: {name} is not one package resolved by path"
++            ));
++        }
++        let entry = format!("{name} = {{ path = \"../akita-e023b6a/crates/{name}\"");
++        if !manifest.lines().any(|line| line.starts_with(&entry)) {
++            return Err(format!(
++                "VENDORED_AKITA: the workspace does not point {name} at ../akita-e023b6a"
++            ));
++        }
++    }
++    let out = std::process::Command::new("sh")
++        .arg(vendor_sh)
++        .args(["pin", "akita-e023b6a"])
++        .arg(vendor_dir)
++        .output()
++        .map_err(|error| format!("VENDORED_AKITA_PIN: run {}: {error}", vendor_sh.display()))?;
++    let stdout = String::from_utf8_lossy(&out.stdout);
++    if !out.status.success() {
++        return Err(format!(
++            "VENDORED_AKITA_PIN: {}",
++            String::from_utf8_lossy(&out.stderr).trim()
++        ));
++    }
++    let ok = format!("vendor: akita-e023b6a OK (commit {VENDORED_AKITA_COMMIT}, ");
++    if !stdout.lines().any(|line| line.starts_with(&ok)) {
++        return Err(format!(
++            "VENDORED_AKITA_COMMIT: not the pinned commit {VENDORED_AKITA_COMMIT}: {}",
++            stdout.trim()
++        ));
++    }
++    Ok(VENDORED_AKITA_COMMIT.to_owned())
++}
++
++#[test]
++fn vendored_akita_is_accepted_only_at_its_pin() {
++    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
++    let lockfile = std::fs::read_to_string(workspace.join("Cargo.lock")).expect("lock");
++    let manifest = std::fs::read_to_string(workspace.join("Cargo.toml")).expect("manifest");
++    let vendor_dir = workspace.join("..");
++    let vendor_sh = workspace.join("../../scripts/vendor.sh");
++    let check = |lock: &str, manifest: &str, dir: &Path, sh: &Path| {
++        vendored_akita_revision(lock, manifest, dir, sh)
++    };
++    // control: the joined tree as installed
++    assert_eq!(
++        check(&lockfile, &manifest, &vendor_dir, &vendor_sh).unwrap(),
++        VENDORED_AKITA_COMMIT
++    );
++    // a git source for one package: not the vendored form
++    let git = lockfile.replacen(
++        "name = \"akita-planner\"\n",
++        "name = \"akita-planner\"\nsource = \"git+https://github.com/LayerZero-Labs/akita.git?rev=e023b6a46143f7b23199ccecb2684192baf7b640#e023b6a46143f7b23199ccecb2684192baf7b640\"\n",
++        1,
++    );
++    assert!(check(&git, &manifest, &vendor_dir, &vendor_sh)
++        .unwrap_err()
++        .contains("not one package resolved by path"));
++    // the workspace pointing at another tree
++    let other = manifest.replace(
++        "../akita-e023b6a/crates/akita-params",
++        "../akita-other/crates/akita-params",
++    );
++    assert!(check(&lockfile, &other, &vendor_dir, &vendor_sh)
++        .unwrap_err()
++        .contains("does not point akita-params"));
++    // a copy of the tree: passes untouched (control), fails by name with one byte changed or gone
++    let scratch = std::env::temp_dir().join(format!("aerie-vendored-akita-{}", std::process::id()));
++    let _ = std::fs::remove_dir_all(&scratch);
++    std::fs::create_dir_all(&scratch).expect("scratch dir");
++    let copy = scratch.join("akita-e023b6a");
++    let cp = std::process::Command::new("cp")
++        .arg("-a")
++        .arg(vendor_dir.join("akita-e023b6a/."))
++        .arg(&copy)
++        .status()
++        .expect("cp");
++    assert!(cp.success());
++    let untouched = check(&lockfile, &manifest, &scratch, &vendor_sh);
++    let file = copy.join("crates/akita-challenges/src/config.rs");
++    let mut bytes = std::fs::read(&file).expect("read");
++    bytes[0] ^= 1;
++    std::fs::write(&file, &bytes).expect("write");
++    let flipped = check(&lockfile, &manifest, &scratch, &vendor_sh);
++    std::fs::remove_dir_all(&copy).expect("remove copy");
++    let missing = check(&lockfile, &manifest, &scratch, &vendor_sh);
++    // a pin row moved to another commit: its OK line names that commit
++    let moved = scratch.join("moved-pin.sh");
++    std::fs::write(
++        &moved,
++        format!(
++            "echo 'vendor: akita-e023b6a OK (commit {}, sha256 0, tree 0)'\n",
++            "f".repeat(40)
++        ),
++    )
++    .expect("write script");
++    let moved = check(&lockfile, &manifest, &vendor_dir, &moved);
++    let _ = std::fs::remove_dir_all(&scratch);
++    assert!(
++        moved
++            .as_ref()
++            .unwrap_err()
++            .contains("VENDORED_AKITA_COMMIT"),
++        "{moved:?}"
++    );
++    assert_eq!(untouched.unwrap(), VENDORED_AKITA_COMMIT);
++    let flipped = flipped.unwrap_err();
++    assert!(
++        flipped.contains("VENDORED_AKITA_PIN") && flipped.contains("akita-e023b6a MISMATCH: tree"),
++        "{flipped}"
++    );
++    let missing = missing.unwrap_err();
++    assert!(
++        missing.contains("VENDORED_AKITA_PIN") && missing.contains("akita-e023b6a MISSING"),
++        "{missing}"
++    );
++}
++
+ #[test]
+ fn audit_revision_metadata_is_strict() {
+     let revision = "0123456789abcdef0123456789abcdef01234567";

@@ -1,0 +1,18 @@
+# fndsa512-multi L0/L1 Task 5: pins Aerie patch 0005-round3-fixtures moves (owner ruling 2026-12-14, option a)
+# kind | file (vendor/aerie-49b6c21/crates/...) | pin | old -> new
+fixture | aerie-falcon-witness/src/honest.rs | FIXTURE_512_PER_RECORD | 21170d44e8e8c000911c954dbbafa079 -> 481b403a25598d7102d16f6d9b7a9dda
+fixture | aerie-falcon-witness/src/honest.rs | FIXTURE_512_COMMON | d1367aab3f6f655404d082fdd44e0c75 -> bba0a04f61c416e0115de8bf73712d23
+fixture | aerie-falcon-witness/src/honest.rs | FIXTURE_1024_PER_RECORD | 6d09356bb6ac1d0b31cf0e0e45bb51e3 -> 38143214a7dfe270add24ae38736b12e
+fixture | aerie-falcon-witness/src/honest.rs | FIXTURE_1024_COMMON | cef102362b1568497a6b49009f5ecd48 -> 73d177c328e47e158c7c5bd1b5bd0ab0
+identifier | aerie-prover/src/protocol/transport.rs | PIN_512 (constructed, root) | d9917aa254074917bf6dd24009edbd34 -> f87d81f45db1b6cc322ede7e240b32c5
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024 | e21ae4a69bd8b9179e3e2cda62d3e8cc -> 176d19c43c7ebccd73e590fc4ee5ac8a
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_512_COMMON | c43c657243f2245c7d6e03387819b0e5 -> c5170d06c87c78029a5f89a99b8d05af
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024_COMMON | 1d2a69d997f41f413751b498ce7a3fea -> bae3bd78de237c9021aa0473250c280a
+identifier | aerie-prover/src/protocol/transcript.rs | golden PCS session Falcon-512 | 89129e865017d6a1eae85cd3dc42fd182c0a05a965127f15a7db9930a26e4697 -> f770e14499df0d884212ae4f34bc2169b780d70fc3ad4e6fb46912f5d5f88e37
+fixture+identifier | aerie-prover/tests/protocol_roundtrips.rs | wire golden Falcon-512 | ba20de32370249784c46a80b336dfa2edf346fc06cd930809cf34362cd02fdb2 -> 6efae572c2d3a6e1439e025ae1257dc9fb87c825577257887a5a33ef78c3e2b6
+fixture+identifier | aerie-prover/tests/protocol_roundtrips.rs | wire golden Falcon-1024 | 68a463867865df63eb85f4ca7c85b4d041a8278ec7d09b0ece9b8c50d315bf67 -> e624a81c76545707d9300d7130a611d9a537ca2f3e19961aab650e24a1006798
+identifier | aerie-prover/src/protocol/transcript.rs | golden PCS session Falcon-1024 | 1cae25b63226f0f9849a684fda1b8f3f26ed93bac0e184f7351e975e094355ed -> 1957fb73119c61d4f54994b9e1b0e887e095dfda1cde95da7b594f6930aebd3e
+identifier | aerie-prover/src/protocol/transport.rs | PIN_512_LARGE (constructed, N = 4096), ignored upstream, run once by hand | 29c171d45842b1efa00e30947f022180 -> fcd040731672e0b46d341bcb33c8a10d
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024_LARGE (honest, N = 2048), ignored upstream, run once by hand | 50a1accf22b78d4f7b96f1e443ea3759 -> 7a3928f9defa1a13d032511d85e01c03
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_512_COMMON_LARGE (honest, N = 4096), ignored upstream, run once by hand | bc1e87a3b4064e3068ea582589d345e1 -> c5ff536cab3b88220a26cac1200ec244
+fixture+identifier | aerie-prover/src/protocol/transport.rs | PIN_1024_COMMON_LARGE (honest, N = 2048), ignored upstream, run once by hand | 004f71882d7b838fd48b43d54211c6d4 -> 32f723febe5b86821d318741c9175a31

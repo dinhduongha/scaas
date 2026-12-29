@@ -187,7 +187,11 @@ pub fn decode_point<C: ZCurve>(b: &[u8]) -> Result<G<C>, ZError> {
 
 pub fn encode_scalar<C: ZCurve>(s: &Fr<C>) -> [u8; 32] {
     let mut out = [0u8; 32];
-    put_be(&mut out, &s.into_bigint().to_bytes_be());
+    // core-l0 ZP-CZT-4: the heap copy of a secret scalar is wiped on drop
+    put_be(
+        &mut out,
+        &zeroize::Zeroizing::new(s.into_bigint().to_bytes_be()),
+    );
     out
 }
 

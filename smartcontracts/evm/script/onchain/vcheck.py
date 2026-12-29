@@ -337,13 +337,19 @@ def forge_args(kind, url, chain):
     return ["--verifier", kind, "--verifier-url", url + ("/" if kind != "etherscan" else ""), "--chain-id", str(chain)]
 
 
-def forge_env(env, key):
+def forge_env(env, key, root=None):
+    """forge's environment in snapshot `root`: FOUNDRY_PROFILE when set, else `release` where the snapshot's foundry.toml
+    has it (controller call 21, owner 2026-12-13: the deploy's build), else scaas-testnet (an older snapshot)."""
     e = {
         k: v
         for k, v in env.items()
         if k not in ("FOUNDRY_OUT", "FOUNDRY_CACHE_PATH", "VERIFIER_API_KEY", "ETHERSCAN_API_KEY")
     }
-    e["FOUNDRY_PROFILE"] = env.get("FOUNDRY_PROFILE", "scaas-testnet")
+    rel = False
+    if root and not env.get("FOUNDRY_PROFILE"):
+        with open(os.path.join(root, "foundry.toml")) as f:
+            rel = re.search(r"(?m)^\[profile\.release\]\s*$", f.read()) is not None
+    e["FOUNDRY_PROFILE"] = env.get("FOUNDRY_PROFILE") or ("release" if rel else "scaas-testnet")
     if key:
         e["VERIFIER_API_KEY"] = e["ETHERSCAN_API_KEY"] = key
     return e
@@ -632,6 +638,14 @@ def linked_libraries(hit, deployed):
     ]
 
 
+def compilation_profile(art):
+    """Controller call 21: the compilation profile that built artefact `art` (via-ir for a face of kinds 5 and 13 in the
+    release build, default for every other contract), named to forge verify-contract, which refuses a contract both
+    profiles compiled when none is named."""
+    with open(art) as f:
+        return "via-ir" if json.load(f)["metadata"]["settings"].get("viaIR") is True else "default"
+
+
 def forge_verify(a, hit, args, chain, deployed=None):
     """One forge verify-contract; (ok, reason, seconds). Raises SystemExit(2) when forge compiles. A contract of
     VERIFY_LIBRARIES declares its linked libraries (`--libraries`), so the explorer lists them."""
@@ -660,11 +674,13 @@ def forge_verify(a, hit, args, chain, deployed=None):
         "--retries",
         "40",
         "--skip-is-verified-check",
+        "--compilation-profile",
+        compilation_profile(hit[1]),
     ]
     cmd += ["--constructor-args", "0x" + args] if args else []
     for f, lib, at in linked_libraries(hit, deployed):
         cmd += ["--libraries", f"{f}:{lib}:{at}"]
-    env = forge_env(os.environ, CFG["key"])
+    env = forge_env(os.environ, CFG["key"], root)
     t0, lim = time.time(), int(os.environ.get("VERIFY_TIMEOUT", "600"))
     p = subprocess.Popen(cmd, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     out = []

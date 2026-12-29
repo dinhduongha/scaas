@@ -20,15 +20,16 @@ use fake_http::{serve, Seen, DOWN};
 use scaas_sdk::vault::MemoryStore;
 use scaas_sdk::wallet::Balances;
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, Finality, Limits, ListedToken, RuntimeChoice, Sdk,
-    SdkConfig, SdkError,
+    ChainProfile, EndpointConfig, Family, FamilyParams, Finality, Limits, ListedToken,
+    RuntimeChoice, Sdk, SdkConfig, SdkError,
 };
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// The network's 32 bytes (`chain_uid`) and their base64 form, the `genesis-hash` algod names.
-const UID: &str = "0x1111111111111111111111111111111111111111111111111111111111111111";
+/// The network's genesis hash, 0x11 × 32, in base64 (`FamilyParams::Algorand`, the `genesis-hash` algod names), and the word
+/// derived from it (`chain_uid`, NET-ALL-0022: `deploybook.py chain-uid-family algorand 11…11`).
+const UID: &str = "0x20271bfc47bd68e87030f7f6bed29dfd7aeb74aab92a8b58dbc5b49641dcfd9c";
 const GENESIS: &str = "ERERERERERERERERERERERERERERERERERERERERERE=";
 const OTHER: &str = "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI=";
 /// The address of the key 0x07 × 32, and of 0x09 × 32.
@@ -196,6 +197,8 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -205,8 +208,12 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         ],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
-        family_params: None,
+        family_params: Some(FamilyParams::Algorand {
+            genesis: GENESIS.into(),
+        }),
     }
 }
 

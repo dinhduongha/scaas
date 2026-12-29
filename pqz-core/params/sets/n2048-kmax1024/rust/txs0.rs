@@ -5,7 +5,7 @@
 //!
 //! protocol is statistically complete with correctness error >= 1 - 2^(-4)
 //! protocol is simulatable under MLWE(33,36,[-1,1])
-//! protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(24,278,2^(36.817057))
+//! protocol is knowledge-sound with knowledge error <= 2^(-127.0) under MSIS(24,286,2^(36.817351))
 //!
 //! Ring
 //! degree d = 64

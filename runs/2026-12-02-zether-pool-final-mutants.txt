@@ -1,0 +1,230 @@
+# zether-pool L0 final mutant record, one row per list entry (name | outcome | tree run on | target files vs the final code tree 1606df18b | task: test)
+# run on 09dbbeca4, 15fad0281, 1606df18b, 378f75ab6: the entries not run on the whole-list base, those whose target files changed since it, and the R5/R6 lists; two lanes each;
+# kept from the whole-list base on 1b90d82bf (stopped at 112/185, every finished entry killed): target files unchanged to the final tree.
+# A name in several tasks runs once; its result stands for each entry of that name.
+# Lane 1 ran past the lanes' meeting point (z7-verify-unchecked ... z19-transcript-power, each killed in both lanes); the
+# rows give lane 2's result. After Codex rounds 5+6 (CX56): every name whose target files changed since its run, and
+# task R6, ran once more on 09dbbeca4 (two lanes, each name once); the two A-1 output mutants again on 1606df18b, whose
+# test texts N-1 reworded. No row is CHANGED against the final tree.
+pos-rc-skip-one | killed | 15fad0281 | target = 1606df18b | task 2: python3 -I clients/zether-prover/pool/test_gen_poseidon.py GenPoseidon.test_grain_regenerates_committed
+pos-out-index-0 | killed | 1b90d82bf | target = 1606df18b | task 2: poseidon kat_reference
+pos-tag-ivk-eq-ak | killed | 1b90d82bf | target = 1606df18b | task 2: poseidon hash2_tags_distinct
+note-owner-no-d | killed | 1b90d82bf | target = 1606df18b | task 3: note key_chain_two_addresses
+note-nf-no-poolid | killed | 1b90d82bf | target = 1606df18b | task 3: note pool_id_separates
+note-wmemo-from-nf | killed | 1b90d82bf | target = 1606df18b | task 3: note wmemo_equal_change_differs_by_fee
+zp-label-source-swapped | killed | 1b90d82bf | target = 1606df18b | task 4: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib label_rows_pinned
+zp-shift-32 | killed | 1b90d82bf | target = 1606df18b | task 4: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_id_222_bits
+zp-binding-zero | killed | 1b90d82bf | target = 1606df18b | task 4: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_tags_roundtrip
+plonk-drop-masking | killed | 15fad0281 | target = 1606df18b | task 5: plonk masking_check
+plonk-usize-header | killed | 1b90d82bf | target = 1606df18b | task 5: CARGO_BUILD_JOBS=2 CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped ./wasm-smoke.sh
+cp-commit-public | killed | 15fad0281 | target = 1606df18b | task 6: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --doc
+plonk-plain-accepts-cp | killed | 15fad0281 | target = 1606df18b | task 6: deposit committed_circuit_refused
+cp-no-batch-term | killed | 15fad0281 | target = 1606df18b | task 6: cp cp_eval_must_open_commitment
+cp-absorb-after-beta | killed | 1b90d82bf | target = 1606df18b | task 6: cp cp_absorbed_before_beta
+cp-one-blinder | killed | 15fad0281 | target = 1606df18b | task 6: cp b3_coefficient_fresh_nonzero
+dep-drop-leaf | killed | 1b90d82bf | target = 1606df18b | task 7: deposit cheat_leaf
+dep-drop-cp-copy | killed | 1b90d82bf | target = 1606df18b | task 7: deposit cheat_committed_v_wire
+dep-drop-selector-gate | killed | 1b90d82bf | target = 1606df18b | task 7: deposit selector_commitments_live
+dep-free-label | killed | 1b90d82bf | target = 1606df18b | task 7: deposit cheat_dep_label
+plonk-skip-cp-absorb | killed | 1b90d82bf | target = 1606df18b | task 7: deposit cp_point_bound
+w-drop-ak | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_ak
+w-drop-ivk | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_ivk
+w-drop-owner | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_owner
+w-drop-nf-nk | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_nf_nk
+w-drop-bitcheck | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_path_bit_two
+w-drop-index-pack | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_index_free
+w-drop-poolid | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_nf_no_pool_id
+w-drop-range-change | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_change_range
+w-drop-fee | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_fee_not_in_change
+w-drop-change-owner | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_change_owner
+w-drop-assoc-label | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_assoc_label
+w-drop-root | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_root
+w-drop-assoc-root | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_assoc_root
+w-free-change-value | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_change_value
+w-free-change-label | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_change_label
+w-free-note-v | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_note_v
+w-drop-range-fee | killed | 1b90d82bf | target = 1606df18b | task 8: withdraw cheat_fee_range
+cr-drop-ak | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_c_ak
+cr-drop-ivk | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_c_ivk
+cr-drop-owner | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_c_owner
+cr-tag-detached | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_tag_flag_detached
+cr-drop-x-passed+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_x_times_passed
+cr-drop-bool-passed+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_passed_two
+cr-drop-bool-x+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_x_two
+cr-drop-x-passed+bool-x | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_x_times_passed
+cr-drop-rho-next | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_rho_next
+cr-drop-owner2 | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_owner2_at_x0
+cr-tag-arith | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_tag_select
+cr-nf-nk | killed | 1b90d82bf | target = 1606df18b | task 9: creator cheat_nf_from_nk
+h-drop-w-copy | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_committed_w_wire
+h-wmemo-free-nsec | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_wmemo_nsec
+h-wmemo-free-leaf | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_wmemo_change_leaf
+h-wmemo-free-w | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_wmemo_w
+h-drop-w-range | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_w_range
+h-drop-label-copy | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_committed_label_wire
+h-drop-ak | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_h_ak
+h-drop-ivk | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_h_ivk
+h-drop-owner | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_h_owner
+h-drop-nf-nk | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_h_nf_nk
+h-wmemo-nsec-free-nk | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_wmemo_nk
+w-drop-bitcheck | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_path_bit_two
+w-drop-index-pack | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_index_free
+w-drop-poolid | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_nf_no_pool_id
+w-drop-range-change | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_change_range
+w-drop-fee | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_fee_not_in_change
+w-drop-root | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_root
+w-free-change-value | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_change_value
+w-free-change-label | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_change_label
+w-free-note-v | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_note_v
+w-drop-range-fee | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_fee_range
+w-drop-change-owner | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_change_owner
+w-drop-assoc-label | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_assoc_label
+w-drop-assoc-root | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_assoc_root
+cr-tag-detached | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_tag_flag_detached
+cr-drop-x-passed+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_x_times_passed
+cr-drop-bool-passed+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_passed_two
+cr-drop-bool-x+bool-passed2 | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_x_two
+cr-drop-x-passed+bool-x | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_x_times_passed
+cr-drop-rho-next | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_rho_next
+cr-drop-owner2 | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_owner2_at_x0
+cr-tag-arith | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_tag_select
+cr-nf-nk | killed | 1b90d82bf | target = 1606df18b | task 10: variants cheat_nf_from_nk
+rq-drop-leaf | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_leaf
+rq-drop-v | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_v
+rq-free-label | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_label
+rq-drop-index | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_index
+rq-drop-poolid | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_pool_id
+rq-drop-ak | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_ak
+rq-drop-ivk | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_ivk
+rq-drop-owner | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_owner
+rq-drop-nf-nk | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_nf_nk
+rq-drop-bool | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_passed_two
+rq-free-nf-rho | killed | 1b90d82bf | target = 1606df18b | task 11: ragequit cheat_rq_nf_rho
+sig-reuse-ku-kv-deposit | killed | 15fad0281 | target = 1606df18b | task 12: sigma nonce_log_no_repeat
+sig-reuse-ku-kv-credit | killed | 15fad0281 | target = 1606df18b | task 12: sigma nonce_log_no_repeat
+sig-reuse-ku-kv-auditor | killed | 15fad0281 | target = 1606df18b | task 12: sigma nonce_log_no_repeat
+sig-skip-entry-digest | killed | 15fad0281 | target = 1606df18b | task 12: sigma pok_negatives
+sig-zero-challenge-ok | killed | 15fad0281 | target = 1606df18b | task 12: sigma zero_challenge_refused
+sig-digest-reduced-credit | killed | 15fad0281 | target = 1606df18b | task 12: sigma hidden_withdraw_linked
+sig-digest-reduced-auditor | killed | 15fad0281 | target = 1606df18b | task 12: sigma hidden_withdraw_linked
+sig-digest-reduced-deposit | killed | 15fad0281 | target = 1606df18b | task 12: sigma deposit_linked
+sig-digest-reduced-pok-deposit | killed | 15fad0281 | target = 1606df18b | task 12: sigma deposit_linked
+sig-digest-reduced-pok-withdraw | killed | 15fad0281 | target = 1606df18b | task 12: sigma hidden_withdraw_linked
+sig-drop-eq-deposit-1 | killed | 15fad0281 | target = 1606df18b | task 12: sigma deposit_wrong_v
+sig-drop-eq-deposit-2 | killed | 15fad0281 | target = 1606df18b | task 12: sigma cp_value_mismatch_deposit
+sig-drop-eq-auditor-1 | killed | 15fad0281 | target = 1606df18b | task 12: sigma audit_wrong_label
+sig-drop-eq-auditor-2 | killed | 15fad0281 | target = 1606df18b | task 12: sigma audit_wrong_t
+sig-drop-eq-auditor-3 | killed | 15fad0281 | target = 1606df18b | task 12: sigma cp_value_mismatch_auditor
+sig-drop-eq-credit-1 | killed | 15fad0281 | target = 1606df18b | task 12: sigma credit_wrong_w
+sig-drop-eq-credit-2 | killed | 15fad0281 | target = 1606df18b | task 12: sigma credit_wrong_s
+sig-drop-eq-credit-3 | killed | 15fad0281 | target = 1606df18b | task 12: sigma credit_copy_wrong_w
+sig-drop-eq-credit-4 | killed | 15fad0281 | target = 1606df18b | task 12: sigma credit_copy_wrong_t
+sig-drop-eq-credit-5 | killed | 15fad0281 | target = 1606df18b | task 12: sigma cp_value_mismatch_credit
+sig-skip-pok+sigma | killed | 15fad0281 | target = 1606df18b | task 12: sigma cp_out_of_span
+c-free-ctx | killed | 15fad0281 | target = 1606df18b | task 12: sigma retarget_refused
+pr-digest-skip-recipient | killed | 15fad0281 | target = 1606df18b | task 12: sigma retarget_refused
+pr-digest-skip-fee | killed | 15fad0281 | target = 1606df18b | task 12: sigma retarget_refused
+pr-digest-skip-relayer | killed | 15fad0281 | target = 1606df18b | task 12: sigma retarget_refused
+pr-reuse-cp-v | killed | 15fad0281 | target = 1606df18b | task 12: sigma calls_fresh_per_role
+pr-reuse-cp-w | killed | 15fad0281 | target = 1606df18b | task 12: sigma calls_fresh_per_role
+pr-reuse-cp-label | killed | 15fad0281 | target = 1606df18b | task 12: sigma calls_fresh_per_role
+pr-seed-plonk-only | killed | 378f75ab6 | target = 1606df18b | task 12: sigma seeded_call_reproducible
+fx-alias-not-shifted | killed | 15fad0281 | target = 1606df18b | task 13: forged alias_fixtures_live
+st-skip-subgroup | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+st-skip-scalar | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+st-skip-curve | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+st-skip-identity | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+st-skip-encoding | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+st-skip-length | killed | 15fad0281 | target = 1606df18b | task 13: forged strict_refuses_fixtures
+setup-skip-rlc | killed | 09dbbeca4 | target = 1606df18b | task 14: setup update_checks
+keys-preimage-no-role | killed | 09dbbeca4 | target = 1606df18b | task 14: setup digest_moves_with_role
+vec-no-input-hash | killed | 09dbbeca4 | target = 1606df18b | task 15: vectors check_refuses_stale_input
+z1-strict-no-key-id | killed | 15fad0281 | target = 1606df18b | task R1: forged strict_binds_circuit_to_key
+z1-withdraw-no-key-id | killed | 15fad0281 | target = 1606df18b | task R1: sigma entries_bind_circuit_to_key
+z1-deposit-no-key-id | killed | 15fad0281 | target = 1606df18b | task R1: sigma entries_bind_circuit_to_key
+z1-prover-no-key-id | killed | 15fad0281 | target = 1606df18b | task R1: sigma entries_bind_circuit_to_key
+z21-prover-plain-refused | killed | 15fad0281 | target = 1606df18b | task R1: sigma plain_withdraw_by_the_entry
+z21-verify-plain-refused | killed | 15fad0281 | target = 1606df18b | task R1: sigma plain_withdraw_by_the_entry
+z6-sink-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_sink_is_the_tokens
+z3-rcpt-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma identity_keys_refused
+z3-ya-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma identity_keys_refused
+z3-hpool-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma identity_keys_refused
+z7-prover-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma recipient_is_the_keys_ua
+z7-verify-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma recipient_is_the_keys_ua
+z5-transfer-moves | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_transfer_independent_of_digest
+z9-copy-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma credit_copy_is_the_statements
+z10-result-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma result_fields_are_the_verified
+z11-opening-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma deposit_opening_checked
+z22-w-truncated | killed | 15fad0281 | target = 1606df18b | task R1: sigma public_w_is_a_uint64
+z16-path-unbounded | killed | 15fad0281 | target = 1606df18b | task R1: note path_bounded
+z12-shape-unchecked | killed | 09dbbeca4 | target = 1606df18b | task R1: setup malformed_strings_refused
+z25-bases-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: setup bases_checked
+z4-trace-logs | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --lib keeps_no_secret
+z4-debug-prints | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --lib witness_debug_shows_no_secret
+z18-nonce-number | killed | 15fad0281 | target = 1606df18b | task R1: vectors pool_vectors_numbers_are_js_safe
+z17-any-input | killed | 09dbbeca4 | target = 1606df18b | task R1: vectors check_refuses_unexpected_input
+z19-transcript-power | killed | 15fad0281 | target = 1606df18b | task R1: sigma verifier_reads_only_the_pinned_key
+z15-swapped-statement | killed | 09dbbeca4 | target = 1606df18b | task R1: vectors check_regenerates
+a17-zt-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: sigma credit_without_copy
+c13-credit-pok-ignored | killed | 15fad0281 | target = 1606df18b | task R1: sigma each_role_checks_its_pok
+c13-link-pok-ignored | killed | 15fad0281 | target = 1606df18b | task R1: sigma each_role_checks_its_pok
+a19-zeta-unchecked | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --lib zeta_in_domain_exact
+z2-verify-public | killed | 15fad0281 | target = 1606df18b | task R1: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --doc
+r2-1-prepare-sink-unchecked | killed | 15fad0281 | target = 1606df18b | task R2: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../scripts/capped cargo test --locked --offline --release -j2 --lib pool_sink_is_the_tokens
+r2-3-key-fields-unpinned | killed | 15fad0281 | target = 1606df18b | task R2: sigma changed_key_loses_its_id
+r2-5-cout-unchecked | killed | 15fad0281 | target = 1606df18b | task R2: sigma identity_keys_refused
+r2-5-dout-unchecked | killed | 15fad0281 | target = 1606df18b | task R2: sigma identity_keys_refused
+r2-5-wipe-keeps-witness | killed | 15fad0281 | target = 1606df18b | task R2: plonk wipe_zeroes_the_assignment
+cx2-c2-points-after-opening | killed | 15fad0281 | target = 1606df18b | task R2: sigma deposit_points_checked_first
+cx2-c4-hidden-w-free | killed | 15fad0281 | target = 1606df18b | task R2: sigma inactive_result_fields_are_zero
+cx2-c4-public-wmemo-free | killed | 15fad0281 | target = 1606df18b | task R2: sigma inactive_result_fields_are_zero
+cx2-c4-asp-root-free | killed | 15fad0281 | target = 1606df18b | task R2: sigma inactive_result_fields_are_zero
+cx2-a2-seal-unbounded | killed | 15fad0281 | target = 1606df18b | task R2: zether_proofs memo_roundtrip
+cx2-a2-seal-empty | killed | 15fad0281 | target = 1606df18b | task R2: zether_proofs memo_roundtrip
+cx2-a2-open-unbounded | killed | 15fad0281 | target = 1606df18b | task R2: zether_proofs memo_roundtrip
+cx2-a3-raw-srs-unchecked | killed | 15fad0281 | target = 1606df18b | task R2: setup raw_strings_checked
+cx2-a3-bases-unchecked-add | killed | 15fad0281 | target = 1606df18b | task R2: setup raw_strings_checked
+cx2-a4-width-late | killed | 09dbbeca4 | target = 1606df18b | task R2: setup shape_refused_before_decoding
+cx2-x1-link-followed | killed | 09dbbeca4 | target = 1606df18b | task R2: vectors check_refuses_a_link
+cx3-c1-column-regrows | killed | 15fad0281 | target = 1606df18b | task R3: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --lib column_allocated_once
+cx3-c2-seed-kept | killed | 15fad0281 | target = 1606df18b | task R3: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --lib rngs_wipe_the_callers_seed
+cx3-c3-shared-bases-unpinned | killed | 15fad0281 | target = 1606df18b | task R3: sigma verifier_reads_only_the_pinned_key
+cx3-a3-zeta-index-error | killed | 15fad0281 | target = 1606df18b | task R3: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --lib prover_names_zeta_in_domain
+cx3-a1-counts-after-decode | killed | 09dbbeca4 | target = 1606df18b | task R3: setup shape_refused_before_decoding
+cx3-a1-minima-after-decode | killed | 09dbbeca4 | target = 1606df18b | task R3: setup minima_and_s2_after_the_shape
+cx3-a1-eip-shape-skipped | killed | 09dbbeca4 | target = 1606df18b | task R3: setup shape_refused_before_decoding
+cx3-a1-s2-first | killed | 09dbbeca4 | target = 1606df18b | task R3: setup minima_and_s2_after_the_shape
+r3-2-zether-ua-drift | killed | 15fad0281 | target = 1606df18b | task R3: derive zether_ua_equals_the_provers
+r3-2-write-through-link | killed | 09dbbeca4 | target = 1606df18b | task R3: CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --bin zether-pool-vectors write_in_refuses_a_link
+cx3-x1-cli-writes-through-link | killed | 15fad0281 | target = 1606df18b | task R3: vectors pool_vectors_refuse_a_linked_output
+cx4-c1-quotient-clones-columns | killed | 15fad0281 | target = 1606df18b | task R4: cp cp_columns_summed_in_the_wiped_accumulator
+cx4-c1-batch-scaled-copies | killed | 15fad0281 | target = 1606df18b | task R4: cp cp_columns_summed_in_the_wiped_accumulator
+cx4-a1-lists-before-s2 | killed | 09dbbeca4 | target = 1606df18b | task R4: setup s2_before_the_lists
+cx4-x2-b3-unpinned | killed | 15fad0281 | target = 1606df18b | task R4: sigma verifier_reads_only_the_pinned_key
+cx4-x1-poseidon-writes-through-link | killed | 15fad0281 | target = 1606df18b | task R4: python3 -I clients/zether-prover/pool/test_gen_poseidon.py
+r5-3-keys-compare-skipped | killed | 09dbbeca4 | target = 1606df18b | task R5: release keys_check_accepts_the_rows_and_refuses_an_edit
+r5-3-keys-compare-always | killed | 09dbbeca4 | target = 1606df18b | task R5: release keys_check_accepts_the_rows_and_refuses_an_edit
+r5-3-release-compare-skipped | killed | 09dbbeca4 | target = 1606df18b | task R5: release release_check_accepts_the_rows_and_refuses_an_edit
+r5-3-release-compare-always | killed | 09dbbeca4 | target = 1606df18b | task R5: release release_check_accepts_the_rows_and_refuses_an_edit
+r5-3-release-pin-unchecked | killed | 09dbbeca4 | target = 1606df18b | task R5: release release_refuses_another_transcript
+r5-3-label-always-release | killed | 09dbbeca4 | target = 1606df18b | task R5: release release_label_only_for_the_pinned_hash
+r5-1-extract-unpinned | killed | 09dbbeca4 | target = 1606df18b | task R5: setup extract_refuses_another_file
+r6-2-extract-compare-always | killed | 09dbbeca4 | target = 1606df18b | task R5: release extract_check_compares_every_byte
+cx56-c1-contribution-keeps-label | killed | 09dbbeca4 | target = 1606df18b | task R6: setup update_checks
+cx56-a1-setup-input-link-followed | killed | 09dbbeca4 | target = 1606df18b | task R6: release release_tools_refuse_links
+cx56-a1-extract-output-unchecked | killed | 1606df18b | target = 1606df18b | task R6: release release_tools_refuse_links
+cx56-a1-contribute-output-unchecked | killed | 1606df18b | target = 1606df18b | task R6: release release_tools_refuse_links
+cx56-a1-release-link-followed | killed | 09dbbeca4 | target = 1606df18b | task R6: release release_tools_refuse_links
+cx56-x2-command-compare-skipped | killed | 09dbbeca4 | target = 1606df18b | task R6: release extract_compare_refuses_a_changed_extraction
+cx56-x3-unknown-name-run | killed | 09dbbeca4 | target = 1606df18b | task R6: python3 -I runs/test_mutants_lib.py
+211 entries: 211 killed
+equivalent or retired, not run, not counted as killed:
+  z19-column-bases (the late shared-base comparison in sigma.rs): superseded (review CX4 X-2); pinned() refuses the edited key first, covered by cx3-c3-shared-bases-unpinned and cx4-x2-b3-unpinned
+  z12-counts-unchecked (the late counts_ok): removed; the counts and minima are compared in shape_first before any point is decoded, covered by cx3-a1-counts-after-decode, cx3-a1-minima-after-decode, cx3-a1-eip-shape-skipped
+  z12-length-unchecked (the post-decode width check): unreachable once point_of checks the hex width first, which cx2-a4-width-late covers
+  cx2-a4-counts-late, cx2-a4-eip-counts-late: their guards were replaced by shape_first (CX3 A-1), covered by cx3-a1-counts-after-decode and cx3-a1-eip-shape-skipped
+  cr-drop-x-passed (x·passed = 0 alone): implied by passed, x, passed2 boolean with passed2 = passed + x
+  cr-drop-bool-passed (passed boolean alone): implied by x, passed2 boolean and x·passed = 0
+  cr-drop-bool-x (x boolean alone): implied by passed, passed2 boolean and x·passed = 0
+  cr-drop-bool-passed2 (passed2 boolean alone): implied by passed, x boolean and x·passed = 0
+  the tag as PAIR + 4·passed2 on the constrained boolean wire: equal to the select at both legal values

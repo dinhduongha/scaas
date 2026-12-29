@@ -364,7 +364,7 @@ exist on EVM alone. Aptos, Sui and Solana have no token of their own: they run o
 
 | Family | Chains | Language | Token | Mandate and DEX | Relay fee | Accounts | Universal Account |
 |---|---|---|---|---|---|---|---|
-| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | Solidity | `MetaTokenBase` kinds (ERC-20) | `MandateWallet`, `SCaaSDex` (order book, exchange path) | `RelayFeeRouter` and `RelayFeeExecutor` | ERC-1271, passkey, native | registry and ledger |
+| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia**, **Hoodi** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | Solidity | `MetaTokenBase` kinds (ERC-20) | `MandateWallet`, `SCaaSDex` (order book, exchange path) | `RelayFeeRouter` and `RelayFeeExecutor` | ERC-1271, passkey, native | registry and ledger |
 | [Cosmos](docs/networks/cosmos.md) | CosmWasm chains | Rust (CosmWasm) | `token` (CW20) + `metaop` | `mandate`, `dex` (two-leg) | `relayfee` + `relayexec` | ADR-036 secp256k1, passkey | none: base contracts only |
 | [Soroban](docs/networks/soroban.md) | Stellar, Pi Network | Rust (WASM) | `token` (SEP-41) | `mandate`, `dex` (two-leg, partial fills) | `relay-fee` + `relay-executor` | `smart-key-account` with `__check_auth` | `ua-registry` and a UA ledger, on a local network |
 | [Aptos](docs/networks/aptos.md) | Aptos | Move | no token: any fungible asset, `meta` | `mandate`, `dex` (two-leg) | `relayfee` wrappers | `auth`, `p256` | none: base contracts only |
@@ -936,7 +936,7 @@ SCaaS groups chains into **eight families** (the owner's taxonomy, [docs/network
 
 | Family | Chains | Execution | How the meta-transaction is done |
 |---|---|---|---|
-| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | EVM (Solidity) | EIP-712 intent inside the token |
+| [EVM](docs/networks/evm.md) | **SCaaS testnet**, **Sepolia**, **Hoodi** (tier 1: Glamsterdam today); Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, Base Sepolia, Linea, Moonbeam (tier 2: waiting for a code-size fork); *Gnosis, Celo, Base, OP Mainnet, Arbitrum, Avalanche Fuji, Polkadot Hub, Hedera, TRON (planned)* (tier 3: not yet eligible); [tiers](docs/networks/evm.md#tiers) | EVM (Solidity) | EIP-712 intent inside the token |
 | [Cosmos](docs/networks/cosmos.md) | CosmWasm chains | CosmWasm (Rust) | `Relay{payload, auth}` to the contract |
 | [Soroban](docs/networks/soroban.md) | Stellar, Pi Network | Soroban WASM (Rust) | native authorization entries |
 | Move | [Aptos](docs/networks/aptos.md), [Sui](docs/networks/sui.md) | Move VM | an account object per subject, lanes inside |
@@ -948,7 +948,7 @@ SCaaS groups chains into **eight families** (the owner's taxonomy, [docs/network
 **EVM chains come in three tiers** ([NET-EVM-0020](docs/networks/evm.md#NET-EVM-0020), owner 2026-11-26; tier 1 in bold, tier 3 in
 italics):
 
-1. **Tier 1, supports Glamsterdam: the SCaaS testnet and Sepolia.** The contract set deploys today.
+1. **Tier 1, supports Glamsterdam: the SCaaS testnet, Sepolia and Hoodi (owner 2026-12-16).** The contract set deploys today.
 2. Tier 2, a block gas limit large enough for every kind, deployable once the chain raises its code size (its Glamsterdam
    fork): Ethereum mainnet, Polygon PoS, BNB Smart Chain, Avalanche C-Chain, and by the same measure Base Sepolia, Linea and
    Moonbeam.
@@ -1077,7 +1077,7 @@ flowchart LR
 | `pqz-core/` | The post-quantum proof engine: `pqzl`, `pqzh`, the statements, the FFI and the node plugin. See [`pqz-core/README.md`](pqz-core/README.md) |
 | `docs/` | Product docs — start at [`docs/README.md`](docs/README.md). Check: `python3 scripts/docs_check.py check` |
 | `vendor/` | Third-party sources, unedited and not in git: `falcon-rs-0.4.0` with the `falcon-rs-0.3.1` its feature `round3` re-exports (`ua-rs`'s one Falcon, native and wasm32), fetched at their pins and checked by `scripts/vendor.sh install` / `check`. See [`vendor/README.md`](vendor/README.md) |
-| `scripts/` | [`capped`](scripts/capped): run a heavy build in a 4 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)) |
+| `scripts/` | [`bench/run.sh`](scripts/bench/README.md): every proof, signature and key benchmark in one command, with a guide per part and an install guide; [`capped`](scripts/capped): run a heavy build in a 3 GB systemd scope, at most three at a time machine-wide (`CAPPED_SLOTS`); [`docs_check.py`](scripts/docs_check.py): the docs checker; [`size_gate.py`](scripts/size_gate.py): the contract size gate; [`mutant_guard.py`](scripts/mutant_guard.py): the mutant runners' guard ([ARCH-POS-0023](docs/decisions/ARCH-POS-0023.md)) |
 
 </details>
 
@@ -1256,9 +1256,12 @@ business serving products from killed animals, fertilized eggs or bee products, 
 (new or second-hand), processes or finances such products or killing, sells or transports live animals for slaughter, or
 trades in human-derived products outside donation for medical treatment; nor to a company earning more than 10% of its
 own revenue from selling, distributing, marketing or transporting such products. Everything applies per company, not to
-its whole group, and a general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
-excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact ha@dad.vn); the
-license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
+its whole group; a sole proprietorship or a registered household business counts as a company, and a branch as part of its
+company. People who act together without registering an organization (a club, a community, a project team, a DAO) are
+judged as one organization, by what they do and receive together. An individual is judged by the income of their own
+business, not by wages. A general-purpose service open to all (running a blockchain, a node or a relayer, hosting) is not
+excluded because one of its users is; that user stays excluded. Everyone else needs a Vegan Enterprise License (contact
+ha@dad.vn); the license has the exact terms. Contributions are accepted under the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
 Third-party components keep their own licenses.
 
 **No patents.** The authors have filed no patent application on this work and will not file one. It is published as prior

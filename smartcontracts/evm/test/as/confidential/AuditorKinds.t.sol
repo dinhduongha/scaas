@@ -14,6 +14,10 @@ import {IFactoryToken} from "../../../src/factory/IFactoryToken.sol";
 import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
 import {nid} from "../../helpers/Ids.sol";
+import {PqzNamed} from "../../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Set-auditor (spec §5.5, plan A2 / A4): the regulated twins 10, 11 (Zether) and 12, 13 (PQZ) take the setter and the views
 /// from their base layer, nothing regulated-specific: bit 32 granted by the admin under its grant delay, a proposal waits
@@ -42,6 +46,7 @@ abstract contract ZetherAuditorKinds is ZetherRegFixture {
         vm.prank(h);
         tok.setAuditorKey(y, 1, pop, uid);
         assertEq(tok.auditorKey(), y);
+        _nameAuditor(0xB0D1E5, 0); // ABS-0001: the payment names the shared auditor now in force
         _funded(100);
         bytes32 ref = _direct(tok, _proveTransfer(tok, alice, bob, 10, 100, _none(), 0), _none());
         assertEq(tok.auditorKeyOf(ref), y, "the entry's auditor: epoch 1");

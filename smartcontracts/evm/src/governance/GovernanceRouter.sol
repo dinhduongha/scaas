@@ -2,9 +2,10 @@
 pragma solidity ^0.8.24;
 
 import {GovernanceRouterBase, GovernanceRouterTypes as T} from "./GovernanceRouterBase.sol";
+import {WrapLimitsHashLib} from "./WrapLimitsHashLib.sol";
 import {IWrappedToken} from "../metatx/IWrappedToken.sol";
 import {ISCaaSDex} from "../dex/ISCaaSDex.sol";
-import {IRegulatedToken} from "../regulated/IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {RescueLib} from "../governance/RescueLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
@@ -13,6 +14,7 @@ import {IPqzToken} from "../pqz/IPqzToken.sol";
 import {IZetherToken} from "../zether/IZetherToken.sol";
 import {IFactoryToken} from "../factory/IFactoryToken.sol";
 import {IComplianceRegistry} from "../regulated/IComplianceRegistry.sol";
+import {PqzPoolDigest} from "../pqz/pool/PqzPoolTypes.sol";
 
 /// @title One per chain, CREATE2 at a predictable address (CTR-GOV-0015 Change, owner 2026-11-04; spec
 ///        `2026-11-04-governance-ua-identity.md` §3): the closed table of governance spec §3.2 over every governed contract
@@ -246,6 +248,172 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
+    // ------------------------------------------------------------------ the taxed confidential payment's configuration
+    // (PTX-0005 to PTX-0008; the kinds that offer it): each twin relays one setter, fee mode `NONE`, relayable at fee 0
+
+    /// @notice Bit 23: adds or changes a tax class; `taxMode` is the class's mode (`mode` is the envelope's).
+    function mtxSetConfTaxClass(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_TAX_CLASS,
+            e,
+            target,
+            IConfidentialTax.setConfTaxClass.selector,
+            abi.encode(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: retires a class after the notice period.
+    function mtxRetireConfTaxClass(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint8 taxClass,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_RETIRE_CONF_TAX_CLASS,
+            e,
+            target,
+            IConfidentialTax.retireConfTaxClass.selector,
+            abi.encode(taxClass, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: the least net amount of a taxed payment.
+    function mtxSetConfMinAmt(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint64 minAmt,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_MIN_AMT,
+            e,
+            target,
+            IConfidentialTax.setConfMinAmt.selector,
+            abi.encode(minAmt, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 33 `RELAY_FEE_MIN`: the two floors of a hidden relayer fee.
+    function mtxSetConfFeeFloors(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint32 feeRatePpm,
+        uint64 feeFloor,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_FEE_FLOORS,
+            e,
+            target,
+            IConfidentialTax.setConfFeeFloors.selector,
+            abi.encode(feeRatePpm, feeFloor, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 23: the default tax account.
+    function mtxSetConfTaxAccount(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 account,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_CONF_TAX_ACCOUNT,
+            e,
+            target,
+            IConfidentialTax.setConfTaxAccount.selector,
+            abi.encode(account, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 34 `TAX_ACCOUNT`: one seller's tax account (0: the default).
+    function mtxSetTaxAccountOf(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 seller,
+        bytes32 account,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_TAX_ACCOUNT_OF,
+            e,
+            target,
+            IConfidentialTax.setTaxAccountOf.selector,
+            abi.encode(seller, account, chainUid),
+            auth
+        );
+    }
+
+    // ------------------------------------------------------------------ the pool exclusions (CTR-GOV-0034)
+
+    /// @notice Bit 5's holder excludes a PQZ pool deposit: forwards `poolExclude(depositNo, ref, path, chainUid)`; `path`
+    ///         (empty or 32 digests, the token checks) signed as the `keccak256` of its members' `hashStruct`s.
+    function mtxPqzPoolExclude(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint64 depositNo,
+        bytes32 ref,
+        PqzPoolDigest[] calldata path,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        bytes32[] memory h = new bytes32[](path.length);
+        for (uint256 i; i < path.length; ++i) {
+            h[i] = keccak256(abi.encode(T.PQZ_POOL_DIGEST_TYPEHASH, path[i].w0, path[i].w1));
+        }
+        _uaCall(
+            T.UA_PQZ_POOL_EXCLUDE,
+            e,
+            target,
+            abi.encode(depositNo, ref, keccak256(abi.encodePacked(h)), chainUid),
+            abi.encodeWithSelector(T.POOL_EXCLUDE_PQZ_SELECTOR, depositNo, ref, path, chainUid),
+            auth
+        );
+    }
+
+    /// @notice Bit 5's holder excludes a Zether pool deposit: forwards `poolExclude(label, ref, siblings, chainUid)`;
+    ///         `siblings` signed as the `keccak256` of its 32 words.
+    function mtxZetherPoolExclude(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 label,
+        bytes32 ref,
+        bytes32[32] calldata siblings,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ZETHER_POOL_EXCLUDE,
+            e,
+            target,
+            abi.encode(label, ref, keccak256(abi.encodePacked(siblings)), chainUid),
+            abi.encodeWithSelector(T.POOL_EXCLUDE_ZETHER_SELECTOR, label, ref, siblings, chainUid),
+            auth
+        );
+    }
+
     // ------------------------------------------------------------------ the lists (round 3s, spec 2026-11-10-token-lists.md §6.2)
 
     /// @notice Bit 8's holder: `accounts` on (or off) the allow list, at once; the array signed as the `keccak256` of its words.
@@ -398,6 +566,120 @@ contract GovernanceRouter is GovernanceRouterBase {
         );
     }
 
+    // ------------------------------------------------------------------ the auditor list (ABS-0003 to ABS-0006), bit 32
+
+    /// @notice A holder's `enrolAuditorUA` on a PQZ token: `consent`, the auditor's own signature over its
+    ///         `AuditorListConsent`, rides beside the struct. Fee mode `NONE`, relayable at fee 0.
+    function mtxEnrolAuditorUA(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditor,
+        IUARegistry.UASig calldata consent,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ENROL_AUDITOR_UA,
+            e,
+            target,
+            abi.encode(auditor, chainUid),
+            abi.encodeCall(IPqzToken.enrolAuditorUA, (auditor, consent, chainUid)),
+            auth
+        );
+    }
+
+    /// @notice A holder's `enrolAuditorKey` on a Zether token: `key` hashed into the struct as EIP-712 hashes `bytes`; `pop`, the
+    ///         auditor's own proof over its `AuditorListConsent`, rides beside it. Fee mode `NONE`, relayable at fee 0.
+    function mtxEnrolAuditorKey(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes calldata key,
+        bytes calldata pop,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _uaCall(
+            T.UA_ENROL_AUDITOR_KEY,
+            e,
+            target,
+            abi.encode(keccak256(key), chainUid),
+            abi.encodeCall(IZetherToken.enrolAuditorKey, (key, pop, chainUid)),
+            auth
+        );
+    }
+
+    /// @notice A disabled entry back on the list after the grant delay. Fee mode `NONE`, on every confidential family.
+    function mtxEnableAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(T.UA_ENABLE_AUDITOR, e, target, IPqzToken.enableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
+    }
+
+    /// @notice An entry off the list at once. Fee mode `NONE`, on every confidential family.
+    function mtxDisableAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(T.UA_DISABLE_AUDITOR, e, target, IPqzToken.disableAuditor.selector, abi.encode(auditorUA, chainUid), auth);
+    }
+
+    /// @notice `ua`'s own auditor, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetUaAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 ua,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(T.UA_SET_UA_AUDITOR, e, target, IPqzToken.setUaAuditor.selector, abi.encode(ua, auditorUA, chainUid), auth);
+    }
+
+    /// @notice The group `ua` belongs to, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetUaAuditorGroup(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        bytes32 ua,
+        uint32 group,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_UA_AUDITOR_GROUP,
+            e,
+            target,
+            IPqzToken.setUaAuditorGroup.selector,
+            abi.encode(ua, group, chainUid),
+            auth
+        );
+    }
+
+    /// @notice The auditor of `group`, 0 for none. Fee mode `NONE`, on every confidential family.
+    function mtxSetGroupAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        address target,
+        uint32 group,
+        bytes32 auditorUA,
+        bytes32 chainUid,
+        IUARegistry.UASig calldata auth
+    ) external {
+        _ua(
+            T.UA_SET_GROUP_AUDITOR,
+            e,
+            target,
+            IPqzToken.setGroupAuditor.selector,
+            abi.encode(group, auditorUA, chainUid),
+            auth
+        );
+    }
+
     // ------------------------------------------------------------------ wrap limits on the hybrids (group 3l, spec 2026-11-10 §9)
 
     /// @notice The admin's limits of every leg, the net rule and the two lists (`setWrapLimits`): a wrap-side relaxation or an
@@ -418,7 +700,7 @@ contract GovernanceRouter is GovernanceRouterBase {
             T.UA_SET_WRAP_LIMITS,
             e,
             target,
-            abi.encode(_legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
+            abi.encode(WrapLimitsHashLib.legsHash(legs), netUnwrap, wrapList, unwrapList, chainUid),
             abi.encodeCall(IWrappedToken.setWrapLimits, (legs, netUnwrap, wrapList, unwrapList, chainUid)),
             auth
         );
@@ -473,31 +755,6 @@ contract GovernanceRouter is GovernanceRouterBase {
             abi.encode(account, canWrap, canUnwrap, chainUid),
             auth
         );
-    }
-
-    /// @dev EIP-712 `WrapLegLimits[]`: `keccak256` of the concatenated struct hashes.
-    function _legsHash(IWrappedToken.WrapLegLimits[] calldata legs) private pure returns (bytes32) {
-        bytes32[] memory h = new bytes32[](legs.length);
-        for (uint256 i; i < legs.length; ++i) {
-            IWrappedToken.WrapLegLimits calldata l = legs[i];
-            h[i] = keccak256(
-                abi.encode(
-                    T.WRAP_LEG_LIMITS,
-                    l.underlying,
-                    l.unitExp,
-                    l.decayDays,
-                    _limitHash(l.wrapShort),
-                    _limitHash(l.wrapLong),
-                    _limitHash(l.unwrapShort),
-                    _limitHash(l.unwrapLong)
-                )
-            );
-        }
-        return keccak256(abi.encodePacked(h));
-    }
-
-    function _limitHash(IWrappedToken.WrapLimit calldata x) private pure returns (bytes32) {
-        return keccak256(abi.encode(T.WRAP_LIMIT, x.perUser, x.tokenWide, x.period));
     }
 
     // ------------------------------------------------------------------ the powers on the DEX

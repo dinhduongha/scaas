@@ -6,21 +6,24 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/MtxPipelineLib.sol";
+import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
+import "../pqz/PqzAuditorLib.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/pool/IPqzPoolTax.sol";
+import "../pqz/pool/PqzPoolHashMds.sol";
+import "../pqz/pool/PqzPoolHashP2.sol";
+import "../pqz/pool/PqzPoolTypes.sol";
 import "./IRegulatedToken.sol";
 import "./NormalPqzRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @title NormalPqzRegulatedTokenP: the body module P of NormalPqzRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -364,6 +367,10 @@ contract NormalPqzRegulatedTokenP is NormalPqzRegulatedTokenCore {
     function taxConfig() external view onlyDelegated returns (IRegulatedToken.TaxConfig memory c) {
         return _taxConfigBody();
     }
+
+    function taxRateAt(uint16 version) external view onlyDelegated returns (uint32 ratePpm, uint64 inForceFrom) {
+        return _taxRateAtBody(version);
+    }
 }
 
 /// @title NormalPqzRegulatedTokenT: the body module T of NormalPqzRegulatedToken (trade; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -536,10 +543,6 @@ contract NormalPqzRegulatedTokenA is NormalPqzRegulatedTokenCore {
         return _grantDelayBody();
     }
 
-    function grantOf(uint8 bit, bytes32 holder) external view onlyDelegated returns (IGovernance.Grant memory _p0) {
-        return _grantOfBody(bit, holder);
-    }
-
     function grantRole(uint8 bit, bytes32 account, bytes32 chainUid_) external onlyDelegated {
         _grantRoleBody(bit, account, chainUid_);
     }
@@ -601,15 +604,6 @@ contract NormalPqzRegulatedTokenA is NormalPqzRegulatedTokenCore {
         return _pendingAdminBody();
     }
 
-    function pendingGrant(uint8 bit, bytes32 account)
-        external
-        view
-        onlyDelegated
-        returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3)
-    {
-        return _pendingGrantBody(bit, account);
-    }
-
     function renounceAdmin(bytes32 chainUid_) external onlyDelegated {
         _renounceAdminBody(chainUid_);
     }
@@ -635,6 +629,10 @@ contract NormalPqzRegulatedTokenA is NormalPqzRegulatedTokenCore {
         onlyDelegated
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportsInterface(bytes4 id) external view onlyDelegated returns (bool _p0) {
@@ -676,89 +674,129 @@ contract NormalPqzRegulatedTokenQ is NormalPqzRegulatedTokenCore {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+        return _mtxConfidentialTransferBody(
+            e, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, auth, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransfer(
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferBody(t, proof, pqzAuth, accHint, pqzVerdict);
+        return _mtxConfidentialTransferBody(
+            t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferCompactBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+        return _mtxConfidentialTransferCompactBody(
+            e, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, auth, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferCompact(
         IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferCompactBody(t, proof, pqzAuth, accHint, pqzVerdict);
+        return _mtxConfidentialTransferCompactBody(
+            t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+        return _mtxConfidentialTransferSingleBody(
+            e, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, auth, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferSingle(
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleBody(t, proof, pqzAuth, accHint, pqzVerdict);
+        return _mtxConfidentialTransferSingleBody(
+            t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferSingleCompact(
         MetaTxLib.UAEnvelope calldata e,
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IUARegistry.UASig calldata auth,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleCompactBody(e, t, proof, pqzAuth, accHint, auth, pqzVerdict);
+        return _mtxConfidentialTransferSingleCompactBody(
+            e, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, auth, pqzVerdict
+        );
     }
 
     function mtxConfidentialTransferSingleCompact(
         IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
         bytes calldata proof,
         IUARegistry.UASig calldata pqzAuth,
         bytes calldata accHint,
         IPqzToken.PqzSignedVerdict calldata pqzVerdict
     ) external onlyDelegated returns (bytes32 _p0) {
-        return _mtxConfidentialTransferSingleCompactBody(t, proof, pqzAuth, accHint, pqzVerdict);
+        return _mtxConfidentialTransferSingleCompactBody(
+            t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
     }
 
     function mtxPrepareAcc(
@@ -859,6 +897,20 @@ contract NormalPqzRegulatedTokenQ is NormalPqzRegulatedTokenCore {
     ) external view onlyDelegated returns (bool _p0) {
         return _verifyTransferAmountBody(entryRef, leg, amount, kind, keyVersion, proof, pqzVerdict);
     }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(e, t, commitment, delivery, proof, pqzAuth, accHint, auth, pqzVerdict);
+    }
 }
 
 /// @title NormalPqzRegulatedTokenS: the body module S of NormalPqzRegulatedToken (the PQZ state, setters and views; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -876,21 +928,8 @@ contract NormalPqzRegulatedTokenS is NormalPqzRegulatedTokenCore {
         return _auditorModeBody();
     }
 
-    function auditorState()
-        external
-        view
-        onlyDelegated
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        return _auditorStateBody();
-    }
-
     function auditorUA() external view onlyDelegated returns (bytes32 _p0) {
         return _auditorUABody();
-    }
-
-    function auditorUAOf(bytes32 entryRef) external view onlyDelegated returns (bytes32 _p0) {
-        return _auditorUAOfBody(entryRef);
     }
 
     function burnStatement(IPqzToken.PqzBurnArgs calldata b, uint256 amount, bytes32 recipient, bytes32 binding)
@@ -965,6 +1004,32 @@ contract NormalPqzRegulatedTokenS is NormalPqzRegulatedTokenCore {
         return _pqzPendingBody(ua, keyVersion, i);
     }
 
+    function pqzShieldPayers(bytes32 ua, uint64 keyVersion, uint64 index, uint256 from, uint256 max)
+        external
+        view
+        onlyDelegated
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        return _pqzShieldPayersBody(ua, keyVersion, index, from, max);
+    }
+
+    function verifierAt(uint32 epoch) external view onlyDelegated returns (bytes32 _p0) {
+        return _verifierAtBody(epoch);
+    }
+
+    function verifierFeeVersion() external view onlyDelegated returns (uint16 _p0) {
+        return _verifierFeeVersionBody();
+    }
+
+    function verifierFeeAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom)
+    {
+        return _verifierFeeAtBody(version);
+    }
+
     function pqzPendingCt(bytes32 ua, uint64 keyVersion, uint64 i)
         external
         view
@@ -1002,13 +1067,6 @@ contract NormalPqzRegulatedTokenS is NormalPqzRegulatedTokenCore {
         return _proofSystemIdBody();
     }
 
-    function setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig calldata consent, bytes32 chainUid_)
-        external
-        onlyDelegated
-    {
-        _setAuditorUABody(newAuditor, epoch, consent, chainUid_);
-    }
-
     function setProofStore(uint8 next, bytes32 chainUid_) external onlyDelegated {
         _setProofStoreBody(next, chainUid_);
     }
@@ -1033,22 +1091,24 @@ contract NormalPqzRegulatedTokenS is NormalPqzRegulatedTokenCore {
         return _transferEntryBody(entryRef);
     }
 
-    function transferSingleStatement(IPqzToken.PqzTransferArgs calldata t, bytes32 binding)
-        external
-        view
-        onlyDelegated
-        returns (bytes memory _p0)
-    {
-        return _transferSingleStatementBody(t, binding);
+    function transferSingleStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _transferSingleStatementBody(t, auditorUA, auditorKeyVersion, auditorCheck, binding);
     }
 
-    function transferStatement(IPqzToken.PqzMultiArgs calldata t, bytes32 binding)
-        external
-        view
-        onlyDelegated
-        returns (bytes memory _p0)
-    {
-        return _transferStatementBody(t, binding);
+    function transferStatement(
+        IPqzToken.PqzMultiArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _transferStatementBody(t, auditorUA, auditorKeyVersion, auditorCheck, binding);
     }
 
     function verifier() external view onlyDelegated returns (address _p0) {
@@ -1097,6 +1157,10 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
 
     function listFlagsOf(bytes32 account) external view onlyDelegated returns (uint8 _p0) {
         return _listFlagsOfBody(account);
+    }
+
+    function operatorRefOf(bytes32 account) external view onlyDelegated returns (bytes32 _p0) {
+        return _operatorRefOfBody(account);
     }
 
     function operatorTransfer(bytes32 from, bytes32 to, uint256 amount, bytes32 ref, bytes32 chainUid_)
@@ -1148,5 +1212,464 @@ contract NormalPqzRegulatedTokenR is NormalPqzRegulatedTokenCore {
 
     function unpause(bytes32 ref, bytes32 chainUid_) external onlyDelegated {
         _unpauseBody(ref, chainUid_);
+    }
+
+    function setConfTaxClass(
+        uint8 taxClass,
+        uint8 taxMode,
+        uint32 rateMinPpm,
+        uint32 rateMaxPpm,
+        bool capped,
+        uint64 floor,
+        bytes32 chainUid_
+    ) external onlyDelegated {
+        _setConfTaxClassBody(taxClass, taxMode, rateMinPpm, rateMaxPpm, capped, floor, chainUid_);
+    }
+
+    function retireConfTaxClass(uint8 taxClass, bytes32 chainUid_) external onlyDelegated {
+        _retireConfTaxClassBody(taxClass, chainUid_);
+    }
+
+    function confTaxClasses() external view onlyDelegated returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        return _confTaxClassesBody();
+    }
+
+    function confTaxClass(uint8 taxClass)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.ConfTaxClass memory _p0)
+    {
+        return _confTaxClassBody(taxClass);
+    }
+
+    function confTaxClassAt(uint8 taxClass, uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        return _confTaxClassAtBody(taxClass, version);
+    }
+
+    function liveTaxClassCount() external view onlyDelegated returns (uint256 _p0) {
+        return _liveTaxClassCountBody();
+    }
+
+    function setConfMinAmt(uint64 minAmt, bytes32 chainUid_) external onlyDelegated {
+        _setConfMinAmtBody(minAmt, chainUid_);
+    }
+
+    function confMinAmt()
+        external
+        view
+        onlyDelegated
+        returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version)
+    {
+        return _confMinAmtBody();
+    }
+
+    function confMinAmtAt(uint16 version) external view onlyDelegated returns (uint64 minAmt, uint64 inForceFrom) {
+        return _confMinAmtAtBody(version);
+    }
+
+    function setConfFeeFloors(uint32 feeRatePpm, uint64 feeFloor, bytes32 chainUid_) external onlyDelegated {
+        _setConfFeeFloorsBody(feeRatePpm, feeFloor, chainUid_);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        onlyDelegated
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
+    {
+        return _confFeeFloorsBody();
+    }
+
+    function confFeeFloorsAt(uint16 version)
+        external
+        view
+        onlyDelegated
+        returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom)
+    {
+        return _confFeeFloorsAtBody(version);
+    }
+
+    function setConfTaxAccount(bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setConfTaxAccountBody(account, chainUid_);
+    }
+
+    function confTaxAccount() external view onlyDelegated returns (bytes32 _p0) {
+        return _confTaxAccountBody();
+    }
+
+    function setTaxAccountOf(bytes32 seller, bytes32 account, bytes32 chainUid_) external onlyDelegated {
+        _setTaxAccountOfBody(seller, account, chainUid_);
+    }
+
+    function taxAccountOf(bytes32 seller) external view onlyDelegated returns (bytes32 _p0) {
+        return _taxAccountOfBody(seller);
+    }
+
+    function mtxConfidentialPayWithTax(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(
+            t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, pqzVerdict
+        );
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata e,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IUARegistry.UASig calldata auth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxBody(
+            e, t, auditorUA, auditorKeyVersion, auditorCheck, proof, pqzAuth, accHint, auth, pqzVerdict
+        );
+    }
+
+    function taxStatement(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata t,
+        bytes32 auditorUA,
+        uint64 auditorKeyVersion,
+        uint8 auditorCheck,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _taxStatementBody(t, auditorUA, auditorKeyVersion, auditorCheck, binding);
+    }
+
+    function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
+        return _proofSystemIdTaxBody();
+    }
+
+    function taxedBlob(address blob) external view onlyDelegated returns (IPqzTaxedPayment.TaxedBlobView memory _p0) {
+        return _taxedBlobBody(blob);
+    }
+
+    function taxedEntry(bytes32 entryRef)
+        external
+        view
+        onlyDelegated
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
+        return _taxedEntryBody(entryRef);
+    }
+}
+
+/// @title NormalPqzRegulatedTokenO: the body module O of NormalPqzRegulatedToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
+///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
+///        storage only its core's (M6). UNAUDITED.
+contract NormalPqzRegulatedTokenO is NormalPqzRegulatedTokenCore {
+    /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
+    constructor(address factory_, bytes memory args) NormalPqzRegulatedTokenCore(factory_, args) {}
+
+    function moduleGroup() external pure returns (uint8) {
+        return 13;
+    }
+
+    /// controller call T11-1: the pool hash library of `matrix` (0 Cauchy MDS, 1 Poseidon2), linked by this module only
+    function _poolHash(uint8 matrix) internal view override returns (address) {
+        return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
+    }
+
+    function poolOn() external view onlyDelegated {
+        _poolOnBody();
+    }
+
+    function poolConfig() external view onlyDelegated {
+        _poolConfigBody();
+    }
+
+    function poolConstant() external view onlyDelegated {
+        _poolConstantBody();
+    }
+
+    function poolSink() external view onlyDelegated {
+        _poolSinkBody();
+    }
+
+    function poolPsid() external view onlyDelegated {
+        _poolPsidBody();
+    }
+
+    function poolWithdrawForm() external view onlyDelegated {
+        _poolWithdrawFormBody();
+    }
+
+    function poolAssocStep() external view onlyDelegated {
+        _poolAssocStepBody();
+    }
+
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes calldata proof,
+        IUARegistry.UASig calldata pqzAuth,
+        bytes calldata accHint,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxPoolDepositHiddenBody(t, commitment, delivery, proof, pqzAuth, accHint, pqzVerdict);
+    }
+
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata t,
+        PqzPoolDigest calldata commitment,
+        PqzPoolDelivery calldata delivery,
+        bytes32 binding
+    ) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolDepositHiddenStatementBody(t, commitment, delivery, binding);
+    }
+
+    function mtxPoolDepositComplete(
+        PqzPoolNoteIn calldata n,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolDepositCompleteBody(n, proof, pqzVerdict);
+    }
+
+    function poolNoteInStatement(PqzPoolNoteIn calldata n) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolNoteInStatementBody(n);
+    }
+
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata d, IUARegistry.UASig calldata poolAuth)
+        external
+        onlyDelegated
+    {
+        _mtxPoolDepositPublicBody(d, poolAuth);
+    }
+
+    function mtxPoolWithdraw(
+        PqzPoolWithdraw calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawBody(w, proof, pqzVerdict);
+    }
+
+    function poolWithdrawStatement(PqzPoolWithdraw calldata w) external view onlyDelegated returns (bytes memory _p0) {
+        return _poolWithdrawStatementBody(w);
+    }
+
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata w,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenBody(w, out, proof, pqzVerdict);
+    }
+
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata w, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolWithdrawHiddenStatementBody(w, out);
+    }
+
+    function mtxPoolWithdrawStepA(
+        PqzPoolWithdrawStepA calldata w,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepABody(w, proof, pqzVerdict);
+    }
+
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata w)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepAStatementBody(w);
+    }
+
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata b,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolWithdrawStepBBody(b, out, proof, pqzVerdict);
+    }
+
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata b, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolStepBStatementBody(b, out);
+    }
+
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata o,
+        PqzPoolLink calldata link,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolLinkBody(o, link, proof, pqzVerdict);
+    }
+
+    function poolLinkStatement(PqzPoolLinkOpen calldata o, PqzPoolLink calldata link)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolLinkStatementBody(o, link);
+    }
+
+    function mtxPoolRagequit(
+        PqzPoolRagequit calldata r,
+        PqzPoolOutput calldata out,
+        bytes calldata proof,
+        IUARegistry.UASig calldata poolAuth,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolRagequitBody(r, out, proof, poolAuth, pqzVerdict);
+    }
+
+    function poolRagequitStatement(PqzPoolRagequit calldata r, PqzPoolOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolRagequitStatementBody(r, out);
+    }
+
+    function poolExclude(uint64 depositNo, bytes32 ref, PqzPoolDigest[] calldata path, bytes32 chainUid_)
+        external
+        onlyDelegated
+    {
+        _poolExcludeBody(depositNo, ref, path, chainUid_);
+    }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata a, IUARegistry.UASig calldata auth) external onlyDelegated {
+        _mtxPoolPostAspRootBody(a, auth);
+    }
+
+    function poolRoots() external view onlyDelegated {
+        _poolRootsBody();
+    }
+
+    function poolLeaves(uint64 from, uint64 count) external view onlyDelegated {
+        _poolLeavesBody(from, count);
+    }
+
+    function poolNextIndex() external view onlyDelegated {
+        _poolNextIndexBody();
+    }
+
+    function poolReservedLeaves() external view onlyDelegated {
+        _poolReservedLeavesBody();
+    }
+
+    function poolNullifier(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolNullifierBody(nf);
+    }
+
+    function poolStepA(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolStepABody(nf);
+    }
+
+    function poolLink(PqzPoolDigest calldata nf) external view onlyDelegated {
+        _poolLinkBody(nf);
+    }
+
+    function poolDeposit(uint64 n) external view onlyDelegated {
+        _poolDepositBody(n);
+    }
+
+    function poolDepositCount() external view onlyDelegated {
+        _poolDepositCountBody();
+    }
+
+    function poolDepositCount(bytes32 ua) external view onlyDelegated {
+        _poolDepositCountBody(ua);
+    }
+
+    function poolDepositAt(bytes32 ua, uint64 i) external view onlyDelegated {
+        _poolDepositAtBody(ua, i);
+    }
+
+    function poolDeliveries(uint64 from, uint64 count) external view onlyDelegated {
+        _poolDeliveriesBody(from, count);
+    }
+
+    function poolDeliveryCount() external view onlyDelegated {
+        _poolDeliveryCountBody();
+    }
+
+    function poolAssocRoots() external view onlyDelegated {
+        _poolAssocRootsBody();
+    }
+
+    function poolAspRoots() external view onlyDelegated {
+        _poolAspRootsBody();
+    }
+
+    function poolDeposits(uint64 from, uint64 count) external view onlyDelegated {
+        _poolDepositsBody(from, count);
+    }
+
+    function poolCompletions(uint64 from, uint64 count) external view onlyDelegated {
+        _poolCompletionsBody(from, count);
+    }
+
+    function poolSpends(uint64 from, uint64 count) external view onlyDelegated {
+        _poolSpendsBody(from, count);
+    }
+
+    function mtxPoolPayWithTax(
+        PqzPoolPayWithTax calldata b,
+        PqzPoolTaxOutput calldata out,
+        bytes calldata proof,
+        IPqzToken.PqzSignedVerdict calldata pqzVerdict
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxBody(b, out, proof, pqzVerdict);
+    }
+
+    function poolPayWithTaxStatement(PqzPoolPayWithTax calldata b, PqzPoolTaxOutput calldata out)
+        external
+        view
+        onlyDelegated
+        returns (bytes memory _p0)
+    {
+        return _poolPayWithTaxStatementBody(b, out);
+    }
+
+    function poolTaxPsid() external view onlyDelegated returns (bytes32 _p0) {
+        return _poolTaxPsidBody();
     }
 }

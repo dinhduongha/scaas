@@ -15,7 +15,7 @@ import * as ua from "../src/ua.js";
 import { encodeMemberSigs } from "../src/ua-verify.js";
 import { seedFromWords } from "../src/seed.js";
 import { PQ_KINDS, pqKeygen, pqMessage } from "../src/pq.js";
-import { schnorrSign as zetherSchnorr } from "../src/zether.js";
+import { schnorrSignVectorNonce as zetherSchnorr } from "./zether-vector-nonce.mjs";
 
 const ZERO32 = new Uint8Array(32);
 export const int = (b) => BigInt(hex(b));

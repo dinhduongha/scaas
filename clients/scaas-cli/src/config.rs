@@ -6,6 +6,7 @@
 //! once (spec §12).
 use crate::{Fail, Globals};
 use scaas_rpc::{Class, Policy};
+use scaas_sdk::config::PqzSignerConfig;
 use scaas_sdk::user_profile::{ProfilesConfig, UserProfiles};
 use scaas_sdk::{
     ChainProfile, EndpointConfig, Family, FamilyParams, Finality, ListedDex, ListedToken,
@@ -20,16 +21,88 @@ const FILE_MAX: u64 = 64 * 1024;
 
 /// A file of at most [`FILE_MAX`] bytes, as text.
 pub fn read_bounded(path: &str) -> Result<String, Fail> {
-    use std::io::Read;
     let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    bounded(f, FILE_MAX, path)
+}
+
+/// The bytes of the file `path`, at most `max`.
+pub fn read_bytes(path: &str, max: u64) -> Result<Vec<u8>, Fail> {
+    use std::io::Read;
+    let unreadable = |_| Fail::cli("FileUnreadable", path);
+    let f = std::fs::File::open(path).map_err(unreadable)?;
+    let mut b = vec![];
+    f.take(max + 1).read_to_end(&mut b).map_err(unreadable)?;
+    match b.len() as u64 > max {
+        true => Err(Fail::cli("FileTooLarge", path)),
+        false => Ok(b),
+    }
+}
+
+/// What `r` still holds, at most `max` bytes, as text; `name` for its refusals.
+pub fn bounded(r: impl std::io::Read, max: u64, name: &str) -> Result<String, Fail> {
+    use std::io::Read;
     let mut s = String::new();
-    f.take(FILE_MAX + 1)
+    r.take(max + 1)
         .read_to_string(&mut s)
-        .map_err(|_| Fail::cli("FileUnreadable", path))?;
-    if s.len() as u64 > FILE_MAX {
-        return Err(Fail::cli("FileTooLarge", path));
+        .map_err(|_| Fail::cli("FileUnreadable", name))?;
+    if s.len() as u64 > max {
+        return Err(Fail::cli("FileTooLarge", name));
     }
     Ok(s)
+}
+
+/// The largest record given as a file or on stdin: what a command prints at most, a proof in hex among it.
+pub const RECORD_MAX: u64 = crate::OUTPUT_MAX as u64;
+
+/// A record's file, of at most [`RECORD_MAX`] bytes, held to the owner as [`private`] says: it may hold a `salt`.
+pub fn read_private(path: &str) -> Result<String, Fail> {
+    bounded(private(path)?, RECORD_MAX, path)
+}
+
+/// The file `path` opened: one that group or others can open is refused before a byte is read, on the opened file.
+pub fn private(path: &str) -> Result<std::fs::File, Fail> {
+    let f = std::fs::File::open(path).map_err(|_| Fail::cli("FileUnreadable", path))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let m = f
+            .metadata()
+            .map_err(|_| Fail::cli("FileUnreadable", path))?;
+        if m.permissions().mode() & 0o077 != 0 {
+            return Err(Fail::cli(
+                "FileUnreadable",
+                format!("open to group or others (chmod 600): {path}"),
+            ));
+        }
+    }
+    Ok(f)
+}
+
+/// Whether something is at `path`, a symlink to nothing included: [`write_new`] would refuse it.
+pub fn taken(path: &str) -> bool {
+    std::fs::symlink_metadata(path).is_ok()
+}
+
+/// `bytes` to a new file `path`, created in one step (`O_CREAT | O_EXCL`, mode `0600`): an existing file or a symlink there is
+/// `Argument`, left as it is; the file removed on a failure.
+pub fn write_new(path: &str, bytes: &[u8]) -> Result<(), Fail> {
+    use std::io::Write;
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    let mut f = o.open(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::AlreadyExists => {
+            Fail::cli("Argument", format!("a new file is asked for: {path}"))
+        }
+        _ => Fail::cli("FileUnwritable", path),
+    })?;
+    if f.write_all(bytes).and_then(|()| f.sync_all()).is_err() {
+        drop(f);
+        let _ = std::fs::remove_file(path);
+        return Err(Fail::cli("FileUnwritable", path));
+    }
+    Ok(())
 }
 
 #[derive(Deserialize)]
@@ -92,6 +165,9 @@ struct ChainProfileRow {
     verifiers: Vec<Ep>,
     #[serde(default)]
     verifier_policy: Pol,
+    /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097)
+    #[serde(default)]
+    pqz_signers: Vec<PqzSigner>,
     #[serde(default)]
     dexes: Vec<ListedDex>,
     #[serde(default)]
@@ -108,6 +184,28 @@ struct ChainProfileRow {
     /// whether a read pinned by block hash is trusted (decisions ARCH-POS-0020 (2)): false on Moonbeam and Moonbase; absent: true
     #[serde(default = "yes")]
     pinned_reads: bool,
+    /// the Zether pool's release data (ZAP-0078); absent: no pool proof is made on this chain
+    zether_pool: Option<PoolRow>,
+}
+
+/// [`scaas_sdk::config::ZetherPoolRelease`].
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PoolRow {
+    transcript: Vec<Ep>,
+    transcript_sha256: String,
+    valid_blocks: Option<Vec<u64>>,
+}
+
+/// [`scaas_sdk::PqzSignerConfig`]: a cap left out is the SDK's.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PqzSigner {
+    ua: String,
+    endpoints: Vec<Ep>,
+    sig_max: Option<u32>,
+    request_max_secs: Option<u64>,
+    valid_max_secs: Option<u64>,
 }
 
 fn yes() -> bool {
@@ -123,6 +221,24 @@ enum Fam {
     Solana(SolanaFam),
     Soroban(SorobanFam),
     Sui(SuiFam),
+    Near(GenesisFam),
+    Algorand(GenesisFam),
+    Ton(TonFam),
+}
+
+/// GRAM's zero state, root hash and file hash (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TonFam {
+    zero_state_root: String,
+    zero_state_file: String,
+}
+
+/// NEAR's genesis hash (base58) or Algorand's (base64): the identity `chain_uid` is derived from (NET-ALL-0022).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct GenesisFam {
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -131,6 +247,7 @@ struct SuiFam {
     graphql: Vec<Ep>,
     #[serde(default)]
     graphql_policy: Pol,
+    genesis_checkpoint: String,
 }
 
 #[derive(Deserialize)]
@@ -144,6 +261,7 @@ struct SorobanFam {
 #[serde(deny_unknown_fields)]
 struct SolanaFam {
     program: String,
+    genesis: String,
 }
 
 #[derive(Deserialize)]
@@ -155,6 +273,8 @@ struct CosmosFam {
     rest_policy: Pol,
     denom: String,
     prefix: String,
+    genesis: String,
+    initial_height: u64,
 }
 
 #[derive(Deserialize)]
@@ -172,12 +292,19 @@ fn fam(f: Fam) -> FamilyParams {
             rest_policy: pol(c.rest_policy),
             denom: c.denom,
             prefix: c.prefix,
+            genesis: c.genesis,
+            initial_height: c.initial_height,
         },
         Fam::Aptos(a) => FamilyParams::Aptos {
             chain_id: a.chain_id,
             package: a.package,
         },
-        Fam::Solana(s) => FamilyParams::Solana { program: s.program },
+        Fam::Solana(s) => FamilyParams::Solana {
+            program: s.program,
+            genesis: s.genesis,
+        },
+        Fam::Near(n) => FamilyParams::Near { genesis: n.genesis },
+        Fam::Algorand(a) => FamilyParams::Algorand { genesis: a.genesis },
         Fam::Soroban(s) => FamilyParams::Soroban {
             passphrase: s.passphrase,
             xlm_sac: s.xlm_sac,
@@ -185,6 +312,11 @@ fn fam(f: Fam) -> FamilyParams {
         Fam::Sui(s) => FamilyParams::Sui {
             graphql: eps(s.graphql),
             graphql_policy: pol(s.graphql_policy),
+            genesis_checkpoint: s.genesis_checkpoint,
+        },
+        Fam::Ton(t) => FamilyParams::Ton {
+            zero_state_root: t.zero_state_root,
+            zero_state_file: t.zero_state_file,
         },
     }
 }
@@ -235,11 +367,25 @@ pub fn parse_chain_profiles(text: &str) -> Result<Vec<ChainProfile>, Fail> {
             max_valid_secs: p.max_valid_secs,
             verifiers: eps(p.verifiers),
             verifier_policy: pol(p.verifier_policy),
+            pqz_signers: (p.pqz_signers.into_iter())
+                .map(|s| PqzSignerConfig {
+                    ua: s.ua,
+                    endpoints: eps(s.endpoints),
+                    sig_max: s.sig_max,
+                    request_max_secs: s.request_max_secs,
+                    valid_max_secs: s.valid_max_secs,
+                })
+                .collect(),
             dexes: p.dexes,
             wrappers: p.wrappers,
             l1_fee: p.l1_fee,
             disabled_kinds: p.disabled_kinds,
             pinned_reads: p.pinned_reads,
+            zether_pool: p.zether_pool.map(|z| scaas_sdk::config::ZetherPoolRelease {
+                transcript: eps(z.transcript),
+                transcript_sha256: z.transcript_sha256,
+                valid_blocks: z.valid_blocks,
+            }),
             family_params: p.family_params.map(fam),
         })
         .collect())
@@ -353,10 +499,19 @@ mod tests {
             r#"{{"chain_profiles":[{{"key":"f","family":"{family}","chain_uid":"0x0000000000000000000000000000000000000000000000000000000000000002","rpc":[{{"url":"http://127.0.0.1:1","label":"a"}}],"finality":"Finalized","family_params":{params}}}]}}"#
         )
     }
-    const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm"}}"#;
+    /// chain-uid-derived T7b: each identity is `00 … 1f` (GRAM's `00 … 3f`) in its family's form, the KAT's `<family>-kat` row,
+    /// whose word the chain profile carries (`*_UID`, NET-ALL-0022).
+    const COSMOS: &str = r#"{"cosmos":{"chain_id":"scaas-local-1","rest":[{"url":"http://127.0.0.1:1","label":"r"},{"url":"http://127.0.0.1:2","label":"s"}],"rest_policy":"strict_majority","denom":"uscaas","prefix":"wasm","genesis":"000102030405060708090A0B0C0D0E0F101112131415161718191A1B1C1D1E1F","initial_height":5200791}}"#;
+    const COSMOS_UID: &str = "0x19d57737d80658eede8f2d81b8901d1ca799d069093771a3fcf28b645a693971";
+    const APTOS_UID: &str = "0xa08463ef2a5c9ee99f3c2d23867b7be0e333c1e5174957a1770eb7542372b67c";
+    const SUI_UID: &str = "0xa343d0ecad330c7bf60a0f6d39064b2b07600b1a7e0cb1cc135ce657ba55ccce";
+    const TON: &str = r#"{"ton":{"zero_state_root":"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=","zero_state_file":"ICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8="}}"#;
+    const TON_UID: &str = "0xbdd8641102cc003e3550decbdaafac81e6bdb228934b519a50f3c9a13396e910";
     const APTOS: &str = r#"{"aptos":{"chain_id":4,"package":"0x00000000000000000000000000000000000000000000000000000000000000aa"}}"#;
-    const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3"}}"#;
-    const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority"}}"#;
+    /// The genesis hash `00 … 1f` in base58, and its word: chain_uid.json's `solana-kat` row (NET-ALL-0022).
+    const SOLANA: &str = r#"{"solana":{"program":"7DYCAhqwQSKqqL1h8V1XmY1BTcMWxrASQYKNMy87jeg3","genesis":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
+    const SOLANA_UID: &str = "0x6e535a2187d121e2de7435660d0362247b9c298a748da5e113f3ead96029ca71";
+    const SUI: &str = r#"{"sui":{"graphql":[{"url":"http://127.0.0.1:1","label":"g"},{"url":"http://127.0.0.1:2","label":"h"}],"graphql_policy":"strict_majority","genesis_checkpoint":"1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE"}}"#;
 
     /// A chain profile states its finality, the tag or a depth (owner 2026-11-22, ETC dropped, decisions CLI-SDK-0032: no chain without
     /// one): none, or a depth without its number, is `ChainProfilesRefused` (fail closed). Control: the tag and a depth load.
@@ -378,6 +533,49 @@ mod tests {
         }
     }
 
+    /// The pool's release row by its named fields; absent: none; an unknown field, or a row without its hash, is refused.
+    #[test]
+    fn the_pools_release_row_is_read_by_name() {
+        let with =
+            |row: &str| P.replacen("{\"key\"", &format!("{{\"zether_pool\":{row},\"key\""), 1);
+        let row = r#"{"transcript":[{"url":"http://127.0.0.1:1"}],"transcript_sha256":"0xab","valid_blocks":[64,128]}"#;
+        let p = parse_chain_profiles(&with(row)).unwrap();
+        let z = p[0].zether_pool.as_ref().unwrap();
+        assert_eq!(z.transcript[0].url, "http://127.0.0.1:1");
+        assert_eq!(z.transcript_sha256, "0xab");
+        assert_eq!(z.valid_blocks, Some(vec![64, 128]));
+        assert!(parse_chain_profiles(P).unwrap()[0].zether_pool.is_none());
+        for bad in [
+            row.replace("valid_blocks", "blocks"),
+            row.replace(r#","transcript_sha256":"0xab""#, ""),
+        ] {
+            let r = parse_chain_profiles(&with(&bad));
+            assert_eq!(code(r), "ChainProfilesRefused", "{bad}");
+        }
+    }
+
+    /// PQP-0097: `pqz_signers` is read by name, a cap left out is the SDK's, an unknown key is refused; a chain profile without it opens.
+    #[test]
+    fn profile_without_signers_opens() {
+        assert!(parse_chain_profiles(P).unwrap()[0].pqz_signers.is_empty());
+        let with = |caps: &str| {
+            let ua = "ab".repeat(32);
+            let s = format!(
+                r#""pqz_signers":[{{"ua":"0x{ua}","endpoints":[{{"url":"https://v.example","label":"v"}}]{caps}}}],"finality":"Finalized""#
+            );
+            P.replace(r#""finality":"Finalized""#, &s)
+        };
+        let p = parse_chain_profiles(&with(r#","valid_max_secs":240"#)).unwrap();
+        let s = &p[0].pqz_signers[0];
+        assert_eq!(s.endpoints[0].url, "https://v.example");
+        assert_eq!(
+            (s.sig_max, s.request_max_secs, s.valid_max_secs),
+            (None, None, Some(240))
+        );
+        let bad = with(r#","valid_max":240"#);
+        assert_eq!(code(parse_chain_profiles(&bad)), "ChainProfilesRefused");
+    }
+
     #[test]
     fn family_params_are_read_by_name() {
         let p = parse_chain_profiles(&fam(COSMOS, "Cosmos")).unwrap();
@@ -388,11 +586,14 @@ mod tests {
                 rest_policy,
                 denom,
                 prefix,
+                genesis,
+                initial_height,
             }) => {
                 assert_eq!(
                     (chain_id.as_str(), denom.as_str(), prefix.as_str()),
                     ("scaas-local-1", "uscaas", "wasm")
                 );
+                assert_eq!((&genesis[..4], *initial_height), ("0001", 5_200_791));
                 assert_eq!((rest.len(), rest[1].label.as_deref()), (2, Some("s")));
                 assert!(matches!(rest_policy, Policy::StrictMajority));
             }
@@ -406,9 +607,32 @@ mod tests {
         let p = parse_chain_profiles(&fam(SUI, "Sui")).unwrap();
         assert!(matches!(
             &p[0].family_params,
-            Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority })
-                if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h")
+            Some(scaas_sdk::FamilyParams::Sui { graphql, graphql_policy: Policy::StrictMajority, genesis_checkpoint })
+                if graphql.len() == 2 && graphql[1].label.as_deref() == Some("h") && genesis_checkpoint.starts_with("1thX")
         ));
+        let p = parse_chain_profiles(&fam(TON, "Ton")).unwrap();
+        assert!(matches!(
+            &p[0].family_params,
+            Some(scaas_sdk::FamilyParams::Ton { zero_state_root, zero_state_file })
+                if zero_state_root.starts_with("AAEC") && zero_state_file.starts_with("ICEi")
+        ));
+        // chain-uid-derived T7a: the identities NET-ALL-0022's word is derived from
+        for (params, family, want) in [
+            (r#"{"near":{"genesis":"n"}}"#, "Near", "n"),
+            (r#"{"algorand":{"genesis":"a"}}"#, "Algorand", "a"),
+            (r#"{"solana":{"program":"p","genesis":"s"}}"#, "Solana", "s"),
+        ] {
+            let p = parse_chain_profiles(&fam(params, family)).unwrap();
+            let g = match &p[0].family_params {
+                Some(scaas_sdk::FamilyParams::Near { genesis }) => genesis.clone(),
+                Some(scaas_sdk::FamilyParams::Algorand { genesis }) => genesis.clone(),
+                Some(scaas_sdk::FamilyParams::Solana { program, genesis }) if program == "p" => {
+                    genesis.clone()
+                }
+                _ => panic!("no {family} params"),
+            };
+            assert_eq!(g, want, "{family}");
+        }
         // without the field: none (an EVM chain profile)
         assert!(parse_chain_profiles(P).unwrap()[0].family_params.is_none());
         // an unknown field, an unknown family, two families at once: refused by name, each beside the controls above
@@ -433,28 +657,28 @@ mod tests {
     /// answers here) instead of `FeatureMissing`; params out of their form are `Argument` at `Sdk::open`.
     #[tokio::test(flavor = "multi_thread")]
     async fn family_profiles_open_and_read() {
-        for (params, family) in [
-            (COSMOS, "Cosmos"),
-            (APTOS, "Aptos"),
-            (SOLANA, "Solana"),
-            (SUI, "Sui"),
+        for (params, family, uid) in [
+            (COSMOS, "Cosmos", COSMOS_UID),
+            (APTOS, "Aptos", APTOS_UID),
+            (SOLANA, "Solana", SOLANA_UID),
+            (SUI, "Sui", SUI_UID),
+            (TON, "Ton", TON_UID),
         ] {
-            let sdk = open_with(&fam(params, family)).await.unwrap();
+            let doc = fam(params, family).replace(&format!("0x{}2", "0".repeat(63)), uid);
+            let sdk = open_with(&doc).await.unwrap();
             let id = match family {
                 "Solana" => "US517G5965aydkZ46HS38QLi7UQiSojurfbQfKCELFx",
+                "Ton" => "0:0000000000000000000000000000000000000000000000000000000000000000",
                 _ => "0x0000000000000000000000000000000000000000000000000000000000000003",
             }
             .to_string();
             let r = sdk.wallet().balances(id, "f".into()).await;
             assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "{family}");
         }
-        // Soroban: the passphrase's SHA-256 is the chain profile's chain_uid
-        use sha2::Digest;
+        // Soroban: the chain profile's chain_uid is the word the passphrase's network id derives (NET-ALL-0022; chain_uid.json's
+        // `soroban-standalone` row)
         let pass = "Standalone Network ; February 2017";
-        let uid: String = sha2::Sha256::digest(pass)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect();
+        let uid = "be6d1957abfa7943f24a4b1835602b9a3616e783e11995f0ab9d7d5d9791fc9b";
         let sor = fam(
             &format!(r#"{{"soroban":{{"passphrase":"{pass}","xlm_sac":"CCJSG6X7HADWBAWWDQVBUOJJYIMMCTSW7UMWKPJPTZ5GKOBLZ77E4WQA"}}}}"#),
             "Soroban",
@@ -470,17 +694,16 @@ mod tests {
             )
             .await;
         assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Soroban");
-        // TON: no family params (the chain profile's rpc are its TON Center endpoints)
-        let sdk = open_with(&fam("null", "Ton")).await.unwrap();
-        let r = sdk
-            .wallet()
-            .balances(format!("0:{}", "0".repeat(64)), "f".into())
-            .await;
-        assert_ne!(code(r.map_err(Fail::Sdk)), "FeatureMissing", "Ton");
+        // TON without family params (the old shape): refused (NET-ALL-0022, T7b)
+        assert_eq!(code(open_with(&fam("null", "Ton")).await), "Argument");
         let zero = APTOS.replace("\"chain_id\":4", "\"chain_id\":0");
         assert_eq!(code(open_with(&fam(&zero, "Aptos")).await), "Argument");
         // the family named by the params is the chain profile's
         assert_eq!(code(open_with(&fam(APTOS, "Cosmos")).await), "Argument");
+        // a Cosmos initial height of 0 (T7b)
+        let h0 = COSMOS.replace("5200791", "0");
+        let doc = fam(&h0, "Cosmos").replace(&format!("0x{}2", "0".repeat(63)), COSMOS_UID);
+        assert_eq!(code(open_with(&doc).await), "Argument");
     }
 
     async fn open_with(text: &str) -> Result<Arc<Sdk>, Fail> {

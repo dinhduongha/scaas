@@ -13,9 +13,11 @@ import {UAStore} from "./UAStore.sol";
 import {UARegistryCoreLib} from "./UARegistryCoreLib.sol";
 import {UARegistryAuxLib} from "./UARegistryAuxLib.sol";
 import {UARegistryRegLib} from "./UARegistryRegLib.sol";
+import {UARegistryPayLib} from "./UARegistryPayLib.sol";
 import {MldsaVerifier} from "./MlDsa.sol";
 import {PqUA} from "./PqUA.sol";
 import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
+import {PqzSet} from "../pqz/PqzSet.sol";
 
 /// @title UA registry, UA-2a/2c/3, P6c and UA-6 scope (accounts.md §1.8): the single-key kinds 0x0100–0x0108, the
 ///        group kinds 0x0110–0x0113 (MuSig2/FROST, stored), the structure `msig`, the Zether kind 0x0141
@@ -89,16 +91,17 @@ import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
 ///
 ///         typed-signing R2 (owner 2026-11-01), T66b 3.1b (owner 2026-11-09, spec 2026-11-09-t66b-library-organisation.md
 ///         §11 (f); owner 2026-11-19, candidate (2)): the writers run by DELEGATECALL (`_lib`), on this contract's storage
-///         (`UAStore.Layout`), in one of three libraries by domain: `UARegistryRegLib` the `register` forms;
+///         (`UAStore.Layout`), in one of four libraries by domain: `UARegistryRegLib` the `register` forms;
 ///         `UARegistryCoreLib` the portable `msig` check, `acceptMembership`, `requirePortable`; `UARegistryAuxLib` the key
 ///         writes after registration (`setPqzKey`, `storePqzPop`, `setKemKey`, `cacheExpandedKey`, `updateMsig`). One
 ///         DELEGATECALL per operation from here; an auxiliary or registration writer runs another library's shared helpers by
 ///         one nested DELEGATECALL each (T66b 3.1c). The reads off the hot path run there too, inside the view (`_libView`):
 ///         `uaCount` in the core library; `registrationOf` (owner 2026-11-15, D1), `popOf`, `popSlotsOf`, `webAuthnKeyOf`, `pqzPopOf`, `pqzKeySigOf`,
-///         `uaAt`, `uaPage`, `uaIndex` in the auxiliary library. The hot views (`requireAuthorized`, `kindOf`, `recordOf`,
-///         `checkedOf`, the key and member readers), `uaAuthDigest` and the immutables' getters stay here; `muSig2KeyOf` and
-///         `frostKeyOf` stay too (their typed return does not compile in a library: stack too deep). The three libraries'
-///         addresses are in this contract's code, so they are part of the registry's CREATE2 address.
+///         `uaAt`, `uaPage`, `uaIndex` in the auxiliary library; `keyOf`, `kemKeyOf`, `muSig2KeyOf`, `frostKeyOf` (no
+///         contract reads them) in `UARegistryPayLib`, the fourth library (plan 2026-12-05-pqz-anonymity-l2 Task 25-0, owner
+///         2026-12-06: the room for the payment KEM entries). The hot views (`requireAuthorized`, `kindOf`, `recordOf`,
+///         `checkedOf`, the member readers, `msigOf`, `kemKeyAt`), `uaAuthDigest` and the immutables' getters stay here. The
+///         four libraries' addresses are in this contract's code, so they are part of the registry's CREATE2 address.
 ///
 ///         T66b R-1 (spec §5): the `pure` views whose code the core library holds (`uaOf`, `keyHashOf` and five digests) run
 ///         there too (`_libPure`), one copy of their code.
@@ -128,7 +131,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     /// @notice A constructor argument is refused (kind outside this code's table, duplicate, verifier without code, cap
     ///         0 or above the budget, a keyHash group a predecessor enables, the verify-only rules of spec
     ///         2026-11-19-registry-verify-only-kinds §2, a predecessor line of another chain or chain profile, out of order, deeper
-    ///         than `MAX_GENERATION` or without the views a successor reads), or one of its three libraries is not deployed.
+    ///         than `MAX_GENERATION` or without the views a successor reads), or one of its four libraries is not deployed.
     error UAConfig(uint16 kind);
 
     /// @notice `UARegistryRegLib` and `UARegistryAuxLib` write SSTORE2; solc lists only the errors a contract uses or declares, so this line keeps
@@ -176,7 +179,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     UAStore.Layout private _s; // slot 0: the mappings, their slots and their comments in `UAStore.Layout`
 
-    /// @param chainUid_ the chain's genesis hash (≠ 0, `SaltedEIP712.ChainUidZero`).
+    /// @param chainUid_ the chain's `chain_uid` (NET-ALL-0022; ≠ 0, `SaltedEIP712.ChainUidZero`).
     /// @param predecessor_ 0 for generation 1, else the chain's latest generation n (this one is n + 1, at most `MAX_GENERATION`).
     /// @param txGasCap_ the chain's per-transaction gas cap from the deploy book (owner X1), at least `verifyBudget_`.
     /// @param smartKeyAccountImpl_ the chain's `SmartKeyAccount` implementation (0 = none): its EIP-1167 clones get the
@@ -204,7 +207,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         // leave once it is there (no SELFDESTRUCT, `LinkClosure.test_libraryOpcodes`)
         if (
             address(UARegistryCoreLib).code.length == 0 || address(UARegistryAuxLib).code.length == 0
-                || address(UARegistryRegLib).code.length == 0
+                || address(UARegistryRegLib).code.length == 0 || address(UARegistryPayLib).code.length == 0
         ) {
             revert UAConfig(0);
         }
@@ -471,16 +474,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     function muSig2KeyOf(bytes32 ua) external view returns (MuSig2Key memory k) {
-        address h = _away(ua);
-        if (h != address(0)) return IUARegistry(h).muSig2KeyOf(ua);
-        Record memory r = _s.records[ua];
-        if (r.kind != UAKinds.MUSIG2_SECP256K1 && r.kind != UAKinds.MUSIG2_BN254) return k;
-        (uint256 size, bytes memory d) = (UAStore.vkLength(r.kind), UAStore.keyRest(ua)); // u16 n ‖ n × key
-        k.aggKey = SSTORE2.read(r.keyPtr);
-        k.memberKeys = new bytes[](UAStore.u16(d, 0));
-        for (uint256 i; i < k.memberKeys.length; ++i) {
-            k.memberKeys[i] = UAStore.cut(d, 2 + i * size, size);
-        }
+        _libView(address(UARegistryPayLib), UARegistryPayLib.muSig2KeyOf.selector, 0);
     }
 
     /// `bls12381-multi`'s typed key: its key data `d`, expanded from the stored `ua ‖ s` (spec 2026-11-19-bls12381-multi §2).
@@ -489,25 +483,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     function frostKeyOf(bytes32 ua) external view returns (FrostKey memory k) {
-        address h = _away(ua);
-        if (h != address(0)) return IUARegistry(h).frostKeyOf(ua);
-        Record memory r = _s.records[ua];
-        if (r.kind != UAKinds.FROST_SECP256K1 && r.kind != UAKinds.FROST_BN254) return k;
-        (uint256 size, bytes memory d) = (UAStore.vkLength(r.kind), UAStore.keyRest(ua)); // u16 t ‖ u16 n ‖ n × member
-        k.groupKey = SSTORE2.read(r.keyPtr);
-        uint256 t = UAStore.u16(d, 0);
-        k.threshold = uint16(t);
-        k.members = new FrostMember[](UAStore.u16(d, 2));
-        for (uint256 i; i < k.members.length; ++i) {
-            uint256 o = 4 + i * ((t + 1) * size + 32);
-            FrostMember memory m = k.members[i];
-            m.commitments = new bytes[](t);
-            for (uint256 j; j < t; ++j) {
-                m.commitments[j] = UAStore.cut(d, o + j * size, size);
-            }
-            m.r = UAStore.cut(d, o + t * size, size);
-            m.z = bytes32(UAStore.word(d, o + (t + 1) * size));
-        }
+        _libView(address(UARegistryPayLib), UARegistryPayLib.frostKeyOf.selector, 0);
     }
 
     function pqzPopOf(bytes32 ua, uint64 version) external view returns (bytes memory) {
@@ -649,10 +625,7 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     function kemKeyOf(bytes32 ua) external view returns (uint64 version, KemKey memory kem, bytes memory sig) {
-        address h = _away(ua);
-        if (h != address(0)) return IUARegistry(h).kemKeyOf(ua);
-        version = _s.kemMax[ua];
-        (kem, sig) = UAStore.kemAt(ua, version);
+        _libView(address(UARegistryPayLib), UARegistryPayLib.kemKeyOf.selector, 0);
     }
 
     /// A KEM key stored here: the `register` key (version 0) or a `setKemKey` one (`_kemMax` ≥ 1).
@@ -666,15 +639,58 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         return UAStore.kemAt(ua, version);
     }
 
+    /// ZAP-0054: the payment KEM record space of this generation only (a UA held by an older one has none here).
+    function paymentKemAt(bytes32 ua, uint8 family, uint64 version)
+        external
+        view
+        returns (KemKey memory kem, bytes32 kemPkHash, bytes memory sig)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemAt.selector, 0);
+    }
+
+    function paymentKemCount(bytes32 ua, uint8 family) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemCount.selector, 0);
+    }
+
+    function paymentKemVersions(bytes32 ua, uint8 family, uint256 from, uint256 n)
+        external
+        view
+        returns (uint64[] memory versions)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemVersions.selector, 0);
+    }
+
+    function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentKemLatest.selector, 0);
+    }
+
+    function paymentKemFamilies() external pure returns (uint256) {
+        return UAKinds.PAYMENT_KEM_FAMILIES;
+    }
+
+    function paymentRequestCount(bytes32 ua, uint8 family, address token) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequestCount.selector, 0);
+    }
+
+    function paymentRequests(bytes32 ua, uint8 family, address token, uint256 from, uint256 n)
+        external
+        view
+        returns (PaymentRequest[] memory requests)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequests.selector, 0);
+    }
+
+    function paymentRequestLatest(bytes32 ua, uint8 family, address token)
+        external
+        view
+        returns (uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes memory aK, bytes memory sig)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.paymentRequestLatest.selector, 0);
+    }
+
     /// The stored key of a stored kind (MuSig2 `Q`, FROST `Y`, Zether `Y`, PQ `pk`), empty for every other id.
     function keyOf(bytes32 ua) external view returns (bytes memory) {
-        address h = _away(ua);
-        if (h != address(0)) return IUARegistry(h).keyOf(ua);
-        Record memory r = _s.records[ua];
-        if (r.kind == UAKinds.MSIG) return ""; // CTR-UA-0044 MM-10: its `keyPtr` is a structure, never a key
-        // `bls12381-multi` (N2): `apk` in EIP-2537 form, one point of the stored `ua ‖ c(apk) ‖ …`, never the pointer's bytes
-        if (r.kind == UAKinds.BLS12381_MULTI) return BlsMultiKeyData.point(SSTORE2.read(r.keyPtr, 0, 224), 0);
-        return SSTORE2.read(r.keyPtr);
+        _libView(address(UARegistryPayLib), UARegistryPayLib.keyOf.selector, 0);
     }
 
     // ----- the per-kind list (IUARegistry.uaCount) -----
@@ -699,6 +715,28 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     function uaIndex(bytes32 ua) external view returns (uint256) {
         _libView(address(UARegistryAuxLib), UARegistryAuxLib.uaIndex.selector, 0);
+    }
+
+    // ----- CTR-UA-0078: the PQZ rotation lists of this generation, never forwarded -----
+
+    function pqzRotationCount() external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzRotationCount.selector, 0);
+    }
+
+    function pqzRotationPage(uint256 start, uint256 n) external view returns (bytes32[] memory page) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzRotationPage.selector, 0);
+    }
+
+    function pqzScopedRotationCount(address scope) external view returns (uint256) {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzScopedRotationCount.selector, 0);
+    }
+
+    function pqzScopedRotationPage(address scope, uint256 start, uint256 n)
+        external
+        view
+        returns (bytes32[] memory page)
+    {
+        _libView(address(UARegistryPayLib), UARegistryPayLib.pqzScopedRotationPage.selector, 0);
     }
 
     /// P5: a native-space id without a walk; else the walk's kind (one call per generation).
@@ -822,6 +860,29 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
 
     function setKemKey(bytes32 ua, uint64 version, KemKey calldata kem, UASig calldata sig) external {
         _lib(address(UARegistryAuxLib), UARegistryAuxLib.setKemKey.selector, _s.records[ua].kind);
+    }
+
+    /// ZAP-0054 / PQP-0080 (Task 25a): the payment KEM record, its body in `UARegistryPayLib`.
+    function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey calldata kem, UASig calldata sig)
+        external
+    {
+        _lib(address(UARegistryPayLib), UARegistryPayLib.setPaymentKemKey.selector, _s.records[ua].kind);
+    }
+
+    /// ZAP-0054 / PQP-0080 (Task 25b): a published payment request, its body in `UARegistryPayLib`.
+    function setPaymentRequest(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        bytes32 kemPkHash,
+        uint32 k,
+        bytes calldata aK,
+        UASig calldata sig
+    ) external {
+        _lib(address(UARegistryPayLib), UARegistryPayLib.setPaymentRequest.selector, _s.records[ua].kind);
     }
 
     function acceptMembership(bytes32 ua, MemberSig calldata memberSig) external {
@@ -1129,8 +1190,12 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     /// flagged (never `bls12381-multi`, F16), a verifier whose probe found a precompile (`PRECOMPILE() ≠ 0`) and whose
     /// `KEY_FORM()` is the word's, key form 1 only where the **home's** verifier has none (an ML-DSA cache can exist there).
     /// (`msig` is never in `kinds_`: its slot is outside the table.)
+    /// CTR-UA-0043 (core-l0 CPZ-5): the `0x0142` verifier answers `PROOF_SYSTEM_ID()` with the build's PQZL id, 32 bytes.
     function _kindRule(address pred, KindConfig memory c) private view returns (bool) {
-        if (c.kind == UAKinds.PQZ_MLWE) return !c.verifyOnly && c.keyForm == 0;
+        if (c.kind == UAKinds.PQZ_MLWE) {
+            (bool ok, uint256 id) = _getter(c.verifier, bytes4(keccak256("PROOF_SYSTEM_ID()")));
+            return ok && bytes32(id) == PqzSet.PQZL_ID && !c.verifyOnly && c.keyForm == 0;
+        }
         address home = pred == address(0) ? address(0) : IUARegistry(pred).kindHome(c.kind);
         if (c.verifyOnly != (home != address(0))) return false;
         if (!c.verifyOnly) return c.keyForm == 0 && (pred == address(0) || !_groupInPredecessor(pred, c.kind));
@@ -1155,12 +1220,15 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
         }
     }
 
-    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes.
+    /// A one-word getter `sel` of `v`: false unless it answers exactly 32 bytes. One word is read, never the whole answer
+    /// copied (cx C-8, as `UAStore.noPrecompile`): a huge reply is `false`, not the caller's out-of-gas.
     function _getter(address v, bytes4 sel) private view returns (bool ok, uint256 w) {
-        bytes memory r;
-        (ok, r) = v.staticcall(abi.encodeWithSelector(sel));
-        ok = ok && r.length == 32;
-        if (ok) w = uint256(bytes32(r));
+        assembly ("memory-safe") {
+            mstore(0, sel)
+            ok := staticcall(gas(), v, 0, 4, 0, 32)
+            ok := and(ok, eq(returndatasize(), 32))
+            w := mul(mload(0), ok)
+        }
     }
 
     /// §11.1 (owner R10, R11): the generation this registry is over the line ending in `p`, the walk of `p`'s predecessors down to
@@ -1191,7 +1259,8 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
     }
 
     /// The views a successor reads on a predecessor (§11.3, W3): each answers, or `UAConfig(0)`. Review n3: the UA-8 views
-    /// (`checkedOf`); the `InnerSig` ABI of its hand-offs (`memberSigHashOf`); CTR-UA-0044's current structure (`msigStateOf`); CTR-UA-0074's by version (`msigAt`).
+    /// (`checkedOf`); the `InnerSig` ABI of its hand-offs (`memberSigHashOf`); CTR-UA-0044's current structure (`msigStateOf`); CTR-UA-0074's by version (`msigAt`);
+    /// CTR-UA-0078's two list lengths (a reader takes one tail from every generation).
     function _probe(IUARegistry p) private view {
         // §11.3 (W3): the line's views
         try p.holderOf(0) {}
@@ -1235,6 +1304,14 @@ contract UARegistry is IUARegistry, SaltedEIP712 {
             revert UAConfig(0);
         }
         try p.msigAt(0, 0) {}
+        catch {
+            revert UAConfig(0);
+        }
+        try p.pqzRotationCount() {}
+        catch {
+            revert UAConfig(0);
+        }
+        try p.pqzScopedRotationCount(address(0)) {}
         catch {
             revert UAConfig(0);
         }

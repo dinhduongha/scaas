@@ -10,7 +10,9 @@
 //! digest)` under the registry's domain; as an `msig` member, at either level, the record's typed data itself in the portable
 //! purposes (`pop` v2, `kem`, `pqz-key`, `membership`), else `UAAuth(id, member, md)` of its level's member digest. UNAUDITED.
 use super::eip712::{self, TypedData};
-use super::sign::{app_request, check_purpose, member_request, ua_request};
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::sign::PoolFamily;
+use super::sign::{app_request, check_told_purpose, member_request, ua_request};
 use super::signer::{KeyRef, SignRequest, Signer};
 use super::{bounded, Error, Network, Result};
 use crate::ua_portable::{
@@ -43,9 +45,20 @@ impl Slot<'_> {
     }
 }
 
-/// The kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data (CTR-UA-0017).
-fn stored(kind: u16) -> bool {
+/// The single-key kinds whose key the registry stores (`UAStore.vkLength` ≠ 0): their `UASig` carries no key data
+/// (CTR-UA-0017). `bls12381-multi` (`0x0121`), whose `vkLength` 228 only flags its stored record, is not one: its group
+/// signs on its own path (`policy.rs`, the record's own registry branch), never through this predicate (review CX-9).
+pub fn stored_kind(kind: u16) -> bool {
     matches!(kind, 0x0110..=0x0113 | 0x0130..=0x0135 | 0x0141)
+}
+
+/// The id `r` signs for as itself: a native EVM key's native id, a UA key's derived UA.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn signer_id(r: &KeyRef) -> Result<[u8; 32]> {
+    match r {
+        KeyRef::Ua { kind, key_data } => Ok(derive_ua(*kind, key_data, false)?),
+        _ => native_id(r).ok_or(Error::Argument),
+    }
 }
 
 /// The native id (`evm-eoa`, CTR-UA-0003) of an EVM key: its address left-padded to 32 bytes; any other key `None`.
@@ -80,7 +93,7 @@ pub fn ua_sig(
 ) -> Result<UASig> {
     let r = key.key_ref();
     if let KeyRef::Native { .. } = r {
-        check_purpose(purpose)?;
+        check_told_purpose(purpose)?;
         let id = native_id(&r).ok_or(Error::Argument)?;
         if is_portable_purpose(purpose) || portable_record_purposes().contains(purpose) {
             return Err(Error::Argument);
@@ -100,7 +113,7 @@ pub fn ua_sig(
         return Err(Error::Argument);
     }
     let signature = super::webauthn::answer(key, &ua_request(kind, purpose, digest)?)?;
-    let bare = stored(kind)
+    let bare = stored_kind(kind)
         || is_portable_purpose(purpose)
         || portable_record_purposes().contains(purpose)
         || *purpose == purpose_tag("member")?;
@@ -212,7 +225,7 @@ pub fn msig_sig_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
     msig_members_current(
         key_data, current, inner, purpose, digest, domain, record, slots,
     )
@@ -374,9 +387,66 @@ fn msig_members_current(
     record: Option<&TypedData>,
     slots: &[Slot],
 ) -> Result<UASig> {
+    no_payment_record(purpose, record)?;
     msig_build(first, current, inner, purpose, digest, slots, || {
         native_of(purpose, digest, domain, record)
     })
+}
+
+/// The records only a checked call signs ([`no_payment_record`]).
+const CHECKED_RECORDS: [&str; 6] = [
+    "UAPaymentKemRecord",
+    "UAPaymentRequestRecord",
+    "PqzPoolCustody",
+    "PqzPoolCustodyDeposit",
+    "ZetherPoolCustody",
+    "ZetherPoolCustodyDeposit",
+];
+
+/// zether-pool L3 Task 16 (R4-1, R5-5; controller call 13 (a)): a `UAPaymentKemRecord` or a published request
+/// (`UAPaymentRequestRecord`) handed to an `msig` route is refused (`Argument`), by its type and under any purpose, whether
+/// or not a native slot signs: the checked calls of Tasks 9, 12 and 13 are the only path to a member's signature over
+/// either. Every other record passes unchanged. Review E-3 (owner ruling 2026-12-16, ZAP-0053, ZAP-0075; supersedes
+/// controller call 13 (c) for an `msig`): a group KEM version or a group published request is signed only through
+/// `sign_group_kem_record` / `sign_group_request`, so the digest route refuses `PURPOSE_PAYMENT_KEM` itself, with or
+/// without a record (a slot of UA members only signs no record). A custody record of either pool family is refused the same
+/// way, by its type (pqz-pool L3 Task 11, controller call 12, R3-5: a native member would sign the attestation as supplied;
+/// the member attests as itself, never through an `msig` route), and so is a pool struct handed as the record (`pool_struct`).
+fn no_payment_record(purpose: &[u8; 32], record: Option<&TypedData>) -> Result<()> {
+    if *purpose == crate::ua_portable::purpose_payment_kem() {
+        return Err(Error::Argument);
+    }
+    match record {
+        Some(r)
+            if CHECKED_RECORDS.iter().any(|t| r.fields_of(t).is_some())
+                || super::policy::pool_struct(r) =>
+        {
+            Err(Error::Argument)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Whether the `msig` whose first structure is `first` may hold a PQZ key as it stands (CTR-PQZ-0012; the registry's
+/// `_pqEligible`, CTR-UA-0044 MM-9, MM-14): over its current structure and its `msig` members' current ones, a disabled slot
+/// left out of both (its member is not asked for). `inner` gives an `msig` member's first structure (`MemberUnknown` for one it does not give, or
+/// whose id is another).
+#[cfg(feature = "pqz")]
+pub fn msig_holds_pqz(first: &[u8], current: &MsigAt, inner: &Inner) -> Result<bool> {
+    let live = |id: &[u8; 32], first: &[u8]| {
+        let (d, enabled, _) = now(id, first, current);
+        let mut s = MsigStructure::from_key_data(&d)?;
+        let mut i = 0..;
+        s.members
+            .retain(|_| i.next().is_some_and(|i| on(&enabled, i)));
+        Ok::<_, UAError>(s.key_data())
+    };
+    let member = |id: [u8; 32]| {
+        let f = inner(id).filter(|f| derive_ua(MSIG, f, false) == Ok(id))?;
+        live(&id, &f).ok()
+    };
+    let ua = derive_ua(MSIG, first, false)?;
+    Ok(crate::msig_pqz_eligible_with(&live(&ua, first)?, &member)?)
 }
 
 /// One slot's `MemberSig` of the `msig` whose first structure is `first` over `uaMessage(msig, purpose, digest)` (M1, owner
@@ -393,8 +463,153 @@ pub fn msig_slot_sig_current(
     record: Option<&TypedData>,
     slot: &Slot,
 ) -> Result<MemberSig> {
-    check_purpose(purpose)?;
+    check_told_purpose(purpose)?;
+    no_payment_record(purpose, record)?;
     let ua = derive_ua(MSIG, first, false)?;
+    slot_sig(
+        ua, first, current, inner, purpose, digest, domain, record, slot,
+    )
+}
+
+/// The pools' checked calls only (zether-pool L3 Task 16, pqz-pool L3 Task 11): the `UASig` of a single UA key over
+/// `uaMessage(kind, purpose, digest)` under `family`'s pool purpose, or of a native EVM key over `UAAuth(id, purpose, digest)`
+/// under `registry`, as [`ua_sig`] builds them; never a caller's digest.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn ua_sig_pool(
+    family: PoolFamily,
+    key: &dyn Signer,
+    registry: Option<&Domain>,
+    digest: &[u8; 32],
+) -> Result<UASig> {
+    ua_sig_checked(&family.purpose()?, key, registry, digest)
+}
+
+/// [`ua_sig_pool`] under the purpose tag named: a checked call's own (the pool's, the verifier request's, pqz-pool L3 Task 21), which
+/// every route told a purpose refuses.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn ua_sig_checked(
+    purpose: &[u8; 32],
+    key: &dyn Signer,
+    registry: Option<&Domain>,
+    digest: &[u8; 32],
+) -> Result<UASig> {
+    let r = key.key_ref();
+    if let KeyRef::Native { .. } = r {
+        let id = native_id(&r).ok_or(Error::Argument)?;
+        let td = eip712::ua_auth(registry.ok_or(Error::Argument)?, &id, purpose, digest)?;
+        return Ok(UASig {
+            key_data: vec![],
+            signature: key.sign_request(&eip712::request(&td)?)?,
+            members: vec![],
+        });
+    }
+    let KeyRef::Ua { kind, key_data } = r else {
+        return Err(Error::Argument);
+    };
+    single(key, kind, key_data, purpose, digest)
+}
+
+#[cfg(any(feature = "zether", feature = "pqz"))]
+fn single(
+    key: &dyn Signer,
+    kind: u16,
+    key_data: Vec<u8>,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+) -> Result<UASig> {
+    if kind == MSIG {
+        return Err(Error::Argument);
+    }
+    let signature =
+        super::webauthn::answer(key, &super::sign::checked_request(purpose, kind, digest)?)?;
+    Ok(UASig {
+        key_data: if stored_kind(kind) { vec![] } else { key_data },
+        signature,
+        members: vec![],
+    })
+}
+
+/// The pools' checked calls only (zether-pool L3 Task 16, pqz-pool L3 Task 11): one slot's `MemberSig` of the `msig` whose
+/// first structure is `first` over `uaMessage(msig, purpose, digest)` under `family`'s pool purpose, as
+/// [`msig_slot_sig_current`] signs it (a native member `UAAuth(id, member, md)` under `domain`).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn msig_slot_sig_pool(
+    family: PoolFamily,
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    msig_slot_sig_checked(
+        &family.purpose()?,
+        first,
+        current,
+        inner,
+        digest,
+        domain,
+        slot,
+    )
+}
+
+/// [`msig_slot_sig_pool`] under the purpose tag named, as [`ua_sig_checked`].
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn msig_slot_sig_checked(
+    purpose: &[u8; 32],
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    slot_sig(
+        ua, first, current, inner, purpose, digest, domain, None, slot,
+    )
+}
+
+/// The pools' checked calls only (zether-pool L3 Task 19, pqz-pool L3 Task 20): one slot's `MemberSig` of the `msig` whose first structure is
+/// `first` over a payment record `record` (`UAPaymentKemRecord`, `UAPaymentRequestRecord`) under `PURPOSE_PAYMENT_KEM`,
+/// as [`msig_slot_sig_current`] signs a portable record (a native member signs `record` itself), past the record check
+/// every other route keeps.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn msig_slot_sig_record(
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    record: &TypedData,
+    slot: &Slot,
+) -> Result<MemberSig> {
+    let ua = derive_ua(MSIG, first, false)?;
+    let purpose = crate::ua_portable::purpose_payment_kem();
+    slot_sig(
+        ua,
+        first,
+        current,
+        inner,
+        &purpose,
+        &record.digest()?,
+        None,
+        Some(record),
+        slot,
+    )
+}
+
+/// [`msig_slot_sig_current`] after its purpose and record checks.
+#[allow(clippy::too_many_arguments)]
+fn slot_sig(
+    ua: [u8; 32],
+    first: &[u8],
+    current: &MsigAt,
+    inner: &Inner,
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    domain: Option<&Domain>,
+    record: Option<&TypedData>,
+    slot: &Slot,
+) -> Result<MemberSig> {
     let (key_data, enabled, _) = now(&ua, first, current);
     if !on(&enabled, slot.index()) {
         return Err(Error::Argument);
@@ -871,7 +1086,9 @@ pub enum AppPath {
 
 /// Whether `purpose` is a SCaaS purpose: a `UAKinds` constant (`APP_PURPOSE_NS` included, the generated list), a SCaaS app's
 /// `appPurpose(appId)` (the generated `SCAAS_APP_IDS`: PqVault's `P_V`, signed only by [`super::pqvault`], owner 2026-11-22),
-/// one this crate signs (`PURPOSES`, the portable records' tags), or the seal purpose.
+/// one this crate signs (`PURPOSES`, the portable records' tags), the seal purpose, the payment request's, one of the PQZ pool's two or the taxed
+/// payment's ([`crate::pqz_pool_purpose_tag`], [`crate::pqz_verify_request_purpose_tag`],
+/// [`crate::pqz_tax_auth_purpose_tag`]: no `UAKinds` constant declares them).
 #[cfg(feature = "app-core")]
 pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
     super::app_refusals::SCAAS_PURPOSES
@@ -880,8 +1097,12 @@ pub fn is_scaas_purpose(purpose: &[u8; 32]) -> bool {
         || super::app_refusals::SCAAS_APP_IDS
             .iter()
             .any(|(_, s)| app_purpose(&keccak256(s.as_bytes())).ok() == Some(*purpose))
-        || check_purpose(purpose).is_ok()
+        || super::sign::check_purpose(purpose).is_ok()
         || *purpose == crate::seal_purpose_tag()
+        || *purpose == crate::pay_request_purpose_tag()
+        || *purpose == crate::pqz_pool_purpose_tag()
+        || *purpose == crate::pqz_verify_request_purpose_tag()
+        || *purpose == crate::pqz_tax_auth_purpose_tag()
 }
 
 /// The typed digest of an app record on `path` once its domain and purpose pass (scaas-sdk spec §12.4): a domain named as a
@@ -980,7 +1201,7 @@ pub(super) fn sign_app_digest(
         &super::sign::app_chain_request(kind, purpose, &digest)?,
     )?;
     Ok(UASig {
-        key_data: if stored(kind) { vec![] } else { key_data },
+        key_data: if stored_kind(kind) { vec![] } else { key_data },
         signature,
         members: vec![],
     })
@@ -1087,7 +1308,7 @@ pub(super) fn verify_app_digest(
             .is_ok();
     }
     // `UARegistry._derived`: a stored kind's key from its record, `keyData` empty; any other kind's key data hashing to the id
-    let key = match (stored(kind), sig.key_data.is_empty()) {
+    let key = match (stored_kind(kind), sig.key_data.is_empty()) {
         (true, true) => key_data,
         (false, false) => sig.key_data.clone(),
         _ => return false,

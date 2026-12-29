@@ -1,0 +1,9 @@
+# ABS1 mutants at commit e15aac8b3 (name | outcome | test)
+list-check-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_unlisted_refused'
+version-comparison-dropped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_keyRotatedBeforeTheLanding'
+flag-read-as-0 | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_flag1_senderAtEachLevel'
+other-side-checked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_flag1_senderAtEachLevel'
+group-level-skipped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_auditorOf_order'
+disabled-auditor-not-skipped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_auditorOf_order'
+key-word-not-read | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/PqzAuditorList.t.sol' --match-test 'test_keyReused_refused'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -6,26 +6,32 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
+import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
+import "../governance/RoleHolderLevelLib.sol";
+import "../metatx/FaceLedgerLib.sol";
 import "../metatx/ITokenModule.sol";
 import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "./ITransferDisclosure.sol";
 import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./NormalZetherTokenCore.sol";
+import "./ZetherAuditorLib.sol";
 import "./ZetherTypes.sol";
+import "./pool/ZetherPoolTypes.sol";
 
 /// @notice The events and errors of `NormalZetherToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
 ///         as before (metatx-split R4: a client decodes an error a library or a module raises), declarations only, no code.
 interface INormalZetherTokenAbi {
     event AdminTransferStarted(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
     event AdminTransferred(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
+    event AuditorDisabled(bytes32 auditor);
+    event AuditorEnabled(bytes32 auditor, uint64 eta);
+    event AuditorEnrolled(bytes32 auditor, uint64 eta);
     event AuditorKeyProposed(uint32 epoch, bytes newKey, bytes32 proposer, uint64 eta);
     event AuditorKeySet(uint32 epoch, bytes previousKey, bytes newKey);
     event AuditorProposalCancelled(uint32 epoch);
@@ -61,6 +67,7 @@ interface INormalZetherTokenAbi {
     );
     event GrantSet(uint8 indexed bit, bytes32 indexed holder, bytes32 indexed grantor);
     event GrantUsed(uint8 indexed bit, bytes32 indexed holder, uint256 scalar);
+    event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
     event LiquidityPulled(bytes32 indexed orderHash, bytes32 indexed from, address indexed dex, uint256 amount);
     event MetaNonceCancelled(address indexed from, uint256 indexed batch, uint256 newNonce);
     event MetaTransactionExecuted(
@@ -82,6 +89,24 @@ interface INormalZetherTokenAbi {
         uint256 feeAmount,
         address feeRecipient,
         bytes32 indexed entryRef
+    );
+    event PoolAspRoot(bytes32 root, uint64 seq);
+    event PoolDeposited(
+        bytes32 indexed label, bytes32 indexed depositor, uint32 leafIndex, uint8 source, bytes32 entryRef
+    );
+    event PoolLabelExcluded(bytes32 indexed label, bytes32 ref);
+    event PoolRagequit(bytes32 indexed label, bytes32 indexed depositor, bytes32 indexed nullifier, uint64 amount);
+    event PoolWithdrawn(
+        bytes32 indexed nullifier,
+        uint8 leg,
+        bytes32 indexed recipient,
+        uint64 amount,
+        bytes32 relayer,
+        uint64 fee,
+        uint32 changeIndex
+    );
+    event PoolWithdrawnHidden(
+        bytes32 indexed nullifier, bytes32 indexed recipient, bytes32 relayer, uint64 fee, uint32 changeIndex
     );
     event PullRestored(bytes32 indexed orderHash, uint256 amount);
     event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
@@ -121,27 +146,47 @@ interface INormalZetherTokenAbi {
     event UATradeFilled(
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
+    event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+    event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
+    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);
     error AccountNotRegistered(ZetherTypes.UA account);
     error AdminAccountPool(bytes32 account);
     error AdminHasHolders(uint8 bit);
     error AmountNotScaled(uint256 minted, uint256 shieldScale);
     error AmountOutOfRange(uint256 amount, uint256 max);
+    error AspRootForbidden();
+    error AspSeq();
+    error AssociationPathStale();
+    error AuditorAlreadyListed(bytes32 auditorUA);
     error AuditorConsentInvalid();
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
+    error AuditorGroupZero();
     error AuditorKeyAsParty();
     error AuditorKeyInvalid();
     error AuditorLegsMixed();
+    error AuditorLinkForbidden();
+    error AuditorLinkRequired();
+    error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+    error AuditorNotListed(bytes32 auditorUA);
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
+    error BadAuditorCheck(uint8 auditorCheck);
+    error BadAuditorLink();
     error BadAuditorMode(uint8 mode);
+    error BadCredit();
+    error BadCreditSigma();
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
     error BadInit();
     error BadMinFill(bytes32 orderHash);
+    error BadOpeningPok();
     error BadPayload(uint256 length);
     error BadPoint();
     error BadRecipientCount(uint256 count);
@@ -149,10 +194,15 @@ interface INormalZetherTokenAbi {
     error ConfigFieldForOtherKind(uint8 field);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryForbidden();
+    error DeliveryMalformed();
+    error DenominationUnknown();
+    error DepositProofSystemNotBuilt();
     error DexNotContract(address dex);
     error DuplicateRecipient(ZetherTypes.UA recipient);
     error EnvMissing();
     error EscrowFillShape(bytes32 orderHash);
+    error Expired(uint256 validUntilBlock);
     error FeatureInvalidForKind(uint8 bit);
     error FeatureLocked(uint8 bit);
     error FeatureNeedsAdmin(uint8 bit);
@@ -164,6 +214,7 @@ interface INormalZetherTokenAbi {
     error FeeExceedsCap(uint256 feeAmount, uint256 cap);
     error FeeRecipientIsPayee();
     error FeeRecipientRequired();
+    error FeeWithoutRelayer();
     error GrantBarred(uint8 bit, bytes32 account);
     error GrantBudgetRequired(uint8 bit);
     error GrantDelayTooLong(uint64 delay);
@@ -175,6 +226,10 @@ interface INormalZetherTokenAbi {
     error GrantWindowInUse(uint8 bit, bytes32 holder);
     error GrantWordRefused(uint8 bit, uint8 field);
     error InvalidShortString();
+    error LabelExcluded();
+    error LabelTaken();
+    error LabelUnknown();
+    error LeafUnknown();
     error LiquidityShape(uint8 code);
     error LockedNotSubset();
     error MetaTxBadNonce(uint256 expected, uint256 got);
@@ -197,11 +252,13 @@ interface INormalZetherTokenAbi {
     error NoSuchRole(uint8 bit);
     error NonceAboveCap(bytes32 orderHash);
     error NonceInvalidated(bytes32 orderHash);
+    error NotAField();
     error NotAdmin(bytes32 caller);
     error NotDex(address caller);
     error NotLiquidityDex(address caller);
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
+    error NullifierSpent();
     error OrderClosed(bytes32 orderHash);
     error OrderExpired(bytes32 orderHash);
     error Overfill(bytes32 orderHash);
@@ -212,8 +269,19 @@ interface INormalZetherTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingSeqMismatch(uint256 expected, uint256 got);
+    error PoolAuditorCopy();
+    error PoolConfigInvalid(uint8 field);
+    error PoolDecoyFee();
+    error PoolDisabled();
+    error PoolFieldForMode();
+    error PoolKeyDigest(uint8 circuitId);
+    error PoolLeg();
+    error PoolNonce();
+    error PoolPayee();
     error PriceLimit(bytes32 orderHash);
+    error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
+    error PublicDepositsOff();
     error RescueAssetInvalid(address asset);
     error RescueConfigInvalid();
     error RescueTouchedLeg(address leg);
@@ -234,9 +302,12 @@ interface INormalZetherTokenAbi {
     error StaleSendCounter(uint256 expected, uint256 got);
     error TransferEntryDisabled(uint8 disclosureMode);
     error TransferExpired(uint256 validUntilBlock);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
+    error UnknownAspRoot();
+    error UnknownRoot();
     error VerifierUnsupportedOnThisChain(address verifier, string curve);
     error WrongRelayer(bytes32 orderHash, address submitter);
     error ZeroAmount(bytes32 orderHash);
@@ -244,25 +315,49 @@ interface INormalZetherTokenAbi {
     error ZeroRecipient();
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
+    error UAUnauthorized(bytes32 ua);
+    error UAKeyNotCached(bytes32 ua);
+    error UAVerifyGas();
+    error FailedCall();
+    error SafeERC20FailedOperation(address token);
+    error SSTORE2WriteFailed();
+    error PoolDepositLegs();
+    error PoolSinkKey();
+    error BadSigma();
+    error PageTooLarge(uint256 n);
+    error NullifierZero();
+    error BadProof();
+    error PrecompileMissing();
+    error PayToZero();
+    error UAKindNotAccepted(bytes32 ua, uint16 kind);
+    error UALedgerOff();
+    error UANotRegistered(bytes32 ua);
+    error TransferToSelf();
+    error UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed);
+    error UAPoolNotPayable();
 }
 
 /// @title NormalZetherToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`NormalZetherTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, Z Zether). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, Z Zether, O the anonymity pool). UNAUDITED.
 contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     address private immutable _MP;
     address private immutable _MT;
     address private immutable _MA;
     address private immutable _MZ;
+    address private immutable _MO;
 
-    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, Z (`modules()`).
+    /// @param implArgs `abi.encode(ImplArgs(...))`: the modules in the order P, T, A, Z, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) NormalZetherTokenCore(factory_, _coreArgs(implArgs)) {
         ImplArgs memory a = abi.decode(implArgs, (ImplArgs));
-        if (a.modules.length != 4) revert ModuleMissing(a.modules.length);
+        if (a.modules.length != 5) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
         _MZ = _module(a.modules, 3, 5);
+        _MO = _module(a.modules, 4, 13);
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
@@ -288,7 +383,8 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         if (g == 1) return _MP;
         if (g == 2) return _MT;
         if (g == 3) return _MA;
-        return _MZ;
+        if (g == 5) return _MZ;
+        return _MO;
     }
 
     function _modulePure(uint8 g) private pure returns (address m) {
@@ -301,12 +397,26 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     }
 
     function modules() external view returns (address[] memory m) {
-        m = new address[](4);
-        (m[0], m[1], m[2], m[3]) = (_MP, _MT, _MA, _MZ);
+        m = new address[](5);
+        (m[0], m[1], m[2], m[3], m[4]) = (_MP, _MT, _MA, _MZ, _MO);
+    }
+
+    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)
+    function _update(address from, address to, uint256 value) internal override {
+        FaceLedgerLib.update(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
+    }
+
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal override {
+        FaceLedgerLib.poolMove(from, to, value);
+    }
+
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        FaceLedgerLib.checkDerivedReceiver(_registry(), to);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function acceptAdmin() external {
@@ -315,34 +425,27 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function accountState(ZetherTypes.UA) external view returns (IZetherToken.AccountState memory _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function admin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorKey() external view returns (bytes memory _p0) {
         _forwardView(_MZ);
-    }
-
-    function auditorKeyOf(bytes32) external view returns (bytes memory _p0) {
-        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function auditorMode() external view returns (ZetherTypes.AuditorMode _p0) {
         _forwardView(_MZ);
-    }
-
-    function auditorState()
-        external
-        view
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function bitLabel(uint8) external view returns (IGovernance.BitType _p0, bytes4 _p1, string memory _p2) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function burn(uint256) external {
@@ -351,6 +454,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function burnVerifier() external view returns (IZetherBurnVerifier _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function cancelGrant(uint8, bytes32, bytes32) external {
@@ -363,22 +467,27 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function cancelOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function chainEnv() external view returns (IFactoryToken.ChainEnv memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function confidentialFee() external view returns (uint256 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function creator() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function curve() external view returns (string memory _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function disableFeature(uint8, bytes32) external {
@@ -387,10 +496,12 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function disclosure() external view returns (ITransferDisclosure _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function disclosureMode() external view returns (ZetherTypes.DisclosureMode _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function eip712Domain()
@@ -407,26 +518,37 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         )
     {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function envelopeBinding(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function executeMetaTransaction(MetaTxLib.MetaTransaction calldata, bytes calldata) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function features() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantDelay() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
-        _forwardView(_MA);
+        _forwardView(address(RoleHolderLevelLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function grantRole(uint8, bytes32, bytes32) external {
@@ -435,10 +557,12 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function hasRole(uint8, bytes32) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function holderCount(uint8) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function initialize(bytes32, uint64, bytes calldata) external {
@@ -447,30 +571,37 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function invalidateNoncesDigest(bytes32, uint256, uint256) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lastProposedAt() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function lockedFeatures() external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function maxDecryptableShielded() external view returns (uint256 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function minNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mint(address, uint256, bytes32) external {
@@ -486,6 +617,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBatchTransfer(MetaTxLib.UAMetaTransfer[] calldata, IUARegistry.UASig[] calldata)
@@ -493,6 +625,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxBurn(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -500,6 +633,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelNonce(MetaTxLib.UAEnvelope calldata, uint256, IUARegistry.UASig calldata)
@@ -507,6 +641,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxCancelOrder(ITradeToken.UATradeOrder calldata, IUARegistry.UASig calldata) external {
@@ -516,50 +651,66 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherMulti calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata, bytes calldata) external returns (bytes32 _p0) {
+    function mtxConfidentialTransfer(IZetherToken.ZetherMulti calldata, bytes32, uint8, bytes calldata)
+        external
+        returns (bytes32 _p0)
+    {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherMulti calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata, bytes calldata)
+    function mtxConfidentialTransferCompact(IZetherToken.ZetherMulti calldata, bytes32, uint8, bytes calldata)
         external
         returns (bytes32 _p0)
     {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata,
         IZetherToken.ZetherSingle calldata,
+        bytes32,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata
     ) external returns (bytes32 _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
-    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata, bytes calldata)
+    function mtxConfidentialTransferSingle(IZetherToken.ZetherSingle calldata, bytes32, uint8, bytes calldata)
         external
         returns (bytes32 _p0)
     {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxDigest(MetaTxLib.UAMetaTransaction calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecute(MetaTxLib.UAMetaTransaction calldata, IUARegistry.UASig calldata)
@@ -567,6 +718,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxExecuteTransfer(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata)
@@ -574,6 +726,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxInvalidateNonces(bytes32, uint256, uint256, IUARegistry.UASig calldata) external {
@@ -588,6 +741,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function mtxNonce(bytes32, uint256) external view returns (uint256 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPay(MetaTxLib.UAMetaTransfer calldata, IUARegistry.UASig calldata, MetaTxLib.PayMeta calldata)
@@ -595,6 +749,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxPayWithPayeeFee(
@@ -607,6 +762,65 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         MetaTxLib.PayMeta calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolDepositHidden(
+        IZetherToken.ZetherMulti calldata,
+        bytes calldata,
+        bytes32,
+        ZetherPoolTypes.ZetherPoolSigma calldata,
+        bytes calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolDepositPublic(
+        bytes32,
+        uint64,
+        bytes32,
+        bytes16,
+        uint64,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        uint64,
+        IUARegistry.UASig calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function mtxPoolRagequit(bytes32, uint32, uint64, bytes32, uint64, bytes calldata, IUARegistry.UASig calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function mtxPoolSetAspRoot(bytes32, uint64, uint64, IUARegistry.UASig calldata) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolWithdraw(
+        ZetherPoolTypes.ZetherPoolWithdraw calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolWithdrawHidden(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) external {
+        _forward(_MO);
     }
 
     function mtxRelayFee(
@@ -628,6 +842,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxRollOver(bytes32, uint256) external {
@@ -639,6 +854,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxRollOverBatch(ZetherTypes.UA[] calldata) external {
@@ -654,6 +870,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bytes memory _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxRollOverSigned(ZetherTypes.UA, uint64, uint64, IUARegistry.UASig calldata) external {
@@ -662,6 +879,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxSetRollOverMode(
@@ -673,6 +891,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bytes memory _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxSetRollOverMode(ZetherTypes.UA, ZetherTypes.RollOverMode, uint64, IUARegistry.UASig calldata) external {
@@ -684,6 +903,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes memory _p0)
     {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxShield(bytes32, uint256) external {
@@ -708,10 +928,12 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferDigest(MetaTxLib.UAMetaTransfer calldata) external view returns (bytes32 _p0) {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxTransferWithFee(
@@ -728,6 +950,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bool _p0) {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxUnshield(
@@ -739,6 +962,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         IUARegistry.UASig calldata
     ) external returns (bytes memory _p0) {
         _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function mtxUnshield(IZetherToken.ZetherBurn calldata, uint256, bytes32, bytes calldata) external {
@@ -747,6 +971,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -754,6 +979,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payWithFeeToUA(bytes32, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -761,6 +987,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bool _p0)
     {
         _forward(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function payeeFeeDigest(MetaTxLib.UAMetaTransfer calldata, uint256, address, uint256)
@@ -769,30 +996,139 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
         returns (bytes32 _p0)
     {
         _forwardView(_MP);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentCount(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function paymentsOf(bytes32, uint256, uint256) external view returns (MetaTxLib.PayRecord[] memory _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingAdmin() external view returns (bytes32 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pendingGrant(uint8, bytes32) external view returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3) {
-        _forwardView(_MA);
+        _forwardView(address(GovernanceLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolAspRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolConfig() external view returns (IFactoryToken.ZetherPoolConfig memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolCredit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolDeliveries(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory _p0)
+    {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolDeliveryCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolDeposit(bytes32) external view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolDeposits(uint32, uint32)
+        external
+        view
+        returns (bytes32[] memory _p0, ZetherPoolTypes.ZetherPoolDepositRecord[] memory _p1)
+    {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolId() external view returns (uint256 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolLeaves(uint32, uint32) external view returns (bytes32[] memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolNonce(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolNullifier(bytes32) external view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolRoots() external view returns (bytes32[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolSink() external view returns (IZetherToken.G1 memory _p0) {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function poolSpends(uint32, uint32)
+        external
+        view
+        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
+    {
+        _forwardView(_MO);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function pulled(bytes32) external view returns (uint256 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function registered(ZetherTypes.UA) external view returns (bool _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function renounceAdmin(bytes32) external {
@@ -809,6 +1145,7 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function rescueTo() external view returns (address _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function restorePulled(ITradeToken.UATradeOrder calldata, uint256) external {
@@ -821,34 +1158,40 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function sendCounter(ZetherTypes.UA) external view returns (uint256 _p0) {
         _forwardView(_MZ);
-    }
-
-    function setAuditorKey(bytes calldata, uint32, bytes calldata, bytes32) external {
-        _forward(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
         _forward(_MA);
     }
 
+    function setRoleHolderLevel(uint8, bytes32) external {
+        _forward(_MA);
+    }
+
     function shieldScale() external view returns (uint256 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
         _forwardPure(_modulePure(1));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function totalShielded() external view returns (uint256 _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function tradeOrderDigest(ITradeToken.UATradeOrder calldata) external view returns (bytes32 _p0) {
         _forwardView(_MT);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferAdmin(bytes32, bytes32) external {
@@ -857,18 +1200,37 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function transferEntry(bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function creditAt(ZetherTypes.UA, uint64) external view returns (bytes32 _p0) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function shieldAt(ZetherTypes.UA, uint64) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryOrigin(bytes32) external view returns (bytes32 fromUA, uint64 counter) {
+        _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function transferMemo(bytes32) external view returns (bytes memory _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function underlyings() external view returns (address[] memory us) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validBits() external pure returns (uint256 _p0) {
         _forwardPure(_modulePure(3));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
@@ -877,9 +1239,88 @@ contract NormalZetherToken is NormalZetherTokenCore, INormalZetherTokenAbi {
 
     function verifier() external view returns (IZetherVerifier _p0) {
         _forwardView(_MZ);
+        assembly ("memory-safe") { revert(0, 0) }
     }
 
     function version() external view returns (uint64 _p0) {
         _forwardView(_MA);
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function setAuditorKey(bytes calldata, uint32, bytes calldata, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function enrolAuditorKey(bytes calldata, bytes calldata, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function enableAuditor(bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function disableAuditor(bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setUaAuditor(bytes32, bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setUaAuditorGroup(bytes32, uint32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function setGroupAuditor(uint32, bytes32, bytes32) external {
+        _forward(address(ZetherAuditorLib));
+    }
+
+    function auditorKeyOf(bytes32) external view returns (bytes memory _p0) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorState()
+        external
+        view
+        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
+    {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorListed(bytes32) external view returns (bool listed, bool shared) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function listedAuditor(bytes32) external view returns (bool enabled, uint64 eta, bytes memory key) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function auditorOf(bytes32) external view returns (uint8 level, bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function uaAuditorState(bytes32) external view returns (bytes32 auditorUA, uint32 group) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function groupAuditor(uint32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryAuditorUA(bytes32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
+    }
+
+    function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
+        _forwardView(address(ZetherAuditorLib));
+        assembly ("memory-safe") { revert(0, 0) }
     }
 }

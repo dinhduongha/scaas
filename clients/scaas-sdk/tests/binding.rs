@@ -5,7 +5,7 @@
 //! features of the reference library and `uniffi`; with `sync-api` too, the sync surface's own tests (module `sync`).
 use std::collections::BTreeSet;
 
-const MODULES: [&str; 8] = [
+const MODULES: [&str; 10] = [
     "Sdk",
     "Vault",
     "Account",
@@ -14,11 +14,28 @@ const MODULES: [&str; 8] = [
     "Confidential",
     "Dex",
     "Admin",
+    // user-profiles plan W7: the profile objects (src/profile_binding.rs), with feature `user-profile`
+    "UserProfiles",
+    "UserProfile",
 ];
 
-/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl <Module>` block of `src/`, the
+/// The objects a call hands out by `Arc`, which the list does not name: their calls are written by hand in every binding.
+const HANDLES: [&str; 10] = [
+    "Prepared",
+    "PreparedOrder",
+    "RegistryWrite",
+    "SeedBackup",
+    "UnsignedRegistration",
+    "AnonReceive",
+    "ZetherAnonViewKey",
+    "PqzAnonViewKey",
+    "PqzAnonTaxReview",
+    "PqzAnonLinkReview",
+];
+
+/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl` block of `objects` in `src/`, the
 /// binding modules and the calls of a feature outside the SDK's default ones excluded. A macro-made call reads as `$f`: [`entry_points`] names those.
-fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
+fn exported(asynchronous: bool, objects: &[&str]) -> BTreeSet<(String, String)> {
     let prefix = if asynchronous {
         "pub async fn "
     } else {
@@ -50,7 +67,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 if let Some(rest) = t.strip_prefix("impl ") {
                     let ty = rest.split([' ', '{']).next().unwrap_or("");
                     let ty = ty.rsplit("::").next().unwrap_or("").to_string();
-                    obj = MODULES.contains(&ty.as_str()).then_some(ty);
+                    obj = objects.contains(&ty.as_str()).then_some(ty);
                 } else if let (Some(o), Some(rest)) = (&obj, t.strip_prefix(prefix)) {
                     let f: String = rest
                         .chars()
@@ -82,25 +99,22 @@ fn exported_async() -> BTreeSet<(String, String)> {
         ("Sdk", "open"),
         ("Sdk", "spawn"),
         ("Sdk", "poll"),
-        // user-profiles UP6b: the profile layer's (`UserProfile::lock`), outside the binding surface in wave 1
+        // user-profiles UP6b: the profile layer's (`UserProfile::lock` closes it; plan W7 keeps it Rust-only)
         ("Sdk", "close"),
         ("Wallet", "native_sign"),
         ("Vault", "lock"),
         ("Vault", "lock_all"),
-        // user-profiles plan W3: the key lock's calls, bound with `ImportKey.key_passphrase` at W7's one regeneration
+        // user-profiles plan W3 / W7: its binding form is `ImportKey.key_passphrase` (`import_key` takes the key lock there)
         ("Vault", "import_key_locked"),
-        ("Vault", "unlock_key"),
-        ("Vault", "lock_key"),
-        ("Vault", "lock_key_separately"),
-        // user-profiles plan W4: the word to follow an imported operation, bound at W7's one regeneration
-        ("Op", "follow_imported"),
-        // user-profiles review B-2: a followed import's self-relay under its confirm, bound at W7's one regeneration
-        ("Op", "resend_imported"),
-        // owner 2026-11-30 (CLI-TUI-0013): a seed's imports as rows for the payer list, FRB-ignored too, bound at W7's one
-        // regeneration
+        // user-profiles plan W7: bound as the free `user_profiles_new` (its keychain and authenticator foreign)
+        ("UserProfiles", "new"),
+        // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
+        ("Sdk", "open_with_checkpoints"),
+        // owner 2026-11-30 (CLI-TUI-0013): a seed's imports as rows for the payer list, FRB-ignored too, bound at the bindings'
+        // next regeneration
         ("Vault", "imported_keys"),
     ];
-    exported(true)
+    exported(true, &MODULES)
         .into_iter()
         .filter(|(o, f)| !rust_only.contains(&(o.as_str(), f.as_str())))
         .collect()
@@ -153,19 +167,11 @@ fn every_typed_entry_point_is_listed() {
     );
 }
 
-/// Review B7: every plain `pub fn` of the SDK's module objects is exported by `binding.rs` (a method of the same object), or
-/// named Rust-only here.
-#[test]
-fn every_sync_call_is_exported() {
-    // Rust-only (the header of src/binding.rs): the platform authenticator in use, the heavy-job peak of a test; the load
-    // check's two values are free functions of the binding (`api_version`, `features`)
-    let rust_only = [
-        ("Sdk", "authenticator"),
-        ("Sdk", "heavy_peak"),
-        ("Sdk", "api_version"),
-        ("Sdk", "features"),
-    ];
-    let binding = std::fs::read_to_string("src/binding.rs").unwrap();
+/// `(object, call)` of every call `binding.rs` and `profile_binding.rs` write out, a blocking twin under its call's name.
+fn bound() -> BTreeSet<(String, String)> {
+    // the user profile objects' exports are src/profile_binding.rs's
+    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
+        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
     let mut exported_here = BTreeSet::new();
     let mut obj: Option<String> = None;
     for line in binding.lines() {
@@ -176,15 +182,67 @@ fn every_sync_call_is_exported() {
                 .map(|r| r.split([' ', '{']).next().unwrap_or("").to_string());
             continue;
         }
-        if let (Some(o), Some(rest)) = (&obj, t.strip_prefix("pub fn ")) {
+        if let (Some(o), Some(rest)) = (
+            &obj,
+            t.strip_prefix("pub fn ")
+                .or(t.strip_prefix("pub async fn ")),
+        ) {
             let f: String = rest
                 .chars()
                 .take_while(|c| c.is_alphanumeric() || *c == '_')
                 .collect();
-            exported_here.insert((o.clone(), f.trim_end_matches("_blocking").to_string()));
+            let f = f
+                .trim_start_matches("binding_")
+                .trim_end_matches("_blocking");
+            exported_here.insert((o.clone(), f.to_string()));
         }
     }
-    let sync = exported(false);
+    exported_here
+}
+
+/// Every call of a handle object is exported by hand in `binding.rs`; [`wasm_exports_every_binding_call`] holds the browser's to it.
+#[test]
+fn every_call_of_a_handle_object_is_exported() {
+    let mut calls = exported(false, &HANDLES);
+    calls.extend(exported(true, &HANDLES));
+    for o in HANDLES {
+        assert!(calls.iter().any(|(of, _)| of == o), "control: {o} is read");
+    }
+    let here = bound();
+    let missing: Vec<_> = calls.difference(&here).collect();
+    assert!(
+        missing.is_empty(),
+        "calls of a handle object without a binding export: {missing:?}"
+    );
+}
+
+/// Review B7: every plain `pub fn` of the SDK's module objects is exported by `binding.rs` (a method of the same object), or
+/// named Rust-only here.
+#[test]
+fn every_sync_call_is_exported() {
+    // Rust-only (the header of src/binding.rs): the platform authenticator in use, the heavy-job peak of a test; the load
+    // check's two values are free functions of the binding (`api_version`, `features`)
+    // user-profiles plan W7: the profile's stores for Rust app cores (`part_store`, `pqchat_part`), the Matrix store's key
+    // (it never crosses a language boundary), the closers (`on_lock`), the test hooks (`core`, `reseal_hook`)
+    let rust_only = [
+        ("Sdk", "authenticator"),
+        ("Sdk", "heavy_peak"),
+        ("Sdk", "api_version"),
+        ("Sdk", "features"),
+        // test-only (feature `test-fixtures`)
+        ("Sdk", "verify_at"),
+        ("UserProfile", "part_store"),
+        ("UserProfile", "pqchat_part"),
+        ("UserProfile", "matrix_store"),
+        ("UserProfile", "on_lock"),
+        ("UserProfile", "core"),
+        ("UserProfile", "reseal_hook"),
+        // the free test hooks after that block (this reader keeps the last `impl` until the next one)
+        ("UserProfile", "set_sdk_hook"),
+        ("UserProfile", "open_sets"),
+    ];
+    let exported_here = bound();
+    let sync = exported(false, &MODULES);
     assert!(
         sync.len() > 5,
         "control: the source is read ({})",
@@ -208,7 +266,6 @@ fn every_sync_call_is_exported() {
 /// `SeedBackup`) as `<object>_<method>(handle)`, a free function under its name. Read from the two sources.
 #[test]
 fn wasm_exports_every_binding_call() {
-    let handle_objects = ["Prepared", "PreparedOrder", "RegistryWrite", "SeedBackup"];
     let snake = |s: &str| {
         let mut o = String::new();
         for (i, c) in s.chars().enumerate() {
@@ -268,7 +325,7 @@ fn wasm_exports_every_binding_call() {
             if m.ends_with("_blocking") {
                 continue;
             }
-            want.insert(match handle_objects.contains(&o.as_str()) {
+            want.insert(match HANDLES.contains(&o.as_str()) {
                 true => (String::new(), format!("{}_{m}", snake(o))),
                 false => (o.clone(), m),
             });
@@ -324,6 +381,205 @@ fn wasm_exports_every_binding_call() {
         missing.is_empty(),
         "binding.rs exports without a JS export: {missing:?}"
     );
+}
+
+/// The calls and objects L6 Task 13 asserts by name beside the pool's own rows (ZAP-0077): the account review and its unsigned
+/// registration, the taxed balance calls, the auditor list and an auditor's read of a balance entry, the two linked sends and the
+/// re-made withdraw.
+const NAMED: [(&str, &str); 16] = [
+    ("Account", "review_register"),
+    ("Admin", "sign_zether_auditor_list_consent"),
+    ("Confidential", "pqz_audit_read"),
+    ("Confidential", "prepare_zether_tax_payment"),
+    ("Confidential", "zether_audit_read"),
+    ("Confidential", "zether_payment_auditors"),
+    ("Confidential", "zether_tax_credits"),
+    ("Confidential", "zether_tax_invoice"),
+    ("Confidential", "zether_tax_invoice_check"),
+    ("Confidential", "zether_tax_match"),
+    ("Confidential", "zether_tax_review"),
+    ("Confidential", "zether_tax_sent"),
+    ("Op", "resend_linked"),
+    ("Op", "revise"),
+    ("Op", "submit_bls_multi_linked"),
+    ("Op", "submit_linked"),
+];
+
+/// L6 Task 13: each of [`NAMED`] is a row with its twin, both pools' calls are the list's (ZAP-0086, PQP-0125).
+#[test]
+fn the_named_calls_are_rows() {
+    let list = scaas_sdk::binding::surface();
+    for (o, f) in NAMED {
+        let twin = format!("{f}_blocking");
+        assert!(
+            list.contains(&(o, f, twin.as_str())),
+            "{o}::{f} and its twin"
+        );
+    }
+    let pool = |of: &str| list.iter().filter(|r| r.1.starts_with(of)).count();
+    assert_eq!(pool("zether_anon_"), 45, "the Zether pool's rows");
+    assert_eq!(pool("pqz_anon_"), 54, "the PQZ pool's rows");
+}
+
+/// The lines of `src/binding_list.rs`: the rows, one per line.
+fn rows() -> Vec<String> {
+    let text = std::fs::read_to_string("src/binding_list.rs").unwrap();
+    let rows = text.lines().filter(|l| l.contains("async "));
+    rows.map(str::to_owned).collect()
+}
+
+/// §23.10, §28.10: a view key's bytes are a pool's one secret value, typed as a secret handle in every binding: UniFFI's is
+/// `SecretBytes`'s object, wasm's a pool handle no copy call takes, of a type per pool, so that neither pool's import lifts the
+/// other's. No other pool row and no pool record names one.
+#[test]
+fn a_view_keys_bytes_are_a_secret_handle() {
+    let secret = |l: &String| l.contains("PoolKeyBytes") || l.contains("SecretBytes");
+    let pool = |l: &String| l.contains("async zether_anon_") || l.contains("async pqz_anon_");
+    let got: Vec<String> = (rows().into_iter().filter(pool))
+        .filter(secret)
+        .map(|l| l.trim().to_owned())
+        .collect();
+    let mut want = vec![];
+    for (feature, call, ty, key) in [
+        ("zether-anon", "zether_anon", "ZetherAnon", "PoolKeyBytes"),
+        ("pqz", "pqz_anon", "PqzAnon", "PqzPoolKeyBytes"),
+    ] {
+        let row = |name: &str, types: String| {
+            let f = format!("{call}_view_key_{name}");
+            format!("#[cfg(feature = \"{feature}\")] async {f} / {f}_blocking {types};")
+        };
+        want.push(row(
+            "export",
+            format!(
+                "(scope: {ty}ViewScope, from: Option<Arc<{ty}ViewKey>>, check: String) -> {key}"
+            ),
+        ));
+        want.push(row(
+            "import",
+            format!("(bytes: {key}, scope: {ty}ViewScope, told: bool) -> Arc<{ty}ViewKey>"),
+        ));
+    }
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    assert_eq!(sorted(got), sorted(want));
+    let native = std::fs::read_to_string("src/binding.rs").unwrap();
+    for key in ["PoolKeyBytes", "PqzPoolKeyBytes"] {
+        assert!(native.contains(&format!("pub type {key} = Arc<SecretBytes>;")));
+    }
+    let files = |dir: &str, of: &str| {
+        let mut read = 0;
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            if !name.starts_with(of) || !name.ends_with(".rs") || name.ends_with("tests.rs") {
+                continue;
+            }
+            read += 1;
+            for l in std::fs::read_to_string(&p).unwrap().lines() {
+                let field = l.trim_start().starts_with("pub ") && !l.contains(" fn ");
+                assert!(!(field && l.contains("SecretBytes")), "{name}: {l}");
+            }
+        }
+        assert!(read > 10, "control: {dir}/{of}* is read ({read})");
+    };
+    files("src/confidential", "pool_");
+    files("src/confidential/pqz_pool", "");
+}
+
+/// Every file under `dir`, as one text in lower case without `_`: the generators spell a call `zether_anon_scan`,
+/// `zetherAnonScan` or `ZetherAnonScan`.
+fn spelt(dir: &str) -> String {
+    let mut out = String::new();
+    let mut stack = vec![std::path::PathBuf::from(dir)];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if let Ok(t) = std::fs::read_to_string(&p) {
+                out.push_str(&t.to_lowercase().replace('_', ""));
+            }
+        }
+    }
+    out
+}
+
+/// The committed surface of every language names every row of the list, the objects with their methods and the call that ends a
+/// preview (ZAP-0086, §23.8): a row without its regenerated languages fails here, before their generators' drift checks.
+#[test]
+fn every_language_names_the_lists_calls() {
+    let langs = [
+        ("dart", "bindings/dart/lib/src/rust"),
+        ("cpp", "bindings/cpp/generated"),
+        ("cs", "bindings/cs/generated"),
+        ("python", "bindings/python/generated"),
+        ("kotlin", "bindings/kotlin/generated"),
+        ("swift", "bindings/swift/generated"),
+        ("java", "bindings/java/generated"),
+        ("go", "bindings/go/generated"),
+    ];
+    let mut want: BTreeSet<String> = scaas_sdk::binding::surface()
+        .iter()
+        .map(|(_, f, _)| f.replace('_', ""))
+        .collect();
+    for name in [
+        "end_preview",
+        "zether_anon_ready",
+        "zether_anon_view_key_check_confirm",
+        "pqz_anon_view_key_import_notice",
+        "UnsignedRegistration",
+        "AnonReceive",
+        "ZetherAnonViewKey",
+        "PqzAnonViewKey",
+        "PqzAnonTaxReview",
+        "PqzAnonLinkAgain",
+        "PqzAnonLinkReview",
+    ] {
+        want.insert(name.to_lowercase().replace('_', ""));
+    }
+    for (lang, dir) in langs {
+        let text = spelt(dir);
+        assert!(text.len() > 100_000, "control: {lang} is read");
+        // the profile objects are another module's surface in Dart (`ffi/src/api/user_profile.rs`), under their own names
+        let missing: Vec<_> = (want.iter())
+            .filter(|f| !text.contains(f.as_str()))
+            .filter(|f| lang != "dart" || !profile_call(f))
+            .collect();
+        assert!(missing.is_empty(), "{lang} does not name {missing:?}");
+    }
+    let js = std::fs::read_to_string("src/wasm/js.rs").unwrap();
+    assert!(js.contains("pub fn end_preview(&self)"), "wasm");
+}
+
+/// Whether `f` (its `_` removed) is a call of the user profile objects alone.
+fn profile_call(f: &str) -> bool {
+    let list = scaas_sdk::binding::surface();
+    let mut of = list.iter().filter(|r| r.1.replace('_', "") == f).peekable();
+    of.peek().is_some() && of.all(|r| r.0.starts_with("UserProfile"))
+}
+
+/// The load check of the Dart binding, whose surface is generated with the pool, asks the library for the pool's bit: one built
+/// without it is `AbiMismatch`, never a missing symbol at a call.
+#[test]
+fn the_load_check_asks_the_pools_bit() {
+    let dart = std::fs::read_to_string("bindings/dart/lib/scaas_sdk.dart").unwrap();
+    let (_, rest) = dart.split_once("const int requiredFeatures =").unwrap();
+    let asked: u64 = (rest.split_once(';').unwrap().0.split('|'))
+        .map(|b| {
+            1u64 << b
+                .trim()
+                .strip_prefix("1 << ")
+                .unwrap()
+                .parse::<u32>()
+                .unwrap()
+        })
+        .fold(0, |a, b| a | b);
+    let vault = 1;
+    assert_eq!(asked & vault, vault, "control: the bits are read");
+    let pool = scaas_sdk::bits::ZETHER_ANON;
+    assert_eq!(asked & pool, pool, "zether-anon");
 }
 
 /// The sync surface (spec §16.1 (a′)) from Rust, as a foreign caller sees it: `open_blocking` over a sync store and
@@ -686,4 +942,47 @@ mod sync {
         );
         assert_eq!(refused(config()), None);
     }
+}
+
+/// Wave-2 review D-2: the FRB profile surface (`ffi/src/api/user_profile.rs`, written by hand) binds the same calls as the
+/// UniFFI one (`profile_binding.rs`'s rows of `binding::surface()`): the `pub` calls of `impl ProfilesHandle` and
+/// `impl ProfileHandle` equal those of `UserProfiles` and `UserProfile`, FRB's `events` (UniFFI's own call outside the
+/// objects' table) aside.
+#[cfg(feature = "user-profile")]
+#[test]
+fn frb_profile_surface_equals_the_uniffi_one() {
+    let src = std::fs::read_to_string("ffi/src/api/user_profile.rs").unwrap();
+    let mut frb = BTreeSet::new();
+    let mut obj = None;
+    for line in src.lines() {
+        if let Some(rest) = line.strip_prefix("impl ") {
+            obj = match rest.trim_end_matches(" {") {
+                "ProfilesHandle" => Some("UserProfiles"),
+                "ProfileHandle" => Some("UserProfile"),
+                _ => None,
+            };
+        } else if line == "}" {
+            obj = None;
+        } else if let Some(o) = obj {
+            let t = line.trim_start();
+            let f = t
+                .strip_prefix("pub async fn ")
+                .or_else(|| t.strip_prefix("pub fn "));
+            if let Some(f) = f.and_then(|f| f.split(['(', '<']).next()) {
+                if f != "events" {
+                    frb.insert((o.to_string(), f.to_string()));
+                }
+            }
+        }
+    }
+    let uniffi: BTreeSet<_> = scaas_sdk::binding::surface()
+        .into_iter()
+        .filter(|(o, _, _)| *o == "UserProfiles" || *o == "UserProfile")
+        .map(|(o, f, _)| (o.to_string(), f.to_string()))
+        .collect();
+    assert!(uniffi.len() > 20, "control: the UniFFI rows are read");
+    assert_eq!(
+        frb, uniffi,
+        "the FRB user-profile handles against the UniFFI objects"
+    );
 }

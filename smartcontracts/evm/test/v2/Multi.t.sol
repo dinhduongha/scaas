@@ -63,7 +63,7 @@ contract MultiTest is V2Fixture {
         assertEq(us.length, 3);
         assertEq(us[1], address(usdt));
         assertTrue(t.hasRole(4, nid(guardian)));
-        (uint96 num,,, uint8 d,) = t.legOf(address(usdc));
+        (uint96 num,,, uint8 d,,) = t.legOf(address(usdc));
         assertEq(num, 1e12);
         assertEq(d, 6);
     }
@@ -76,8 +76,8 @@ contract MultiTest is V2Fixture {
         assertEq(out, 30e18);
         assertEq(burned, 30e18);
         assertEq(dai.balanceOf(alice), 30e18);
-        (,, uint256 rc,,) = t.legOf(address(usdc));
-        (,, uint256 rd,,) = t.legOf(address(dai));
+        (,, uint256 rc,,,) = t.legOf(address(usdc));
+        (,, uint256 rd,,,) = t.legOf(address(dai));
         assertEq(rc, 100e6);
         assertEq(rd, 20e18);
         assertEq(t.collateralValue(), 120e18);
@@ -162,7 +162,7 @@ contract MultiTest is V2Fixture {
         vm.prank(guardian);
         vm.expectRevert(abi.encodeWithSelector(IWrappedToken.WrapDisabledFor.selector, address(usdt)));
         t.disableWrap(address(usdt), "again", EnvKit.codeUidOf(address(t)));
-        (,,,, bool enabled) = t.legOf(address(usdt));
+        (,,,, bool enabled,) = t.legOf(address(usdt));
         assertFalse(enabled);
         // inflow refused, exit open
         usdt.mint(alice, 1e6);

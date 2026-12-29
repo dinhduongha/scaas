@@ -1,7 +1,7 @@
 package uniffi.scaas_sdk;
 
 /**
- * `prepare_register`: the UA key `key` (a seed's `KeyRef::Ua`) registered on `chain`, its writes self-relayed by `payer` (a
+ * `review_register`: the UA key `key` (a seed's `KeyRef::Ua`, or a stored key row) registered on `chain`, its writes self-relayed by `payer` (a
  * native `evm` key).
  */
 public class Register {

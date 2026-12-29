@@ -9,7 +9,8 @@ parts a slot and 32 in all; a bulk of at most 82,080 bytes and 72 fragments in Q
 file of at most 512 KiB whose blob stays within the hand-off import's JSON cap; at most 2 · k + 16 fountain frames held; one payload held at a time, a foreign part
 dropped; a `.scaasqr` file 512 KiB and 128 lines; images 8,192 pixels a side and 64 MiB decoded in their colour type, one frame
 at a time, at most 256 frames and 128 files per import. Unknown or missing fields, a wrong type, a non-canonical encoding and
-trailing bytes are refused. A payload above a QR bound has no QR or `.scaasqr` form: its file form is the hand-off blob's JSON.
+trailing bytes are refused. A payload above a QR bound has no QR or `.scaasqr` form. Only a `signed-op` can
+fall back to the hand-off blob's JSON file within the import bounds.
 One fuzz target covers every decode path.
 **Status.** SPECIFIED, nothing built. UNAUDITED.
 **Why.** A QR or an image file is attacker-chosen input; a stack overflow or an unbounded allocation in a scanner aborts the app.

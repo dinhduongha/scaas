@@ -35,6 +35,15 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
 const REPO: &str = "bench hurt jump file august wise shallow faculty impulse spring exact slush thunder author capable act festival slice deposit sauce coconut afford frown better";
 /// records.json `pqvAccount`'s mnemonic (public test words): member B
 const OTHER: &str = "math street property crazy mercy device click story exist velvet cute angle unusual satisfy limit copy resource media rough deal fragile panther acoustic agent";
@@ -75,34 +84,50 @@ async fn anvil() -> (Anvil, String) {
     anvil_on(31337).await
 }
 
+/// The hardfork: [`hardfork`]; once it answers, the live fork gate ([`fork_gate`]), before any broadcast.
 async fn anvil_on(chain_id: u64) -> (Anvil, String) {
+    anvil_at(chain_id, &hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`anvil_on`] at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil stopped.
+async fn anvil_at(chain_id: u64, fork: &str) -> Result<(Anvil, String), String> {
+    use std::io::BufRead;
     let want = chain_id.to_string();
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let rpc = format!("http://127.0.0.1:{port}");
+    // `--port 0`: anvil binds its own port and prints it; a port picked free here and released before anvil binds it can go
+    // to a parallel test's anvil
     let mut a = Anvil(
         Command::new("anvil")
             .args([
                 "--chain-id",
                 &want,
                 "--hardfork",
-                "amsterdam",
+                fork,
                 "--gas-limit",
                 "200000000",
                 "--code-size-limit",
                 "65536",
                 "--port",
-                &port.to_string(),
-                "--silent",
+                "0",
             ])
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
             .expect("anvil in PATH"),
     );
+    let mut lines = std::io::BufReader::new(a.0.stdout.take().unwrap()).lines();
+    let addr = lines
+        .by_ref()
+        .map_while(Result::ok)
+        .find_map(|l| {
+            l.strip_prefix("Listening on ")
+                .map(|x| x.trim().to_string())
+        })
+        .expect("anvil printed no `Listening on` line");
+    // anvil logs every call to stdout: keep draining it so a full pipe never blocks it
+    std::thread::spawn(move || lines.for_each(drop));
+    let rpc = format!("http://{addr}");
     for _ in 0..100 {
         assert!(a.0.try_wait().unwrap().is_none(), "anvil exited");
         let id = Command::new("cast")
@@ -110,11 +135,59 @@ async fn anvil_on(chain_id: u64) -> (Anvil, String) {
             .output();
         if id.is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == want)
         {
-            return (a, rpc);
+            fork_gate(&rpc)?;
+            return Ok((a, rpc));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("anvil never answered");
+}
+
+/// The anvil's hardfork: `SCAAS_TEST_HARDFORK` (test code only, so the refusal case can run), else amsterdam.
+fn hardfork() -> String {
+    std::env::var("SCAAS_TEST_HARDFORK").unwrap_or_else(|_| "amsterdam".into())
+}
+
+/// The live fork gate (spec 2026-12-21-pq-kind-path KP-23, plan Task 6) on `rpc`, after its anvil is up and before the
+/// harness's first broadcast: `smartcontracts/evm/script/fork_live_gate.py` from the deploy key's address, `--out out`
+/// (the probe built into the out directory the harness's `forge script` uses; the anvil's chain id and block 0 hash read
+/// from it). Ok(the pass line), or Err(the refusal line and the deploy key's nonce on that anvil). One gate at a time in
+/// a test binary (the probe's build writes one out directory).
+fn fork_gate(rpc: &str) -> Result<String, String> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = GATE.lock().unwrap_or_else(|e| e.into_inner());
+    let o = Command::new("python3")
+        .current_dir(sc())
+        .args([
+            "-I",
+            "script/fork_live_gate.py",
+            rpc,
+            "--from",
+            DEPLOYER_ADDRESS,
+            "--out",
+            "out",
+        ])
+        .output()
+        .map_err(|e| format!("[fork-gate] FAIL python3: {e}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let line = text
+        .lines()
+        .find(|l| l.contains("[fork-gate]"))
+        .unwrap_or(text.trim())
+        .to_string();
+    if o.status.success() {
+        return Ok(line);
+    }
+    let nonce = Command::new("cast")
+        .args(["nonce", "--rpc-url", rpc, DEPLOYER_ADDRESS])
+        .output()
+        .map(|n| String::from_utf8_lossy(&n.stdout).trim().to_string())
+        .unwrap_or_else(|e| format!("unread ({e})"));
+    Err(format!("{line}; the deploy key's nonce: {nonce}"))
 }
 
 fn deploy(rpc: &str) -> Value {
@@ -203,7 +276,18 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         key: "anvil".into(),
         family: Family::Evm,
         chain_id: Some(chain_id),
-        chain_uid: cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]),
+        // the word block 0 and the chain id derive (NET-ALL-0022)
+        chain_uid: {
+            let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+            let g: [u8; 32] = alloy::hex::decode(g.trim_start_matches("0x"))
+                .unwrap()
+                .try_into()
+                .unwrap();
+            format!(
+                "0x{}",
+                alloy::hex::encode(scaas_ua::chain_uid(&g, chain_id))
+            )
+        },
         rpc: vec![EndpointConfig {
             url: rpc.to_string(),
             class: scaas_rpc::Class::Named,
@@ -222,7 +306,7 @@ fn profile_of(rpc: &str, chain_id: u64, registry: &str, factory: &str) -> ChainP
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
-        gas_opt_in: vec![],
+        gas_opt_in: vec!["reference".into()],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
@@ -319,20 +403,27 @@ async fn register(d: &Device, key: &KeyRef) {
 
 async fn register_on(d: &Device, key: &KeyRef, chain: &str) {
     let acc = d.sdk.account();
-    let writes = acc
-        .prepare_register(Register {
+    let writes = reviewed_and_signed(
+        &acc,
+        Register {
             key: key.clone(),
             chain: chain.into(),
             attrs: RegisterAttrs {
                 pqz_key: false,
                 kem: true,
+                payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
             },
             payer: d.payer.clone(),
-        })
-        .await
-        .unwrap();
+        },
+    )
+    .await
+    .unwrap();
     for w in writes {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w.clone(), q).await.unwrap();
         let s = follow(&d.sdk, op).await;
         assert!(matches!(s, OpState::Landed { .. }), "{}: {s:?}", w.entry());
@@ -515,9 +606,10 @@ impl Net for Seam {
         s: &str,
         a: Value,
         p: KeyRef,
+        k: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.calls.lock().unwrap().push("call".into());
-        self.inner.call(c, ct, s, a, p).await
+        self.inner.call(c, ct, s, a, p, k).await
     }
     async fn quote(
         &self,
@@ -1368,7 +1460,11 @@ async fn kem_rotation_and_msig_admin() {
         .unwrap()
         .expect("version 1 not stored yet");
     let acc = db.sdk.account();
-    let q = acc.quote_registry_write(w.clone()).await.unwrap();
+    let q = acc
+        .quote_registry_write(w.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
     let op = acc.submit_registry_write(w, q).await.unwrap();
     assert!(matches!(follow(&db.sdk, op).await, OpState::Landed { .. }));
     assert!(
@@ -1502,7 +1598,11 @@ async fn kem_rotation_and_msig_admin() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
     }
@@ -1555,7 +1655,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
         {
-            let q = acc.quote_registry_write(w.clone()).await.unwrap();
+            let q = acc
+                .quote_registry_write(w.clone())
+                .await
+                .unwrap()
+                .expect("not stored yet");
             let op = acc.submit_registry_write(w, q).await.unwrap();
             assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         }
@@ -1570,7 +1674,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         let pa = PqVault::new(da.sdk.clone()).unwrap();
@@ -1613,7 +1721,11 @@ async fn kem_rotation_and_msig_admin() {
             .await
             .unwrap()
             .expect("not accepted yet");
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&da.sdk, op).await, OpState::Landed { .. }));
         assert!(
@@ -1789,7 +1901,8 @@ fn deploy_line(rpc: &str, chain_id: u64) -> (Value, String) {
 
 /// Controller call 2026-11-22 (CLI-PQV-0015, F2): PqVault's dedicated path on a registry line of two generations (its own
 /// anvil at anvil's chain id 31337: the SDK takes the head as final only there, owner 2026-11-23, T26 B-22; chain 31930
-/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1, where the FN-DSA-512 UA and the `msig` M of it and a
+/// before 2026-11-27). The chain profile `g2` binds generation 2, `g1` generation 1 (each in its own SDK: one word names one
+/// chain, NET-ALL-0025), where the FN-DSA-512 UA and the `msig` M of it and a
 /// native EVM key are registered (generation 2 holds neither). Through `g2`: M's chain-bound record is signed with its native
 /// member over `UAAuth` in generation 1's domain (M's holder), generation 2's `requireAuthorized` forwards it there and
 /// accepts it, and `verify_pqvault_record` agrees; the native key signing alone is generation 2's (its own check); the same
@@ -1820,7 +1933,10 @@ async fn pqvault_records_on_a_two_generation_line() {
     p1.key = "g1".into();
     let mut p2 = profile_of(&rpc, CHAIN, &gen2, &factory);
     p2.key = "g2".into();
-    let d = device_with(&rpc, vec![p1, p2], REPO).await;
+    // one chain, one word (NET-ALL-0025, NET-ALL-0022): the two generations' chain profiles share the chain's `chain_uid`, so
+    // each is opened in its own SDK over the same words (`d` through g1, `d2` through g2)
+    let d = device_with(&rpc, vec![p1], REPO).await;
+    let d2 = device_with(&rpc, vec![p2], REPO).await;
     let ka = KeyRef::Ua {
         seed: d.seed.clone(),
         kind: FNDSA512,
@@ -1891,7 +2007,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap()
     {
-        let q = acc.quote_registry_write(w.clone()).await.unwrap();
+        let q = acc
+            .quote_registry_write(w.clone())
+            .await
+            .unwrap()
+            .expect("not stored yet");
         let op = acc.submit_registry_write(w, q).await.unwrap();
         assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
     }
@@ -1990,13 +2110,51 @@ async fn pqvault_records_on_a_two_generation_line() {
         chain: chain.into(),
         purpose: None,
     };
-    let ms = KeyRef::Msig {
-        ua: m.clone(),
-        slots: slots.clone(),
+    // the same keys in `d2`'s vault (the same words under its own seed id)
+    let re = |k: &KeyRef| match k {
+        KeyRef::Ua {
+            kind,
+            account,
+            index,
+            ..
+        } => KeyRef::Ua {
+            seed: d2.seed.clone(),
+            kind: *kind,
+            account: *account,
+            index: *index,
+        },
+        KeyRef::Native { network, index, .. } => KeyRef::Native {
+            seed: d2.seed.clone(),
+            network: network.clone(),
+            index: *index,
+        },
+        _ => unreachable!(),
     };
+    let native2 = re(&native);
+    let slots2: Vec<MsigSlot> = slots
+        .iter()
+        .map(|x| match x {
+            MsigSlot::Member { index, key } => MsigSlot::Member {
+                index: *index,
+                key: re(key),
+            },
+            _ => unreachable!(),
+        })
+        .collect();
+    let ms2 = KeyRef::Msig {
+        ua: m.clone(),
+        slots: slots2.clone(),
+    };
+    // generation 1's own native record through g1 (`d`), signed before g2's core opens (one live core per app's labels)
+    let s1 = core
+        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
+        .await
+        .unwrap();
+    drop(core);
+    let core2 = PqVault::scope(&d2.sdk).unwrap();
     // M, chain-bound through generation 2: its native member in generation 1's domain
-    let sm = core
-        .sign_pqvault_record(ms.clone(), cb("g2"), None, tb.clone())
+    let sm = core2
+        .sign_pqvault_record(ms2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
@@ -2007,11 +2165,11 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requireAuthorized", &m, &hex(&p_v.0), &twin(&sm)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), cb("g2"), tb.clone(), app_sig(&sm))
         .await
         .unwrap());
-    assert!(!core
+    assert!(!core2
         .verify_pqvault_record(
             "g2".into(),
             m.clone(),
@@ -2022,22 +2180,18 @@ async fn pqvault_records_on_a_two_generation_line() {
         .await
         .unwrap());
     // the native key alone, chain-bound: generation 2's own domain; through g1 generation 1's, which generation 2 refuses
-    let sn = core
-        .sign_pqvault_record(native.clone(), cb("g2"), None, tb.clone())
+    let sn = core2
+        .sign_pqvault_record(native2.clone(), cb("g2"), None, tb.clone())
         .await
         .unwrap();
     assert!(
         accepts(&gen2, "requireAuthorized", &nid, &hex(&p_v.0), &sn),
         "a native id in generation 2's domain"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), nid.clone(), cb("g2"), tb.clone(), app_sig(&sn))
         .await
         .unwrap());
-    let s1 = core
-        .sign_pqvault_record(native.clone(), cb("g1"), None, tb.clone())
-        .await
-        .unwrap();
     assert_ne!(s1.signature, sn.signature);
     assert!(
         accepts(&gen1, "requireAuthorized", &nid, &hex(&p_v.0), &s1),
@@ -2048,8 +2202,8 @@ async fn pqvault_records_on_a_two_generation_line() {
         "generation 1's domain refused by generation 2"
     );
     // M's portable record, its records named on g2: requirePortableApp forwards it to the holder
-    let sp = core
-        .sign_pqvault_record(ms, AppPath::Portable, Some("g2".into()), tv.clone())
+    let sp = core2
+        .sign_pqvault_record(ms2, AppPath::Portable, Some("g2".into()), tv.clone())
         .await
         .unwrap();
     assert!(accepts(
@@ -2063,7 +2217,7 @@ async fn pqvault_records_on_a_two_generation_line() {
         !accepts(&gen2, "requirePortableApp", &m, &hex(&app_id.0), &twin(&sp)),
         "the twin"
     );
-    assert!(core
+    assert!(core2
         .verify_pqvault_record("g2".into(), m.clone(), AppPath::Portable, tv, app_sig(&sp))
         .await
         .unwrap());
@@ -2084,7 +2238,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // a generic app's scope (PqVault's purpose is its dedicated path's only)
     let gen_app = format!("0x{}", "5a".repeat(32));
     let gc = scaas_sdk::app_core::AppCore::new(
-        d.sdk.clone(),
+        d2.sdk.clone(),
         scaas_sdk::app_core::AppDesc {
             app_id: Some(gen_app.clone()),
             name: "E2E App".into(),
@@ -2102,7 +2256,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     )
     .0);
     let gn = gc
-        .sign_app_record(native.clone(), cb("g2"), note.clone())
+        .sign_app_record(native2.clone(), cb("g2"), note.clone())
         .await
         .unwrap();
     assert!(
@@ -2139,6 +2293,7 @@ async fn pqvault_records_on_a_two_generation_line() {
     // F2, (120)), signed by both slots of the stored structure. Threshold 2 -> 1 lets the native member authorize alone: M is
     // no longer PQ-eligible, which the chain refuses (UA-6 U3, `msigBound`'s `UAPqzHolder`), its reason kept (decision (161))
     // `pq`: the PQ member's weight (the native one weighs 1)
+    let acc2 = d2.sdk.account();
     let update = |pq: u16, threshold: u16| {
         let mut members = st.members.clone();
         for m in members.iter_mut().filter(|m| m.kind == FNDSA512) {
@@ -2146,30 +2301,47 @@ async fn pqvault_records_on_a_two_generation_line() {
         }
         let structure = msig_structure(members, threshold).unwrap();
         let block: u64 = cast(&["block-number", "--rpc-url", &rpc]).parse().unwrap();
-        acc.prepare_update_msig(scaas_sdk::account::UpdateMsig {
+        acc2.prepare_update_msig(scaas_sdk::account::UpdateMsig {
             chain: "g2".into(),
             ua: m.clone(),
             structure,
             enabled: vec![0, 1],
             valid_until_block: block + 100,
-            slots: slots.clone(),
-            payer: d.payer.clone(),
+            slots: slots2.clone(),
+            payer: d2.payer.clone(),
             verifier: false,
             family_without_update: false,
         })
     };
     let plan = update(1, 1).await.unwrap();
-    let e = acc.quote_registry_write(plan.write).await.unwrap_err();
+    // a check past the signature's: the quote sends no signature (CLI-SDK-0030), so it is met once the send is confirmed, by
+    // the sender's simulation: kept, not sent
+    let q = acc2.quote_registry_write(plan.write.clone()).await;
+    let q = q.unwrap().expect("not stored yet");
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    let mut why = None;
+    for _ in 0..120 {
+        why = d2.sdk.op().refusal(op.clone()).await.unwrap();
+        if why.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
+    let why = why.expect("refused by its simulation");
     assert!(
-        format!("{e:?}").contains("UAPqzHolder") || format!("{e:?}").contains("5c98ad17"),
-        "the chain's reason: {e:?}"
+        why.contains("UAPqzHolder") || why.contains("5c98ad17"),
+        "the chain's reason: {why}"
     );
     // the twin: the PQ member weighs 2, threshold 2: every quorum holds it, M stays PQ-eligible
     let plan = update(2, 2).await.unwrap();
-    let q = acc.quote_registry_write(plan.write.clone()).await.unwrap();
-    let op = acc.submit_registry_write(plan.write, q).await.unwrap();
-    assert!(matches!(follow(&d.sdk, op).await, OpState::Landed { .. }));
-    let st = acc.msig_state("g2".into(), m.clone()).await.unwrap();
+    let q = acc2
+        .quote_registry_write(plan.write.clone())
+        .await
+        .unwrap()
+        .expect("not stored yet");
+    let op = acc2.submit_registry_write(plan.write, q).await.unwrap();
+    assert!(matches!(follow(&d2.sdk, op).await, OpState::Landed { .. }));
+    let st = acc2.msig_state("g2".into(), m.clone()).await.unwrap();
     assert!(st.version == 1 && st.active, "{st:?}");
     say("M's updateMsig with its native member landed at generation 1");
 }
@@ -2328,4 +2500,19 @@ async fn file_item_on_arweave() {
     let opened = pv.open_file(&u, &v4, object).unwrap();
     assert_eq!(opened.with(|b| b.to_vec()), bytes);
     say("a rename kept against a delete opens");
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, plan Task 6): the harness refuses an anvil at osaka by the live fork gate's name,
+/// before any broadcast (the deploy key's nonce 0, read before the anvil stops).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore = "needs anvil, forge, cast and python3 (local)"]
+async fn fork_gate_refuses_osaka() {
+    let e = match anvil_at(31337, "osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
 }

@@ -15,12 +15,14 @@ scripts/vendor.sh install kat research     # the owner's machine: the KAT / cros
 scripts/vendor.sh check kat research       # (CI: the pqz job fetches and checks them, nothing runs them)
 ```
 
-**Groups.** `core`: the Falcon sources of `ua-rs` (falcon-rs 0.4.0 and 0.3.1; the PQClean C left on 2026-11-29 for
+**Groups.** `core`: Aerie and Akita (the `fndsa512-multi` core; a git package may carry patch files in `<name>.local/`, which
+`install` applies after it has checked the pristine tree, CTR-PQZ-0049), the Falcon sources of `ua-rs` (falcon-rs 0.4.0 and 0.3.1; the PQClean C left on 2026-11-29 for
 `clients/ua-rs/legacy/pqclean-falcon-seeded/`) and the forge libraries of `smartcontracts/evm`; `install core` also
 links `smartcontracts/evm/lib/openzeppelin-contracts` and `lib/forge-std` to them (relative links inside the tree, so
 forge's remappings and every source unit name stay `lib/...`; `check` requires the links; a real directory there, the old
 `scripts/evm_libs.sh` copy, is refused with `LINK_IS_A_DIRECTORY`). `kat`: upstream LaZer for the pqz-core KAT and
-cross-check scripts. `research`: the lattice estimators of `pqz-core/pqzl/params` and `params/sets/make.sh`. Since TODO
+cross-check scripts. `research`: the lattice estimators of `pqz-core/pqzl/params` and `params/sets/make.sh`; LaBRADOR, LaZer `b958e24` and
+SIMDe for `pqz-core/research/labrador-spike`. Since TODO
 8b-9 (4b) (2026-11-27) every third-party source the repository builds or runs is here; npm / cargo / Python packages and CI
 tool binaries stay with their own lockfiles and pins.
 
@@ -50,9 +52,14 @@ is `git write-tree` over every file of the directory, so a committed copy and an
 | `falcon-rs-0.3.1/` ([VENDORED](falcon-rs-0.3.1.VENDORED.md)) | falcon-rs 0.3.1 (MIT), the round-3 Falcon port, as published minus `.cargo-ok` / `.cargo_vcs_info.json` | crate sha256 `97afa6b3…`, tree `315fb462…` | what falcon-rs 0.4.0's `round3` re-exports (the code `clients/ua-rs` runs) |
 | `openzeppelin-contracts-5.7.0/` ([VENDORED](openzeppelin-contracts-5.7.0.VENDORED.md)) | OpenZeppelin Contracts v5.7.0 at `cab19933` (MIT), git, no submodules | commit, sha256 `6a782549…`, tree `81034bc5…` | `smartcontracts/evm` through `lib/openzeppelin-contracts` (CTR-GEN-01) |
 | `forge-std-1.17.0/` ([VENDORED](forge-std-1.17.0.VENDORED.md)) | forge-std v1.17.0 at `f3dae6e6` (MIT / Apache-2.0), git | commit, sha256 `4cc0357b…`, tree `1b681a9f…` | `smartcontracts/evm` tests and scripts through `lib/forge-std` |
+| `aerie-49b6c21/` ([VENDORED](aerie-49b6c21.VENDORED.md)) | Aerie at `49b6c21` (MIT / Apache-2.0), git, with our patch files in `aerie-49b6c21.local/` (the join to the vendored Akita, the ARCH-POS-0030 lock moves, the catalog audit's pin check of the vendored Akita, the round-3 framing and identifiers, the wasm32 clock, upstream's tests on round-3 fixtures) | commit, sha256 `df286bfe…`, tree `49afbe35…` (pristine `72b9d45d…`) | `pqz-core/fndsa-multi`: the `fndsa512-multi` aggregate (CTR-PQZ-0049) |
+| `akita-e023b6a/` ([VENDORED](akita-e023b6a.VENDORED.md)) | Akita at `e023b6a` (Apache-2.0 / MIT), git, its one submodule not fetched, with our patch file in `akita-e023b6a.local/` (the min-entropy check in integers, owner 2026-12-14; the 64-bit constant and the wasm32 clock) | commit, sha256 `65a593a6…`, tree `132974cf…` (pristine `9a546099…`) | Aerie's crates, by path (CTR-PQZ-0049) |
 | `lazer-3330e48/` ([VENDORED](lazer-3330e48.VENDORED.md)) | upstream LaZer at `3330e48` (MIT), git, no submodules | commit, sha256 `d84efa27…`, tree `930143bf…` | `pqzl/kat/build-lazer-dump.sh`, `artifact/reproduce.sh --upstream`, `research/upstream/`, `params/sets/make.sh` (group `kat`) |
 | `leaky-LWE-Estimator-0a9caf8/` ([VENDORED](leaky-LWE-Estimator-0a9caf8.VENDORED.md)) | DDGR20's estimator at `0a9caf8`, git | commit, sha256 `200aa5fd…`, tree `ff8f143c…` | the hint scripts of `pqz-core/pqzl/params`, `make.sh` `e_s1` (group `research`) |
 | `lattice-estimator-53da598/` ([VENDORED](lattice-estimator-53da598.VENDORED.md)) | lattice-estimator at `53da598` (LGPL-3.0+), git | commit, sha256 `6e44b984…`, tree `7cb765ba…` | every estimate of `pqz-core/pqzl/params`, `make.sh` `e_s1` (group `research`) |
+| `labrador-c1ae0e6/` ([VENDORED](labrador-c1ae0e6.VENDORED.md)) | LaBRADOR at `c1ae0e6` (Apache-2.0), git | commit, sha256 `26591c51…`, tree `8abd8ecc…` | `pqz-core/research/labrador-spike` (group `research`) |
+| `lazer-b958e24/` ([VENDORED](lazer-b958e24.VENDORED.md)) | LaZer at `b958e24` (MIT), git, its LaBRADOR submodule not fetched | commit, sha256 `5d7b1036…`, tree `57d6c9dd…` | `pqz-core/research/labrador-spike` (group `research`) |
+| `simde-0.8.2/` ([VENDORED](simde-0.8.2.VENDORED.md)) | SIMDe v0.8.2 at `71fd833` (MIT), git | commit, sha256 `8b80fffa…`, tree `21fb1da8…` | `pqz-core/research/labrador-spike`: LaBRADOR without AVX-512 (group `research`) |
 
 Rules: a new version is a new directory and a new pin row from the published package, never an edit in place; a script
 that builds a git package clones it and builds in the clone. Code here

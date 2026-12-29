@@ -1,0 +1,12 @@
+PQZ anonymity spike, review fix round: the pool hash per set and variant in Solidity (forge, Foundry 1.9.0, solc 0.8.38,
+Amsterdam, isolate = true); command: cd smartcontracts/evm && ../../scripts/capped forge test --match-path 'test/research/pool/*' -vv;
+tree 602969076 (the Solidity unchanged since the P2 commit); full log local (runs/fix-forge.log, git-ignored). [measured]
+A-3: each permutation now refuses a word >= q (+506 gas per permutation against R3). One harness (PoolHashBase.sol) at every set (A-5).
+
+suite | set | variant | permutation | compression | insert 1 | inserts 2-8 | tests passed
+PoolHashN2048 | n2048-kmax1024 | mds (default) | 134,775 | 139,051 | 5,437,540 | 5,375,643-5,417,098 | 5
+PoolHashN2048P2 | n2048-kmax1024 | p2 | 86,118 | 90,394 | 3,880,516 | 3,818,619-3,860,074 | 5
+PoolHashN2304 | n2304-kmax4096 | mds (default) | 138,147 | 142,423 | 5,545,492 | 5,483,571-5,525,026 | 5
+PoolHashN2304P2 | n2304-kmax4096 | p2 | 89,490 | 93,766 | 3,988,468 | 3,926,547-3,968,002 | 5
+PoolHashN2560 | n2560-kmax16384 | mds (default) | 141,519 | 145,795 | 5,653,468 | 5,591,559-5,633,014 | 5
+PoolHashN2560P2 | n2560-kmax16384 | p2 | 92,862 | 97,138 | 4,096,444 | 4,034,535-4,075,990 | 5

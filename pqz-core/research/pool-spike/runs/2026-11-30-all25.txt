@@ -1,0 +1,27 @@
+PQZ pool hash, Codex ALL review fix round, row ALL-25 (P3): what gen_params.py --check and the forge KAT test detect.
+Research code, UNAUDITED. Full outputs local (runs/all25-*.log, git-ignored). Forge 1.9.0, isolate = true.
+Changes: gen_params.py kat_check requires the exact tag sets of the pool spec (PQP-11: sponge 1-6, 8; tagged
+compressions 7, 9, 10, 11, 12) and recomputes every tree row (roots[0] the empty root, roots[k + 1] after leaves[0..k])
+with its own permutation; PoolHashBase.sol test_kat requires exactly five tagged-compression rows with tags 7, 9, 10,
+11, 12 in order (was: at least four, any tags); src/hash.rs TAG_NF_LINEAGE comment C_10(rho, nk) (was C_10(nk, rho)).
+No vector, constant or generated file changes.
+
+red lines (before the fix; a mutated copy of the n2304-kmax4096 vectors, the driver kept outside the repository):
+  gen_params.kat_check: "tag-12 row removed: 0 refused", "intermediate root 3 changed: 0 refused", "label sponge row removed: 0 refused"
+  forge test_kat (PoolHashN2304) with the tag-12 row removed: [PASS] (the old assertGe(nt, 4))
+after: 1 refused each (tagged compression tags / tree root 3 / sponge tags); forge [FAIL: tagged compression rows: 4 != 5]
+
+step | rc | counts
+gen_params.py --check | 0 | every file byte-identical; per set and variant 12 permutations, 4 compressions, 9 sponges, 5 tagged compressions, 1 lineage row, 6 tree roots, 0 differ
+cargo test --test hash, 3 sets x 2 variants | 0 | 12 passed each
+cargo clippy --all-targets -D warnings (n2304-kmax4096) | 0 | clean
+forge test test/research/pool/* | 0 | 6 suites x 8 passed
+format.sh --check rust sol | 0 | ok; py: ruff 0.17.6 (uvx) format --check + check gen_params.py ok (the tools-dir ruff is 0.16.4, below the pin)
+mutants (one change each, then restored) | - | 7/7 killed:
+  P1 sponge tag-set check removed: label sponge row removed accepted
+  P2 tagged-compression tag check removed: tag-12 row removed accepted
+  P3 tree root k over leaves[:k + 1]: positive control refused
+  P4 tree root comparison skipped: intermediate root changed accepted
+  P5 a missing sibling as the level-0 empty node: positive control refused
+  S1 forge count back to assertGe(nt, 4): tag-12 row removed [PASS]
+  S2 forge tag comparison removed (count 5 kept): tag-12 row replaced by a copy of tag 11 [PASS]; the fixed test fails it "tagged compression tag: 11 != 12"

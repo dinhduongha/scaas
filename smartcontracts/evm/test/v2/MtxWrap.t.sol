@@ -89,7 +89,7 @@ contract MtxWrapTest is V2Fixture {
         assertEq(w.balanceOf(alice), 2997);
         assertEq(w.balanceOf(relayer), 3);
         assertEq(u.balanceOf(address(w)), 1000);
-        (,, uint256 reserve,,) = w.legOf(address(u));
+        (,, uint256 reserve,,,) = w.legOf(address(u));
         assertEq(reserve, 1000);
         assertEq(u.allowance(alice, address(w)), 0);
         assertEq(u.pulled(u.tradeOrderDigest(DexLegs.asTrade(o))), 1000);
@@ -255,6 +255,35 @@ contract MtxWrapTest is V2Fixture {
         x.mtxWrapOrder(address(u), o, sig);
     }
 
+    /// The wrap remainder (owner 2026-12-04): the signed order is filled for `used` only, the multiple of the 1000-unit wrap
+    /// unit; the other 500 stay with the holder (the order stays open for them). Red before the rule: 1500 pulled, 500 locked.
+    function test_mtxWrapOrder_pullsOnlyTheMultiple() public {
+        WrappedToken x = _single(address(u), 0, 1, 1000, _fixedRate());
+        ITradeToken.UAWrapOrder memory o = _order(1500, 1, 0);
+        o.wrappedToken = address(x);
+        o.minFill = 1000;
+        IUARegistry.UASig memory sig = _sig(o);
+        uint256 before = u.balanceOf(alice);
+        assertEq(x.mtxWrapOrder(address(u), o, sig), 1);
+        assertEq(u.balanceOf(alice), before - 1000, "500 stay with the holder");
+        assertEq(u.balanceOf(address(x)), 1000);
+        (,, uint256 reserve,,,) = x.legOf(address(u));
+        assertEq(reserve, 1000);
+        assertEq(u.pulled(u.tradeOrderDigest(DexLegs.asTrade(o))), 1000);
+    }
+
+    /// A fill-or-kill order of a non-multiple is refused by the underlying (its `minFill`), nothing locked.
+    function test_mtxWrapOrder_fillOrKillNonMultipleRefused() public {
+        WrappedToken x = _single(address(u), 0, 1, 1000, _fixedRate());
+        ITradeToken.UAWrapOrder memory o = _order(1500, 1, 0); // minFill = amount
+        o.wrappedToken = address(x);
+        IUARegistry.UASig memory sig = _sig(o);
+        vm.expectRevert(
+            abi.encodeWithSelector(ITradeToken.BelowMinFill.selector, u.tradeOrderDigest(DexLegs.asTrade(o)))
+        );
+        x.mtxWrapOrder(address(u), o, sig);
+    }
+
     function test_mtxWrapOrder_escrowFlagIsRefusedByTheUnderlying() public {
         ITradeToken.UAWrapOrder memory o = _order(1000, 3000, 0);
         o.flags = 3; // IOC | ESCROW: Path B wants a (amount, 0, 0) fill, the wrapper passes the price
@@ -281,7 +310,7 @@ contract MtxWrapTest is V2Fixture {
             );
             x.mtxWrapOrder(address(leg), o, none);
             assertEq(x.totalSupply(), 0);
-            (,, uint256 reserve,,) = x.legOf(address(leg));
+            (,, uint256 reserve,,,) = x.legOf(address(leg));
             assertEq(reserve, 0);
         }
     }

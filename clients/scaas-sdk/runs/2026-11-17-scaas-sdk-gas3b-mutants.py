@@ -12,7 +12,7 @@ from mutants_lib import main
 Q = "clients/scaas-sdk/src/op/quote.rs"
 G = "clients/scaas-sdk/src/op/gas.rs"
 C = "clients/scaas-sdk/src/config.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 P = "clients/scaas-sdk/src/op/prepared.rs"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 W = (

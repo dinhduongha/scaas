@@ -1,0 +1,24 @@
+# fndsa512-multi L0/L1 Task 17 Steps 2 and 3 (plan 2026-12-13-fndsa-multi-l01): the FNDSA_MULTI schedule and the suites
+# Step 1 (the owner's calibration, three passes) is pqz-core/nethermind/runs/2026-12-15-calib-fndsa-multi-17-*; the
+# installed rows are per row the highest gas over the passes (controller call 17-A, spec §9 item 15).
+# Step 2: chain/engine-pqz.json schedule 2 at 1797271200 = 0x6b202ea0 (14d8ebf72), by patch-chainspec.py then
+# add-schedule.py --fndsa-multi; schedules 0 and 1 byte-identical. The first attempt was refused by an add-schedule.py
+# defect (the default --ops 7 dropped every op 7 row), fixed in 8b535f200; nothing refused by keep or no rise.
+# Step 3: run-tests.sh per set as ci.yml's nethermind-plugin job: the set's libpqz_ffi.so (pqz-ffi --release
+# --no-default-features --features pqzl-rust,set-<set>,fndsa-multi; the default set with --features fndsa-multi), its
+# fault-hook library and corpora (corpus.py, --pool where the set has pool vectors). Host builds, not the Dockerfile's
+# reviewed libraries: the suite's "sha256 loaded ... NOT equal" line is expected. Skips are the set's own: the four
+# default-set-only engine-pqz.json tests at n2048 / n2560 (Installed_schedule_activates_fndsa_multi the new one), and
+# n2816-kmax65536 has no pool and no PQZH. Not timing runs.
+step | commit | rc | counts
+add-schedule.py --check (red: the fixture's op 7 row, before the fix) | e6d1ef8a1 + the --check case | 1 | "lacks 1 row(s) the last schedule has: [(7, 0x9c2af7b3…, 74752, 1, 0)]"
+add-schedule.py --check | 8b535f200 | 0 | ok
+check-provisional-ids.py; --check | 14d8ebf72 | 0 | every line ok (engine-pqz.json (n2304-kmax4096): ok); --check ok
+run-tests.sh n2304-kmax4096 Name~Installed_schedule, HEAD engine-pqz.json (red) | e6d1ef8a1 + test | 1 | 2 total, 1 passed, 1 failed (Installed_schedule_activates_fndsa_multi: Expected 3 But was 2)
+run-tests.sh n2304-kmax4096 Installed_schedule*, Engine_pqz_json*, ScheduleRules* (green) | 14d8ebf72 tree | 0 | 15 total, 15 passed
+run-tests.sh n2304-kmax4096 | 14d8ebf72 | 0 | 161 total, 161 passed, 0 failed
+run-tests.sh n2048-kmax1024 | 14d8ebf72 | 0 | 161 total, 157 passed, 0 failed, 4 skipped
+run-tests.sh n2560-kmax16384 | 14d8ebf72 | 0 | 161 total, 157 passed, 0 failed, 4 skipped
+run-tests.sh n2816-kmax65536 | 14d8ebf72 | 0 | 161 total, 131 passed, 0 failed, 30 skipped
+mutants t17 (runs/2026-12-14-fndsa-multi-t17-mutants.txt) | 14d8ebf72 | 0 | 5 mutants, 5 killed, 0 survived, 0 not loaded
+format.sh --check py, cs | 14d8ebf72 tree | 0 | py ok; cs clients/ua-cs ok, pqz-core/nethermind ok

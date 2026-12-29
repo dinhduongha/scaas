@@ -4,8 +4,8 @@
 //! accounts `0..n` registered with a KEM key, `mldsa65`, then the chain reloaded under `--enable-tx-gas-limit`; or the local
 //! Nethermind copy when `PQCHAT_CHAIN_RPC` names it, the fixture's own switch) and one Synapse (`pqchat-core`'s
 //! `tests/e2e/matrix.rs`: Docker, `--memory 1g --cpus 1`, the image pinned by digest, removed on drop), users `u0..un`
-//! registered. Each instance is the real binary on its own pseudo-terminal with its own data directory (its own profile
-//! until T15): the repository seed imported there under the instance's own passphrase (a random canary), the UA of its
+//! registered. Each instance is the real binary on its own pseudo-terminal with its own data directory (its own user profile
+//! with T15): the repository seed imported there under the instance's own passphrase (a random canary), the UA of its
 //! account and the seed's native EVM key 0 (the funded payer) listed, the chain profile file naming the world's registry and
 //! factory. The test module declares `chain`, `synapse` and `pty` (by `#[path]`) beside this one. Local only.
 #![allow(
@@ -56,7 +56,7 @@ pub struct World {
     /// the registered UAs, account `i` at `i`
     pub mes: Vec<Me>,
     /// the TUI's chain profile file's text (key `anvil`, the world's registry and factory)
-    pub profiles: String,
+    pub chain_profiles: String,
 }
 
 impl World {
@@ -84,7 +84,7 @@ impl World {
         } else {
             None
         };
-        let profiles = json!({"chain_profiles": [World::profile_of(&chain, crate::chain::CHAIN, &[&chain.rpc], "failover")]})
+        let chain_profiles = json!({"chain_profiles": [World::profile_of(&chain, crate::chain::CHAIN, &[&chain.rpc], "failover")]})
             .to_string();
         println!(
             "[world] chain {} up, {n} UAs, Matrix {}",
@@ -95,7 +95,7 @@ impl World {
             synapse,
             chain,
             mes,
-            profiles,
+            chain_profiles,
         }
     }
 
@@ -106,7 +106,7 @@ impl World {
 
     /// A chain profile row of the world's chain: `key`, the endpoints `rpc` in order under `policy` (`failover`,
     /// `strict_majority`), the world's registry and factory, the SDK's reference gas rows opted in.
-    pub fn profile(&self, key: &str, rpc: &[&str], policy: &str) -> serde_json::Value {
+    pub fn chain_profile(&self, key: &str, rpc: &[&str], policy: &str) -> serde_json::Value {
         World::profile_of(&self.chain, key, rpc, policy)
     }
 
@@ -120,28 +120,28 @@ impl World {
     /// Instance `i`: its data directory holding the repository seed under a fresh passphrase with the UA of account `i` and
     /// the payer listed, then the binary spawned on it (a `dev-chain-profiles` build: the world's chain profile file).
     pub async fn instance(&self, i: u32) -> Instance {
-        self.instance_with(i, &self.profiles).await
+        self.instance_with(i, &self.chain_profiles).await
     }
 
-    /// [`World::instance`] over the chain profile file `profiles` (its text).
-    pub async fn instance_with(&self, i: u32, profiles: &str) -> Instance {
-        self.instance_extra(i, profiles, &[]).await
+    /// [`World::instance`] over the chain profile file `chain_profiles` (its text).
+    pub async fn instance_with(&self, i: u32, chain_profiles: &str) -> Instance {
+        self.instance_extra(i, chain_profiles, &[]).await
     }
 
     /// [`World::instance_with`] with more UA rows of the seed (`(account, kind, name)`, index 0), never registered.
     pub async fn instance_extra(
         &self,
         i: u32,
-        profiles: &str,
+        chain_profiles: &str,
         extra: &[(u32, u16, &str)],
     ) -> Instance {
         let d = dirs();
         let pass = canary();
         let file = d.path().join("chain profiles.json");
-        std::fs::write(&file, profiles).unwrap();
+        std::fs::write(&file, chain_profiles).unwrap();
         {
             let sdk = Sdk::open(SdkConfig {
-                chain_profiles: scaas_tui::chain_profiles::parse(profiles)
+                chain_profiles: scaas_tui::chain_profiles::parse(chain_profiles)
                     .map_err(|r| r.code)
                     .unwrap(),
                 store: FileStore::new(d.path().join("data").join("scaas")).unwrap(),

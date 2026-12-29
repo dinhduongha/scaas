@@ -1,0 +1,109 @@
+{
+ "SmartKeyAccount": [
+  {
+   "sig": "addKey((uint8,bytes32,bytes32,bytes32,bytes32))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "cancelNonce(uint256)",
+   "class": "PERMISSIONLESS(bumps the caller's own lane)",
+   "error": ""
+  },
+  {
+   "sig": "cancelRecovery()",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "completeRecovery((uint8,bytes32,bytes32,bytes32,bytes32))",
+   "class": "PERMISSIONLESS(completes the recovery the guardian started, its key only, after the delay)",
+   "error": ""
+  },
+  {
+   "sig": "execute(address,uint256,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "executeMetaTransaction((address,bytes,uint256,uint256,uint256,uint32,address,uint256,address),bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "initialize((uint8,bytes32,bytes32,bytes32,bytes32),address)",
+   "class": "FACTORY",
+   "error": "NotFactory()"
+  },
+  {
+   "sig": "initiateRecovery((uint8,bytes32,bytes32,bytes32,bytes32))",
+   "class": "GUARDIAN",
+   "error": "NotGuardian()"
+  },
+  {
+   "sig": "mtxAddKey((address,uint256,uint256,uint256,uint32,address,uint256,address),uint8,bytes32,bytes32,bytes32,bytes32,(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxBatch((address,bytes,uint256,uint256,uint256,uint32,address,uint256,address)[],bytes[])",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxCancelNonce((address,uint256,uint256,uint256,uint32,address,uint256,address),uint256,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxCancelRecovery((address,uint256,uint256,uint256,uint32,address,uint256,address),(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExecute((address,bytes,uint256,uint256,uint256,uint32,address,uint256,address),bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExecute((address,uint256,uint256,uint256,uint32,address,uint256,address),address,uint256,bytes,(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxExecuteAsOwner(bytes,uint256,uint256,bytes)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxRemoveKey((address,uint256,uint256,uint256,uint32,address,uint256,address),uint256,(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxRotateKey((address,uint256,uint256,uint256,uint32,address,uint256,address),uint256,uint8,bytes32,bytes32,bytes32,bytes32,(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "mtxSetGuardian((address,uint256,uint256,uint256,uint32,address,uint256,address),address,(uint256,bytes32[],bytes))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "removeKey(uint256)",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rotateKey(uint256,(uint8,bytes32,bytes32,bytes32,bytes32))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "setGuardian(address)",
+   "class": "SIGNED",
+   "error": ""
+  }
+ ]
+}

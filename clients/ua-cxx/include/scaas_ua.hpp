@@ -15,7 +15,7 @@ namespace scaas::ua {
 using Bytes = std::vector<uint8_t>;
 
 // code(): UAKeyData, UAIdInNativeSpace, UAKindUnknown, UAKindNotDerived, UAKindNotNative, UAIdFormat, UAPurposeUnknown, UAPqzHolder, UAKemHolder,
-// UAKemVersion, UAKemKeyLength, UAKemScheme, UAPqzPopHash, UAPqzKeySet, UAArgument (the JSON calls only).
+// UAKemVersion, UAKemKeyLength, UAKemScheme, UAKemCheck, UAPqzPopHash, UAPqzKeySet, UAArgument (the JSON calls only).
 // reason(): the label after "UAKeyData: " (empty for every other code).
 class Error : public std::runtime_error {
   public:
@@ -67,14 +67,14 @@ KindInfo kindInfo(uint16_t kind);
 std::vector<KindInfo> kinds(); // the whole table, in order
 Bytes tag(uint16_t kind);
 std::string kindTagString(uint16_t kind);
-// governance_bits.json's row of `bit` as JSON {bit, name, type, sentences} (bits 0-31; any other throws UAArgument)
+// governance_bits.json's row of `bit` as JSON {bit, name, type, sentences} (bits 0-34; any other throws UAArgument)
 std::string governanceBit(uint8_t bit);
 std::optional<Bytes> groupTag(const std::string &group);
 std::optional<std::string> groupTagString(const std::string &group);
 Bytes msgTag();
 Bytes purposeTag(const std::string &purpose, uint32_t version = 1); // every purpose is v1; pop is also v2 (UA-8)
 constexpr uint8_t kKemSchemeMlkem1024X25519 =
-    1;                                // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
+    1; // kemPk[0] (CTR-UA-0032); 2 = ML-KEM-1024 + HQC + X25519 is reserved (UAKemScheme)
 constexpr size_t kKemPkLength = 1601; // 0x01 ‖ ML-KEM-1024 ek ‖ X25519 pk (X-Wing order)
 Bytes uaOf(uint16_t kind, const Bytes &keyData);
 Bytes deriveUA(uint16_t kind, const Bytes &keyData, bool hederaNative);
@@ -112,7 +112,7 @@ Bytes portableRecordDigest(const Bytes &ua, uint16_t kind, const Bytes &pqzKeyHa
 // typed(UARegistration{record, pqzPopHash}): what the signer's pop signs under uaMessage(kind, POP_V2, ·) (and a native msig member itself).
 Bytes registrationDigest(const Bytes &ua, uint16_t kind, const Bytes &pqzKeyHash, const Bytes &kemRecordHash,
                          const Bytes &pqzPopHash);
-// typed(UAKemRecord{…}) that setKemKey signs: version 1 … 2^64 − 1 (UAKemVersion), a 1,601-byte key, scheme byte first (UAKemScheme for an id other than 1, UAKemKeyLength).
+// typed(UAKemRecord{…}) that setKemKey signs: version 1 … 2^64 − 1 (UAKemVersion), a 1,601-byte key, scheme byte first (UAKemScheme for an id other than 1, UAKemKeyLength), that passes the public key check (UAKemCheck, CTR-UA-0079).
 Bytes kemRecordDigest(const Bytes &ua, uint64_t version, const Bytes &kemPk);
 // uaMessage(kind, PURPOSE_KEM, digest); a kind that holds no KEM key, an msig among them (CTR-UA-0032), is UAKemHolder.
 Bytes kemRecordMessage(uint16_t kind, const Bytes &ua, uint64_t version, const Bytes &kemPk);
@@ -153,8 +153,10 @@ PqzKeyRecord pqzKeyRecordMessageWith(uint16_t kind, const Bytes &ua, const Bytes
 // [{index, sig}], sig} of a registrationArgs pop entry: keyData the msig ua's, stored a signing slot's sig or an msig slot's
 // abi.encode(InnerSig[]), canonical, at most 16 entries. Anything else, or an index past the members, is UAUnauthorized.
 std::string replayedMemberSig(const Bytes &keyData, uint16_t index, const Bytes &stored);
-// POP_V2, KEM, PQZ_KEY: the purposes where a native msig member signs the record's typed digest itself (TS-D4); every other
-// purpose stays UAAuth.
+// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list (ua-rs
+// portable_record_purposes: pqz-scoped-key and payment-kem, ZAP-0054's payment KEM record and payment request) and under
+// msig-update, a native msig member signs the record's typed digest itself (TS-D4); every other purpose stays UAAuth.
+// false alone does not mean UAAuth.
 bool isPortablePurpose(const Bytes &purposeTag);
 Bytes uaAuthDomainSeparator(const Domain &d);
 Bytes uaAuthDigest(const Domain &d, const Bytes &ua, const Bytes &purposeTag, const Bytes &digest);
@@ -193,6 +195,23 @@ std::string metaPayId(const std::string &input);
 // `relayFee` its `{relayRef, callDataHash, typedData, digest}` and, with `feeAuth`, `relayCalldata`. A refusal is `UAArgument`.
 std::string servicePull(const std::string &input);
 
+// PWR-0015, the public wraps (no signature): wrapKind 0 Zether, 1 PQZ (the ABI's PublicWrapKind, never the token kind 3 / 5);
+// d 0, 2 or 6; another wrapKind or d is UAArgument. A place is a 20-byte address, all zero where no public wrap is there.
+struct PublicWrapPlaces {
+    Bytes d0, d2, d6;
+};
+struct PublicWraps {
+    PublicWrapPlaces zether, pqz;
+};
+// The public wrap of (underlying, wrapKind, d) made by factory (PWR-0004): it proves the arithmetic, not that the wrap exists.
+Bytes publicWrapAddress(const Bytes &factory, const Bytes &underlying, uint8_t wrapKind, uint8_t d);
+// createPublicWraps(underlying, wrapKind)'s calldata, 68 bytes.
+Bytes createPublicWrapsCalldata(const Bytes &underlying, uint8_t wrapKind);
+// publicWraps(underlying)'s return data: exactly six address words (192 bytes), else UAArgument.
+PublicWraps decodePublicWraps(const Bytes &ret);
+// createPublicWraps's own return data (a simulation's): exactly three address words (96 bytes), else UAArgument.
+PublicWrapPlaces decodeCreatedPublicWraps(const Bytes &ret);
+
 // ---------------------------------------------------------------------------------------------------------------------------
 // The wallet (ua-rs-sign T13a, spec §9.1, §9.2, §10): the Rust API of scaas_ua::wallet and the Zether and PQZ facades, through
 // cxx. Handles are move-only classes; each frees its Rust handle exactly once (a moved-from handle throws UAArgument on use). A
@@ -214,11 +233,17 @@ struct LinkSession;
 struct SeedBackup;
 struct ZetherKey;
 struct PqzKey;
+struct PoolSpend;
+struct PoolView;
+struct PaymentKemKey;
+struct PqzPoolSpend;
+struct PqzPoolView;
+struct PqzScopedKey;
 } // namespace ffi
 
-// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 7) and the build features it needs
+// The surface generation this header was written for (the C ABI's SCAAS_UA_ABI_VERSION, 9) and the build features it needs
 // (the bits of scaas_ua_features()).
-constexpr uint32_t kAbiVersion = 7;
+constexpr uint32_t kAbiVersion = 9;
 namespace feature {
 constexpr uint64_t kWallet = 1u << 0, kPq = 1u << 1, kFalcon = 1u << 2, kZether = 1u << 3, kPqz = 1u << 4,
                    kPqzSetN2048Kmax1024 = 1u << 5, kPqzSetN2304Kmax4096 = 1u << 6, kPqzSetN2560Kmax16384 = 1u << 7,
@@ -250,6 +275,12 @@ void drop(ffi::LinkSession *) noexcept;
 void drop(ffi::SeedBackup *) noexcept;
 void drop(ffi::ZetherKey *) noexcept;
 void drop(ffi::PqzKey *) noexcept;
+void drop(ffi::PoolSpend *) noexcept;
+void drop(ffi::PoolView *) noexcept;
+void drop(ffi::PaymentKemKey *) noexcept;
+void drop(ffi::PqzPoolSpend *) noexcept;
+void drop(ffi::PqzPoolView *) noexcept;
+void drop(ffi::PqzScopedKey *) noexcept;
 } // namespace detail
 
 // Bytes the binding wipes: at destruction, on wipe(), and (as an input) inside the call it is passed to.
@@ -317,6 +348,11 @@ class LinkSession;
 class SeedBackup;
 class ZetherKey;
 class PqzKey;
+class PoolSpend;
+class PqzPoolSpend;
+class PqzPoolView;
+class PqzScopedKey;
+class PaymentKemKey;
 
 struct MemoryProtection {
     size_t chunks, locked, noDump;
@@ -397,6 +433,18 @@ class Wallet : public Handle<ffi::Wallet> {
                             uint64_t version = 0) const; // the explicit export (spec §8.4)
     // P6h (3), CLI-SGN-0055: the leaf of account / index / version sealed as vault v2 (label pqz:registry:<a>:<i>:<v>)
     std::string sealPqKey(uint32_t account, uint32_t index, uint64_t version, Secret &vaultPassphrase) const;
+    // The Zether pool (zether-pool L3, ZAP-0053 / ZAP-0054): the spend handle of ua32 on (chainUid32, token20) and the payment
+    // KEM key of ua32, family (1 or 2) and version; each secret stays in the wallet's store. UAWalletLocked while locked.
+    PoolSpend poolSpend(const Bytes &ua32, const Bytes &chainUid32, const Bytes &token20) const;
+    PaymentKemKey paymentKemKey(const Bytes &ua32, uint8_t family, uint64_t version) const;
+    // The PQZ pool (pqz-pool L3 Task 23, PQP-0115): the spend handle of ua32, one for every chain and token; the PQZ key of an
+    // OFFCHAIN scope (`kind` the kind of ua32, an msig's refused; token20 empty: the scope the chain's tokens share), the auditor's key poolLinkRead takes; and
+    // poolViewKeyImport: `key` the view key's bytes (a Secret the call zeroizes; never in the JSON) and `requestJson`
+    // {ua, chainUid, records, readsAgreed}, giving the viewing handle and the import's JSON answer.
+    PqzPoolSpend pqzPoolSpend(const Bytes &ua32) const;
+    PqzScopedKey pqzScopedKey(uint32_t account, uint32_t index, const Bytes &ua32, uint16_t kind,
+                              const Bytes &chainUid32, const Bytes &token20, uint64_t version) const;
+    std::pair<PqzPoolView, std::string> pqzPoolViewImport(Secret &key, const std::string &requestJson) const;
 };
 
 class SeedBackup : public Handle<ffi::SeedBackup> {
@@ -513,5 +561,92 @@ std::string pqzSet();                              // {set, pkLen, pqzlId, pqzhI
 void pqzCheckSet(const std::string &deployedJson); // UAPqzSetMismatch for another set
 // checkProven (no-oracle spec §4.14.8): an MPC quorum member's keyless check before a partial, no handle; {parts, sum}
 std::string pqzCheck(const std::string &requestJson);
+
+// --- the Zether pool (zether-pool L3 Task 25, ZAP-0076): ua-rs's command doors, one JSON command per pool call ------------
+// Each command is read by ua-rs's bounded reader against its own allow-list (named fields, 0x hex, at most 1 MiB, depth 8; an
+// unknown field UAArgument). Keys and signers are handles, never command fields. No cryptography in this binding.
+
+// The handles a pool command may use (each null / empty when the command takes none): `signers` the keys a command's `by`
+// names by position, a UA key, a Zether key, a payment KEM key.
+struct PoolHandles {
+    std::vector<const Key *> signers;
+    const Key *uaKey = nullptr;
+    const ZetherKey *zetherKey = nullptr;
+    const PaymentKemKey *paymentKemKey = nullptr;
+};
+// The proving keys from the transcript's bytes (srs/eip4844-2p15.json's extracted transcript), once per process; a later
+// load changes nothing. Another length or a changed byte: UAPoolTranscript.
+void poolKeysLoad(const Bytes &transcript);
+// The commands, JSON [{name, doors, fields}] (doors: 1 free, 2 spend, 4 and 8 a viewing handle).
+std::string poolCommands();
+// A free command (door 1).
+std::string poolCall(const std::string &cmd, const std::string &requestJson, const PoolHandles &h = {});
+// A registration's `args` -> {calldata} (the registry entry's calldata).
+std::string registryCalldata(const std::string &argsJson);
+
+class PoolSpend : public Handle<ffi::PoolSpend> {
+  public:
+    using Handle::Handle;
+    // A spend command (door 2): derivations, the delivery's seal and open, proving and signing, reading, the view-key export.
+    std::string call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h = {}) const;
+    // poolViewKeyExport's bytes (its fields, `confirmed` the check call() showed): a Secret, never in a JSON answer.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+// A viewing handle (the full or the incoming tier of an imported view key).
+class PoolView : public Handle<ffi::PoolView> {
+  public:
+    using Handle::Handle;
+    std::string call(const std::string &cmd, const std::string &requestJson, const PoolHandles &h = {}) const;
+    // A view key below this handle's tier, as PoolSpend::viewKeyExport.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+// poolViewKeyImport: `key` the view key's bytes (a Secret the call zeroizes; never in the JSON) and `requestJson`
+// {named, kemRecords}; the viewing handle and the import's JSON answer.
+std::pair<PoolView, std::string> poolViewImport(Secret &key, const std::string &requestJson);
+class PaymentKemKey : public Handle<ffi::PaymentKemKey> {
+  public:
+    using Handle::Handle;
+    Bytes kemPk() const;     // 1,601 bytes
+    Bytes kemPkHash() const; // keccak256(kemPk), the registered word
+};
+
+// --- the PQZ pool (pqz-pool L3 Task 23, PQP-0115), apart from the Zether pool: ua-rs's PQZ pool command doors, one JSON
+// command per call (named fields, 0x hex, at most 4 MiB, depth 8; an unknown field UAArgument). Keys, signers and view-key
+// bytes are never command fields. No cryptography in this binding.
+
+// The handles a PQZ pool command may use (each null / empty when the command takes none).
+struct PqzPoolHandles {
+    std::vector<const Key *> signers;
+    const Key *uaKey = nullptr;
+    const PqzKey *pqzKey = nullptr;
+    const PqzScopedKey *auditorKey = nullptr;
+    const PaymentKemKey *paymentKemKey = nullptr;
+};
+// The commands, JSON [{name, doors, keys, fields}] (doors: 1 free, 2 spend, 4 and 8 a viewing handle).
+std::string pqzPoolCommands();
+// A free command (door 1).
+std::string pqzPoolCall(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {});
+
+class PqzPoolSpend : public Handle<ffi::PqzPoolSpend> {
+  public:
+    using Handle::Handle;
+    // A spend command (door 2).
+    std::string call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {}) const;
+    // poolViewKeyExport's bytes (its fields, `confirmed` the terms call() showed): a Secret, never in a JSON answer.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+// A viewing handle (the full or the incoming tier of an imported view key): no proving and no signing call.
+class PqzPoolView : public Handle<ffi::PqzPoolView> {
+  public:
+    using Handle::Handle;
+    std::string call(const std::string &cmd, const std::string &requestJson, const PqzPoolHandles &h = {}) const;
+    // A view key below this handle's tier, as PqzPoolSpend::viewKeyExport.
+    Secret viewKeyExport(const std::string &requestJson) const;
+};
+class PqzScopedKey : public Handle<ffi::PqzScopedKey> {
+  public:
+    using Handle::Handle;
+    Bytes pk() const;
+};
 
 } // namespace scaas::ua

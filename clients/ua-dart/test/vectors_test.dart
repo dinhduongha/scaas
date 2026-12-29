@@ -62,8 +62,10 @@ List<MemberSig> _memberSigs(Uint8List blob) {
   ];
 }
 
-/// A KEM key of [n] bytes: the scheme byte, then zeros.
-Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)..[0] = scheme;
+/// A KEM key of [n] bytes: the scheme byte, zeros, 9 (a `pk_X` the public check admits, CTR-UA-0079).
+Uint8List _kem(int n, [int scheme = 1]) => Uint8List(n)
+  ..[0] = scheme
+  ..[n - 1] = 9;
 
 Uint8List _utf8(String s) => Uint8List.fromList(utf8.encode(s));
 
@@ -543,6 +545,35 @@ void main() {
     }
   });
 
+  test('CTR-UA-0079: every admission row of pqchat/tree.json', () {
+    final a = (_load('../pqchat/tree.json') as Map)['admission'] as Map;
+    final (accepted, refused) = (a['accepted'] as List, a['refused'] as List);
+    expect(accepted.length >= 7 && refused.length >= 17, isTrue);
+    final u = Uint8List(32);
+    for (final r in accepted) {
+      expect(kemAdmission(_b(r['kemPk'])), isNull, reason: r['name']);
+      kemRecordDigest(u, BigInt.one, _b(r['kemPk']));
+      poolPaymentKemRecord({'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': r['kemPk']});
+    }
+    for (final r in refused) {
+      final pk = _b(r['kemPk']);
+      expect(kemAdmission(pk), r['error'], reason: r['name']);
+      final want = switch (r['error']) {
+        'wrong scheme byte' => 'UAKemScheme',
+        'wrong length' => 'UAKemKeyLength',
+        _ => 'UAKemCheck',
+      };
+      expect(_err(() => kemRecordDigest(u, BigInt.one, pk)).code, want, reason: r['name']);
+      final record = {'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': r['kemPk']};
+      expect(_err(() => poolPaymentKemRecord(record)).code, want, reason: r['name']);
+    }
+    // no key at all: the length, as clientkeys and ua-rs
+    expect(
+      _err(() => poolPaymentKemRecord({'ua': _hx(u), 'family': 1, 'version': 1, 'kemPk': '0x'})).code,
+      'UAKemKeyLength',
+    );
+  });
+
   test('kem record', () {
     for (final r in (p['kemRecords'] as List).cast<Map>()) {
       final ua = _b(r['ua']), pk = _b(r['kemPk']), v = BigInt.from(r['version'] as int);
@@ -593,7 +624,7 @@ void main() {
     // known answer shared with ua-rs: pins the 8-byte version word
     expect(
       _hx(kemRecordDigest(u, (BigInt.one << 64) - BigInt.one, _kem(1601))),
-      '0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07',
+      '0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123',
     );
     expect(
       _hx(chainKeyHash(0x10000000007)),
@@ -938,11 +969,11 @@ void main() {
     );
     expect(registerCalldataLimit, 261909);
     final (full, none) = call('n2560-kmax16384', 20480, kemCommit: false);
-    expect(registryCalldataLength('register', full), 262116);
+    expect(registryCalldataLength('register', full), 262180);
     expect(none, isNull);
     final (auto, committed) = call('n2560-kmax16384', 20480);
     final fill = committed!;
-    expect(registryCalldataLength('register', auto), 260548);
+    expect(registryCalldataLength('register', auto), 260612);
     expect(registryCalldataLength('setKemKey', fill), 2020);
     expect(fill['kem'], kemKeyOf(kemPk));
     expect(fill['ua'], _hx(uaOf(0x0131, x5a(1952))));
@@ -957,15 +988,39 @@ void main() {
     var n = 0;
     for (final v in valid) {
       final (entry, size) = switch (_kind(v)) {
-        0x0100 => ('registerWebAuthn', 580),
-        0x0110 || 0x0112 => ('registerMuSig2', 1124),
-        0x0111 || 0x0113 => ('registerFrost', 2308),
+        0x0100 => ('registerWebAuthn', 644),
+        0x0110 || 0x0112 => ('registerMuSig2', 1188),
+        0x0111 || 0x0113 => ('registerFrost', 2372),
         _ => ('', 0),
       };
       if (size == 0) continue;
       final (a, _) = registrationArgs(_kind(v), _b(v['keyData']), pop: Uint8List(32));
       expect(a['entry'], entry);
       expect(registryCalldataLength(entry, a), size, reason: v['name'] as String);
+      if (entry == 'registerWebAuthn') {
+        // ZAP-0054 (Task 25c): a non-empty paymentKems counts (1604 B, as cast calldata)
+        final sig = {
+          'keyData': '0x33',
+          'signature': '0x4455',
+          'members': [
+            {
+              'index': 2,
+              'members': [
+                {'index': 3, 'sig': '0x66'},
+              ],
+              'sig': '0x77',
+            },
+          ],
+        };
+        final kem = {'scheme': 1, 'mlkemEk': '0x1122', 'x25519': '0x${'00' * 32}'};
+        final attrs = {
+          ...a['attrs'] as Map,
+          'paymentKems': [
+            {'family': 1, 'version': 7, 'kem': kem, 'sig': sig},
+          ],
+        };
+        expect(registryCalldataLength(entry, {...a, 'attrs': attrs}), 1604);
+      }
       final k = a['key'] as Map;
       final packed = switch (entry) {
         'registerWebAuthn' => [..._b(k['x']), ..._b(k['y']), ..._b(k['rpIdHash'])],
@@ -1268,8 +1323,8 @@ void main() {
       expect(fill, isNull);
       expect(jsonEncode(args), jsonEncode(r['args']), reason: r['name'] as String);
       final m = ((args['key'] as Map)['members'] as List).length;
-      // empty attrs 288, a 128-byte pop 160, no pqzPop 32
-      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 288 + 160 + 32);
+      // empty attrs 352, a 128-byte pop 160, no pqzPop 32
+      expect(registryCalldataLength('registerBlsMulti', args), 4 + 128 + 96 + 288 + 32 + 384 * m + 352 + 160 + 32);
     }
   });
 

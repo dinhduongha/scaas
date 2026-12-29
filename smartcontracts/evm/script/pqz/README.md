@@ -28,5 +28,5 @@ ABI in `out/`; it does not run the scenario.
 - `e2e.py`: the driver (Python stdlib; `pqz-core/nethermind/chain/eth.py` signs, `smartcontracts/vectors/pqz/pqz_kat.py`
   does KeyGen / Enc / Dec / witnesses). Statements come from the token's views. Test keys `0x…01`–`0x…03` of the SCaaS testnet
   genesis; test seeds `keccak256("p6g-e2e-7622/<name>")`.
-- `mldsa.mjs`: ML-DSA keys and signatures, `@noble/post-quantum` 0.7.1 from `clients/clientkeys/node_modules`.
+- `mldsa.mjs`: ML-DSA keys and signatures, `@noble/post-quantum` 0.8.0 from `clients/clientkeys/node_modules`.
 - `pqz-core/ffi/examples/pqz_prove.rs`: `prove` / `verify` jobs on stdin.

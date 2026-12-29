@@ -395,7 +395,7 @@ u64 ‖ gas_unit_price u64 ‖ expiration_timestamp_secs u64 ‖ chain_id u8`; p
 BCS). The lane signs `sha3_256("APTOS::RawTransaction") ‖ bcs(raw)`; authenticator `Ed25519{pk, sig}` (variant 0).
 `tx_id` = the Aptos hash `sha3_256(sha3_256("APTOS::Transaction") ‖ 0x00 ‖ bcs(SignedTransaction))` (variant 0 =
 `UserTransaction`) as `0x` + 64 hex, computed **before** sending so the signed journal entry exists. Byte-exact with
-`@aptos-labs/ts-sdk` 7.5.0 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
+`@aptos-labs/ts-sdk` 8.0.2 (`scripts/tx_vector.mjs`, Rust test `tx_matches_the_ts_sdk`, `generateUserTransactionHash`)
 and equal to the REST `hash` in end-to-end runs. `expiration_timestamp_secs = min(valid_until, now + params.tx_ttl_s)`
 (default 600 s): a transaction never outlives the payload. BUILT.
 
@@ -455,8 +455,10 @@ committed transaction is metered.** Class table ([NODE-LANE-0014](../node/submit
 | committed `OUT_OF_GAS` at the cap, or the second time, or on the unopened path (already at the cap) | committed, billed | `reverted` "out of gas at cap"; counts for grief |
 | other committed failure (`EXECUTION_LIMIT_REACHED`, …) | committed, billed | `reverted` |
 
-Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)) and the `from`
-grief score ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)). **Dispatchable assets** (metadata with
+Every billed row feeds `tx_cost` to the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)); a billed row
+whose consumption check shows the subject nonce not moved feeds the `from` grief score
+([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)), and one the consumption check reports `consumed` counts nothing
+there. **Dispatchable assets** (metadata with
 `0x1::fungible_asset::DispatchFunctionStore`): the node refuses the job unless the token enables `features.dispatchable`
 (an admin setting in the node store). Why: a committed out-of-gas is billed the full `max_gas_amount × gas_unit_price`,
 and a dispatchable FA hook can read `transaction_context::max_gas_amount()` (framework rev `4f0d278`,
@@ -475,8 +477,10 @@ version-based object lock like Sui, so signing two different transactions on one
 nothing: at most one lands, the other gets `SEQUENCE_NUMBER_TOO_OLD`, and the contract refuses a used digest, so nothing
 pays twice. The shared `recover_lane` + `outer_nonce = sequence` suffice (YAGNI on a journal). Residual (as on every
 sequence family): after a restart without bytes, a transaction dropped by the mempool (TTL) leaves the sequence
-unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s`, then `dead` (the payer signs again); no
-funds lost. BUILT.
+unchanged and `tx_status` 404, so the runner waits until `valid_until + 30 s` by its own clock, then `dead` (the
+payer signs again); no funds lost. BUILT. With [the families' read](../node/submit-lanes.md#expiry-family-read)
+(BUILT on branch `node-sui-epoch`, UNAUDITED) that end is
+the read's: at a state past the deadline, unspent is `dead` and spent is `consumed`.
 
 <a id="NET-APT-0026"></a>**NET-APT-0026** — **Mesh and gateway verify Aptos signatures locally before any simulation**
 ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): ed25519 over `fullMessage` with the job's `public_key`; the key must be
@@ -741,6 +745,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   (`PRUNE_DELAY_S`) after the lane's `valid_until`, after which the same `payId` can be signed and settled again (a signed
   payment itself never replays: `valid_until` bounds it). The same holds for the relay-fee payment's lane (final review M9,
   as Solana's lane PDA).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-aptos`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). `meta::relay_pay_meta` takes the lane as a named signed parameter in place of the lane derived on chain and accepts a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0; the built `MetaOp` already carries the lane, so the call shape changes and the first payment's digest stays the same for identical fields unless the round changes the signed encoding, an equality the round pins beside its new fixtures (regenerating its rows in `smartcontracts/vectors/` for every client at once where bytes move; re-review 9, RR9-9; re-review 10, RR10-5); the round also sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain (until the lane is pruned). The change covers the contract, the node's Aptos adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 - **Relay fee.** Module `scaas::relayfee`, one `package entry` per fee-less signed entry (`relay_manage_signed`,
   `relay_mandate_open`, `relay_revoke_signed`, `relay_cancel_signed`, `relay_invalidate_nonces_signed`), each running the
   entry then `meta::pay_routed`. `ref = keccak256("scaas.relayfee" ‖ chain_id (1 byte) ‖ @scaas ‖ keccak256(call) ‖ salt)`.

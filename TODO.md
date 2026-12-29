@@ -39,6 +39,13 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
 
 ### Now (order)
 
+- **Zether pool L2 (branch `zether-pool-l2`, plan `docs/superpowers/plans/2026-12-05-zether-anonymity-l2.md`).** Built:
+  Tasks 1–30, 31 Steps 0–1 (release-key entry proofs; deploy, digest refusal, fit check), 32's measurable rows, 33, 35.
+  Open: Task 31 Steps 2–4 (the anvil e2e of the release: hidden deposit, withdraw, ragequit from chain state); Task 32's
+  integrated maximum (`circuitId` 15 needs a proof table), `pendC`-only credit, worst root scan, relayed
+  `mtxZetherPoolExclude` on a real token, SDK reference rows; Task 36 (on-chain group `zetherpool`); Task 34 (round end);
+  the pool tests' `test_gasPin` pins red since before 2026-12-13 (owner). UNAUDITED.
+
 - **Work order (owner 2026-10-29, optimised the same day; supersedes the earlier 2026-10-29 order and the older "next"
   lines below where they conflict).** Streams run in parallel within the limits (3 agents, 2 `capped` slots); each
   stream keeps its order:
@@ -195,6 +202,7 @@ Owner rulings that still constrain open work (full text in COMPLETED.md; decisio
   **Pre-freeze work order (owner 2026-10-31):** finish everything that changes contracts / the core, then freeze, then
   audit, then the clients. Order:
   1. T14 — the one e2e run of UA-Soroban on the public Stellar testnet: possible from 2026-11-03, when that network votes Protocol 30, with SDK 30.0.0. **It blocks nothing** (owner 2026-10-29: nothing waits for it; SOR-D17: the round's last step): all code runs on a local Protocol 30 network, and neither the merge of `ua8-soroban` nor the audit waits for it.
+     - `0x0134` (ML-DSA-87, `soroban-mldsa87` review A-2, deferred 2026-12-03): add a local-network e2e leg (node submit of a register and a `require_authorized` call) to the next Soroban e2e run; today coverage is the unit host only.
   2. (Status 2026-11-02: M3, B1-B7, B7b, B7c, V1, B9a, B8, N2 built on branch `ua8-soroban`; N2 fix round WIP `f47ed86a`, not compiled or tested; then B9, RV, B10. HANDOFF has the order.) `ua8-soroban` (UA-8 Part B on Soroban), together with: the msig `pop` minimal form, built for EVM `UARegistry` and
      Soroban (NEAR and Algorand have no UA registry yet — the rule is a requirement for their later UA rounds); the gen-1 registry kind set — **owner 2026-10-31: option (a)**, every
      gen-1 deploy carries every kind the chain can run (`DeployBase` already does; add a gate that refuses a gen-1
@@ -496,6 +504,8 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
 
 ### Recorded, not scheduled
 
+- [ ] **A registry that raises its own `txGasCap`** (owner 2026-12-19: considered later, before the contract freeze; until then a raised cap is a new registry generation): [CTR-UA-0058](docs/decisions/CTR-UA-0058.md#tx-cap-raise).
+- [ ] **Pay-request lanes, code** (owner 2026-12-16; QR spec §9 and §10 "Repeat payments", [CLI-SGN-0005](docs/decisions/CLI-SGN-0005.md), [CTR-MTX-0010](docs/contracts/metatx.md#per-payment-lane), [NET-ALL-0024](docs/networks/README.md#NET-ALL-0024); re-review 9, RR9-10): the SDK `prepare_pay` lane and nonce input for a further payment, `checkPayment` and the `ua-rs` policy binding the client's own prepared lane and nonce (and the `listed` / `free` token policy), the chain profile's `pay_meta_any_lane`, the collision shown as not paid by digest; the EVM first, each other family with its `ua-<family>` round.
 - [ ] **User profiles wave 2** (branch `user-profiles`, plan `docs/superpowers/plans/2026-11-27-user-profiles.md` "Wave 2"): the chain-profile rename, the CLI's profile commands, the pqchat-core and pqvault-core store adapters, platform unlock, the SDK's key-lock calls, TUI T15, scaas-app's pickers, the bindings of the `user_profile` surface including `UserProfile::lock` (it closes the SDK; `Sdk::close` leaves `tests/binding.rs`'s Rust-only list if it must be bound), the two-instance PqChat e2e and the per-profile Matrix e2e.
 - [ ] **Family redeploys carry the formatted build** (code-format round, 2026-11-18): the family contracts' Rust was formatted (rustfmt); panic locations moved, so these artifacts differ from the deployed ones: Cosmos `scaas_mandate`, `scaas_relayfee`, `scaas_token` (docs/networks/cosmos.md §8); Solana `scaas.so` (docs/networks/solana.md §12); NEAR `scaas_near_token`, `scaas_near_dex`, `scaas_near_relayfee` (docs/networks/near.md §12). No hash of them is pinned.
 - [ ] **A gen-1 UA registry without `zether-bls12381` can never add it** (found 2026-10-31 on the SCaaS testnet, branch
@@ -703,6 +713,18 @@ Roadmap `docs/superpowers/plans/2026-10-12-p6-roadmap.md`. Done: P6a–P6g, P6-S
   S4F, mesh, A2 — review the current component doc of each area (map in `docs/README.md`), not the frozen spec; all
   already have a Claude review. Command and output paths in COMPLETED.md.
 
+- [ ] **Rule indexes by domain and layer ([ARCH-POS-0042](docs/decisions/ARCH-POS-0042.md), proposal; ON HOLD,
+  the owner has not decided, 2026-12-09):** Fable writes the missing cells (domain × layer) in the form of the
+  core L0 index: the shared base, plain tokens, regulated tokens, the DEX, PqChat, PqVault at L2 to L7, the node and the
+  verifier service; the PQZ-token and Zether-token cells at L3 to L7; S7 (cross-layer). `core-l0/l1/l2` keep their
+  files, with titles and scope lines renamed to their domain. Each cell reads its domain's design specs once and lists
+  spec-only rules and spec/code status mismatches in its "Open items". Then the specs README's layer table: one row per
+  domain per layer, a link and a one-word status, review details moved into the cells.
+  - **The AI audit follows the cells (owner 2026-12-09):** units stay cut by code; `docs/audit/INDEX.md` gains a
+    column naming the cells each unit covers, and each unit's prompt points to those cells' indexes (rule ids, pins,
+    "Open items" fed in as things to check first). The `scaas-audit` skill's step 4 becomes: every cell has at least
+    one unit; a cell with none goes to the owner before the round starts.
+
 ## 1. Code streams (after §0)
 
 **Fix first (bugs found in BUILT code by the 2026-10-07 reviews):**
@@ -734,10 +756,30 @@ stream definition (scope, gate, depends) in `docs/history/specs/` — section nu
 - [ ] Remove merged worktrees under `.claude/worktrees/`.
 - [ ] Residual TON: a `final` from the indexer before the node's `mined` still flags `landed_elsewhere` (informational).
 - [ ] Queued research: none open beyond the specs above.
-- [ ] **scaas-node docker-compose** (owner 2026-10-12: after node streams P2 + P3 + P4 + P6): standalone, not tied to an
-  ERP's docker — multi-stage Dockerfile (Rust 1.100.1), `scaas-node` + one-shot `store-init`, store volume, `.env` for
-  secrets / chain RPC / chain_uid; default gateway-only config, a second sample with submit + indexer for an ERP by URL
-  (legacy pull path until the push cutover). Full note in COMPLETED.md.
+- [ ] **Node + verifier service, one deploy bundle**: Parts A to C BUILT on branch `docker-bundle` (2026-12-17, UNAUDITED; done
+  and its row in COMPLETED.md). Open: the review (plan Task 8 Step 6), the full CI run and the whole-list mutant sweep
+  once pushed (Step 7); Part D PLANNED (the node's own queue; a second sample).
+  - [ ] **Node: a gateway operation queued (202) is dropped on a transient refusal** (review B-1 of the bundle, P2,
+    confirmed): seen in the e2e run, the node's simulation of a PQZ debit got 429 from a rate-limiting RPC and the
+    operation was never sent and never reported. `scaas-node/src/submit.rs` `requeue` reports a failure only for a job
+    with a `job_id`; `scaas-node/src/gateway.rs` queues gateway operations with `job_id = None`; `docs/node/gateway.md`
+    step 9 promises G2 (durable once 202). Fix in the node: retry or report a gateway operation as a pulled job is.
+  - [ ] **The verifier's memory limit at the other sets** (review B-3 of the bundle): the limit is set from a
+    `memory.peak` reading at `n2304-kmax4096` only (two starts, each with the keystore at the accepted scrypt
+    maximum: one taking two verdicts at once, one the node's relayed debit and verdicts one at a time); `n2048-kmax1024` and `n2560-kmax16384` are unmeasured by owner ruling 2026-12-17 (only the n2304
+    image built and run in the review's fix round); `n2816-kmax65536` has one reading taken before that ruling
+    (270,573,568 B, its image labelled `86222dc02-dirty`, `docker/runs/2026-12-16-docker-bundle-e2e.txt`), no pool
+    circuits at that set. Read `memory.peak` at each with `docker/e2e.sh`
+    (`PQZ_SET`, `E2E_EVM`, `PQZ_PROVE`) and raise the compose limit if one needs it.
+  - [ ] **End the verifier lock's exemption from the pinned Aerie lock with D5** (re-review R1 F-5 of the bundle, owner
+    ruling 9, [ARCH-POS-0030](docs/decisions/ARCH-POS-0030.md)'s Change of 2026-12-17): `scaas-pqz-verifier/Cargo.lock`
+    resolves the packages below Aerie and Akita under the service's own constraints (27 differences on 2026-12-17), so
+    the `SelfTest.cs`-pinned library is a sibling build, not the binary's graph. When D5 pins the service binary's own
+    hash, the exemption ends: bring the lock under `scripts/aerie_lock_check.py` (`lock` and `sources`) and
+    `pqz-core/fndsa-multi/backends.sh locks`, or rule again. The next Aerie pin re-decides it earlier.
+  - [ ] **Node: `…_FILE` forms for its three secret variables** (review E-7 of the bundle): `SCAAS_GATEWAY_SECRET`,
+    `SCAAS_KEYSTORE_PASSPHRASE`, `SCAAS_RELAY_API_KEY` read from a secret file as the verifier's password is, so they
+    leave `docker inspect`.
 
 Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are standing rules in
 [node/runbooks.md#production-gates](docs/node/runbooks.md#production-gates)):
@@ -753,7 +795,10 @@ Owner/operator gates from `docs/history/HANDOFF-blockchain.md` §1 (O1–O8 are 
 - [ ] **UA leftovers:** HIP-632 in a view (R19, UA-2a); FRB as a Flutter plugin with Android/iOS/web builds (does
   `scaas-ua` build for wasm?) and Qt packaging for Windows/macOS (UA-1b); T-V3-4 and the `ua*` fallback decoder wait for
   Glamsterdam (owner; real chains at 24,576 cannot take any token implementation until then); `metatx3.json` rows for
-  the group kinds and `msig` (UA F3). Local Qt builds of `clients/ua-qt` need
+  the group kinds and `msig` (UA F3). NET-ALL-0004 parity (owner to rule; Fable review of `soroban-ua-gaps` D-2): a `topOrigin`
+  member is refused by the Soroban, NEAR, Algorand and Aptos grammars but accepted by `WebAuthnClientData.sol`, `ua-rs`
+  `client_data_ok` and clientkeys `clientDataOk` (no honest browser sends it with `crossOrigin:false`; a portable-record
+  gap, not an attack). Local Qt builds of `clients/ua-qt` need
   `QMAKE=~/usr/Qt/6.8.2/gcc_64/bin/qmake6`.
 - [ ] **UA F5 (node UA jobs; paused by the priority rule):** node `ua_metatx` jobs (EVM outbox path, `uaPayMeta`, `uaRelay` and
   the `UAPaymentSettled` join BUILT on `node-ua-jobs` 2026-10-30; left: gateway `/v1/ua-metatx` and the record cache), mesh `evm.ua_meta_tx`, indexing

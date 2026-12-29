@@ -1,0 +1,5 @@
+# merkle-6 mutants at commit 9e8bf66aa (name | outcome | test)
+lk-pack-be8 | killed | node --test test/pqz-pool.test.js
+lk-notes-packed | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096 --dir "$T/pqz-pool/n2304-kmax4096"; rc=$?; rm -rf "$T"; exit $rc
+lk-pack-width | killed | python3 -I smartcontracts/vectors/pqz/pqz_kat.py --check --pool n2304-kmax4096
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

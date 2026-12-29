@@ -1,0 +1,4 @@
+# b3 mutants at commit f7b191869 (name | outcome | test)
+pqz-decoded-unconfirmed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_custody -- --exact attest_refused_on_a_changed_decoded_field
+zether-decoded-unconfirmed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_custody -- --exact attesting_rows
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

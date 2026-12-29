@@ -1,0 +1,243 @@
+# pqz-pool L2 Task 28 Step 1: the first run of the pool e2e driver (script/pqz/pool_e2e.py) on a local Nethermind copy.
+# UNAUDITED. Owner order 2026-12-17: write the driver, run it once, report what passes and fails; Step 2, Tasks 29-30 not started.
+# copy: pqz-core/nethermind/chain/copy.sh, project pqzpool, RPC port 18546, subnet 10.76.23, chain 22779 (copygen.py genesis
+#   genesis.pqz0.json, engine-pqz.json rows), image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (built from this branch,
+#   pqz-core/nethermind/runs/2026-12-17-image-pooll2-n2304-kmax4096.txt), set n2304-kmax4096.
+# deploy: e2e.py sections 1-3 on that copy (an earlier run of this driver); this run reused it (--reuse <registry>,<factory>),
+#   without PQ_TEST_PROFILE_JSON (the ML-DSA cache path, no precompile wrapper). The driver below the run was dirty at 1955bc864
+#   (the copy.sh commit); the committed driver is that tree, ruff-formatted.
+# errors decoded from the release artifacts: 0x398b36db PoolExpired(), 0xedd8d6f8 UAVerifyGas(), 0xbcfca43e PoolDenomination(uint64).
+#
+# diagnosis of the FAIL lines (not chased, owner order):
+# - "Enc(seed) = the statement's out": the driver's own re-encryption check of step 1's witness. The proof of the same witness
+#   verified (pqz-ffi verify = 1) and the chain accepted op 1, so the witness is right and the check is wrong (driver bug).
+# - "the note root = the rebuild": the driver's gen_pool_hash.py rebuild. The chain's poolRoots latest equals the stage's root on
+#   every row (ok lines), so the Rust stage and the contract agree; the Python rebuild (lane split or zeros) is a driver bug.
+# - "refused PoolWithdrawForm(n)" got PoolExpired(): the driver's refusal call leaves validUntilBlock 0 (driver bug).
+# - RAGEQUIT-HID (rows 3 of A0C0L0U0 and p2-all-A0C0L0U1): eth_estimateGas reverts UAVerifyGas() (the depositor's poolAuth,
+#   ML-DSA-65 on the cache path). RAGEQUIT-PUB with poolAuth landed (named-A1C0L0U1 row 4). Open red, not diagnosed.
+# - every later row of a token after its first failing entry is skipped (the rows depend on each other).
+#
+# also passed (ok lines): poolOn() on the five CUSTOM tokens and the DEFAULT token; DEFAULT's public deposit refused
+#   PoolDenomination(1,000,000); every landed row alone in its block; every statement view = the stage's bytes; poolRoots /
+#   poolAssocRoots latest = the stage's; poolNextIndex.
+# not covered yet (plan Step 1 bullets): K4 CUSTOM one denomination; K13 CHAIN_DERIVED + exclusion (direct and through the
+#   GovernanceRouter) + the excluded depositor's ragequit; CHAIN_DERIVED p2 assocStep 2 on the cache registry; the OFFCHAIN token;
+#   the negatives (proof byte, statement input, re-signed entry, precompile direct calls on proofs/, cheat.json, forced.json); the
+#   chain without pool rows.
+
+# pqz-pool L2 Task 28 Steps 1-2: the deploy e2e on the local Nethermind copy (script/pqz/pool_e2e.py). UNAUDITED.
+# chain 22779, set n2304-kmax4096, head 923, block gas limit 81,167,981
+step | commit | rc | counts
+pool_e2e | 1955bc864 | 1 | 122 ok, 24 FAIL, 20 accepted pool entries
+
+token | k | entry | relation | op 13 calls | gasUsed | other receipt gas fields | tx
+k4-precompile-mds-all-A0C1L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,151,189 | effectiveGasPrice=1,000,000,014 | 0x9dfcecddf87c9a9f8555a1c50fc6af71e9690a30b65a976767f6c8df817b8adf
+k4-precompile-mds-all-A0C1L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,030,296 | effectiveGasPrice=1,000,000,014 | 0x0abbd01c2b0a444b7f4c5599ec1e058b176d62060275fb38b2852d489faf5d72
+k4-precompile-mds-all-A0C1L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,060,676 | effectiveGasPrice=1,000,000,014 | 0xda03001209878cbe02fdbf9c23b890246dfdd40b60252b858e0315018a90c551
+k4-precompile-mds-all-A0C1L0U1 | 3 | mtxPoolWithdrawHidden | WITHDRAW-HIDDEN | 1 | 37,074,182 | effectiveGasPrice=1,000,000,014 | 0x0764998f54130222f7bc9b48b3f08e4cd99c8d93639c42e7d31f69ba95da1b6e
+k4-precompile-mds-all-A0C0L0U0 | 0 | mtxPoolDepositHidden | op 1 | 0 | 33,611,760 | effectiveGasPrice=1,000,000,014 | 0x8ecb997f0b74d868ec9267cc18dd7c43da26308faea76f829787bd685969f197
+k4-precompile-mds-all-A0C0L0U0 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,073,304 | effectiveGasPrice=1,000,000,014 | 0xd339d9790a3895ad4b7670263f43a9881edcba14548d1867dbbc7183b16fb44c
+k4-precompile-mds-all-A0C0L0U0 | 2 | mtxPoolDepositPublic | none | 1 | 8,063,453 | effectiveGasPrice=1,000,000,014 | 0x95236fe59d97a8c0a11a810ecc91e11977c8253db7ce0fe870f8eb15167d4491
+k4-precompile-mds-all-A0C0L1U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,597 | effectiveGasPrice=1,000,000,014 | 0xae07d609599c9cac74f14b51aa13ffda059f0278abf7efb701569483cfc9e4de
+k4-precompile-mds-all-A0C0L1U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,069,208 | effectiveGasPrice=1,000,000,014 | 0xa4ea25af9ccc4992436c422fc917528e13dbaf454a2b1b360b5fc5403dc196e0
+k4-precompile-mds-all-A0C0L1U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,062,893 | effectiveGasPrice=1,000,000,014 | 0xae1296eea4f3c0c39daa28c1ae724ecdde1392f13302bc0b9dbd91d7e4ac6da3
+k4-precompile-mds-all-A0C0L1U1 | 3 | mtxPoolWithdraw | WITHDRAW | 1 | 12,026,776 | effectiveGasPrice=1,000,000,014 | 0xf2f4a9e9d9e57bcf8334a38296ed79281e78ada45962c28404392e2c683ddb0f
+k4-precompile-mds-all-A0C0L1U1 | 4 | mtxPoolLink | LINK | 0 | 30,559,161 | effectiveGasPrice=1,000,000,014 | 0x349f704991de7f2200938ee88d4cb3d0fbc084619ae72a21a8f2eebbe6eb6311
+k4-precompile-mds-named-A1C0L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,257 | effectiveGasPrice=1,000,000,014 | 0x5d28e3d7fe6b619eb8820468c11f7cfb4fd964c37049ef774a26752e5fd19406
+k4-precompile-mds-named-A1C0L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,083,544 | effectiveGasPrice=1,000,000,014 | 0x5f4cb65baf5506efcd6b0cd775ddb5715cf9c8b14c6d32663f4ec2531842b349
+k4-precompile-mds-named-A1C0L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 8,060,840 | effectiveGasPrice=1,000,000,014 | 0x32eee4b0e5f05a9e489e716d18fe62cf093a966078ba61d61421e2175643953d
+k4-precompile-mds-named-A1C0L0U1 | 3 | mtxPoolPostAspRoot | none | 0 | 6,291,224 | effectiveGasPrice=1,000,000,014 | 0x7ab44a6511475c778b1fe7d4982566739e754e08f988cd5097c8439edd55be03
+k4-precompile-mds-named-A1C0L0U1 | 4 | mtxPoolRagequit | RAGEQUIT-PUB | 0 | 12,462,931 | effectiveGasPrice=1,000,000,014 | 0xb4e235c17e15cc5caa58feed856932ae66d0805f07974a02d963987645896605
+k4-precompile-p2-all-A0C0L0U1 | 0 | mtxPoolDepositHidden | op 1 | 0 | 34,152,528 | effectiveGasPrice=1,000,000,014 | 0x7fbca8a7204cbe32f6ec7b8d7fdce155cbe43d628fe23ec676f75ae469fc772f
+k4-precompile-p2-all-A0C0L0U1 | 1 | mtxPoolDepositComplete | NOTE-IN | 1 | 13,218,712 | effectiveGasPrice=1,000,000,014 | 0xf929699c5839e05380a4275a869fc4fe979d5a382c9217e0f8df96c6f896b053
+k4-precompile-p2-all-A0C0L0U1 | 2 | mtxPoolDepositPublic | none | 1 | 7,882,698 | effectiveGasPrice=1,000,000,014 | 0x9f45bbdb57cdc4382e7795a3486c050cd2c0b47b98ec66c86e6c8523cd72ae9c
+
+FAIL lines:
+step 1 of deposit 0: Enc(seed) = the statement's out (v 678,187,629,331, rest 1,125,221,719,213,293)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 3: the note root = the rebuild of its 3 leaves (gen_pool_hash.py)
+row 4 mtxPoolWithdrawStepA: refused PoolWithdrawForm(1) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+k4-precompile-mds-all-A0C0L0U0 row 3 RAGEQUIT-HID (op 12, the stage's proof 205,688 B): estimateGas eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+k4-precompile-mds-all-A0C0L0U0 row 3 mtxPoolRagequit: RuntimeError: eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+step 1 of deposit 0: Enc(seed) = the statement's out (v 678,187,629,430, rest 1,125,221,719,213,194)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 3: the note root = the rebuild of its 3 leaves (gen_pool_hash.py)
+row 5 mtxPoolWithdrawHidden: refused PoolWithdrawForm(2) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+row 5 mtxPoolWithdrawHidden: refused PoolWithdrawForm(2) (eth_call: {"code": 3, "message": "execution reverted", "data": "0x398b36db"})
+step 1 of deposit 0: Enc(seed) = the statement's out (v 78,187,493,530, rest 1,125,821,719,349,094)
+row 1: the note root = the rebuild of its 1 leaves (gen_pool_hash.py)
+row 2: the note root = the rebuild of its 2 leaves (gen_pool_hash.py)
+k4-precompile-p2-all-A0C0L0U1 row 3 RAGEQUIT-HID (op 12, the stage's proof 207,176 B): estimateGas eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+k4-precompile-p2-all-A0C0L0U1 row 3 mtxPoolRagequit: RuntimeError: eth_estimateGas: {"code": 3, "message": "execution reverted", "data": "0xedd8d6f8"}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, second run (owner order 2026-12-17: the stop after the first run lifted; fix the three
+# driver bugs, diagnose RAGEQUIT-HID UAVerifyGas(), cover the remaining bullets). Driver cb27f6aea. UNAUDITED.
+# Same copy (project pqzpool, port 18546, subnet 10.76.23, image scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096,
+# genesis.pqz0.json). Registry A = the first run's deploy (the ML-DSA cache path: its ML-DSA-65 verifier answers
+# PRECOMPILE() = 0). Registry B = a second e2e.py deploy on the same copy with PQ_TEST_PROFILE_JSON (the precompile path).
+# Step 2's rows and the pin comparison: runs/2026-12-05-pqz-pool-l2-e2e-summary.txt.
+step | commit | rc | counts
+B3 registry B, group B (cut off by a session restart) | cb27f6aea~ | - | 3 tokens done
+B5 registry B, group B resumed (--state) | cb27f6aea~ | 1 | 510 ok, 17 FAIL (driver: below), 64 accepted entries
+B6 registry B, the 4 linked tokens and A0C1L0U0 again | cb27f6aea | 0 | 328 ok, 0 FAIL, 33 accepted entries
+A1 registry A, CHAIN_DERIVED p2 (kind 12) | cb27f6aea | 0 | 91 ok, 0 FAIL, 9 accepted entries
+C1 registry B, kind 13 CHAIN_DERIVED with the link | cb27f6aea | 0 | 108 ok, 0 FAIL, 10 accepted entries
+P1 registry B, the precompile's own rows (eth_call) | cb27f6aea | 0 | 17 ok, 0 FAIL
+N1 a copy without the pool rows (deploy only) | cb27f6aea | 1 | 28 ok, 1 FAIL (PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE, below)
+
+The three driver bugs, fixed and seen on chain (B3 onward): "Enc(seed) = the statement's out" ok on every step 1 (Enc's
+recipients in the statement's order: pk_t the pool, pk_f, pk_a); "the note root = the rebuild of its N leaves" ok on every
+row (digests compared as integers); every refusal row answers its named error (a live validUntilBlock), e.g.
+PoolWithdrawForm(2).
+
+RAGEQUIT-HID UAVerifyGas(): the ML-DSA cache path, not a contract defect. On registry B (precompile path) the hidden
+ragequit lands (k4-precompile-mds-all-A0C0L0U1 row 3, 33,383,902 gas; p2: k4-precompile-p2-all-A0C1L0U1 row 3). On registry A the depositor's poolAuth
+is ML-DSA-65 on the expanded-key cache; the token's verify call then carries the shape's op 12 figure (5,617,551 mds,
+5,618,208 p2) while the cache-path verify needs more (6,123,000 mds, 6,105,000 p2), so the call runs out of gas under the
+2^24 transaction cap and the token answers UAVerifyGas(). The owner ruling of 2026-12-13 (AnonExitUnfit: on such a
+chain the exit is the public ragequit) covers it: RAGEQUIT-PUB lands on registry A (first run, 12,462,931). No red test,
+no fix.
+
+Bullets now covered (ok lines in the logs):
+- the forge fixture's sixteen variants on registry B, each row alone in its block, statement view = the stage's bytes,
+  poolRoots / poolAssocRoots latest = the stage's, the note root and the association root rebuilt from the chain (the
+  association leaf H5(pi, H6(pi, [depositNo])), 0^8 where excluded), poolNextIndex;
+- K4 CUSTOM one denomination (k4-precompile-mds-all-A0C0L0U0-d1: hidden deposit, complete, public deposit, hidden withdraw);
+- the OFFCHAIN token (k4-offchain-mds-all-A0C0L0U0, A0C1L0U1): holder scoped records (setPqzScopedKey), the verifier's
+  verdict on step 1 and on the pool entries;
+- K12 and K13 CHAIN_DERIVED exclusion: poolExclude by the issuer seat (an OnchainForwarder: bit 5 is contract-only) and
+  mtxPqzPoolExclude through the GovernanceRouter (an OnchainWallet granted bit 5 once, fee 0); the record's flag set; the
+  association root rebuilt with the excluded leaf 0^8; the siblings rebuilt equal to the stage's; a public deposit after
+  each exclusion and the roots rebuilt again;
+- CHAIN_DERIVED p2 on registry A: poolAssocStep() = 2 (status-2 records only in the tree), exclusion both ways;
+- the link before step B (PoolLinkPending otherwise; PqzPoolGas replays the rows in that order);
+- negatives on every proved entry: one proof byte flipped -> ProofRejected(); validUntilBlock - 1 (checked to change the
+  statement) -> ProofRejected(); a re-signed ragequit under its old signature -> AuthRejected(); on OFFCHAIN tokens a
+  refusal with the honest verdict;
+- the precompile's own rows (P1): per op the smallest proofs/ positive answers ...01 (ops 8, 9, 10, 11, 12, 14), one
+  cheat.json row per op answers ...00, the four forced.json rows answer ...00. Op 10's frames (264,277 B and 282,885 B)
+  go through an eth_call state-override relay (CODECOPY + STATICCALL to the precompile): sent directly their calldata
+  floor (16,928,728) is over 2^24; through the token the statement is built on chain and the hidden withdraw lands.
+
+Driver bugs in B5, fixed in cb27f6aea and rerun clean in B6: (1) step B before its link (16 FAIL: PoolLinkPending on the
+negatives, then the entry); the driver now sends the link first. (2) "poolAssocRoots' latest = the stage's root" after a
+deposit the driver adds (1 FAIL): that deposit moves the root; the rebuild check still holds and stays.
+
+For the controller (not decided here):
+- A chain without the pool rows (N1): the deploy (Task 27's scripts, e2e.py) refuses to publish the kind 4 release with
+  PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE (PWR-0016: under a PqzKeyVerifier env, op 15 must answer the set's POOL_SELFTEST),
+  so no kind 4 token exists there and the plan's bullet ("DEFAULT accepted with poolOn() false, CUSTOM refused") cannot
+  be run as written. An env without a PqzKeyVerifier would publish after the sink check alone; that is a deploy choice
+  of e2e.py, outside the driver. Copy kept: project pqznopool (scratchpad/pqznopool-copy, genesis.pqz0.json of
+  schedule 0 only), down.
+- e2e.py's deploy check on registry B: "registry list of kind 0x0131: uaCount 11 ... in registration order" FAILs: e2e.py
+  registers alice before fee-ua while its check expects fee-ua first. A harness ordering bug in e2e.py, not fixed.
+- Not scriptable by the stage `pqz-pool-vectors entries` without an edit under pqz-core (Task 28's stop rule): the
+  DEFAULT token's flows (the stage refuses a token without a denomination); the public withdraw of the one-denomination
+  token's public note (the stage spends deposit 0's); the excluded depositor's ragequit; two out-of-order step 2s under
+  poolAssocStep() = 2; the paid-relayer form (relayer 0 always); several payouts' ragequits on one token.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, third run (owner ruling 2026-12-17, the plan's controller call 27: the entries stage takes
+# the chain's scripts; controller calls (1)-(3) of the same day). UNAUDITED.
+step | commit | rc | counts
+N3 the copy without the pool rows (project pqznopool), fresh deploy | 516367500+ | 0 | 0 FAIL
+S1 registry B: DEFAULT kind 4, one-denomination kind 4, kind 13 CHAIN_DERIVED with the link | 516367500+ | 0 | 232 ok, 0 FAIL
+T1 registry A (cache path): kind 12 p2 CHAIN_DERIVED, poolAssocStep() = 2 | 516367500+ | 0 | 140 ok, 0 FAIL
+script mutants (runs/2026-12-17-pqz-pool-l2-entries-script-mutants.py) | 516367500 | 0 | 7 mutants, 7 killed
+pqz-pool-vectors --check n2304-kmax4096 (no --script) | 516367500 | 0 | every stage byte-identical, inputs current
+(516367500+: that commit with the driver changes committed beside this record.)
+
+- A chain without the pool rows (call 27 (1)): e2e.py's deploy reads PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE for the kind 4
+  and the kind 5 release as the expected rows (EXPECT_REFUSED; nothing of them sent); a kind 12 DEFAULT token is created
+  with poolOn() false; a kind 12 CUSTOM creation answers PoolUnsupportedOnThisChain() (eth_call).
+- e2e.py's registration order (call (2)): the 0x0131 list expects alice before fee-ua when kind 5's release waited
+  for her proven key (PWR-0016). The check that failed on registry B now passes on N3's fresh deploy, which takes that
+  path ("registry list of kind 0x0131: uaCount 11 ... in registration order" ok).
+- DEFAULT kind 4 (k4-precompile-default): poolOn() true; three step 1 / step 2 pairs; WITHDRAW-HIDDEN in the form
+  poolWithdrawForm() returns; RAGEQUIT-PUB and RAGEQUIT-HID (each payout); the other form's entry refused
+  PoolWithdrawForm(n); a public deposit refused PoolDenomination(d).
+- One denomination (k4-precompile-mds-all-A0C0L0U0-d2, denomination 678,187,629,331 = the WITHDRAW note's value): the
+  public deposit, then the public withdraw of its note (op 9).
+- Kind 13 CHAIN_DERIVED with the link: step 1 / step 2 twice, the public deposit, step A, the link, step B, poolExclude(0)
+  by the issuer seat, a public deposit (the next APPEND reads the repaired frontier: the stage's roots equal the chain's),
+  mtxPqzPoolExclude(2) through the GovernanceRouter, a public deposit, then the excluded depositor's RAGEQUIT-PUB.
+- poolAssocStep() = 2 (registry A): three step 1s, the step 2s of deposits 1 and 0 out of order (leaf 0 is deposit 1's;
+  each one PATH at its deposit number), the exclusions with empty paths (one PATH each), a public deposit after each,
+  the excluded depositor's RAGEQUIT-PUB; every association root equal to the stage's and to the rebuild.
+- The +32.7 k .. +39.3 k regular gap of the ML-DSA-65 entries (call (3)): calldata. The pins were measured in forge with
+  a stand-in ML-DSA-65 verifier and an all-zero signature (4 gas a byte); the chain's call carries the real 3,309-byte
+  signature (16 gas a byte, about 3,300 bytes x 12 = 39.6 k). Read from the receipts: mtxPoolDepositPublic's calldata
+  gas 57,908 .. 58,112 on chain against the pin's `_calldataGas` 18,656 (+39.3 k; regular +38.6 k);
+  mtxPoolDepositHidden's 1,047,780 .. 1,050,980 against 1,013,468 (+34.5 k; regular +33.6 k). Not cold access, not the
+  intrinsic cost, not the forwarder (poolExclude's +4.3 k is the forwarder). No pin moved.
+
+## The stage's chain scripts at the other sets (the ruling's affected steps; each set's own build, feature set-<set>)
+set             | build                                                                      | --check                        | unit tests
+n2304-kmax4096  | --features prove,test-hooks,pqzh                                           | byte-identical                 | script_tests green
+n2048-kmax1024  | --no-default-features --features pqzl-rust,set-n2048-kmax1024,prove,test-hooks,pqzh | byte-identical | 5 passed
+n2560-kmax16384 | --no-default-features --features pqzl-rust,set-n2560-kmax16384,prove,test-hooks,pqzh | byte-identical | 5 passed
+(A first attempt set PQZ_SET alone, which selects nothing: the set is a cargo feature; those runs were at n2304 and
+are not counted.)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, final run, 2026-12-20, on the final reviewed tree 85df94d72 (driver, contracts, provers
+# unchanged; the `commit` column is the record commit e7de00495 that holds only Task 30's record above it). UNAUDITED.
+# copy: copy.sh, project pqze2e, RPC port 18552, subnet 10.76.25, chain 22779, fresh (init, genesis0, copygen.py), image
+#   scaas/nethermind-pqz:2.2.0-pooll2-n2304-kmax4096 (sha256:9c95515d897f9ddc239ff737c50d1e458c5fc78827a74d6d60961d8625c6cc8d),
+#   engine pqz-core/nethermind/chain/engine-pqz.json, whose last schedule holds the 46 pool rows of
+#   2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json unchanged beside the base rows (that file alone holds no op 1 row).
+#   Registry B: e2e.py's deploy with PQ_TEST_PROFILE_JSON (copy.sh profile), groups B S C P; registry A: a second deploy
+#   without it (the ML-DSA cache path), groups A T. Group N (a chain without the pool rows) not run: stopped at the defect.
+#   Copy down after the run.
+step | commit | rc | counts
+B registry B, the fixture's variants (deploy) | e7de00495 | 0 | 994 ok, 0 FAIL, 88 accepted pool entries (3,392 s)
+S registry B, the chain scripts                | e7de00495 | 0 | 236 ok, 0 FAIL, 24 accepted (635 s)
+C registry B, kind 13 CHAIN_DERIVED + link     | e7de00495 | 0 | 117 ok, 0 FAIL, 10 accepted (395 s)
+P registry B, the precompile's rows (eth_call) | e7de00495 | 0 | 25 ok, 0 FAIL (8 s)
+A registry A, CHAIN_DERIVED p2 (deploy)        | e7de00495 | 1 | 337 ok, 2 FAIL, 5 accepted (1,622 s)
+T registry A, poolAssocStep() = 2              | e7de00495 | 1 | 104 ok, 1 FAIL, 9 accepted (266 s)
+N a chain without the pool rows                | -         | - | NOT RUN (stopped at the defect below)
+
+DEFECT (driver, not fixed here; for the controller): on registry A the issuer seat's poolExclude lands alone in its block,
+and the driver's gas split (pool_e2e.py -> ragequitfit.py `split` / `parts`) refuses its evidence, which fails the variant:
+  A: FAIL  k12-precompile-p2-chain-A1C1L0U1 row 5 poolExclude: ValueError: GAS_IMPOSSIBLE: receipt 1,296,455, block 1,319,687, calldata floor 33,688
+     tx 0x1c5f7507cb87214ddd2975c30c1d610e1c764ea12a9e95707472745077f12e2d (block 1214, "ok row 5: alone in its block")
+     FAIL  group A: every planned variant ran whole without a failure (missing: ['k12-precompile-p2-chain-A1C1L0U1'])
+  T: FAIL  k12-precompile-p2-chain-A1C1L0U1 row 9 poolExclude: ValueError: GAS_IMPOSSIBLE: receipt 1,294,833, block 1,318,065, calldata floor 33,688
+     tx 0x7922b07fee0e3cf9386a8bfd9d382986d0a003ee404a1e918b25bd60e890ebcd (block 1267, "ok row 9: alone in its block")
+`parts` requires floor <= block gasUsed <= receipt gasUsed. Here the block's gasUsed is 23,232 above the receipt's in both
+rows (the receipt nets a refund the block's figure does not; the 2026-12-17 gas rows already read poolExclude's state 23,232
+under its pin). The contract call itself landed (status 1); the rows after it of that variant did not run. The same entry on
+registry B (groups B, C, S: poolExclude with the link, exclusions direct and through the router) passed.
+
+# ---------------------------------------------------------------------------------------------------------------------
+# pqz-pool L2 Task 28 Step 1, final run after the driver fix, 2026-12-20. UNAUDITED.
+# Tree: 85df94d72 + 954298be6 (ragequitfit.py `parts`: a receipt below the block's gasUsed is a refund, taken up to EIP-3529's
+#   cap block // 5 when the trace names the block's standard term; else GAS_IMPOSSIBLE as before) + 549eea047 (its mutant,
+#   killed). 0cb255f5f (the pool vectors' "inputs" line) and 525d1cf37 (CI only) landed on the branch during the run.
+# Cause of the defect above, confirmed on a re-upped copy of that chain (debug module on): debug_traceTransaction's gas equals
+#   the receipt; the refund counter ends at 23,232 = 2 x 11,616 (SSTORE clears); trace_replayTransaction's stateDiff: 2 slots
+#   cleared, 0 created; 15,000 + calldata gas + the top frame's 1,302,379 = 1,319,687, the block's figure (EIP-7778).
+# Fresh copies, subnet 10.76.25, the same image and engine as above: project pqze2e (registries B then A), project pqznopool
+#   (an engine of the first schedule only, no pool row). Both down after the run.
+step | commit | rc | counts
+B registry B, the fixture's variants (deploy) | 549eea047 | 0 | 994 ok, 0 FAIL, 88 accepted pool entries (3,397 s)
+S registry B, the chain scripts                | 549eea047 | 0 | 236 ok, 0 FAIL, 24 accepted (630 s)
+C registry B, kind 13 CHAIN_DERIVED + link     | 549eea047 | 0 | 117 ok, 0 FAIL, 10 accepted (380 s)
+P registry B, the precompile's rows (eth_call) | 549eea047 | 0 | 25 ok, 0 FAIL (7 s)
+A registry A, CHAIN_DERIVED p2 (deploy)        | 549eea047 | 0 | 360 ok, 0 FAIL, 9 accepted (1,714 s)
+T registry A, poolAssocStep() = 2              | 549eea047 | 0 | 144 ok, 0 FAIL, 14 accepted (366 s)
+N a chain without the pool rows (deploy)       | 549eea047 | 0 | 234 ok, 0 FAIL, 0 accepted (1,129 s)
+The poolExclude rows of the defect now read: A row 5 receipt 1,296,455, block 1,319,687 (state unknown); T row 9 receipt 1,294,833, block 1,318,065.
+Group R (a subset of B) is not in the plan's Step 1: not run. Step 2's gas rows: runs/2026-12-05-pqz-pool-l2-e2e-summary.txt.

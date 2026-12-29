@@ -1,0 +1,61 @@
+# docker-bundle group end B and C (plan Task 8), 2026-12-17. Replaces group A's image table for the final tree;
+# docker/runs/2026-12-16-docker-bundle-group-a.txt stays as group A's record. UNAUDITED.
+# Builds by docker/build.sh at ec5724ad7 (clean: the commit label has no -dirty), one at a time, memory cap 3g, cargo
+# -j 2; each verifier set's libpqz_ffi.so equals SelfTest.cs's ExpectedLibrarySha256. Full output in git-ignored logs.
+step | commit | rc | counts
+node build | ec5724ad7 | 0 | 389 s
+verifier n2304-kmax4096 build | ec5724ad7 | 0 | 293 s, libpqz_ffi.so 3bf139cb...502d = pin
+verifier n2048-kmax1024 build | ec5724ad7 | 0 | 370 s, libpqz_ffi.so 6733407f...9c90 = pin
+verifier n2560-kmax16384 build | ec5724ad7 | 0 | 339 s, libpqz_ffi.so cd3cd7a9...92f8 = pin
+verifier n2816-kmax65536 build | ec5724ad7 | 0 | 292 s, libpqz_ffi.so b19b7cd1...ed88 = pin
+Part A image mutants (runs/2026-12-16-docker-bundle-A-mutants.txt) | ec5724ad7 | 0 | 2/2 killed; the canary mutant's build retagged scaas/scaas-node:local, re-tagged to the id below after
+G-image (python3 docker/test_bundle.py image: node, four verifier sets, P1 canary) | ec5724ad7 | 0 | 9 tests OK; ids unchanged after it
+G-static (python3 docker/test_bundle.py static) | ec5724ad7 | 0 | 41 tests OK
+G-run (docker/e2e.sh, run 3 of docker/runs/2026-12-16-docker-bundle-e2e.txt, on the ids below, limits 256m / 768m) | ec5724ad7 + plan ticks | 0 | 61 ok, 0 FAIL, teardown clean
+mutants of Tasks 6 and 7 (runs/2026-12-16-docker-bundle-{6,6t,7}-mutants.txt) | 363b4b640, ad9d48ca9 | 0 | 4/4, 1/1, 3/3 killed
+limits (controller call 8): observed peak (cgroup memory.peak, three runs) -> new limit | bcb46079f | - | scaas-node 10.35-10.75 MiB: 1g -> 256m; scaas-pqz-verifier 209.7-210.9 MiB: 2g -> 768m; CPUs 2 each, unchanged
+G-fmt (scripts/format.sh --check yaml py sh lint) | final | 0 | ok
+G-docs (docs_check check, paths; decisions_split --check; test_docs_check) | final | 0 | 0 errors (8 budget warnings, none new), 0 paths, 0 problems, ok
+whole-list mutant sweep (ARCH-POS-0032: CI's manual dispatch) | - | - | OPEN: needs the branch pushed
+review (Step 6, fresh Fable, scaas-review) and ci-full (Step 7) | - | - | OPEN: for the owner
+
+image | id | size B | revision label
+scaas/scaas-node:local | sha256:97a94e8c3d718851827b11e93b5766aacd8c6366e1fecb6c6d6aaad7e6afdd10 | 111,629,243 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2048-kmax1024 | sha256:aa81ff7223fb3d9eb261137648404436ee475b423f4988ccfa3330cc4d544c45 | 94,752,079 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2304-kmax4096 | sha256:94fbb7e5f354d220c408e1a26780b4a335e5eb1604dd3f0de874ec70fcb8615e | 94,771,967 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2560-kmax16384 | sha256:4b81e6583e52454768cdc849ffc4625c67b4add2046feff9ab03d49371f8428f | 94,804,943 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+scaas/scaas-pqz-verifier:n2816-kmax65536 | sha256:e8cc3b451ec5a21dc63e13f846299b2b6f9ff276ea6a9ad0fa5e145ca6d81315 | 93,933,103 | ec5724ad7581b3d018caf167c629d5e3c54738ca
+Sizes equal group A's: only the labels moved (no build input changed since group A).
+
+Findings (no crate edit in this round; for the node's owner):
+- the node dropped a gateway operation it had answered 202 queued when its simulation got 429 from a rate-limiting
+  RPC proxy ("transient, requeue", then no job and nothing sent);
+- the copy's follower kept the transactions sent to it (the lane's, and a 100 B and a 60 KB self-send) in its own pool
+  and never passed them to the signer: a copy property, the run uses the signer.
+
+## The review's fix round (2026-12-17, branch docker-bundle 66cd932d2..0580825cc; review dir scratchpad/docker-bundle-review-20261217-1121,
+## not in the repo). The image table above is superseded: owner ruling 6 (the verifier enables pqz-ffi fndsa-multi, the lib
+## stage as Nethermind builds it) moved every set's library and SelfTest.cs's pins. UNAUDITED.
+# Scope by owner ruling 2026-12-17: build and run only scaas-node and the n2304-kmax4096 verifier. The n2048-kmax1024 and
+# n2560-kmax16384 builds below had finished (or were running) before that ruling and were kept as they are; n2816-kmax65536
+# was not rebuilt at 51d8ec0bf (its image is from 86222dc02-dirty, before the e2e harness commit). No e2e or memory reading
+# at n2048 or n2560; one at n2816 from before the ruling (e2e record run 4). The static checks (test_bundle.py static, the
+# Dockerfile's FFI_SHA256 = SelfTest.cs pin) cover every set without a build.
+step | commit | rc | counts
+node build | 51d8ec0bf | 0 | 367 s, id 2266e97f2a25 (e2e run 5)
+verifier n2048-kmax1024 build | 51d8ec0bf | 0 | 853 s, libpqz_ffi.so 999ad01f...e39c = pin, id aa98a440a8e5 (before the ruling)
+verifier n2304-kmax4096 build | 51d8ec0bf | 0 | 586 s, libpqz_ffi.so 02e56b28...7c58 = pin, id 88aa4ec5f2ce (e2e run 5)
+verifier n2560-kmax16384 build | 51d8ec0bf | 0 | 670 s, libpqz_ffi.so 014717a2...78e6 = pin, id b22cc4404c49 (running at the ruling, let finish)
+verifier n2816-kmax65536 build | 86222dc02-dirty | 0 | libpqz_ffi.so 3585c48b...eb76 = pin, id a9913813e12c (before the ruling; not rebuilt)
+G-run (docker/e2e.sh from a clean start, e2e record run 5, n2304-kmax4096, limits 256m / 768m) | 51d8ec0bf | 0 | 76 ok, 0 FAIL, two verdicts at once [200, 200], teardown clean
+G-image (PQZ_SETS=n2304-kmax4096 python3 docker/test_bundle.py image: node, n2304 verifier, P1 canary, P3 context) | 63ef6bf96 | 0 | 10 tests OK
+node and n2304 verifier relabelled by G-image's canary builds and one build.sh node (build cache: labels only) | 63ef6bf96 | 0 | node 1ff34032af75, n2304 07599095fc5c
+G-static (python3 docker/test_bundle.py static) | 0580825cc | 0 | 59 tests OK
+mutants R (e2e harness) and the A-7/E-8 checks | 51d8ec0bf | 0 | 20/20, 2/2 killed
+mutants of Task 5 (compose), rerun on the fixed tree | 0580825cc | 0 | 22/22 killed (one "killed elsewhere" at 63ef6bf96 fixed by the test's order)
+limits (B-3): cgroup memory.peak, keystore at scrypt n 2^18 r 8 p 4, two verdicts at once (n2304, run 5) -> limit | 63ef6bf96 | - | scaas-node 11,096,064 B: 256m stays; scaas-pqz-verifier 271,024,128 B (258.5 MiB): 768m stays; n2048 and n2560 unmeasured (TODO.md)
+G-fmt (scripts/format.sh --check py sh toml yaml) | 0580825cc | 0 | ok
+G-docs (docs_check check, paths; decisions_split --check; test_docs_check) | 0580825cc | 0 | 0 errors (8 budget warnings, none new), 0 paths, 1394 entries 0 problems, ok
+whole-list mutant sweep (ARCH-POS-0032), ci-full, a re-review | - | - | OPEN: for the owner
+# The commits after 51d8ec0bf touch no file of either image's build context (compose comments, TODO.md, test_bundle.py,
+# records), so the e2e run on the 51d8ec0bf images stands for the final tree.

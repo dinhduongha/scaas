@@ -2908,7 +2908,9 @@ const vaultOut = {
 const ZC = "bls12381";
 const ZC_INFO = utf8ToBytes("scaas-zether-balance-cache-v1");
 const conf = (mnemonic, account) => deriveConfKey(SEEDS[mnemonic], { curve: ZC, coin: 60, account });
-const cacheText = (entries) => JSON.stringify(entries, (_, v) => (typeof v === "bigint" ? v.toString() : v));
+// `accSeq` a JSON integer (it opens as a BigInt since core-l0 CZT-11), `balance` a decimal string
+const cacheText = (entries) =>
+  JSON.stringify(entries, (k, v) => (typeof v === "bigint" ? (k === "accSeq" ? Number(v) : v.toString()) : v));
 const ZUA = H(keccak_256(utf8ToBytes("zether.json ua")));
 const ZTOKEN = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
 const cacheBox = [];

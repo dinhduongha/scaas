@@ -1,0 +1,10 @@
+# fndsa512-multi L0/L1 Task 6: verify, bounds, refusals (pqz-core/fndsa-multi)
+command: cd pqz-core/fndsa-multi && scripts/capped cargo test --locked --release --no-fail-fast (CARGO_BUILD_JOBS=2)
+step | rc | counts
+red (lib stub) | 101 | error[E0432]: unresolved imports `fndsa_multi::verify`, `fndsa_multi::Refusal`, `fndsa_multi::FRAME_HEADER_BYTES` (verify, sequence_*, max_body do not compile)
+green, MAX_BODY at the estimate 65,536 | 101 | max_body FAILED (left 65536, right 68438); every other binary ok
+green, MAX_BODY = 68,438 | 0 | lib 1, entropy_check 6, max_body 1, round3_framing 5, sequence_1_8_1 1, sequence_9_16_9 1, verify 10: 25 passed, 0 failed
+wasm32-unknown-unknown --lib --release | 0 | builds
+clippy --all-targets -D warnings | 0 |
+MAX_BODY by k (largest decodable body, both ends of each k equal): 3: 65,491; 4: 65,657; 5: 65,823; 6: 65,989;
+7: 66,371; 8: 68,194; 9: 68,438. MAX_INPUT = hi(512) = 548,244 B (the spec's estimate: 545,342).

@@ -1,7 +1,7 @@
 ### CTR-UA-0026 — The UA path splits into UAMetaTransaction and UAMetaTransfer
 - old: — · status: current · owner: yes · date: 2026-10-08 · normative: contracts/accounts.md#CTR-UA-0026 · superseded-by: —
 
-Change (2026-10-13): owner — the UA allowlist grows with parity: `unwrapToUA` and `burn` (UA-5a), `zetherShield` and the confidential ops under the UA envelope binding (UA-5c); `approve`, `mtxTrade` and `uaTrade` stay refused in every `ua*` function — a UA trades by a signed `UATradeOrder`, not by a UA-ledger allowance. SPECIFIED. Source add: owner, 2026-10-13; `history/specs/2026-10-13-ua-parity-design.md` §4.1, UP-8, UP-10.
+Change (2026-10-13): owner — the UA allowlist grows with parity: `unwrapToUA` and `burn` (UA-5a), `zetherShield` and the confidential ops under the UA envelope binding (UA-5c); `approve`, `mtxTrade` and `uaTrade` stay refused in every `ua*` function — a UA trades by a signed `UATradeOrder`, not by a UA-ledger allowance. BUILT (UA-5a: `smartcontracts/evm/test/ua/UAAllowlist5a.t.sol`; UA-5c: `test/zether/ZetherUA5c.t.sol`, `test/pqz/PqzTyped.t.sol` `test_pqzNamed*UA`; status corrected by the core L2 review, 2026-12-05; it said SPECIFIED). Source add: owner, 2026-10-13; `history/specs/2026-10-13-ua-parity-design.md` §4.1, UP-8, UP-10.
 
 **Why.** The UA ledger carried the same token-shaped `to`/`value`/`data` struct as the address path; splitting it the same way (owner G8) gives one model everywhere: a generic call for the UA allowlist and a typed transfer/payment, sharing the one nonce map.
 **Cost if wrong.** Two meta-tx models — split on the address path, mixed on the UA path — for clients, node and vectors.

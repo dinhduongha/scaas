@@ -24,7 +24,7 @@ use std::sync::Mutex;
 
 use ::pqzl::Ctx;
 
-use super::{on_worker, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
+use super::{on_worker, Decrypted, Enc, Key, NodeFault, Worker, CT_BYTES, N, PK_BYTES};
 
 const _: () = assert!(
     super::WASM_PQZL_MAX_LEGS == ::pqzl::WASM_MAX_LEGS
@@ -98,6 +98,12 @@ fn with_ctx<T: Send>(f: impl FnOnce(&mut Ctx) -> T + Send) -> Result<T, NodeFaul
     }
 }
 
+/// Every relation's specialised-verifier tables, built in the process's `Ctx` and kept there (core-l0 F-CPZ-2: the
+/// self-test). A relation whose setup refuses, or out of memory, is `Err(NodeFault)`: the self-test fails, never a verdict.
+pub fn sv_setup_all() -> Result<(), NodeFault> {
+    with_ctx(|c| c.sv_setup_all())?.map_err(|_| NodeFault)
+}
+
 /// The precompile path (plan R5): the specialised verifier. `stmt` / `proof` are passed through as given; the caller
 /// (`crate::verify`) has decoded them.
 pub fn verify_fast(op: u8, stmt: &[u8], proof: &[u8]) -> Result<bool, NodeFault> {
@@ -150,44 +156,70 @@ pub fn keypair_from_secret(s: &[i8; N], e: &[i16; N]) -> Option<Box<[u8; PK_BYTE
     with_ctx(|c| c.keypair_from_secret(s, e)).ok()?.ok()
 }
 
+/// [`try_keygen`] with a fault folded into `None`: tests and generators only.
 pub fn keygen(seed32: &[u8; 32]) -> Option<Key> {
-    let k = with_ctx(|c| c.keygen(seed32)).ok()?.ok()?;
-    Some(Key {
-        pk: k.pk,
-        s: k.s,
-        e: k.e,
-        ctr: k.ctr,
-    })
+    try_keygen(seed32).ok().flatten()
 }
 
+/// The key pair of `seed32`. `Ok(None)`: the core refuses the seed (64 draws over the norm bounds). `Err(NodeFault)`: a fault
+/// of this process, no verdict.
+pub fn try_keygen(seed32: &[u8; 32]) -> Result<Option<Key>, NodeFault> {
+    match with_ctx(|c| c.keygen(seed32))? {
+        Ok(k) => Ok(Some(Key {
+            pk: k.pk,
+            s: k.s,
+            e: k.e,
+            ctr: k.ctr,
+        })),
+        Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
+        Err(_) => Ok(None),
+    }
+}
+
+/// [`try_enc_win`] at window 0 with a fault folded into `None`: tests and generators only.
 pub fn enc(pks: &[&[u8; PK_BYTES]], msgs: &[[u8; 16]], seed_enc: &[u8; 32]) -> Option<Enc> {
     enc_win(pks, None, msgs, seed_enc)
 }
 
-/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1)
+/// `pqz_enc_seed_win`: recipient j's v at window `win[j]` < 4 (None: every window 0; R0-1). `None` on any failure, a
+/// local fault included: tests and generators only; a caller that acts on the answer takes [`try_enc_win`].
 pub fn enc_win(
     pks: &[&[u8; PK_BYTES]],
     win: Option<&[u8]>,
     msgs: &[[u8; 16]],
     seed_enc: &[u8; 32],
 ) -> Option<Enc> {
+    try_enc_win(pks, win, msgs, seed_enc).ok().flatten()
+}
+
+/// [`enc_win`] with the outcome kept apart (early audit 2026-12-02, PQH-1): `Ok(None)` is the core's verdict on the
+/// inputs (`Input`, `Reject`: the same for every node), `Err(NodeFault)` a fault of this process (the worker or the
+/// `Ctx` unavailable, `Memory`, `Internal`), which says nothing about the inputs.
+pub fn try_enc_win(
+    pks: &[&[u8; PK_BYTES]],
+    win: Option<&[u8]>,
+    msgs: &[[u8; 16]],
+    seed_enc: &[u8; 32],
+) -> Result<Option<Enc>, NodeFault> {
     if pks.is_empty() {
-        return None; // as the C backend (the core takes a count; the lengths it checks)
+        return Ok(None); // as the C backend (the core takes a count; the lengths it checks)
     }
     let c = match win {
         None => with_ctx(|c| c.enc_seed(pks, msgs, seed_enc)),
         Some(w) => with_ctx(|c| c.enc_seed_win(pks, w, msgs, seed_enc)),
+    }?;
+    match c {
+        Ok(c) => Ok(Some(Enc {
+            u: c.u,
+            vs: c.vs,
+            r: c.r,
+            e1: c.e1,
+            e2: c.e2,
+            ctr: c.ctr,
+        })),
+        Err(::pqzl::Error::Input | ::pqzl::Error::Reject | ::pqzl::Error::Tax(_)) => Ok(None),
+        Err(::pqzl::Error::Memory | ::pqzl::Error::Internal) => Err(NodeFault),
     }
-    .ok()?
-    .ok()?;
-    Some(Enc {
-        u: c.u,
-        vs: c.vs,
-        r: c.r,
-        e1: c.e1,
-        e2: c.e2,
-        ctr: c.ctr,
-    })
 }
 
 /// `seed_enc_g` of `R_TXM` group `g` (P6-ANON D13, `pqz_enc_group_seed`): `seed_enc` for g = 0, else
@@ -201,14 +233,33 @@ pub fn enc_leg_seed(seed_enc: &[u8; 32], to_ua: &[u8; 32], pkt_hash: &[u8; 32]) 
     ::pqzl::enc_leg_seed(seed_enc, to_ua, pkt_hash)
 }
 
+hazmat_pub! {
 /// Dec of `ct = u ‖ v` (16,512 B) with `s`: the 16 digits `M` and their noise (§4.2, `pqz_dec`).
-pub fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
+fn dec(s: &[i8; N], ct: &[u8; CT_BYTES]) -> Option<([i64; 16], [i64; 16])> {
     dec_win(s, ct, 0)
 }
+}
 
+hazmat_pub! {
 /// Dec of a v at window `win` < 4 (`pqz_dec_win`; the auditor's copy of an R_TXM leg j: win = j mod S_AUD, R0-1).
-pub fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
-    with_ctx(|_| ::pqzl::dec_win(s, ct, win)).ok()?.ok()
+fn dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Option<([i64; 16], [i64; 16])> {
+    try_dec_win(s, ct, win).ok().flatten()
+}
+}
+
+hazmat_pub! {
+/// [`dec_win`] with a fault of this process kept apart. **ARCH-POS-0013:** `Err(NodeFault)` only for a cause that neither the
+/// plaintext nor the key's work on the ciphertext can be: the worker, the `Ctx`, or one of the core's two vectors, of the
+/// parameter set's size and asked for before the key meets the ciphertext.
+/// The one thing looked at before those blocks is the ciphertext's encoding (every coefficient < q), which is public.
+/// Whatever is found while decrypting is the one `Ok(None)`. The result goes to the key's holder only.
+fn try_dec_win(s: &[i8; N], ct: &[u8; CT_BYTES], win: usize) -> Result<Option<Decrypted>, NodeFault> {
+    match with_ctx(|_| ::pqzl::dec_win(s, ct, win))? {
+        Ok(d) => Ok(Some(d)),
+        Err(::pqzl::Error::Memory) => Err(NodeFault),
+        Err(_) => Ok(None),
+    }
+}
 }
 
 /// `pqz_prove`: the proof, or the core's error code (pqz_rt.h: 1 internal, 2 memory, 3 input, 4 rejection cap; -1 a
@@ -221,7 +272,7 @@ pub fn prove(op: u8, stmt: &[u8], wit: &[u8], rnd32: &[u8; 32]) -> Result<Vec<u8
         .map_err(|e| match e {
             Internal => 1,
             Memory => 2,
-            Input => 3,
+            Input | Tax(_) => 3, // the builder names a taxed refusal before it proves (PTX-0012)
             Reject => 4,
         })
 }

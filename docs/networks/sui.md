@@ -320,32 +320,65 @@ lane's largest SUI coin (re-read per job), `gas_price = suix_getReferenceGasPric
 <a id="lane-journal"></a><a id="NET-SUI-0010"></a>**NET-SUI-0010** — **The Sui lane journal is the set of every unresolved
 transaction per lane, kept in the node store; no second transaction is ever signed on one gas-coin version.** Each
 lane keeps **every** signed, non-final `(gas coin, version, tx bytes, signature, digest)` — final = included in a
-checkpoint, or the coin moved to another version; entries are never overwritten; coin selection skips **every** coin
-in the set (`gas_coin` selection); an entry is deleted only when its transaction is final. The set is the store's `outer_tx` rows (signed
+checkpoint, or the coin is at a **later** version or deleted, or the epoch it was signed for ended while it was in no
+checkpoint, so the transaction can run no more; an earlier version, or no such object, is an endpoint that is behind and frees nothing. Entries are never overwritten and never dropped for
+their age or number; coin selection skips **every** coin
+in the set (`gas_coin` selection); an entry is deleted only when its transaction is final. The set has a bound, 16 per
+lane: a lane at it signs nothing more, its jobs `queued` under `LANE_JOURNAL_FULL`, no attempt counted, until an entry is resolved. The set is the store's `outer_tx` rows (signed
 bytes + object ref + version), written in the `leased → signed` transaction, so it follows the owner lock on failover
 ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)); `pay_tx` sets `TransactionExpiration::Epoch(current epoch + 1)`,
-so a held-back transaction never surfaces after one epoch. `build()` processes the journal first: landed, or the coin
+so a held-back transaction never surfaces after one epoch: validators refuse it from the epoch after the one it names
+(`TransactionExpired`; Sui source `mainnet-v1.81.1`, `sui-types/src/transaction.rs`, `validity_check`, read 2026-12-26).
+Its job then goes back to `queued` and its coin is free. `build()` processes the journal first: landed, or the coin
 moved on (the old transaction can never run) ⇒ delete; still pending ⇒ resend the identical bytes and build the new
-transaction on ANOTHER coin (none free ⇒ wait).
+transaction on ANOTHER coin (none free ⇒ wait). **The end of a job frees no coin:** a job that ended while its
+transaction was unseen (also one whose payload cannot be read,
+[submit-lanes.md](../node/submit-lanes.md#unreadable-family-limits)) leaves its coin reserved, over restarts, until
+the coin's version moved or it is deleted; the lane goes on with another coin, and `scaas_lane_reserved_coin`
+names the reserved one. **With an epoch expiration there is a third way out** (controller call 2026-12-26; owner:
+no, the owner may override; BUILT on branch `node-sui-epoch`, UNAUDITED). A transaction past
+the epoch it was signed for never lands, so its coin never moves, and 16 such entries would stop the lane
+(`LANE_JOURNAL_FULL`). An unseen transaction has ended when the first endpoint alone answers, in this order: a
+checkpoint of a later epoch than the one it names; the transaction not found; its gas coin at the version it was
+signed on. The entry then leaves the journal and its job, where it is still in flight, goes back to `queued`, at
+a restart too. A moved or deleted coin ends the entry as before, its job as one not seen. An entry of an earlier
+build names no epoch and stays reserved as above. Tests (on that branch):
+`a_transaction_whose_epoch_ended_frees_its_coin_and_its_job`,
+`an_ended_transaction_never_ran_only_while_its_coin_stands`, `another_endpoints_epoch_ends_no_transaction`,
+`a_job_whose_transactions_epoch_ended_is_queued_at_the_restart`.
 
-SPECIFIED. Why: as built the journal is a local directory
+The set with its bound is BUILT on branch `node-generic-lane` (UNAUDITED) in a local directory
 (`params.lane_journal/<chain>-lane<i>.json`, fsync + rename, written by `sign()` before the signed report and before
-sending) with
-**one** entry per lane — job B's `sign` overwrites job A's pending entry (`sui.rs:495-505, 693-707`), a failed resend of
-A is only logged (`sui.rs:523-527`), coin selection skips only the current entry's coin (`:657, 666`), so a later job
-can pick coin C1 vN again (the largest) and sign a second transaction on the same version — equivocation, C1 locked
-until the epoch ends; the directory (`:465-467`) does not follow the owner lock on failover; expiration is `None`
-(`sui.rs:317`). Tests: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
-with the same store ⇒ no equivocation; transactions carry an epoch expiration.
+sending). Before it the file held **one** entry per lane: job B's `sign` overwrote job A's, and a later job could sign a
+second transaction on A's coin version, an equivocation that locks the coin until the epoch ends. The end of a job frees no
+coin, over restarts too, also when its payload cannot be read; `scaas_lane_reserved_coin` names each coin kept
+(BUILT on the same branch). SPECIFIED: the store's
+`outer_tx` rows (the directory does not follow the owner lock on failover).
+
+The epoch expiration is BUILT on branch `node-sui-epoch`, UNAUDITED. The epoch is the latest checkpoint's; the
+journal entry keeps the one signed (`expires`). An unseen transaction has ended when the first endpoint alone
+answers, in this order: a checkpoint of a later epoch; the transaction still not found; its gas coin at the version it was
+signed on. Not found alone is no proof, since a pruned node also answers it for a transaction that ran: that one moved its
+coin, and a moved or deleted coin ends the entry as before, its job as one not seen. An entry an earlier build wrote names no
+epoch: its bytes never expire and its coin stays reserved as before. A job whose payload cannot be read ends once its
+transaction was unseen until the end of the next epoch, counted in checkpoint epochs. Not yet run on a network. Tests:
+`sui::tests::{pay_tx_bytes_vector, a_transaction_whose_epoch_ended_frees_its_coin_and_its_job,
+an_ended_transaction_never_ran_only_while_its_coin_stands, another_endpoints_epoch_ends_no_transaction,
+a_job_whose_transactions_epoch_ended_is_queued_at_the_restart, an_ended_unreadable_jobs_coin_stays_reserved}`.
+
+Tests: `sui::tests::{an_ended_jobs_coin_is_not_signed_again, a_journal_entry_leaves_only_when_it_can_run_no_more,
+a_full_journal_ends_no_job_and_counts_no_attempt, an_ended_unreadable_jobs_coin_stays_reserved}`; to
+write with the store: A `Unknown` + failed resend, B signed on C2, job C never picks C1 vN; a restart on a fresh disk
+with the same store ⇒ no equivocation.
 
 <a id="NET-SUI-0013"></a>**NET-SUI-0013** — **Grief after dry-run uses the node rules, no Sui-specific mechanism.**
 `relay_pay` is permissionless when `relayer == @0x0`; the subject (or anyone holding the payload) can submit another op
 that drains the account, or the same op, before the lane's transaction, which then aborts (`EInsufficient` /
-`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The
-failed fee and lane storage feed the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)), the score is per
-`from` ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)), lane storage is refunded through `prune`
-([NET-SUI-0012](#NET-SUI-0012)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane
-transaction aborts `EBadNonce` after dry-run ⇒ counted in `subject_grief` and the breaker.
+`EBadNonce`) and still pays computation + storage; each new op adds one `lanes` dynamic field paid by the lane. The failed fee and lane storage feed the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)), the score
+is per `from` ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015); an abort
+`EInsufficient` counts, an abort `EBadNonce` after dry-run is a `consumed` outcome and counts nothing), lane
+storage is refunded through `prune` ([NET-SUI-0012](#NET-SUI-0012)). SPECIFIED (as built the breaker sees only mined fees, `adapter.rs:270-276`). Test: a lane transaction aborts `EBadNonce` after dry-run ⇒ `consumed`, 0 in `subject_grief`, its fee in the
+breaker; one that aborts `EInsufficient` ⇒ counted in `subject_grief` and the breaker.
 
 <a id="NET-SUI-0014"></a>**NET-SUI-0014** — **The mesh checks a `sui_op` signature before any dry-run**
 ([NODE-MESH-0016](../node/mesh.md#NODE-MESH-0016)): the `Account`'s keys are read once (cached, `sui_getObject` as in
@@ -495,6 +528,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** `meta::relay_pay_meta<T>(account, to, amount, salt, meta, valid_until, relayer, extra, auth, clock, ctx)`:
   `pay_ref = meta_pay_id(salt, meta)`, `lane = pay_lane(pay_ref)`, `nonce = 0` derived on chain; `PaymentMeta` between
   `MetaTransactionExecuted` and `PaymentSettled`; once per `(payer, payId)` in the payer's `Account.lanes`.
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-sui`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). `meta::relay_pay_meta` takes the lane as a named signed parameter in place of the lane derived on chain and accepts a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0; the built `MetaOp` already carries the lane, so the call shape changes and the first payment's digest stays the same for identical fields unless the round changes the signed encoding, an equality the round pins beside its new fixtures (regenerating its rows in `smartcontracts/vectors/` for every client at once where bytes move; re-review 9, RR9-9; re-review 10, RR10-5); the round also sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain. The change covers the contract, the node's Sui adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 - **Relay fee.** Module `scaas::relayfee`, one static wrapper per fee-less signed entry: `relay_manage`, `relay_revoke_with_sig`,
   `relay_cancel` (a refused cancel aborts `ECallRefused`: nothing is paid), `relay_invalidate_nonces`. Each runs the entry
   then `meta::pay_routed` (package-only): `pay_ref = ref`, `lane = pay_lane(ref)`, `nonce = 0`, `relayer = marker` fixed on

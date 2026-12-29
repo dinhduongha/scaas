@@ -123,6 +123,16 @@ abstract contract GovLegRows is Test {
     function test_legCheckRunsOnEveryWrappedKind() public {
         _legCheck();
     }
+
+    /// CTR-GOV-0036: bit 34 `TAX_ACCOUNT` on a registered underlying is accepted on every wrapped kind (its holder moves no
+    /// balance). Control: the same underlying with bit 21 `MODERATE` beside it is refused.
+    function test_wrap_underlyingWithBit34_accepted() public {
+        uint256 bit34 = uint256(1) << 34;
+        address leg = _flagLeg(_fac(), PLAIN | bit34, "bit 34");
+        assertEq(IWrappedToken(_wrapped(_one(leg), "w34")).underlyings()[0], leg);
+        address bad = _flagLeg(_fac(), PLAIN | bit34 | MODERATE, "bits 34, 21");
+        _refused(_one(bad), bad, "w34-21");
+    }
 }
 
 /// `WRAPPED`, on one factory with `NORMAL`.

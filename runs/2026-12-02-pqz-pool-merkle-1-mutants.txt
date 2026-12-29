@@ -1,0 +1,5 @@
+# merkle-1 mutants at commit 40cd60e12 (name | outcome | test)
+h-merkle-acc-u64 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash opt_equals_reference_all_q_minus_1
+h-merkle-matrix-swapped | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash opt_equals_reference_kat
+h-merkle-z-level-shift | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/pqzh/ligero/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096,test-hooks --test pool_hash z_table_matches_recurrence
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,5 @@
+# 25-0 mutants at commit 0e9ec988e (name | outcome | test)
+paylib-body-drops-field | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryRoom.t.sol --match-test test_registrationOf_bytesEqualPreSplit
+paylib-forwarder-wrong-lib | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryRoom.t.sol --match-test test_everySelector_unchanged
+paylib-code-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryRoom.t.sol --match-test test_payLib_missingCode_refused
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -103,6 +103,14 @@
    R_TX0's body, and the relation uses R_TX's / R_TX0's parameters with ABDLOP keys of its own. Built M: 1, 2, 4, 8;
    M = 16 only with -DPQZ_TXM_OVERSIZE (bench builds; it does not fit MAX_INPUT, plan D3 / D20). */
 #define PQZ_OP_TRANSFER_MULTI 7
+/* R_TX_TAX (op 16, OP_TRANSFER_TAX; spec 2026-12-22-pqz-taxed-payment §4): legs payee (N), tax account (T) [, fee payee (F)] in
+   two randomness groups (payment, fee), with S = 1 the sender's own group last. Statement: header || the rule block (12
+   words) || pk_f || pk_payee || pk_tax || [pk_fee] || [pk_a] || u_T || v_T || u_pay || [u_fee] || [u_f] || v_N || v_T || [v_F]
+   || v_f || [v_a per leg]; witness as R_TXM's: s_f || e_f || (r || e1) per group || e2 per leg || e2_f || [e2_a per leg] ||
+   the legs' digits || d'. Lengths and relation codes of the eight forms: pqz_set.h PQZ_TAX<S><F><A>_STMT, PQZ_REL_TAX<S><F><A>.
+   UNAUDITED */
+#define PQZ_OP_TRANSFER_TAX 16
+#define PQZ_TAX_BLOCK_BYTES 384
 #define PQZ_HDR_LEGS 320                     /* op 7: M (op 1's recipient word) */
 #define PQZ_TXM_LPG(a) ((a) ? PQZ_S_AUD : 4) /* legs per group */
 #define PQZ_TXM_GROUPS(m, a) (((m) + PQZ_TXM_LPG(a) - 1) / PQZ_TXM_LPG(a))
@@ -162,15 +170,22 @@ int pqz_keypair_from_secret(const int8_t s[PQZ_N], const int16_t e[PQZ_N], uint8
 int pqz_encrypt(const uint8_t *const pks[], unsigned int npk, const uint8_t msgs[][16], const int8_t r[PQZ_N],
                 const int16_t e1[PQZ_N], const int16_t e2[][16], uint8_t u[PQZ_POLYVEC_BYTES],
                 uint8_t vs[][PQZ_V_BYTES]);
+/* CLI-UAL-0042 (owner 2026-11-06; core L0 review M7, ARCH-POS-0013): the raw decryption (pqz_decrypt_raw*, pqz_dec*: the
+   centred values, the digits and their noise) is declared only for a translation unit that defines PQZ_HAZMAT before
+   this header: the core's own sources, its tests and research tools. The C core is the oracle, not production. */
+#ifdef PQZ_HAZMAT
 int pqz_decrypt_raw(const int8_t s[PQZ_N], const uint8_t u[PQZ_POLYVEC_BYTES], const uint8_t v[PQZ_V_BYTES],
                     int64_t w[16]); /* w_i = centre(v_i - (u^T s)_i) */
+#endif
 /* the same with windows (R0-1): recipient k's v_k uses the coefficients [16 win[k], 16 win[k] + 16) of pk_k^T r
    (win[k] < 4; NULL = all 0, pqz_encrypt), and w_i = centre(v_i - (u^T s)_{16 win + i}); PQZ_ERR_INPUT on a window >= 4 */
 int pqz_encrypt_win(const uint8_t *const pks[], unsigned int npk, const uint8_t win[], const uint8_t msgs[][16],
                     const int8_t r[PQZ_N], const int16_t e1[PQZ_N], const int16_t e2[][16],
                     uint8_t u[PQZ_POLYVEC_BYTES], uint8_t vs[][PQZ_V_BYTES]);
+#ifdef PQZ_HAZMAT
 int pqz_decrypt_raw_win(const int8_t s[PQZ_N], const uint8_t u[PQZ_POLYVEC_BYTES], const uint8_t v[PQZ_V_BYTES],
                         unsigned win, int64_t w[16]);
+#endif
 
 /* keys and encryption from seeds (pq-zero-knowledge.md §4.2, pqz_keys.c). 0 = ok; PQZ_ERR_INTERNAL (1) before pqz_init (as the
    three helpers above); PQZ_ERR_REJECT (4) after 64 counters (never in practice: the thresholds sit >= 10 s.d. above the mean norms), PQZ_ERR_INPUT (3) on a pk or
@@ -198,10 +213,12 @@ void pqz_enc_group_seed(const uint8_t seed_enc[32], unsigned g, uint8_t out[32])
    to_ua || pkt_hash)[0..32), pkt_hash = keccak256(pk_t); pqz_enc_seed with recipients pk_t, then pk_a encrypts the
    leg from it, pqz_enc_seed of pk_f alone from seed_enc the sender's own v_f. Pure hashing: no pqz_init needed. */
 void pqz_enc_leg_seed(const uint8_t seed_enc[32], const uint8_t to_ua[32], const uint8_t pkt_hash[32], uint8_t out[32]);
+#ifdef PQZ_HAZMAT
 /* Dec of ct = u || v: M_i = round(w_i / Delta), noise_i = w_i - Delta M_i; value = sum M_i 16^i (the caller's) */
 int pqz_dec(const int8_t s[PQZ_N], const uint8_t ct[PQZ_POLYVEC_BYTES + PQZ_V_BYTES], int64_t M[16], int64_t noise[16]);
 /* the same for a v at window win < 4 (the auditor's copy of an R_TXM leg j: win = j mod PQZ_S_AUD; R0-1) */
 int pqz_dec_win(const int8_t s[PQZ_N], const uint8_t ct[PQZ_POLYVEC_BYTES + PQZ_V_BYTES], unsigned win, int64_t M[16],
                 int64_t noise[16]);
+#endif
 
 #endif

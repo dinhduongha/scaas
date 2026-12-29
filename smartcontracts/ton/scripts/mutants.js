@@ -10,6 +10,11 @@ const path = require("path");
 const ROOT = path.join(__dirname, "..");
 const all = JSON.parse(fs.readFileSync(path.join(ROOT, "tests", "mutants.json"), "utf8"));
 const only = process.argv.slice(2);
+const unknown = only.filter((id) => !all.some((m) => m.id === id));
+if (unknown.length) {
+  console.log(`[mutants] refused, nothing touched: unknown argument ${unknown.join(" ")}`);
+  process.exit(2);
+}
 const list = only.length ? all.filter((m) => only.includes(m.id)) : all;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const env = { ...process.env, TOLK_ALLOW_UNWRAP: "1" };
@@ -49,13 +54,15 @@ for (const m of list) {
     } else {
       const j = spawnSync("npx", ["jest", m.spec, "-t", esc(m.test), "--silent"], { cwd: ROOT, env, encoding: "utf8" });
       const ran = /Tests:\s+.*\d+ (passed|failed)/.test(j.stderr);
-      result = !ran ? "NO-TEST-RAN" : j.status !== 0 ? "killed" : m.equivalent ? "survived (equivalent)" : "SURVIVED";
+      // killed by an assertion, or only by an error (a set-up that broke, a getter that threw): shown apart (review T-6)
+      const how = /expect\(/.test(j.stderr) ? "killed" : "killed (by an error, not an assertion)";
+      result = !ran ? "NO-TEST-RAN" : j.status !== 0 ? how : m.equivalent ? "survived (equivalent)" : "SURVIVED";
     }
   } finally {
     for (const f of touched) fs.writeFileSync(path.join(ROOT, f), files[f]);
     if (m.build) spawnSync("node", ["scripts/build.js"], { cwd: ROOT, encoding: "utf8" });
   }
-  if (!["killed", "survived (equivalent)"].includes(result)) failed++;
+  if (!result.startsWith("killed") && result !== "survived (equivalent)") failed++;
   rows.push(`${m.id} | ${m.file} | ${m.spec} › ${m.test} | ${result}`);
   console.log(rows[rows.length - 1]);
 }

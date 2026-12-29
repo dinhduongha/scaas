@@ -2,7 +2,7 @@
 # Plan 5h Task 7: LaZer's codegen (../codegen, pinned Sage image, no network) on the 16k specs here, after
 # e_s1_16k.sage's pqz_delta / kmlwe_min were written into them: pqz_<rel>_params.h next to each spec (the production
 # names, so plan Task 8 copies them over ../pqz_<rel>_params.h), then ../to_rust.py's converter into p16k/rust/ (its
-# strict parser checks every value fits its Rust type). As ../regen.sh, with --memory.
+# strict parser checks every value fits its Rust type). As ../legacy/regen.sh, with --memory.
 #   scripts/capped pqz-core/pqzl/params/p16k/regen16k.sh <LaZer 3330e48> [specs] > pqz-core/pqzl/params/p16k/codegen-16k.txt
 set -u
 IMG=sagemath/sagemath@sha256:4f5589eb6c565949a006f8665de2876b8414410daf5ac554f4434a15d4f3d528 # tag 10.7

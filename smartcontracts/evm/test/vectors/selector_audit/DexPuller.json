@@ -1,0 +1,14 @@
+{
+ "DexPuller": [
+  {
+   "sig": "pull(address,address,uint256)",
+   "class": "SIGNED",
+   "error": "NotDex(address)"
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(the puller's whole balance to its immutable rescueTo; it holds no user's funds, R-16)",
+   "error": ""
+  }
+ ]
+}

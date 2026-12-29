@@ -2,7 +2,7 @@
 - old: — · status: current · owner: yes · date: 2026-11-13 · normative: contracts/pq-zero-knowledge.md#CTR-PQZ-0041 · superseded-by: —
 
 **Rule.** (Summary; the normative text is [pq-zero-knowledge.md](../contracts/pq-zero-knowledge.md#CTR-PQZ-0041).) `mtxRollOver` reverts `RollOverSignedOnly()` on an opening token; `mtxRollOverSigned(ua, keyVersion, n, skip, validUntilBlock, ownerSig)` over typed `PqzRollOver` (`rollSeq`, `rolled`, `entriesHash` over contents) marks skipped credits with bit 63 of the slot's `block` field (never cleared, read through one accessor) and rolls `n`; a marked slot adds zero and counts one unit; nothing is deleted. `ROLL_MAX` for the signed form is measured and brought to the owner.
-**Status.** SPECIFIED; nothing built. UNAUDITED. Scope: EVM.
+**Status.** BUILT in `pqz-core` and the contracts (corrected by the core L0 review, 2026-12-02; it said "SPECIFIED; nothing built"; tests: [pq-zero-knowledge.md §9.6](../contracts/pq-zero-knowledge.md#pqz-key-classes)). UNAUDITED. Scope: EVM.
 **Why.** A bad credit cannot be removed by homomorphic subtraction at an acceptable cost (owner); a holder that must not decrypt it skips it, and only the holder can say which credits are bad.
 **Cost if wrong.** N pending entries cost the holder ⌈N / ROLL_MAX⌉ signed rollovers before it spends past them; a mark that could be cleared or a rollover bound to positions would let a reorg or a relayer slip a bad credit into `acc`.
 **Source.** Owner rulings of 2026-11-13 (listed on CTR-PQZ-0037's Source line), here (5) the rejection of homomorphic subtraction and (9) questions 1-4 as proposed (ROLL_MAX measured first, then brought to the owner); spec `superpowers/specs/2026-11-13-pqz-three-keys.md` K3-0008, §7.

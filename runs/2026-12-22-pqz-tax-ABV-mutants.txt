@@ -1,0 +1,11 @@
+# ABV mutants at commit 90516a1a9 (name | outcome | test)
+the-shared-auditor-s-key-checked | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_list_auditor_signs
+the-named-auditor-s-key-not-checked | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_key_checked
+the-named-key-at-another-version | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_list_auditor_signs
+the-view-s-refusal-not-named | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_refusals
+a-moved-key-in-the-lists-class | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_refusals
+op-1-flag-not-passed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_refusals
+op-7-flag-not-passed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_refusals
+op-16-flag-not-passed | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_refusals
+a-flag-above-2-read-on-chain | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --offline --locked -j2 --test service named_auditor_shape
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

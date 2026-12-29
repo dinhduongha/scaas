@@ -13,8 +13,8 @@ UA = "cd clients/ua-rs && ../../scripts/capped cargo test --locked --offline -j2
 MUTANTS = [
     # the plan's five
     ("report a terminal state on GivenUpByEveryNode",
-     [(O + "follow.rs", "                        _ => OpState::InFlight {\n                            detail: tx_detail(",
-       "                        _ if row.detail == \"GivenUpByEveryNode\" => OpState::Consumed,\n                        _ => OpState::InFlight {\n                            detail: tx_detail(")],
+     [(O + "follow.rs", "            _ => OpState::InFlight {\n                detail: tx_detail(",
+       "            _ if row.detail == \"GivenUpByEveryNode\" => OpState::Consumed { basis: crate::events::Basis::of(strict) },\n            _ => OpState::InFlight {\n                detail: tx_detail(")],
      SDK + "all_gateways_dead_is_in_flight"),
     ("send before writing the row",
      [(O + "submit.rs", "                state::put(&sdk, &row).await?;\n                let op = row.op.clone();",
@@ -37,7 +37,7 @@ MUTANTS = [
      SDK + "executed_event_per_contract"),
     ("Expired without the timestamp check", [(O + "follow.rs", "(spent || row.valid_until < ts)", "(spent || row.valid_until > ts)")], SDK + "all_gateways_dead_is_in_flight"),
     ("a designator not seen", [(O + "quote.rs", "code.len() == 23 && code.starts_with", "code.len() == 22 && code.starts_with")], SDK + "payer_delegated"),
-    ("the chain's per-transaction cap not applied", [(O + "quote.rs", "chain_profile.tx_gas_cap.is_some_and(|c| regular > c)", "chain_profile.tx_gas_cap.is_some_and(|_| false)")],
+    ("the chain's per-transaction cap not applied", [(O + "quote.rs", "regular_cap(limits, chain_profile).is_some_and(|c| regular > c)", "regular_cap(limits, chain_profile).is_some_and(|_| false)")],
      SDK + "gas_above_tx_cap"),
     ("an unlisted token shown as listed", [(O + "prepared.rs", "listed.map_or(\"unlisted\".to_string()", "listed.map_or(\"listed\".to_string()")],
      SDK + "review_lists_every_named_field_with_its_source"),

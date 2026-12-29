@@ -1,0 +1,4 @@
+# D1 mutants at commit 5a6257c85 (name | outcome | test)
+first-match-taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --test tax_rule an_invoice_maps
+exact-class-inexact-amount | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --no-default-features --test tax_rule an_invoice_maps
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

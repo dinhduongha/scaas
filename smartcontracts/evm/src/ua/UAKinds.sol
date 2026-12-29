@@ -68,6 +68,19 @@ library UAKinds {
     bytes32 internal constant PURPOSE_POP_V2 = keccak256("scaas.ua.purpose.pop.v2");
     bytes32 internal constant PURPOSE_KEM = keccak256("scaas.ua.purpose.kem.v1");
     bytes32 internal constant PURPOSE_PQZ_KEY = keccak256("scaas.ua.purpose.pqz-key.v1");
+    /// ZAP-0054: the payment KEM families, `uint8` everywhere (ABI, typed data, the seed path's `u8(family)`); `NONE` and
+    /// any value this release does not list are `PaymentKemFamily`.
+    enum PaymentKemFamily {
+        NONE,
+        ZETHER_POOL,
+        PQZ_POOL
+    }
+
+    /// The families this release lists, bit `f` for family `f`: `ZETHER_POOL` and `PQZ_POOL` (`paymentKemFamilies()`).
+    uint256 internal constant PAYMENT_KEM_FAMILIES = 6;
+    /// ZAP-0054 / PQP-0080 (owner 2026-11-30): the payment KEM record's and a published payment request's purpose; never the
+    /// chat KEM record's (`PURPOSE_KEM`), the chat key is never a payment key.
+    bytes32 internal constant PURPOSE_PAYMENT_KEM = keccak256("scaas.ua.purpose.payment-kem.v1");
     /// A derived `msig` member's acceptance of its slot (`acceptMembership`, CTR-UA-0037): never a `pop`, `kem` or `pqz-key`
     /// signature, and the reverse.
     bytes32 internal constant PURPOSE_MEMBERSHIP = keccak256("scaas.ua.purpose.membership.v1");
@@ -87,6 +100,9 @@ library UAKinds {
     /// @dev Set-auditor (CTR-PQZ-0043, spec §5.2, O10): a PQZ token's new auditor signs its `AuditorConsent` under this purpose
     ///      (`requireAuthorized` takes any purpose: the registry and its closed portable list are unchanged).
     bytes32 internal constant PURPOSE_AUDITOR_CONSENT = keccak256("scaas.ua.purpose.auditor-consent.v1");
+    /// @dev Zether pool (anonymity contract spec §5): every pool signature (a public deposit's depositor, ZAP-0017) is under this
+    ///      purpose (`requireAuthorized` takes any purpose: the registry and its closed portable list are unchanged).
+    bytes32 internal constant PURPOSE_ZETHER_POOL = keccak256("scaas.ua.purpose.zether-pool.v1");
     /// CTR-UA-0046 (pqvault spec §4.1): the namespace word of an app's portable purpose, `appPurpose(appId)`, which the registry
     /// derives itself (`requirePortableApp`). Never a purpose itself. A SCaaS purpose is the hash of an ASCII
     /// `scaas.ua.purpose.<p>.v<n>` shorter than 64 bytes, an app purpose the hash of exactly 64 bytes led by this word, so the
@@ -106,6 +122,13 @@ library UAKinds {
         "UARegistration(UAPortableRecord record,bytes32 pqzPopHash)UAKemRecord(bytes32 ua,uint64 version,uint8 scheme,bytes32 kemPkHash)UAPortableRecord(bytes32 ua,uint16 kind,bytes32 pqzKeyHash,UAKemRecord kem)"
     );
     bytes32 internal constant UA_PQZ_KEY_TYPEHASH = keccak256("UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
+    /// ZAP-0054: the payment KEM record, signed under the portable domain as `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)`.
+    bytes32 internal constant UA_PAYMENT_KEM_RECORD_TYPEHASH =
+        keccak256("UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)");
+    /// ZAP-0054: a published payment request (`setPaymentRequest`); `aK` the address `a_k`, 32 B family 1, 64 B family 2.
+    bytes32 internal constant UA_PAYMENT_REQUEST_RECORD_TYPEHASH = keccak256(
+        "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)"
+    );
     bytes32 internal constant UA_PQZ_KEY_RECORD_TYPEHASH =
         keccak256("UAPqzKeyRecord(UAPqzKey key,bytes32 pqzPopHash)UAPqzKey(bytes32 ua,bytes32 pqzKeyHash)");
     /// Group 3g (CTR-UA-0041 draft, KV-1): a PQZ key version v ≥ 1 (`setPqzKey(ua, v, …)`, its `R_REG`) and its consent record;
@@ -171,7 +194,7 @@ library UAKinds {
     //       SIGNING, not MEMBER) -----
 
     function isNative(uint16 kind) internal pure returns (bool) {
-        return (kind >= EVM_EOA && kind <= HEDERA_NATIVE) || (kind >= 0x0010 && kind <= 0x0018);
+        return (kind >= EVM_EOA && kind <= HEDERA_NATIVE) || (kind >= 0x0010 && kind <= 0x0019);
     }
 
     /// `zether-bls12381` only: `zether-bn254` (0x0140) is in `legacy/ua6/` since UA-6 (U10, CTR-ZTH-0032).
@@ -206,19 +229,9 @@ library UAKinds {
 
     // ----- names, tags, groups -----
 
+    /// The derived kinds first (owner 2026-12-04): every derived `tag()` runs the comparisons before its own, on each registry
+    /// call of a derived signer; a native kind's name is a view's only.
     function name(uint16 kind) internal pure returns (string memory) {
-        if (kind == 0x0001) return "evm-eoa";
-        if (kind == 0x0002) return "evm-contract";
-        if (kind == 0x0003) return "hedera-native";
-        if (kind == 0x0010) return "solana-ed25519";
-        if (kind == 0x0011) return "stellar-account";
-        if (kind == 0x0012) return "soroban-contract";
-        if (kind == 0x0013) return "aptos-account";
-        if (kind == 0x0014) return "sui-address";
-        if (kind == 0x0015) return "cosmos-account";
-        if (kind == 0x0016) return "ton-wallet";
-        if (kind == 0x0017) return "near-account";
-        if (kind == 0x0018) return "algorand-address";
         if (kind == 0x0100) return "webauthn-p256";
         if (kind == 0x0101) return "p256";
         if (kind == 0x0102) return "ed25519";
@@ -242,6 +255,19 @@ library UAKinds {
         if (kind == 0x0135) return "fndsa1024";
         if (kind == 0x0141) return "zether-bls12381";
         if (kind == 0x0142) return "pqz-mlwe";
+        if (kind == 0x0001) return "evm-eoa";
+        if (kind == 0x0002) return "evm-contract";
+        if (kind == 0x0003) return "hedera-native";
+        if (kind == 0x0010) return "solana-ed25519";
+        if (kind == 0x0011) return "stellar-account";
+        if (kind == 0x0012) return "soroban-contract";
+        if (kind == 0x0013) return "aptos-account";
+        if (kind == 0x0014) return "sui-address";
+        if (kind == 0x0015) return "cosmos-account";
+        if (kind == 0x0016) return "ton-wallet";
+        if (kind == 0x0017) return "near-account";
+        if (kind == 0x0018) return "algorand-address";
+        if (kind == 0x0019) return "icp-principal";
         revert UAKindUnknown(kind);
     }
 
@@ -361,6 +387,37 @@ library UAKinds {
         return abi.encodePacked(k.scheme, k.mlkemEk, k.x25519);
     }
 
+    uint256 internal constant P25519 = 2 ** 255 - 19;
+
+    /// The public admission check of a scheme-1 `kemPk` (CTR-UA-0079; CTR-CHAT-0027 C19, C32), one function for the registry's
+    /// writes and PqChat's trees, as clientkeys' `kemAdmission` and `ua-rs`: 1,601 B, scheme byte 1; every 12-bit coefficient of
+    /// the first 1,536 B of `ek` below 3,329 (FIPS 203 §7.2); `pk_X` (little-endian) canonical, bit 255 clear and below `p`,
+    /// and none of the five small-order values (0, 1, the two of order 8, `p − 1`). A rule on bytes: it does not make a key
+    /// the only one its secret opens. The loop has no early exit: a refused pair stays in `bad`.
+    function kemAdmissible(bytes memory pk) internal pure returns (bool) {
+        if (pk.length != KEM_PK_LENGTH) return false;
+        bool bad;
+        uint256 u;
+        assembly ("memory-safe") {
+            bad := iszero(eq(byte(0, mload(add(pk, 32))), 1)) // the scheme
+            let p := add(pk, 33) // ek
+            for { let e := add(p, 1536) } lt(p, e) { p := add(p, 3) } {
+                let w := shr(232, mload(p)) // b0 b1 b2, big-endian
+                let b1 := and(shr(8, w), 0xff)
+                // b0 | (b1 & 15) << 8 and b1 >> 4 | b2 << 4
+                bad := or(
+                    bad,
+                    or(gt(or(shr(16, w), shl(8, and(b1, 15))), 3328), gt(or(shr(4, b1), shl(4, and(w, 0xff))), 3328))
+                )
+            }
+            let x := mload(add(pk, 1601)) // pk_X, little-endian
+            for { let i := 0 } lt(i, 32) { i := add(i, 1) } { u := or(u, shl(shl(3, i), byte(i, x))) }
+        }
+        return !bad && u > 1 && u < P25519 - 1
+            && u != 325606250916557431795983626356110631294008115727848805560023387167927233504
+            && u != 39382357235489614581723060781553021112529911719440698176882885853963445705823;
+    }
+
     /// `TAG(msig)`: the tag of the only structure kind (R47 moved the tokens' `bytes auth` bridge `uaAuthCall` to legacy/ua-mtx-merge/).
     bytes32 internal constant MSIG_TAG = keccak256("scaas.ua.msig.v1");
 
@@ -411,6 +468,64 @@ library UAKinds {
     /// typed(`UAKemRecord`), signed as `uaMessage(kind, PURPOSE_KEM, ·)` (`setKemKey`).
     function kemRecordDigest(bytes32 ua, uint64 version, bytes memory kemPk) internal pure returns (bytes32) {
         return portableDigest(kemRecordHash(ua, version, kemPk));
+    }
+
+    /// `hashStruct(UAPaymentRequestRecord)` of ZAP-0054's published request (`aK` hashed, as EIP-712's `bytes`; `kemPkHash`
+    /// signed as given, zero included).
+    function paymentRequestHash(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        bytes32 kemPkHash,
+        uint32 k,
+        bytes memory aK
+    ) internal pure returns (bytes32) {
+        return keccak256(
+            abi.encode(
+                UA_PAYMENT_REQUEST_RECORD_TYPEHASH,
+                ua,
+                family,
+                chainUid,
+                token,
+                seq,
+                kemVersion,
+                kemPkHash,
+                k,
+                keccak256(aK)
+            )
+        );
+    }
+
+    /// typed(`UAPaymentRequestRecord`) under the portable domain, signed as `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)`.
+    function paymentRequestDigest(
+        bytes32 ua,
+        uint8 family,
+        bytes32 chainUid,
+        address token,
+        uint32 seq,
+        uint64 kemVersion,
+        bytes32 kemPkHash,
+        uint32 k,
+        bytes memory aK
+    ) internal pure returns (bytes32) {
+        return portableDigest(paymentRequestHash(ua, family, chainUid, token, seq, kemVersion, kemPkHash, k, aK));
+    }
+
+    /// typed(`UAPaymentKemRecord{ua, family, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}`) (ZAP-0054), signed as
+    /// `uaMessage(kind, PURPOSE_PAYMENT_KEM, ·)` (`setPaymentKemKey`); `kemPk` is the checked 1,601-byte scheme-1 key.
+    function paymentKemRecordDigest(bytes32 ua, uint8 family, uint64 version, bytes memory kemPk)
+        internal
+        pure
+        returns (bytes32)
+    {
+        return portableDigest(
+            keccak256(
+                abi.encode(UA_PAYMENT_KEM_RECORD_TYPEHASH, ua, family, version, uint8(kemPk[0]), keccak256(kemPk))
+            )
+        );
     }
 
     /// typed(`UAPqzKey`): a later PQZ key's R_REG proves over `uaMessage(0x0142, PURPOSE_PQZ_KEY, ·)` (no proof hash:

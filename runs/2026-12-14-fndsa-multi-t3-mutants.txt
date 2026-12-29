@@ -1,0 +1,8 @@
+# t3 mutants at commit fa99d005d (name | outcome | test)
+pin check dropped: the vendored path accepted without scripts/vendor.sh pin | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+commit comparison dropped: any commit in the pin row accepted | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+a git source taken as the vendored path | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+workspace path not checked | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+vendor.sh pin ignores the vendor dir (checks vendor/ instead) | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+vendor.sh pin exits 0 on a mismatch | killed | PYTHONDONTWRITEBYTECODE=1 CARGO_TARGET_DIR=$PWD/../../pqz-core/fndsa-multi/target/upstream-suite cargo test --locked --profile ci -p aerie-pcs-config --test schedule_catalog_regen'
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

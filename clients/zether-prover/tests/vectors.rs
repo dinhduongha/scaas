@@ -115,7 +115,7 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
             "secrets must not leave the API unless asked"
         );
         let single = hex::encode(zether_prover::envelope::selector(&format!(
-            "mtxConfidentialTransferSingle({},bytes)",
+            "mtxConfidentialTransferSingle({},bytes32,uint8,bytes)",
             zether_prover::envelope::single_type()
         )));
         assert!(
@@ -198,7 +198,37 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
         )
         .unwrap();
         zether_prover::schnorr::verify::<zether_prover::curve::Bls12381>(&y, &m, &raw).unwrap();
-        for bad in ["pop", "nope", "member", "zether-auth"] {
+        // review S-7: the pool purpose's message (a hidden depositor, an `aspUA`; ZAP-0015, ZAP-0026) against kinds.json's
+        // `0x0141` `zether-pool` row, the registry's `uaMessage` (UAKinds.t.sol reads the same row); zether-pool L3 Task 16
+        // (R3-4): the `uaSig` command refuses that purpose (below), only ua-rs's checked calls sign under it
+        let kinds: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../smartcontracts/vectors/ua/kinds.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let row = kinds["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["kind"] == json!(0x0141) && r["purpose"] == json!("zether-pool"))
+            .expect("kinds.json: the 0x0141 zether-pool row");
+        let rd: [u8; 32] = hex::decode(&row["digest"].as_str().unwrap()[2..])
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let pm = zether_prover::schnorr::ua_message::<zether_prover::curve::Bls12381>(
+            &zether_prover::schnorr::purpose_tag("zether-pool"),
+            &rd,
+        );
+        assert_eq!(
+            json!(zether_prover::api::hx(&pm)),
+            row["uaMsg"],
+            "the registry's message"
+        );
+        for bad in ["pop", "nope", "member", "zether-auth", "zether-pool"] {
             let r = json!({"curve": curve, "key": k0, "purpose": bad, "digest": "0x".to_string() + &"78".repeat(32)});
             assert!(
                 zether_prover::api::call("uaSig", &r.to_string()).is_err(),
@@ -232,4 +262,301 @@ fn api_roundtrip_mnemonic_keygen_prove_decrypt() {
     assert!(enc(json!("9007199254740993")).is_ok());
     let bad_y = json!({"curve": "bls12381", "Y": "0x".to_string() + &"11".repeat(64), "amount": 1});
     assert!(zether_prover::api::call("shieldCalldata", &bad_y.to_string()).is_err());
+}
+
+/// ZAP-0079: the pool rows this crate generates (`smartcontracts/vectors/zether-pool/`: `derive.json` with `poolId`,
+/// `H_pool` and labels; `transfer_pool.json`, the transfer under both pool opTags) equal a fresh regeneration, and each
+/// pool transfer verifies under its pool decoder and is refused by the plain one.
+#[test]
+fn committed_pool_vectors_are_current_and_verify() {
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::Bls12381;
+    use zether_prover::zether::{
+        verify_transfer_multi, MultiTransferProof, MultiTransferStatement,
+    };
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether-pool"
+    );
+    let mut n = 0;
+    for (name, v) in zether_prover::vectors::pool() {
+        let on_disk: Value = serde_json::from_str(
+            &std::fs::read_to_string(format!("{dir}/{name}")).unwrap_or_else(|_| {
+                panic!("{name} missing: run `cargo run --bin zether-cli pool-vectors ../../smartcontracts/vectors/zether-pool`")
+            }),
+        )
+        .unwrap();
+        assert_eq!(on_disk, v, "{name} drifted: run `zether-cli pool-vectors`");
+        for row in v["transfers"].as_array().into_iter().flatten() {
+            let h = |k: &str| hex::decode(&row[k].as_str().unwrap()[2..]).unwrap();
+            let st = MultiTransferStatement::<Bls12381>::decode_pool(&h("statement")).unwrap();
+            let p = MultiTransferProof::<Bls12381>::decode(&h("proof"), 1).unwrap();
+            verify_transfer_multi(&Gens::<Bls12381>::new(), &st, &p).unwrap();
+            assert!(MultiTransferStatement::<Bls12381>::decode(&h("statement")).is_err());
+            n += 1;
+        }
+    }
+    assert_eq!(n, 2);
+}
+
+/// Review Z-18 (Codex X-6): no number in the pool rows this crate writes is above JavaScript's safe integer (2^53 − 1);
+/// a larger value (a label's nonce up to `u64::MAX`) is a decimal string, so a `clientkeys` reader parses it exactly.
+#[test]
+fn pool_vectors_numbers_are_js_safe() {
+    fn walk(v: &Value, at: &str) {
+        match v {
+            Value::Number(n) => assert!(
+                n.as_u64().is_some_and(|x| x < 1 << 53),
+                "{at}: {n} is not a JS-safe integer; write it as a decimal string"
+            ),
+            Value::Array(a) => a
+                .iter()
+                .enumerate()
+                .for_each(|(i, x)| walk(x, &format!("{at}[{i}]"))),
+            Value::Object(m) => m.iter().for_each(|(k, x)| walk(x, &format!("{at}.{k}"))),
+            _ => {}
+        }
+    }
+    for (name, v) in zether_prover::vectors::pool() {
+        walk(&v, &name);
+    }
+}
+
+/// Review CX3 X-1 (Codex round 3): `zether-cli pool-vectors` writes a regular file or nothing at each name, never
+/// through a link (a benign link to a scratch file here); the link's target stays unchanged.
+#[cfg(unix)]
+#[test]
+fn pool_vectors_refuse_a_linked_output() {
+    // a fresh directory of its own (create_dir fails on an existing name), the only one removed (review CX4 A-2)
+    let t = (0..)
+        .map(|i| {
+            std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("pool-vectors-link-{i}"))
+        })
+        .find(|t| match std::fs::create_dir(t) {
+            Ok(()) => true,
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(e) => panic!("{e}"),
+        })
+        .unwrap();
+    std::fs::write(t.join("elsewhere.json"), b"{}").unwrap();
+    std::os::unix::fs::symlink(t.join("elsewhere.json"), t.join("derive.json")).unwrap();
+    let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))
+        .arg("pool-vectors")
+        .arg(&t)
+        .output()
+        .expect("zether-cli runs");
+    assert!(!o.status.success(), "wrote through a linked output");
+    assert!(String::from_utf8_lossy(&o.stderr).contains("NOT_A_FILE"));
+    assert_eq!(
+        std::fs::read(t.join("elsewhere.json")).unwrap(),
+        b"{}",
+        "the link's target changed"
+    );
+    std::fs::remove_dir_all(&t).unwrap();
+}
+
+/// The taxed payment's files (spec 2026-12-22-zether-taxed-payment §6.7), read without the features that wrote them: every
+/// proof verifies and its statement is rebuilt from the named arguments; every negative and wraparound row is refused beside
+/// its control; the challenges of the transcript.
+#[test]
+fn tax_rows_verify() {
+    use zether_prover::bulletproofs::Gens;
+    use zether_prover::curve::{encode_scalar, keccak256, Bls12381};
+    use zether_prover::tax::TaxStatement;
+    use zether_prover::tax_proof::verify_tax;
+    use zether_prover::transcript::{hash_to_scalar, Op};
+    type C = Bls12381;
+    let load = |n: &str| -> Value {
+        let p = format!(
+            "{}/../../smartcontracts/vectors/zether/{n}",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    };
+    let h = |v: &Value| hex::decode(&v.as_str().unwrap()[2..]).unwrap();
+    let g = Gens::<C>::wide();
+    let verify = |p: &Value| verify_tax(&g, &h(&p["statement"]), &h(&p["proof"]));
+    let proofs = load("tax_proofs.json");
+    let rows = proofs["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 17);
+    let mut forms = std::collections::BTreeSet::new();
+    let word = |v: &Value| {
+        let mut o = [0u8; 32];
+        o[16..].copy_from_slice(&v.as_str().unwrap().parse::<u128>().unwrap().to_be_bytes());
+        o.to_vec()
+    };
+    for r in rows {
+        verify(r).unwrap_or_else(|e| panic!("{}: {e}", r["id"]));
+        let (a, c, b) = (&r["args"], &r["context"], h(&r["statement"]));
+        let relayed = c["relayed"] == true;
+        let tag: &[u8] = if relayed {
+            b"ZTX_V1_RELAYED"
+        } else {
+            b"ZTX_V1_DIRECT"
+        };
+        let memo = h(&r["memo"]);
+        assert_eq!(memo, [h(&a["salt"]), h(&a["sealedMemo"])].concat());
+        let w = &r["words"];
+        let mut want = [
+            b[..64].to_vec(),
+            word(&c["chainId"]),
+            h(&c["chainUid"]),
+            [vec![0; 12], h(&c["token"])].concat(),
+            keccak256(tag).to_vec(),
+            h(&c["envelopeBinding"]),
+            word(&a["sendCounter"]),
+            word(&a["accSeq"]),
+            word(&c["fee"]),
+            h(&a["beneficiaryUA"]),
+            vec![0; 64],
+            [vec![0; 16], h(&a["salt"])].concat(),
+            keccak256(&memo).to_vec(),
+            word(&a["validUntilBlock"]),
+            h(&w["payee"]),
+            h(&w["taxAccount"]),
+            h(&w["feePayee"]),
+        ]
+        .concat();
+        for k in [
+            "taxRateLo",
+            "taxFloor",
+            "taxRateHi",
+            "taxCap",
+            "minAmt",
+            "feeRateLo",
+            "feeFloor",
+        ] {
+            assert_eq!(a[k], w[k]);
+            want.extend(word(&a[k]));
+        }
+        want.extend([h(&a["payId"]), h(&w["envHash"])].concat());
+        want.extend([vec![0; 31], vec![a["taxClass"].as_u64().unwrap() as u8]].concat());
+        let head = [
+            &a["yFrom"],
+            &c["auditorKey"],
+            &c["accC"],
+            &c["accD"],
+            &a["dOut"],
+            &a["cDeb"],
+        ];
+        head.iter().for_each(|p| want.extend(h(p)));
+        let legs = if r["feeLeg"] == true {
+            &["net", "tax", "relayFee"][..]
+        } else {
+            &["net", "tax"]
+        };
+        for l in legs {
+            ["yTo", "cOut", "cAud", "dAud"]
+                .iter()
+                .for_each(|k| want.extend(h(&a[*l][*k])));
+        }
+        assert_eq!(b, want, "{}: the statement from its arguments", r["id"]);
+        let st = TaxStatement::<C>::decode(&b).unwrap();
+        assert_eq!(st.record(), h(&r["record"]));
+        assert_eq!(memo.len(), 17 + 40 * legs.len());
+        forms.insert((r["feeLeg"] == true, r["auditorOn"] == true));
+    }
+    assert_eq!(forms.len(), 4);
+    let v = load("tax_negative.json");
+    let mut n = 0;
+    for k in ["decoder", "rule", "shift"] {
+        for r in v[k].as_array().unwrap() {
+            verify(&r["control"]).unwrap_or_else(|e| panic!("{}: {e}", r["id"]));
+            assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
+            n += 1;
+        }
+    }
+    for k in ["equalKeys", "sigma", "shape"] {
+        for c in v[k]["controls"].as_array().unwrap() {
+            verify(c).unwrap_or_else(|e| panic!("{k}: a control: {e}"));
+        }
+        for r in v[k]["rows"].as_array().unwrap() {
+            assert!(verify(&r["bad"]).is_err(), "{k} {}", r["id"]);
+            n += 1;
+        }
+    }
+    let v = load("tax_wrap.json");
+    for r in v["rows"].as_array().unwrap() {
+        verify(&r["control"]).unwrap();
+        assert!(verify(&r["bad"]).is_err(), "{}", r["id"]);
+        n += 1;
+    }
+    assert_eq!(n, 15 + 7 + 3 + 6 + 13 + 29 + 3);
+    let v = load("tax_transcript.json");
+    let rows_t = v["rows"].as_array().unwrap();
+    assert_eq!(rows_t.len(), 4);
+    for t in rows_t {
+        let row = rows.iter().find(|r| r["id"] == t["of"]).unwrap();
+        let tr = verify(row).unwrap();
+        let got: Vec<Value> = (tr.ops.iter().zip(&tr.states))
+            .filter_map(|(op, st)| match op {
+                Op::Challenge { label } => {
+                    let x = encode_scalar::<C>(&hash_to_scalar::<C>(st));
+                    let hx = zether_prover::api::hx;
+                    Some(json!({"label": label, "state": hx(st), "value": hx(&x)}))
+                }
+                Op::Absorb { .. } => None,
+            })
+            .collect();
+        assert_eq!(t["challenges"], json!(got), "{}", t["of"]);
+    }
+    // one changed byte turns the reader red
+    let mut bad = rows[0].clone();
+    let p = bad["proof"].as_str().unwrap().to_string();
+    let last = if p.ends_with('0') { "1" } else { "0" };
+    bad["proof"] = json!(format!("{}{last}", &p[..p.len() - 1]));
+    assert!(verify(&bad).is_err());
+}
+
+/// The committed files are the generator's (`zether-cli tax-vectors <dir> --check`), and a row written under another salt, a
+/// changed byte or a missing file is refused by name.
+#[cfg(feature = "test-hooks")]
+#[test]
+fn tax_check_refuses_another_row() {
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/zether"
+    );
+    let run = |d: &std::path::Path| {
+        let o = std::process::Command::new(env!("CARGO_BIN_EXE_zether-cli"))
+            .arg("tax-vectors")
+            .arg(d)
+            .arg("--check")
+            .output()
+            .expect("zether-cli runs");
+        (
+            o.status.success(),
+            String::from_utf8_lossy(&o.stderr).to_string(),
+        )
+    };
+    let (ok, err) = run(std::path::Path::new(dir));
+    assert!(ok, "{err}");
+    let t = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("tax-vectors-{}", std::process::id()));
+    std::fs::create_dir(&t).unwrap();
+    let names = [
+        "generators_ext_bls12381",
+        "tax_ids",
+        "tax_ranges",
+        "tax_proofs",
+        "tax_transcript",
+        "tax_negative",
+    ];
+    for n in names {
+        std::fs::copy(format!("{dir}/{n}.json"), t.join(format!("{n}.json"))).unwrap();
+    }
+    // one hex digit of a salt changed, the same length (review ZT2-U3-5: this shows a one-byte edit refused, not that a
+    // whole row under another salt is)
+    let p = t.join("tax_proofs.json");
+    let text = std::fs::read_to_string(&p).unwrap();
+    let at = text.find("\"salt\": \"0x").unwrap() + 11;
+    let other = if &text[at..at + 1] == "0" { "1" } else { "0" };
+    std::fs::write(&p, format!("{}{other}{}", &text[..at], &text[at + 1..])).unwrap();
+    let (ok, err) = run(&t);
+    std::fs::remove_dir_all(&t).unwrap();
+    assert!(
+        !ok && err.contains("STALE tax_proofs.json") && err.contains("STALE tax_wrap.json"),
+        "{err}"
+    );
+    assert_eq!(err.matches("STALE").count(), 2, "{err}");
 }

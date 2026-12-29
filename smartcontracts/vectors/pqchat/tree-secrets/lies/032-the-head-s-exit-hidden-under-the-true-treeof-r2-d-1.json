@@ -1,0 +1,22 @@
+{
+  "name": "the head's exit hidden under the true treeOf (R2-D-1)",
+  "world": "pin-exit",
+  "device": "A",
+  "overrides": {
+    "removalCount(1)": 0,
+    "treeOf()": {
+      "treeId": "0x4a7718f37fdedd7ff99388bc7059bd4a2c857adedd95e94aed97fcdffcfabcf3",
+      "leaves": 4,
+      "used": 3,
+      "treeHash": "0x32f18f06724fafb9bf4e0adec744412220f3edea11011cbf9e192b605328d430",
+      "genesisTreeHash": "0xe17e1df9553a508c8936d47dfd53f1921e9b4486d2a74f33c37686cbdaaea85b",
+      "sincePath": 0,
+      "owed": 1
+    }
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeHeadRoot",
+    "prepare": "TreeHeadRoot"
+  }
+}

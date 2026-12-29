@@ -452,3 +452,29 @@ Hedera children, `OpenFactoryV2`) and the old `ZetherToken` with `ZetherMetaTx`,
 - `chains/etc-mainnet/`, `chains/etc-testnet/`: the Ethereum Classic and Mordor profiles of SDK plan T40 (`profile.json`, README)
   as committed in `bcf13dff7`, moved here when the owner dropped ETC on 2026-11-22 (decisions CLI-SDK-32: no `finalized` block).
   Not read by `forkcheck.py`, the SDK or any test.
+- `chain-uid-pair/`: the deploy gate of the chain pair (`_requireKindHere`, `kind_check`, the `deploy.sh` kind loop, their
+  tests) and the table read by `(chainId, raw genesis)`, retired by the derived `chain_uid` (NET-ALL-22; plan
+  2026-12-02-chain-uid-derived T3); not built.
+- `rescue-vault-admin/`: `rescue-vault-init.f687.hex`, the committed RescueVault init code of 2026-11-29 (creation code built
+  with solc 0.8.38 and OpenZeppelin 5.7.0, admin the native UA of `0xAb92b0E9bD2E18F7003c30dAFE93Ef9bc3e1248C`, rescuer the
+  dev EOA; keccak `0xb1b6e85f…3fc663c6`, CREATE2 address `0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73`), before the owner's
+  rebuild of 2026-12-03 with the first admin `0xc2c7d325ab26063a7e6b0385a829b97f92902788` (CTR-GOV-25's Change of
+  2026-12-03; owner: backup, not delete). The prepared SCaaS testnet genesis carried this vault until
+  2026-12-26 (NET-EVM-0002's Change of that day). Not built.
+- `fndsa-precompile/`: the Draft ML-DSA probe and the verify-only carry of a later generation (`DeployBase`'s Draft probe
+  and `gen_verify_only` carry, `pq_verifiers.py`'s `verify-only` and `differential`, the `deploy.sh evm` chain step under
+  `UA_GEN_BOOK`, their tests) as they stood at `291d72d6c`, refused by name this round by the Falcon precompile spec
+  (`docs/superpowers/specs/2026-12-08-fndsa-precompile.md`, FP-16; pool L2 plan Task U2); and the ML-DSA probe and the
+  handed-in `MLDSA<x>_VERIFIER` path that FP-9's one decider replaced (Task U3); `pq_verifiers.py`'s own KAT probe,
+  candidate list and F-6 cap check, which FP-9's sender replaced (Task U4, `u4/` at `4fa8963d5`); the matrix's
+  resolution by position and the standalone e2e's fixed ML-DSA addresses (Task U5, FP-11 / FP-13, `u5/` at `106997255`). Not
+  built.
+- `pools-unbuilt/`: `IFactoryToken.sol` as it stood at `4cff78657`, the last commit carrying the free function
+  `requirePoolsUnbuilt` (PQP-0001 / ZAP-0001 on a release that carries both pool fields and builds neither pool). It has
+  had no caller since both pools were built (zether-pool L2 T14 `bacf66124`, pqz-pool L2 T6 `0f68ffadd`): each token's
+  init now checks its pool field itself (`PqzStateLib.init`, `ZetherPoolLib.init`, `PqzPoolInitLib.resolve`). Removed from
+  `src/` on the owner's word (backup, not delete); the removal leaves every contract's bytecode unchanged. Not built.
+- `pqz-none-fee/`: `proofStore` value 2 `NONE_FEE` (PTX-0034), its storage `taxedFees`, its view `taxedFeeOf` and their tests, as
+  excerpts of the files at `422e03b0d`. Replaced by the versions of the verifier fee (PFS-0015,
+  `docs/superpowers/specs/2026-12-27-payment-from-state.md`): the fee of every landing comes from state on every token, so no
+  option is needed for it. Not built.

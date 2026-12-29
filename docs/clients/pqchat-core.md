@@ -8,7 +8,7 @@ Matrix store is the app's own Matrix client. The protocol it implements is norma
 [`2026-10-25-ua7-pq-e2e-sessions.md`](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md) (P1–P49) with the topics spec
 [`2026-11-07-pqchat-public-topics.md`](../superpowers/specs/2026-11-07-pqchat-public-topics.md) (P33–P46); this page holds what
 the crate adds. Status: **BUILT** in `clients/pqchat-core` (plan T0 to T12, T10b and the review rounds; gate rows
-`clients/pqchat-core/runs/2026-11-17-pqchat-core-summary.txt`), except the tree mode
+`clients/pqchat-core/runs/2026-11-17-pqchat-core-summary.txt`), except [payment requests](#payment-request) and the tree mode
 ([CLI-PQC-0017](#CLI-PQC-0017)), **SPECIFIED**, and the sealed local history ([CLI-PQC-0009](#CLI-PQC-0009)), **PLANNED** (spec
 [`2026-11-17-pqchat-core.md`](../superpowers/specs/2026-11-17-pqchat-core.md), plan
 [`2026-11-17-pqchat-core.md`](../superpowers/plans/2026-11-17-pqchat-core.md); Fable's review of 2026-11-17 applied, the spec's
@@ -17,6 +17,7 @@ the crate adds. Status: **BUILT** in `clients/pqchat-core` (plan T0 to T12, T10b
 **Contents**
 
 1. [Place and scope](#1-place-and-scope)
+   - [Payment requests](#payment-request)
 2. [Secrets and signing](#2-secrets-and-signing)
 3. [The Matrix store](#3-the-matrix-store)
 4. [Protocol duties](#4-protocol-duties)
@@ -62,7 +63,8 @@ message stores `matrix`, `chain` (a `PqChat` instance) and `chainstore` (a `PqCh
 (`callMember`, `callOffer`, `callAnswer`, `callCandidates`, `callKey`), the HCS, Waku and libp2p adapters,
 device linking and the epoch-key export (UA-7 P6, §14 O5), and records authored by an `msig` (an `msig` admin's epoch or removal,
 an `msig` topic owner), whose co-signers need the full record on other devices (`MsigAuthorPlanned`). A content of a type out of
-scope is shown as unsupported and never acted on (UA-7 P49).
+scope is shown as unsupported and never acted on (UA-7 P49). This includes
+[`paymentRequest`](#payment-request) until the SPECIFIED support in §1.1 is built.
 
 <a id="chainstore-entry"></a>**The `chainstore` entry is served** (owner 2026-11-28: implemented before the tag; its means
 controller calls, CLI-PQC-0002's Change in [decisions](../decisions.md)): a session that lists
@@ -72,8 +74,8 @@ controller calls, CLI-PQC-0002's Change in [decisions](../decisions.md)): a sess
 path of a `chain` store at the store's own address: `storeMessage(1, hint, env)` (anyone writes, unsigned), `storedRange(hint,
 offset, 16)` paged from the kept position (trusted reads, [ARCH-POS-0015](../decisions/ARCH-POS-0015.md)), each payload checked
 as any message (CLI-PQC-0007). No factory lists it, so before each use the crate checks the contract itself:
-the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (C-Chain and Fuji share
-`chain_uid`), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
+the entry resolves only to a chain the app serves whose `chain_uid` **and** chain id it names (with [NET-ALL-0022](../networks/README.md#NET-ALL-0022)'s
+derived word, BUILT 2026-12-02, C-Chain and Fuji have different words and the chain id is redundant; the check stays), the pair being the SDK chain profile's (`AppCore::chain_pair`, read from the chain profile: the pair the chain profile's node list
 checks every endpoint against, CLI-RPC-0003; the crate keeps no copy of the id, and a `ChainConf` whose `chain_uid` is not its
 chain profile's serves nothing: review chainstore R-8), the same pair a `chain` entry and the test-store warning resolve by
 (UA-7 §4.2 O3 (a)); the address is the one the chain's release data pins (`ChainConf.chainstore_address`, compared before any
@@ -110,6 +112,33 @@ canonical decimal names no chain; chain entries are distinct by what they resolv
 `open_retries_a_check_that_could_not_run`, `open_reads_a_store_beside_a_failing_one`, on anvil
 `tests/chain_chainstore.rs`, the store deployed by `smartcontracts/evm/script/deploy_pqchatstore.py local --rpc` (twice: the
 rerun sends nothing), its pin equal to the forge build and the chain's code; review fixes on `chainstore-fixes`), UNAUDITED.
+
+<a id="payment-request"></a>
+### 1.1 Payment requests
+
+Status: **SPECIFIED** (owner 2026-12-16, [CLI-QR-0002](../decisions/CLI-QR-0002.md)).
+
+One encrypted session content type, `paymentRequest`, carries one request on any payment path. Its `parts` array
+carries the canonical bytes of a single `receive` or `pay-request` in
+[QR §3](../superpowers/specs/2026-11-28-qr-payloads.md#payment-requests). Use the same named fields and the same
+`SQ` parts (§4), in §8.1 file order (info, declared signature parts, systematic bulk frames). Only the outer
+[UA-7 §6.4.1](../superpowers/specs/2026-10-25-ua7-pq-e2e-sessions.md) JSON represents each part as lowercase
+`0x`-hex. The decoded bytes must match the QR parts byte for byte. There is no second set of payment fields in chat.
+
+Apply the session and QR §7 bounds before allocation. Before sealing or selecting stores, count the complete canonical JSON
+content in UTF-8 bytes, including common fields, hex prefixes and framing. Above S5's 16,380-byte limit
+([CLI-PQC-0003](../decisions/CLI-PQC-0003.md)), refuse the send with `ContentTooLarge` for the whole session.
+Even the [smallest PQZ payout key](../contracts/pq-zero-knowledge.md) takes 16,384 bytes, or 32,768 hex digits
+alone. Until the sender can carry it, every PQZ payout bundle fails this check, even on Matrix. Never split
+the request across messages, truncate it or drop the bundle. For content that fits, apply the existing
+per-store envelope limits separately.
+
+After ordinary message verification and opening, pass the parts through
+the SDK's QR import and review (§9). A malformed or incomplete request or any other payload kind offers no payment.
+The chat sender's identity does not verify a payee signature. Receiving a message never signs or submits a payment.
+A `pay-request`'s token policy and repeat payments follow QR [§3.2](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy)
+and §9 as for a scanned request.
+Test round trips and refusals against the shared [QR §10 vectors](../superpowers/specs/2026-11-28-qr-payloads.md#10-vectors).
 
 ## 2. Secrets and signing
 
@@ -318,7 +347,7 @@ topic id and parent are `0x` and 64 hex digits and its body at most `BODY_MAX` (
 written; the draft's plaintext is copied out of the store's wiped buffer into a plain `Item.value` and `String` (recorded
 against user-profiles spec §7.2's zeroisation). The store's calls leave the async thread only inside a Tokio runtime: polled
 outside one (a binding's own executor) a call runs in place and can block the caller up to the 120 s write-lock wait
-(`PqChatStore::blocking`; taking the SDK's runtime handle is W7's). **Change (controller 2026-11-29 call 5, review C2: a
+(`PqChatStore::blocking`; plan W7 binds no `PqChatStore`: `pqchat_part` stays Rust-only, so no binding's executor polls one). **Change (controller 2026-11-29 call 5, review C2: a
 rolled-back item that is not an epoch item; BUILT on branch `user-profiles`, UNAUDITED: `unread_delete_takes_only_rebuilt_items`,
 `a_rolled_back_rebuilt_item_is_reset_and_its_old_bytes_refused`, `a_rolled_back_session_list_is_rebuilt_from_the_chain`):** an item
 the crate rebuilds from other data is deleted unread when the store reports it rolled back (`ProfileRollback`), and only such an
@@ -413,12 +442,17 @@ by [CTR-CHAT-0023](../contracts/pqchat.md#CTR-CHAT-0023); the default off a cont
 `read_at_block_agreed`); a list of one endpoint or without a pinned `chain_uid` is the SDK's `Argument`. The other reads keep the
 list's policy.
 
-<a id="CLI-PQC-0017"></a>**CLI-PQC-0017** — **In a tree session (`groupMode = 1`) the crate obtains each epoch key by replaying the
+<a id="CLI-PQC-0017"></a>**CLI-PQC-0017** — **In a tree session (`groupMode` 1, or 2 with path-less Adds) the crate obtains each epoch key by replaying the
 commits since its Welcome; every tree secret stays in `ua-rs`; a committer's path secrets derive from its KEM seed; a device
 that cannot follow an epoch shows it and sends nothing by itself** (owner 2026-11-23: our own TreeKEM in `ua-rs` after RFC
 9420's algorithms, no MLS library; seed-derived committer secrets, no self-wrap; spec
 [`2026-11-23-pqchat-treekem.md`](../superpowers/specs/2026-11-23-pqchat-treekem.md), revision 3, §5, §8, §10, §11, §15; the contract
-side is [CTR-CHAT-0026](../contracts/pqchat.md#CTR-CHAT-0026)). Status: **BUILT** for the crate's core (plan T6a, T6b, branch `treekem-t4-t10`, `src/tree.rs`: the views read by `ua-rs`'s names through the port, the creation in one transaction, a commit built by `ua-rs` and sent in C37's order, the exits, the replay with its pin kept by `treeId`, the epoch opened for messages from the replay's `K`; `tests/chain_tree.rs` on a local chain), with the strict-majority read before a changed info (the TreeKEM spec's ruling 13), an admin's info after a gap, the prepared creation across a restart, the size hint, one snapshot per state and the Add warning's lookup (versions to the highest when it is at most 64, else 0, the highest and the leaves' versions, with what it did not cover), an Add as a commit takes it read from the registry alone (`tree_add`: the version `kemKeyOf` names, trusted, and that version's `kemHash` from `kemKeyAt`; scaas-tui B2c, `tests/reads.rs`), and its suites `tests/tree_scenarios.rs` (every scenario's every device replayed through the crate to the vectors, the hostile reads, the trace test of ARCH-POS-0013, the majority read, the snapshot) and `tests/chain_tree.rs` (a local chain), UNAUDITED; the tree calls are Rust-only in the bindings this round; **the T4-T9 review's fixes (2026-11-26, [CTR-CHAT-0027](../decisions/CTR-CHAT-0027.md)'s Change of the day, UNAUDITED):** the TreeKEM spec's ruling 13 on the sending side (the agreed read over named endpoints only, `treeOf` compared whole, before anything is built), the first pin and the conflict at the pin by the majority (`unconfirmed`, `pin_replaced`), the receiving side never refused, a commit on a moved head refused (`TreeStale`), completion by `epochComplete` at the final block with the record-stored fallback for every plan, the message branch (`tree_open` carries the info in force and the parent; no receipt by default; `tests/chain_tree.rs` sends and receives under a tree epoch), the snapshot checked before each call (a resume never consumed and thrown away), a resume's reads from its pin; **the re-check's fixes (the second Change of the day, UNAUDITED):** `treeOf.owed` tied to the head's exits (ruling 13 covers a hidden exit), `K` handles for every followed epoch the walk opens, a resume below the store's pin (`TreeCheckpoint`) or from a consumed replay (`TreePeriod`) refused, the previous replay's node keys moved only after the pin is stored, `unconfirmed` until a strict majority read of the head agreed (sending on an unconfirmed head is the app's choice), a tree epoch with its author and admins, a record unknown behind a down first endpoint read as not stored; a batch of Adds over the cap split into several commits within the cap less the SDK's margin (`tree_commit_plan`, `adds_left`; owner 2026-11-27, the Change of that day); left: the epochs of a resumed state are the new ones only (the app keeps the earlier state for older epochs), and the info in force crosses the SDK as a string (Rust-only);
+side is [CTR-CHAT-0026](../contracts/pqchat.md#CTR-CHAT-0026)). Status: **BUILT** for the crate's core (plan T6a, T6b, branch `treekem-t4-t10`, `src/tree.rs`: the views read by `ua-rs`'s names through the port, the creation in one transaction, a commit built by `ua-rs` and sent in C37's order, the exits, the replay with its pin kept by `treeId`, the epoch opened for messages from the replay's `K`; `tests/chain_tree.rs` on a local chain), with the strict-majority read before a changed info (the TreeKEM spec's ruling 13), an admin's info after a gap, the prepared creation across a restart, the size hint, one snapshot per state and the Add warning's lookup (versions to the highest when it is at most 64, else 0, the highest and the leaves' versions, with what it did not cover), an Add as a commit takes it read from the registry alone (`tree_add`: the version `kemKeyOf` names, trusted, and that version's `kemHash` from `kemKeyAt`; scaas-tui B2c, `tests/reads.rs`), and its suites `tests/tree_scenarios.rs` (every scenario's every device replayed through the crate to the vectors, the hostile reads, the trace test of ARCH-POS-0013, the majority read, the snapshot) and `tests/chain_tree.rs` (a local chain), UNAUDITED; the tree calls are Rust-only in the bindings this round; **the T4-T9 review's fixes (2026-11-26, [CTR-CHAT-0027](../decisions/CTR-CHAT-0027.md)'s Change of the day, UNAUDITED):** the TreeKEM spec's ruling 13 on the sending side (the agreed read over named endpoints only, `treeOf` compared whole, before anything is built), the first pin and the conflict at the pin by the majority (`unconfirmed`, `pin_replaced`), the receiving side never refused, a commit on a moved head refused (`TreeStale`), completion by `epochComplete` at the final block with the record-stored fallback for every plan, the message branch (`tree_open` carries the info in force and the parent; no receipt by default; `tests/chain_tree.rs` sends and receives under a tree epoch), the snapshot checked before each call (a resume never consumed and thrown away), a resume's reads from its pin; **the re-check's fixes (the second Change of the day, UNAUDITED):** `treeOf.owed` tied to the head's exits (ruling 13 covers a hidden exit), `K` handles for every followed epoch the walk opens, a resume below the store's pin (`TreeCheckpoint`) or from a consumed replay (`TreePeriod`) refused, the previous replay's node keys moved only after the pin is stored, `unconfirmed` until a strict majority read of the head agreed (sending on an unconfirmed head is the app's choice), a tree epoch with its author and admins, a record unknown behind a down first endpoint read as not stored; a batch of Adds over the cap split into several commits within the cap less the SDK's margin and within the session's changes per commit (ARCH-POS-0033, round `gas-8037`: at most 8 changes at 1,024 leaves, 20 at 512, and at 512 at most 16 Adds from an ML-DSA-87 author; SDK `adds_cap`) (`tree_commit_plan`, `adds_left`; owner 2026-11-27, the Change of that day); left: the epochs of a resumed state are the new ones only (the app keeps the earlier state for older epochs), and the info in force crosses the SDK as a string (Rust-only);
+**ARCH-POS-0033 (owner 2026-11-30; BUILT on branch `gas-8037`, UNAUDITED):** `CreateTree` names the session's mode
+(`pathless_adds`: `groupMode` 2, Adds may go without refreshing the group's keys; else 1, every commit with its path) and its
+size (`tree_leaves`: 512 by default, or 1,024); in mode 1 the path form is always built (the SDK's `PqPathlessCheck`); a tree
+record of a session of 1,024 by an ML-DSA-87 signer is `TreeSigner`, nothing signed; a `treeRemove` there names at most 8
+UAs; left: the commit splitter by the size's change bound (8 at 1,024; today the gas rows split).
 its `ua-rs` side (the tree secrets, the forward walk, replay, the signing operations; plan T2, T11) is **BUILT**, UNAUDITED. The bullets below
 other than the owner's rulings are controller calls, the owner may override. **Owner rulings of 2026-11-23 on the second
 review:** the joiner without RFC 9420's `init` chain and its cost; the compromise warning; no automatic receipts in a tree
@@ -503,8 +537,10 @@ warning, an admin's new info after a gap, the order of a commit's pieces, the cl
   encapsulation are random). The crate keeps the signed record and every wrap from before the first send until epoch 0
   completes and finishes from that store after a restart. A device restored without them reads the session as
   incomplete, shows "creation incomplete, cannot be finished", sends nothing and offers a new session.
-- **The order of a commit's pieces.** The record; then the list and the node keys, each final before anything else
-  leaves the device; then ciphertexts and Welcome wraps; one ciphertext is held back and sent alone last, because the
+- **The order of a commit's pieces.** The record; then the list, page by page ([ARCH-POS-0033](../decisions/ARCH-POS-0033.md):
+  pages of 128 targets, one `addPathList` each with every page's hash, each final before the next; a list longer than one
+  page never goes inline in `commit`), and the node keys, each final before anything else leaves the device; then
+  ciphertexts and Welcome wraps; one ciphertext is held back and sent alone last, because the
   last piece pays the completion and an indivisible piece may not fit with it. The quote names the completion with the
   held ciphertext and the dearest piece that would be last if the order were broken; a commit whose order was broken
   and cannot complete is reported by name and rebuilt with a new nonce.
@@ -577,6 +613,50 @@ under CLI-SDK-0036 and CLI-PQC-0018; the owner may override; BUILT on branch `pq
   `tests/topics.rs` `topic_writes_sign_after_confirm_relayed_by_default`,
   `a_fresh_quote_within_the_review_needs_no_second_confirm`, `tests/tree_scenarios.rs` (the exits),
   `tests/chain_tree.rs` (a creation and a commit on a local chain).
+- **Gas rows of a payer's call** (controller call 2026-11-30, owner: no; wave-2 review C-2, C-5; BUILT, UNAUDITED): the
+  flat creation and `rekey` pass the record's signer to `prepare_app_call`, so where the chain profile opts in to a table
+  with PqChat's rows (the SDK's `app_3` rows, [scaas-sdk](scaas-sdk.md)) their regular gas is bound by the rows (plus the
+  estimate's excess over them); a flat session's `addWraps`, `storeMessage`, `postMessage`, a confirmed write on the payer
+  path pass none (the estimate, whole); `tests/common/net.rs` `assert_signer_table` holds every prepare of the fakes to this
+  table (review C-2-open). A tree creation and each piece of a tree commit (the record, `addPathList`, `addPathKeys`,
+  `addPath`, `addWraps`) are quoted from the chain's tree rows' figure, regular and state apart (`pt::creation_gas` for the
+  creation, kept beside its record for `tree_resume_create`; the plan's `PqTreeTx::gas` for a piece): `Net::prepare_measured`,
+  the SDK's `prepare_app_call_measured` (owner 2026-12-01, [CLI-PQC-0032](../decisions/CLI-PQC-0032.md)'s Change; BUILT,
+  UNAUDITED; `tests/chain_tree.rs` on anvil `--enable-tx-gas-limit`). Without rows, or for a signer kind they do not name, the
+  estimate, whole. A tree creation's review carries no quote (the flat rows do not describe it, review
+  B-3) and reads none: `Net::review`, the SDK's `review_app_call` (review B-3-open: the flat row's refusal stopped a creation
+  that fits; `tests/chain_tree.rs` with every quote refused). A flat session on a chain with a per-transaction gas cap holds at
+  most 64 member keys, the measured range of the `app_3 createSession` row ([CLI-PQC-0032](../decisions/CLI-PQC-0032.md), owner
+  2026-12-01): above it the SDK refuses the creation with `GasAboveTxCap` before anything is sent; a larger group is a tree
+  session, created small and grown by commits. With the reference tree rows (`clients/scaas-sdk/gas/pqchat-tree.json`), on a
+  chain with the 2^24 regular cap and no ML-DSA precompile (an ML-DSA-65 creator on the registry's cached path, verify
+  5,950,000) a tree session is created in one transaction with up to 35 member keys on a 200 M block (the SCaaS testnet;
+  the regular cap binds: 227,420 + 5,950,000 + 301,613 per key), up to 11 on a 60 M block (the block binds), and grows by
+  commits to the tree's bound. `fit` halves a creation's wraps on `GasAboveTxCap` (a cap, the chain's or a lowered `Limits`),
+  and the rows follow the wraps sent (a second count); when not one wrap fits beside a creation's or a rekey's record, the
+  record goes alone (the contract takes a record with no wrap) and every wrap by `addWraps` after it, whose own refusal
+  stands when not one wrap fits there (2026-12-01: a flat rekey whose record with one wrap is estimated above 2^24, held
+  whole for want of a row, which held a flat rekey on a capped chain to 14 member keys). A flat rekey is quoted from the
+  reference table's `app_3 rekey` row ([CLI-PQC-0032](../decisions/CLI-PQC-0032.md), owner 2026-12-01, the fourth re-review's
+  C-2, option (a)), derived from forge's pinned rekey rows (`clients/scaas-sdk/gas/inputs.json` `derived`; nothing new
+  measured) and counted by member keys and wraps: its regular part the member keys' alone (146,000 + 129,087 a key; a wrap
+  adds none), a wrap's state 2,680,560. At 64 member keys the row's regular part is 8,407,568, so with the signer's verify,
+  the calldata and the 50 % margin a flat session of up to 64 member keys is rekeyed under the 2^24 regular cap by a signer
+  with a light verify (the native key, secp256k1, P-256, ed25519, ML-DSA on its precompile), the state against the block:
+  the record with as many wraps as the block and the cap take, the rest by `addWraps`. A heavy verify takes its share of the
+  cap: an ML-DSA-65 signer on the registry's cached path (6.1 M) about 33 member keys, FN-DSA-1024 about 44 (estimates from
+  the row), on a chain whose gas table has that cached-path verify row; without one the rekey's quote falls back to the whole estimate held as regular (ARCH-POS-0033), at most 14 member keys (the fifth re-review's X-2). The review of a record with every wrap that does not fit one transaction carries no quote
+  (`GasAboveTxCap` at the review's quote), the confirm sends the chunks, each quoted. Tests: `tests/session.rs` `chunks_sized_by_the_quote`,
+  `plain_rekey_is_the_parents_number_plus_one` (the signer each prepare names); the e2e harness holds every landed call's
+  receipt to its quote (`receipt_within`: the regular split where the receipt carries it; anvil 1.9.0's carries none, so the
+  regular bound is unchecked on every recorded run: review X-2-open. The run on the local Nethermind copy, image
+  `scaas/nethermind-pqz:2.2.0-pqz11` (`runs/2026-12-01-user-profiles-x2-nethermind.sh`, its rows file), landed every call
+  of the three `chain_tree` tests under the node's 2^24 regular cap, each gas used within its quote's gas limit, but that
+  node's receipt carries no split either (`gasUsed`, `cumulativeGasUsed` only), so the bound is still unchecked; the
+  two-instance e2e passes on it (2 / 2, after `571b0cb0c` keyed instance B by its registered account). X-2-open was closed
+  by the owner's ruling of 2026-12-01: the split cannot be checked on chain with the current clients, the chain enforces
+  the 2^24 regular cap itself and every call stayed within its quoted gas limit; to revisit when a node returns the split
+  in receipts or traces).
 - **Relayed** (`Path::Relayed`, the default a front-end passes; `Path::Payer(key)` the option). Only the six topic records
   (`net::RELAYED`); `SdkNet` relays through the SDK's `AppCore::relay_app_call` to the chain profile's gateways (door A,
   [NODE-GW-0009](../node/gateway.md#NODE-GW-0009), which an operator may switch off and which holds an hourly bucket per signing

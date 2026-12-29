@@ -13,7 +13,7 @@ fn main() {
     for tx in (0..NREL).filter(|&t| rels >> t & 1 == 1) {
         for i in 0..np {
             let rc = b.prove_ct(tx, i);
-            let ok = rc.is_ok() && b.verify(tx);
+            let ok = rc.is_ok() && b.verify(tx) == Ok(true);
             println!("{{\"rel\": \"{}\", \"run\": {i}, \"prove\": \"{rc:?}\", \"verify\": {ok}, \"fnv\": \"{:08x}\"}}", NAMES[tx], b.hash(tx));
             fails += !ok as u32;
         }

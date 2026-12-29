@@ -1,0 +1,102 @@
+# verifier-pq-sign Task 0: entry and inventory (plan docs/superpowers/plans/2026-12-16-verifier-pq-sign.md)
+# tree: branch verifier-pq-sign at 564a4acd8 (from docker-bundle). Read only; nothing built. UNAUDITED.
+
+## Step 1: the facts F1 ... F9, confirmed
+
+F1 confirmed. smartcontracts/evm/src/pqz/PqzCore.sol:1293-1312 `verifierShape` (strict: a derived kind not in
+   `_verifierKind` reverts `PqzVerifierKind(k)`); :1315-1318 `_verifierKind` = secp256k1, p256, webauthn-p256, mldsa44,
+   mldsa65. mldsa87 and the Falcon kinds are not in it on this tree (the widening is the pqz-pool-l2 Change).
+F2 confirmed. PqzCore.sol:1254-1285 `verdictStatus`: `try IUARegistry.requireAuthorized(v, PURPOSE_PQZ_VERDICT, d, sig)`,
+   any refusal returns 3 (`PqzVerdictRejected()`, :1244), a starved check reverts `UAVerifyGas`. UARegistry.sol:52-58
+   (`cacheExpandedKey(kind, pk, part)`, one part per tx, ML-DSA-65 two parts, id `uaOf(kind, pk)`, `register` needs every
+   part first: `UAKeyNotCached`); UARegistry.sol:768 `cacheExpandedKey`; UARegistryCoreLib.sol:452-455 (a complete cache is
+   the key `verifyCached` runs on).
+F3 confirmed. docs/contracts/accounts.md:1069 (gen-1 caps without a precompile: `mldsa65` 5,950,000 on the cached key,
+   measured `verifyCached` 5.80 M), :1190, :1216 (the cached caps stand when the precompile is not active).
+F4 confirmed, with one note. scaas-pqz-verifier/Cargo.toml has no `scaas-ua` dependency; src/key.rs:18-21, :114-122,
+   :150-156 sign with k256 0.14 from a v3 keystore whose ciphertext is 32 bytes (src/key.rs:72-74). Note: `scaas-ua` is in
+   the service's graph already, through `scaas-rpc` (feature `json`; `cargo tree -i scaas-ua`), without `wallet`.
+F5 confirmed. clients/ua-rs/src/wallet/derive.rs:25 (`PQ_SALT = "scaas.ua.pq.v1"`), :244 `ua_secret(seed, kind, account,
+   index)`; signing: clients/ua-rs/src/wallet/sign.rs:246-248 `UaKey::sign_ua(purpose, digest)`, pqsign.rs:93-128 (ML-DSA
+   `Sign_internal(0x00 ‖ 0x00 ‖ pq_msg, rnd)`, rnd 32 bytes of OsRng, `Error::Rng` on its failure).
+F6 confirmed. .github/workflows/ci.yml:701-750 (job `scaas-pqz-verifier`): `scripts/vendor.sh install` + `check` first
+   (:711-716), `cargo deny --locked check -D index-failure`, `cargo audit`, the graph checks `cargo tree --locked --target
+   all -e all -i aws-lc-rs` (absent) and `cargo tree --locked -e normal -i alloy-signer-local` (empty), clippy, test, the
+   four sets. scaas-pqz-verifier/deny.toml (licenses, bans: one aes and one curve25519-dalek, sources). The CI change
+   filter already rebuilds the job on a ua-rs change (.github/ci_changes.py:71, `+ UARS`).
+F7 confirmed. clients/ua-rs/src/wallet/mod.rs:31-34 (`derive` public only under `vectors`), :63-66 (`pqsign` likewise);
+   manifest.rs:823-835 `imported_ua_key` (a native scheme's kind only); a `UaKey` holds a `Handle` into the wallet's store
+   (mod.rs:1363-1373), the wallet's drop locks that store (mod.rs:1335-1339, store.rs:574-584: arena wiped, generation
+   raised, every handle `KeyRevoked`); the arena keeps entropy, BIP-39 seed and mini-secret (store.rs:183-193).
+F8 confirmed. clients/scaas-sdk/src/confidential/verdict.rs:322-335: a derived verifier's `keyData` must equal the stored
+   key (`x.key_code == 0x00 ‖ keyData`) and is attached; the registry refuses a non-empty `keyData` for an ML-DSA kind
+   (smartcontracts/evm/src/ua/UARegistry.sol:1017). An `mldsa65` verdict is `VerdictRefused` there today.
+F9 confirmed. clients/scaas-rpc/src/node.rs:671-673 `probe` compares with `Value::clone` (the whole answer, signature
+   included); :618-626 `verdict_compared` (pqzVerdict without validUntil) is the verdict route's only. ML-DSA signing is
+   hedged with OS randomness (pqsign.rs:100-102), so two signatures of one key differ.
+
+## Step 2: the ua-rs calls the seam needs
+
+| need | call | status |
+|---|---|---|
+| the key from a BIP-39 seed by kind, account, index | `Wallet::from_mnemonic(words, "")` + `Wallet::ua_key(kind, account, index)` | built; but the `UaKey` is revoked when its wallet drops (F7) -> Task 0a's per-key signer derives into a store of its own |
+| the key from a 32-byte ML-DSA seed (xi) | none public (`pqsign::keypair` crate-private) | **added by Task 0a** (F7) |
+| the UA id | `scaas_ua::derive_ua(kind, key_data, false)` (public) | built |
+| the UA authorization for a purpose and a digest | `UaKey::sign_ua(purpose, digest)` | built for a wallet key; **Task 0a's signer gives the same call** for its own key, limited to the purposes named at build |
+| a verify for the tests | `scaas_ua::verify::verify(kind, key_data, ua_msg, sig, false, false)`, `scaas_ua::ua_message`, `scaas_ua::purpose_tag("pqz-verdict")` | built |
+| the BIP-39 checks | `parse_mnemonic` inside `Wallet::from_mnemonic` (checksum, English list, at most 1 KiB and 24 words; `Argument`) | built; the count of exactly 24 is the service's (Q3) |
+
+Features the service enables: `scaas-ua` with `default-features = false, features = ["wallet", "mlock"]` (wallet: bip39,
+HKDF, ml-dsa, the arena; mlock: the arena's chunks locked and no-dump, as every native ua-rs build). Never `vectors`.
+No C ABI or binding change is needed (nothing outside Rust calls the per-key signer this round).
+
+The operator's path per key source (make the key; read its public key and UA; cache its expanded key; register):
+- seed file (`…_MNEMONIC_FILE`): make: `scaas-cli vault generate` (24 words; `Wallet::generate`) or the operator's own 24
+  words, then `scaas-cli vault import-words` of the same words; read: `scaas-cli account add-ua` (kind 0x0131, account,
+  index) gives key data and UA, and the service's start line prints the UA; cache + register: `scaas-cli account
+  prepare-register` (a seed's `KeyRef::Ua`; it adds each missing `cacheExpandedKey` part first where the registry caches,
+  then `register`; clients/scaas-sdk/src/account/register.rs:10-11), `account quote-registry-write`, `account
+  submit-registry-write`; check: `account registration-of`. Every step has a tool: this is the operator's path.
+- keystore (32-byte ML-DSA seed in a v3 file): make: no tool (no CLI writes an ML-DSA seed into a v3 keystore; tests use
+  `eth_keystore::encrypt_key`); read: the service's start line only; cache + register: no tool (the SDK registers a seed's
+  key or an import of a native scheme only, F7). -> the keystore source is **PLANNED** in the README for operators; the
+  seed file is the path until a tool exists. The service still reads it (Task 1).
+
+## Step 3: Q12, every bound a 3,309-byte `mldsa65` signature meets
+
+| reader | bound | figure | fits 3,309 B (hex 6,620 B + JSON) | checks the signature? against which key |
+|---|---|---|---|---|
+| the service's answer (`Signed`, src/lib.rs:553-567) | none on the built service (VS-0018's 64 KiB result bound belongs to the lean service plan, not built) | - | yes | it signs; no check |
+| the node, `[pqz_verifier]` answer (scaas-node/src/pqz.rs:418-458) | `max_response_bytes` | 256 KiB default (scaas-node/src/config.rs:92-94) | yes | no: reads epoch and validUntil, decodes the `UASig` through the bounded decoder (two levels, 16 slots; `typed::pqz_verdict_of`, scaas-node/src/typed.rs:2891-2901; no byte cap on `signature`); passes it through; the token checks it |
+| scaas-rpc `VerifierClient` (clients/scaas-rpc/src/node.rs:27, :660-750) | `ANSWER_MAX` | 1 MiB, depth-bounded | yes | no: returns the answer as sent; the caller checks (strict majority compares the whole probe answer today: F9, Task 4b) |
+| the SDK's verdict reader (clients/scaas-sdk/src/confidential/verdict.rs:240-336) | through scaas-rpc's `ANSWER_MAX` | 1 MiB | yes | yes: `scaas_ua::verify::verify` with `keyData`, which must equal the stored key (F8): refused for `mldsa65` today -> Task 4a (stored key, empty `keyData`) |
+| the token (`verdictStatus`, PqzCore.sol:1276) | the registry's per-kind cap | 5,950,000 gas cached, no precompile (F3) | yes | yes: `requireAuthorized` on the stored key (or its cached expanded key), `keyData` empty (UARegistry.sol:1017) |
+
+No reader holds a bound below 3,309 bytes; no node edit is needed (a need there would stop the task).
+
+## Step 4: the dependency graph with `scaas-ua` (features wallet, mlock) added (dry: Cargo.toml edited, `cargo tree
+## --offline`, both files restored; no build)
+
+- the lock needs the wasm-bindgen family one patch up (js-sys / web-sys 0.3.106 -> 0.3.107, wasm-bindgen 0.2.129 -> 0.2.130,
+  wasm-bindgen-futures 0.4.79 -> 0.4.80): ua-rs requires js-sys ^0.3.107 (wasm32 only); the versions scaas-sdk's lock holds.
+- new in the lock (34): aead 0.6.1, aes-gcm 0.11.1, aes-gcm-siv 0.12.1, bip32 0.6.0, bip39 3.0.0, blake2 0.11.0,
+  const-crc32-nostd 1.3.1, ctr 0.10.1, derive-getters 0.5.0, document-features 0.2.12, frost-core 3.0.0, frost-rerandomized
+  3.0.0, frost-secp256k1 3.0.0, ghash 0.6.0, hkdf 0.13.0, kem 0.3.0, litrs 1.1.0, ml-dsa 0.1.2, ml-kem 0.3.4,
+  module-lattice 0.2.4, pbkdf2 0.13.0, pkcs8 0.11.0, polyval 0.7.3, ripemd 0.2.0, salsa20 0.11.0, scaas-ct 0.1.0 (path),
+  scrypt 0.12.0, secp256k1 0.33.1 + secp256k1-sys 0.14.1 (lock only: not in the resolved graph, `cargo tree -i` prints
+  nothing), slh-dsa 0.2.0-rc.5, spki 0.8.1, unicode-normalization 0.1.26, universal-hash 0.6.1, visibility 0.1.1.
+- `cargo tree --target all -e all -i aws-lc-rs`: "did not match any packages" (pass).
+- `cargo tree -e normal -i alloy-signer-local`: nothing (pass).
+- deny.toml: frost-secp256k1 3.0.0 (feature `signers`, which `wallet` enables) holds k256 0.13 -> crypto-bigint 0.5.5:
+  RUSTSEC-2026-0387's ignore reason must name it beside alloy (Task 1); slh-dsa stays on the pre-release ua-rs's ARCH-POS-0030
+  exception names; aes 0.9 only from ua-rs (the one aes skip stays eth-keystore's 0.8.4); curve25519-dalek 4 is the one
+  already there. G-deny in Task 1 settles it.
+
+## Other findings (no stop)
+
+- Docker plan Task 1a (the password from a file, the shared reader of Task 2) is not built on this tree: Task 2 needs it.
+- The plan names the runner `scaas-pqz-verifier/runs/2026-12-16-verifier-pq-sign-mutants.py` on `runs/mutants_lib.py`;
+  mutants_lib writes its records beside itself (`runs/2026-12-16-verifier-pq-sign-<task>-mutants.txt`), and the CI sweep
+  (.github/workflows/mutants.yml:64) accepts a runner under `runs/` only.
+- 2026-12-16, before the round's CI sweep: the runner moved to `runs/2026-12-16-verifier-pq-sign-mutants.py` (its root
+  `parents[1]`), so mutants.yml can dispatch it; every task's list loads (`check`).

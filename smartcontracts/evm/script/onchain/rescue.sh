@@ -4,19 +4,20 @@
 #   local: the RescueVault by script/DeployRescueVault.s.sol (the committed rescue-vault-init.hex through the CREATE2
 #     deployer; it refuses bytes whose address is not RescueLib.SCAAS_DEV_RESCUE), then its admin and rescuer moved to the
 #     test keys 1 and 2 by anvil_setStorageAt (slot 0 admin; slot 1 rescuer, seq 0 above it);
-#   scaas-testnet: the vault of its genesis alloc (NET-EVM-0014: admin test key 0x…01, rescuer 0x…02, seq 0); its code must be
-#     the vector's (vectors/governance/rescue_vault_testnet_alloc.json). One run per chain: the run leaves seq 3, and
+#   scaas-testnet, and the two local chains with its genesis (scaas-testnet-pre, scaas-testnet-noprecompile): the vault of
+#     the genesis alloc (NET-EVM-0014: admin test key 0x…01, rescuer 0x…02, seq 0); its code must be the vector's
+#     (vectors/governance/rescue_vault_testnet_alloc.json). One run per chain state: the run leaves seq 3, and
 #     Rescue.s.sol refuses any start but seq 0.
 # The real admin's key is never used: every admin row signs with the test keys. Then script/onchain/Rescue.s.sol by run.sh.
-#   ONCHAIN_RPC=<rpc> PRIVATE_KEY=<funded test key> ONCHAIN_K1=.. ONCHAIN_K2=.. sh script/onchain/rescue.sh <local | scaas-testnet>
+#   ONCHAIN_RPC=<rpc> PRIVATE_KEY=<funded test key> ONCHAIN_K1=.. ONCHAIN_K2=.. sh script/onchain/rescue.sh <local | scaas-testnet | …>
 set -eu
 net=${1:?target}
 shift
 RPC=${ONCHAIN_RPC:?ONCHAIN_RPC}
-V=0xf687dc5A3CdA3ac47032AD9DD07730aAeCEa0e73
+V=0xEA6267e8E26fee29babCD5dA1AEEdaA02168D099
 case $net in
     local) ;;
-    scaas-testnet)
+    scaas-testnet | scaas-testnet-pre | scaas-testnet-noprecompile)
         want=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["account"]["code"].lower())' \
             ../vectors/governance/rescue_vault_testnet_alloc.json)
         [ "$(cast code --rpc-url "$RPC" "$V" | tr 'A-F' 'a-f')" = "$want" ] ||
@@ -28,13 +29,17 @@ case $net in
         exec sh script/onchain/run.sh "$net" Rescue --tc Rescue "$@"
         ;;
     *)
-        echo "[$net/rescue] FAIL local and scaas-testnet only (elsewhere the vault's admin is the real dev admin, NET-EVM-0014)"
+        echo "[$net/rescue] FAIL local, scaas-testnet and the two local chains only (elsewhere the vault's admin is the real dev admin, NET-EVM-0014)"
         exit 1
         ;;
 esac
 OUTD=${MATRIX_OUT:-runs/$(date +%Y-%m-%d)-matrix}
 mkdir -p "$OUTD"
 L=$OUTD/rescue-deploy-$net.log
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its
+# out; run.sh gates its group again
+SENDER=$(cast wallet address --private-key "$PRIVATE_KEY")
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-rescue || exit 1
 echo "[$net/rescue] DeployRescueVault.s.sol …"
 forge script script/DeployRescueVault.s.sol --rpc-url "$RPC" --broadcast --slow --private-key "$PRIVATE_KEY" \
     --out out/onchain-rescue --cache-path cache/onchain-rescue >"$L" 2>&1 ||

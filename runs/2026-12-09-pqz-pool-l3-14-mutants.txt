@@ -1,0 +1,8 @@
+# 14 mutants at commit 2526e736c (name | outcome | test)
+step-b-amount-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact step_b_amount_is_the_record_s
+step-b-check-after-encryption | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact step_b_amount_is_the_record_s
+pass-skips-payee-term | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact pass_refused_on_replaced_payee
+pass-skips-change-value-term | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact pass_refused_on_other_change_value
+second-pass-allowed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact note_passed_twice_refused
+auditor-key-off-record | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_withdraw -- --exact auditor_keys_held_to_their_record
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

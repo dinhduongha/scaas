@@ -721,6 +721,38 @@ fn portable_vectors() {
     println!("{n} registrations, {with_pqz} with a PQZ key, {msigs} msig");
 }
 
+/// CTR-UA-0079: every `admission` row of pqchat/tree.json, through the check and both record builders.
+#[test]
+fn kem_admission_rows() {
+    let a = load("../pqchat/tree.json")["admission"].clone();
+    let (accepted, refused) = (arr(&a, "accepted"), arr(&a, "refused"));
+    assert!(accepted.len() >= 7 && refused.len() >= 17);
+    for r in accepted {
+        let pk = bytes(&r["kemPk"]);
+        assert_eq!(ua_portable::kem_admission(&pk), None, "{}", r["name"]);
+        kem_record_digest(&[1; 32], 1, &pk).unwrap();
+        ua_portable::payment_kem_record_digest(&[1; 32], 1, 1, &pk).unwrap();
+    }
+    for r in refused {
+        let (pk, error) = (bytes(&r["kemPk"]), r["error"].as_str().unwrap());
+        assert_eq!(
+            ua_portable::kem_admission(&pk),
+            Some(error),
+            "{}",
+            r["name"]
+        );
+        let want = match error {
+            "wrong scheme byte" => UAError::KemScheme,
+            "wrong length" => UAError::KemKeyLength,
+            _ => UAError::KemCheck,
+        };
+        assert_eq!(kem_record_digest(&[1; 32], 1, &pk), Err(want));
+        assert_eq!(
+            ua_portable::payment_kem_record_digest(&[1; 32], 1, 1, &pk),
+            Err(want)
+        );
+    }
+}
 #[test]
 fn kem_record_vectors() {
     let p = load("portable.json");
@@ -757,8 +789,8 @@ fn kem_record_vectors() {
     }
     assert_eq!(arr(&p, "kemRecords").len(), 12);
     let ua = [1u8; 32];
-    let kem = |scheme: u8, n: usize| [vec![scheme], vec![0u8; n - 1]].concat(); // scheme byte ‖ zeros, n bytes in all
-                                                                                // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
+    let kem = |scheme: u8, n: usize| [vec![scheme], vec![0u8; n - 2], vec![9]].concat(); // scheme byte ‖ zeros ‖ 9, n bytes in all
+                                                                                         // CTR-UA-0032 (T66a): a PQ-eligible msig holds a PQZ key but no KEM key; the same record under a single PQ kind builds
     let mq = b32(&find(
         &p,
         "registrations",
@@ -819,7 +851,7 @@ fn kem_record_vectors() {
     // known answers (ua-py / ua-go): the 8-byte version word and the decimal "evm:" chain key
     assert_eq!(
         hx(&kem_record_digest(&ua, u64::MAX, &kem(1, 1601)).unwrap()),
-        "0xa0063a84b56d80c83688d8caf5aeb4be8fb4556928e8bc649686449573938f07"
+        "0xa17c0532a09c93de7c5e12d26f41156791c52c21a0a791ed8a36634f03930123"
     );
     assert_eq!(
         hx(&chain_key_hash((1 << 40) + 7)),
@@ -1379,7 +1411,11 @@ fn member_sigs_json(m: &[MemberSig]) -> Value {
     Value::Array(m.iter().map(|s| serde_json::json!({ "index": s.index, "members": inner(&s.members), "sig": hx(&s.sig) })).collect())
 }
 fn attrs_json(a: &UAAttrs) -> Value {
-    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash) })
+    assert!(
+        a.payment_kems.is_empty(),
+        "a registration builds no payment KEM entry"
+    );
+    serde_json::json!({ "pqzKey": hx(&a.pqz_key), "pqzPopHash": hx(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kemPkHash": hx(&a.kem_pk_hash), "paymentKems": [] })
 }
 fn args_json(r: &RegisterArgs) -> Value {
     match r {
@@ -1486,6 +1522,7 @@ fn reg_input(row: &Value) -> RegistrationInput {
         },
         kem_commit: None,
         inners: vec![],
+        payment_kems: vec![],
     }
 }
 
@@ -1613,9 +1650,9 @@ fn registration_hash_commit_when_over_limit() {
         ..x.clone()
     })
     .unwrap();
-    assert_eq!(full.args.calldata_len(), 262_116);
+    assert_eq!(full.args.calldata_len(), 262_180);
     let auto = registration_args(&x).unwrap();
-    assert_eq!(auto.args.calldata_len(), 260_548);
+    assert_eq!(auto.args.calldata_len(), 260_612);
     let fill = auto.kem_fill.expect("over the limit: the hash commit");
     assert_eq!(fill.calldata_len(), 2020);
     assert_eq!(fill.kem.kem_pk(), kem_pk);
@@ -1698,9 +1735,9 @@ fn registration_args_typed_keys() {
     for v in arr(&k, "valid") {
         let kind = num(&v["kind"]) as u16;
         let (entry, len) = match kind {
-            0x0100 => ("registerWebAuthn", 580),
-            0x0110 | 0x0112 => ("registerMuSig2", 1124),
-            0x0111 | 0x0113 => ("registerFrost", 2308),
+            0x0100 => ("registerWebAuthn", 644),
+            0x0110 | 0x0112 => ("registerMuSig2", 1188),
+            0x0111 | 0x0113 => ("registerFrost", 2372),
             _ => continue,
         };
         let d = bytes(&v["keyData"]);
@@ -1777,6 +1814,7 @@ fn attrs_of(r: &Value) -> UAAttrs {
         pqz_pop_hash: b32(&a["pqzPopHash"]),
         kem: kem_fields(&bytes(&a["kemPk"])),
         kem_pk_hash: [0; 32],
+        payment_kems: vec![],
     }
 }
 /// The registered keys: what a node reads from the registry.
@@ -2892,6 +2930,7 @@ fn scoped_key_records_read_the_current_structure() {
     let raw: &Accepted = &|_, _| true;
     let rows = arr(u, "rows");
     assert_eq!(rows.len(), 4);
+    let mut opened = 0;
     for r in rows {
         let (key, kem) = (bytes(&r["pqzKey"]), bytes(&r["openKem"]));
         let rec = ScopedKeyRecord {
@@ -2919,6 +2958,39 @@ fn scoped_key_records_read_the_current_structure() {
         match r.get("error").and_then(Value::as_str) {
             None => {
                 assert_eq!(run(now, accepted), Ok(()), "{}", r["name"]);
+                // CTR-UA-0079: the opening key's own refusals, by name and before the signature; an admissible other key is
+                // the signature's
+                for (at, byte, want) in [
+                    (1600, 0x80, UAError::KemCheck),
+                    (0, 3, UAError::KemScheme),
+                    (1599, 1, UAError::Unauthorized),
+                ] {
+                    let mut open_kem = kem.clone();
+                    let Some(b) = open_kem.get_mut(at) else {
+                        continue; // a record with no opening key
+                    };
+                    *b ^= byte;
+                    opened += 1;
+                    let rec = ScopedKeyRecord {
+                        open_kem: &open_kem,
+                        ..rec
+                    };
+                    assert_eq!(
+                        check_pqz_scoped_key_record_current(
+                            0x0120,
+                            &first,
+                            &ua,
+                            &rec,
+                            &sig,
+                            &members,
+                            now,
+                            Some(accepted)
+                        ),
+                        Err(want),
+                        "{}: byte {at}",
+                        r["name"]
+                    );
+                }
                 assert!(
                     run(none, accepted).is_err(),
                     "{}: a reader that does not hold the tag's version",
@@ -2954,6 +3026,7 @@ fn scoped_key_records_read_the_current_structure() {
             }
         }
     }
+    assert_eq!(opened, 3, "the row with an opening key");
 }
 
 /// CTR-UA-0044: every record check of an updated `msig` reads its current structure (`check_*_current`): portable.json `msigUpdated`, the
@@ -3310,4 +3383,263 @@ fn bls_multi_registrations() {
             "{name}"
         );
     }
+}
+
+/// Review C-1: `payment_request.json`'s `UAPaymentKemRecord` rows (clientkeys', landed by forge `PaymentRequest.t.sol`):
+/// hashStruct, digest and message per family; another scheme and another length refused.
+#[test]
+fn payment_kem_record_rows() {
+    let v = load("payment_request.json");
+    assert_eq!(
+        v["kemRecordType"].as_str().unwrap(),
+        PAYMENT_KEM_RECORD_TYPE
+    );
+    assert_eq!(
+        b32(&v["kemRecordTypehash"]),
+        keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes())
+    );
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    let rows = v["kemRecords"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for r in rows {
+        let c = &r["record"];
+        let (ua, f, ver, pk) = (
+            b32(&c["ua"]),
+            num(&c["family"]) as u8,
+            num(&c["version"]),
+            bytes(&c["kemPk"]),
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        assert_eq!(
+            payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+            b32(&r["digest"])
+        );
+        assert_eq!(
+            payment_kem_record_message(kind, &ua, f, ver, &pk).unwrap(),
+            b32(&r["message"])
+        );
+        assert_ne!(
+            payment_kem_record_hash(&ua, f, ver + 1, &pk).unwrap(),
+            b32(&r["hashStruct"])
+        );
+        let mut s2 = pk.clone();
+        s2[0] = 2;
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &s2),
+            Err(UAError::KemScheme)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &pk[..1600]),
+            Err(UAError::KemKeyLength)
+        );
+        assert_eq!(
+            payment_kem_record_hash(&ua, f, ver, &[]),
+            Err(UAError::KemKeyLength)
+        );
+    }
+}
+
+/// ZAP-0054, Task 25d: `payment_request.json`'s `UAPaymentRequestRecord` rows (clientkeys', landed by forge
+/// `PaymentRequest.t.sol`): per family `kemPkHash` zero, then set to the hash of the family's `kemRecords` key; type,
+/// typehash, hashStruct, digest and message; the old type's typehash reproduced; one bit of `kemPkHash` moves the hash.
+#[test]
+fn payment_request_record_rows() {
+    let v = load("payment_request.json");
+    let old = "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,uint32 k,bytes aK)";
+    assert_eq!(
+        hex::encode(keccak256(old.as_bytes())),
+        "a02d6f3b1d5c7d39fa8797c4ba23c510b170dac6df64637e9cb0aec11b03e629"
+    );
+    assert_eq!(v["type"].as_str().unwrap(), PAYMENT_REQUEST_RECORD_TYPE);
+    assert_eq!(
+        hex::encode(keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes())),
+        "b0a40e7b288cdbf3f6ea996e441604a4d80979a33e50a4048297c0a058a02f8a"
+    );
+    assert_eq!(
+        b32(&v["typehash"]),
+        keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes())
+    );
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    let rows = v["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 4);
+    for (i, r) in rows.iter().enumerate() {
+        let c = &r["record"];
+        let q = PaymentRequestRecord {
+            ua: b32(&c["ua"]),
+            family: num(&c["family"]) as u8,
+            chain_uid: b32(&c["chainUid"]),
+            token: bytes(&c["token"]).try_into().unwrap(),
+            seq: num(&c["seq"]) as u32,
+            kem_version: num(&c["kemVersion"]),
+            kem_pk_hash: b32(&c["kemPkHash"]),
+            k: num(&c["k"]) as u32,
+            a_k: bytes(&c["aK"]),
+        };
+        assert_eq!(q.family as usize, i / 2 + 1, "family 1 then 2");
+        let kr = &v["kemRecords"][i / 2]["record"];
+        if i % 2 == 0 {
+            assert_eq!(q.kem_pk_hash, [0u8; 32], "row {i}: the word zero");
+        } else {
+            assert_eq!(
+                q.kem_pk_hash,
+                keccak256(&bytes(&kr["kemPk"])),
+                "row {i}: the word set"
+            );
+            assert_eq!(q.kem_version, num(&kr["version"]));
+        }
+        assert_eq!(q.hash().unwrap(), b32(&r["hashStruct"]), "row {i}");
+        assert_eq!(q.digest().unwrap(), b32(&r["digest"]), "row {i}");
+        assert_eq!(q.message(kind).unwrap(), b32(&r["message"]), "row {i}");
+        let mut x = q.clone();
+        x.kem_pk_hash[31] ^= 1;
+        assert_ne!(
+            x.hash().unwrap(),
+            q.hash().unwrap(),
+            "row {i}: one bit of kemPkHash"
+        );
+    }
+}
+
+/// Review B-1 (Task 25d): `PaymentRequestRecord` refuses what clientkeys' `paymentRequestHash` refuses, by the registry's
+/// error names: a family not listed (`PaymentKemFamily`), a zero `token` (`UAPaymentRequestToken`), an `aK` not of the
+/// family's length (`UAPaymentRequestLength`: 32 B family 1, 64 B family 2); `digest` and `message` refuse alike; each
+/// family's row is the control.
+#[test]
+fn payment_request_record_refusals() {
+    let v = load("payment_request.json");
+    let kind = v["signer"]["kind"].as_u64().unwrap() as u16;
+    for (i, r) in v["rows"].as_array().unwrap().iter().enumerate() {
+        let c = &r["record"];
+        let q = PaymentRequestRecord {
+            ua: b32(&c["ua"]),
+            family: num(&c["family"]) as u8,
+            chain_uid: b32(&c["chainUid"]),
+            token: bytes(&c["token"]).try_into().unwrap(),
+            seq: num(&c["seq"]) as u32,
+            kem_version: num(&c["kemVersion"]),
+            kem_pk_hash: b32(&c["kemPkHash"]),
+            k: num(&c["k"]) as u32,
+            a_k: bytes(&c["aK"]),
+        };
+        assert!(q.hash().is_ok(), "row {i}: the control");
+        for f in [0u8, 3, 255] {
+            let x = PaymentRequestRecord {
+                family: f,
+                ..q.clone()
+            };
+            assert_eq!(
+                x.hash(),
+                Err(UAError::PaymentKemFamily(f)),
+                "row {i}: family {f}"
+            );
+        }
+        let x = PaymentRequestRecord {
+            token: [0u8; 20],
+            ..q.clone()
+        };
+        assert_eq!(
+            x.hash(),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: token zero"
+        );
+        assert_eq!(
+            x.digest(),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: digest"
+        );
+        assert_eq!(
+            x.message(kind),
+            Err(UAError::PaymentRequestToken),
+            "row {i}: message"
+        );
+        let other = if q.family == 1 { 64 } else { 32 };
+        for n in [0usize, 31, other, 65] {
+            let x = PaymentRequestRecord {
+                a_k: vec![7u8; n],
+                ..q.clone()
+            };
+            assert_eq!(
+                x.hash(),
+                Err(UAError::PaymentRequestLength(n)),
+                "row {i}: aK {n} B"
+            );
+        }
+        assert_eq!(
+            UAError::PaymentRequestLength(31).code(),
+            "UAPaymentRequestLength"
+        );
+        assert_eq!(UAError::PaymentRequestToken.code(), "UAPaymentRequestToken");
+        assert_eq!(UAError::PaymentKemFamily(3).code(), "PaymentKemFamily");
+    }
+}
+
+/// Review R2 E-5: an `msig` payment KEM record is never verified off-chain: the structure version and the accepted, enabled
+/// slots its quorum needs are chain state, so both arms of the kind (classical, PQ-eligible) refuse `NotVerifiable`, an
+/// empty signature (a classical msig's registration PoP form) and a non-empty one alike.
+#[test]
+fn payment_kem_record_msig_not_verifiable() {
+    let p = load("portable.json");
+    let pk = bytes(&load("payment_request.json")["kemRecords"][0]["record"]["kemPk"]);
+    let none = |_: [u8; 32]| None;
+    let mut seen = 0;
+    for r in arr(&p, "registrations") {
+        if !matches!(
+            r["name"].as_str(),
+            Some("msig-classical" | "msig-pq-native")
+        ) {
+            continue;
+        }
+        let (kind, key, ua) = (num(&r["kind"]) as u16, bytes(&r["keyData"]), b32(&r["ua"]));
+        for sig in [vec![], vec![1u8; 65]] {
+            assert_eq!(
+                check_payment_kem_record(kind, &key, &ua, 1, 1, &pk, &sig, &none),
+                Err(UAError::NotVerifiable),
+                "{} {}",
+                r["name"],
+                sig.len()
+            );
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 2);
+}
+
+/// Review Codex F-1: the ML-DSA-65 registration row's entry passes `check_payment_kem_record`; its `pop` in the entry's place,
+/// another version, another UA: `Unauthorized`.
+#[cfg(feature = "pq")] // the ML-DSA-65 verify (verify-only and user-profile builds have no `pq`)
+#[test]
+fn payment_kem_record_mldsa_entry() {
+    let v = load("payment_request.json");
+    let g = &v["mldsaRegistration"];
+    let (kind, key) = (g["kind"].as_u64().unwrap() as u16, bytes(&g["keyData"]));
+    let ua = b32(&g["ua"]);
+    let e = &g["attrs"]["paymentKems"][0];
+    let (f, ver) = (num(&e["family"]) as u8, num(&e["version"]));
+    let pk = bytes(&v["kemRecords"][1]["record"]["kemPk"]);
+    let sig = bytes(&e["sig"]["signature"]);
+    assert_eq!(
+        payment_kem_record_digest(&ua, f, ver, &pk).unwrap(),
+        b32(&g["entryDigest"])
+    );
+    let none = |_: [u8; 32]| None;
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &sig, &none),
+        Ok(())
+    );
+    let pop = bytes(&g["pop"]);
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver, &pk, &pop, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &ua, f, ver + 1, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
+    assert_eq!(
+        check_payment_kem_record(kind, &key, &[7; 32], f, ver, &pk, &sig, &none),
+        Err(UAError::Unauthorized)
+    );
 }

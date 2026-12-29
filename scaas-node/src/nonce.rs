@@ -14,23 +14,29 @@ pub struct Plan {
     pub next: u64,
     /// Nonce journal đã ghi mà chain không thấy (không trong block, không trong mempool).
     pub gap_fill: Vec<u64>,
-    /// Job phải về `queued`: chưa ký, hoặc nonce của nó vừa bị lấp.
+    /// Job phải về `queued`: chưa ký.
     pub requeue: Vec<i64>,
+    /// A signed job at a nonce of `gap_fill`: this endpoint does not show its transaction, another peer may still land it. It stays
+    /// in flight beside the gap-filler until a receipt at the nonce settles it (review M-12), never re-signed.
+    pub beside: Vec<i64>,
     /// Job đã ký với nonce < pending: tx có thật (block hoặc mempool) — theo dõi, KHÔNG ký lại.
     pub track: Vec<i64>,
 }
 
 pub fn plan(pending: u64, journal_max: Option<u64>, inflight: &[Inflight]) -> Plan {
-    let next = journal_max.map_or(pending, |j| pending.max(j + 1));
+    let signed = |j: &Inflight| j.nonce.filter(|_| j.state != "nonce_leased");
+    let journal_max = journal_max.max(inflight.iter().filter_map(signed).max());
+    let next = journal_max.map_or(pending, |j| pending.max(j.saturating_add(1)));
     let mut p = Plan {
         next,
         gap_fill: (pending..next).collect(),
         ..Default::default()
     };
     for job in inflight {
-        match job.nonce {
-            Some(n) if job.state != "nonce_leased" && n < pending => p.track.push(job.job_id),
-            _ => p.requeue.push(job.job_id),
+        match signed(job) {
+            Some(n) if n < pending => p.track.push(job.job_id),
+            Some(_) => p.beside.push(job.job_id),
+            None => p.requeue.push(job.job_id),
         }
     }
     p
@@ -69,19 +75,24 @@ mod tests {
     }
 
     #[test]
-    fn journal_ahead_of_pending_is_gap_filled_and_requeued() {
-        let p = plan(
-            5,
-            Some(7),
-            &[
-                j(1, Some(5), "broadcast"),
-                j(2, Some(6), "signed"),
-                j(3, Some(7), "broadcast"),
-            ],
-        );
-        assert_eq!(p.next, 8);
-        assert_eq!(p.gap_fill, vec![5, 6, 7]);
-        assert_eq!(p.requeue, vec![1, 2, 3]);
+    fn journal_ahead_of_pending_is_gap_filled_and_waited_for() {
+        // a signed job's own nonce counts as journaled, whatever the journal's maximum says
+        for max in [Some(7), None] {
+            let p = plan(
+                5,
+                max,
+                &[
+                    j(1, Some(5), "broadcast"),
+                    j(2, Some(6), "signed"),
+                    j(3, Some(7), "broadcast"),
+                    j(4, Some(8), "nonce_leased"),
+                ],
+            );
+            assert_eq!(p.next, 8);
+            assert_eq!(p.gap_fill, vec![5, 6, 7]);
+            assert_eq!(p.beside, vec![1, 2, 3]);
+            assert_eq!(p.requeue, vec![4], "never signed");
+        }
     }
 
     #[test]

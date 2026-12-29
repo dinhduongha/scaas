@@ -118,6 +118,11 @@ library MetaTxLib {
         return bytes32(uint256(uint160(a)));
     }
 
+    /// @notice The address an observer sees for the id `id` of a UA ledger (CTR-UA-0018): its own, `UA_POOL` for a derived UA.
+    function seen(bytes32 id) internal pure returns (address) {
+        return uint256(id) >> 160 == 0 ? address(uint160(uint256(id))) : UA_POOL;
+    }
+
     /// @notice CTR-UA-0019/0026: an allowlisted call of this token under a UA (`from` a native id or a registered
     ///         SIGNING UA); the fields after `from` are those of `MetaTransaction`.
     struct UAMetaTransaction {

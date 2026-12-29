@@ -1,0 +1,30 @@
+[
+ {
+  "impl": "orthus",
+  "mode": "real",
+  "falcon": 512,
+  "n": 10000,
+  "verify_ok": true,
+  "tampered_target_rejected": true,
+  "falcon_verify_raw_checked": 10000,
+  "t_keys_sign_s": 80.401,
+  "t_preprocess_s": 1.027,
+  "t_prove_s": 85.623,
+  "t_verify_preprocess_s": 0.819,
+  "t_verify_s": 20.993,
+  "proof_kib_estimate": 112.65,
+  "max_rss_mib": 2400.0,
+  "load_before": [
+   14.62,
+   14.9,
+   10.74
+  ],
+  "load_after": [
+   12.67,
+   14.24,
+   11.37
+  ],
+  "wall_s": 214.7,
+  "exe": "orthus_agg"
+ }
+]

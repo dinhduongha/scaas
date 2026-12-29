@@ -9,18 +9,23 @@ import "../common/MetaTxLib.sol";
 import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
+import "../governance/GovernanceLib.sol";
 import "../governance/IGovernance.sol";
+import "../governance/RoleHolderLevelLib.sol";
+import "../metatx/FaceLedgerLib.sol";
 import "../metatx/ITokenModule.sol";
 import "../metatx/IWrappedToken.sol";
+import "../pqz/IPqzTaxedPayment.sol";
 import "../pqz/IPqzToken.sol";
+import "../pqz/PqzAuditorLib.sol";
 import "../pqz/PqzSet.sol";
+import "../pqz/pool/IPqzPoolTax.sol";
+import "../pqz/pool/PqzPoolTypes.sol";
 import "./IRegulatedToken.sol";
 import "./WrappedPqzRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
 import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherTypes.sol";
 
 /// @notice The events and errors of `WrappedPqzRegulatedToken` before the split (d142b57c) that its core does not declare: the face's ABI lists them
@@ -30,6 +35,9 @@ interface IWrappedPqzRegulatedTokenAbi {
     event AccountUnfrozen(bytes32 indexed account, bytes32 indexed ref);
     event AdminTransferStarted(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
     event AdminTransferred(bytes32 indexed previousAdmin, bytes32 indexed newAdmin);
+    event AuditorDisabled(bytes32 auditor);
+    event AuditorEnabled(bytes32 auditor, uint64 eta);
+    event AuditorEnrolled(bytes32 auditor, uint64 eta);
     event AuditorProposalCancelled(uint32 epoch);
     event AuditorUAProposed(uint32 epoch, bytes32 newAuditor, bytes32 proposer, uint64 eta);
     event AuditorUASet(uint32 epoch, bytes32 previousAuditor, bytes32 newAuditor);
@@ -68,6 +76,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     );
     event GrantSet(uint8 indexed bit, bytes32 indexed holder, bytes32 indexed grantor);
     event GrantUsed(uint8 indexed bit, bytes32 indexed holder, uint256 scalar);
+    event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
     event LiquidityPulled(bytes32 indexed orderHash, bytes32 indexed from, address indexed dex, uint256 amount);
     event MetaNonceCancelled(address indexed from, uint256 indexed batch, uint256 newNonce);
     event MetaTransactionExecuted(
@@ -111,6 +120,18 @@ interface IWrappedPqzRegulatedTokenAbi {
         uint256 tax,
         bytes32 digest
     );
+    event PoolAspRoot(PqzPoolDigest root, uint64 seq);
+    event PoolDelivery(uint64 indexed index, uint32 leafIndex);
+    event PoolDepositPending(uint64 indexed n, bytes32 indexed depositor, bytes32 entryRef);
+    event PoolDeposited(uint64 indexed depositNo, uint32 leafIndex, PqzPoolDigest leaf);
+    event PoolExcluded(uint64 indexed depositNo, bytes32 ref);
+    event PoolFeeRedirected(PqzPoolDigest nf, bytes32 from, bytes32 to, uint64 amount);
+    event PoolLinked(PqzPoolDigest nf);
+    event PoolRagequit(PqzPoolDigest nf, uint64 depositNo, uint32 leafIndex);
+    event PoolStepA(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee, uint64 feeB);
+    event PoolStepB(PqzPoolDigest nf, bytes32 recipient, uint64 feeB);
+    event PoolWithdrawHidden(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 fee);
+    event PoolWithdrawn(PqzPoolDigest nf, uint32 changeIndex, bytes32 recipient, uint64 amount, uint64 fee);
     event PqzDebitProof(
         address indexed blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof
     );
@@ -165,6 +186,8 @@ interface IWrappedPqzRegulatedTokenAbi {
         bytes32 indexed orderHash, bytes32 indexed from, uint256 sellFill, uint256 receiveFill, uint256 dexFee
     );
     event UAWrapped(bytes32 indexed to, address indexed underlying, uint256 underlyingIn, uint256 minted);
+    event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+    event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
     event Unpaused(bytes32 indexed ref);
     event Unshielded(bytes32 indexed ua, uint256 amount, bytes32 indexed recipient, address blob);
     event Unwrapped(
@@ -191,8 +214,47 @@ interface IWrappedPqzRegulatedTokenAbi {
     event MaxSupplySet(bytes32 indexed by, uint256 oldMaxSupply, uint256 newMaxSupply);
     event MaxWrapSupplyProposed(bytes32 indexed by, uint256 maxWrapSupply, uint64 eta);
     event MaxWrapSupplySet(bytes32 indexed by, uint256 oldMaxWrapSupply, uint256 newMaxWrapSupply);
+    event RoleHolderLevelSet(uint8 previousLevel, uint8 level);
+    event RoleHolderLevelScheduled(uint8 level, uint64 eta);
+    event RoleHolderLevelCancelled(uint8 level, uint64 eta);
     event AllowedSet(bytes32 indexed account, bytes32 indexed by, bool on);
     event DeniedSet(bytes32 indexed account, bytes32 indexed by, bool on);
+    event ConfTaxClassSet(
+        uint8 indexed taxClass, IConfidentialTax.TaxTerms previous, IConfidentialTax.TaxTerms next, uint64 eta
+    );
+    event ConfTaxClassRetirementSet(uint8 indexed taxClass, uint64 previousRetiresAt, uint64 retiresAt);
+    event ConfMinAmtSet(uint64 previous, uint64 next, uint64 eta);
+    event ConfFeeFloorsSet(
+        uint32 previousFeeRatePpm, uint64 previousFeeFloor, uint32 feeRatePpm, uint64 feeFloor, uint64 eta
+    );
+    event ConfTaxAccountSet(bytes32 previous, bytes32 next);
+    event TaxAccountOfSet(bytes32 indexed seller, bytes32 previous, bytes32 next);
+    event ConfidentialPaymentTaxed(
+        bytes32 indexed entryRef,
+        bytes32 indexed fromUA,
+        bytes32 indexed payee,
+        bytes32 taxAccount,
+        bytes32 feePayee,
+        bytes32 beneficiary,
+        uint256 fee,
+        uint64 sendCounter,
+        bytes32 payId,
+        uint8 taxClass,
+        address blob,
+        address feeBlob
+    );
+    event PoolPaidWithTax(
+        PqzPoolDigest nf,
+        bytes32 indexed payee,
+        bytes32 indexed taxAccount,
+        bytes32 feePayee,
+        uint64 feeB,
+        bytes32 payId,
+        uint8 taxClass,
+        address blob,
+        address feeBlob
+    );
+    event UATransfer(bytes32 indexed from, bytes32 indexed to, uint256 value);
     error AccNotPrepared(bytes32 ua);
     error AccountNotRegistered(bytes32 ua);
     error AdminAccountPool(bytes32 account);
@@ -202,14 +264,21 @@ interface IWrappedPqzRegulatedTokenAbi {
     error AmountOutOfRange(uint256 amount, uint256 max);
     error AmountZero();
     error AssociateFailed(int64 responseCode);
+    error AuditorAlreadyListed(bytes32 auditorUA);
     error AuditorAsParty(bytes32 ua);
+    error AuditorConsentRequired(bytes32 auditorUA);
     error AuditorEpochMismatch(uint32 expected, uint32 got);
     error AuditorForbidden();
+    error AuditorGroupZero();
+    error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+    error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+    error AuditorNotListed(bytes32 auditorUA);
     error AuditorNotReady(uint64 eta);
     error AuditorPending();
     error AuditorRequired();
     error AuditorSame();
     error AuthRejected();
+    error BadAuditorCheck(uint8 auditorCheck);
     error BadAuditorMode(uint8 mode);
     error BadDisclosureMode(uint8 mode);
     error BadFlags(bytes32 orderHash);
@@ -225,6 +294,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error DecimalsUnreadable(address u);
     error DecoyFeeOutOfRange(uint256 decoyFee, uint256 minDecoyFee);
     error DelegableRefused(uint8 bit);
+    error DeliveryMalformed();
     error DexNotContract(address dex);
     error DuplicateRecipient(bytes32 ua);
     error DuplicateUnderlying(address u);
@@ -302,6 +372,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error NotPendingAdmin(bytes32 caller);
     error NotProposer(uint8 bit, bytes32 account, bytes32 proposer);
     error NotRateAdmin();
+    error NullifierSpent();
     error OperatorTargetRefused(bytes32 account);
     error OrderClosed(bytes32 orderHash);
     error OrderExceeded(uint256 remaining);
@@ -310,6 +381,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error OrderInactive(bytes32 recordId);
     error OrderUnknown(bytes32 recordId);
     error Overfill(bytes32 orderHash);
+    error PageTooLarge(uint256 n);
     error PauseCooldown(uint64 until);
     error PauseTooLong(uint64 until);
     error PayMetaMismatch(bytes32 entryRef, bytes32 payId);
@@ -319,11 +391,45 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PayeeFeeExpired(uint256 validUntil, uint256 nowTs);
     error PayeeFeeShape();
     error PendingRange(uint256 p, uint256 floor, uint256 pendingCount);
+    error PoolAlreadyExcluded();
+    error PoolAmountRange();
+    error PoolConfigInvalid(uint8 field);
+    error PoolCreditConsumed(uint64 depositNo);
+    error PoolCreditUnknown(uint64 depositNo);
+    error PoolDenomination(uint64 denomination);
+    error PoolDepositsFull();
+    error PoolDisabled();
+    error PoolExpired();
+    error PoolFeeRecipient();
+    error PoolFeeTooHigh();
+    error PoolFieldForMode();
+    error PoolLeafUnknown();
+    error PoolLinkDone();
+    error PoolLinkPending();
+    error PoolLinkUnknown();
+    error PoolMerkleHashFailed();
+    error PoolNotAdmitted(bytes32 ua);
+    error PoolNotCanonical();
+    error PoolNotDepositor();
+    error PoolNotRelayer();
+    error PoolPathMismatch();
+    error PoolPayoutKind();
+    error PoolRecipientRefused(bytes32 ua);
+    error PoolSinkKeyMismatch();
+    error PoolSinkRequired();
+    error PoolSinkReserved();
+    error PoolStepAConsumed();
+    error PoolStepAUnknown();
+    error PoolTokenMismatch();
+    error PoolUnsupportedOnThisChain();
+    error PoolUnsupportedSet();
+    error PoolWithdrawForm(uint8 form);
     error PqzVerdictMismatch(uint8 field);
     error PqzVerdictRejected();
     error PqzVerdictRequired();
     error PqzVerifierChanged();
     error PqzVerifierFixed();
+    error PqzVerifierGas();
     error PqzVerifierKind(uint16 kind);
     error PqzVerifierNotReady(uint64 eta);
     error PqzVerifierPending(bytes32 pending);
@@ -335,8 +441,12 @@ interface IWrappedPqzRegulatedTokenAbi {
     error PqzhHolderKind(bytes32 ua, uint16 kind);
     error PqzhValueUnsupported();
     error PriceLimit(bytes32 orderHash);
+    error ProbeGasLow(uint256 gasLeft);
     error ProofRejected();
     error ProofStoreInvalid(uint8 proofStore);
+    error PublishEnvVerifierNoPrecompile();
+    error PublishPoolScheduleNotInForce();
+    error PublishPrecompileUnread();
     error RateChangeExpired(uint64 eta);
     error RateChangeNotReady(uint64 eta);
     error RateChangePending();
@@ -375,6 +485,7 @@ interface IWrappedPqzRegulatedTokenAbi {
     error TaxRecipientInvalid(bytes32 taxRecipient);
     error TaxRecipientIsPayee();
     error TransferEntryDisabled(uint8 disclosureMode);
+    error TreeFull();
     error UACancelUsed();
     error UALegNotLedger(address token);
     error UARegistryChainUid(bytes32 registryUid, bytes32 tokenUid);
@@ -382,7 +493,9 @@ interface IWrappedPqzRegulatedTokenAbi {
     error UnderlyingRequired();
     error UnderlyingTransferMismatch(address u, uint256 expected, uint256 actual);
     error UnitsInvariant();
+    error UnknownAspRoot();
     error UnknownEntry(bytes32 entryRef);
+    error UnknownRoot();
     error UnknownUnderlying(address u);
     error UnwrapBelowMin(uint256 out, uint256 minOut);
     error UnwrapRecipientInvalid(address recipient);
@@ -416,18 +529,62 @@ interface IWrappedPqzRegulatedTokenAbi {
     error MaxWrapSupplyAboveMaxSupply(uint256 maxWrapSupply, uint256 maxSupply);
     error ChainUidMismatch(bytes32 expected, bytes32 got);
     error FeatureConflict(uint8 bit, uint8 other);
+    error RoleHolderLevelInvalid(uint8 level);
+    error FeatureNotDisableable(uint8 bit);
+    error UAUnauthorized(bytes32 ua);
+    error UAKeyNotCached(bytes32 ua);
+    error UAVerifyGas();
     error ComplianceRegistryRouterMismatch(address complianceRegistry, address got);
+    error VersionsExhausted();
     error NotAllowed(bytes32 account);
     error Denied(bytes32 account);
     error ListBatchInvalid(uint256 length);
     error ListAccountZero();
     error ComplianceRegistryNotSet();
     error ListHolderMissing(uint8 bit);
+    error FeatureNotEnableable(uint8 bit);
+    error FeatureAlreadySet(uint8 bit);
+    error SSTORE2WriteFailed();
+    error SelfTestFailed(address pqz);
+    error NotPqz(address pqz, bytes32 psid);
+    error UAPqzHolder(bytes32 ua);
+    error OpUnsupported();
+    error RollOverSignedOnly();
+    error SkipRange(uint256 index);
+    error SkipTrivial(uint256 index);
+    error VerifierFeeAboveMax(uint64 fee, uint64 max);
+    error VerifierFeePending(uint64 pending);
+    error VerifierFeeSame();
+    error VerifierFeeNotReady(uint64 eta);
+    error ConfTaxClassUnknown(uint8 taxClass);
+    error ConfTaxClassRetired(uint8 taxClass);
+    error ConfTaxTermsInvalid();
+    error FeeFloorInvalid();
+    error TaxAccountInvalid(bytes32 ua);
+    error ConfTaxNotConfigured();
+    error TaxAccountMismatch(bytes32 expected, bytes32 got);
+    error TaxTermsMismatch();
+    error FeeFloorMismatch();
+    error PayEnvelopeNoKey(bytes32 ua, uint64 version);
+    error PayEnvelopeLength(uint8 role, uint256 length);
+    error PayEnvelopeWithoutPayId();
+    error PayToZero();
+    error UAKindNotAccepted(bytes32 ua, uint16 kind);
+    error UALedgerOff();
+    error UANotRegistered(bytes32 ua);
+    error TransferToSelf();
+    error UAInsufficientBalance(bytes32 ua, uint256 balance, uint256 needed);
+    error UAPoolNotPayable();
+    error ComplianceRegistryGasStarved(uint256 cap, uint256 left);
+    error ComplianceRegistryUnavailable(address complianceRegistry);
+    error Frozen(bytes32 account);
+    error NotEligible(bytes32 account, uint8 reason);
+    error TokenPaused(uint64 until);
 }
 
 /// @title WrappedPqzRegulatedToken: the token face (T66b, spec 2026-11-09-t66b-library-organisation.md §4.1). It keeps the ERC-20 core, the UA
 ///        ledger and the identity views (`WrappedPqzRegulatedTokenCore`); every other entry forwards its calldata to the module of its group by
-///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Q PQZ, S the PQZ state, setters and views, R regulated). UNAUDITED.
+///        DELEGATECALL (P the signed pipeline, named transfers and pay, T trade, A admin: governance, init, tables, token meta, W wrap, Q PQZ, S the PQZ state, setters and views, R regulated, O the anonymity pool). UNAUDITED.
 contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRegulatedTokenAbi {
     address private immutable _MP;
     address private immutable _MT;
@@ -436,11 +593,12 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     address private immutable _MQ;
     address private immutable _MS;
     address private immutable _MR;
+    address private immutable _MO;
 
-    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, W, Q, S, R (`modules()`).
+    /// @param implArgs `abi.encode(RegulatedImplArgs(...))`: the modules in the order P, T, A, W, Q, S, R, O (`modules()`).
     constructor(address factory_, bytes memory implArgs) WrappedPqzRegulatedTokenCore(factory_, _coreArgs(implArgs)) {
         RegulatedImplArgs memory a = abi.decode(implArgs, (RegulatedImplArgs));
-        if (a.modules.length != 7) revert ModuleMissing(a.modules.length);
+        if (a.modules.length != 8) revert ModuleMissing(a.modules.length);
         _MP = _module(a.modules, 0, 1);
         _MT = _module(a.modules, 1, 2);
         _MA = _module(a.modules, 2, 3);
@@ -448,6 +606,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _MQ = _module(a.modules, 4, 6);
         _MS = _module(a.modules, 5, 8);
         _MR = _module(a.modules, 6, 12);
+        _MO = _module(a.modules, 7, 13);
     }
 
     function _coreArgs(bytes memory implArgs) private pure returns (bytes memory) {
@@ -470,15 +629,16 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         if (ITokenModule(m).pqzSet() != PqzSet.SET_DIGEST) revert ModuleMismatch(i);
     }
 
-    /// The module of group `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
+    /// The module at position `g` inside a `pure` stub (S2): an immutable read is not `pure`, so the reader is cast, as the stubs are.
     function _moduleView(uint8 g) private view returns (address) {
-        if (g == 1) return _MP;
-        if (g == 2) return _MT;
-        if (g == 3) return _MA;
-        if (g == 4) return _MW;
-        if (g == 6) return _MQ;
-        if (g == 8) return _MS;
-        return _MR;
+        if (g == 0) return _MP;
+        if (g == 1) return _MT;
+        if (g == 2) return _MA;
+        if (g == 3) return _MW;
+        if (g == 4) return _MQ;
+        if (g == 5) return _MS;
+        if (g == 6) return _MR;
+        return _MO;
     }
 
     function _modulePure(uint8 g) private pure returns (address m) {
@@ -491,8 +651,31 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function modules() external view returns (address[] memory m) {
-        m = new address[](7);
-        (m[0], m[1], m[2], m[3], m[4], m[5], m[6]) = (_MP, _MT, _MA, _MW, _MQ, _MS, _MR);
+        m = new address[](8);
+        for (uint256 i; i < 8; ++i) {
+            m[i] = _moduleView(uint8(i));
+        }
+    }
+
+    // the moves and checks of the entries this face keeps, in a linked library (owner 2026-12-24)
+    function _update(address from, address to, uint256 value) internal override {
+        FaceLedgerLib.updateRegulated(from, to, value, from == MetaTxLib.UA_POOL ? _ticketSubject() : bytes32(0));
+    }
+
+    function _poolMove(bytes32 from, bytes32 to, uint256 value) internal override {
+        FaceLedgerLib.poolMove(from, to, value);
+    }
+
+    function _regMove(bytes32 from, bytes32 to, uint256) internal view override {
+        FaceLedgerLib.checkMove(from, to);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        FaceLedgerLib.checkSender(a);
+    }
+
+    function _requireDerivedReceiver(bytes32 to) internal view override {
+        FaceLedgerLib.checkDerivedReceiver(_registry(), to);
     }
 
     function GOV_ROUTER() external view returns (address _p0) {
@@ -515,19 +698,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MS);
     }
 
-    function auditorState()
-        external
-        view
-        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
-    {
-        _forwardView(_MS);
-    }
-
     function auditorUA() external view returns (bytes32 _p0) {
-        _forwardView(_MS);
-    }
-
-    function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
         _forwardView(_MS);
     }
 
@@ -647,6 +818,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MA);
     }
 
+    function roleHolderLevel() external view returns (uint8 level, uint8 pendingLevel, uint64 eta) {
+        _forwardView(_MA);
+    }
+
     function grantOf(uint8, bytes32) external view returns (IGovernance.Grant memory _p0) {
         _forwardView(_MA);
     }
@@ -682,7 +857,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function legOf(address)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         _forwardView(_MW);
     }
@@ -712,7 +887,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function metaPayId(MetaTxLib.PayMeta calldata) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function minDecoyFee() external view returns (uint256 _p0) {
@@ -766,6 +941,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function mtxConfidentialTransfer(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -777,6 +955,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function mtxConfidentialTransfer(
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -788,6 +969,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function mtxConfidentialTransferCompact(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -799,6 +983,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function mtxConfidentialTransferCompact(
         IPqzToken.PqzMultiArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -810,6 +997,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function mtxConfidentialTransferSingle(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -821,6 +1011,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function mtxConfidentialTransferSingle(
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -832,6 +1025,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     function mtxConfidentialTransferSingleCompact(
         MetaTxLib.UAEnvelope calldata,
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -843,6 +1039,9 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function mtxConfidentialTransferSingleCompact(
         IPqzToken.PqzTransferArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
         bytes calldata,
         IUARegistry.UASig calldata,
         bytes calldata,
@@ -955,7 +1154,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function mtxSelectors() external pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function mtxShield(MetaTxLib.UAEnvelope calldata, bytes32, uint256, IUARegistry.UASig calldata)
@@ -1119,6 +1318,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forward(_MW);
     }
 
+    function operatorRefOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
     function operatorTransfer(bytes32, bytes32, uint256, bytes32, bytes32) external {
         _forward(_MR);
     }
@@ -1132,7 +1335,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function payLane(bytes32) external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function payWithFee(address, uint256, FeeMode, uint256, address, bytes32, MetaTxLib.PayMeta calldata)
@@ -1220,6 +1423,26 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function pqzPending(bytes32, uint64, uint64) external view returns (uint256 _p0) {
+        _forwardView(_MS);
+    }
+
+    function pqzShieldPayers(bytes32, uint64, uint64, uint256, uint256)
+        external
+        view
+        returns (IPqzToken.ShieldPayer[] memory _p0)
+    {
+        _forwardView(_MS);
+    }
+
+    function verifierAt(uint32) external view returns (bytes32 _p0) {
+        _forwardView(_MS);
+    }
+
+    function verifierFeeVersion() external view returns (uint16 _p0) {
+        _forwardView(_MS);
+    }
+
+    function verifierFeeAt(uint16) external view returns (uint64 fee, uint64 fromBlock, uint64 inForceFrom) {
         _forwardView(_MS);
     }
 
@@ -1324,7 +1547,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function setAuditorUA(bytes32, uint32, IUARegistry.UASig calldata, bytes32) external {
-        _forward(_MS);
+        _forwardAs(address(PqzAuditorLib), PqzAuditorLib.setAuditorUA.selector);
     }
 
     function setDenied(bytes32[] calldata, bool, bytes32) external {
@@ -1332,6 +1555,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function setGrant(uint8, bytes32, IGovernance.GrantTerms calldata, bytes32) external {
+        _forward(_MA);
+    }
+
+    function setRoleHolderLevel(uint8, bytes32) external {
         _forward(_MA);
     }
 
@@ -1372,7 +1599,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function supportedModes() external pure returns (uint32 _p0) {
-        _forwardPure(_modulePure(1));
+        _forwardPure(_modulePure(0));
     }
 
     function supportsInterface(bytes4) external view returns (bool _p0) {
@@ -1380,6 +1607,10 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function taxConfig() external view returns (IRegulatedToken.TaxConfig memory c) {
+        _forwardView(_MP);
+    }
+
+    function taxRateAt(uint16) external view returns (uint32 ratePpm, uint64 inForceFrom) {
         _forwardView(_MP);
     }
 
@@ -1407,7 +1638,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MS);
     }
 
-    function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32)
+    function transferSingleStatement(IPqzToken.PqzTransferArgs calldata, bytes32, uint64, uint8, bytes32)
         external
         view
         returns (bytes memory _p0)
@@ -1415,7 +1646,11 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
         _forwardView(_MS);
     }
 
-    function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32) external view returns (bytes memory _p0) {
+    function transferStatement(IPqzToken.PqzMultiArgs calldata, bytes32, uint64, uint8, bytes32)
+        external
+        view
+        returns (bytes memory _p0)
+    {
         _forwardView(_MS);
     }
 
@@ -1456,7 +1691,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function unwrapBinding(address, uint256) external pure returns (bytes32 _p0) {
-        _forwardPure(_modulePure(8));
+        _forwardPure(_modulePure(5));
     }
 
     function unwrapToUA(address, uint256, bytes32, uint256) external returns (uint256 out, uint256 burned) {
@@ -1464,7 +1699,7 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
     }
 
     function validBits() external pure returns (uint256 _p0) {
-        _forwardPure(_modulePure(3));
+        _forwardPure(_modulePure(2));
     }
 
     function validateEnv(IFactoryToken.ChainEnv calldata) external view {
@@ -1534,5 +1769,469 @@ contract WrappedPqzRegulatedToken is WrappedPqzRegulatedTokenCore, IWrappedPqzRe
 
     function wrapToUA(address, uint256, bytes32) external payable returns (uint256 _p0) {
         _forward(_MW);
+    }
+
+    function poolOn() external view returns (bool _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolConfig() external view returns (IFactoryToken.PqzPoolConfig memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolConstant() external view returns (uint256[6] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolSink() external view returns (bytes32 _p0, address _p1, bytes32 _p2) {
+        _forwardView(_MO);
+    }
+
+    function poolPsid() external view returns (bytes32 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolWithdrawForm() external view returns (uint8 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolAssocStep() external view returns (uint8 _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolDepositHidden(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MQ);
+    }
+
+    function mtxPoolDepositHidden(
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MO);
+    }
+
+    function poolDepositHiddenStatement(
+        IPqzToken.PqzTransferArgs calldata,
+        PqzPoolDigest calldata,
+        PqzPoolDelivery calldata,
+        bytes32
+    ) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolDepositComplete(PqzPoolNoteIn calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function poolNoteInStatement(PqzPoolNoteIn calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolDepositPublic(PqzPoolPublicDeposit calldata, IUARegistry.UASig calldata) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolWithdraw(PqzPoolWithdraw calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawStatement(PqzPoolWithdraw calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawHidden(
+        PqzPoolWithdrawHidden calldata,
+        PqzPoolOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolWithdrawHiddenStatement(PqzPoolWithdrawHidden calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawStepA(PqzPoolWithdrawStepA calldata, bytes calldata, IPqzToken.PqzSignedVerdict calldata)
+        external
+    {
+        _forward(_MO);
+    }
+
+    function poolStepAStatement(PqzPoolWithdrawStepA calldata) external view returns (bytes memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolWithdrawStepB(
+        PqzPoolWithdrawStepB calldata,
+        PqzPoolOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolStepBStatement(PqzPoolWithdrawStepB calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolLink(
+        PqzPoolLinkOpen calldata,
+        PqzPoolLink calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolLinkStatement(PqzPoolLinkOpen calldata, PqzPoolLink calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function mtxPoolRagequit(
+        PqzPoolRagequit calldata,
+        PqzPoolOutput calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolRagequitStatement(PqzPoolRagequit calldata, PqzPoolOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolExclude(uint64, bytes32, PqzPoolDigest[] calldata, bytes32) external {
+        _forward(_MO);
+    }
+
+    function mtxPoolPostAspRoot(PqzPoolAspRoot calldata, IUARegistry.UASig calldata) external {
+        _forward(_MO);
+    }
+
+    function poolRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolLeaves(uint64, uint64) external view returns (PqzPoolDigest[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNextIndex() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolReservedLeaves() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolNullifier(PqzPoolDigest calldata) external view returns (PqzPoolNullifierRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolStepA(PqzPoolDigest calldata) external view returns (PqzPoolStepARecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolLink(PqzPoolDigest calldata) external view returns (PqzPoolLinkRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposit(uint64) external view returns (PqzPoolDepositRecord memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositCount(bytes32) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDepositAt(bytes32, uint64) external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveries(uint64, uint64) external view returns (PqzPoolDeliveryRecord[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolDeliveryCount() external view returns (uint64 _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolAssocRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1, uint64 _p2) {
+        _forwardView(_MO);
+    }
+
+    function poolAspRoots() external view returns (PqzPoolDigest[30] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolDeposits(uint64, uint64) external view returns (PqzPoolDepositRecord[] memory _p0) {
+        _forwardView(_MO);
+    }
+
+    function poolCompletions(uint64, uint64) external view returns (uint64[] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function poolSpends(uint64, uint64) external view returns (PqzPoolSpendRecord[] memory _p0, uint64 _p1) {
+        _forwardView(_MO);
+    }
+
+    function setConfTaxClass(uint8, uint8, uint32, uint32, bool, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function retireConfTaxClass(uint8, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxClasses() external view returns (IConfidentialTax.ConfTaxClass[] memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function confTaxClass(uint8) external view returns (IConfidentialTax.ConfTaxClass memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function confTaxClassAt(uint8, uint16)
+        external
+        view
+        returns (IConfidentialTax.TaxTerms memory terms, uint64 inForceFrom)
+    {
+        _forwardView(_MR);
+    }
+
+    function liveTaxClassCount() external view returns (uint256 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setConfMinAmt(uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confMinAmt() external view returns (uint64 minAmt, uint64 pendingMinAmt, uint64 eta, uint16 version) {
+        _forwardView(_MR);
+    }
+
+    function confMinAmtAt(uint16) external view returns (uint64 minAmt, uint64 inForceFrom) {
+        _forwardView(_MR);
+    }
+
+    function setConfFeeFloors(uint32, uint64, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confFeeFloors()
+        external
+        view
+        returns (
+            uint32 feeRateLo,
+            uint64 feeFloor,
+            uint32 pendingFeeRateLo,
+            uint64 pendingFeeFloor,
+            uint64 eta,
+            uint16 version
+        )
+    {
+        _forwardView(_MR);
+    }
+
+    function confFeeFloorsAt(uint16) external view returns (uint32 feeRateLo, uint64 feeFloor, uint64 inForceFrom) {
+        _forwardView(_MR);
+    }
+
+    function setConfTaxAccount(bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function confTaxAccount() external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function setTaxAccountOf(bytes32, bytes32, bytes32) external {
+        _forward(_MR);
+    }
+
+    function taxAccountOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function mtxConfidentialPayWithTax(
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
+    }
+
+    function mtxConfidentialPayWithTax(
+        MetaTxLib.UAEnvelope calldata,
+        IPqzTaxedPayment.PqzPayWithTaxArgs calldata,
+        bytes32,
+        uint64,
+        uint8,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external returns (bytes32 _p0) {
+        _forward(_MR);
+    }
+
+    function taxStatement(IPqzTaxedPayment.PqzPayWithTaxArgs calldata, bytes32, uint64, uint8, bytes32)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MR);
+    }
+
+    function proofSystemIdTax() external view returns (bytes32 _p0) {
+        _forwardView(_MR);
+    }
+
+    function taxedBlob(address) external view returns (IPqzTaxedPayment.TaxedBlobView memory _p0) {
+        _forwardView(_MR);
+    }
+
+    function taxedEntry(bytes32)
+        external
+        view
+        returns (
+            address blob,
+            IPqzTaxedPayment.TaxedBlobView memory record,
+            IPqzTaxedPayment.TaxedLanding memory landing
+        )
+    {
+        _forwardView(_MR);
+    }
+
+    function mtxPoolPayWithTax(
+        PqzPoolPayWithTax calldata,
+        PqzPoolTaxOutput calldata,
+        bytes calldata,
+        IPqzToken.PqzSignedVerdict calldata
+    ) external {
+        _forward(_MO);
+    }
+
+    function poolPayWithTaxStatement(PqzPoolPayWithTax calldata, PqzPoolTaxOutput calldata)
+        external
+        view
+        returns (bytes memory _p0)
+    {
+        _forwardView(_MO);
+    }
+
+    function poolTaxPsid() external view returns (bytes32 _p0) {
+        _forwardView(_MO);
+    }
+
+    function enrolAuditorUA(bytes32, IUARegistry.UASig calldata, bytes32) external {
+        _forwardAs(address(PqzAuditorLib), PqzAuditorLib.enrolAuditorUA.selector);
+    }
+
+    function enableAuditor(bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function disableAuditor(bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setUaAuditor(bytes32, bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setUaAuditorGroup(bytes32, uint32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function setGroupAuditor(uint32, bytes32, bytes32) external {
+        _forward(address(PqzAuditorLib));
+    }
+
+    function auditorState()
+        external
+        view
+        returns (uint32 epoch, bytes32 pending, uint64 eta, bytes32 proposer, uint8 status)
+    {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function auditorUAOf(bytes32) external view returns (bytes32 _p0) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function auditorListed(bytes32) external view returns (bool listed, bool shared) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function listedAuditor(bytes32) external view returns (bool enabled, uint64 eta, uint64 keyVersion) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function auditorOf(bytes32) external view returns (uint8 level, bytes32 auditorUA, uint64 keyVersion) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function uaAuditorState(bytes32) external view returns (bytes32 auditorUA, uint32 group) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function groupAuditor(uint32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function entryAuditorUA(bytes32) external view returns (bytes32 auditorUA) {
+        _forwardView(address(PqzAuditorLib));
+    }
+
+    function entryAuditorMeta(bytes32) external view returns (bool shared, uint8 auditorCheck, uint32 epoch) {
+        _forwardView(address(PqzAuditorLib));
     }
 }

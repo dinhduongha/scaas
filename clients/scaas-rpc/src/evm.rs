@@ -151,6 +151,9 @@ pub struct EvmPool {
     simulators: Vec<DynProvider>,
     pinned_uid: Option<B256>,
     uid: Arc<OnceLock<B256>>,
+    /// per endpoint, the block 0 hash whose word was not the chain's and that word (NET-ALL-0022): the wrong-chain refusal
+    /// names them
+    misfit: Arc<std::sync::Mutex<std::collections::HashMap<usize, (B256, B256)>>>,
     decode: fn(&[u8]) -> String,
     /// the chain profile's `pinnedReads` (default true): false refuses every pinned read ([`EvmPool::read_at_block`])
     pinned_reads: bool,
@@ -164,8 +167,8 @@ fn is_local(url: &url::Url) -> bool {
 }
 
 impl EvmPool {
-    /// The pool of `list` for chain `chain_id`; `chain_uid` (block 0's hash) is required by `strict_majority` and by a read that
-    /// feeds a decryption (`Argument` otherwise).
+    /// The pool of `list` for chain `chain_id`; `chain_uid` (the chain's word, derived from block 0's hash and `chain_id`,
+    /// NET-ALL-0022) is required by `strict_majority` and by a read that feeds a decryption (`Argument` otherwise).
     pub fn connect(
         list: NodeList,
         chain_id: u64,
@@ -197,6 +200,7 @@ impl EvmPool {
             simulators,
             pinned_uid: chain_uid,
             uid: Default::default(),
+            misfit: Default::default(),
             decode: default_decode,
             pinned_reads: true,
         })
@@ -368,10 +372,24 @@ impl EvmPool {
         }
     }
 
-    fn failure_text(&self, l: &EndpointFailure) -> String {
+    /// An endpoint failure of this pool as the operator reads it: for an endpoint of another chain, what its block 0
+    /// derives, and that the pin is the raw block 0 hash when it is (NET-ALL-0022). Public words only, no URL.
+    pub fn failure_text(&self, l: &EndpointFailure) -> String {
         match l.kind {
             FailureKind::WrongChain => {
-                format!("endpoint {} is not chain {}", l.endpoint, self.number)
+                let (i, id) = (l.endpoint, self.number);
+                match self.misfit.lock().ok().and_then(|m| m.get(&i).copied()) {
+                    // short: the text is capped (TEXT_MAX)
+                    Some((g, p)) if g == p => format!(
+                        "endpoint {i} is not chain {id}: the pin is the raw block 0 hash; chain_uid is the derived word {:#x} (NET-ALL-22)",
+                        self.derive(g)
+                    ),
+                    Some((g, _)) => format!(
+                        "endpoint {i} is not chain {id}: its block 0 {g:#x} derives {:#x}, not chain_uid",
+                        self.derive(g)
+                    ),
+                    None => format!("endpoint {i} is not chain {id}"),
+                }
             }
             FailureKind::BehindHead => format!("endpoint {} {}", l.endpoint, l.text()),
             FailureKind::ChainIdentityUnreadable => {
@@ -381,12 +399,20 @@ impl EvmPool {
         }
     }
 
-    /// One `eth_call` (with `from` and `gas` when given), classified.
-    pub async fn call_tx(&self, tx: TransactionRequest) -> Result<Bytes, SimError> {
+    /// One `eth_call` at `at` (with `from` and `gas` when given), classified. alloy's own default is `pending`, the state with the pool's
+    /// transactions in it, so the caller names the block.
+    pub async fn call_tx(
+        &self,
+        tx: TransactionRequest,
+        at: BlockNumberOrTag,
+    ) -> Result<Bytes, SimError> {
         let d = self.decode;
         self.read_within(false, |p| {
             let tx = tx.clone();
-            async move { p.call(tx).await.map_err(|e| classify_with(&e, d)) }
+            async move {
+                let out = p.call(tx).block(at.into()).await;
+                out.map_err(|e| classify_with(&e, d))
+            }
         })
         .await
         .map(|(b, _)| b)
@@ -422,9 +448,11 @@ impl EvmPool {
             let tx = tx.clone();
             async move {
                 p.call(tx.clone())
+                    .pending()
                     .await
                     .map_err(|e| classify_sim_with(&e, d))?;
                 p.estimate_gas(tx)
+                    .pending()
                     .await
                     .map_err(|e| classify_sim_with(&e, d))
             }
@@ -459,8 +487,9 @@ impl EvmPool {
         })
     }
 
-    /// This chain's `chain_uid`: block 0's hash, which must equal the pinned one when set (a pruned RPC without block 0 trusts
-    /// the pin). Kept once read; an error is not kept.
+    /// This chain's `chain_uid` (NET-ALL-0022): `scaas_ua::chain_uid` of block 0's hash and the pool's configured chain id, which
+    /// must equal the pinned one when set (a pruned RPC without block 0 trusts the pin only by its checkpoint). Kept once read;
+    /// an error is not kept.
     pub async fn uid(&self) -> Result<B256, RpcError> {
         if let Some(u) = self.uid.get() {
             return Ok(*u);
@@ -483,13 +512,21 @@ impl EvmPool {
             })?;
         let (genesis, at) = (genesis.0.map(|b| b.header.hash), genesis.1);
         let u = match (self.pinned_uid, genesis) {
-            (Some(p), Some(g)) if p != g => {
+            // not reached while every endpoint is identity-checked before its first read (T13 point 6: `same_chain` drops
+            // an endpoint whose block 0 does not derive the pin); kept as a guard
+            (Some(p), Some(g)) if p != self.derive(g) => {
+                let (id, w) = (self.number, self.derive(g));
+                let raw = if p == g {
+                    "; the pin is the raw block 0 hash; chain_uid is the derived word (NET-ALL-22)"
+                } else {
+                    ""
+                };
                 return Err(RpcError::argument(&format!(
-                    "chain {}: RPC block 0 {g:#x} is not chain_uid {p:#x}",
-                    self.number
-                )))
+                    "chain {id}: RPC block 0 {g:#x} with chain id {id} derives {w:#x}, not chain_uid {p:#x}{raw}"
+                )));
             }
-            (None, Some(g)) | (Some(g), Some(_)) => g,
+            (Some(p), Some(_)) => p,
+            (None, Some(g)) => self.derive(g),
             // T13 S16: no block 0: the pin only when the answering endpoint matched its checkpoint (identity)
             (Some(p), None) if self.list.endpoints()[at].checkpoint().is_some() => p,
             (Some(_), None) => {
@@ -513,6 +550,11 @@ impl EvmPool {
             }
         };
         Ok(*self.uid.get_or_init(|| u))
+    }
+
+    /// NET-ALL-0022: the chain's word of block 0 hash `g` under this pool's configured chain id.
+    fn derive(&self, g: B256) -> B256 {
+        B256::from(scaas_ua::chain_uid(&g.0, self.number))
     }
 
     /// `who`'s runtime code, through the failover read.
@@ -765,8 +807,9 @@ fn transport(i: usize, e: &TransportError) -> EndpointFailure {
 impl Probe for EvmPool {
     type Hash = B256;
 
-    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's (the pinned `chain_uid`, else the one
-    /// [`EvmPool::uid`] read, else the first endpoint's block 0).
+    /// Endpoint `i`'s `eth_chainId` is the chain's and its block 0 hash is the chain's: the word it derives under the configured
+    /// chain id (which `eth_chainId` equals, checked first) is the pinned `chain_uid`, else the one [`EvmPool::uid`] kept
+    /// (NET-ALL-0022); with neither, its block 0 is the first endpoint's block 0 (raw against raw).
     async fn same_chain(
         &self,
         i: usize,
@@ -781,21 +824,42 @@ impl Probe for EvmPool {
             )
         };
         let id = p.get_chain_id().await.map_err(|_| unread("chain id"))?;
+        let misfit = |m: Option<(B256, B256)>| {
+            if let Ok(mut t) = self.misfit.lock() {
+                match m {
+                    Some(m) => t.insert(i, m),
+                    None => t.remove(&i),
+                };
+            }
+        };
         if id != self.number {
+            misfit(None);
             return Ok(false);
         }
-        let want = match self.pinned_uid.or(self.uid.get().copied()) {
-            Some(u) => u,
-            None => Self::block_hash_on(&self.at(0, deadline), 0)
-                .await
-                .ok_or_else(|| unread("the first endpoint's block 0"))?,
+        // (the word, true) or (the first endpoint's block 0, false)
+        let (want, word) = match self.pinned_uid.or(self.uid.get().copied()) {
+            Some(u) => (u, true),
+            None => (
+                Self::block_hash_on(&self.at(0, deadline), 0)
+                    .await
+                    .ok_or_else(|| unread("the first endpoint's block 0"))?,
+                false,
+            ),
         };
         match p.get_block_by_number(BlockNumberOrTag::Number(0)).await {
             Err(_) => Err(unread("block 0")),
+            Ok(Some(b)) if word => {
+                let ok = self.derive(b.header.hash) == want;
+                misfit((!ok).then_some((b.header.hash, want)));
+                Ok(ok)
+            }
             Ok(Some(b)) => Ok(b.header.hash == want),
             // T13 S16: no block 0: this chain only by the checkpoint its entry names, never by the pin alone
             Ok(None) => match self.list.endpoints()[i].checkpoint() {
-                Some(c) => Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash)),
+                Some(c) => {
+                    misfit(None); // no block 0: a refusal here is the checkpoint's, never a derivation's
+                    Ok(self.header(i, c.number, deadline).await? == B256::from(c.hash))
+                }
                 None => Err(EndpointFailure::new(
                     i,
                     FailureKind::ChainIdentityUnreadable,
@@ -820,6 +884,7 @@ impl Probe for EvmPool {
     ) -> Result<u64, EndpointFailure> {
         let p = self.at(i, deadline);
         match choice {
+            BlockChoice::Number(n) => Ok(n),
             BlockChoice::Latest => p.get_block_number().await.map_err(|e| transport(i, &e)),
             BlockChoice::Depth(d) => Ok(p
                 .get_block_number()
@@ -918,6 +983,55 @@ pub struct TxAt {
     pub block_number: Option<u64>,
     pub from: Address,
     pub nonce: u64,
+    /// `None`: a creation
+    pub to: Option<Address>,
+    pub input: Bytes,
+}
+
+/// The most keys of one batch call by its form: the words' hash, the words (128 of 128 B stay under EIP-170's code size).
+pub const BATCH_HASH: usize = 1_024;
+pub const BATCH_WORDS: usize = 128;
+
+/// A stateless batch call (the key-refresh spec's §4, CLI-RPC-0004): creation code that asks one view for each key and
+/// returns one zero byte, then the `keccak256` of the answers in order or the answers themselves. A batch answered by any
+/// error of the call, or by another length, is halved and asked of the same endpoint again, each form apart; a refused
+/// batch of one key is the view's plain call, and a refused plain call is a failed call. A timeout or a transport failure is
+/// a failed call and halves nothing. One value for one whole read: the size an endpoint accepted holds for it until its end.
+pub struct BatchCall<'a> {
+    /// the creation code of a batch; `true`: the words, `false`: their hash
+    pub code: &'a (dyn Fn(&[B256], bool) -> Bytes + Send + Sync),
+    /// the view's plain call for one key
+    pub plain: &'a (dyn Fn(&B256) -> (Address, Bytes) + Send + Sync),
+    /// the bytes of one answer
+    pub word: usize,
+    sizes: std::sync::Mutex<std::collections::HashMap<(usize, bool), usize>>,
+}
+
+impl<'a> BatchCall<'a> {
+    pub fn new(
+        code: &'a (dyn Fn(&[B256], bool) -> Bytes + Send + Sync),
+        plain: &'a (dyn Fn(&B256) -> (Address, Bytes) + Send + Sync),
+        word: usize,
+    ) -> Self {
+        Self {
+            code,
+            plain,
+            word,
+            sizes: Default::default(),
+        }
+    }
+
+    /// The size held for an endpoint and form (0: it answers no batch of that form), after setting it to `new`.
+    fn size(&self, place: (usize, bool), new: Option<usize>) -> Option<usize> {
+        let mut s = self
+            .sizes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(n) = new {
+            s.insert(place, n);
+        }
+        s.get(&place).copied()
+    }
 }
 
 /// The tries of a sticky read ([`EvmPool::read_sticky`]) before `HeadMoving` (owner 2026-11-23: a small N; 3 covers a head
@@ -947,16 +1061,43 @@ impl EvmPool {
         F: Fn(ReadAt<B256>) -> Fut,
         Fut: Future<Output = Result<T, ReadError>>,
     {
+        self.read_at_block_from(choice, purpose, crate::pool::Source::Any, f)
+            .await
+    }
+
+    /// The group that may give the reads after one `members` answered ([`crate::pool::Pool::group_of`]).
+    pub fn group_of(
+        &self,
+        members: &[usize],
+        failed: &[Vec<usize>],
+        purpose: Purpose,
+    ) -> Option<Vec<usize>> {
+        self.pool.group_of(members, failed, purpose)
+    }
+
+    /// [`EvmPool::read_at_block`] answered by the endpoints `source` takes alone.
+    pub async fn read_at_block_from<T, F, Fut>(
+        &self,
+        choice: BlockChoice,
+        purpose: Purpose,
+        source: crate::pool::Source<'_>,
+        f: F,
+    ) -> Result<Agreed<T, B256>, RpcError>
+    where
+        T: Clone + PartialEq,
+        F: Fn(ReadAt<B256>) -> Fut,
+        Fut: Future<Output = Result<T, ReadError>>,
+    {
         if !self.pinned_reads {
             return Err(RpcError::PinnedReadsUntrusted);
         }
         if self.pool.policy() == crate::Policy::StrictMajority {
-            return self.pool.agree(self, choice, purpose, f).await;
+            return self.pool.agree_from(self, choice, purpose, source, f).await;
         }
         let f = &f;
         let a = self
             .pool
-            .failover(self, purpose, |i| async move {
+            .failover_from(self, purpose, source, |i| async move {
                 let number = self.named(i, choice, None).await?;
                 let hash = self.header(i, number, None).await?;
                 let v = f(ReadAt {
@@ -1023,6 +1164,39 @@ impl EvmPool {
             return Err(RpcError::PinnedReadsUntrusted);
         }
         self.pool.agree_named(self, choice, purpose, f).await
+    }
+
+    /// How a read answered by `members` ([`Agreed::members`]) was made.
+    pub fn read_by(&self, members: &[usize]) -> crate::pool::ReadBy {
+        let e = self.list.endpoints();
+        crate::pool::ReadBy {
+            agreed: self.pool.policy() == crate::Policy::StrictMajority,
+            sources: members
+                .iter()
+                .filter_map(|&i| Some(e.get(i)?.source_id()))
+                .collect(),
+        }
+    }
+
+    /// Whether this list's policy would take the answer of a read made `by` now ([`Pool::accepts`]).
+    pub fn accepts(&self, by: &crate::pool::ReadBy, purpose: Purpose) -> bool {
+        let ids: Vec<String> = self
+            .list
+            .endpoints()
+            .iter()
+            .map(|e| e.source_id())
+            .collect();
+        self.pool.accepts(&ids, by, purpose)
+    }
+
+    /// The source a scan's next key read starts at ([`Pool::next_source`]).
+    pub fn next_source(
+        &self,
+        asked: &[Vec<usize>],
+        silent: Option<usize>,
+        purpose: Purpose,
+    ) -> Result<Option<Vec<usize>>, RpcError> {
+        self.pool.next_source(asked, silent, purpose)
     }
 
     /// Whether this pool's pinned reads are trusted (the chain profile's `pinnedReads`).
@@ -1099,12 +1273,124 @@ impl EvmPool {
         to: Address,
         data: Bytes,
     ) -> Result<Bytes, ReadError> {
-        let tx = TransactionRequest::default().with_to(to).with_input(data);
+        self.call_tx_at(
+            at,
+            TransactionRequest::default().with_to(to).with_input(data),
+        )
+        .await
+    }
+    /// [`EvmPool::call_at`] of a whole request, its `from` and `gas` the caller's: the same request to every endpoint (public
+    /// wraps PWR-0015: a deciding call names its gas limit and its sender, so endpoints with other call caps agree).
+    pub async fn call_tx_at(
+        &self,
+        at: &ReadAt<B256>,
+        tx: TransactionRequest,
+    ) -> Result<Bytes, ReadError> {
         self.at(at.endpoint, at.deadline)
             .call(tx)
             .block(self.block_of(at))
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
+    }
+    /// The words of `keys` at the read's block, in their order, by [`BatchCall`]. `held`: the words the caller holds, one place a
+    /// key; each batch is then asked its hash first, and one equal to the held words' stands for them, so endpoints of other
+    /// batch sizes give equal answers.
+    pub async fn batch_at(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        keys: &[B256],
+        held: Option<&[Option<Vec<u8>>]>,
+    ) -> Result<Vec<Vec<u8>>, ReadError> {
+        let mut out: Vec<Vec<u8>> = Vec::with_capacity(keys.len());
+        while out.len() < keys.len() {
+            let from = out.len();
+            let (n, hash) = match held {
+                Some(_) => match self.batch_step(at, b, &keys[from..], false).await? {
+                    (n, Some(answer)) => (n, answer),
+                    // no hash form at this endpoint: the word itself
+                    (_, None) => {
+                        out.push(self.plain_word(at, b, &keys[from]).await?);
+                        continue;
+                    }
+                },
+                None => (keys.len() - from, vec![]),
+            };
+            let of: Option<Vec<&[u8]>> = held.and_then(|h| {
+                let of = h.get(from..from + n)?;
+                of.iter().map(|w| w.as_deref()).collect()
+            });
+            if let Some(of) = of.filter(|w| scaas_ua::keccak256(&w.concat())[..] == hash[..]) {
+                out.extend(of.into_iter().map(<[u8]>::to_vec));
+                continue;
+            }
+            while out.len() < from + n {
+                let i = out.len();
+                match self.batch_step(at, b, &keys[i..from + n], true).await? {
+                    (_, Some(words)) => out.extend(words.chunks(b.word).map(<[u8]>::to_vec)),
+                    (_, None) => out.push(self.plain_word(at, b, &keys[i]).await?),
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// The first batch of `keys` this endpoint answers in one form: how many keys, and the answer after its zero byte.
+    /// `None`: it answers no batch of that form.
+    async fn batch_step(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        keys: &[B256],
+        words: bool,
+    ) -> Result<(usize, Option<Vec<u8>>), ReadError> {
+        let place = (at.endpoint, words);
+        let most = if words { BATCH_WORDS } else { BATCH_HASH };
+        let mut n = b.size(place, None).unwrap_or(most).min(keys.len());
+        while n > 0 {
+            let tx = TransactionRequest::default().with_input((b.code)(&keys[..n], words));
+            let r = self
+                .at(at.endpoint, at.deadline)
+                .call(tx)
+                .block(self.block_of(at))
+                .await;
+            let want = 1 + if words { n * b.word } else { 32 };
+            match r {
+                Ok(a) if a.len() == want && a[0] == 0 => return Ok((n, Some(a[1..].to_vec()))),
+                Err(e) if e.as_error_resp().is_none() => {
+                    return Err(ReadError::Failure(transport(at.endpoint, &e)))
+                }
+                _ => {
+                    n /= 2;
+                    b.size(place, Some(n));
+                }
+            }
+        }
+        Ok((0, None))
+    }
+
+    /// The view's plain call: a refusal of it, a revert included, is a failed call, as an answer of another length is.
+    async fn plain_word(
+        &self,
+        at: &ReadAt<B256>,
+        b: &BatchCall<'_>,
+        key: &B256,
+    ) -> Result<Vec<u8>, ReadError> {
+        let (to, data) = (b.plain)(key);
+        let r = self
+            .at(at.endpoint, at.deadline)
+            .call(TransactionRequest::default().with_to(to).with_input(data))
+            .block(self.block_of(at))
+            .await
+            .map_err(|e| ReadError::Failure(transport(at.endpoint, &e)))?;
+        if r.len() != b.word {
+            return Err(ReadError::Failure(EndpointFailure::new(
+                at.endpoint,
+                FailureKind::AnswerMalformed,
+                "a view's answer of another length",
+            )));
+        }
+        Ok(r.to_vec())
     }
     /// `eth_getStorageAt` at the read's block.
     pub async fn storage_at(
@@ -1118,6 +1404,12 @@ impl EvmPool {
             .block_id(self.block_of(at))
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
+    }
+    /// Block `number`'s hash on the read's endpoint: a checkpoint's canonical check inside one pinned read (ZAP-0056).
+    pub async fn hash_at(&self, at: &ReadAt<B256>, number: u64) -> Result<B256, ReadError> {
+        self.header(at.endpoint, number, at.deadline)
+            .await
+            .map_err(ReadError::Failure)
     }
     /// `eth_getCode` at the read's block.
     pub async fn code_at(&self, at: &ReadAt<B256>, who: Address) -> Result<Bytes, ReadError> {
@@ -1138,6 +1430,22 @@ impl EvmPool {
             .block_id(self.block_of(at))
             .await
             .map_err(|e| read_error(at.endpoint, &e, self.decode))
+    }
+    /// The read's block's gas limit, from the read's endpoint (public wraps PWR-0015, review C-1: the deciding call's gas is
+    /// part of the read, so under `strict_majority` one endpoint's header cannot set every endpoint's limit).
+    pub async fn gas_limit_at(&self, at: &ReadAt<B256>) -> Result<u64, ReadError> {
+        self.at(at.endpoint, at.deadline)
+            .get_block_by_hash(at.hash)
+            .await
+            .map_err(|e| read_error(at.endpoint, &e, self.decode))?
+            .map(|b| b.header.gas_limit)
+            .ok_or_else(|| {
+                ReadError::Failure(EndpointFailure::new(
+                    at.endpoint,
+                    FailureKind::Transport,
+                    "no such block",
+                ))
+            })
     }
     /// The read's block's timestamp (scaas-sdk spec §13.5: `Expired` against the final block's time).
     pub async fn timestamp_at(&self, at: &ReadAt<B256>) -> Result<u64, ReadError> {
@@ -1213,6 +1521,8 @@ impl EvmPool {
             block_number: t.block_number,
             from: t.inner.signer(),
             nonce: t.nonce(),
+            to: t.to(),
+            input: t.input().clone(),
         }))
     }
     /// A receipt as of the read's block: counted only when its block is at or below it and its block hash is this endpoint's

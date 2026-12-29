@@ -437,7 +437,7 @@ on single functions.
   TON and Cosmos keep their contracts; no rule id changes meaning. On EVM the selectors, argument and return types, events (a
   `DELEGATECALL`'s log carries the clone's address), errors, `mtxSelectors()` answers, typed EIP-712 digests and storage are
   unchanged.
-- **One added view** on every kind, `modules()` (§4.5): `selector_audit.json` gains that row and no other; no `mtx*` entry, no
+- **One added view** on every kind, `modules()` (§4.5): `selector_audit/` gains that row and no other; no `mtx*` entry, no
   allowlist row.
 - **Node:** `typed.rs`, `guard.rs`, `CALL_TABLE` and the job API unchanged; it reads nothing from `releases.json` (only
   `DeployBase` and the deploy dry run do). Every log query of `scaas-node` filters by configured contract addresses
@@ -540,7 +540,7 @@ Review of `8855be41` by Claude Fable 5.1, 2026-11-09 (read-only against `src/`);
 | P2-4 | The module bounds omitted M2's bytes | **Applied:** ≈ 20 B per module-face entry and the taken-in library code in §3.4; the likely splits and the count 53 → 58–59 (owner ruling b: ≈ 59) |
 | P2-5 | M3 named only `nonReentrant`; `governed` is the same guard | **Applied:** M3 names both; module entries call `GovernanceLib` with `_govSubject()`; the `governed` mutant |
 | P3-1 | The 63/64 chain of a relayed PQZ op | **Applied:** 7 frames against 5 (≈ 10.4 % / 7.6 %), the relayer's ≈ 3 %, the boundaries re-measured from inside P (§6, §9, §10) |
-| P3-2 | Missing tests and gates; contradictions | **Applied:** the tests listed (§10); the `ROLL_MAX` pass criterion (owner ruling c); `selector_audit.json` stated once (§9); the size gate's per-form rows and `_above64KiB` removed (§2); the node reads nothing from `releases.json` and filters logs by address (§9); pure stubs keep `pure` through the cast (S2) |
+| P3-2 | Missing tests and gates; contradictions | **Applied:** the tests listed (§10); the `ROLL_MAX` pass criterion (owner ruling c); `selector_audit/` stated once (§9); the size gate's per-form rows and `_above64KiB` removed (§2); the node reads nothing from `releases.json` and filters logs by address (§9); pure stubs keep `pure` through the cast (S2) |
 | P3-3 | R-2's exclusive bytes undercount what moves | **Applied:** the figures labelled [estimate, lower bound]; each move measured before the next (§5) |
 | Hedera | Mark deferred | **Applied (owner 2026-11-09, stronger):** Hedera removed from T66b; one line in §1 |
 | Owner questions 1–4 | DEX, module count, `ROLL_MAX` gates, R-1 scope | **Answered by the owner 2026-11-09 as recommended** (§11) |

@@ -1,0 +1,22 @@
+# 1 mutants at commit 7c7c3b8d5 (name | outcome | test)
+gate-skipped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::refused_before_the_seed_is_used
+gap-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::refused_before_the_seed_is_used
+salt-fixed | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::two_proofs_of_one_debit_differ
+balance-checked-after-the-seal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::refused_before_the_seed_is_used
+sealed-outside-the-sealer | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::vectors::a_repeated_seed_is_refused
+equal-keys-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::refused_before_the_seed_is_used
+another-scope-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::refused_before_the_seed_is_used
+record-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::reader_keys_come_from_a_verified_record
+opening-key-shape-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::reader_keys_come_from_a_verified_record
+msig-reader-of-one-node | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::an_msig_recipient_is_refused_an_msig_auditor_is_not
+msig-recipient-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::an_msig_recipient_is_refused_an_msig_auditor_is_not
+msig-recipient-refused-after-the-seal | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::an_msig_recipient_is_refused_an_msig_auditor_is_not
+msig-auditor-refused | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::an_msig_recipient_is_refused_an_msig_auditor_is_not
+migration-to-an-older-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::migration_to_the_new_version
+lease-dropped-before-the-proof | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::vectors::lock_waits_for_the_proof
+own-tag-over-u | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::op1_is_accepted_and_spent_by_its_recipient
+openings-out-of-the-memo-hash | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::op1_is_accepted_and_spent_by_its_recipient
+verifier-fee-out-of-the-binding | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::op1_is_accepted_and_spent_by_its_recipient
+witness-e2-order | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::vectors::split_rows_are_reproduced
+op7-let-through | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k handle::debit::the_facade_refuses_an_opening_token
+20 mutants, 20 killed, 0 survived (0 killed elsewhere), 0 not loaded

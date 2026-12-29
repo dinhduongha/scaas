@@ -45,7 +45,10 @@ def Bound1():
     global Z
     global d
     # XXX compare B1 page 150 [1]
-    return mpf(2) * stdev1 * mp.sqrt(2 * (m1 + Z) * d)
+    # PQZ (early audit 2026-12-02, PQL-1): the verifiers accept l2(z1)^2 <= 962 / 400 2^(2 log2stdev1) 2 (m1 + Z) d
+    # (lnp-quad.c rounds 1.55^2 * 400 = 961 up to 962; quad.rs, pqz_sv.c, sv.rs the same), so B1 = 2 sqrt(that), not
+    # from stdev1 = 1.55 2^log2stdev1; the verifiers are not touched (a new proofSystemId for no gain)
+    return mpf(2) * mp.sqrt(mpf(962) / 400) * (stdev1 / mpf(1.55)) * mp.sqrt(2 * (m1 + Z) * d)
 
 
 # bound B2
@@ -386,7 +389,7 @@ for i in range(len(B)):
 eknow = mpf(1)/mpf(2*Csize) + mpf(q1) ** (mpf(-d)/mpf(L)) + mpf(
     q1) ** (mpf(-lmbda)) + mpf(2) ** (mpf(-128)) + mpf(2) ** (mpf(-256))
 printv(
-    f"protocol is knowledge-sound with knowledge error <= 2^({nstr(mp.ceil(mp.log(eknow,2)),prec)}) under MSIS({kmsis},{m1+m2},2^({nstr(mp.log(Bound(),2), prec)}))")
+    f"protocol is knowledge-sound with knowledge error <= 2^({nstr(mp.ceil(mp.log(eknow,2)),prec)}) under MSIS({kmsis},{m1+Z+m2},2^({nstr(mp.log(Bound(),2), prec)}))")
 
 # print params
 printv(f"")

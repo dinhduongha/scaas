@@ -1,0 +1,29 @@
+# fndsa512-multi L0/L1 Task 13: the plugin precompile FNDSA_MULTI (spec CTR-PQZ-0052, 0053)
+step | rc | counts
+red: run-tests.sh, filter FnDsaMulti, tests before the precompile | 1 | error CS0117: 'PqzAddresses' does not contain a definition for 'FnDsaMulti'; CS0103: The name 'FnDsaMultiPrecompile' does not exist; CS1501: No overload for method 'Check' takes 8 arguments
+run-tests.sh, filter FnDsaMulti (n2304-kmax4096) | 0 | 10 passed
+run-tests.sh, the whole suite (n2304-kmax4096) | 0 | 153 passed
+library under test | - | pqz-ffi --release --features fndsa-multi (sha256 6913e941..., not the pinned one: the pins move in Task 13b)
+patch-chainspec.py --check | 0 | ok (an allocation at 0x...5caa0f02 refused, both paths)
+ci_changes.py self-test | 0 | ok
+format.sh --check cs py yaml lint | 0 | ok
+docs_check.py check | 0 | 0 errors
+other sets | - | on CI (nethermind-plugin matrix, pqz-gate.yml)
+Tests (Nethermind.Pqz.Test/FnDsaMultiTests.cs; expected prices from the spec's formula written in the test):
+- every kat row ...01 and every negative row its word; reaches the library iff priced (count 0 / 513: misses)
+- the price reads op, count and length: 8 negative rows keep their control's three and cost its price (bad key,
+  bad frame, false proof among them); 8 change one and cost the formula at their own header and length
+- k = max(3, ceil(log2 count)) at 1, 2, 8, 9, 16, 17, 32, 33, 64, 65, 128, 129, 256, 257, 512
+- lo - 1 and hi + 1 misses, lo and hi priced, at counts 1, 8, 300, 511, 512; hi(512) = 548,244 = the library's limit,
+  priced row[9]; MAX_INPUT + 1 a failed call with no library call at op 1 count 512 / 511 / 0, op 3, op 2;
+  count 511 at hi(511) + 1 a miss
+- bad op (0, 3, 255) and short inputs: misses; OP_SELFTEST exactly 0x02 at fndsaMultiSelftestGas, [2, 0] a miss
+- statuses through PqzPrecompile.CallLibrary (3 => ...00, 1 => failed call)
+- the address 0x...5caa0f02; absent before the first schedule with the rows (price ulong.MaxValue); in Reserved
+- strict parsing: a missing row, a duplicate k, an eighth row, k 2, k 10, gas 0, rows without the self-test price,
+  the price without rows, self-test price 0, an unknown key in a row, an unknown schedule key: each refused
+- start-up: the real library starts and PQZ-START logs fndsa_multi_selftest, the address and fndsa_multi_at_head;
+  a flipped word and a fault status refuse (OP_SELFTEST)
+Controller calls (recorded in the RESUME note): OP_SELFTEST is exactly the byte 0x02 (an op 2 input of another length
+is a miss, no library call); an over-limit input is priced as a miss by DataGasCost and fails in Run (all gas); the
+FP-4 keep / no-rise rule is not extended to fndsaMulti (the plan does not ask it).

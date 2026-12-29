@@ -5,7 +5,7 @@ use zether_prover::api::call;
 
 /// Rows of the vector the Zether prover does not build, each with its reason: another contract kind's domain (the row has no
 /// `zether` domain), so a Zether key never signs it. Any other row without a `zether` domain fails the test.
-const NOT_ZETHER: [&str; 86] = [
+const NOT_ZETHER: [&str; 105] = [
     // the token kind's own (non-Zether) accounts: UA prepare is a NormalToken / WrappedToken entry
     "UAPrepareAcc",
     // SmartKeyAccount: signed by its owner's keys, not by a Zether key
@@ -31,7 +31,12 @@ const NOT_ZETHER: [&str; 86] = [
     "UAPqzUnshield",
     "UAPqzUnshieldUnwrap",
     "PqzAuth",
+    // pqz-tax C9, C10: the kinds 12 and 13 of the PQZ token's domain
+    "PqzTaxAuth",
+    "UAPqzPayWithTax",
     "UAPqzRollOver",
+    // pqz-pool L2 T10: the PQZ pool's hidden deposit step 1 (PQP-0021), the PQZ token's domain; no Zether key signs it
+    "UAPqzPoolDepositHidden",
     // the three-key model (CTR-PQZ-0041): the PQZ holder's raw signed rollover, the PQZ token's domain
     "PqzRollOver",
     // the DEX's domain
@@ -44,6 +49,15 @@ const NOT_ZETHER: [&str; 86] = [
     "UASetGrant",
     "UACancelGrant",
     "UADisableFeature",
+    "UASetRoleHolderLevel",
+    // the auditor list (ABS-0003 to ABS-0006): the router's ops
+    "UAEnrolAuditorUA",
+    "UAEnrolAuditorKey",
+    "UAEnableAuditor",
+    "UADisableAuditor",
+    "UASetUaAuditor",
+    "UASetUaAuditorGroup",
+    "UASetGroupAuditor",
     "UATransferAdmin",
     "UAAcceptAdmin",
     "UARenounceAdmin",
@@ -70,6 +84,13 @@ const NOT_ZETHER: [&str; 86] = [
     // pay-meta-tax T39 / T41: bit 23's two router ops
     "UASetTaxRate",
     "UASetTaxRecipient",
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
+    "UASetConfTaxClass",
+    "UARetireConfTaxClass",
+    "UASetConfMinAmt",
+    "UASetConfFeeFloors",
+    "UASetConfTaxAccount",
+    "UASetTaxAccountOf",
     // ua-mtx-merge T76: the factory's creations through the router (chain-neutral spec §4.4)
     "UACreateToken",
     "UACreateDex",
@@ -111,6 +132,10 @@ const NOT_ZETHER: [&str; 86] = [
     // beside them; on Zether its proof of possession, `auditorPop`)
     "UASetAuditorKey",
     "UASetAuditorUA",
+    // CTR-GOV-0034 (the PQZ pool L2 plan, Part S Task 2): the router's two pool exclusions, signed by the ASP's key through the
+    // router; no Zether key signs them (the Zether pool's own entries are its L2 plan's)
+    "UAPqzPoolExclude",
+    "UAZetherPoolExclude",
 ];
 
 fn vector() -> Value {
@@ -138,7 +163,7 @@ fn merge(mut a: Value, b: Value) -> Value {
 fn every_zether_row_digest_equals_the_vector() {
     let v = vector();
     let ops = v["ops"].as_object().unwrap();
-    let (mut zether, mut other) = (0, vec![]);
+    let (mut zether, mut other, mut unbound) = (0, vec![], vec![]);
     for (op, row) in ops {
         let Some(dom) = row["domains"].get("zether") else {
             other.push(op.as_str());
@@ -161,8 +186,17 @@ fn every_zether_row_digest_equals_the_vector() {
             "{op} domainSeparator"
         );
         assert_eq!(out["digest"], dom["digest"], "{op} digest");
+        // the row as a relayer sends it: a non-zero unbound `relayer` and `feeRecipient`, the same digest
+        if let Some(u) = dom.get("unbound") {
+            let r = merge(req(row), json!({"op": op, "message": u["message"]}));
+            let out: Value =
+                serde_json::from_str(&call("typedDigest", &r.to_string()).unwrap()).unwrap();
+            assert_eq!(out["digest"], dom["digest"], "{op} unbound");
+            unbound.push(op.as_str());
+        }
     }
-    assert_eq!(zether, 29, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent)");
+    assert_eq!(unbound, ["UAZetherPayWithTax"]);
+    assert_eq!(zether, 36, "the vector's Zether rows (pay-meta-tax T41: + UAPayWithTax; set-auditor: + AuditorConsent; zether-pool L2 T17: 29 -> 30, + ZetherPoolDepositPublic; T18: 30 -> 31, + ZetherPoolDepositHidden; T20: 31 -> 32, + ZetherPoolRagequit); T23: 32 -> 33, + ZetherPoolAspRoot; zether-pool-tax P3: 33 -> 34, + ZetherPoolPayWithTaxCtx; zether-tax Z13: 34 -> 35, + UAZetherPayWithTax; ABS-0006: 35 -> 36, + AuditorListConsent");
     assert_eq!(zether + other.len(), ops.len());
     let mut want = NOT_ZETHER.to_vec();
     want.sort_unstable();
@@ -356,7 +390,7 @@ fn named_req(v: &Value, op: &str, sig: Value) -> Value {
         json!({"op": op, "env": env, "payload": format!("0x{}", hex::encode(payload(op, &m["args"]))),
         "proof": m["proof"], "beneficiary": m["args"]["beneficiaryUA"], "sig": sig}),
     );
-    for k in ["recipient", "amount", "unwrap"] {
+    for k in ["auditorUA", "auditorCheck", "recipient", "amount", "unwrap"] {
         if m.get(k).is_some() {
             r[k] = m[k].clone();
         }
@@ -404,6 +438,62 @@ fn named_call_equals_the_vector_calldata() {
     }
 }
 
+/// ABS-0001, ABS-0011: a payment's `namedCall` takes the auditor's two fields, required, and signs them; the digest is the
+/// same whatever unbound `relayer` and `feeRecipient` the envelope holds (`MetaTxLib.canon`), and moves with a bound one.
+/// An unshield has no auditor and refuses the fields.
+#[test]
+fn named_call_signs_the_auditor_of_a_payment() {
+    let v = vector();
+    let other = json!(format!("0x{}", "ab".repeat(20)));
+    for op in &NAMED[..3] {
+        let good = named_req(&v, op, Value::Null);
+        let digest = |f: &dyn Fn(&mut Value)| {
+            let mut r = good.clone();
+            f(&mut r);
+            named(&r)["digest"].clone()
+        };
+        let d = digest(&|_| ());
+        assert_eq!(d, v["ops"][op]["domains"]["zether"]["digest"], "{op}");
+        assert_ne!(d, digest(&|r| r["auditorCheck"] = json!(2)), "{op}");
+        assert_ne!(
+            d,
+            digest(&|r| r["auditorUA"] = json!(format!("0x{}", "7a".repeat(32)))),
+            "{op}"
+        );
+        // mode 16 (a fee, nothing bound) hashes both as 0; mode 19 binds both
+        let env = |mode: u64, a: &Value| {
+            digest(&|r| {
+                r["env"]["mode"] = json!(mode);
+                r["env"]["relayer"] = a.clone();
+                r["env"]["feeRecipient"] = a.clone();
+            })
+        };
+        let zero = json!(format!("0x{}", "00".repeat(20)));
+        assert_eq!(env(16, &other), env(16, &zero), "{op} unbound");
+        assert_ne!(env(19, &other), env(19, &zero), "{op} bound");
+        for (f, x, want) in [
+            ("auditorUA", Value::Null, "auditorUA"),
+            ("auditorCheck", Value::Null, "auditorCheck"),
+            ("auditorCheck", json!(3), "BadAuditorCheck"),
+        ] {
+            let mut r = good.clone();
+            r[f] = x;
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains(want), "{op} {f}: {e}");
+        }
+    }
+    for op in &NAMED[3..] {
+        let good = named_req(&v, op, Value::Null);
+        named(&good);
+        for f in ["auditorUA", "auditorCheck"] {
+            let mut r = good.clone();
+            r[f] = json!(0);
+            let e = call("namedCall", &r.to_string()).unwrap_err();
+            assert!(e.contains("for a payment only"), "{op} {f}: {e}");
+        }
+    }
+}
+
 /// Review E C-3: a corrupted leg count `M` in a multi payload is refused by name, never wrapped into a short length or a panic.
 #[test]
 fn named_call_refuses_a_corrupted_leg_count() {
@@ -424,6 +514,37 @@ fn named_call_refuses_a_corrupted_leg_count() {
             r["payload"] = json!(format!("0x{}", hex::encode(&q)));
             let e = call("namedCall", &r.to_string()).unwrap_err();
             assert!(e.contains("not a multi transfer's"), "{op} M = {m}: {e}");
+        }
+    }
+}
+
+/// core-l0 CZT-9: a multi payload of 0 or `MAX_RECIPIENTS + 1` legs, its length consistent with `M`, is refused by name
+/// (`1 ≤ M ≤ MAX_RECIPIENTS`, zether.rs); control: the vector's own count.
+#[test]
+fn named_call_refuses_a_leg_count_out_of_range() {
+    const P: usize = 128;
+    let v = vector();
+    for op in ["UAZetherTransfer", "UAZetherTransferCompact"] {
+        let good = named_req(&v, op, Value::Null);
+        assert!(
+            call("namedCall", &good.to_string()).is_ok(),
+            "{op} positive control"
+        );
+        let p = h(&good["payload"]);
+        let legs = usize::try_from(u64::from_be_bytes(p[136..144].try_into().unwrap())).unwrap();
+        let (head, end) = (176 + 3 * P, 176 + 3 * P + legs * 4 * P);
+        for m in [0, zether_prover::zether::MAX_RECIPIENTS + 1] {
+            let mut q = p[..head].to_vec();
+            for j in 0..m {
+                let l = head + (j % legs) * 4 * P;
+                q.extend_from_slice(&p[l..l + 4 * P]);
+            }
+            q.extend_from_slice(&p[end..]);
+            q[136..144].copy_from_slice(&(m as u64).to_be_bytes());
+            let mut r = good.clone();
+            r["payload"] = json!(format!("0x{}", hex::encode(&q)));
+            let e = call("namedCall", &r.to_string()).err().unwrap_or_default();
+            assert!(e.contains("not a multi transfer's"), "{op} M = {m}: {e:?}");
         }
     }
 }

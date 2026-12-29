@@ -34,8 +34,15 @@ fn rows() -> Value {
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
+/// The word a network's passphrase derives (NET-ALL-0022: its network id, `sha256(passphrase)`, under the label `soroban`).
 fn uid(passphrase: &str) -> String {
-    format!("0x{}", hex(&scaas_ua::sha256(passphrase.as_bytes())))
+    format!(
+        "0x{}",
+        hex(
+            &scaas_ua::chain_uid_family("soroban", &scaas_ua::sha256(passphrase.as_bytes()))
+                .unwrap()
+        )
+    )
 }
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
@@ -180,6 +187,8 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
@@ -190,6 +199,8 @@ fn chain_profile(rpc: &[&str], policy: scaas_rpc::Policy) -> ChainProfile {
         }],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: Some(FamilyParams::Soroban {
             passphrase: PASSPHRASE.into(),
@@ -396,6 +407,9 @@ async fn soroban_holder_token_and_params_forms() {
         "Argument",
         "no params"
     );
+    let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
+    p.chain_uid = format!("0x{}", hex(&scaas_ua::sha256(PASSPHRASE.as_bytes())));
+    assert_eq!(code(open(p).await), "Argument", "the network id itself");
     let mut p = chain_profile(&[&u], scaas_rpc::Policy::Failover);
     p.chain_uid = uid("Test SDF Network ; September 2015");
     assert_eq!(

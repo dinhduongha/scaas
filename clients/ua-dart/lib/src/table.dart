@@ -31,6 +31,38 @@ const kinds = <Kind>[
   Kind(0x0016, 'ton-wallet', true, [32], null),
   Kind(0x0017, 'near-account', true, [32], null),
   Kind(0x0018, 'algorand-address', true, [32], null),
+  // NET-ICP-0005: a principal of 1 to 29 bytes
+  Kind(0x0019, 'icp-principal', true, [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+  ], null),
   Kind(0x0100, 'webauthn-p256', false, [96], 'p256'),
   Kind(0x0101, 'p256', false, [64], 'p256'),
   Kind(0x0102, 'ed25519', false, [32], 'ed25519'),
@@ -101,10 +133,11 @@ const purposes = <String>[
   'msig-update',
   'pqz-verdict',
   'auditor-consent',
+  'zether-pool',
 ];
 
-/// The governance bits 0-32 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the app
-/// from smartcontracts/vectors/governance/governance_bits.json; bits 33-127 are free, 128-255 the application's bitLabel(bit).
+/// The governance bits 0-34 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the app
+/// from smartcontracts/vectors/governance/governance_bits.json; bits 35-127 are free, 128-255 the application's bitLabel(bit).
 const governanceBits = <(String, String)>[
   ('PAYABLE', 'capability'), ('MINTABLE', 'power'), ('BURNABLE', 'capability'), ('RATE_ADJUSTABLE', 'power'),
   ('WRAP_DISABLEABLE', 'power'), ('FREEZE', 'power'), ('FORCE', 'power'), ('PAUSE', 'power'), ('ALLOWLIST', 'power'),
@@ -134,6 +167,8 @@ const governanceBits = <(String, String)>[
   ('BURNER', 'power'), ('SUPPLY_CAP_ADJUSTABLE', 'capability'),
   // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
   ('AUDITOR', 'power'),
+  // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): a hidden relayer fee's minimums, the per-seller tax account
+  ('RELAY_FEE_MIN', 'power'), ('TAX_ACCOUNT', 'power'),
 ];
 
 /// Throws UAKindUnknown. [kind] must be 0..0xffff to match (a wider int is simply unknown).

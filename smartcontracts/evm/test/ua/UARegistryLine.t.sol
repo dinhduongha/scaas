@@ -123,6 +123,8 @@ contract FakeRegistry {
     function memberSigHashOf(bytes32, uint256) external view probed returns (bytes32) {}
     function msigStateOf(bytes32) external view probed returns (uint64, uint256, uint256) {}
     function msigAt(bytes32, uint64) external view probed returns (IUARegistry.MsigStructure memory s, uint256) {}
+    function pqzRotationCount() external view probed returns (uint256) {}
+    function pqzScopedRotationCount(address) external view probed returns (uint256) {}
 }
 
 /// The line of generations (spec 2026-11-19-registry-verify-only-kinds §2, §11.1; plan Task 2): the kind word's flags, the
@@ -506,8 +508,8 @@ contract UARegistryLineTest is UARegistryBase {
         assertEq(g[2].popOf(p), g[0].popOf(p));
         assertEq(g[2].uaIndex(p), g[0].uaIndex(p));
         assertEq(keccak256(abi.encode(g[2].webAuthnKeyOf(p))), keccak256(abi.encode(g[0].webAuthnKeyOf(p))));
-        (uint16 k1, bytes memory d1,,,) = g[2].registrationOf(p);
-        (uint16 k0, bytes memory d0,,,) = g[0].registrationOf(p);
+        (uint16 k1, bytes memory d1,,,) = UACall.registrationOf(address(g[2]), p);
+        (uint16 k0, bytes memory d0,,,) = UACall.registrationOf(address(g[0]), p);
         assertEq(k1, k0);
         assertEq(d1, d0);
         (uint64 v2, uint256 e2, uint256 a2) = g[2].msigStateOf(m);
@@ -614,7 +616,7 @@ contract UARegistryLineTest is UARegistryBase {
 
     /// §11.3 (W3): each view a successor reads, missing on a predecessor, is `UAConfig(0)`; the control passes.
     function test_probe_missingView_UAConfig0() public {
-        bytes4[11] memory sel = [
+        bytes4[13] memory sel = [
             IUARegistry.holderOf.selector,
             IUARegistry.kindHome.selector,
             IUARegistry.verifierOf.selector,
@@ -625,7 +627,9 @@ contract UARegistryLineTest is UARegistryBase {
             IUARegistry.checkedOf.selector,
             IUARegistry.memberSigHashOf.selector,
             IUARegistry.msigStateOf.selector,
-            IUARegistry.msigAt.selector // CTR-UA-0074
+            IUARegistry.msigAt.selector, // CTR-UA-0074
+            IUARegistry.pqzRotationCount.selector, // CTR-UA-0078
+            IUARegistry.pqzScopedRotationCount.selector
         ];
         for (uint256 i; i < sel.length; ++i) {
             FakeRegistry f = new FakeRegistry(chainUidA, 1, address(0));

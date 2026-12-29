@@ -489,8 +489,11 @@ pub fn parse(op: u8, stmt: &[u8]) -> Option<Stmt> {
                 Stmt::Dr(x)
             }
         }
-        // op 7 returned above (parse_multi); op 6 has no relation
-        pqz_stmt::Stmt::Multi(_) | pqz_stmt::Stmt::SelfTest => return None,
+        // op 7 returned above (parse_multi); op 6 has no relation; op 16 is PQZL only
+        pqz_stmt::Stmt::Multi(_)
+        | pqz_stmt::Stmt::Tax(_)
+        | pqz_stmt::Stmt::SelfTest
+        | pqz_stmt::Stmt::Pool(_) => return None,
     })
 }
 
@@ -888,6 +891,7 @@ pub fn rows(lay: &Layout, w: &Wit) -> Vec<Vec<Fq>> {
 
 // ---- linear test: combination vectors ----
 
+#[cfg_attr(feature = "test-hooks", derive(Debug, PartialEq))]
 pub struct Comb {
     /// per row: own vector (length l) or none
     pub own: Vec<Option<Vec<F4>>>,

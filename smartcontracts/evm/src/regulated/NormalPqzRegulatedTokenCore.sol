@@ -14,6 +14,12 @@ import {UAMetaTxBase, UAMetaTxBaseCore} from "../metatx/UAMetaTxBase.sol";
 import {MetaTxBase, MetaTxBaseCore} from "../metatx/MetaTxBase.sol";
 import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {RegulatedBase} from "./RegulatedBase.sol";
+import {RegulatedLib} from "./RegulatedLib.sol";
+import {PqzCore} from "../pqz/PqzCore.sol";
+import {POOL_SINK} from "../pqz/pool/PqzPoolTypes.sol";
+import {PqzLayer} from "../pqz/PqzLayer.sol";
+import {PqzPoolLayer} from "../pqz/pool/PqzPoolLayer.sol";
+import {PqzTaxLayer} from "../pqz/PqzTaxLayer.sol";
 
 /// @title Kind `NORMAL_PQZ_REGULATED` (12, CTR-GOV-0016, CTR-GOV-0017, regulated-kinds spec §2.1, §4.2, §4.3): `NormalPqzToken`
 ///        with the regulated layer. PQZ only (Zether ≠ PQZ).
@@ -24,7 +30,7 @@ import {RegulatedBase} from "./RegulatedBase.sol";
 ///         `PAUSE` (U1, U2); roll-over and prepare take no hook. No leg, `toUA` or entry is read (I9). `FORCE` moves the public
 ///         balance only (`_poolMove`); `acc`, pending and `totalShielded` are never touched (I8). `ALLOWLIST` (8) is outside
 ///         the kind's mask (CTR-GOV-0017).
-abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBase {
+abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, PqzTaxLayer, RegulatedBase {
     /// @dev `implArgs = abi.encode(COMPLIANCE_REGISTRY_CODEHASH)` (plan T29).
     constructor(address factory_, bytes memory implArgs)
         NormalPqzTokenCore(factory_, implArgs)
@@ -35,7 +41,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     function _validateEnv(IFactoryToken.ChainEnv calldata env)
         internal
         view
-        override(MetaTokenBase, NormalPqzTokenCore)
+        override(PqzLayer, MetaTokenBase, NormalPqzTokenCore)
     {
         NormalPqzTokenCore._validateEnv(env);
     }
@@ -45,18 +51,24 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     }
 
     function _validBits() internal pure override(GovernanceBaseCore, NormalPqzTokenCore) returns (uint256) {
-        return
-            GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-                | GovernanceBits.AUDITOR_BITS;
+        return GovernanceBits.NORMAL_BITS | REG_BITS_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
     function _roleBits() internal pure override(MetaTokenBase, NormalPqzTokenCore) returns (uint256) {
         return GovernanceBits.NORMAL_ROLES | REG_ROLES_CONFIDENTIAL | GovernanceBits.PQZ_KIND_BITS
-            | GovernanceBits.AUDITOR_BITS;
+            | GovernanceBits.AUDITOR_BITS | GovernanceBits.CONF_TAX_BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
-        return REG_CONTRACT_ONLY;
+    /// @dev PTX-0005, PTX-0007: the token's own `maxShielded`.
+    function _confMaxShielded() internal view override returns (uint256) {
+        return PqzCore.$().maxShielded;
+    }
+
+    /// @dev PTX-0008: a current PQZ key as every credit of this token reads it (`PqzCore._keyOf`, `_usable`).
+    function _confTaxAccountOk(bytes32 a) internal view override returns (bool) {
+        (, address ptr, bool proven) = PqzCore._keyOf(_registry(), a);
+        return a != POOL_SINK && a != PqzCore.$().auditorUA && PqzCore._usable(proven, ptr);
     }
 
     function _initRaw(bytes calldata initArgs) internal override(MetaTokenBase, RegulatedBase) {
@@ -72,6 +84,31 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     ///      read (U4), so a frozen envelope `from` may submit another's proof at fee `NONE`.
     function _regPre(bytes32 from, bytes4 sel, uint32 mode) internal view override(RegulatedBase, UAMetaTxBaseCore) {
         if (mode & MetaTxLib.MODE_FEE_MASK != MetaTxLib.MODE_FEE_NONE) RegulatedBase._regPre(from, sel, mode);
+    }
+
+    /// @dev §6, PQP-0070, ruling 16: the receiver check as a decision (`RegulatedBase._regReceives`).
+    function _regReceives(bytes32 a, bool frozenReceives)
+        internal
+        view
+        override(PqzPoolLayer, RegulatedBase)
+        returns (bool)
+    {
+        return super._regReceives(a, frozenReceives);
+    }
+
+    /// @dev §6's deferred fee: the fee-recipient hook as a decision (`RegulatedBase._feeToDecision`).
+    function _feeToDecision(bytes32 feeTo, uint256 fee)
+        internal
+        view
+        override(PqzPoolLayer, RegulatedBase)
+        returns (bool, bool)
+    {
+        return super._feeToDecision(feeTo, fee);
+    }
+
+    /// @dev §6 (PQP-0026): `PAUSE` refuses the pool's withdraws (`TokenPaused`).
+    function _poolPaused() internal view override {
+        RegulatedLib.notPaused();
     }
 
     // ------------------------------------------------------------------ restated for the two bases (solc: a function both
@@ -93,7 +130,12 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         super._regFeeTo(feeTo, fee);
     }
 
-    function _regMove(bytes32 from, bytes32 to, uint256 value) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regMove(bytes32 from, bytes32 to, uint256 value)
+        internal
+        view
+        virtual
+        override(ERC20MetaTx, RegulatedBase)
+    {
         super._regMove(from, to, value);
     }
 
@@ -101,7 +143,7 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         super._regPayer();
     }
 
-    function _regSender(bytes32 a) internal view override(ERC20MetaTx, RegulatedBase) {
+    function _regSender(bytes32 a) internal view virtual override(ERC20MetaTx, RegulatedBase) {
         super._regSender(a);
     }
 
@@ -119,7 +161,8 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         override(MetaTxBaseCore, NormalPqzTokenCore)
         returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a)
     {
-        return super._mtxSelectorsBody();
+        (s, c, a) = super._mtxSelectorsBody();
+        return _withPayWithTax(s, c, a);
     }
 
     function _mtxRule(bytes4 sel) internal view override(MetaTxBaseCore, NormalPqzTokenCore) returns (MtxRule memory) {
@@ -130,14 +173,14 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
         return super._uaAllowed(sel);
     }
 
-    function _domainName() internal pure override(ERC20MetaTx, NormalPqzTokenCore) returns (string memory) {
+    function _domainName() internal pure override(PqzLayer, ERC20MetaTx, NormalPqzTokenCore) returns (string memory) {
         return super._domainName();
     }
 
     function _envelopeBinding(MetaTxLib.MetaTransaction memory m)
         internal
         view
-        override(MetaTxBaseCore, NormalPqzTokenCore)
+        override(PqzLayer, MetaTxBaseCore, NormalPqzTokenCore)
         returns (bytes32)
     {
         return super._envelopeBinding(m);
@@ -146,13 +189,37 @@ abstract contract NormalPqzRegulatedTokenCore is NormalPqzTokenCore, RegulatedBa
     function _uaEnvelopeBinding(MetaTxLib.UAMetaTransaction memory m)
         internal
         view
-        override(NormalPqzTokenCore, UAMetaTxBaseCore)
+        override(PqzLayer, NormalPqzTokenCore, UAMetaTxBaseCore)
         returns (bytes32)
     {
         return super._uaEnvelopeBinding(m);
     }
 
-    function _batchable(bytes4 sel) internal view override(MetaTxBaseCore, NormalPqzTokenCore) returns (bool) {
+    function _isPqzOp(bytes4 sel) internal pure override(PqzLayer, PqzTaxLayer) returns (bool) {
+        return super._isPqzOp(sel);
+    }
+
+    /// @dev The taxed payment's two forms are in no batch (PTX-0030).
+    function _batchable(bytes4 sel)
+        internal
+        view
+        override(MetaTxBaseCore, NormalPqzTokenCore, PqzTaxLayer)
+        returns (bool)
+    {
         return super._batchable(sel);
+    }
+
+    /// @dev PPX-0042: a verdict on op 17 names the pool's tax id.
+    function _poolPsidOf(uint8 op) internal view override(PqzPoolLayer, PqzTaxLayer) returns (bytes32) {
+        return super._poolPsidOf(op);
+    }
+
+    /// @dev PPX-0044: a taxed pool payout's `R` by its record.
+    function _transferCiphertextHashBody(bytes32 r) internal view override(PqzLayer, PqzTaxLayer) returns (bytes32) {
+        return super._transferCiphertextHashBody(r);
+    }
+
+    function _transferEntryBody(bytes32 r) internal view override(PqzLayer, PqzTaxLayer) returns (bytes memory) {
+        return super._transferEntryBody(r);
     }
 }

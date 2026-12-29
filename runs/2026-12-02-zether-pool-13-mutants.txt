@@ -1,0 +1,9 @@
+# 13 mutants at commit 3b187b28c (name | outcome | test)
+fx-alias-not-shifted | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged alias_fixtures_live
+st-skip-subgroup | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+st-skip-scalar | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+st-skip-curve | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+st-skip-identity | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+st-skip-encoding | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+st-skip-length | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ../../../scripts/capped cargo test --locked --offline --release -j2 --features test-hooks --test forged strict_refuses_fixtures
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

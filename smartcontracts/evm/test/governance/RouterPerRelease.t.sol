@@ -124,8 +124,8 @@ contract ThingKind is GovernanceBase, IThing {
         ChainEnvCode.requirePresent();
         _initialized = true;
         GovernanceLib.Roles memory none;
-        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS, 0, address(0));
-        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS, 0, address(0));
+        GovernanceLib.init(BITS, 0, admin_, 0, address(0), none, BITS, BITS);
+        if (doer != 0) GovernanceLib.initHolder(DO_THING, doer, BITS);
     }
 
     function doThing(uint256 id, bytes32 chainUid_) external governed {
@@ -170,7 +170,7 @@ contract ThingKind is GovernanceBase, IThing {
         return BITS;
     }
 
-    function _contractOnlyBits() internal pure override returns (uint256) {
+    function _levelDelay() internal pure override returns (uint64) {
         return 0;
     }
 
@@ -993,7 +993,37 @@ contract RouterG1Test is RegistryLineFixture {
             "no factory, eoa",
             "router on gen2, pq65"
         ];
-        uint256[7] memory pin = [uint256(123_827), 138_864, 122_413, 105_559, 121_931, 105_559, 123_018];
+        // ICP T1 (+29 a derived signer's registry call: one more comparison (0x0019) in UAKinds.name()'s if chain
+        // before the derived kinds, run by every derived tag(); each later native kind adds 29 again): 123,827 -> 123,856,
+        // 138,864 -> 138,893, 122,413 -> 122,442, 121,931 -> 121,960, 123,018 -> 123,047; the native rows unchanged
+        // CTR-GOV-0034 (the router's two pool exclusions move its dispatch, +22 on each row): 123,856 -> 123,878,
+        // 138,893 -> 138,915, 122,442 -> 122,464, 105,559 -> 105,581, 121,960 -> 121,982, 105,559 -> 105,581, 123,047 -> 123,069
+        // ZAP-0054 Task 25b (the registry face's four payment-request selectors move its dispatch, -22 on the gen 2 pq65 row,
+        // CI run 47627942254): 123,878 -> 123,856; the later rows, hidden behind the first failing row (CI run 47633975563 at
+        // every set, measured at 44737f7ad with -vv): gen2 env pq 138,915 -> 138,849 (three face calls), gen1 env pq
+        // 122,464 -> 122,442, no factory pq 121,982 -> 121,960, router on gen2 pq65 123,069 -> 123,047; the eoa rows unchanged
+        // ZAP-0054 Task 25c (the six registration selectors move the face's dispatch back, +22 a registry call): 123,856 ->
+        // 123,878, 138,849 -> 138,917 (the gen 1 record read back through AuxLib, +2), 122,442 -> 122,464,
+        // 121,960 -> 121,982, 123,047 -> 123,069
+        // PWR-0003 (public wraps A3: OpenFactory's createPublicWraps and publicWraps selectors move the factory's dispatch,
+        // +22 on each gen 2 env row, whose release env is read from the factory): 123,878 -> 123,900, 138,917 -> 138,939;
+        // the other rows unchanged
+        // PQZ L2 Task 25d (the registry face's dispatch with `setPaymentRequest`'s new selector, -22 a registry call):
+        // 123,878 -> 123,856, 138,917 -> 138,873, 122,464 -> 122,442, 121,982 -> 121,960, 123,069 -> 123,047; the eoa rows
+        // unchanged
+        // merge of the PQZ L2 head into public-wraps-build (both changes together, +22 of A3 on the gen 2 env rows over
+        // Task 25d's figures): 123,856 -> 123,878, 138,873 -> 138,895; the other rows Task 25d's
+        // PKR-0007 (the registry's dispatch with the four rotation-list views, -22 a registry call): 123,878 -> 123,856,
+        // 138,895 -> 138,851, 122,442 -> 122,420, 121,960 -> 121,938, 123,047 -> 123,025; the eoa rows unchanged
+        // CTR-GOV-0038 (the dispatch of the router, the token and `GovernanceLib` with the level's entries, -34 a row; the keyed
+        // path's checks moved to `GovernanceRouterLib.preAt` for the router's size row: one DELEGATECALL with its arguments copied,
+        // on the gen 2 env rows of a derived signer): 123,856 -> 131,899, 138,851 -> 146,894, 122,420 -> 122,386,
+        // 105,581 -> 105,547, 121,938 -> 121,904, 105,581 -> 105,547, 123,025 -> 122,991
+        // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list, +22 a row): 131,899 -> 131,921,
+        // 146,894 -> 146,916, 122,386 -> 122,408, 105,547 -> 105,569, 121,904 -> 121,926, 105,547 -> 105,569, 122,991 -> 123,013
+        // `UAKinds.name()` compares the derived kinds first (-377 a derived signer's tag): 131,921 -> 131,544,
+        // 146,916 -> 146,539, 122,408 -> 122,031, 121,926 -> 121,549, 123,013 -> 122,636; the eoa rows unchanged
+        uint256[7] memory pin = [uint256(131_544), 146_539, 122_031, 105_569, 121_549, 105_569, 122_636];
         for (uint256 i; i < 7; ++i) {
             emit log_named_uint(n[i], g[i]);
         }
@@ -1392,7 +1422,29 @@ contract RouterG1Test is RegistryLineFixture {
         string[4] memory n = ["keyed, gen2 env, pq65", "own, gen1 env, pq", "own, native", "mtxCancelNonce, pq"];
         // G-7 (the re-review of 2026-11-25: `TargetHasNoCode` at the head, the target's code read first): 94,086 -> 94,326,
         // 92,199 -> 92,439, 72,445 -> 75,585 (a native signer's target was not read before: its cold account), 88,894 unchanged
-        uint256[4] memory pin = [uint256(94_326), 92_439, 75_585, 88_894];
+        // ICP T1 (+29: one more comparison (0x0019) in UAKinds.name()'s if chain before the derived kinds, run by every
+        // derived tag(); each later native kind adds 29 again): 94,326 -> 94,355, 92,439 -> 92,468, 88,894 -> 88,923;
+        // the native row unchanged
+        // CTR-GOV-0034 (the router's dispatch with the two pool exclusions): 94,355 -> 94,377, 92,468 -> 92,490,
+        // 75,585 -> 75,607; `mtxCancelNonce` 88,923 unchanged
+        // ZAP-0054 Task 25b (the registry face's dispatch, -22 on the keyed gen 2 pq65 row, CI run 47627942254): 94,377 -> 94,355;
+        // the later rows (CI run 47633975563, measured at 44737f7ad with -vv): own gen1 env pq 92,490 -> 92,468,
+        // mtxCancelNonce pq 88,923 -> 88,901; own native unchanged
+        // ZAP-0054 Task 25c (the face's dispatch back, +22 a registry call): 94,355 -> 94,377, 92,468 -> 92,490, 88,901 -> 88,923
+        // PWR-0003 (public wraps A3: the factory's dispatch, +22 on the gen 2 env row): 94,377 -> 94,399; the others unchanged
+        // PQZ L2 Task 25d (the registry face's dispatch, -22 a registry call): 94,377 -> 94,355, 92,490 -> 92,468,
+        // 88,923 -> 88,901; own native unchanged
+        // merge of the PQZ L2 head into public-wraps-build (A3's +22 on the gen 2 env row over Task 25d's): 94,355 -> 94,377
+        // pqz-tax C7 (the router's dispatch with the six ops of the confidential tax configuration): 94,377 -> 94,355, 92,468 -> 92,446, 75,607 -> 75,585, 88,901 -> 88,945
+        // PKR-0007 (the registry's dispatch, -22 a registry call): 94,355 -> 94,333, 92,446 -> 92,424, 88,945 -> 88,923; own
+        // native unchanged
+        // CTR-GOV-0038 (the same two causes: -12 of dispatch, `GovernanceRouterLib.preAt` on the keyed row): 94,333 -> 102,373,
+        // 92,424 -> 92,412, 75,585 -> 75,573, 88,923 -> 88,911
+        // CTR-GOV-0037 (the router's dispatch with the six ops of the auditor list): `mtxCancelNonce` 88,911 -> 88,933, the
+        // keyed rows unchanged; with the Zether enrolment beside the PQZ one (seven ops): `mtxCancelNonce` 88,933 -> 88,955
+        // `UAKinds.name()` compares the derived kinds first (-377 a derived signer's tag): 102,373 -> 101,996,
+        // 92,412 -> 92,035, 88,955 -> 88,578; own native unchanged
+        uint256[4] memory pin = [uint256(101_996), 92_035, 75_573, 88_578];
         for (uint256 i; i < 4; ++i) {
             emit log_named_uint(n[i], g[i]);
         }

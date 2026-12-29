@@ -13,7 +13,7 @@ import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'config.freezed.dart';
 
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `RuntimeChoice`, `SdkConfig`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
 /// A chain as the app's release pins it (spec §4).
 class ChainProfile {
@@ -24,7 +24,9 @@ class ChainProfile {
   /// EVM and Hedera
   final BigInt? chainId;
 
-  /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
+  /// `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+  /// from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+  /// the identity `family_params` names, checked at `Sdk::open`
   final String chainUid;
   final List<EndpointConfig> rpc;
   final Policy rpcPolicy;
@@ -70,9 +72,9 @@ class ChainProfile {
   /// the reviewed wrapped tokens a `UAWrapOrder` may mint (`Expect::WrapOrder`'s list; `DexNotListed` for another)
   final List<String> wrappers;
 
-  /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-  /// family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-  /// `Sdk::open`
+  /// the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+  /// chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+  /// its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
   final FamilyParams? familyParams;
 
   /// the chain's L1 data fee model of a self-relay quote (plan T38, spec §27.3; T26 B2-1): `OpStack` on Base, Celo and OP
@@ -92,6 +94,14 @@ class ChainProfile {
   /// hash. With false, every pinned read (CLI-RPC-0005: a decisive read, a read feeding a decryption) is refused by name,
   /// `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
   final bool pinnedReads;
+
+  /// the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+  final ZetherPoolRelease? zetherPool;
+
+  /// where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+  /// `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+  /// `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+  final List<PqzSignerConfig> pqzSigners;
 
   const ChainProfile({
     required this.key,
@@ -118,6 +128,8 @@ class ChainProfile {
     this.l1Fee,
     required this.disabledKinds,
     required this.pinnedReads,
+    this.zetherPool,
+    required this.pqzSigners,
   });
 
   @override
@@ -145,7 +157,9 @@ class ChainProfile {
       familyParams.hashCode ^
       l1Fee.hashCode ^
       disabledKinds.hashCode ^
-      pinnedReads.hashCode;
+      pinnedReads.hashCode ^
+      zetherPool.hashCode ^
+      pqzSigners.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -175,7 +189,9 @@ class ChainProfile {
           familyParams == other.familyParams &&
           l1Fee == other.l1Fee &&
           disabledKinds == other.disabledKinds &&
-          pinnedReads == other.pinnedReads;
+          pinnedReads == other.pinnedReads &&
+          zetherPool == other.zetherPool &&
+          pqzSigners == other.pqzSigners;
 }
 
 /// One endpoint of a chain profile's RPC or gateway list (CLI-RPC-0002): `{url, class, label, auth}`; `auth` belongs to this endpoint
@@ -215,44 +231,74 @@ enum Family { evm, soroban, solana, near, algorand, aptos, sui, cosmos, ton }
 sealed class FamilyParams with _$FamilyParams {
   const FamilyParams._();
 
-  /// Cosmos: the chain id the gateways' `node_info` must name (the identity a Cosmos node answers; `chain_uid` stays the
-  /// chain profile's 32-byte network id), the REST gateways with their policy (the chain profile's `rpc` are the CometBFT endpoints),
-  /// the native denom and the bech32 prefix of the chain's addresses
+  /// Cosmos: the chain id the endpoints' `node_info` must name, the REST gateways with their policy (the chain profile's `rpc`
+  /// are the CometBFT endpoints), the native denom, the bech32 prefix of the chain's addresses, and the chain's identity: the
+  /// hash of its first block (`genesis`, 64 hex digits as CometBFT writes it, either case, no `0x`) at `initial_height` (1 or
+  /// more; not 1 on a chain restarted from an exported genesis), from which `chain_uid` is derived (NET-ALL-0022, checked at
+  /// `Sdk::open`) and which both lists' endpoints must serve at that height where they serve it
   const factory FamilyParams.cosmos({
     required String chainId,
     required List<EndpointConfig> rest,
     required Policy restPolicy,
     required String denom,
     required String prefix,
+    required String genesis,
+    required BigInt initialHeight,
   }) = FamilyParams_Cosmos;
 
-  /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers)
-  /// and the `scaas` package's address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in
-  /// (NET-APT-0005), as `0x` + 64 lowercase hex (AIP-40's long form)
+  /// Aptos: the chain id ledger info must name (`aptos_framework::chain_id`, 1 to 255; the identity an Aptos node answers,
+  /// its one byte the identity `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the `scaas` package's
+  /// address, whose view `meta::account_of(owner)` gives the Account an owner's tokens are in (NET-APT-0005), as `0x` + 64
+  /// lowercase hex (AIP-40's long form)
   const factory FamilyParams.aptos({
     required int chainId,
     required String package,
   }) = FamilyParams_Aptos;
 
   /// Solana: the `scaas` program's id (base58 of 32 bytes), under which an owner's SCaaS Account is the `["acct", owner]`
-  /// program address (`ua-rs` `families::solana`); the cluster's identity is its genesis hash, `chain_uid`'s 32 bytes
-  const factory FamilyParams.solana({required String program}) =
-      FamilyParams_Solana;
+  /// program address (`ua-rs` `families::solana`), and the cluster's identity, its genesis hash (`getGenesisHash`, base58 of
+  /// 32 bytes), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
+  const factory FamilyParams.solana({
+    required String program,
+    required String genesis,
+  }) = FamilyParams_Solana;
 
-  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256 is `chain_uid`, checked at `Sdk::open`)
-  /// and the XLM SAC contract (`C…`), pinned, whose balance entry is a `C…` holder's native XLM (never derived here)
+  /// Soroban: the network passphrase its RPC endpoints name (`getNetwork`; its SHA-256, the network id, is the identity
+  /// `chain_uid` is derived from, NET-ALL-0022, checked at `Sdk::open`) and the XLM SAC contract (`C…`), pinned, whose balance
+  /// entry is a `C…` holder's native XLM (never derived here)
   const factory FamilyParams.soroban({
     required String passphrase,
     required String xlmSac,
   }) = FamilyParams_Soroban;
 
+  /// NEAR: the network's genesis hash (`status` → `genesis_hash`, base58 of 32 bytes), the identity its endpoints name and
+  /// `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+  const factory FamilyParams.near({required String genesis}) =
+      FamilyParams_Near;
+
+  /// Algorand: the network's genesis hash (`/v2/transactions/params` → `genesis-hash`, base64 of 32 bytes), the identity its
+  /// endpoints name and `chain_uid` is derived from (NET-ALL-0022, checked at `Sdk::open`)
+  const factory FamilyParams.algorand({required String genesis}) =
+      FamilyParams_Algorand;
+
   /// Sui: the GraphQL endpoints the reads go to, with their policy (public fullnodes refuse JSON-RPC, docs/networks/sui.md
-  /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), each named by `chain_uid`, the genesis checkpoint's digest, whose
-  /// 32 bytes in base58 `chainIdentifier` must answer
+  /// §14; the chain profile's `rpc` are the JSON-RPC endpoints), and the network's identity, its genesis checkpoint's digest
+  /// (`genesis_checkpoint`, base58 of 32 bytes), which each endpoint's `chainIdentifier` must answer and from which
+  /// `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`)
   const factory FamilyParams.sui({
     required List<EndpointConfig> graphql,
     required Policy graphqlPolicy,
+    required String genesisCheckpoint,
   }) = FamilyParams_Sui;
+
+  /// GRAM (TON): the network's identity, its masterchain zero state's root hash and file hash (`zero_state_root`,
+  /// `zero_state_file`, base64 of 32 bytes each, as GRAM's configuration and TON Center v2 `getMasterchainInfo` → `init`
+  /// write them), from which `chain_uid` is derived (NET-ALL-0022, checked at `Sdk::open`) and which an endpoint serving that
+  /// read must answer
+  const factory FamilyParams.ton({
+    required String zeroStateRoot,
+    required String zeroStateFile,
+  }) = FamilyParams_Ton;
 
   /// Polkadot Hub's Substrate side on its EVM chain profile (decisions CLI-SDK-0032's Change of 2026-11-22, plan T32's read part): the
   /// Substrate JSON-RPC endpoints with their policy, each named by `genesis` (`0x` + 64 hex, `chain_getBlockHash(0)`), and the
@@ -280,6 +326,10 @@ sealed class Finality with _$Finality {
 class GasBase {
   final String entry;
   final String kind;
+
+  /// a pool entry's variant (PQP-0118, ZAP-0078: "The row's key"): the values of the entry's measured columns, in the table's
+  /// order; `None`: an entry without one
+  final String? variant;
   final bool fresh;
   final BigInt gas;
 
@@ -299,6 +349,10 @@ class GasBase {
   /// the part that grows with a count the operation names (owner 2026-11-19, I1); `None`: no count, nothing added
   final GasPerItem? perItem;
 
+  /// a second part that grows with another count of the same call, added as `per_item` is (wave-2 review B-2: a session's
+  /// creation counts its members, and apart the wraps it carries, which a split sends fewer of); `None`: none
+  final GasPerItem? perItemAlso;
+
   /// the row's regular gas, its figure's part EIP-7825's per-transaction cap holds under EIP-8037 (controller call, owner
   /// auto-run 2026-11-19; at a count of 0 on a counted row, whose `per_item` then carries its slope); `None`: the whole
   /// figure is held to the cap
@@ -307,6 +361,7 @@ class GasBase {
   const GasBase({
     required this.entry,
     required this.kind,
+    this.variant,
     required this.fresh,
     required this.gas,
     this.perByte,
@@ -314,6 +369,7 @@ class GasBase {
     this.feeExtra,
     this.uaExtra,
     this.perItem,
+    this.perItemAlso,
     this.regular,
   });
 
@@ -321,6 +377,7 @@ class GasBase {
   int get hashCode =>
       entry.hashCode ^
       kind.hashCode ^
+      variant.hashCode ^
       fresh.hashCode ^
       gas.hashCode ^
       perByte.hashCode ^
@@ -328,6 +385,7 @@ class GasBase {
       feeExtra.hashCode ^
       uaExtra.hashCode ^
       perItem.hashCode ^
+      perItemAlso.hashCode ^
       regular.hashCode;
 
   @override
@@ -337,6 +395,7 @@ class GasBase {
           runtimeType == other.runtimeType &&
           entry == other.entry &&
           kind == other.kind &&
+          variant == other.variant &&
           fresh == other.fresh &&
           gas == other.gas &&
           perByte == other.perByte &&
@@ -344,6 +403,7 @@ class GasBase {
           feeExtra == other.feeExtra &&
           uaExtra == other.uaExtra &&
           perItem == other.perItem &&
+          perItemAlso == other.perItemAlso &&
           regular == other.regular;
 }
 
@@ -492,13 +552,15 @@ class GasTable {
   });
 
   /// Parses and checks a gas table file: at most 1 MiB and 1,024 rows (base and verify together); the format and version
-  /// 2; `name`, `entry` and `kind` 1–64 characters of `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
+  /// 2; `name`, `entry`, `kind` and a base row's optional `variant` (ZAP-0078: a part of its key) 1–64 characters of
+  /// `[A-Za-z0-9_:.-]`; `signer` a `u16`; each `gas` a multiple of 1,000
   /// with `measured <= gas < measured + 1000` (owner 2026-11-19: rounded up to the next 1,000), a base row's positive (a
   /// verify row's may be 0: the reference signer's own row); `source` present; a base row's optional `per_byte` names an
   /// input of [`GasPerByte`] with a `gas` of 1–1,000 and its `source`; a base row's optional `save`, `fee_extra` and
   /// `ua_extra` are `{gas, measured, source}` held like a row's figure, positive; a verify row's `sig_bytes` at most 65,536,
   /// its optional `margin` 1–100,000, its optional line columns ([`GasLine`]: `registry` an address, `path` one of `cache`, `precompile`, `fallback`, `depth` 0–15, `write` a bool); a base or verify row's optional `item` and `per_item` come together (owner 2026-11-19,
-  /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`), `per_item` `{gas,
+  /// I1), `item` one of `GAS_ITEMS` (`legs`, `accounts`, `entries`, `members`, `env_items`, `orders`, `wraps`), and a base
+  /// row's second count `item_also` and `per_item_also` likewise, only beside a first (review B-2), `per_item` `{gas,
   /// base_count, source}` with a `gas` of 1–2^24 and `base_count` 0 (the row's figure is at a count of 0); a base row's
   /// optional `regular` (EIP-8037, the part EIP-7825's cap holds) held like a row's figure, positive, and on a counted row
   /// together with its `per_item`'s `regular` (0–2^24), never on a verify row; no key twice.
@@ -595,7 +657,14 @@ enum L1Fee {
 class Limits {
   /// decimal wei
   final String maxFeePerGas;
-  final BigInt maxGas;
+
+  /// the total cap of a transaction's gas limit, regular + EIP-8037 state gas (ARCH-POS-0033): `None` the chain's block gas
+  /// limit (66 % of it where a rule names the block share: a registry write's step, a group registration); a value lowers it
+  final BigInt? maxGas;
+
+  /// the cap of a transaction's regular gas (ARCH-POS-0033): `None` the chain profile's `tx_gas_cap` (none where it names
+  /// none); a value lowers it
+  final BigInt? maxRegularGas;
 
   /// decimal wei
   final String maxCost;
@@ -621,9 +690,18 @@ class Limits {
   /// spends nothing natively (`FeeAboveCap`: fail closed). EVM's self-relay keeps `max_cost`
   final List<NativeCap> maxNativeCost;
 
+  /// the set of `validUntilBlock` offsets of a pool withdraw, in blocks from the current one (ZAP-0052; owner 2026-12-24): a
+  /// withdraw names one of them, never a block of its own. `ZetherPoolRelease::valid_blocks` of a chain profile overrides the set
+  final Uint64List poolValidBlocks;
+
+  /// how long past the chain head's time a PQZ verdict must still be valid to be attached or sent, in seconds (OPL-0003;
+  /// owner 2026-12-09, default 180): the block that includes the transaction is later than the head
+  final BigInt verdictMarginSecs;
+
   const Limits({
     required this.maxFeePerGas,
-    required this.maxGas,
+    this.maxGas,
+    this.maxRegularGas,
     required this.maxCost,
     required this.watchPollMs,
     required this.maxWatch,
@@ -632,6 +710,8 @@ class Limits {
     required this.eventQueue,
     required this.stateRetentionSecs,
     required this.maxNativeCost,
+    required this.poolValidBlocks,
+    required this.verdictMarginSecs,
   });
 
   static Future<Limits> default_() =>
@@ -641,6 +721,7 @@ class Limits {
   int get hashCode =>
       maxFeePerGas.hashCode ^
       maxGas.hashCode ^
+      maxRegularGas.hashCode ^
       maxCost.hashCode ^
       watchPollMs.hashCode ^
       maxWatch.hashCode ^
@@ -648,7 +729,9 @@ class Limits {
       maxValidSecs.hashCode ^
       eventQueue.hashCode ^
       stateRetentionSecs.hashCode ^
-      maxNativeCost.hashCode;
+      maxNativeCost.hashCode ^
+      poolValidBlocks.hashCode ^
+      verdictMarginSecs.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -657,6 +740,7 @@ class Limits {
           runtimeType == other.runtimeType &&
           maxFeePerGas == other.maxFeePerGas &&
           maxGas == other.maxGas &&
+          maxRegularGas == other.maxRegularGas &&
           maxCost == other.maxCost &&
           watchPollMs == other.watchPollMs &&
           maxWatch == other.maxWatch &&
@@ -664,7 +748,9 @@ class Limits {
           maxValidSecs == other.maxValidSecs &&
           eventQueue == other.eventQueue &&
           stateRetentionSecs == other.stateRetentionSecs &&
-          maxNativeCost == other.maxNativeCost;
+          maxNativeCost == other.maxNativeCost &&
+          poolValidBlocks == other.poolValidBlocks &&
+          verdictMarginSecs == other.verdictMarginSecs;
 }
 
 /// A DEX of the chain profile (NET-ALL-0024): its address, its liquidity mark (a module of group 11 among its `modules()`,
@@ -760,4 +846,81 @@ class PositionReader {
           runtimeType == other.runtimeType &&
           manager == other.manager &&
           reader == other.reader;
+}
+
+/// One signer of a PQZ verifier, the verifier itself or a member of its `msig`, and the caps its operator tells (VS-0004, VS-0005).
+class PqzSignerConfig {
+  /// `0x` + 64 hex
+  final String ua;
+
+  /// asked in order with failover; none: the signer has no path
+  final List<EndpointConfig> endpoints;
+
+  /// the longest signature it takes, in bytes; `None`: 7,856, the least any signer sets
+  final int? sigMax;
+
+  /// the longest a request of it lives, in seconds; `None`: 600
+  final BigInt? requestMaxSecs;
+
+  /// the longest a verdict of it is valid, in seconds; `None`: 300
+  final BigInt? validMaxSecs;
+
+  const PqzSignerConfig({
+    required this.ua,
+    required this.endpoints,
+    this.sigMax,
+    this.requestMaxSecs,
+    this.validMaxSecs,
+  });
+
+  @override
+  int get hashCode =>
+      ua.hashCode ^
+      endpoints.hashCode ^
+      sigMax.hashCode ^
+      requestMaxSecs.hashCode ^
+      validMaxSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzSignerConfig &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          endpoints == other.endpoints &&
+          sigMax == other.sigMax &&
+          requestMaxSecs == other.requestMaxSecs &&
+          validMaxSecs == other.validMaxSecs;
+}
+
+/// The release data of the Zether pool's proofs (ZAP-0078's Change of 2026-12-09 (b)).
+class ZetherPoolRelease {
+  /// where the release's transcript file is, each URL the whole file's own: the first that serves it with the hash below
+  final List<EndpointConfig> transcript;
+
+  /// `POOL_TRANSCRIPT_SHA256`, `0x` + 64 hex
+  final String transcriptSha256;
+
+  /// the set of `validUntilBlock` offsets of a withdraw on this chain, in blocks (ZAP-0052); `None`:
+  /// `Limits::pool_valid_blocks`
+  final Uint64List? validBlocks;
+
+  const ZetherPoolRelease({
+    required this.transcript,
+    required this.transcriptSha256,
+    this.validBlocks,
+  });
+
+  @override
+  int get hashCode =>
+      transcript.hashCode ^ transcriptSha256.hashCode ^ validBlocks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ZetherPoolRelease &&
+          runtimeType == other.runtimeType &&
+          transcript == other.transcript &&
+          transcriptSha256 == other.transcriptSha256 &&
+          validBlocks == other.validBlocks;
 }

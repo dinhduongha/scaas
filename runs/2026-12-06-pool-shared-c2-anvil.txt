@@ -1,0 +1,7 @@
+# Part S review C-2: e2e.py's register encoder against a local anvil (runs/2026-12-06-pool-shared-c2-anvil.py)
+tree: the C-2 commit's; out/ built at n2304-kmax4096
+deploy Secp256k1Verifier, UARegistryCoreLib 5,219,883 gas, RegLib 7,514,521, AuxLib 7,689,248, PayLib 3,823,591, UARegistry gen 1 7,668,630
+register secp256k1 with family 1's entry (payment_request.json): selector 0xb0f5a5a1, calldata 2,916 B, gasUsed 843,731
+paymentKemCount(ua, 1) = 1; kindOf = 0x0108
+c2 anvil: 0 failure(s)
+e2e.py --self-test: 0 failure(s) (before the fix: register selector 0x4e229efb, registerMsig 0x61947129, the ABI rows, the kemCommit row red)

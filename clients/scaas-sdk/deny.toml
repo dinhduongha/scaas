@@ -15,7 +15,7 @@ yanked = "deny"
 unsound = "all"
 unmaintained = "all"
 ignore = [
-  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (ed25519-dalek 2 / x25519-dalek 2 require ^4; the fix is 5.1.0 only, 2026-11-29): 4.x selects the AVX-512 backend only on a nightly compiler, and every build here is stable (rust-toolchain.toml); remove when off 4.x; review by 2026-12-13" },
+  { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 (ed25519-dalek 2 / x25519-dalek 2 require ^4; the fix is 5.1.0 only, 2026-11-29): 4.x selects the AVX-512 backend only on a nightly compiler, and every build here is stable (rust-toolchain.toml); remove when off 4.x; review by 2027-01-15" },
   # owner 2026-11-05 (plan "Owner answers after T0"): `paste` 1.0.15 is a proc macro of ark-ff 0.5 (unmaintained)
   { id = "RUSTSEC-2024-0436", reason = "build-time only, not in the runtime" },
   # owner 2026-11-05 (ua-rs-sign T3c, option (a)) and 2026-11-28 (owner: yes, CLI-UAL-0051's Change): `crypto-bigint` 0.5.5
@@ -28,10 +28,14 @@ ignore = [
   # user's device, so an attacker needs precise per-signature timing of it; no crate outside ua-rs calls FROST yet. Dated
   # accept: remove when ZF publishes a frost-secp256k1 release on k256 >= 0.14 and ua-rs moves to it (deps-weekly.yml
   # reports a new release); review by 2027-02-28.
-  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.6 (scaas-rpc's `evm`:
+  # node-deps review 2026-11-28: crypto-bigint 0.5.5 also reaches the graph through alloy 2.8 (scaas-rpc's `evm`:
   # alloy-signer / alloy-primitives -> k256 0.13.4); every alloy release still requires k256 ^0.13
-  # (checked on crates.io 2026-11-29: alloy 2.6.1 of 2026-11-16, the newest, and alloy-primitives 1.7.3).
-  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.6.1 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
+  # (checked on crates.io 2026-12-28: alloy 2.9.1 of 2026-12-22, the newest, and alloy-primitives 1.8.1).
+  { id = "RUSTSEC-2026-0387", reason = "via ZF frost-secp256k1 =3.0.0 (feature signers: the FROST key share and nonces, signed locally; owner 2026-11-28) and alloy 2.8.0 (k256 0.13.4); exit a frost-secp256k1 release on k256 >= 0.14 and alloy on k256 >= 0.14; review by 2027-02-28" },
+  # zether-pool L3 Task 1: two rows of clients/zether-prover/pool/deny.toml (paste is above), the same reasons: they reach
+  # the graph through arkworks 0.5, held by Jellyfish (scaas-ua's feature `zether`, the pool crate; ARCH-POS-0030 `ark-*`)
+  { id = "RUSTSEC-2024-0388", reason = "derivative: proc macro of ark-crypto-primitives 0.5 and jf-pcs, build-time only; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
+  { id = "RUSTSEC-2025-0055", reason = "tracing-subscriber 0.2.25 via ark-relations 0.5: nothing here installs a subscriber or logs input; exit a Jellyfish release on arkworks 0.6 (ARCH-POS-0030 `ark-*`); review by 2027-02-28" },
 ]
 
 [licenses]
@@ -100,3 +104,10 @@ deny = [{ crate = "aes", deny-multiple-versions = true }, { crate = "curve25519-
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+# zether-pool L3 Task 1 (plan review U-16): exactly the pinned git sources of clients/zether-prover/pool/deny.toml, no other.
+# Jellyfish is published from git only; its crates pull two git crates of the same owner (feature `zether`, the pool crate).
+allow-git = [
+  "https://github.com/EspressoSystems/jellyfish",
+  "https://github.com/espressosystems/espresso-systems-common",
+  "https://github.com/arkworks-rs/spongefish.git",
+]

@@ -1,0 +1,13 @@
+{
+  "name": "a commit record that is null (C-6)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "commitOf(1)": null
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": "TreeReadCorrupted"
+  }
+}

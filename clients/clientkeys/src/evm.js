@@ -266,7 +266,7 @@ const DOMAIN_TYPE = [
   { name: "verifyingContract", type: "address" },
 ];
 // The salted domain of every contract on `MetaTxBase` (CTR-MTX-0002, CLI-SGN-0033) and its generic struct (CTR-MTX-0015).
-const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: "salt", type: "bytes32" }];
+export const SALTED_DOMAIN_TYPE = [...DOMAIN_TYPE, { name: "salt", type: "bytes32" }];
 const ZERO_ADDRESS = "0x" + "00".repeat(20);
 const ZERO_ID = "0x" + "00".repeat(32);
 const fields = (list) =>
@@ -292,7 +292,7 @@ const relayFeeOf = (id) =>
 const PAYEE_FEE = "uint256 fee,address feeRecipient,uint256 validUntil";
 
 // Every struct a signed type nests or an entry takes (Appendix X.2). The last group is calldata only, never signed.
-const STRUCTS = Object.fromEntries(
+export const STRUCTS = Object.fromEntries(
   Object.entries({
     // the order's sell side (CTR-DEX-0013, CTR-DEX-0025: ids as bytes32) and an outside token's `DexOrder` (CTR-DEX-0018)
     // ua-mtx-merge (R12, R39, R46): the token's address `TradeOrder`, `WrapOrder` and `MetaTransfer` left; `TradeOrder` stays
@@ -310,6 +310,15 @@ const STRUCTS = Object.fromEntries(
     PqzTransferArgs:
       "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 toUA,bytes32 beneficiaryUA,bytes16 salt," +
       "bytes32 ownTag,bytes u,bytes vTo,bytes vFrom,bytes vAuditor,bytes uFrom,bytes sealedMemo,PqzOpening openingTo,PqzOpening openingAuditor",
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13; a field its form does not use is empty or 0
+    PqzPayWithTaxArgs:
+      "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA," +
+      "bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount," +
+      "bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap," +
+      "uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee," +
+      "bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax," +
+      "bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee," +
+      "PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor",
     PqzOpening: "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed",
     PqzLeg: "bytes32 ua,bytes v,bytes vAuditor",
     PqzMultiArgs:
@@ -327,6 +336,11 @@ const STRUCTS = Object.fromEntries(
       "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee," +
       "G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo",
     ZetherBurn: "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom",
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11); `relayFee` all `O` without a hidden fee leg
+    ZetherTaxPay:
+      "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo," +
+      "ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax",
     Envelope: `address from,${E}`,
     UAEnvelope: `bytes32 from,${E}`,
     InnerSig: "uint16 index,bytes sig",
@@ -343,6 +357,10 @@ const STRUCTS = Object.fromEntries(
     WrapLimit: "uint24 perUser,uint64 tokenWide,uint32 period",
     WrapLegLimits:
       "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong",
+    // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    PqzPoolDigest: "uint256 w0,uint256 w1",
+    // PQP-0081: a PQZ pool entry's delivery, unsigned in the call and signed as a member of `UAPqzPoolDepositHidden`
+    PqzPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
     // round 3r (spec 2026-11-10-admin-not-owner.md §5.4): a release env, nested in the router's three publishes (EIP-712: each
     // array the keccak256 of its 32-byte words); `ReleaseApproval` the class approval entry's one static struct (calldata only:
     // the struct `UAApproveRelease` signs its words flat)
@@ -358,6 +376,23 @@ const STRUCTS = Object.fromEntries(
     PqzVerdict:
       "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil",
     PqzSignedVerdict: "PqzVerdict pqzVerdict,UASig sig",
+    // ZAP-0055: a pool entry's delivery, unsigned; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    ZetherPoolDelivery: "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo",
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit's signed statement (its `transfer` the `ZetherMulti` the
+    // transfer entries sign), and its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067); the token hashes the link into
+    // the signed `sigmaHash`
+    ZetherPoolDepositHiddenStatement:
+      "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock",
+    ZetherPoolOpeningPok: "G1 a,uint256 zV,uint256 zR0,uint256 zR1",
+    ZetherPoolSigma: "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok",
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ZetherPoolPayWithTax:
+      "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee," +
+      "uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi," +
+      "uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass",
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
+    ZetherPoolRagequitStatement:
+      "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock",
   }).map(([name, list]) => [name, fields(list)]),
 );
 
@@ -385,6 +420,7 @@ const TOKENS = [...NORMAL, ...WRAPPED];
 const ZETHER = ["NormalZetherToken", "WrappedZetherToken"];
 const PQZ = ["NormalPqzToken", "WrappedPqzToken"];
 const CONFIDENTIAL = [...ZETHER, ...PQZ];
+const PQZ_REGULATED = ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"];
 const WRAPPED_CONFIDENTIAL = ["WrappedZetherToken", "WrappedPqzToken"];
 const WALLET = ["MandateWallet"];
 const ACCOUNT = ["SmartKeyAccount"];
@@ -424,7 +460,18 @@ const asTradeOrder = ({ wrappedToken, minMinted, ...o }) => ({
 // The parameters after the envelope where they are not the struct's own fields in order (Appendix X.3). `pqzAuth` and
 // `ownerSig` are signatures of their own, so never inside a signed struct (Appendix X.1).
 const pqzAuthOf = (x) => ["UASig", uaSigOf(x.pqzAuth, "pqzAuth")];
-const pqzOp = (args) => (m, x) => [[args, m.args], ["bytes", m.proof], pqzAuthOf(x), ["bytes", m.accHint]];
+// ABS-0010: a confidential payment names its auditor (0 for none), that auditor's key version and which side's assignment the token
+// checks it against
+const PQZ_AUDITOR_WORDS = "bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck";
+const pqzPayOp = (args) => (m, x) => [
+  [args, m.args],
+  ["bytes32", m.auditorUA],
+  ["uint64", m.auditorKeyVersion],
+  ["uint8", m.auditorCheck],
+  ["bytes", m.proof],
+  pqzAuthOf(x),
+  ["bytes", m.accHint],
+];
 const pqzUnshield = (m, x) => [
   ["PqzBurnArgs", m.args],
   ["Payout", m],
@@ -439,8 +486,12 @@ const pqzUnwrap = (m, x) => [
   pqzAuthOf(x),
   ["bytes", m.accHint],
 ];
-const zetherOp = (args) => (m) => [
+// ABS-0001 (Zether, ABS-0011): a confidential payment names its auditor (0 for none) and which side's assignment the token checks it against
+const AUDITOR_WORDS = "bytes32 auditorUA,uint8 auditorCheck";
+const zetherPayOp = (args) => (m) => [
   [args, m.args],
+  ["bytes32", m.auditorUA],
+  ["uint8", m.auditorCheck],
   ["bytes", m.proof],
 ];
 const PQZ_TAIL = "bytes proof,bytes accHint";
@@ -524,31 +575,55 @@ const OPS = {
   Execute: { fields: "address target,uint256 value,bytes data", on: ACCOUNT, accountSig: true },
   // PQZ (Appendix X.3; `Payout` as C0 found: the flat `amount, recipient` does not compile there, evm-size-levers.md §7)
   UAPqzTransferSingle: {
-    fields: `PqzTransferArgs args,${PQZ_TAIL}`,
+    fields: `PqzTransferArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferSingle",
-    args: pqzOp("PqzTransferArgs"),
+    args: pqzPayOp("PqzTransferArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransferSingleCompact: {
-    fields: `PqzTransferArgs args,${PQZ_TAIL}`,
+    fields: `PqzTransferArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferSingleCompact",
-    args: pqzOp("PqzTransferArgs"),
+    args: pqzPayOp("PqzTransferArgs"),
+    tail: pqzVerdictTail,
+  },
+  // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1: op 1 to `POOL_SINK` with the note's commitment and its
+  // delivery, the verdict last as op 1's
+  UAPqzPoolDepositHidden: {
+    fields: `PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,${PQZ_TAIL}`,
+    on: PQZ,
+    entry: "PoolDepositHidden",
+    args: (m, x) => [
+      ["PqzTransferArgs", m.args],
+      ["PqzPoolDigest", m.commitment],
+      ["PqzPoolDelivery", m.delivery],
+      ["bytes", m.proof],
+      pqzAuthOf(x),
+      ["bytes", m.accHint],
+    ],
+    tail: pqzVerdictTail,
+  },
+  // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
+  UAPqzPayWithTax: {
+    fields: `PqzPayWithTaxArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
+    on: PQZ_REGULATED,
+    entry: "ConfidentialPayWithTax",
+    args: pqzPayOp("PqzPayWithTaxArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransfer: {
-    fields: `PqzMultiArgs args,${PQZ_TAIL}`,
+    fields: `PqzMultiArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransfer",
-    args: pqzOp("PqzMultiArgs"),
+    args: pqzPayOp("PqzMultiArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzTransferCompact: {
-    fields: `PqzMultiArgs args,${PQZ_TAIL}`,
+    fields: `PqzMultiArgs args,${PQZ_AUDITOR_WORDS},${PQZ_TAIL}`,
     on: PQZ,
     entry: "ConfidentialTransferCompact",
-    args: pqzOp("PqzMultiArgs"),
+    args: pqzPayOp("PqzMultiArgs"),
     tail: pqzVerdictTail,
   },
   UAPqzUnshield: {
@@ -567,22 +642,22 @@ const OPS = {
   },
   // Zether (Appendix X.3)
   UAZetherTransferSingle: {
-    fields: "ZetherSingle args,bytes proof",
+    fields: `ZetherSingle args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferSingle",
-    args: zetherOp("ZetherSingle"),
+    args: zetherPayOp("ZetherSingle"),
   },
   UAZetherTransfer: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransfer",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherTransferCompact: {
-    fields: "ZetherMulti args,bytes proof",
+    fields: `ZetherMulti args,${AUDITOR_WORDS},bytes proof`,
     on: ZETHER,
     entry: "ConfidentialTransferCompact",
-    args: zetherOp("ZetherMulti"),
+    args: zetherPayOp("ZetherMulti"),
   },
   UAZetherUnshield: {
     fields: "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof",
@@ -604,6 +679,13 @@ const OPS = {
       ["Unwrap", m.unwrap],
       ["bytes", m.proof],
     ],
+  },
+  // ZTX-0020: the regulated kinds 10 and 11 sign in the base kinds' domains
+  UAZetherPayWithTax: {
+    fields: `ZetherTaxPay args,${AUDITOR_WORDS},bytes proof`,
+    on: ZETHER,
+    entry: "ConfidentialPayWithTax",
+    args: zetherPayOp("ZetherTaxPay"),
   },
   UARollOverSigned: {
     fields: "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock",
@@ -722,6 +804,74 @@ const OPS = {
       ["UASig", uaSigOf(sig)],
     ],
   },
+  // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the token
+  // reads `chainUid` and hashes `x.delivery` into `deliveryHash` itself; the call takes neither word
+  ZetherPoolDepositPublic: {
+    raw:
+      "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash," +
+      "uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolDepositPublic",
+    call: (m, sig, x) => [
+      ["bytes32", m.depositor],
+      ["uint64", m.denomination],
+      ["bytes32", m.rightPair],
+      ["bytes16", m.salt],
+      ["uint64", m.nonce],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor (purpose `zether-pool`); the call
+  // takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, `x.transferProof`, `x.sigma`,
+  // `x.depositProof`, `x.delivery`; the token reads `chainUid`, derives `depositor` and `label`, and hashes the delivery, the two
+  // proofs and the Σ link into the signed words itself
+  ZetherPoolDepositHidden: {
+    raw: "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash",
+    on: ZETHER,
+    entry: "mtxPoolDepositHidden",
+    call: (m, sig, x) => [
+      ["ZetherMulti", m.statement.transfer],
+      ["bytes", required(x.transferProof, "the transfer proof")],
+      ["bytes32", m.statement.leaf],
+      ["ZetherPoolSigma", required(x.sigma, "the Σ link")],
+      ["bytes", required(x.depositProof, "the deposit proof")],
+      ["ZetherPoolDelivery", required(x.delivery, "the delivery")],
+      ["uint64", m.statement.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor (purpose `zether-pool`); the
+  // call takes five members of the signed statement and, unsigned, `x.proof`; the token reads `chainUid` and hashes the proof
+  // into the signed `proofHash` itself
+  ZetherPoolRagequit: {
+    raw: "ZetherPoolRagequitStatement statement,bytes32 proofHash",
+    on: ZETHER,
+    entry: "mtxPoolRagequit",
+    call: (m, sig, x) => [
+      ["bytes32", m.statement.label],
+      ["uint32", m.statement.leafIndex],
+      ["uint64", m.statement.amount],
+      ["bytes32", m.statement.nullifier],
+      ["uint64", m.statement.validUntilBlock],
+      ["bytes", required(x.proof, "the proof")],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
+  // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
+  // token reads `chainUid`, the call takes the other three words
+  ZetherPoolAspRoot: {
+    raw: "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock",
+    on: ZETHER,
+    entry: "mtxPoolSetAspRoot",
+    call: (m, sig) => [
+      ["bytes32", m.root],
+      ["uint64", m.seq],
+      ["uint64", m.validUntilBlock],
+      ["UASig", uaSigOf(sig)],
+    ],
+  },
   // CTR-PQZ-0041: the holder's rollover with skip marks on an opening token (purpose `zether-auth`, as `PqzAuth`); `rollSeq` and
   // `rolled` from `pqzAccount(ua, keyVersion)`, `entriesHash` over the entries' contents; the call takes neither
   PqzRollOver: {
@@ -762,6 +912,8 @@ const OPS = {
   UASetGrant: { fields: "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", on: ROUTER },
   UACancelGrant: { fields: "address target,uint8 bit,bytes32 account,bytes32 chainUid", on: ROUTER },
   UADisableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
+  // CTR-GOV-0038: who may be granted a role from now on
+  UASetRoleHolderLevel: { fields: "address target,uint8 level,bytes32 chainUid", on: ROUTER },
   UATransferAdmin: { fields: "address target,bytes32 newAdmin,bytes32 chainUid", on: ROUTER },
   UAAcceptAdmin: { fields: "address target", on: ROUTER },
   UARenounceAdmin: { fields: "address target,bytes32 chainUid", on: ROUTER },
@@ -832,6 +984,17 @@ const OPS = {
   // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
   UASetTaxRate: { fields: "address target,uint32 ratePpm,bytes32 chainUid", on: ROUTER },
   UASetTaxRecipient: { fields: "address target,bytes32 taxRecipient,bytes32 chainUid", on: ROUTER },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
+  UASetConfTaxClass: {
+    fields:
+      "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UARetireConfTaxClass: { fields: "address target,uint8 taxClass,bytes32 chainUid", on: ROUTER },
+  UASetConfMinAmt: { fields: "address target,uint64 minAmt,bytes32 chainUid", on: ROUTER },
+  UASetConfFeeFloors: { fields: "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", on: ROUTER },
+  UASetConfTaxAccount: { fields: "address target,bytes32 account,bytes32 chainUid", on: ROUTER },
+  UASetTaxAccountOf: { fields: "address target,bytes32 seller,bytes32 account,bytes32 chainUid", on: ROUTER },
   // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
   UAPqzSetVerifier: { fields: "address target,bytes32 next,bytes32 chainUid", on: ROUTER },
   UAPqzCancelVerifier: { fields: "address target,bytes32 chainUid", on: ROUTER },
@@ -866,6 +1029,34 @@ const OPS = {
       ["bytes32", m.chainUid],
     ],
   },
+  // the auditor list (ABS-0003 to ABS-0006), bit 32 too: a PQZ enrolment names the auditor's UA, its consent over `AuditorListConsent`
+  // beside it; a Zether one signs the key, its proof over `AuditorListConsent` beside it; enable, disable and the three assignments
+  // name UAs and a group only
+  UAEnrolAuditorUA: {
+    fields: "address target,bytes32 auditor,bytes32 chainUid",
+    on: ROUTER,
+    args: (m, x) => [
+      ["address", m.target],
+      ["bytes32", m.auditor],
+      ["UASig", uaSigOf(consentOf(x, "consent"), "consent")],
+      ["bytes32", m.chainUid],
+    ],
+  },
+  UAEnrolAuditorKey: {
+    fields: "address target,bytes key,bytes32 chainUid",
+    on: ROUTER,
+    args: (m, x) => [
+      ["address", m.target],
+      ["bytes", m.key],
+      ["bytes", consentOf(x, "pop")],
+      ["bytes32", m.chainUid],
+    ],
+  },
+  UAEnableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UADisableAuditor: { fields: "address target,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditor: { fields: "address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
+  UASetUaAuditorGroup: { fields: "address target,bytes32 ua,uint32 group,bytes32 chainUid", on: ROUTER },
+  UASetGroupAuditor: { fields: "address target,uint32 group,bytes32 auditorUA,bytes32 chainUid", on: ROUTER },
   // group 3l (wrap limits spec §9): the owner's limits on a hybrid of the wrapped kinds (two calls when it relaxes the wrap side
   // or tightens the unwrap side) and bit 26's membership
   UASetWrapLimits: {
@@ -885,6 +1076,15 @@ const OPS = {
   UASetAllowed: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UASetDenied: { fields: "address target,bytes32[] accounts,bool on,bytes32 chainUid", on: ROUTER },
   UAEnableFeature: { fields: "address target,uint8 bit,bytes32 chainUid", on: ROUTER },
+  // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape (`path` empty or 32 digests, `siblings` 32 words)
+  UAPqzPoolExclude: {
+    fields: "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid",
+    on: ROUTER,
+  },
+  UAZetherPoolExclude: {
+    fields: "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid",
+    on: ROUTER,
+  },
   // round 3r (CTR-GOV-0023, spec 2026-11-10-admin-not-owner.md §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its
   // envs, the release approvals of §5.6, the revoke, the deprecations, the kind switches, the directory of §13.3) and of a
   // `ComplianceRegistry` (its KYC providers; the rows by the admin or a provider); `target` the factory or the registry, the
@@ -936,16 +1136,42 @@ const OPS = {
   },
   // CTR-GOV-0027: the entries one named struct (`ChainEntries`, nested EIP-712), then the factory's chain word
   UASetChainEntries: { fields: "address target,ChainEntries entries,bytes32 chainUid", on: ROUTER },
-  // The statement's header words verbatim (purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
+  // The statement's header words verbatim, the body's and the proof's keccak256 (`proofHash`, ARCH-POS-0033: signed after
+  // proving; purpose `zether-auth`); signed into `pqzAuth`, no entry of its own.
   // The new auditor's consent (set-auditor spec §5.2): typed under the token's own domain, signed by the new auditor (PQZ: its
   // `UASig` under `PURPOSE_AUDITOR_CONSENT`; Zether: the proof of possession of its key over the digest); no entry of its own
+  // ZPX-0003 (pool taxed payment): the context the taxed withdraw's PLONK proof, links and opening proofs are made over; nobody
+  // signs it and it has no entry of its own
+  ZetherPoolPayWithTaxCtx: {
+    raw: "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash",
+    on: ZETHER,
+  },
   AuditorConsent: { raw: "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", on: [...ZETHER, ...PQZ] },
+  // ABS-0006: the consent of an auditor to a token's list, likewise
+  AuditorListConsent: {
+    raw: "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid",
+    on: [...ZETHER, ...PQZ],
+  },
   PqzAuth: {
     raw:
       "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary," +
       "uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn," +
-      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash",
+      "bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash," +
+      PQZ_AUDITOR_WORDS,
     on: PQZ,
+  },
+  // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`, `pqzAuth` of `UAPqzPayWithTax`): the header
+  // words, the twelve words of the rule block, the class, the body and the proof by hash, the named auditor (ABS-0010); no entry of its own
+  PqzTaxAuth: {
+    raw:
+      "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from," +
+      "bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p," +
+      "uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt," +
+      "bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor," +
+      "uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId," +
+      "bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash," +
+      PQZ_AUDITOR_WORDS,
+    on: PQZ_REGULATED,
   },
 };
 
@@ -1038,10 +1264,14 @@ function defineOp(name, def) {
   };
 }
 
-/** The PQZ debits by primary type (`checkPqzDebit`): op 1, op 7, the burn; the unwrap form is never a refresh. */
+/** `POOL_SINK` (PQP-0005): the reserved id step 1 of a pool deposit names as `toUA`. */
+export const POOL_SINK = hex(keccak_256(utf8ToBytes("scaas.pqz.pool.sink.v1")));
+
+/** The PQZ debits by primary type (`checkPqzDebit`): op 1, op 7, the burn, the pool's step 1; the unwrap form is never a refresh. */
 const PQZ_DEBITS = Object.freeze({
   UAPqzTransferSingle: "single",
   UAPqzTransferSingleCompact: "single",
+  UAPqzPoolDepositHidden: "poolDeposit", // PQP-0020: op 1 to `POOL_SINK`, its own kind: never a migration
   UAPqzTransfer: "multi",
   UAPqzTransferCompact: "multi",
   UAPqzUnshield: "burn",
@@ -1252,6 +1482,12 @@ export const TYPED_OPS = Object.freeze(
  *  too: a wallet hashes what it is shown (spec §6), so an unbound field is handed to it as 0. */
 function canonical(type, v, types) {
   if (type.endsWith("[]")) return (v ?? []).map((x) => canonical(elementType(type), x, types));
+  // CTR-GOV-0034: `T[k]` (`bytes32[32] siblings`) holds exactly k items, never filled or cut
+  const sized = /^(.*)\[(\d+)\]$/.exec(type);
+  if (sized) {
+    if (!Array.isArray(v) || v.length !== Number(sized[2])) refuse(`a ${type} holds ${sized[2]} items`);
+    return v.map((x) => canonical(sized[1], x, types));
+  }
   if (types[type]) {
     for (const k of Object.keys(v ?? {}))
       if (!types[type].some((f) => f.name === k)) refuse(`${k} is not a field of ${type}`);
@@ -1290,7 +1526,8 @@ function canonical(type, v, types) {
   if (!uintN) refuse(`${type} is not a supported field type`);
   const bits = Number(uintN[1]);
   const numeric = typeof v !== "object" && /^(0x[0-9a-fA-F]+|[0-9]+)$/.test(String(v));
-  if (v != null && !numeric) refuse(`${v} is not a ${type}`);
+  // review R2 E-8: a JS number past 2^53 is already rounded (9007199254740993 reads as …992): digits or a bigint only
+  if ((v != null && !numeric) || (typeof v === "number" && !Number.isSafeInteger(v))) refuse(`${v} is not a ${type}`);
   const n = BigInt(v ?? 0);
   if (n >= 1n << BigInt(bits)) refuse(`${n} is out of range for a ${type}`);
   return bits <= 32 ? Number(n) : String(n);
@@ -1575,7 +1812,7 @@ function toBase(amount, decimals) {
   return BigInt(m[1] + (m[2] || "").padEnd(decimals, "0"));
 }
 
-function salted({ name, contract, chainId, chainUid }) {
+export function salted({ name, contract, chainId, chainUid }) {
   const salt = chainUid instanceof Uint8Array ? hex(chainUid) : String(chainUid);
   if (!/^0x[0-9a-fA-F]{64}$/.test(salt)) refuse("the chain_uid is not 32 bytes");
   return { name, version: "1", chainId: String(chainId), verifyingContract: contract, salt: salt.toLowerCase() };
@@ -2416,7 +2653,8 @@ export function checkOp(
 
 /** Group 3h (pqz-proof-path spec §3.1, PP-3, C4): a holder's tag of its own debit. `K = HKDF-SHA256(ikm = seed32, salt = "", info =
  *  "PQZ/owntag/v1", 32)`, `seed32` the PQZ key seed of the version debited (`pqzKeySeed`); `ownTag = HMAC-SHA256(K, chainUid(32) ‖
- *  token(20) ‖ fromUA(32) ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))`, `P` the stored packed form and `u` the debit's `u_0`
+ *  token(20) ‖ fromUA(32) ‖ sendCounter(32) ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word as it stands (owner
+ *  2026-12-02: no width conversion, no bound below the word), `P` the stored packed form and `u` the debit's `u_0`
  *  (op 1, op 7) or `u'` (burn, refresh, unwrap), and on a token with the sealed opening op 1's `u_f` (spec K3-0002: the ciphertext the
  *  holder later decrypts; `pqzKeyHandle` in src/pqzopen.js checks it before the secret is used); `ctHash` may be given for
  *  `keccak256(P(u) ‖ P(v_f))`. Authorship, not inclusion:
@@ -2424,14 +2662,10 @@ export function checkOp(
  *  and `ownTag` hex; `key` a fresh `Uint8Array`, SECRET (it recognises every own-tag of this seed version, so whoever holds it
  *  links the holder's debits): never log or store it, wipe it (`key.fill(0)`) when done; only the vector generator reads it. */
 export function pqzOwnTag({ seed32, chainUid, token, fromUA, sendCounter, pu, pvf, ctHash }) {
-  const n = BigInt(sendCounter);
-  if (n < 0n || n >= 1n << 32n) refuse("sendCounter: be32, below 2^32");
   const ct = ctHash !== undefined ? asBytes(ctHash) : keccak_256(concatBytes(asBytes(pu), asBytes(pvf)));
   if (fromHex(token).length !== 20 || ct.length !== 32) refuse("token is 20 bytes, the ciphertext hash 32");
   const key = hkdf(sha256, asBytes(seed32), new Uint8Array(0), utf8ToBytes("PQZ/owntag/v1"), 32);
-  const be32 = new Uint8Array(4);
-  new DataView(be32.buffer).setUint32(0, Number(n));
-  const message = concatBytes(bytes32(chainUid), fromHex(token), bytes32(fromUA), be32, ct);
+  const message = concatBytes(bytes32(chainUid), fromHex(token), bytes32(fromUA), word(sendCounter), ct);
   return { key, message: hex(message), ownTag: hex(hmac(sha256, key, message)) };
 }
 
@@ -2470,15 +2704,53 @@ export function pqzDebitRecordOf(w0, w1, counter) {
   return r;
 }
 
-/** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ u8(n)`.
+/** PFS-0003: the origin of the payment a PQZ payment's blob credits, read from the end of its `data` (no STOP byte, the count of its
+ *  key versions the last byte), the kind last: a balance's `fromUA(32) ‖ be8(sendCounter) ‖ 1` as `{ kind: 1, fromUA, sendCounter,
+ *  length: 41 }`, a pool payout's nullifier (its eight words) and 2 as `{ kind: 2, nullifier, length: 65 }`. Another kind, a blob
+ *  written before the origin included, is refused as `BLOB_ORIGIN`. */
+export function pqzOriginOf(data) {
+  const end = data.length - 2;
+  const kind = data[end];
+  if (kind === 1 && end >= 40) {
+    const sendCounter = new DataView(data.buffer, data.byteOffset + end - 8, 8).getBigUint64(0);
+    return { kind, fromUA: hex(data.subarray(end - 40, end - 8)), sendCounter, length: 41 };
+  }
+  if (kind === 2 && end >= 64) return { kind, nullifier: hex(data.subarray(end - 64, end)), length: 65 };
+  return refuse("BLOB_ORIGIN: the blob does not name the payment it credits (PFS-0003)");
+}
+
+/** PFS-0011, PFS-0015: a PQZ entry's pointer word (`entryPtr[entryRef]`, slot 9 of `scaas.pqz`): the blob's address in the low 20
+ *  bytes and, of a taxed payment, the versions of its landing above it, 2 bytes each (0: that subject was never set), then
+ *  whether the public fee was charged. Any other bit set is refused as `ENTRY_PTR`. */
+export function pqzEntryPtrOf(word) {
+  const w = BigInt(word);
+  const version = (byte) => Number((w >> BigInt(8 * byte)) & 0xffffn);
+  if (w >> 225n) refuse("ENTRY_PTR: bits above the public fee's flag");
+  return {
+    blob: "0x" + (w & ((1n << 160n) - 1n)).toString(16).padStart(40, "0"),
+    termsVersion: version(20),
+    minAmtVersion: version(22),
+    feeFloorsVersion: version(24),
+    verifierFeeVersion: version(26),
+    publicFee: w >> 224n === 1n,
+  };
+}
+
+/** Group 3h (spec §3.2): the tail of a PQZ op blob, read from its last byte: `… ‖ P(v_f) ‖ ownTag(32) ‖ be64 kv[0..n) ‖ [origin] ‖
+ *  u8(n)`, `origin` (`pqzOriginOf`; null here for a blob that credits nobody) where `n` is not 0.
  *  `code` is the SSTORE2 pointer's code (a STOP byte, then the data); `R` is the data before `P(v_f)`. On a token with the
  *  sealed opening (`opening: true`, CTR-PQZ-0040) an op blob is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ tail`: the `n` openings of
  *  1,648 B sit between `P(v_f)` and the tail (Fable P2-2). `vfEnd` is where `P(v_f)` ends in either form; `pqzOpeningBlobOf`
- *  (src/pqzopen.js) reads every field of an opening blob. */
-export function pqzBlobTailOf(code, { opening = false } = {}) {
+ *  (src/pqzopen.js) reads every field of an opening blob. `part`: `taxedBlob(address).part` (PTX-0034), 1 the main blob of a
+ *  taxed payment, whose tail is an op blob's; 2 its fee blob, no own debit and without an `ownTag`, refused: its bytes end
+ *  as a tail does, so only the record tells it. */
+export function pqzBlobTailOf(code, { opening = false, part = 0 } = {}) {
+  if (Number(part) === 2) refuse("TAX_FEE_BLOB: the fee blob of a taxed payment has no ownTag tail");
+  if (Number(part) !== 0 && Number(part) !== 1) refuse("taxedBlob: part is 0, 1 or 2");
   const d = asBytes(code).subarray(1);
   const n = d.length ? d[d.length - 1] : 0;
-  const tailLen = 33 + 8 * n;
+  const origin = n ? pqzOriginOf(d) : null;
+  const tailLen = 33 + 8 * n + (origin?.length ?? 0);
   const openingsLen = opening ? 1648 * n : 0;
   if (!d.length || n > 9 || d.length < tailLen + openingsLen)
     refuse("not a PQZ op blob of release 3h: its tail does not fit");
@@ -2488,6 +2760,7 @@ export function pqzBlobTailOf(code, { opening = false } = {}) {
   return {
     ownTag: hex(d.subarray(at, at + 32)),
     kv,
+    origin,
     n,
     tailLen,
     openingsLen,
@@ -2521,8 +2794,9 @@ export function pqzDebitProofOf({ topics, data }) {
 
 /** Group 3g (KV-8, KV-9): what a wallet checks of a PQZ debit against the debited UA's current version (`pqzKeyOf(fromUA)`), before
  *  it signs. `keyVersion == current`: every debit, a self-transfer refused (`SelfTransfer`). Stale: only the migration (op 1 to
- *  itself) and a refresh (a burn of 0 with no recipient) (`StaleKeyVersion`). Above current: `KeyVersionUnknown`. Returns
- *  `{ kind: 'debit' | 'migration' | 'refresh', keyVersion, current, show }`, `show` what the wallet shows. */
+ *  itself) and a refresh (a burn of 0 with no recipient) (`StaleKeyVersion`). Above current: `KeyVersionUnknown`. The pool's
+ *  hidden deposit (PQP-0020) pays `POOL_SINK` only (`PoolSinkRequired`, as the contract), at the current version only. Returns
+ *  `{ kind: 'debit' | 'migration' | 'refresh' | 'poolDeposit', keyVersion, current, show }`, `show` what the wallet shows. */
 export function checkPqzDebit(td, { current }) {
   const op = PQZ_DEBITS[td?.primaryType];
   if (!op) refuse("this is not a PQZ debit");
@@ -2530,6 +2804,10 @@ export function checkPqzDebit(td, { current }) {
   const [v, cur] = [BigInt(keyVersion), BigInt(current)];
   if (v > cur) refuse(`KeyVersionUnknown: version ${v} is above the current version ${cur}`);
   const debit = { keyVersion: v, current: cur };
+  if (op === "poolDeposit") {
+    if (!same(toUA, POOL_SINK)) refuse("PoolSinkRequired: a pool deposit pays the pool's sink, no other payee");
+    if (v === cur) return { ...debit, kind: "poolDeposit", show: `deposits from version ${v} into the pool` };
+  }
   if (op === "single" && same(fromUA, toUA)) {
     if (v === cur) refuse("SelfTransfer: a transfer to yourself at the current version");
     return { ...debit, kind: "migration", show: `moves the balance of version ${v} to version ${cur}` };
@@ -2864,9 +3142,9 @@ export function bidMinBase(minFill, amount, receiveAmount) {
   return (uint(minFill, "minFill") * uint(receiveAmount, "the price") + a - 1n) / a;
 }
 
-// The governance bits 0-32 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031): name and type. The disclosure sentences are the file's,
+// The governance bits 0-34 (spec 2026-11-02-governance §1.2; bit 22 CTR-GOV-0020; bit 23 pay-meta-tax §6.1; bit 24 PQZ proof path §5; bits 25-27 wrap limits §2; bits 8, 9 the token's lists and 28 KYC, CTR-GOV-0024; 29 CLOSED_MARKETS, CTR-DEX-0032; 30 BURNER, CTR-GOV-0029; 31 SUPPLY_CAP_ADJUSTABLE, CTR-GOV-0030; 32 AUDITOR, CTR-GOV-0031; 33 RELAY_FEE_MIN, CTR-GOV-0035; 34 TAX_ACCOUNT, CTR-GOV-0036): name and type. The disclosure sentences are the file's,
 // smartcontracts/vectors/governance/governance_bits.json, which the app reads; test/governance-bits.test.js holds this table to it.
-// Bits 33-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
+// Bits 35-127 are free; bits 128-255 are the application contract's own, the word is its bitLabel(bit) (CTR-GOV-0010's Change).
 export const GOVERNANCE_BITS = Object.freeze(
   [
     ["PAYABLE", "capability"],
@@ -2907,6 +3185,9 @@ export const GOVERNANCE_BITS = Object.freeze(
     ["SUPPLY_CAP_ADJUSTABLE", "capability"],
     // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
     ["AUDITOR", "power"],
+    // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): the hidden relayer fee's minimums, the per-seller tax account (10 to 13)
+    ["RELAY_FEE_MIN", "power"],
+    ["TAX_ACCOUNT", "power"],
   ].map(([name, type], bit) => Object.freeze({ bit, name, type })),
 );
 

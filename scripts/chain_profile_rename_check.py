@@ -53,6 +53,7 @@ SCAN = [
     "docs/clients/",
     "docs/integration.md",
     "docs/decisions.md",
+    "docs/decisions/",
     "docs/networks/",
     "docs/audit/prompts/",
     "docs/superpowers/specs/2026-11-17-scaas-sdk.md",
@@ -102,11 +103,14 @@ EXEMPT = [
         "*",
         r"\[profile\.|profile\.(release|dev|test|bench)\b|--profile (release|dev|deployer)|FOUNDRY_PROFILE|WRAPLIMITS_PROFILE",
     ),
-    ("*", r"(?i)\bfoundry profiles?\b|profiling|browser profile|~/\.profile|\bcli-profile\b"),
+    (
+        "*",
+        r"(?i)\bfoundry profiles?\b|\bcompose profiles?\b|COMPOSE_PROFILES|profiling|browser profile|~/\.profile|\bcli-profile\b",
+    ),
     # the user profiles (spec 2026-11-27-user-profiles): "UserProfile", "user_profile", "user profile", their store and codes
     (
         USER,
-        r"(?i)user[ _-]?profiles?|scaas[_-]profile|OpenProfile|ProfileKeys|ProfileUnlock|ProfileSdkConfig|ProfilesConfig",
+        r"(?i)user[ _-]?profiles?|scaas[_.-]profile|OpenProfile|ProfileKeys|ProfileUnlock|ProfileSdkConfig|ProfilesConfig",
     ),
     (
         USER,
@@ -127,6 +131,12 @@ EXEMPT = [
     ("clients/scaas-sdk/tests/user_profile.rs", ""),
     ("clients/scaas-sdk/runs/2026-11-2[78]-user-profiles-*", ""),
     ("clients/pqchat-core/src/profile_store.rs", ""),
+    # user-profiles plan W7: the FRB surface of the user profiles; the generated bindings, whose doc text is the SDK's own
+    # source (scanned above) and whose old names stay checked
+    ("clients/scaas-sdk/ffi/src/api/user_profile.rs", ""),
+    ("clients/scaas-sdk/src/profile_binding.rs", ""),
+    ("clients/scaas-sdk/bindings/*/generated/*", r"(?i)\bprofiles?\b"),
+    ("clients/scaas-sdk/bindings/dart/lib/src/rust/*", r"(?i)\bprofiles?\b"),
     ("clients/pqchat-core/tests/profile_store.rs", ""),
     # the node's own `profile` (public or private, MESH R76) and the `pqz` job profile: not a chain profile (§15)
     ("scaas-node/node.example.toml", r"^# profile = "),
@@ -155,7 +165,7 @@ EXEMPT = [
     # the CLI's profile commands (plan W6, spec §13): the group `profile`, its flags and descriptors, its stderr lines, the
     # root's files, and the CLI's handle of the open profile
     (USER, r"[\"`](--)?(new-)?profile(-[a-z]+)*[\"` ]|`(--)?(new-)?profile(-[a-z]+)*`|profile (event|line)|profile: "),
-    (USER, r"profiles\.json|profile\.envelope"),
+    (USER, r"profiles\.json|profile\.(envelope|head)"),
     ("clients/scaas-cli/*", r"\"profiles\"|\.profile\b"),
     (
         "clients/scaas-cli/*",
@@ -182,6 +192,10 @@ EXEMPT = [
     # the user profiles' and the Matrix client's own docs: "profile" there is a user or Matrix profile
     ("docs/audit/prompts/prompt-scaas-profile.md", ""),
     ("docs/clients/scaas-matrix.md", ""),
+    # the register's entries of the user-profile families and of section 42 (one file per entry since the split)
+    ("docs/decisions/CLI-UPR-*.md", ""),
+    ("docs/decisions/CLI-MTX-*.md", ""),
+    ("docs/decisions/CLI-TUI-*.md", ""),
     ("docs/audit/prompts/prompt-scaas-matrix.md", ""),
     # a vector row's reason text (vectors/ua kinds), compared by the test: not one of §15's vectors
     ("smartcontracts/evm/test/ua/UARegistry.t.sol", r"hedera-native outside a Hedera profile"),

@@ -54,7 +54,7 @@ fn multi(curve: &str) -> Value {
     );
     json!({
         "curve": curve, "key": key(0), "chainId": 31337, "chainUid": UID, "token": TOKEN, "sendCounter": 4, "accSeq": 1,
-        "validUntilBlock": 100, "acc": acc, "balance": 5000, "includeWitness": true, "yAud": y(curve, 9), "disclosureMode": "compact",
+        "validUntilBlock": 100, "acc": acc, "balance": 5000, "includeWitness": true, "yAud": y(curve, 9), "auditorUA": ua(curve, 9), "disclosureMode": "compact",
         "recipients": [{"yTo": y(curve, 1), "amount": 1200}, {"yTo": y(curve, 2), "amount": 0},
                        {"yTo": y(curve, 3), "amount": 77}],
     })
@@ -172,7 +172,7 @@ fn recover_commit_reveal_calldata_without_keys() {
 #[test]
 fn recover_an_opt_out() {
     let mut req = multi(BN);
-    req["yAud"] = Value::Null;
+    (req["yAud"], req["auditorUA"]) = (Value::Null, Value::Null);
     let t = ok("proveTransferMulti", &req);
     let mut q = from_storage(BN, &t, UID);
     q["yAud"] = Value::Null;
@@ -249,14 +249,14 @@ fn modes_in_the_request() {
     let t = ok("proveTransferMulti", &req);
     assert_eq!(t["mode"], json!("bundle"));
     let default = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransfer({},bytes)",
+        "mtxConfidentialTransfer({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(sel(&t), default, "mtxConfidentialTransfer, the default");
     let mut h = req.clone();
     h["mode"] = json!("compact");
     let compact = hex::encode(zether_prover::envelope::selector(&format!(
-        "mtxConfidentialTransferCompact({},bytes)",
+        "mtxConfidentialTransferCompact({},bytes32,uint8,bytes)",
         zether_prover::envelope::multi_type()
     )));
     assert_eq!(
@@ -289,7 +289,7 @@ fn modes_in_the_request() {
     let mut a = req.clone();
     a["auditorMode"] = json!("none");
     assert!(err("proveTransferMulti", &a).contains("AuditorForbidden"));
-    a["yAud"] = Value::Null;
+    (a["yAud"], a["auditorUA"]) = (Value::Null, Value::Null);
     a["auditorMode"] = json!("full");
     assert!(err("proveTransferMulti", &a).contains("AuditorRequired"));
     a["auditorMode"] = json!("optional");
@@ -297,22 +297,24 @@ fn modes_in_the_request() {
 }
 
 /// Review T1 I1, final review I1: over the EIP-7825 cap the refusal names the cap, the measured gas limit at this `M`,
-/// the most recipients the form takes and the cheaper forms that fit (here BLS12-381 commit-reveal with the auditor at
-/// M = 9, direct: at most 8; no cheaper form fits at M = 9).
+/// the most recipients the form takes and the cheaper forms that fit (here a BLS12-381 bundle with the auditor at
+/// M = 15, direct in the relayed column its named auditor takes: at most 14; commit-reveal fits at M = 15).
 #[test]
 fn gas_cap_message() {
     let mut req = multi("bls12381");
-    req["recipients"] = json!((1..=9)
+    req["disclosureMode"] = Value::Null;
+    req["recipients"] = json!((1..=15)
         .map(|a| json!({"yTo": y("bls12381", a), "amount": 1}))
         .collect::<Vec<_>>());
     let e = err("proveTransferMulti", &req);
     for part in [
         "EIP-7825",
         "16777216",
-        "M = 9",
-        "17478898",
-        "at most 8 recipients",
-        "bls12381 compact with the auditor, direct",
+        "M = 15",
+        "16812229",
+        "at most 14 recipients",
+        "bls12381 bundle with the auditor, relayed",
+        "compact with the auditor (~13524745)",
     ] {
         assert!(e.contains(part), "{part}: {e}");
     }
@@ -325,7 +327,7 @@ fn gas_cap_message() {
             .collect::<Vec<_>>());
         let e = err("proveTransferMulti", &bn);
         assert!(
-            e.contains("bn254 bundle with the auditor, direct, M = 9") && e.contains("at most 8"),
+            e.contains("bn254 bundle with the auditor, relayed, M = 9") && e.contains("at most 8"),
             "{e}"
         );
         assert!(e.contains("compact without the auditor (~16381440)"), "{e}");
@@ -333,12 +335,13 @@ fn gas_cap_message() {
 }
 
 /// Review2 C3-2: a relayed build names how it is relayed, so the gas check never takes the `mtxExecute` figures for a
-/// `uaExecute` relay. BLS12-381 compact with the auditor at M = 8 is 15.8 M regular gas relayed through `mtxExecute`, 18.3 M through
-/// an `fndsa512` UA.
+/// `uaExecute` relay. A BLS12-381 bundle with the auditor at M = 14 is 15.8 M regular gas relayed through `mtxExecute`, 18.3 M
+/// through an `fndsa512` UA.
 #[test]
 fn a_relayed_build_names_its_signer_kind() {
     let mut req = multi("bls12381");
-    req["recipients"] = json!((1..=8)
+    req["disclosureMode"] = Value::Null;
+    req["recipients"] = json!((10..=23)
         .map(|a| json!({"yTo": y("bls12381", a), "amount": 1}))
         .collect::<Vec<_>>());
     req["envelopeBinding"] = json!(format!("0x{}", "33".repeat(32)));
@@ -352,7 +355,7 @@ fn a_relayed_build_names_its_signer_kind() {
     );
     req["uaSigner"] = json!("ecdsa");
     ok("proveTransferMulti", &req);
-    // the other accounts.md kinds: 15.85 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
+    // the other accounts.md kinds: 15.78 M relayed + the cap builds under 16.78 M for the light kinds (ed25519 0.21 M,
     // p256 / webauthn-p256 0.4 M), is refused for the heavy ones (slhdsa128s 1.4 M, mldsa44 4.25 M)
     for k in ["ed25519", "p256", "webauthn-p256"] {
         req["uaSigner"] = json!(k);
@@ -376,4 +379,107 @@ fn a_relayed_build_names_its_signer_kind() {
     let mut d = multi("bls12381");
     d["uaSigner"] = json!("ecdsa");
     assert!(err("proveTransferMulti", &d).contains("needs an `envelopeBinding`"));
+}
+
+/// zether-pool L3 Task 22 (ZAP-0053 (1)): the pool branch of the recovery. A commit-reveal deposit to the pool's sink
+/// (one receiver key, the token's `H_pool`; the memo's `toUA_1 = 0`) gives its `v` from the memo, the rebuilt record
+/// equal to the stored one; a non-zero marker and a changed ciphertext word are refused; an ordinary single-leg transfer
+/// keeps the ordinary comparison (its memo made to name `toUA = 0` is refused: the branch needs `H_pool`).
+#[test]
+fn pool_branch_recovers_a_compact_deposit() {
+    use zether_prover::curve::{encode_point, generator, Bls12381, Fr};
+    use zether_prover::elgamal::encrypt;
+    use zether_prover::keys::ZetherKey;
+    use zether_prover::pool::h_pool;
+    use zether_prover::zether::{prepare_pool_deposit, Binding, Header, TransferMode};
+    type C = Bls12381;
+    let token: [u8; 20] = hexb(&json!(TOKEN)).try_into().unwrap();
+    let uid = [0x24u8; 32];
+    let k = ZetherKey::<C>::conf(&[7u8; 64], 60, 0).unwrap();
+    let acc = encrypt(&k.y, 5000, &Fr::<C>::from(99u64)).unwrap();
+    let header = Header {
+        chain_id: 31337,
+        chain_uid: uid,
+        token,
+        binding: Binding::Direct,
+        send_counter: 4,
+        acc_seq: 1,
+        fee: 0,
+        beneficiary: [0; 32],
+        amount: 0,
+        recipient: [0; 32],
+        salt: [0; 16],
+        memo_hash: [0; 32],
+        valid_until_block: 100,
+    };
+    use rand_chacha::rand_core::SeedableRng;
+    let mut rng = rand_chacha::ChaCha20Rng::seed_from_u64(22);
+    let prep = prepare_pool_deposit(
+        &k,
+        header,
+        TransferMode::Hash,
+        h_pool(&uid, &token),
+        1234,
+        zether_prover::curve::G::<C>::default(),
+        acc,
+        5000,
+        &mut rng,
+    )
+    .unwrap();
+    let (rec, memo) = (prep.statement().bundles(), prep.memo().to_vec());
+    let q = |rec: &[u8], memo: &[u8]| {
+        json!({"curve": "bls12381", "key": key(0), "chainId": 31337, "chainUid": hx(&uid), "token": TOKEN,
+            "sendCounter": 4, "entry": hx(rec), "memo": hx(memo)})
+    };
+    // a refusal's text, or "" when the call answers (so a mutant fails the named assertion, not an unwrap)
+    let refused = |v: &Value| {
+        call("recoverTransfer", &v.to_string())
+            .err()
+            .unwrap_or_default()
+    };
+    let r = ok("recoverTransfer", &q(&rec, &memo));
+    assert_eq!(r["legs"][0]["amount"], json!("1234"), "pool deposit's v");
+    assert_eq!(
+        r["bundles"],
+        hx(&rec),
+        "the rebuilt record is the stored one"
+    );
+    // the ordinary branch: a single-leg commit-reveal transfer recovers; its memo's toUA made 0 is refused
+    let mut t = multi("bls12381");
+    t["recipients"] = json!([{"yTo": y("bls12381", 1), "amount": 1200}]);
+    let t = ok("proveTransferMulti", &t);
+    let from = from_storage("bls12381", &t, UID);
+    assert_eq!(
+        ok("recoverTransfer", &from)["legs"][0]["amount"],
+        json!("1200"),
+        "ordinary"
+    );
+    let mut zero = from.clone();
+    let mut m = hexb(&t["memo"]);
+    for (b, u) in m[16 + 1 + 8..16 + 1 + 40]
+        .iter_mut()
+        .zip(hexb(&ua("bls12381", 1)))
+    {
+        *b ^= u;
+    }
+    zero["memo"] = hx(&m);
+    assert!(
+        refused(&zero).contains("not the payload's"),
+        "an ordinary receiver with toUA 0"
+    );
+    // a non-zero marker: the memo's toUA_1 (plaintext offset 1 + 8) made non-zero
+    let mut m = memo.clone();
+    m[16 + 1 + 8 + 31] ^= 1;
+    assert!(
+        refused(&q(&rec, &m)).contains("names a toUA"),
+        "pool marker"
+    );
+    // one ciphertext word changed: C_out (after salt ‖ Y_t) replaced by a valid point
+    let p = 128;
+    let mut bad = rec.clone();
+    bad[16 + p..16 + 2 * p].copy_from_slice(&encode_point::<C>(&generator::<C>()));
+    assert!(
+        refused(&q(&bad, &memo)).contains("rebuilt record"),
+        "pool record"
+    );
 }

@@ -20,12 +20,14 @@ is the node-owned store and job API (push), switched per chain and then removed 
 ## Build and test
 
 ```bash
-cargo build --release          # rustc 1.100.1 (root rust-toolchain.toml); alloy 2.6 by `~2.6` in Cargo.toml
+cargo build --release          # rustc 1.100.1 (root rust-toolchain.toml); alloy 2.8 by `~2.8` in Cargo.toml
 cargo test                     # unit
 cargo test --test e2e -- --ignored --nocapture   # needs anvil + forge on PATH
 ```
 
 Heavy builds go through `../scripts/capped` (one at a time per machine).
+
+Container: the node and the PQZ verifier service deploy as one compose bundle of two images, [`docker/`](../docker/README.md) ([ops.md §15](../docs/node/ops.md#container-bundle)).
 
 ## Configuration
 

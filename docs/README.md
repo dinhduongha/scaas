@@ -120,7 +120,7 @@ See [architecture.md](architecture.md#chain-profiles).
 3. **Check the status tags** — every section says whether it is BUILT, SPECIFIED or PLANNED
    ([status tags](#status-tags)). Confidential-amount contracts stay behind their production gate until an
    AI audit round covers them ([ARCH-POS-0014](decisions/ARCH-POS-0014.md)). The built code still has some older lines; the component docs mark them **Transitional (BUILT)**.
-4. **Look up why** — every rule links to its entry in [decisions.md](decisions.md), with the reason and the cost of
+4. **Look up why** — every rule links to its entry, the file `decisions/<ID>.md` listed in [decisions.md](decisions.md), with the reason and the cost of
    getting it wrong.
 5. **Build and test** — `smartcontracts/scripts/{build,test}.sh <family>`; docs check:
    `python3 scripts/docs_check.py check`.
@@ -195,6 +195,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 | [sui.md](networks/sui.md) · [aptos.md](networks/aptos.md) · [solana.md](networks/solana.md) | Move families and Solana |
 | [near.md](networks/near.md) | NEAR |
 | [algorand.md](networks/algorand.md) | Algorand |
+| [icp.md](networks/icp.md) | Internet Computer (ICP): SPECIFIED; BUILT: the `chain_uid` rows and the native kind (T1) |
 
 ### Clients (`CLI-*`) and integration (`INT-*`)
 
@@ -226,7 +227,7 @@ One table per area; ids in brackets are the rule prefixes each area owns.
 
 When two sources disagree, the higher one wins ([ARCH-POS-0001](decisions/ARCH-POS-0001.md)):
 
-1. **Owner rulings** — entries of [decisions.md](decisions.md) with `owner: yes`. They override everything below,
+1. **Owner rulings** — entries of [decisions/](decisions.md) (one file per rule, listed in the index) with `owner: yes`. They override everything below,
    including code that has not caught up.
 2. **Component docs** — `node/`, `contracts/`, `networks/`, `clients/`, `integration.md`, each for its own subject.
 3. **Code** — for pinned byte formats only (typehashes, KAT and conformance vectors). A difference between code and an

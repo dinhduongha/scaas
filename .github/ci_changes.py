@@ -1,18 +1,26 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 """Which CI jobs a run needs: one output per job, "true" when a changed path starts with one of its prefixes.
 
-A push (to main), a change to .github/, or a failed diff runs every job. Prefixes are the job's own directory plus every
+A push (to main), a change to .github/ (this script alone excepted: no job reads it, and its self-check below runs before
+every selection), or a failed diff runs every job. Prefixes are the job's own directory plus every
 directory its tests read (vectors, contracts, ua-rs for the wrappers); when in doubt a prefix is wider, never narrower.
 `docs` runs on every pull request: it reads ids in code comments too.
 A path no component test reads starts no component job, only `docs`: Markdown anywhere, and everything under a `runs/`
 directory (evidence logs, one-off scripts, probe data: the owner's machine runs them, CI does not). A `runs/` file a test
 does read is named in RUNS_READ with the jobs that read it.
 
+A crate's integration test file (CRATE_TESTS) and a vector subdirectory whose readers are known (VECTORS_READ) start
+exactly those jobs; every other one keeps the wide rule (every family, and every job that reads `smartcontracts/vectors/`
+or `smartcontracts/`).
+
 A group is forced on, whatever the paths, by a pull-request label `ci-full-<group>` / `ci-full` (env LABELS, a JSON list)
-or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); a manual run has no diff,
-so it runs only that group plus `docs`.
+or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); such a manual run has no
+diff, so it runs only that group plus `docs`. A manual run with FULL = `auto` diffs the branch from the merge base of
+env DISPATCH_BASE (default `origin/dev`, fetched from origin if absent) and HEAD and selects as a pull request would; a
+base that does not resolve runs every job.
 """
 
+import fnmatch
 import json
 import os
 import subprocess
@@ -42,10 +50,31 @@ UARS = (
 # the profile store (owner 2026-11-27): its own crate, a dependency of the SDK (feature `user-profile`); every job over the SDK
 # reads it
 PROFILE = ["clients/scaas-profile/"]
+# the pool's storage-word layout a wrapper's state reader reads (zether-pool L3 Task 25)
+NAMESPACES = "smartcontracts/evm/test/v2/layout/namespaces.json"
+# the jobs whose tests read smartcontracts/vectors/zether-pool/ through a signer wrapper (zether-pool L3 Task 25)
+ZPOOL_WRAPPERS = ["ua-c", "ua-py", "ua-go", "ua-cs", "ua-cxx", "ua-qt", "ua-dart-frb"]
+
 JOBS = {
+    # contract-evm's output also starts contract-evm-build and contract-evm-release; contract-evm-pins has its own (below)
     "contract-evm": ["smartcontracts/evm/"]
     + SC
-    + ["pqz-core/params/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
+    + ["pqz-core/params/", "pqz-core/nethermind/chain/", "scripts/size_gate.py", "scripts/evm_libs.sh"]
+    # the router's SDK gas row, which PqzPoolGas's exclusion row reads (Fable G-3)
+    + ["clients/scaas-sdk/gas/reference/GovernanceRouter.json"]
+    # test_pool_ceilings.py and ragequitfit.py self-test (contract-evm-build) and what they read outside the paths above
+    + [
+        f"pqz-core/nethermind/{f}"
+        for f in (
+            "pool_ceilings.py",
+            "test_pool_ceilings.py",
+            "pool-ceilings.json",
+            "pool-prices.json",
+            "pool-evm-bounds/bounds.json",
+            "corpus.py",
+            "calibrate.sh",
+        )
+    ]
     + VENDOR,
     "contract-soroban": ["smartcontracts/soroban/"] + SC + RT,
     "contract-solana": ["smartcontracts/solana/"] + SC + RT,
@@ -56,16 +85,29 @@ JOBS = {
     "contract-sui": ["smartcontracts/move/sui/"] + SC,
     "contract-cosmos": ["smartcontracts/cosmos/"] + SC + RT,
     "contract-ton": ["smartcontracts/ton/"] + SC,
-    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"] + VENDOR + RT,
-    # the network crate and the depth scan it takes from ua-rs (json)
-    "scaas-rpc": ["clients/scaas-rpc/", "clients/ua-rs/"] + VENDOR + RT,
+    # its e2e builds the reference verifier and pqz-ffi's prover, and starts them; what those two build has its own jobs
+    "node": ["scaas-node/", "clients/ua-rs/", "clients/scaas-rpc/", "smartcontracts/"]
+    + ["scaas-pqz-verifier/", "pqz-core/ffi/"]
+    + VENDOR
+    + RT,
+    # the network crate and the depth scan it takes from ua-rs (json); its tests read the verdict exchange's fixture through the
+    # SDK's verifier double (VWF-0011)
+    "scaas-rpc": [
+        "clients/scaas-rpc/",
+        "clients/ua-rs/",
+        "clients/scaas-sdk/tests/common/fake_verifier.rs",
+        "smartcontracts/vectors/pqz/verdict_wire.json",
+    ]
+    + VENDOR
+    + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
-    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/"] + UARS,
+    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/", "smartcontracts/vectors/pqz/"] + UARS,
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
-    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine
+    # scripts, the C# plugin), artifact/, glic/, research/, runs/ and the top-level gate scripts are run on the owner's machine,
+    # except the price checker's and the ML-DSA rows' files listed below
     "pqz": [
         "pqz-core/pqzl/",
         "pqz-core/ffi/",
@@ -75,8 +117,70 @@ JOBS = {
         "pqz-core/fuzz/",
         "pqz-core/gate-controls.sh",
         "smartcontracts/vectors/pqz/",
+        # the Falcon vector file (fndsa-precompile FP-7): fndsa-vectors --check, check.py and pqz-ffi's tests read it
+        "smartcontracts/vectors/fndsa/",
+        # the price checker and what its test runs (FP-10), the ML-DSA calibration rows and their generator (FP-7)
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/test_pq_price.py",
+        "pqz-core/nethermind/calibrate.sh",
+        "pqz-core/nethermind/chain/add-schedule.py",
+        # the chain scripts' self-checks and the provisional schedules against the sets' ids (FP-4; final L0 + L1 review D-3)
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        # plan 2026-12-13-fndsa-multi-l01 Task 20 (spec §9 item 21): copy.sh init's genesis step and the on-chain copy's
+        # genesis writer, whose --check (the placeholder refusal) runs in the same step
+        "pqz-core/nethermind/chain/copy-genesis.py",
+        # that --check runs test_local_chain.py too, which runs the three others
+        "pqz-core/nethermind/chain/test_local_chain.py",
+        "smartcontracts/evm/script/onchain/matrix.sh",
+        "pqz-core/nethermind/chain/local-chain.sh",
+        "pqz-core/nethermind/chain/copy.sh",
+        # the rows it compares with the local chains' genesis, and the reset genesis both come from
+        "pqz-core/nethermind/chain/scaas-testnet/genesis.json",
+        "smartcontracts/evm/chain-uids.json",
+        "smartcontracts/evm/script/onchain/copygen.py",
+        "pqz-core/nethermind/chain/engine-pqz",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        # what fndsa-vectors --check regenerates verify.json from (FP-7)
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
+        "pqz-core/nethermind/mldsa_rows.mjs",
+        "pqz-core/nethermind/mldsa-rows.json",
+        # the @noble/post-quantum version mldsa_rows.mjs --check regenerates with
+        "clients/clientkeys/package-lock.json",
+        # fndsa512-multi (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10): gate.sh's step fndsa-multi
+        # (backends.sh gate: the lock and source checks, the crate's tests, every back-end, wasm32) and its fuzz target
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
+        "scripts/aerie_lock_check.py",
     ]
     + VENDOR
+    + RT,
+    # fndsa512-multi on AArch64 (plan 2026-12-13-fndsa-multi-l01 Task 9; owner 2026-12-14): the crate, the patch files of
+    # the Aerie and Akita it builds, the vendor script, the vectors it reads
+    "fndsa-multi-arm64": [
+        "pqz-core/fndsa-multi/",
+        "vendor/aerie-49b6c21",
+        "vendor/akita-e023b6a",
+        "scripts/vendor.sh",
+        "smartcontracts/vectors/fndsa-multi/",
+    ]
+    + RT,
+    # the Nethermind plugin's suite (run-tests.sh) at the four sets: the plugin, the library it loads and what that builds,
+    # the set parameters, the vectors its corpus reads
+    "nethermind-plugin": [
+        "pqz-core/nethermind/",
+        "pqz-core/pqzl/",
+        "pqz-core/pqzh/",
+        "pqz-core/stmt/",
+        "pqz-core/ffi/",
+        "pqz-core/params/sets/",
+        "smartcontracts/vectors/pqz/",
+        # FNDSA_MULTI (plan 2026-12-13-fndsa-multi-l01 Task 13): the library builds the crate; the tests read its vectors
+        "pqz-core/fndsa-multi/",
+        "smartcontracts/vectors/fndsa-multi/",
+    ]
     + RT,
     "zether-prover": ["clients/zether-prover/", "clients/scaas-ct/", "smartcontracts/evm/", "smartcontracts/vectors/"]
     + VENDOR
@@ -87,17 +191,33 @@ JOBS = {
     "ua-rs": UARS + ["smartcontracts/"] + PROFILE,
     # the Falcon gate in wasm32 (CLI-UAL-0066, Fable audit FR-4): tests/fndsa/wasm over ua-rs and the vectors it compiles in
     "ua-rs-fndsa-wasm": UARS + ["smartcontracts/vectors/"],
-    "ua-cxx": ["clients/ua-cxx/", "smartcontracts/vectors/"] + UARS,
-    "ua-c": ["clients/ua-c/", "smartcontracts/vectors/"] + UARS,
-    "ua-qt": ["clients/ua-qt/", "smartcontracts/vectors/", "smartcontracts/near/", "smartcontracts/algorand/"] + UARS,
+    "ua-cxx": ["clients/ua-cxx/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
+    # the pool's state reader (zether-pool L3 Task 25) reads the pinned layout of the pool's storage words
+    "ua-c": ["clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
+    "ua-qt": [
+        "clients/ua-qt/",
+        "clients/ua-cxx/",
+        "clients/ua-c/",
+        "smartcontracts/vectors/",
+        "smartcontracts/near/",
+        "smartcontracts/algorand/",
+        NAMESPACES,
+    ]
+    + UARS,
     # ua-py, ua-go, ua-cs load libscaas_ua_c (the wallet surface, MD-3): the job builds clients/ua-c first
-    "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/"] + UARS,
+    "ua-py": ["clients/ua-py/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
     "ua-go": ["clients/ua-go/", "clients/ua-c/", "smartcontracts/vectors/", "smartcontracts/evm/"] + UARS,
-    "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/"] + UARS,
-    "ua-dart-frb": ["clients/ua-dart-frb/", "smartcontracts/vectors/"] + UARS,
-    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml)
+    "ua-cs": ["clients/ua-cs/", "clients/ua-c/", "smartcontracts/vectors/", NAMESPACES] + UARS,
+    # clients/ua-dart: test/pool_test.dart's signing path reads its digests (zether-pool L3 Task 25b)
+    "ua-dart-frb": ["clients/ua-dart-frb/", "clients/ua-c/", "clients/ua-dart/", "smartcontracts/vectors/", NAMESPACES]
+    + UARS,
+    # every lockfile over ua-rs (cargo tree --locked); cargo deny and cargo audit of ua-rs, ua-c, zether-prover (clients/ua-rs/deny.toml);
+    # cargo check of the crates no other job compiles, two of them outside the paths below
     "ua-deps": [
         "clients/",
+        "smartcontracts/evm/script/pqz/wallet/",
+        "pqz-core/nethermind/fresh-proofs/",
+        "pqz-core/params/",
         "pqz-core/ffi/",
         "pqz-core/pqzl/",
         "pqz-core/stmt/",
@@ -117,6 +237,13 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
+        # reference generator splits by (gas/generate.py --check, ARCH-POS-0041)
+        "smartcontracts/evm/test/vectors/sdk_gas/",
+        "smartcontracts/evm/test/vectors/sdk_gas_map.json",
+        # the forge files whose `_row(...)` pins generate.py --check reads (inputs.json `forge`; follow-up FC-2)
+        "smartcontracts/evm/test/pqchat/PqChatGas.t.sol",
+        "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol",
     ]
     + PROFILE
     + UARS,
@@ -184,6 +311,12 @@ JOBS = {
     + VENDOR
     + RT,
 }
+# contract-evm-pins reads what contract-evm reads, and three client directories that no other forge job reads (owner
+# 2026-12-27): clients/clientkeys, through which its e2e.py --self-test builds its messages (follow-up FF-2), and
+# clients/ua-rs with clients/zether-prover, of which its last step builds zether_pool_history, the prover of state.json;
+# gen_poseidon_sol.py --check reads the latter's gen_poseidon.py
+PINS_ONLY = ["clients/clientkeys/", "clients/ua-rs/", "clients/zether-prover/"]
+JOBS["contract-evm-pins"] = JOBS["contract-evm"] + PINS_ONLY
 # ci-full-<group>: the jobs a label or a manual run forces on; ci-full: every job.
 GROUPS = {
     "ci-full-contracts": [j for j in JOBS if j.startswith("contract-")],
@@ -203,20 +336,56 @@ GROUPS = {
     ]
     + [j for j in JOBS if j.startswith("scaas-sdk")]
     + [j for j in JOBS if j.startswith("ua-")],
-    "ci-full-pqz": ["pqz"],
+    "ci-full-pqz": ["pqz", "fndsa-multi-arm64"],
     "ci-full": list(JOBS),
 }
+
+
+SELF = ".github/ci_changes.py"
+
+
+def diff_paths(base, cwd=None):
+    """The paths changed from `base` to HEAD, or None (run everything): a failed diff or a change under .github/ but
+    SELF. A moved file counts at both paths (--no-renames: with rename detection `--name-only` names only the new one)."""
+    cmd = ["git", "diff", "--no-renames", "--name-only", "-z", base, "HEAD"]  # -z: a non-ASCII name comes unquoted
+    r = subprocess.run(cmd, check=False, capture_output=True, text=True, cwd=cwd)
+    if r.returncode != 0:
+        return None
+    paths = [p for p in r.stdout.split("\0") if p]
+    return None if any(p.startswith(".github/") and p != SELF for p in paths) else paths
 
 
 def changed():
     """The pull request's paths, or None: run everything."""
     if os.environ.get("EVENT") != "pull_request" or not os.environ.get("BASE"):
         return None
-    r = subprocess.run(["git", "diff", "--name-only", os.environ["BASE"], "HEAD"], capture_output=True, text=True)
-    if r.returncode != 0:
+    return diff_paths(os.environ["BASE"])
+
+
+def merge_base(ref, cwd=None):
+    """`git merge-base ref HEAD`; an `origin/<branch>` not here is fetched once; None if it does not resolve."""
+    if not ref or ref.startswith("-"):
         return None
-    paths = [p for p in r.stdout.splitlines() if p]
-    return None if any(p.startswith(".github/") for p in paths) else paths
+    for fetch in (False, True):
+        if fetch:
+            if not ref.startswith("origin/"):
+                return None
+            b = ref[len("origin/") :]
+            spec = f"+refs/heads/{b}:refs/remotes/origin/{b}"
+            subprocess.run(
+                ["git", "fetch", "--quiet", "--no-tags", "origin", spec], check=False, capture_output=True, cwd=cwd
+            )
+        r = subprocess.run(["git", "merge-base", ref, "HEAD"], check=False, capture_output=True, text=True, cwd=cwd)
+        if r.returncode == 0:
+            return r.stdout.strip()
+    return None
+
+
+def auto_paths(ref, cwd=None):
+    """A manual run with FULL = auto: the paths from merge-base(ref, HEAD) to HEAD (as a pull request on ref would
+    see them), or None: run everything."""
+    mb = merge_base(ref, cwd)
+    return None if mb is None else diff_paths(mb, cwd)
 
 
 # the runs/ files a CI test reads (found by grep of the tests for reads of runs/ paths, 2026-11-04), with the jobs reading them
@@ -226,7 +395,113 @@ RUNS_READ = {
     ],  # guard.rs erc1271_floor_covers_forge_minimum
     # CLI-UPR-0032: the ua-rs job's user-profile cell runs it (no signing symbol in the user-profile rlib)
     "clients/ua-rs/runs/2026-11-27-key-handles-nm.py": ["ua-rs"],
+    # plan 2026-12-13-fndsa-multi-l01 Task 23 (owner ruling 2026-12-16): the three calibration passes and the eight-row file
+    # built from them, which the plugin's test of the installed schedule reads (Installed_schedule_activates_fndsa_multi)
+    **{
+        f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json": [
+            "nethermind-plugin"
+        ]
+        for i in (1, 2, 3)
+    },
+    "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json": [
+        "nethermind-plugin"
+    ],
+    # the taxed payments' calibration (ops 16 and 17): Installed_schedule_starts_with_pool reads its prices
+    "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json": ["nethermind-plugin"],
+    # contract-evm-pins runs it (the step "gas tests behind a flag")
+    "runs/2026-12-22-zether-tax-local-chain.py": ["contract-evm-pins"],
+    # the calibrated pool schedule per set: the pool tests' op 12 / 13 stand-in prices it (PqzPoolPrecompile, PqzPoolGas),
+    # so every pool gas pin, the REST checks and the exclusion row read it (Fable G-3); contract-evm-release follows
+    # contract-evm's output
+    **{
+        f"pqz-core/nethermind/runs/2026-12-13-t13-pool-{s}-engine-pqz.json": ["contract-evm"]
+        for s in ("n2048-kmax1024", "n2304-kmax4096", "n2560-kmax16384")
+    },
 }
+
+
+# vector subdirectories whose readers are known, with the jobs reading them (found by grep of every job's sources and of
+# the branches adding them, 2026-12-06); a path under one starts exactly these jobs (and docs), not every family nor
+# every job over `smartcontracts/`. Every other vector subdirectory keeps the wide rule (when in doubt wider).
+# pqz-pool: forge's pool tests and gen_set.py --check (contract-evm), the pqz job (generator --check, pqz_kat --pool,
+# pqzh tests), clientkeys (its pool rows), and every job that compiles pqz-ffi: its build.rs embeds the pool self-test
+# rows (selftest.json and its proofs). zether-pool: forge's pool tests (contract-evm), the zether-prover job
+# (tests/vectors.rs, the pool crate's generator --check and its wasm KAT smoke), clientkeys (its derivation, delivery and
+# typed rows, plan 2026-12-09-zether-anonymity-l3 Tasks 4-7), ua-rs (the pool facade's row readers, Tasks 2, 4, 8) and
+# the signer wrappers' pool readers (Task 25: ua-c and each wrapper over it or over ua-rs, ZPOOL_WRAPPERS), ua-dart
+# (typed.json), ua-rs-fndsa-wasm (derivations.json and delivery.json compiled into its wasm32 readers) and scaas-sdk (its
+# readers of the pool's rows, plan 2026-12-09-zether-anonymity-l4 Task 3; so the binding cells too).
+# tax (rule.json, envelope.json; plans 2026-12-22-pqz-taxed-payment and 2026-12-22-zether-taxed-payment): the jobs of every
+# reader the two plans give the files, those not written yet too: the pqz job (pqzl, pqz-ffi), clientkeys (the generator's
+# --check), zether-prover, forge's taxed tests, ua-rs and the signer wrappers over it, the SDK and the node.
+# The node's e2e starts pqz-ffi's binaries and reads no pool row: a change of the rows alone stays with the other builders.
+FFI_BUILDERS = [j for j, prefixes in JOBS.items() if "pqz-core/ffi/" in prefixes and j != "node"]
+# the jobs whose own tests read smartcontracts/vectors/pqz-pool/, named apart from pqz-ffi's builders (P-27): ua-rs since
+# pqz-pool L3 Task 1 (tests/pqz_pool_seeds.rs reads every pool set's seeds.json and hash rows); the signer wrappers' pool
+# readers (Tasks 22, 23), ua-dart (Task 23b) and the wasm32 readers, which compile the rows in (Task 24)
+PQZ_POOL_READERS = ["contract-evm", "pqz", "clientkeys", "ua-rs", "ua-rs-fndsa-wasm", "ua-dart"] + ZPOOL_WRAPPERS
+VECTORS_READ = {
+    "smartcontracts/vectors/pqz-pool/": PQZ_POOL_READERS + [j for j in FFI_BUILDERS if j not in PQZ_POOL_READERS],
+    "smartcontracts/vectors/zether-pool/": [
+        "contract-evm",
+        "zether-prover",
+        "clientkeys",
+        "ua-rs",
+        "ua-rs-fndsa-wasm",
+        "ua-dart",
+        # zether-pool L4 Task 3: the SDK's readers of the pool's rows (src/confidential/pool_rows_tests.rs)
+        "scaas-sdk",
+    ]
+    + ZPOOL_WRAPPERS,
+    "smartcontracts/vectors/tax/": [
+        "contract-evm",
+        "pqz",
+        "clientkeys",
+        "zether-prover",
+        "ua-rs",
+        "ua-dart",
+        "scaas-sdk",
+        "node",
+    ]
+    + ZPOOL_WRAPPERS,
+    # chain_uid.json and its generator (NET-ALL-0022): forge's ChainUidKat and the deploy scripts' tests (contract-evm), the two
+    # Rust readers (tests/chain_uid.rs) and the SDK's (tests/family_words.rs); no family's own test and no wrapper reads it
+    "smartcontracts/vectors/chainuid/": ["contract-evm", "ua-rs", "zether-prover", "scaas-sdk"],
+}
+# a crate's own integration tests: `clients/<crate>/tests/<name>.rs` is compiled by that crate's job alone (test-features reads the
+# feature graph of its tests). The directories beside them (`support/` is included by the SDK, pqchat-core and the node, `fndsa/` by ua-rs-fndsa-wasm) keep the wide rule.
+CRATE_TESTS = {
+    "clients/ua-rs/tests/": ["ua-rs", "test-features"],
+    "clients/zether-prover/tests/": ["zether-prover", "test-features"],
+}
+
+
+# Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
+# core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
+# (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
+MD_READ = {"vendor/falcon-rs-*.VENDORED.md": ["pqz"], "vendor/aerie-49b6c21.VENDORED.md": ["pqz"]}
+
+
+def readers(p):
+    """The jobs a path names exactly (RUNS_READ, MD_READ, CRATE_TESTS, VECTORS_READ; () for a path no test reads), or None: the prefix
+    rule. A path that starts contract-evm starts contract-evm-pins too."""
+    js = named_readers(p)
+    return [*js, "contract-evm-pins"] if js and "contract-evm" in js else js
+
+
+def named_readers(p):
+    """`readers` as the tables give it."""
+    if p in RUNS_READ:
+        return RUNS_READ[p]
+    md = next((js for pat, js in MD_READ.items() if fnmatch.fnmatchcase(p, pat)), None)
+    if md is not None:
+        return md
+    if not read_by_tests(p):
+        return ()
+    d, _, name = p.rpartition("/")
+    if name.endswith(".rs") and f"{d}/" in CRATE_TESTS:
+        return CRATE_TESTS[f"{d}/"]
+    return next((js for d, js in VECTORS_READ.items() if p.startswith(d)), None)
 
 
 def read_by_tests(p):
@@ -240,8 +515,8 @@ def needed(paths, forced=()):
     """paths None: every job. forced: group names (labels or the manual choice) ORed in. `docs` (prefix '') sees every
     path; the other jobs only the paths a test reads."""
     on = {j for g in forced for j in GROUPS.get(g, ())}
-    code = None if paths is None else [p for p in paths if read_by_tests(p)]
-    read = set() if paths is None else {j for p in paths for j in RUNS_READ.get(p, ())}
+    code = None if paths is None else [p for p in paths if readers(p) is None]
+    read = set() if paths is None else {j for p in paths for j in readers(p) or ()}
     return {
         job: paths is None
         or job in on
@@ -284,8 +559,8 @@ def bind_cells(paths, forced=(), langs=None):
         own = p[len(BINDINGS) :].split("/", 1) if p.startswith(BINDINGS) else []
         if p in BIND_RUNS:
             on |= set(langs)
-        elif not read_by_tests(p):
-            continue
+        elif readers(p) is not None:  # a runs/ file, Markdown, or a vector subdirectory with known readers
+            on |= set(langs) if "scaas-sdk" in readers(p) else set()
         elif len(own) == 2 and own[0] in LANGS.KNOWN:  # a language's own directory
             on |= {own[0]} & set(langs)
         elif any(p.startswith(x) for x in BIND_SHARED):
@@ -294,7 +569,9 @@ def bind_cells(paths, forced=(), langs=None):
 
 
 def main():
-    if os.environ.get("EVENT") == "workflow_dispatch":
+    if os.environ.get("EVENT") == "workflow_dispatch" and os.environ.get("FULL") == "auto":
+        paths, forced = auto_paths(os.environ.get("DISPATCH_BASE") or "origin/dev"), []
+    elif os.environ.get("EVENT") == "workflow_dispatch":
         paths, forced = [""], [os.environ.get("FULL", "")]  # no diff: only `docs` (prefix '') and the chosen group
     else:
         paths, forced = changed(), json.loads(os.environ.get("LABELS") or "null") or []
@@ -309,22 +586,70 @@ def main():
 
 if __name__ == "__main__":
     assert all(needed(None).values())
+    # spec 2026-12-21-pq-kind-path KP-23: the docs job (which runs test_send_sites.py) sees every path, a send site added
+    # under scaas-node/tests/ or clients/ alone included
+    for p in ("scaas-node/tests/e2e_new.rs", "clients/pqchat-core/tests/x.rs", "smartcontracts/evm/runs/x.sh"):
+        assert needed([p])["docs"], p
     assert needed(["pqz-core/fuzz/run.sh"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    # fndsa-precompile FP-15 (the Merkle hash plan, Task 8): the Falcon vectors, falcon-rs's vendoring records and the
+    # vendor script start the pqz job; another vendoring record and vendor/README.md only docs
+    for p in (
+        "smartcontracts/vectors/fndsa/verify.json",
+        "smartcontracts/vectors/fndsa/check.py",
+        "pqz-core/nethermind/pq_price.py",
+        "pqz-core/nethermind/mldsa-rows.json",
+        "clients/clientkeys/package-lock.json",
+        "vendor/falcon-rs-0.4.0.VENDORED.md",
+        "vendor/falcon-rs-0.3.1.VENDORED.md",
+        "scripts/vendor.sh",
+    ):
+        assert needed([p])["pqz"], p
+    assert needed(["vendor/falcon-rs-0.4.0.VENDORED.md"]) == {j: j in ("pqz", "docs") for j in JOBS}
+    for p in ("vendor/forge-std-1.17.0.VENDORED.md", "vendor/README.md"):
+        assert needed([p]) == {j: j == "docs" for j in JOBS}, p
     for p in (
         "pqz-core/ffi/src/x.rs",
         "pqz-core/stmt/src/x.rs",
         "pqz-core/pqzh/ligero/src/x.rs",
         "pqz-core/fuzz/run.sh",
+        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/provisional-rows.py",
+        "pqz-core/nethermind/chain/check-provisional-ids.py",
+        "pqz-core/nethermind/chain/engine-pqz.json",
+        "pqz-core/nethermind/chain/engine-pqz-provisional-n2560.json",
+        "pqz-core/nethermind/Nethermind.Pqz/PqzSetIds.cs",
+        "smartcontracts/vectors/ua/pq_external.json",
+        "smartcontracts/vectors/ua/rs_signatures.json",
     ):
         assert needed([p])["pqz"], p
     for p in (
-        "pqz-core/nethermind/chain/patch-chainspec.py",
+        "pqz-core/nethermind/chain/e2e.py",
         "pqz-core/nethermind/Nethermind.Pqz/X.cs",
         "pqz-core/gate.sh",
         "pqz-core/artifact/results.py",
         "pqz-core/glic/absence.sh",
     ):
         assert not needed([p])["pqz"], p  # chain scripts, plugin, local gates: not read by the pqz job
+    # the plugin's suite: the plugin, the library it loads and its crates, the sets, the vectors; not the fuzz or gate scripts
+    for p in (
+        "pqz-core/nethermind/Nethermind.Pqz/X.cs",
+        "pqz-core/nethermind/run-tests.sh",
+        "pqz-core/ffi/src/x.rs",
+        "pqz-core/pqzl/rust/src/x.rs",
+        "pqz-core/pqzh/ligero/src/x.rs",
+        "pqz-core/stmt/src/x.rs",
+        "pqz-core/params/sets/n2816-kmax65536/set.toml",
+        "smartcontracts/vectors/pqz/n2560-kmax16384/selftest.json",
+    ):
+        assert needed([p])["nethermind-plugin"], p
+    for p in (
+        "pqz-core/fuzz/run.sh",
+        "pqz-core/gate.sh",
+        "pqz-core/nethermind/runs/a.txt",
+        "smartcontracts/evm/src/x.sol",
+    ):
+        assert not needed([p])["nethermind-plugin"], p
+    assert needed([""], ["ci-full"])["nethermind-plugin"] and not needed([""], ["ci-full-pqz"])["nethermind-plugin"]
     assert needed(["clients/ua-rs/src/lib.rs"])["ua-c"] and not needed(["clients/ua-py/x.py"])["pqz"]
     assert (
         needed(["smartcontracts/vectors/ua/nested.json"])["ua-py"] and needed(["smartcontracts/vectors/pqz/a"])["pqz"]
@@ -342,15 +667,26 @@ if __name__ == "__main__":
         ("ton", "ton"),
     ]:
         r = needed([f"smartcontracts/{d}/x"])
-        assert [j for j in r if j.startswith("contract-") and r[j]] == [f"contract-{fam}"], fam
+        own = {f"contract-{fam}"} | ({"contract-evm-pins"} if fam == "evm" else set())
+        assert {j for j in r if j.startswith("contract-") and r[j]} == own, fam
     assert all(needed(["pqz-core/params/sets/a"])[j] for j in ("contract-evm", "pqz"))
+    # Fable G-3: the pool tests' calibrated schedule and the router's SDK gas row start the contract jobs
+    for p in ("pqz-core/nethermind/runs/2026-12-13-t13-pool-n2304-kmax4096-engine-pqz.json",
+              "clients/scaas-sdk/gas/reference/GovernanceRouter.json"):  # fmt: skip
+        assert needed([p])["contract-evm"], p
+    for f in ("pool_ceilings.py", "test_pool_ceilings.py", "pool-ceilings.json", "pool-prices.json", "pool-evm-bounds/bounds.json"):  # fmt: skip
+        assert needed([f"pqz-core/nethermind/{f}"])["contract-evm"], f
+    assert not needed(["pqz-core/nethermind/runs/2026-12-13-t13-pool-schedule.md"])["contract-evm"]
+    # the script tests run genesis-hash.py --check and every Python producer of chain_uid over eth.py and the genesis files
+    for p in ("genesis-hash.py", "eth.py", "scaas-testnet/genesis.json", "scaas-testnet/reset4-rescue-vault.json"):
+        assert needed([f"pqz-core/nethermind/chain/{p}"])["contract-evm"], p
     for p in ("smartcontracts/scripts/test.sh", "smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json"):
         assert all(needed([p])[j] for j in GROUPS["ci-full-contracts"]), p
     # groups: a label on a docs-only pull request runs `docs` and that group, nothing else
     for g, js in GROUPS.items():
         assert needed(["docs/x.md"], [g]) == {j: j == "docs" or j in js for j in JOBS}, g
     assert set(GROUPS["ci-full-contracts"]) == {
-        f"contract-{f}" for f in "evm soroban solana near algorand aptos sui cosmos ton".split()
+        f"contract-{f}" for f in "evm evm-pins soroban solana near algorand aptos sui cosmos ton".split()
     }
     assert set(GROUPS["ci-full-clients"]) == {
         "clientkeys",
@@ -390,6 +726,31 @@ if __name__ == "__main__":
         "pqchat-core",
     }, sdk
     assert not needed(["clients/scaas-sdk/runs/2026-11-17-scaas-sdk-summary.txt"])["scaas-sdk"]
+    # ARCH-POS-0041 (review V-1 / X-3): the reference table's generator check reads the pins' rule table and the pins
+    for p in ("smartcontracts/evm/test/vectors/sdk_gas_map.json", "smartcontracts/evm/test/vectors/sdk_gas/Token.json"):
+        assert needed([p])["scaas-sdk"], p
+    # pq-kind-path KP-22: the edge rows' generator --check runs in clientkeys (its noble): the generator, the file and
+    # the Falcon rows it reads select it
+    for f in (
+        "smartcontracts/vectors/ua/gen_pq_edge.mjs",
+        "smartcontracts/vectors/ua/pq_precompile_edge.json",
+        "smartcontracts/vectors/fndsa/verify.json",
+    ):
+        assert needed([f])["clientkeys"], f
+    # owner 2026-12-27: a client directory the pins job alone reads starts that job (follow-up FF-2), no other forge job;
+    # every path of contract-evm starts the pins too
+    for p in (
+        "clients/clientkeys/src/ua.js",
+        "clients/clientkeys/package-lock.json",
+        "clients/ua-rs/src/wallet/pool/scan.rs",
+        "clients/zether-prover/pool/src/lib.rs",
+    ):
+        assert needed([p])["contract-evm-pins"] and not needed([p])["contract-evm"], p
+    for p in [f"{x}x" for x in JOBS["contract-evm"]] + list(RUNS_READ) + [f"{d}x.json" for d in VECTORS_READ]:
+        assert needed([p])["contract-evm-pins"] >= needed([p])["contract-evm"], p
+    # follow-up FC-2: and the two forge files whose `_row(...)` pins generate.py reads (inputs.json)
+    for p in ("smartcontracts/evm/test/pqchat/PqChatGas.t.sol", "smartcontracts/evm/test/ua/UAVerifyOnlyGas.t.sol"):
+        assert needed([p])["scaas-sdk"], p
     # scaas-tui plan T1: its own crate starts its job (and the crate-wide checks), no other client's; pqvault-core and
     # pqchat-core (its features `pqvault`, `pqchat`) start it too; its runs/ records start only `docs`
     assert {j for j, r in needed(["clients/scaas-tui/src/lib.rs"]).items() if r} == {
@@ -407,10 +768,63 @@ if __name__ == "__main__":
     assert bind_cells(["clients/scaas-profile/src/store.rs"]) == bind_cells(["clients/scaas-sdk/src/lib.rs"])
     assert needed(["smartcontracts/vectors/keystore/keystore.json"])["keystore-vectors"]
     assert all(needed(["docs/x.md"], ["ci-full"]).values())
+    # owner 2026-12-27: a change of the node alone, with no label
+    node = needed(["scaas-node/src/submit.rs"])
+    assert [j for j in JOBS if node[j]] == ["node", "docs", "clientkeys"], node
+    assert needed([SELF]) == {j: j == "docs" for j in JOBS}
     assert needed(["docs/x.md"], ["bug", "ci-full-node"]) == needed(
         ["docs/x.md"], ["ci-full-node"]
     )  # other labels ignored
-    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "docs") for j in JOBS}  # manual run
+    assert needed([""], ["ci-full-pqz"]) == {j: j in ("pqz", "fndsa-multi-arm64", "docs") for j in JOBS}  # manual run
+    for p in (
+        "pqz-core/fndsa-multi/src/lib.rs",
+        "vendor/aerie-49b6c21.local/0004-round3.patch",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+    ):
+        assert needed([p])["fndsa-multi-arm64"], p
+    assert (
+        not needed(["pqz-core/ffi/src/x.rs"])["fndsa-multi-arm64"]
+        and not needed(["vendor/aerie-49b6c21.VENDORED.md"])["fndsa-multi-arm64"]
+    )
+    # the pqz job's fndsa512-multi step (plan 2026-12-13-fndsa-multi-l01 Task 10) and what its lock check reads
+    for p in (
+        "pqz-core/fndsa-multi/backends.sh",
+        "smartcontracts/vectors/fndsa-multi/vectors.json",
+        "scripts/aerie_lock_check.py",
+        "vendor/aerie-49b6c21.VENDORED.md",
+    ):
+        assert needed([p])["pqz"], p
+    # the plugin's suite loads a library with FNDSA_MULTI (Task 13): the crate and its vectors start it
+    for p in ("pqz-core/fndsa-multi/src/lib.rs", "smartcontracts/vectors/fndsa-multi/vectors.json"):
+        assert needed([p])["nethermind-plugin"], p
+    # plan Task 20 (spec §9 item 21): copygen's --check runs in the pqz job's chain self-checks, so copygen alone selects
+    # pqz (and docs) only; copy-genesis.py (copy.sh init's genesis step) is a chain script with a --check
+    assert needed(["smartcontracts/evm/script/onchain/copygen.py"])["pqz"]
+    # plan Task 23 Step 3: the three pass files and the eight-row file, which the plugin's test of the installed schedule
+    # reads, each alone select nethermind-plugin (and docs) only
+    for p in (
+        *(
+            f"pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-pass{i}-fndsa-multi-engine-pqz.json"
+            for i in (1, 2, 3)
+        ),
+        "pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json",
+        "pqz-core/nethermind/runs/2026-12-26-tax-n2304-kmax4096-prices.json",
+    ):
+        assert needed([p]) == {j: j in ("nethermind-plugin", "docs") for j in JOBS}, (p, needed([p]))
+    for p in ("copy-genesis.py", "test_local_chain.py", "local-chain.sh", "copy.sh", "scaas-testnet/genesis.json"):
+        assert needed([f"pqz-core/nethermind/chain/{p}"])["pqz"], p
+    assert needed(["smartcontracts/evm/script/onchain/matrix.sh"])["pqz"]
+    # the chain-uid vectors start their four readers; a crate's own test file its job and test-features, no binding cell;
+    # the shared test support and a source file (the control) keep the wide rule
+    uid = {j for j, r in needed(["smartcontracts/vectors/chainuid/chain_uid.json"]).items() if r}
+    assert uid == {"docs", "contract-evm", "contract-evm-pins", "ua-rs", "zether-prover", "scaas-sdk"}, uid
+    for crate in ("ua-rs", "zether-prover"):
+        t = [f"clients/{crate}/tests/chain_uid.rs"]
+        assert {j for j, r in needed(t).items() if r} == {"docs", "test-features", crate}, crate
+        assert bind_cells(t) == []
+        assert needed([f"clients/{crate}/src/lib.rs"])["scaas-sdk"], crate
+    for p in ("support/pool_history.rs", "fndsa/wasm/src/lib.rs"):
+        assert needed([f"clients/ua-rs/tests/{p}"])["scaas-sdk"], p
     # Markdown and everything under runs/ start only `docs`; code beside them still counts
     only_docs = {j: j == "docs" for j in JOBS}
     for p in (
@@ -422,6 +836,9 @@ if __name__ == "__main__":
         "runs/top.txt",
     ):
         assert needed([p]) == only_docs, p
+    # docker/ (ARCH-POS-0045): its static tests run in `docs`; no job builds an image
+    for p in ("docker/docker-compose.yml", "docker/scaas-node/Dockerfile", "docker/test_bundle.py"):
+        assert needed([p]) == only_docs, p
     for p in (
         "smartcontracts/evm/runs/2026-11-04-gov-smoke-7622.sh",
         "pqz-core/ffi/vectors/runs/probe/kat.json",
@@ -430,7 +847,7 @@ if __name__ == "__main__":
     ):
         assert needed([p]) == only_docs, p  # one-off scripts and probe data under runs/
     for p, js in RUNS_READ.items():  # a runs/ file a test reads starts exactly its readers (and docs)
-        assert needed([p]) == {j: j == "docs" or j in js for j in JOBS}, p
+        assert needed([p]) == {j: j == "docs" or j in {*js, *readers(p)} for j in JOBS}, p
     assert {j for j, r in needed(["rust-toolchain.toml"]).items() if r} == {
         "docs",
         "contract-soroban",
@@ -440,6 +857,8 @@ if __name__ == "__main__":
         "node",
         "scaas-pqz-verifier",
         "pqz",
+        "fndsa-multi-arm64",
+        "nethermind-plugin",
         "zether-prover",
         "scaas-ct",
         "ua-rs",
@@ -482,8 +901,15 @@ if __name__ == "__main__":
         "scaas-pqz-verifier",
     }
     assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["scaas-pqz-verifier"]
-    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {"scaas-pqz-verifier", "docs"}
+    assert needed(["pqz-core/ffi/offchain/src/lib.rs"])["node"]
+    assert {j for j, r in needed(["scaas-pqz-verifier/src/lib.rs"]).items() if r} == {
+        "scaas-pqz-verifier",
+        "node",
+        "docs",
+    }
     assert needed(["clients/ua-rs/src/json.rs"])["scaas-rpc"] and not needed(["scaas-node/src/chain.rs"])["scaas-rpc"]
+    # zether-pool L3 Task 25b: ua-dart's own job, and frb's whose signing path reads its digests
+    assert {j for j, r in needed(["clients/ua-dart/lib/src/pool.dart"]).items() if r} >= {"ua-dart", "ua-dart-frb"}
     # ua-rs-sign T18: every job over ua-rs reads the crates ua-rs builds; the bindings over libscaas_ua_c read ua-c and ua-rs
     over = ["ua-rs", "ua-c", "ua-cxx", "ua-qt", "ua-dart-frb", "ua-py", "ua-go", "ua-cs"]
     for p in (
@@ -501,6 +927,8 @@ if __name__ == "__main__":
         assert all(needed([p])[j] for j in ("ua-py", "ua-go", "ua-cs", "ua-deps")), p
     assert not any(needed(["pqz-core/fuzz/run.sh"])[j] for j in over)  # a directory only the pqz job reads
     assert needed(["clients/scaas-ct/src/lib.rs"])["zether-prover"] and needed(["scaas-node/Cargo.lock"])["ua-deps"]
+    # the pool prover's own crate (zether-pool, plan 2026-12-02-zether-anonymity-l0 T1) runs in the zether-prover job, its deny in ua-deps
+    assert all(needed(["clients/zether-prover/pool/src/lib.rs"])[j] for j in ("zether-prover", "ua-deps"))
     assert {j for j, r in needed(["clients/scaas-ct/src/lib.rs"]).items() if r} >= {
         "scaas-ct",
         "ua-rs",
@@ -518,6 +946,14 @@ if __name__ == "__main__":
     # ARCH-POS-0024, TODO 8b-9 (4b): a pin change in vendor.sh reaches the jobs that build over the forge libraries and the
     # pqz job, which installs and checks the kat and research groups
     assert all(needed(["scripts/vendor.sh"])[j] for j in ("contract-evm", "zether-prover", "clientkeys", "pqz", "node"))
+    for p in (  # the crates only ua-deps compiles, each by its own source
+        "smartcontracts/evm/script/pqz/wallet/src/main.rs",
+        "clients/ua-rs/fuzz/src/lib.rs",
+        "pqz-core/nethermind/fresh-proofs/src/main.rs",
+        "clients/pqchat-core/ffi/src/lib.rs",
+        "pqz-core/pqzh/ligero/wasm/lib.rs",
+    ):
+        assert needed([p])["ua-deps"], p
     assert not needed(["scaas-node/src/main.rs"])["ua-deps"] and not needed(["clients/ua-py/x.py"])["ua-c"]
     assert needed(["smartcontracts/evm/foundry.txt"])["contract-evm"]  # a .txt outside runs/ counts
     assert needed(["scaas-node/runs/a.txt", "scaas-node/src/x.rs"])["node"]
@@ -556,4 +992,98 @@ if __name__ == "__main__":
         except ValueError:
             pass
     assert LANGS.enabled("# all off\n") == [] and LANGS.enabled("cpp # the C++ one\njs\n") == ["cpp", "js"]
+    # VECTORS_READ: a vector subdirectory with known readers starts exactly those jobs; no other family, not the node
+    on = lambda ps: {j for j, r in needed(ps).items() if r}
+    fams = set(GROUPS["ci-full-contracts"]) - {"contract-evm-pins"}
+    pins = {"contract-evm-pins"}
+    pool = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/stmts.json"
+    assert on([pool]) == {"docs", "contract-evm", "pqz", "clientkeys", "ua-dart"} | pins | set(FFI_BUILDERS), on([pool])
+    # pqz-pool L3 Tasks 22-24 (P-27): each named reader of the rows, not only as a builder of pqz-ffi
+    assert set(ZPOOL_WRAPPERS) | {"ua-rs", "ua-rs-fndsa-wasm", "ua-dart"} <= set(PQZ_POOL_READERS)
+    assert on([pool]) & fams == {"contract-evm"} and not needed([pool])["node"]
+    assert {"ua-rs", "scaas-sdk", "scaas-pqz-verifier"} <= set(FFI_BUILDERS)  # pqz-ffi's build.rs reads the pool rows
+    # pqz-pool L3 Task 1 (P-27): ua-rs reads seeds.json itself, a named reader, not only as a builder of pqz-ffi
+    seeds = "smartcontracts/vectors/pqz-pool/n2304-kmax4096/seeds.json"
+    assert "ua-rs" in PQZ_POOL_READERS and needed([seeds])["ua-rs"], on([seeds])
+    # pqz-pool L3 Task 3: viewkeys.json, the one file beside the set directories, starts the same readers
+    vk = "smartcontracts/vectors/pqz-pool/viewkeys.json"
+    assert on([vk]) == on([pool]), on([vk])
+    assert bind_cells([pool]) == nine  # every cell builds the SDK over pqz-ffi
+    zpool = "smartcontracts/vectors/zether-pool/derive.json"
+    zreaders = {
+        "docs",
+        "contract-evm",
+        "zether-prover",
+        "clientkeys",
+        "ua-rs",
+        "ua-rs-fndsa-wasm",
+        "ua-dart",
+        "scaas-sdk",
+    }
+    zreaders |= pins | set(ZPOOL_WRAPPERS)
+    assert on([zpool]) == zreaders, on([zpool])
+    tax = on(["smartcontracts/vectors/tax/rule.json"])
+    treaders = {"docs", "contract-evm", "pqz", "clientkeys", "zether-prover", "ua-rs", "ua-dart", "scaas-sdk", "node"}
+    assert tax == treaders | pins | set(ZPOOL_WRAPPERS) and tax & fams == {"contract-evm"}, tax
+    # review D-1: each reader of a path starts: ua-dart reads typed.json, ua-rs-fndsa-wasm compiles in derivations.json and
+    # delivery.json; ua-qt builds ua-cxx's C++ and the Rust it links
+    assert needed(["smartcontracts/vectors/zether-pool/typed.json"])["ua-dart"]
+    assert needed(["smartcontracts/vectors/zether-pool/delivery.json"])["ua-rs-fndsa-wasm"]
+    assert needed(["clients/ua-cxx/src/wallet.rs"])["ua-qt"]
+    assert (
+        bind_cells([zpool]) == nine
+    )  # the SDK reads the pool's rows (zether-pool L4 Task 3): its cells, as the rule is
+    for p in ("smartcontracts/vectors/pqz-pool/README.md", "smartcontracts/vectors/zether-pool/runs/a.txt"):
+        assert needed([p]) == only_docs and bind_cells([p]) == [], p
+    # the positive control: every other vector subdirectory (pqz/ beside pqz-pool/) keeps the wide rule
+    assert fams <= on(["smartcontracts/vectors/pqz/a.json"]) and needed(["smartcontracts/vectors/pqz/a.json"])["node"]
+    assert fams <= on(["smartcontracts/vectors/pqz-poolx/a.json"])  # a prefix of the name is not the directory
+    # a family's own path: its contract job only among the families (node, clientkeys and ua-rs read soroban's vectors,
+    # scripts and contracts), no client job over the vectors
+    sor = on(["smartcontracts/soroban/contracts/x/src/lib.rs"])
+    assert sor == {"docs", "contract-soroban", "node", "clientkeys", "ua-rs"}, sor
+    # a manual run with full=auto: the branch's diff from merge-base(base, HEAD), as a pull request would select
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as t:
+
+        def git(*a):
+            cmd = ["git", "-c", "user.name=ci", "-c", "user.email=ci@invalid", "-c", "commit.gpgsign=false", *a]
+            subprocess.run(cmd, cwd=t, check=True, capture_output=True)
+
+        def put(p):
+            os.makedirs(os.path.join(t, os.path.dirname(p)), exist_ok=True)
+            with open(os.path.join(t, p), "a") as f:
+                f.write(p + "\n")
+            git("add", p)
+            git("commit", "-q", "-m", p)
+
+        git("init", "-q", "-b", "dev")
+        put("README.md")
+        put("smartcontracts/near/m.rs")
+        git("checkout", "-q", "-b", "work")
+        put("smartcontracts/soroban/a.rs")
+        git("checkout", "-q", "dev")
+        put("smartcontracts/evm/b.sol")  # on the base after the branch point: not the branch's change
+        git("checkout", "-q", "work")
+        assert auto_paths("dev", t) == ["smartcontracts/soroban/a.rs"], auto_paths("dev", t)
+        got = diff_paths("dev", t)
+        assert got == ["smartcontracts/evm/b.sol", "smartcontracts/soroban/a.rs"], got  # the control: no merge base
+        r = needed(auto_paths("dev", t))
+        assert [j for j in fams if r[j]] == ["contract-soroban"], r
+        put(pool)
+        assert on(auto_paths("dev", t)) == sor | on([pool])
+        os.makedirs(os.path.join(t, "smartcontracts", "ton"))
+        git("mv", "smartcontracts/near/m.rs", "smartcontracts/ton/m.rs")
+        git("commit", "-q", "-m", "move")
+        r = needed(auto_paths("dev", t))  # a move counts at both paths: near's job and ton's
+        assert {j for j in fams if r[j]} == {"contract-evm", "contract-soroban", "contract-near", "contract-ton"}, r
+        for bad in ("no-such-ref", "origin/no-such-branch", "--output=x", ""):
+            assert auto_paths(bad, t) is None, bad  # unresolved: every job
+        put("smartcontracts/ton/\u00e9.rs")  # git quotes a non-ASCII name unless -z: the path must keep its prefix
+        assert "smartcontracts/ton/\u00e9.rs" in auto_paths("dev", t)
+        put(SELF)
+        assert SELF in auto_paths("dev", t)  # this script alone: the other paths still select
+        put(".github/\u00e9.yml")
+        assert auto_paths("dev", t) is None  # a change under .github/, even a quoted name: every job
     main()

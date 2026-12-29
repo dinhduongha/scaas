@@ -18,6 +18,7 @@ fn this_build() -> Vec<&'static str> {
         (cfg!(feature = "wallet"), "wallet"),
         (cfg!(feature = "evm"), "evm"),
         (cfg!(feature = "zether"), "zether"),
+        (cfg!(feature = "zether-anon"), "zether-anon"),
         (cfg!(feature = "pqz"), "pqz"),
         (
             cfg!(feature = "pqz-set-n2048-kmax1024"),
@@ -355,4 +356,197 @@ fn alloy_only_under_evm() {
             "SDK feature {name} names alloy"
         );
     }
+}
+
+/// Zether anonymity L4 Task 1 (ZAP-0077's feature sentence): `zether-anon` takes the SDK's `zether` and no dependency of its
+/// own, its bit is the next free one after `test-hooks` and is set exactly in a build with it, and no call of the pool's
+/// (`zether_anon_*`) is compiled without it: each sits under `feature = "zether-anon"` on itself or on its module.
+#[test]
+fn zether_anon_feature() {
+    let sdk = features_of("Cargo.toml");
+    let anon = sdk
+        .iter()
+        .find(|(n, _)| n == "zether-anon")
+        .expect("feature zether-anon");
+    assert_eq!(anon.1, ["zether"], "zether-anon takes zether alone");
+    assert_eq!(
+        scaas_sdk::bits::ZETHER_ANON,
+        scaas_sdk::bits::TEST_HOOKS << 1
+    );
+    assert_eq!(
+        scaas_sdk::features() & scaas_sdk::bits::ZETHER_ANON != 0,
+        cfg!(feature = "zether-anon")
+    );
+    let (calls, control) = calls_ungated("zether_", "anon_", "zether-anon");
+    assert!(
+        control > 0,
+        "control: the scan found the plain Zether calls"
+    );
+    assert!(
+        calls.is_empty(),
+        "pool calls without zether-anon: {calls:?}"
+    );
+}
+
+/// PQP-0116 (PQZ anonymity L4 Task 35): every `pqz_anon_*` call needs the feature `pqz`; a build without it has none.
+#[test]
+fn pool_absent_without_pqz() {
+    let (calls, control) = calls_ungated("pqz_", "anon_", "pqz");
+    assert!(control > 0, "control: the scan found the plain PQZ calls");
+    assert!(calls.is_empty(), "pool calls without pqz: {calls:?}");
+}
+
+/// The `pqz` features a manifest's `scaas-sdk = { … }` line takes, in its order.
+fn pqz_linked(manifest: &str) -> Vec<String> {
+    let dep = manifest.split("\nscaas-sdk = {").nth(1).unwrap();
+    entries(dep.split("] }").next().unwrap())
+        .into_iter()
+        .filter(|f| f.starts_with("pqz"))
+        .collect()
+}
+
+/// The PQZ pool's L6 plan, Task 1 (§28.8): the CLI, the reference library and the JS binding link `pqz` with the design set and no
+/// other, and the SDK's defaults, which the library keeps, bring none.
+#[test]
+fn the_three_builds_link_one_pqz_set() {
+    let want = ["pqz", "pqz-set-n2304-kmax4096"];
+    for at in ["../scaas-cli", "ffi", "bindings/js"] {
+        let p = format!("{}/{at}/Cargo.toml", env!("CARGO_MANIFEST_DIR"));
+        assert_eq!(
+            pqz_linked(&std::fs::read_to_string(&p).unwrap()),
+            want,
+            "{at}"
+        );
+    }
+    let sdk = features_of("Cargo.toml");
+    let default = &sdk.iter().find(|(n, _)| n == "default").unwrap().1;
+    assert!(!default.iter().any(|f| f.starts_with("pqz")), "{default:?}");
+    // the control: a second set, and a build without the pool, are seen
+    let of = |f: &str| {
+        pqz_linked(&format!(
+            "\nscaas-sdk = {{ path = \"..\", features = [\n{f}\n] }}\n"
+        ))
+    };
+    let two = of(r#""pqz", "pqz-set-n2304-kmax4096", "pqz-set-n2048-kmax1024", "dex""#);
+    assert_eq!(two.len(), 3, "{two:?}");
+    assert!(of(r#""zether", "dex""#).is_empty());
+}
+
+/// The `fn <plain><pool>*` of `src/` not gated by `feature` (on the item, on the `impl` block it stands in, or on the `mod` line
+/// of its file in the parent), and the count of the other `fn <plain>*` found (the scan's control).
+fn calls_ungated(plain: &str, pool: &str, feature: &str) -> (Vec<String>, usize) {
+    let (plain, gate) = (format!("fn {plain}"), format!("feature = \"{feature}\""));
+    let pool = format!("{plain}{pool}");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let (mut bad, mut control) = (vec![], 0);
+    for (p, text) in sources(&root) {
+        let lines: Vec<&str> = text.lines().collect();
+        for (i, l) in lines.iter().enumerate() {
+            if !l.contains(&pool) {
+                control += usize::from(l.contains(&plain));
+                continue;
+            }
+            let block = (0..i)
+                .rev()
+                .find(|&j| lines[j].starts_with(|c: char| !c.is_whitespace()));
+            let of_block = block
+                .is_some_and(|j| lines[j].starts_with("impl ") && attributed(&lines, j, &gate));
+            if !attributed(&lines, i, &gate) && !of_block && !module_gated(&root, &p, &gate) {
+                bad.push(format!("{}:{}", p.display(), i + 1));
+            }
+        }
+    }
+    (bad, control)
+}
+
+/// The Rust files under `dir`, with their text.
+fn sources(dir: &std::path::Path) -> Vec<(std::path::PathBuf, String)> {
+    let (mut out, mut stack) = (vec![], vec![dir.to_path_buf()]);
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                let text = std::fs::read_to_string(&p).unwrap();
+                out.push((p, text));
+            }
+        }
+    }
+    out
+}
+
+/// A confidential read stands at the chain profile's final block (`op::final_block`), never at the `finalized` tag itself: a chain
+/// whose chain profile says `Finality::Depth` may serve none (found on the PQZ pool's own chain copies).
+#[test]
+fn no_confidential_read_names_the_finalized_tag() {
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let tagged = |dir: &str| -> Vec<String> {
+        let own = |p: &std::path::Path| !p.to_string_lossy().ends_with("_tests.rs");
+        let files = sources(&src.join(dir)).into_iter().filter(|f| own(&f.0));
+        let at = |(p, text): (std::path::PathBuf, String)| {
+            let hits = text.lines().enumerate().filter(|(_, l)| {
+                l.replace("Finality::Finalized", "").contains("::Finalized")
+                    || l.contains("\"finalized\"")
+            });
+            let hits = hits.map(|(i, _)| format!("{}:{}", p.display(), i + 1));
+            hits.collect::<Vec<_>>()
+        };
+        files.flat_map(at).collect()
+    };
+    let control = tagged("op");
+    assert!(
+        control.iter().any(|l| l.contains("mod.rs")),
+        "control: `final_block` itself is found: {control:?}"
+    );
+    assert_eq!(tagged("confidential"), Vec::<String>::new());
+}
+
+/// Whether an attribute of the item at line `i` holds `gate`: its own alone, never the item's before it, and never one of several an
+/// `any` takes.
+fn attributed(lines: &[&str], i: usize, gate: &str) -> bool {
+    let own = |l: &&&str| ["#[", "//"].iter().any(|p| l.trim_start().starts_with(p));
+    lines[..i]
+        .iter()
+        .rev()
+        .take_while(own)
+        .any(|l| l.contains(gate) && !l.contains("any("))
+}
+
+/// Whether `file`'s module, or a module above it, is declared under `gate` (its `mod` line in the parent
+/// module's file: `lib.rs`, `mod.rs` or the directory's own `.rs`).
+fn module_gated(root: &std::path::Path, file: &std::path::Path, gate: &str) -> bool {
+    let is_mod = file.file_name().is_some_and(|n| n == "mod.rs");
+    let (stem, dir) = if is_mod {
+        let d = file.parent().unwrap();
+        (
+            d.file_name().unwrap().to_str().unwrap().to_string(),
+            d.parent().unwrap(),
+        )
+    } else {
+        (
+            file.file_stem().unwrap().to_str().unwrap().to_string(),
+            file.parent().unwrap(),
+        )
+    };
+    if file == root.join("lib.rs") {
+        return false;
+    }
+    let parent = if dir == root {
+        root.join("lib.rs")
+    } else if dir.join("mod.rs").exists() {
+        dir.join("mod.rs")
+    } else {
+        dir.with_extension("rs")
+    };
+    let Ok(t) = std::fs::read_to_string(&parent) else {
+        return false;
+    };
+    let l: Vec<&str> = t.lines().collect();
+    let own = l.iter().enumerate().any(|(i, x)| {
+        let x = x.trim_start();
+        (x.starts_with(&format!("mod {stem};")) || x.contains(&format!(" mod {stem};")))
+            && attributed(&l, i, gate)
+    });
+    own || module_gated(root, &parent, gate)
 }

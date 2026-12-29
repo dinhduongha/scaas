@@ -27,7 +27,19 @@ library PqzSet {
     /// entries per rollover: the largest multiple of 16 whose relayed rollover stays under 0.75 * 2^24 on both relay paths, mtxExecute and uaExecute (set.toml roll_max)
     uint256 internal constant ROLL_MAX = 64;
     /// at least the cheapest built PQZL debit form (burn 1), full relayed regular gas on the costlier relay path, uaExecute, rounded up to 1,000 (set.toml debit_min_gas; the UA registry's PQZ holder bound)
-    uint256 internal constant PQZ_DEBIT_MIN_GAS = 6_074_000;
+    uint256 internal constant PQZ_DEBIT_MIN_GAS = 6_359_000;
+    /// the UA registry's PQZ holder bound, line 1 only, beside PQZ_DEBIT_MIN_GAS: the measured gap between its one-frame hold and the holder's check nested in the relayed debit, rounded up to 1,000 (set.toml debit_retention_gas; owner 2026-12-19)
+    uint256 internal constant PQZ_DEBIT_RETENTION_GAS = 935_000;
+    /// REST of the OFFCHAIN verifier's bound, its line 1 (CTR-PQZ-0028, 2026-12-16; T24c-2; re-review R2-1): PQZ_VERIFIER_REST_MEASURED_GAS + PQZ_VERIFIER_RETENTION_GAS + PQZ_VERIFIER_REST_MARGIN_GAS
+    uint256 internal constant PQZ_VERIFIER_REST_GAS = 10_078_000;
+    /// the largest standard term (15,000 intrinsic + calldata 4 / 16 + execution) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_measured_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_MEASURED_GAS = 9_701_000;
+    /// the measured gap between line 1 and the largest verifier cost the dearest entry runs with on a chain, rounded up to 1,000 (set.toml verifier_retention_gas)
+    uint256 internal constant PQZ_VERIFIER_RETENTION_GAS = 327_000;
+    /// the stated margin of REST (re-review R2, controller 2026-12-19; set.toml verifier_rest_margin_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_MARGIN_GAS = 50_000;
+    /// REST_FLOOR of the OFFCHAIN verifier's bound, its line 2 (CTR-PQZ-0028, 2026-12-16; T24c-2): the largest EIP-7976 floor term (15,000 intrinsic + 64 per calldata byte) of a verdict-carrying entry's full relayed transaction, rounded up to 1,000 (set.toml verifier_rest_floor_gas)
+    uint256 internal constant PQZ_VERIFIER_REST_FLOOR_GAS = 14_897_000;
     /// pk / u bytes (k polys x 64 be8)
     uint256 internal constant PK = 18_432;
     /// v bytes (16 be8)
@@ -38,7 +50,7 @@ library PqzSet {
     uint256 internal constant STMT_TRANSFER = 93_312;
     /// op 1 statement, auditor off
     uint256 internal constant STMT_TRANSFER0 = 74_752;
-    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-0004), auditor on
+    /// op 1 statement under PQZL_SPLIT_ID (R_TXS, u_f appended; K3-4), auditor on
     uint256 internal constant STMT_TRANSFER_SPLIT = 111_744;
     /// op 1 statement under PQZL_SPLIT_ID, auditor off
     uint256 internal constant STMT_TRANSFER_SPLIT0 = 93_184;
@@ -48,36 +60,75 @@ library PqzSet {
     uint256 internal constant STMT_REGISTER = 18_528;
     /// op 4 / 5 statement
     uint256 internal constant STMT_DISCLOSE = 37_280;
-    /// disclosure bundle, auditor on
-    uint256 internal constant BUNDLE = 18_736;
-    /// disclosure bundle, auditor off
-    uint256 internal constant BUNDLE0 = 18_608;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 0 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_000 = 93_696;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 0 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_001 = 112_384;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 1 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_010 = 130_688;
+    /// R_TX_TAX statement (PTX-20), S = 0 (an opening token), F = 1 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_011 = 149_504;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 0 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_100 = 112_128;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 0 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_101 = 130_816;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 1 (a fee leg), A = 0 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_110 = 149_120;
+    /// R_TX_TAX statement (PTX-20), S = 1 (an opening token), F = 1 (a fee leg), A = 1 (the auditor)
+    uint256 internal constant STMT_TRANSFER_TAX_111 = 167_936;
+    /// the bundle R (stored form, CTR-PQZ-23), auditor on
+    uint256 internal constant BUNDLE = 13_480;
+    /// the bundle R (stored form), auditor off
+    uint256 internal constant BUNDLE0 = 13_388;
     /// the largest `deltaP` of a PQZ debit record, K_MAX - 1 (a first debit's p; later debits K_MAX - 2): a uint16, so a
     /// set whose K_MAX - 1 exceeds 65,535 fails the build
     uint16 internal constant DELTA_P_MAX = 4_095;
-    /// PQZL's proofSystemId: keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/v6")
-    bytes32 internal constant PQZL_ID = 0x41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc;
+    /// PQZL's proofSystemId: keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/v7")
+    bytes32 internal constant PQZL_ID = 0x9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2;
     /// PQZL_SPLIT_ID, the id of opening tokens (pqzOpening; R_TXS split randomness; OFFCHAIN only, never the
-    /// precompile's): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v1")
-    bytes32 internal constant PQZL_SPLIT_ID = 0xbcebf7a099a5a1398e0be05c15ca9dd5ea9bcec4819f950b6946735eb9d87a43;
+    /// precompile's): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/split-v2")
+    bytes32 internal constant PQZL_SPLIT_ID = 0x63c37fa44773530621cbda7993baa450a3212626bd798e91b78a95fbfd6a3194;
+    /// PQZL_TAX_ID, the id of R_TX_TAX's forms with S = 0 (PTX-21): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1")
+    bytes32 internal constant PQZL_TAX_ID = 0xc8056f776726c0b18adc209e5e0e00b2ed050ce7a87d735134ba0569fff34882;
+    /// PQZL_TAX_SPLIT_ID, the id of R_TX_TAX's forms with S = 1, an opening token; never the precompile's (PTX-21): keccak256("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-split-v1")
+    bytes32 internal constant PQZL_TAX_SPLIT_ID = 0x10926cceddba4eda034865920179b3a312aa6ff50dd6ec1bb0e110fdd04ed0e6;
+    /// R_TX_TAX's opTag, word 0 of its statement: keccak256("SCAAS-PQZ-OP-TRANSFER-TAX-V1")
+    bytes32 internal constant TAX_OP_TAG = 0x76cbd0339975c91d83daf2dc941d5f1a8ece1636f1c98c04c9c71e323745141c;
     /// PQZH (Ligero) built at this set (set.toml pqzh; pqz-stmt HAS_PQZH): true
     bool internal constant HAS_PQZH = true;
     /// PQZH value tokens (set.toml pqzh_value; owner 2026-10-27, C0-2): `init` refuses PQZH_ID unless true; the holder-kind rule applies
     bool internal constant PQZH_VALUE = false;
     /// PQZH's proofSystemId: keccak256("scaas/pqz/pqzh/ligero-fq46-n45752k952t120-keccak256-zk-proven/v4")
     bytes32 internal constant PQZH_ID = 0x13c3adfc75c8afc38883b91793de43f4c22bcdd9c12da1af04b64c893fed70d6;
+    /// the anonymity pool at this set (PQZH and x^3 a permutation of F_q; PQP-51): without it the pool ids are
+    /// the zero word
+    bool internal constant HAS_POOL = true;
+    /// the merged hidden withdraw at this set (set.toml pool_merged_withdraw; PQP-3's clarification of 2026-12-06):
+    /// contract-only, in SET_DIGEST and outside the id-digest rows (review A-7)
+    bool internal constant POOL_MERGED_WITHDRAW = true;
+    /// the pool id of hashMatrix mds: keccak256("scaas/pqz/pqzh-pool/ligero-fq46-n45752k952t120-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_MDS = 0x1ac4d8e7ad72df937e3bf584614f7dcefb44dbeaf05e02e9b0c3cafd46f17749;
+    /// the pool id of hashMatrix p2: keccak256("scaas/pqz/pqzh-pool/ligero-fq46-n45752k952t120-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_ID_P2 = 0x0217a9905acdbee98184f6e54a2ba373668acbb013507730b40a33cacb7756fa;
+    /// the tax pool id of hashMatrix mds (op 17 only, PPX-11): keccak256("scaas/pqz/pqzh-pool-tax/ligero-fq46-n45752k952t120-mds-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_ID_MDS = 0x65059fe21bf87378c3a524c8a05d94f7809cfb60a383815ad7ead6f310668dfa;
+    /// the tax pool id of hashMatrix p2 (op 17 only, PPX-11): keccak256("scaas/pqz/pqzh-pool-tax/ligero-fq46-n45752k952t120-p2-keccak256-zk-proven/v1")
+    bytes32 internal constant PQZH_POOL_TAX_ID_P2 = 0x4ed40e29875e879643a4aab85fadeb79df1d3e35a2b4b5082f943ba8dd4148f2;
+    /// the precompile's op 15 (OP_POOL_SELFTEST) answer at this set (PQP-51: smartcontracts/vectors/pqz-pool/<set>/
+    /// selftest.json's digest; 0 at a set without a pool)
+    bytes32 internal constant POOL_SELFTEST = 0x8e3a5f4c4ba23a0fa48f66b1e7e50c119aebeec9739608c435309383331e01b3;
     /// keccak256 of the zero ciphertext Trivial(0) packed at PACK_BITS (13,340 zero bytes: a new account's `acc`, P46)
     bytes32 internal constant ZERO_HASH = 0xc05291bd03b6a0864ae5c0e175582a941ca92d95579c326984ec56e1feeded23;
     /// the precompile's OP_SELFTEST answer at this set (smartcontracts/vectors/pqz/n2304-kmax4096/selftest.json hash; 0: no vectors yet)
     bytes32 internal constant SELFTEST = 0xd6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d;
     /// keccak256(psid || message || pk || proof) of the self-test's R_REG vector (statement_register.json row 0,
     /// proof_<sys>.json row 4): PqzKeyVerifier's pinned probe per proof system (0: no vectors / no PQZH)
-    bytes32 internal constant PROBE_PQZL = 0xd03fd030737e1f433cbedfcf069591f01da4111b42367c9ff0dc01d930a9cc96;
+    bytes32 internal constant PROBE_PQZL = 0x3dbaf4f3e4dd11fef4225de20be628899524379a2899890f7ea8a9c183116ccb;
     bytes32 internal constant PROBE_PQZH = 0x5523bf60478de1418d1c68851ddf6ffdc28887134435c4d16f60d12163cd4653;
     /// the build's set identity (T-26, review 3w u5-4; owner 2026-11-13): keccak256 of the generated constant block,
     /// gen_set.py set_digest: every `<type> [internal ]constant <NAME> = <value>;` of this file but SET_DIGEST, in
     /// file order, as `<type> <NAME> = <value>` joined by one newline (PQZ_ACC_WORDS included)
-    bytes32 internal constant SET_DIGEST = 0x789125969e05f90a1172ebe77fce4675c1bb6146856f1c3aa390d76b5029e6bf;
+    bytes32 internal constant SET_DIGEST = 0x40904e226371e884a512113c8b53234a426304e7a67578e7651fafd78b2ff051;
 
     /// op 7 statement bytes: header || pk_f || pk_0..pk_{M-1} || [pk_a] || T || u_0..u_{G-1} || v_0..v_{M-1} || v_f
     /// || [v_{a,0}..v_{a,M-1}], G = ceil(M / S_AUD) with the auditor, ceil(M / 4) without (pqz-stmt multi_len)

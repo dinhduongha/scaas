@@ -74,16 +74,89 @@ fn typed(struct_hash: &[u8; 32]) -> [u8; 32] {
     keccak(&[&[0x19, 0x01], &PORTABLE_DOMAIN_SEPARATOR, struct_hash])
 }
 
-/// `hashStruct(UAKemRecord{ua, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})` over the whole scheme-1 key:
-/// version 0 … 2^64 − 1 (version 0 = the key given at `register`, owner 2026-10-31), `kem_pk` = scheme byte ‖ key (empty:
-/// `KemKeyLength`; scheme not enabled, 0 included: `KemScheme`; another length: `KemKeyLength`). No key (`version` 0 and no
-/// key) is the zero record `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0); the `kem` word of a
-/// `UAPortableRecord`.
-pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8; 32]> {
-    let th = portable_typehash("UAKemRecord");
-    if version == 0 && kem_pk.is_empty() {
-        return Ok(keccak(&[&th, ua, &[0; 32], &[0; 32], &[0; 32]]));
+/// FIPS 203 §7.2 modulus check: `ByteEncode12(ByteDecode12(ek[0:1536])) == ek[0:1536]`, i.e. every coefficient < q, of a
+/// 1,568-byte `ek`.
+pub fn ek_modulus_ok(ek: &[u8]) -> bool {
+    let lt_q = |c: &[u8]| match c {
+        [a, b, c] => {
+            (u16::from(*a) | u16::from(*b & 15) << 8) < 3329
+                && (u16::from(*b >> 4) | u16::from(*c) << 4) < 3329
+        }
+        _ => false,
+    };
+    ek.len() == 1568 && ek.get(..1536).is_some_and(|t| t.chunks(3).all(lt_q))
+}
+
+/// `p = 2^255 − 19`, little-endian.
+const P25519: [u8; 32] = {
+    let mut p = [0xff; 32];
+    p[0] = 0xed;
+    p[31] = 0x7f;
+    p
+};
+/// The small-order X25519 values that are canonical: 0, 1, the two of order 8, p − 1 (little-endian).
+const SMALL_ORDER: [[u8; 32]; 5] = [
+    [0; 32],
+    {
+        let mut o = [0; 32];
+        o[0] = 1;
+        o
+    },
+    [
+        0xe0, 0xeb, 0x7a, 0x7c, 0x3b, 0x41, 0xb8, 0xae, 0x16, 0x56, 0xe3, 0xfa, 0xf1, 0x9f, 0xc4,
+        0x6a, 0xda, 0x09, 0x8d, 0xeb, 0x9c, 0x32, 0xb1, 0xfd, 0x86, 0x62, 0x05, 0x16, 0x5f, 0x49,
+        0xb8, 0x00,
+    ],
+    [
+        0x5f, 0x9c, 0x95, 0xbc, 0xa3, 0x50, 0x8c, 0x24, 0xb1, 0xd0, 0xb1, 0x55, 0x9c, 0x83, 0xef,
+        0x5b, 0x04, 0x44, 0x5c, 0xc4, 0x58, 0x1c, 0x8e, 0x86, 0xd8, 0x22, 0x4e, 0xdd, 0xd0, 0x9f,
+        0x11, 0x57,
+    ],
+    {
+        let mut p = [0xff; 32];
+        p[0] = 0xec;
+        p[31] = 0x7f;
+        p
+    },
+];
+
+/// The public admission check of a scheme-1 `kemPk` (the contract's, clientkeys' and this one): scheme byte 1, 1,601 B,
+/// every `ek` coefficient below 3,329 (P14), `pk_X` canonical (bit 255 clear, below p) and of none of the five small orders.
+/// `None` when admitted, else the reason (the names of `tree.json`'s `admission` rows). A rule on bytes only (R15).
+pub fn kem_admission(kem_pk: &[u8]) -> Option<&'static str> {
+    if kem_pk.first() != Some(&1) {
+        return Some("wrong scheme byte");
     }
+    if kem_pk.len() != KEM_PK_LENGTH {
+        return Some("wrong length");
+    }
+    let Some(ek) = kem_pk.get(1..1569) else {
+        return Some("wrong length");
+    };
+    if !ek_modulus_ok(ek) {
+        return Some("modulus check");
+    }
+    let Some(x) = kem_pk
+        .get(1569..)
+        .and_then(|x| <[u8; 32]>::try_from(x).ok())
+    else {
+        return Some("wrong length");
+    };
+    if x[31] & 0x80 != 0 {
+        return Some("pkX bit 255");
+    }
+    // little-endian compare from the top byte
+    if x.iter().rev().cmp(P25519.iter().rev()) != std::cmp::Ordering::Less {
+        return Some("pkX not below p");
+    }
+    if SMALL_ORDER.contains(&x) {
+        return Some("pkX small order");
+    }
+    None
+}
+/// The scheme byte of a key a record may name, as the registry checks it (CTR-UA-0079): empty or another length `KemKeyLength`,
+/// a scheme not enabled `KemScheme`, a key [`kem_admission`] refuses `KemCheck`.
+fn record_kem_scheme(kem_pk: &[u8]) -> Result<u8> {
     let scheme = match kem_pk.first() {
         None => return Err(UAError::KemKeyLength),
         Some(&s @ KEM_SCHEME_MLKEM1024_X25519) => s,
@@ -92,6 +165,24 @@ pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8
     if kem_pk.len() != KEM_PK_LENGTH {
         return Err(UAError::KemKeyLength);
     }
+    match kem_admission(kem_pk) {
+        None => Ok(scheme),
+        Some(_) => Err(UAError::KemCheck),
+    }
+}
+
+/// `hashStruct(UAKemRecord{ua, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})` over the whole scheme-1 key:
+/// version 0 … 2^64 − 1 (version 0 = the key given at `register`, owner 2026-10-31), `kem_pk` = scheme byte ‖ key (empty:
+/// `KemKeyLength`; scheme not enabled, 0 included: `KemScheme`; another length: `KemKeyLength`; a key that fails the public check:
+/// `KemCheck`, CTR-UA-0079). No key (`version` 0 and no
+/// key) is the zero record `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0); the `kem` word of a
+/// `UAPortableRecord`.
+pub fn kem_record_hash(ua: &[u8; 32], version: u64, kem_pk: &[u8]) -> Result<[u8; 32]> {
+    let th = portable_typehash("UAKemRecord");
+    if version == 0 && kem_pk.is_empty() {
+        return Ok(keccak(&[&th, ua, &[0; 32], &[0; 32], &[0; 32]]));
+    }
+    let scheme = record_kem_scheme(kem_pk)?;
     Ok(keccak(&[
         &th,
         ua,
@@ -123,6 +214,112 @@ pub fn kem_record_message(
         &purpose_tag("kem")?,
         &kem_record_digest(ua, version, kem_pk)?,
     )
+}
+
+/// ZAP-0054 (review C-1): the payment KEM record `setPaymentKemKey` and a registration's entry sign.
+pub const PAYMENT_KEM_RECORD_TYPE: &str =
+    "UAPaymentKemRecord(bytes32 ua,uint8 family,uint64 version,uint8 scheme,bytes32 kemPkHash)";
+/// `hashStruct(UAPaymentKemRecord{ua, family, version, scheme: kem_pk[0], kemPkHash: keccak256(kem_pk)})`
+/// (`UAKinds.paymentKemRecordDigest`'s struct), the key as [`kem_record_hash`] checks it (`KemKeyLength`, `KemScheme`, `KemCheck`);
+/// version 0 is a payment KEM version. Which families a registry lists is its own (`paymentKemFamilies()`), not checked here.
+pub fn payment_kem_record_hash(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    let scheme = record_kem_scheme(kem_pk)?;
+    Ok(keccak(&[
+        &keccak256(PAYMENT_KEM_RECORD_TYPE.as_bytes()),
+        ua,
+        &word(family as u64),
+        &word(version),
+        &word(scheme as u64),
+        &keccak256(kem_pk),
+    ]))
+}
+/// The payment KEM record's digest under the portable domain.
+pub fn payment_kem_record_digest(
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    Ok(typed(&payment_kem_record_hash(
+        ua, family, version, kem_pk,
+    )?))
+}
+/// What a UA of `kind` signs for its payment KEM record: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+pub fn payment_kem_record_message(
+    kind: u16,
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+) -> Result<[u8; 32]> {
+    ua_message(
+        kind,
+        &purpose_payment_kem(),
+        &payment_kem_record_digest(ua, family, version, kem_pk)?,
+    )
+}
+
+/// ZAP-0054: a published payment request (`setPaymentRequest`); `kemPkHash` (Task 25d) zero when the request names no key.
+pub const PAYMENT_REQUEST_RECORD_TYPE: &str = "UAPaymentRequestRecord(bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK)";
+/// A published payment request's named fields (`UAPaymentRequestRecord`); `a_k` 32 B for family 1, 64 B for family 2.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentRequestRecord {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub chain_uid: [u8; 32],
+    pub token: [u8; 20],
+    pub seq: u32,
+    pub kem_version: u64,
+    /// zero: the request names no key; otherwise `keccak256(kemPk)` of the version's key
+    pub kem_pk_hash: [u8; 32],
+    pub k: u32,
+    pub a_k: Vec<u8>,
+}
+impl PaymentRequestRecord {
+    /// `hashStruct(UAPaymentRequestRecord)` (`UAKinds.paymentRequestHash`: `aK` hashed, `kemPkHash` signed as given, zero
+    /// included). Refused first, as clientkeys' `paymentRequestHash` and the registry do: a family not listed
+    /// (`PaymentKemFamily`), the zero token (`PaymentRequestToken`), `aK` not of the family's length
+    /// (`PaymentRequestLength`); the registry's other checks (chain, version, key, seq) read chain state.
+    pub fn hash(&self) -> Result<[u8; 32]> {
+        let len = match self.family {
+            1 => 32,
+            2 => 64,
+            f => return Err(UAError::PaymentKemFamily(f)),
+        };
+        if self.token == [0u8; 20] {
+            return Err(UAError::PaymentRequestToken);
+        }
+        if self.a_k.len() != len {
+            return Err(UAError::PaymentRequestLength(self.a_k.len()));
+        }
+        let mut token = [0u8; 32];
+        token[12..].copy_from_slice(&self.token);
+        Ok(keccak(&[
+            &keccak256(PAYMENT_REQUEST_RECORD_TYPE.as_bytes()),
+            &self.ua,
+            &word(self.family as u64),
+            &self.chain_uid,
+            &token,
+            &word(self.seq as u64),
+            &word(self.kem_version),
+            &self.kem_pk_hash,
+            &word(self.k as u64),
+            &keccak256(&self.a_k),
+        ]))
+    }
+    /// The record's digest under the portable domain.
+    pub fn digest(&self) -> Result<[u8; 32]> {
+        Ok(typed(&self.hash()?))
+    }
+    /// What a UA of `kind` signs: `ua_message(kind, PURPOSE_PAYMENT_KEM, digest)`.
+    pub fn message(&self, kind: u16) -> Result<[u8; 32]> {
+        ua_message(kind, &purpose_payment_kem(), &self.digest()?)
+    }
 }
 
 /// `hashStruct(UAPortableRecord{ua, kind, pqzKeyHash, kem})`, `kem_record_hash` = [`kem_record_hash`] (the zero record's
@@ -789,15 +986,23 @@ pub fn inner_digest(inner: &[u8; 32], md: &[u8; 32]) -> Result<[u8; 32]> {
 }
 
 /// The portable record purposes a single key signs for the registry's `verifyPop` (`UARegistryCoreLib._portablePurpose`): `pop` v2,
-/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-0043, `setPqzScopedKey`); `pqchat` joins with its round (PLANNED). One list (T21 L03):
+/// `kem`, `pqz-key`, `pqz-scoped-key` (CTR-UA-0043, `setPqzScopedKey`), `payment-kem` (ZAP-0054); `pqchat` joins with its round
+/// (PLANNED). One list (T21 L03):
 /// the signer's role (`Pop`, the BLS PoP domain), the purpose check and a `UASig`'s empty `keyData` read it.
-pub fn portable_record_purposes() -> [[u8; 32]; 4] {
+pub fn portable_record_purposes() -> [[u8; 32]; 5] {
     [
         pop_v2_tag(),
         purpose_tag("kem").expect("kem"),
         purpose_tag("pqz-key").expect("pqz-key"),
         crate::pqz3k::purpose_pqz_scoped_key(),
+        purpose_payment_kem(),
     ]
+}
+
+/// ZAP-0054 / PQP-0080: a payment KEM record or a published payment request (`setPaymentKemKey`, `setPaymentRequest`), its purpose
+/// `keccak256("scaas.ua.purpose.payment-kem.v1")` (`UAKinds.PURPOSE_PAYMENT_KEM`); a portable record purpose only.
+pub fn purpose_payment_kem() -> [u8; 32] {
+    keccak256(b"scaas.ua.purpose.payment-kem.v1")
 }
 
 /// CTR-UA-0046: the namespace word of an app's portable purpose, `keccak256("scaas.ua.purpose.app.v1")` (`UAKinds.APP_PURPOSE_NS`);
@@ -815,9 +1020,12 @@ pub fn app_purpose(app_id: &[u8; 32]) -> Result<[u8; 32]> {
     Ok(keccak256(&[app_purpose_ns(), *app_id].concat()))
 }
 
-/// The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less or EIP-7702-designator native msig member
-/// signs the record's typed digest itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member
-/// answers ERC-1271 `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014).
+/// The first four portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP). Under these, and under every tag of
+/// [`portable_record_purposes`] (`pqz-scoped-key` and `payment-kem` among them: ZAP-0054's payment KEM record and payment
+/// request) and under `msig-update`, a code-less or EIP-7702-designator native msig member signs the record's typed digest
+/// itself (`eth_signTypedData_v4`, 65-byte r ‖ s ‖ v, low-s, v 27 / 28; a contract member answers ERC-1271
+/// `isValidSignature(typedDigest, sig)`; TS-D4); every other purpose stays UAAuth (CTR-MTX-0014). `false` here alone does
+/// not mean UAAuth: ask both lists, as the wallet does.
 pub fn is_portable_purpose(tag: &[u8; 32]) -> bool {
     [
         pop_v2_tag(),
@@ -840,7 +1048,7 @@ pub struct KemKey {
 }
 impl KemKey {
     /// The key of an assembled `kem_pk` (scheme byte, ek, the last 32 bytes); empty = no key; a malformed key is refused as the
-    /// registry does ([`kem_record_hash`]: `KemScheme`, `KemKeyLength`).
+    /// registry does ([`kem_record_hash`]: `KemScheme`, `KemKeyLength`, `KemCheck`).
     pub fn from_kem_pk(kem_pk: &[u8]) -> Result<Self> {
         kem_record_hash(&[0; 32], 0, kem_pk)?;
         Ok(match kem_pk.len() {
@@ -982,7 +1190,7 @@ pub struct FrostKey {
     pub members: Vec<FrostMember>,
 }
 /// The point length of a MuSig2 / FROST kind (33 B secp256k1, 64 B bn254), 0 for any other kind.
-fn point_size(kind: u16) -> usize {
+pub(crate) fn point_size(kind: u16) -> usize {
     match kind {
         0x0110 | 0x0111 => 33,
         0x0112 | 0x0113 => 64,
@@ -1099,6 +1307,17 @@ pub struct UAAttrs {
     pub pqz_pop_hash: [u8; 32],
     pub kem: KemKey,
     pub kem_pk_hash: [u8; 32],
+    /// ZAP-0054: payment KEM records stored with the registration; clients build it empty (a later plan builds entries), the
+    /// event and `registrationOf` always carry it empty.
+    pub payment_kems: Vec<UAPaymentKemAttr>,
+}
+/// One `UAAttrs.paymentKems` entry (ZAP-0054): `UAPaymentKemAttr{family, version, kem, sig}`, the `setPaymentKemKey` record.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UAPaymentKemAttr {
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
 }
 /// The typed registration call: `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop,
 /// pqzPop)`, `registerWebAuthn(key, attrs, pop, pqzPop)` (`webauthn-p256`), `registerMuSig2` / `registerFrost(kind, key,
@@ -1154,6 +1373,22 @@ pub struct SetKemKeyArgs {
     pub kem: KemKey,
     pub sig: UASig,
 }
+/// `setPaymentKemKey(ua, family, version, kem, sig)` (ZAP-0054): a registration entry's split form, the entry's own
+/// record and signature.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetPaymentKemKeyArgs {
+    pub ua: [u8; 32],
+    pub family: u8,
+    pub version: u64,
+    pub kem: KemKey,
+    pub sig: UASig,
+}
+impl SetPaymentKemKeyArgs {
+    /// The ABI calldata length, selector included.
+    pub fn calldata_len(&self) -> usize {
+        4 + 160 + kem_key_len(&self.kem) + uasig_len(&self.sig)
+    }
+}
 /// The largest calldata whose EIP-7976 floor (15,000 + 64 per byte) fits the EIP-7825 cap 2^24: 261,909 B.
 pub const REGISTER_CALLDATA_LIMIT: usize = ((1 << 24) - 15_000) / 64;
 
@@ -1163,8 +1398,17 @@ fn tail_len(b: &[u8]) -> usize {
 fn kem_key_len(k: &KemKey) -> usize {
     96 + tail_len(&k.mlkem_ek)
 }
+fn uasig_len(s: &UASig) -> usize {
+    96 + tail_len(&s.key_data) + tail_len(&s.signature) + member_sigs_len(&s.members)
+}
 fn attrs_len(a: &UAAttrs) -> usize {
-    128 + tail_len(&a.pqz_key) + kem_key_len(&a.kem)
+    // heads (pqzKey, pqzPopHash, kem, kemPkHash, paymentKems); paymentKems: length + per entry (offset, 4 heads, kem, sig)
+    let payment_kems: usize = a
+        .payment_kems
+        .iter()
+        .map(|e| 32 + 128 + kem_key_len(&e.kem) + uasig_len(&e.sig))
+        .sum();
+    160 + tail_len(&a.pqz_key) + kem_key_len(&a.kem) + 32 + payment_kems
 }
 fn inner_sigs_len(m: &[InnerSig]) -> usize {
     32 + m.iter().map(|s| 32 + 64 + tail_len(&s.sig)).sum::<usize>()
@@ -1290,12 +1534,7 @@ impl RegisterArgs {
 impl SetKemKeyArgs {
     /// The ABI calldata length, selector included.
     pub fn calldata_len(&self) -> usize {
-        4 + 128
-            + kem_key_len(&self.kem)
-            + 96
-            + tail_len(&self.sig.key_data)
-            + tail_len(&self.sig.signature)
-            + member_sigs_len(&self.sig.members)
+        4 + 128 + kem_key_len(&self.kem) + uasig_len(&self.sig)
     }
 }
 /// The repair of a front-run hash commit (PRV M1, owner 2026-11-01, option (a); CTR-UA-0007): both forms of a KEM key sign the
@@ -1334,12 +1573,16 @@ pub struct RegistrationInput {
     pub members: Vec<MemberSig>,
     pub kem_commit: Option<bool>,
     pub inners: Vec<([u8; 32], Vec<u8>)>,
+    /// ZAP-0054: the payment KEM entries, each signed on its own (the PoP does not cover them; zether-pool L3 Task 9).
+    pub payment_kems: Vec<UAPaymentKemAttr>,
 }
 /// The typed registration and, for a hash-committed KEM key, the second call that stores it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registration {
     pub args: RegisterArgs,
     pub kem_fill: Option<SetKemKeyArgs>,
+    /// The split's `setPaymentKemKey` arguments, one per entry, from the same entry (one signature for both forms).
+    pub payment_kem_keys: Vec<SetPaymentKemKeyArgs>,
 }
 
 /// The registry's explicit arguments (typed-signing R1 / R1b; clientkeys `registrationArgs`): `register` / `registerMsig` /
@@ -1362,7 +1605,20 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         pqz_pop_hash,
         kem: kem.clone(),
         kem_pk_hash: [0; 32],
+        payment_kems: i.payment_kems.clone(),
     };
+    let ua = ua_of(i.kind, &i.key_data)?;
+    let payment_kem_keys: Vec<SetPaymentKemKeyArgs> = i
+        .payment_kems
+        .iter()
+        .map(|e| SetPaymentKemKeyArgs {
+            ua,
+            family: e.family,
+            version: e.version,
+            kem: e.kem.clone(),
+            sig: e.sig.clone(),
+        })
+        .collect();
     // every stored msig signature is minimal (owner 2026-10-31): the registry refuses any other set, so it is never built
     let inner = |id: [u8; 32]| {
         i.inners
@@ -1428,6 +1684,7 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
         return Ok(Registration {
             args: full,
             kem_fill: None,
+            payment_kem_keys,
         });
     }
     let hashed = UAAttrs {
@@ -1441,11 +1698,12 @@ pub fn registration_args(i: &RegistrationInput) -> Result<Registration> {
     Ok(Registration {
         args: build(hashed)?,
         kem_fill: Some(SetKemKeyArgs {
-            ua: ua_of(i.kind, &i.key_data)?,
+            ua,
             version: 0,
             kem,
             sig: UASig::default(),
         }),
+        payment_kem_keys,
     })
 }
 fn zero32(b: &[u8; 32]) -> bool {
@@ -1528,13 +1786,16 @@ pub fn replayed_member_sig(key_data: &[u8], index: u16, stored: &[u8]) -> Result
     let read = || -> Option<Vec<InnerSig>> {
         let n = w(stored, 32).filter(|n| *n <= 16 && w(stored, 0) == Some(32))?;
         let mut members = Vec::with_capacity(n);
+        // the copy budget (Codex P3-4): a canonical encoding holds each signature's bytes once, so the copies never
+        // pass the bytes given; refused before a copy past it
+        let mut budget = stored.len();
         for j in 0..n {
             let u = w(stored, 64 + 32 * j)?.checked_add(64)?;
             let o = u.checked_add(w(stored, u.checked_add(32)?)?)?;
             let start = o.checked_add(32)?;
-            let sig = stored
-                .get(start..start.checked_add(w(stored, o)?)?)?
-                .to_vec();
+            let len = w(stored, o)?;
+            budget = budget.checked_sub(len)?;
+            let sig = stored.get(start..start.checked_add(len)?)?.to_vec();
             members.push(InnerSig {
                 index: u16::try_from(w(stored, u)?).ok()?,
                 sig,
@@ -1549,14 +1810,18 @@ pub fn replayed_member_sig(key_data: &[u8], index: u16, stored: &[u8]) -> Result
     })
 }
 /// `abi.decode(blob, (MemberSig[]))`, canonical only (re-encoded and compared), at most 16 slots at each level: the type's depth of 2 is the
-/// depth bound. `None` for anything else, an empty blob included (it has no slots to return).
+/// depth bound. `None` for anything else, an empty blob included (it has no slots to return). The bytes copied out never pass
+/// the blob's own length (a canonical encoding holds each signature once; Codex P3-4): overlapping ranges are refused before the
+/// copy that would pass it, so the work and memory are bounded by the input's size whatever its offsets.
 pub fn decode_member_sigs(blob: &[u8]) -> Option<Vec<MemberSig>> {
     use crate::verify::word_usize as w;
+    let budget = core::cell::Cell::new(blob.len());
     let at = |base: usize, head: usize| {
         let o = base.checked_add(w(blob, head)?)?;
         let start = o.checked_add(32)?;
-        blob.get(start..start.checked_add(w(blob, o)?)?)
-            .map(<[u8]>::to_vec)
+        let len = w(blob, o)?;
+        budget.set(budget.get().checked_sub(len)?);
+        blob.get(start..start.checked_add(len)?).map(<[u8]>::to_vec)
     };
     let n = w(blob, 32).filter(|n| *n <= 16 && w(blob, 0) == Some(32))?;
     let mut out = Vec::with_capacity(n);
@@ -2077,6 +2342,108 @@ pub fn check_kem_record_with(
     )
 }
 
+/// A payment KEM record as `setPaymentKemKey` and a registration's entry check its signature (ZAP-0054, review Codex F-1): `ua`
+/// the id of `key_data`, the key as [`payment_kem_record_hash`] checks it, `sig` in the `pop` format over
+/// [`payment_kem_record_message`]. Any registered kind signs (no holder rule). The family's listing and the version's use are
+/// the registry's state, not checked here. An `msig` (0x0120, classical and PQ-eligible alike) is `NotVerifiable` (review R2
+/// E-5): its record is signed by its current structure version's accepted, enabled, minimal quorum (CTR-UA-0075), chain state
+/// this check does not have; a payer checks an msig's record against the registry.
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &[u8],
+    members: &Members,
+) -> Result<()> {
+    if kind == 0x0120 {
+        return Err(UAError::NotVerifiable);
+    }
+    if !is_record_of(kind, key_data, ua)? {
+        return Err(UAError::Unauthorized);
+    }
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    let bits = Bits::new(None);
+    let cx = Cx {
+        members,
+        at: &|_, _| None,
+    };
+    bits.verdict(
+        signature_ok(
+            kind,
+            key_data,
+            key_data,
+            &ALL_ENABLED,
+            ua,
+            &purpose_payment_kem(),
+            &digest,
+            sig,
+            &cx,
+            &bits,
+        )?,
+        UAError::Unauthorized,
+    )
+}
+
+/// A stored payment KEM record as the registry's `setPaymentKemKey` checked it, on the target registry's state (ZAP-0054,
+/// ZAP-0076's published request): `sig` in `requirePortable`'s form over [`payment_kem_record_digest`] under
+/// `PURPOSE_PAYMENT_KEM`, by [`check_portable_current`] (an `msig` by the version its tag names; no `accepted`:
+/// `NotVerifiable`).
+#[allow(clippy::too_many_arguments)]
+pub fn check_payment_kem_record_current(
+    kind: u16,
+    key_data: &[u8],
+    ua: &[u8; 32],
+    family: u8,
+    version: u64,
+    kem_pk: &[u8],
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    let digest = payment_kem_record_digest(ua, family, version, kem_pk)?;
+    check_portable_current(
+        kind,
+        key_data,
+        ua,
+        &purpose_payment_kem(),
+        &digest,
+        sig,
+        members,
+        at,
+        accepted,
+    )
+}
+
+/// A published payment request record `r` as `setPaymentRequest` checked its signature, on the target registry's state
+/// (ZAP-0054, ZAP-0076): `sig` over `r`'s digest (its `kemPkHash` as given, zero included) under `PURPOSE_PAYMENT_KEM`, by
+/// [`check_portable_current`]; the record's own refusals ([`PaymentRequestRecord::hash`]) first.
+pub fn check_payment_request_record(
+    kind: u16,
+    key_data: &[u8],
+    r: &PaymentRequestRecord,
+    sig: &UASig,
+    members: &Members,
+    at: &MsigAt,
+    accepted: Option<&Accepted>,
+) -> Result<()> {
+    check_portable_current(
+        kind,
+        key_data,
+        &r.ua,
+        &purpose_payment_kem(),
+        &r.digest()?,
+        sig,
+        members,
+        at,
+        accepted,
+    )
+}
+
 /// A registry record's stored signature `stored` of `(kind, key_data)` split for [`signature_ok`] (CTR-UA-0074): an `msig`'s
 /// `(structure, eligible, enabled)` at the version its trailing tag names and its `MemberSig[]`; a single key's bytes whole, its
 /// key data every slot.
@@ -2280,8 +2647,9 @@ pub struct ScopedKeyRecord<'a> {
     pub valid_until_block: u64,
 }
 /// A scoped PQZ key record as `setPqzScopedKey` checks it, without its state (the expiry against the block, the sequence,
-/// `pqzKeyUsed`, the scope's `pqzOpening` and the opening key's form are the chain's): `ua` the id of `key_data`, a holder, no `msig`
-/// at scope 0 (ruling 9), the proof hash, `sig` over [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
+/// `pqzKeyUsed` and the scope's `pqzOpening` are the chain's): `ua` the id of `key_data`, a holder, no `msig` at scope 0 (ruling 9),
+/// the proof hash, the opening key's public check (`KemScheme`, `KemKeyLength`, `KemCheck`: CTR-UA-0079), `sig` over
+/// [`crate::pqz3k::scoped_key_record_digest`] under `PURPOSE_PQZ_SCOPED_KEY`. An `msig`
 /// is judged by the structure version its stored signature's tag names (CTR-UA-0074, [`MsigAt`]), as [`check_pqz_key_record_current`].
 #[allow(clippy::too_many_arguments)]
 pub fn check_pqz_scoped_key_record_current(
@@ -2310,6 +2678,7 @@ pub fn check_pqz_scoped_key_record_current(
     let kem_hash = if r.open_kem.is_empty() {
         [0; 32]
     } else {
+        record_kem_scheme(r.open_kem)?;
         keccak256(r.open_kem)
     };
     let rd = crate::pqz3k::scoped_key_record_digest(
@@ -2491,6 +2860,55 @@ pub fn check_authorization_current(
         auth_ok(ua, &d, &en, &md, slots, domain, &cx, &bits)?,
         UAError::Unauthorized,
     )
+}
+/// PQP-0099: the slot signatures of `parts` that count, for the `msig` whose first structure is `key_data` at the version `tag`
+/// names: each at an enabled slot `accepted` there and verifying alone, one a slot (the first handed), by index, the shortest
+/// prefix whose weight reaches the threshold. `None`: they do not reach it. A part is judged as [`check_authorization_current`]
+/// judges a slot, over the same structure with that slot's weight as its threshold.
+#[cfg(feature = "pqz")]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn msig_prefix(
+    key_data: &[u8],
+    purpose: &[u8; 32],
+    digest: &[u8; 32],
+    tag: &[u8],
+    parts: &[MemberSig],
+    domain: &Domain,
+    members: &Members,
+    at: &MsigAt,
+    accepted: &Accepted,
+) -> Result<Option<Vec<MemberSig>>> {
+    let ua = derive_ua(0x0120, key_data, false)?;
+    let md = member_digest(&ua, &ua_message(0x0120, purpose, digest)?);
+    let cx = Cx { members, at };
+    let (d, en) = cx.tagged(&ua, key_data, tag)?;
+    let s = MsigStructure::from_key_data(&d)?;
+    let rows: Vec<_> = s.members.iter().map(|m| (m.kind, m.id, m.weight)).collect();
+    let mut kept = std::collections::BTreeMap::new();
+    for p in parts {
+        let Some(m) = s.members.get(usize::from(p.index)) else {
+            continue;
+        };
+        if kept.contains_key(&p.index) {
+            continue;
+        }
+        let alone = encode_msig(m.weight, &rows);
+        let bits = Bits::new(Some(accepted));
+        let one = std::slice::from_ref(p);
+        // a part that cannot be judged (a member's key or structure not found) is dropped as one that does not verify
+        if auth_ok(&ua, &alone, &en, &md, one, domain, &cx, &bits).unwrap_or(false) {
+            kept.insert(p.index, (p, m.weight));
+        }
+    }
+    let (mut sum, mut out) = (0u32, vec![]);
+    for (p, w) in kept.into_values() {
+        out.push(p.clone());
+        sum += u32::from(w);
+        if sum >= u32::from(s.threshold) {
+            return Ok(Some(out));
+        }
+    }
+    Ok(None)
 }
 /// `requirePortable(ua, purpose, digest, sig)` / `requirePortableApp` of the record `(kind, key_data)` (UARegistryCoreLib
 /// `_portable`; scaas-sdk spec §12.2, review r2 R7), on the target registry's state: never the registration's `pop`; a single key

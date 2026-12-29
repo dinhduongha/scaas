@@ -1,0 +1,33 @@
+# pool L2 plan Task U5 Step 4: the real-node runs (runs/2026-12-05-pqz-pool-l2-U5-copy.sh), 2026-12-14
+# image scaas/nethermind-pqz:2.2.0-merkle2-n2304-kmax4096 (5f089981fe74; the Merkle plan's Task 11 Step 6 image, commit
+# 9cedaf5f7); Docker under --memory, deploys and script/pqz/e2e.py through scripts/capped; no container left after a run.
+# cases: on / alt / off on a chain 1337 copy (copy.sh + chain/e2e.py pqkinds), pqz-on / pqz-off on a chain 22779 copy.
+# kind | path | mode | register | verify | ua/typed rows | image | rc
+mldsa44 | precompile 0x000000000000000000000000000000005Caa0012 | on (profile) | ok | ok | - | 5f089981fe74 | 0
+mldsa65 | precompile 0x000000000000000000000000000000005CAa0013 | on (profile) | ok | ok | - | 5f089981fe74 | 0
+mldsa87 | precompile 0x000000000000000000000000000000005caA0014 | on (profile) | ok | ok | - | 5f089981fe74 | 0
+fndsa512 | precompile 0x000000000000000000000000000000005Caa0015 | on (profile) | ok | ok | 8/8 | 5f089981fe74 | 0
+fndsa1024 | precompile 0x000000000000000000000000000000005CAa0016 | on (profile) | ok | ok | 8/8 | 5f089981fe74 | 0
+fndsa1024 | Solidity | opposite (both off) | ok | ok | - | 5f089981fe74 | 0
+fndsa512 | Solidity | opposite (both off) | ok | ok | - | 5f089981fe74 | 0
+mldsa44 | cache | opposite (both off) | ok | ok | - | 5f089981fe74 | 0
+mldsa65 | cache | opposite (both off) | ok | ok | - | 5f089981fe74 | 0
+mldsa87 | cache | opposite (both off) | ok | ok | - | 5f089981fe74 | 0
+mldsa44 | cache | on (listing left out) | ok | ok | - | 5f089981fe74 | 0
+mldsa65 | cache | on (listing left out) | ok | ok | - | 5f089981fe74 | 0
+mldsa87 | cache | on (listing left out) | ok | ok | - | 5f089981fe74 | 0
+fndsa512 | solidity | on (listing left out) | ok | ok | - | 5f089981fe74 | 0
+fndsa1024 | solidity | on (listing left out) | ok | ok | - | 5f089981fe74 | 0
+mldsa44 | mldsa44: the precompile wrapper 0xfd145fd2e152b08be8fb043ae371cba220edd247 | pqz-on | ok | ok | - | 5f089981fe74 | 0
+mldsa65 | mldsa65: the precompile wrapper 0xfb52f04ed3e491f14464421ca0584764ffd9cc66 | pqz-on | ok | ok | - | 5f089981fe74 | 0
+mldsa44 | mldsa44: the cache 0x6242b5b4328783c96537ca483defdf5e381d45c6 | pqz-off | ok | ok | - | 5f089981fe74 | 1
+mldsa65 | mldsa65: the cache 0x3551e22e195b238b1a57f5455c2d14fe017f4fe6 | pqz-off | ok | ok | - | 5f089981fe74 | 1
+# result: on, alt, off, pqz-on pass. pqz-off FAILS (rc 1), two hard limits of the cache path (no ML-DSA precompile):
+# 1. script/pqz/e2e.py as committed: registerMsig erin (2-of-2 over two ML-DSA-65 UAs, PQZ key) reverts UAKeyData(0x0120):
+#    the msig's worst, 2 x 5,950,000 (CAP_MLDSA65) + 2 x 45,000 + the hold, passes verifyBudget 12,000,000 (owner P9).
+# 2. a scout with erin's members ML-DSA-44 (not committed): sections 1 to 4b pass on the cache path (registrations,
+#    requireAuthorized mldsa44 4,447,096 / mldsa65 6,180,082 by eth_estimateGas, PQZ shield / transfer / burn by
+#    ML-DSA-65 holders); section 5 stops: mtxExecute(mtxConfidentialTransferSingle alice->bob 10) with an ML-DSA-65 fee UA
+#    outside an ML-DSA-65 holder reverts UAVerifyGas() at eth_estimateGas (two caps of 5,950,000 and the PQZ proof's
+#    verify in one transaction under EIP-7825's 2^24). Its table rows above (pqz-off, rc 1) are that scout's.
+# Not changed to go green; for the owner (AGENTS: a hard limit goes to the owner with numbers).

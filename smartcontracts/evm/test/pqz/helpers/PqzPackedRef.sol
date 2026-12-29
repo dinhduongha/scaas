@@ -23,8 +23,16 @@ contract PqzPackedRef {
         PqzCore._bindMode(e);
         PqzCore.Op memory o = _parseTransfer(payload, e.mode);
         PqzCore._common(o, e);
+        if (o.auditorOn == 1) o.named = _shared(e.registry);
         PqzCore._receiver(o, e);
         return PqzCore._stmtOf(_transferBuffer(o, e, payload[T_OUT:T_OUT + o.outLen]));
+    }
+
+    /// The payment names the shared auditor (ABS-0001), which a packed payload could not say.
+    function _shared(address registry) private view returns (bytes32[3] memory) {
+        bytes32 ua = PqzCore.$().auditorUA;
+        (, uint64 v) = PqzCore._keyPtrV(registry, ua);
+        return [ua, bytes32(uint256(v)), bytes32(0)];
     }
 
     function multi(PqzCore.Env memory e, bytes calldata payload) external view returns (bytes memory) {
@@ -154,9 +162,10 @@ contract PqzPackedRef {
     }
 
     /// The op blob `R ‖ v_f` of an op 1 payload (`_settleTransfer`): `out` packed whole, `u ‖ v_t` in one pass.
-    function blobSingle(bytes calldata payload, bool hash) external pure returns (bytes memory blob) {
+    function blobSingle(bytes calldata payload, bool hash, uint64 k) external pure returns (bytes memory blob) {
         PqzCore.Op memory o =
             _parseTransfer(payload, hash ? ZetherTypes.TransferMode.HASH : ZetherTypes.TransferMode.BUNDLE);
+        o.sendCounter = k; // PFS-0003: the sender's before the payment
         bytes calldata out = payload[T_OUT:T_OUT + o.outLen];
         uint256 len = 16 + PqzCt.PKP + PqzCt.VP * (2 + o.auditorOn) + 32 + PqzCore._tailLen(1 + o.auditorOn);
         blob = new bytes(len + 32);
@@ -169,14 +178,15 @@ contract PqzPackedRef {
         }
         PqzCore._put(blob, q, abi.encode(o.to));
         PqzCt.packCd(blob, q + 32, out[PqzCt.CT:PqzCt.CT + PqzCt.V]);
-        PqzCore._putTail(blob, q + 32 + PqzCt.VP, 0, new uint64[](1 + o.auditorOn));
+        PqzCore._putTail(blob, q + 32 + PqzCt.VP, o, new uint64[](1 + o.auditorOn));
         assembly ("memory-safe") { mstore(blob, len) }
     }
 
     /// The op blob of an op 7 payload (`_bundleMulti`).
-    function blobMulti(bytes calldata payload, bool hash) external pure returns (bytes memory r) {
+    function blobMulti(bytes calldata payload, bool hash, uint64 k) external pure returns (bytes memory r) {
         PqzCore.Op memory o =
             _parseMulti(payload, hash ? ZetherTypes.TransferMode.HASH : ZetherTypes.TransferMode.BUNDLE);
+        o.sendCounter = k;
         bytes calldata out = payload[M_OUT + 32 * o.legs:M_OUT + 32 * o.legs + o.outLen];
         uint256 ls = 32 + PqzCt.VP * (1 + o.auditorOn);
         uint256 start = 16 + PqzCt.PKP * o.groups;
@@ -189,7 +199,7 @@ contract PqzPackedRef {
         }
         uint256 us = PqzCt.PK * o.groups;
         PqzCt.packCd(r, start + ls * o.legs, out[us + PqzCt.V * o.legs:us + PqzCt.V * (o.legs + 1)]);
-        PqzCore._putTail(r, start + ls * o.legs + PqzCt.VP, 0, new uint64[](o.legs + o.auditorOn));
+        PqzCore._putTail(r, start + ls * o.legs + PqzCt.VP, o, new uint64[](o.legs + o.auditorOn));
         assembly ("memory-safe") { mstore(r, len) }
     }
 
@@ -207,11 +217,20 @@ contract PqzPackedRef {
         PqzCore._put(r, d + ls - 32, abi.encode(bytes32(payload[M_OUT + 32 * j:M_OUT + 32 * j + 32])));
     }
 
-    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer.
-    function digest(uint8 op, bytes calldata stmt, bytes32 domainSeparator) external pure returns (bytes32) {
-        return
-            PqzCore.authDigest(
-                bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt), stmt.length, domainSeparator
-            );
+    /// The typed `PqzAuth` digest of a bare statement, in its precompile buffer, its proof and the named auditor's words.
+    function digest(
+        uint8 op,
+        bytes calldata stmt,
+        bytes calldata proof,
+        bytes32[3] calldata named,
+        bytes32 domainSeparator
+    ) external pure returns (bytes32) {
+        return PqzCore.authDigest(
+            bytes.concat(bytes1(op), bytes4(uint32(stmt.length)), stmt),
+            stmt.length,
+            keccak256(proof),
+            named,
+            domainSeparator
+        );
     }
 }

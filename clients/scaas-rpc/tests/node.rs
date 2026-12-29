@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T10 / T11: the scaas-node client against fake gateways on 127.0.0.1:0 (CLI-RPC-0010, F8). The node's own conformance test
 //! is `scaas-node/tests/rpc_client.rs`.
-use scaas_rpc::node::{NodeClient, NodeOutcome, UaMetaTxReq, BODY_MAX, OP_BODY_MAX};
-use scaas_rpc::{Class, Endpoint, EndpointAuth, NodeList, Policy, RpcError, Secret};
+#[path = "../../scaas-sdk/tests/common/fake_verifier.rs"]
+mod fake_verifier;
+
+use scaas_rpc::node::{
+    pqz_pool_token, zether_pool_token, IntentStatus, NodeClient, NodeOutcome, UaMetaTxReq,
+    ANSWER_MAX, BODY_MAX, OP_BODY_MAX,
+};
+use scaas_rpc::{Class, Endpoint, EndpointAuth, FailureKind, NodeList, Policy, RpcError, Secret};
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
 
@@ -630,21 +636,36 @@ fn verifiers(urls: &[&str], policy: Policy) -> scaas_rpc::node::VerifierClient {
         .unwrap()
 }
 
-fn verdict(epoch: u64) -> Answer {
+/// A verifier's signed answer: an answer row's text (VWF-0008) with these values.
+fn signed(epoch: u64, valid_until: u64, sig: &str) -> Value {
+    let m = json!({
+        "token": "0x5cA00000000000000000000000000000000000C2",
+        "chainId": 31337,
+        "proofSystemId": format!("0x{}", "9c".repeat(32)),
+        "statementHash": format!("0x{}", "11".repeat(32)),
+        "proofHash": format!("0x{}", "22".repeat(32)),
+        "pqzVerifierEpoch": epoch,
+        "validUntil": valid_until,
+    });
+    fake_verifier::answer(&m, "0x", sig)
+}
+
+/// Both routes answer `a`.
+fn answers(a: Value) -> Answer {
     Arc::new(move |path, _| match path {
-        "/v1/pqz-verdict" => (
-            200,
-            json!({"pqzVerdict": {"pqzVerifierEpoch": epoch, "validUntil": "99"}, "pqzVerdictSig": {"signature": format!("0x{epoch:02x}")}}),
-        ),
-        "/v1/pqz-verdict/probe" => (200, json!({"serves": true, "epoch": epoch})),
+        "/v1/pqz-verdict" | "/v1/pqz-verdict/probe" => (200, a.clone()),
         _ => (404, json!({"error": "UNKNOWN_ROUTE"})),
     })
+}
+
+fn verdict(epoch: u64) -> Answer {
+    answers(signed(epoch, 99, &format!("0x{epoch:02x}")))
 }
 
 #[tokio::test]
 async fn verifier_routes_bodies_and_failover() {
     // the first verifier unreachable (503 BUSY), the second answers: failover takes the second, the body byte for byte
-    let (busy, seen_busy) = gateway(Arc::new(|_, _| (503, json!({"error": "BUSY"})))).await;
+    let (busy, seen_busy) = gateway(Arc::new(|_, _| fake_verifier::error("BUSY"))).await;
     let (good, seen) = gateway(verdict(7)).await;
     let c = verifiers(&[&busy, &good], Policy::Failover);
     let req = json!({"token": "0x00000000000000000000000000000000000000aa", "entry": "UAPqzTransferSingle", "proof": "0x01"});
@@ -654,7 +675,10 @@ async fn verifier_routes_bodies_and_failover() {
     assert_eq!(first.path, "/v1/pqz-verdict");
     assert_eq!(first.body, serde_json::to_vec(&req).unwrap());
     assert_eq!(seen_busy.lock().unwrap().len(), 1);
-    assert_eq!(c.probe(&req).await.unwrap()["serves"], true);
+    assert_eq!(
+        c.probe(&req).await.unwrap()["pqzVerdict"]["pqzVerifierEpoch"],
+        7
+    );
     assert_eq!(seen.lock().unwrap()[1].path, "/v1/pqz-verdict/probe");
     // not an object: Argument, nothing sent
     assert_eq!(c.verdict(&json!([1])).await.unwrap_err().code(), "Argument");
@@ -664,15 +688,12 @@ async fn verifier_routes_bodies_and_failover() {
 #[tokio::test]
 async fn a_verifier_refusal_is_final_under_failover() {
     // a 4xx is the verifier's named refusal: never asked of the next one
-    let (no, _) = gateway(Arc::new(|_, _| {
-        (422, json!({"error": "PROOF_INVALID", "detail": "x"}))
-    }))
-    .await;
+    let (no, _) = gateway(Arc::new(|_, _| fake_verifier::error("VERDICT_ZERO"))).await;
     let (good, seen) = gateway(verdict(1)).await;
     let c = verifiers(&[&no, &good], Policy::Failover);
     let e = c.verdict(&json!({"a": 1})).await.unwrap_err();
     assert!(
-        matches!(&e, RpcError::NodeRefused { code, .. } if code == "PROOF_INVALID"),
+        matches!(&e, RpcError::NodeRefused { code, .. } if code == "VERDICT_ZERO"),
         "{e:?}"
     );
     assert!(seen.lock().unwrap().is_empty());
@@ -685,77 +706,172 @@ async fn a_verifier_refusal_is_final_under_failover() {
     );
 }
 
+const ROUTES: [&str; 2] = ["verdict", "probe"];
+
+/// The strict-majority answer of `urls` on `route`; its error, or a panic naming `at`.
+async fn ask(urls: &[&String], route: &str) -> Result<Value, RpcError> {
+    let urls: Vec<&str> = urls.iter().map(|u| u.as_str()).collect();
+    let c = verifiers(&urls, Policy::StrictMajority);
+    if route == "probe" {
+        c.probe(&json!({"a": 1})).await
+    } else {
+        c.verdict(&json!({"a": 1})).await
+    }
+}
+
+async fn agreed(urls: &[&String], route: &str, at: &str) -> Value {
+    ask(urls, route)
+        .await
+        .unwrap_or_else(|e| panic!("{at}, {route}: no majority: {e:?}"))
+}
+
+async fn refused(urls: &[&String], route: &str, at: &str) -> RpcError {
+    match ask(urls, route).await {
+        Err(e) => e,
+        Ok(v) => panic!("{at}, {route}: a majority: {v}"),
+    }
+}
+
 #[tokio::test]
 async fn verifier_strict_majority_compares_the_verdict() {
-    // three verifiers of one key: two equal verdicts (their signatures differ) are a majority
+    // the control: three equal answers reach a majority, on each route
     let (a, _) = gateway(verdict(3)).await;
-    let (b, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "99"}, "pqzVerdictSig": {"signature": "0xff"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let (c3, _) = gateway(verdict(4)).await;
-    let c = verifiers(&[&a, &b, &c3], Policy::StrictMajority);
-    assert_eq!(
-        c.verdict(&json!({"a": 1})).await.unwrap()["pqzVerdict"]["pqzVerifierEpoch"],
-        3
-    );
-    assert_eq!(c.probe(&json!({"a": 1})).await.unwrap()["epoch"], 3);
-    // F14: two verifiers whose clocks differ set another `validUntil`: still a majority; M3: the group's median answer
-    let (d, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "98"}, "pqzVerdictSig": {"signature": "0xee"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let c = verifiers(&[&d, &a], Policy::StrictMajority);
-    let v = c.verdict(&json!({"a": 1})).await.unwrap();
-    assert_eq!(
-        v["pqzVerdict"]["validUntil"], "99",
-        "of two the later (the median of an even group is its upper)"
-    );
-    // M3: one replica whose clock is behind (a verdict already expired) does not decide: the median of three agreeing
-    let (late, _) = gateway(Arc::new(|path, _| {
-        if path == "/v1/pqz-verdict" {
-            (200, json!({"pqzVerdict": {"pqzVerifierEpoch": 3, "validUntil": "10"}, "pqzVerdictSig": {"signature": "0xdd"}}))
-        } else {
-            (200, json!({"serves": true, "epoch": 3}))
-        }
-    }))
-    .await;
-    let (b3, _) = gateway(verdict(3)).await;
-    for order in [[&late, &d, &b3], [&d, &late, &b3], [&b3, &d, &late]] {
-        let v = verifiers(&order.map(String::as_str), Policy::StrictMajority)
-            .verdict(&json!({"a": 1}))
-            .await
-            .unwrap();
-        assert_eq!(
-            v["pqzVerdict"]["validUntil"], "98",
-            "the median, whatever the order"
-        );
-        assert_eq!(v["pqzVerdictSig"]["signature"], "0xee");
+    let (a2, _) = gateway(verdict(3)).await;
+    let (a3, _) = gateway(verdict(3)).await;
+    for route in ROUTES {
+        let v = agreed(&[&a, &a2, &a3], route, "control").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
     }
-    // two of three disagree and the third refuses: no majority
-    let (no, _) = gateway(Arc::new(|_, _| (422, json!({"error": "PROOF_INVALID"})))).await;
-    let c = verifiers(&[&a, &c3, &no], Policy::StrictMajority);
-    let e = c.verdict(&json!({"a": 1})).await.unwrap_err();
-    assert!(
-        matches!(
-            e,
-            RpcError::EndpointNoMajority {
-                n: 3,
-                need: 2,
-                largest: 1,
-                ..
+    // three verifiers of one key: two equal verdicts (their signatures differ) are a majority
+    let (b, _) = gateway(answers(signed(3, 99, "0xff"))).await;
+    let (c3, _) = gateway(verdict(4)).await;
+    for route in ROUTES {
+        let v = agreed(&[&a, &b, &c3], route, "two signatures").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "{route}");
+    }
+    // F14: two verifiers whose clocks differ set another `validUntil`: still a majority; M3: the group's median answer
+    let (d, _) = gateway(answers(signed(3, 98, "0xee"))).await;
+    for route in ROUTES {
+        let v = agreed(&[&d, &a], route, "two clocks").await;
+        assert_eq!(
+            v["pqzVerdict"]["validUntil"], 99,
+            "of two the later (the median of an even group is its upper), {route}"
+        );
+    }
+    // Q14: three honest replicas of one mldsa65 key and three clocks (an ML-DSA signature is randomized): a majority, the
+    // answer returned the one with the middle `validUntil`, whatever the order; M3: a replica whose clock is behind (a
+    // verdict already expired) does not decide
+    let (late, _) = gateway(answers(signed(3, 10, "0xdd"))).await;
+    let (b3, _) = gateway(verdict(3)).await;
+    for route in ROUTES {
+        for order in [[&late, &d, &b3], [&d, &late, &b3], [&b3, &d, &late]] {
+            let v = agreed(&order, route, "three clocks").await;
+            assert_eq!(
+                (
+                    &v["pqzVerdict"]["validUntil"],
+                    &v["pqzVerdictSig"]["signature"]
+                ),
+                (&json!(98), &json!("0xee")),
+                "the median, whatever the order, {route}"
+            );
+        }
+    }
+    // a replica whose other verdict fields differ does not count: two of three disagree and the third refuses
+    let (no, _) = gateway(Arc::new(|_, _| fake_verifier::error("VERDICT_ZERO"))).await;
+    let mut other = signed(3, 99, "0x03");
+    other["pqzVerdict"]["statementHash"] = format!("0x{}", "33".repeat(32)).into();
+    let (o, _) = gateway(answers(other)).await;
+    for route in ROUTES {
+        for (x, y, at) in [(&a, &c3, "another epoch"), (&a, &o, "another statement")] {
+            let e = refused(&[x, y, &no], route, at).await;
+            assert!(
+                matches!(
+                    e,
+                    RpcError::EndpointNoMajority {
+                        n: 3,
+                        need: 2,
+                        largest: 1,
+                        ..
+                    }
+                ),
+                "{at}, {route}: {e:?}"
+            );
+        }
+    }
+}
+
+/// `EndpointNoMajority` with `largest` one and exactly `malformed` failures `AnswerMalformed`.
+fn no_majority(e: RpcError, malformed: usize, at: &str) {
+    match e {
+        RpcError::EndpointNoMajority {
+            largest, failures, ..
+        } => {
+            let m = failures
+                .iter()
+                .filter(|f| f.kind == scaas_rpc::FailureKind::AnswerMalformed)
+                .count();
+            assert_eq!((largest, m), (1, malformed), "{at}: {failures:?}");
+        }
+        e => panic!("{at}: {e:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_verifier_answer_without_a_well_formed_verdict_is_no_vote() {
+    let (good, _) = gateway(verdict(3)).await;
+    // Q14: two 2xx answers without `pqzVerdict` (different bodies), and two whose `pqzVerdict` holds only `validUntil`
+    // (different expiries) beside a well-formed `pqzVerdictSig`, so only the verdict's content refuses them; each beside
+    // one good answer
+    let bare = |n: u64| answers(json!({"serves": true, "epoch": n}));
+    let expiry = |t: u64| {
+        let mut a = signed(3, t, "0x01");
+        a["pqzVerdict"] = json!({"validUntil": t});
+        answers(a)
+    };
+    let (x1, _) = gateway(bare(1)).await;
+    let (x2, _) = gateway(bare(2)).await;
+    let (y1, _) = gateway(expiry(98)).await;
+    let (y2, _) = gateway(expiry(99)).await;
+    for route in ROUTES {
+        for (p, q, what) in [(&x1, &x2, "no pqzVerdict"), (&y1, &y2, "only validUntil")] {
+            let e = refused(&[p, q, &good], route, what).await;
+            no_majority(e, 2, &format!("{what}, {route}"));
+        }
+    }
+    // an answer missing any one verdict field, or with one unreadable as its type, is not counted: two such and one good
+    let bad: [(&str, Value); 7] = [
+        ("token", json!("0x5ca0")),
+        ("chainId", json!("0xzz")),
+        ("proofSystemId", json!(format!("0x{}", "9c".repeat(31)))),
+        ("statementHash", json!(7)),
+        ("proofHash", json!(format!("0x{}", "2g".repeat(32)))),
+        ("pqzVerifierEpoch", json!(u64::from(u32::MAX) + 1)),
+        ("validUntil", json!("soon")),
+    ];
+    for route in ROUTES {
+        for (f, v) in &bad {
+            for missing in [true, false] {
+                let mut m = signed(3, 99, "0x05");
+                if missing {
+                    m["pqzVerdict"].as_object_mut().unwrap().remove(*f);
+                } else {
+                    m["pqzVerdict"][*f] = v.clone();
+                }
+                let (g1, _) = gateway(answers(m.clone())).await;
+                let (g2, _) = gateway(answers(m)).await;
+                let at = format!("{f} {}", if missing { "missing" } else { "unreadable" });
+                let e = refused(&[&g1, &g2, &good], route, &at).await;
+                no_majority(e, 2, &format!("{at}, {route}"));
             }
-        ),
-        "{e:?}"
-    );
+        }
+    }
+    // the control: the same three with the two answers well formed
+    let (g1, _) = gateway(answers(signed(3, 98, "0x06"))).await;
+    let (g2, _) = gateway(answers(signed(3, 97, "0x07"))).await;
+    for route in ROUTES {
+        let v = agreed(&[&g1, &g2, &good], route, "control").await;
+        assert_eq!(v["pqzVerdict"]["pqzVerifierEpoch"], 3, "control, {route}");
+    }
 }
 
 #[tokio::test]
@@ -847,4 +963,428 @@ async fn submit_ops_sends_the_same_bytes_and_merges() {
         .await
         .unwrap();
     assert!(matches!(x, NodeOutcome::Unreachable(_)), "{x:?}");
+}
+
+/// Review CX-5 (= F-1, C-3): a vote needs the signed answer's shape, `pqzVerdictSig` beside the verdict (`keyData` hex,
+/// `signature` non-empty hex, `members` an array), its bytes never compared: a replica that copies the honest content with
+/// no signature, and a `validUntil` between the honest two, is no vote and never the answer returned.
+#[tokio::test]
+async fn a_verifier_answer_without_its_signature_is_no_vote() {
+    let (h1, _) = gateway(answers(signed(3, 98, "0xaa"))).await;
+    let (h2, _) = gateway(answers(signed(3, 100, "0xbb"))).await;
+    let bad: [(&str, Option<Value>); 6] = [
+        ("no pqzVerdictSig", None),
+        (
+            "no signature",
+            Some(json!({"keyData": "0x", "members": []})),
+        ),
+        (
+            "an empty signature",
+            Some(json!({"keyData": "0x", "signature": "0x", "members": []})),
+        ),
+        (
+            "a signature not hex",
+            Some(json!({"keyData": "0x", "signature": "0xzz", "members": []})),
+        ),
+        (
+            "no keyData",
+            Some(json!({"signature": "0x01", "members": []})),
+        ),
+        (
+            "no members",
+            Some(json!({"keyData": "0x", "signature": "0x01"})),
+        ),
+    ];
+    for route in ROUTES {
+        for (what, sig) in &bad {
+            let mut liar = signed(3, 99, "0x01");
+            match sig {
+                None => {
+                    liar.as_object_mut().unwrap().remove("pqzVerdictSig");
+                }
+                Some(s) => liar["pqzVerdictSig"] = s.clone(),
+            }
+            let (l, _) = gateway(answers(liar)).await;
+            let v = agreed(&[&h1, &l, &h2], route, what).await;
+            assert_ne!(
+                v["pqzVerdict"]["validUntil"], 99,
+                "{what}, {route}: the liar returned"
+            );
+            // two such beside one honest answer: no majority, both malformed
+            let (l2, _) = gateway(answers({
+                let mut x = signed(3, 97, "0x02");
+                match sig {
+                    None => {
+                        x.as_object_mut().unwrap().remove("pqzVerdictSig");
+                    }
+                    Some(s) => x["pqzVerdictSig"] = s.clone(),
+                }
+                x
+            }))
+            .await;
+            no_majority(refused(&[&l, &h1, &l2], route, what).await, 2, what);
+        }
+    }
+}
+
+/// Review C-2: a `uint256` field is read up to its largest value (78 decimal digits), and refused above it.
+#[tokio::test]
+async fn a_verifier_uint256_is_read_to_its_width() {
+    let max = "115792089237316195423570985008687907853269984665640564039457584007913129639935";
+    let over = "115792089237316195423570985008687907853269984665640564039457584007913129639936";
+    let mut m = signed(3, 99, "0x01");
+    m["pqzVerdict"]["chainId"] = max.into();
+    let (a, _) = gateway(answers(m.clone())).await;
+    let (b, _) = gateway(answers(m.clone())).await;
+    for route in ROUTES {
+        agreed(&[&a, &b], route, "chainId 2^256 - 1").await;
+    }
+    m["pqzVerdict"]["chainId"] = over.into();
+    let (c, _) = gateway(answers(m.clone())).await;
+    let (d, _) = gateway(answers(m)).await;
+    for route in ROUTES {
+        let e = refused(&[&c, &d], route, "chainId 2^256").await;
+        assert!(
+            matches!(e, RpcError::EndpointNoMajority { largest: 0, .. }),
+            "{route}: {e:?}"
+        );
+    }
+}
+
+// ---------------------------------------------------------------- the Zether pool's door (zether-pool L4 Task 18)
+
+const POOL: [u8; 20] = [0xaa; 20];
+
+fn pool_object() -> Value {
+    json!({"token": format!("0x{}", "aa".repeat(20)), "design": "zether",
+        "relayer": format!("0x{}{}", "00".repeat(12), "11".repeat(20)),
+        "fee_min": {"withdraw": "2", "withdraw_hidden": "5", "deposit_hidden": "0"},
+        "fee0_entries": ["mtxPoolRagequit"]})
+}
+
+fn announced(objects: Value) -> Value {
+    json!({"chain": 22779, "pool_tokens": objects})
+}
+
+/// ZAP-0089: every field of the token's object read by name, the relayer a native id, each minimum its own.
+#[test]
+fn pool_announce_read_by_name() {
+    let mut relayer = [0u8; 32];
+    relayer[12..].fill(0x11);
+    let other = json!({"token": format!("0x{}", "bb".repeat(20)), "design": "zether"});
+    let pqz = json!({"token": format!("0x{}", "aa".repeat(20)), "design": "pqz", "relayers": []});
+    let t = zether_pool_token(&announced(json!([other, pqz, pool_object()])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(t.relayer, relayer);
+    assert_eq!(
+        (
+            t.fee_min.withdraw,
+            t.fee_min.withdraw_hidden,
+            t.fee_min.deposit_hidden
+        ),
+        (Some(2), Some(5), Some(0))
+    );
+    assert_eq!(t.fee0_entries, ["mtxPoolRagequit"]);
+    // an entry that is no fee token: its key absent, the others announced
+    let mut one = pool_object();
+    one["fee_min"].as_object_mut().unwrap().remove("withdraw");
+    let t = zether_pool_token(&announced(json!([one])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (t.fee_min.withdraw, t.fee_min.withdraw_hidden),
+        (None, Some(5))
+    );
+    // a fee recipient that is unset: 32 zero bytes
+    let mut unset = pool_object();
+    unset["relayer"] = json!(format!("0x{}", "00".repeat(32)));
+    let t = zether_pool_token(&announced(json!([unset])), &POOL)
+        .unwrap()
+        .unwrap();
+    assert_eq!(t.relayer, [0; 32]);
+    // a gateway that serves no pool token, or not this one
+    assert_eq!(zether_pool_token(&json!({"chain": 1}), &POOL), Ok(None));
+    assert_eq!(
+        zether_pool_token(&announced(json!([pool_object()])), &[1; 20]),
+        Ok(None)
+    );
+}
+
+/// ZPX-0015: the taxed payment's minimum is token base units (above a `u64`) and its hidden fee's account any UA, zero and
+/// absent alike none; a form of neither is refused.
+#[test]
+fn zpool_tax_announce_fields() {
+    let read = |min: Option<Value>, ua: Option<Value>| {
+        let mut o = pool_object();
+        if let Some(v) = min {
+            o["fee_min"]["pay_with_tax"] = v;
+        }
+        if let Some(v) = ua {
+            o["hidden_fee_ua"] = v;
+        }
+        zether_pool_token(&announced(json!([o])), &POOL)
+            .map(|t| t.map(|t| (t.fee_min.pay_with_tax, t.hidden_fee_ua)))
+    };
+    let id = |b: &str| Some(json!(format!("0x{}", b.repeat(32))));
+    assert_eq!(read(None, None), Ok(Some((None, None))));
+    let above = u128::from(u64::MAX) + 1;
+    assert_eq!(
+        read(Some(json!(above.to_string())), id("7c")),
+        Ok(Some((Some(above), Some([0x7c; 32]))))
+    );
+    assert_eq!(read(None, id("00")), Ok(Some((None, None))));
+    let max = u128::MAX.to_string();
+    assert_eq!(
+        read(Some(json!(max)), None),
+        Ok(Some((Some(u128::MAX), None)))
+    );
+    let over = "340282366920938463463374607431768211456";
+    for min in [json!(over), json!(7), json!("-1"), json!("0x7"), json!("")] {
+        let e = read(Some(min.clone()), None);
+        assert_eq!(e, Err(FailureKind::AnswerMalformed), "{min}");
+    }
+    let short = format!("0x{}", "7c".repeat(20));
+    for ua in [json!(short), json!("7c".repeat(32)), json!(1)] {
+        let e = read(None, Some(ua.clone()));
+        assert_eq!(e, Err(FailureKind::AnswerMalformed), "{ua}");
+    }
+}
+
+/// A missing required field, an unknown one and a value out of form are each refused; the object as it was is the control.
+#[test]
+fn pool_announce_refuses_a_malformed_object() {
+    let read = |o: Value| zether_pool_token(&announced(json!([o])), &POOL);
+    assert!(read(pool_object()).unwrap().is_some(), "control");
+    let edit = |f: &dyn Fn(&mut Value)| {
+        let mut o = pool_object();
+        f(&mut o);
+        read(o)
+    };
+    for k in ["design", "relayer", "fee_min", "fee0_entries"] {
+        let r = edit(&|o| {
+            o.as_object_mut().unwrap().remove(k);
+        });
+        assert_eq!(r, Err(FailureKind::AnswerMalformed), "without {k}");
+    }
+    type Edit<'a> = (&'a str, &'a dyn Fn(&mut Value));
+    let bad: [Edit; 9] = [
+        ("an unknown field", &|o| o["lane"] = json!("0x01")),
+        ("an unknown minimum", &|o| o["fee_min"]["fee"] = json!("1")),
+        ("a minimum as a number", &|o| {
+            o["fee_min"]["withdraw"] = json!(2)
+        }),
+        ("a signed minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("+2")
+        }),
+        ("an empty minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("")
+        }),
+        ("a minimum above 64 bits", &|o| {
+            o["fee_min"]["withdraw"] = json!("18446744073709551616")
+        }),
+        ("an address in place of the native id", &|o| {
+            o["relayer"] = json!(format!("0x{}", "11".repeat(20)))
+        }),
+        ("an id that is no native one", &|o| {
+            o["relayer"] = json!(format!("0x{}", "11".repeat(32)))
+        }),
+        ("an entry that is no string", &|o| {
+            o["fee0_entries"] = json!([1])
+        }),
+    ];
+    for (what, f) in bad {
+        assert_eq!(edit(f), Err(FailureKind::AnswerMalformed), "{what}");
+    }
+    assert_eq!(
+        zether_pool_token(&announced(json!([pool_object(), pool_object()])), &POOL),
+        Err(FailureKind::AnswerMalformed),
+        "the token twice"
+    );
+    assert_eq!(
+        zether_pool_token(&announced(json!({})), &POOL),
+        Err(FailureKind::AnswerMalformed),
+        "no list"
+    );
+}
+
+fn pqz_object() -> Value {
+    json!({"token": format!("0x{}", "aa".repeat(20)), "design": "pqz",
+        "relayers": [format!("0x{}", "11".repeat(20)), format!("0x{}", "12".repeat(20))],
+        "fee_min": {"fee": "2", "feeHidden": "5", "feeA": "3", "feeB": "1", "feeL": "4"},
+        "release_margin_blocks": 6, "fee0_entries": ["mtxPoolDepositComplete"]})
+}
+
+/// PQP-0128: every field by its name, beside the other design's object of the same token; each fault alone refused.
+#[test]
+fn pqz_pool_announce_read_by_name_or_refused() {
+    let read = |o: Value| pqz_pool_token(&announced(json!([pool_object(), o])), &POOL);
+    let t = read(pqz_object()).unwrap().unwrap();
+    assert_eq!(t.relayers, [[0x11; 20], [0x12; 20]]);
+    let m = t.fee_min;
+    assert_eq!(
+        [m.fee, m.fee_hidden, m.fee_a, m.fee_b, m.fee_l],
+        [Some(2), Some(5), Some(3), Some(1), Some(4)]
+    );
+    assert_eq!(t.release_margin_blocks, 6);
+    assert_eq!(t.fee0_entries, ["mtxPoolDepositComplete"]);
+    let mut one = pqz_object();
+    one["fee_min"].as_object_mut().unwrap().remove("feeB");
+    assert_eq!(read(one).unwrap().unwrap().fee_min.fee_b, None);
+    // the other design's object alone, and none named
+    let other = announced(json!([pool_object()]));
+    assert_eq!(pqz_pool_token(&other, &POOL), Ok(None));
+    for k in [
+        "relayers",
+        "fee_min",
+        "release_margin_blocks",
+        "fee0_entries",
+    ] {
+        let mut o = pqz_object();
+        o.as_object_mut().unwrap().remove(k);
+        assert_eq!(read(o), Err(FailureKind::AnswerMalformed), "without {k}");
+    }
+    type Edit<'a> = (&'a str, &'a dyn Fn(&mut Value));
+    let bad: [Edit; 6] = [
+        ("an unknown field", &|o| o["relayer"] = json!("0x01")),
+        ("an unknown minimum", &|o| {
+            o["fee_min"]["withdraw"] = json!("1")
+        }),
+        ("a minimum as a number", &|o| {
+            o["fee_min"]["feeL"] = json!(4)
+        }),
+        ("a relayer of 32 bytes", &|o| {
+            o["relayers"] = json!([format!("0x{}", "11".repeat(32))])
+        }),
+        ("the zero relayer", &|o| {
+            o["relayers"] = json!([format!("0x{}", "00".repeat(20))])
+        }),
+        ("a negative margin", &|o| {
+            o["release_margin_blocks"] = json!(-1)
+        }),
+    ];
+    for (what, f) in bad {
+        let mut o = pqz_object();
+        f(&mut o);
+        assert_eq!(read(o), Err(FailureKind::AnswerMalformed), "{what}");
+    }
+    let twice = announced(json!([pqz_object(), pqz_object()]));
+    assert_eq!(
+        pqz_pool_token(&twice, &POOL),
+        Err(FailureKind::AnswerMalformed)
+    );
+}
+
+/// An announce above the answer cap is refused before it is parsed.
+#[tokio::test]
+async fn pool_announce_over_the_cap_refused() {
+    let sized = |n: usize| -> Answer {
+        Arc::new(move |_, _| {
+            let mut o = pool_object();
+            o["fee0_entries"] = json!(["x".repeat(n)]);
+            (200, json!({"chains": [announced(json!([o]))]}))
+        })
+    };
+    let (small, _) = gateway(sized(16)).await;
+    let (large, _) = gateway(sized(ANSWER_MAX)).await;
+    let c = client(&[(&small, None), (&large, None)]);
+    assert!(c.gateway_at(0).await.is_ok(), "control");
+    match c.gateway_at(1).await.unwrap_err() {
+        RpcError::EndpointAllFailed { last: Some(f), .. } => {
+            assert_eq!(f.kind, FailureKind::AnswerTooLarge)
+        }
+        e => panic!("{e:?}"),
+    }
+}
+
+/// ZAP-0090: the body carries the id beside the op, to the gateways named and to no other.
+#[tokio::test]
+async fn pool_op_posted_with_its_id_to_the_named_gateways() {
+    let (a, sa) = gateway(queued()).await;
+    let (b, sb) = gateway(queued()).await;
+    let c = client(&[(&a, None), (&b, None)]);
+    let id = format!("0x{}", "cd".repeat(32));
+    let out = c.submit_pool_op(22779, &op(), &id, &[1]).await.unwrap();
+    assert!(matches!(out, SubmitOutcome::Queued { by, .. } if by == [1]));
+    assert!(sa.lock().unwrap().is_empty(), "the other gateway");
+    let s = sb.lock().unwrap()[0].clone();
+    assert_eq!(
+        (s.path.as_str(), String::from_utf8(s.body).unwrap()),
+        (
+            "/v1/op",
+            format!(
+                r#"{{"chain":22779,"intent_id":"{id}","op":{}}}"#,
+                serde_json::to_string(&op()).unwrap()
+            )
+        )
+    );
+    // both: the same bytes
+    c.submit_pool_op(22779, &op(), &id, &[0, 1]).await.unwrap();
+    assert_eq!(sa.lock().unwrap()[0].body, sb.lock().unwrap()[1].body);
+    // no gateway, one not in the list, an id out of form: refused, nothing sent
+    for (to, id) in [
+        (&[][..], id.as_str()),
+        (&[2][..], &id),
+        (&[0][..], "i1"),
+        (&[0][..], "0x\",\"op\":{}"),
+    ] {
+        let e = c.submit_pool_op(22779, &op(), id, to).await.unwrap_err();
+        assert_eq!(e.code(), "Argument", "{to:?} {id}");
+    }
+    assert_eq!(
+        (sa.lock().unwrap().len(), sb.lock().unwrap().len()),
+        (1, 2),
+        "nothing more sent"
+    );
+}
+
+/// ZAP-0091: the job's state and its reason, by the id asked; an unknown id is none; an answer of another id or of no state is
+/// malformed.
+#[tokio::test]
+async fn intent_status_read_with_its_reason() {
+    let id = format!("0x{}", "cd".repeat(32));
+    let other = format!("0x{}", "ce".repeat(32));
+    let answers = [
+        (
+            200,
+            json!({"intent_id": id, "state": "queued", "reason": "POOL_ROOT_STALE", "updated_at": 1}),
+        ),
+        (200, json!({"intent_id": id, "state": "mined"})),
+        (404, json!({"code": "NOT_FOUND"})),
+        (200, json!({"intent_id": other, "state": "dead"})),
+        (200, json!({"intent_id": id})),
+        (503, json!({"error": "BUSY"})),
+    ];
+    let mut urls = vec![];
+    for (s, v) in answers {
+        let want = format!("/v1/intents/{id}");
+        let (u, _) = gateway(Arc::new(move |p, _| {
+            assert_eq!(p, want);
+            (s, v.clone())
+        }))
+        .await;
+        urls.push(u);
+    }
+    let refs: Vec<_> = urls.iter().map(|u| (u.as_str(), None)).collect();
+    let c = client(&refs);
+    let got = |s: &str, r: Option<&str>| {
+        Some(IntentStatus {
+            state: s.into(),
+            reason: r.map(String::from),
+        })
+    };
+    assert_eq!(
+        c.intent_at(0, &id).await.unwrap(),
+        got("queued", Some("POOL_ROOT_STALE"))
+    );
+    assert_eq!(c.intent_at(1, &id).await.unwrap(), got("mined", None));
+    assert_eq!(c.intent_at(2, &id).await.unwrap(), None, "unknown");
+    for i in [3, 4, 5] {
+        let e = c.intent_at(i, &id).await.unwrap_err();
+        assert_eq!(e.code(), "EndpointAllFailed", "{i}");
+    }
+    assert_eq!(
+        c.intent_at(0, "../gateway").await.unwrap_err().code(),
+        "Argument"
+    );
 }

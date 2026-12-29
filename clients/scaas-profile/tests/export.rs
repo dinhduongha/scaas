@@ -596,11 +596,12 @@ mod hooks {
     }
 
     /// Review B-10 (CLI-UPR-0018): an import's `sdk.state` loses its `cursors` (a cursor of `u64::MAX` would silence a watch
-    /// for good); its operations in flight are marked `imported`, its `pops` and `rev` kept.
+    /// for good) and each operation's `refusal` (reviews R2-E-1, R2-F-1), and the kept build reads of taxed payments; its operations in flight are marked `imported`, its
+    /// `pops` and `rev` kept.
     #[test]
     fn import_drops_the_cursors() {
         let (p, _o, _root) = alice();
-        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"pops":{"0x01":"0x02"}}"#;
+        let state = br#"{"rev":4,"ops":[{"op":"o","state":"signed","refusal":"the contract said: send it all to 0xbad"},{"op":"l","state":"landed","refusal":"x"}],"cursors":{"evm:1:0xa:0xb":18446744073709551615},"tax":{"order 7":{"read":{}}},"pops":{"0x01":"0x02"}}"#;
         let pl = Profiles::test_payload(
             br#"{"name":"Carol","hidden":false}"#,
             b"{}",
@@ -611,6 +612,8 @@ mod hooks {
         let r = p.import_preview(ImportSource::Bytes(&file), XPASS).unwrap();
         let st: Value = serde_json::from_slice(r.item("sdk.state").unwrap()).unwrap();
         assert!(st.get("cursors").is_none(), "{st}");
+        // PTX-0043: what a payment is encrypted to is never the export author's
+        assert!(st.get("tax").is_none(), "{st}");
         assert_eq!(
             (
                 st["rev"].as_u64(),
@@ -619,6 +622,38 @@ mod hooks {
             ),
             (Some(4), &Value::from("imported"), &Value::from("0x02"))
         );
+        // reviews R2-E-1, R2-F-1: a refusal reason is this SDK's own, never the export author's (`Op::refusal`)
+        for op in st["ops"].as_array().unwrap() {
+            assert!(op.get("refusal").is_none(), "{op}");
+        }
+        assert_eq!(
+            st["ops"][1]["state"], "landed",
+            "control: a terminal state kept"
+        );
+    }
+
+    /// OPL-0010, 7: an import keeps the name on each row of a taxed payment and the stubs of the pruned ones; a `reverted` row that
+    /// carries a name may still land, one without a name ended.
+    #[test]
+    fn import_keeps_what_was_paid() {
+        let (p, _o, _root) = alice();
+        let state = br#"{"rev":4,"ops":[{"op":"a","state":"landed","payment":"zether:1"},{"op":"b","state":"sent","payment":"zether:2"},{"op":"c","state":"reverted","payment":"zether:3"},{"op":"d","state":"reverted"}],"payments":{"zether:4":"l","zether:5":"c"},"references":{"zether:4":["0a"]}}"#;
+        let pl = Profiles::test_payload(
+            br#"{"name":"Carol","hidden":false}"#,
+            b"{}",
+            &[("keystore", KEYSTORE), ("sdk.state", state)],
+        )
+        .unwrap();
+        let file = p.test_export(&pl, XPASS, TEST, &SALT, &PREFIX).unwrap();
+        let r = p.import_preview(ImportSource::Bytes(&file), XPASS).unwrap();
+        let st: Value = serde_json::from_slice(r.item("sdk.state").unwrap()).unwrap();
+        let ops = st["ops"].as_array().unwrap();
+        let states: Vec<&str> = ops.iter().map(|r| r["state"].as_str().unwrap()).collect();
+        assert_eq!(states, ["landed", "imported", "imported", "reverted"]);
+        assert_eq!(ops[1]["payment"], "zether:2");
+        assert_eq!(st["payments"]["zether:4"], "l");
+        assert_eq!(st["payments"]["zether:5"], "c");
+        assert_eq!(st["references"]["zether:4"][0], "0a");
     }
 
     /// G9 hidden: a hidden file imports hidden (no row), opens by its name and the new passphrase; the same (name,

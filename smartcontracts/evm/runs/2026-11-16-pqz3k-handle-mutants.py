@@ -84,6 +84,7 @@ M = [
     ("clientkeys F10: a class-3 debit of another token", [(J, "      if (!tokenOk(tok)) refuse(`NotThisHandle: the debit is not this ${kind} handle's token`);\n", "")], JS),
 ]
 
+guard.takes(("check",), span=len(M))
 if sys.argv[1:] == ["check"]:
     for name, reps, _ in M:
         for f, a, _ in reps:

@@ -45,6 +45,22 @@ fn committed_rows_are_current_and_verify() {
             "bound to d"
         );
     }
+    // ABS-0006: over the typed digest of the row's own fields, of the key's own UA
+    for r in v["listConsent"].as_array().unwrap() {
+        let y = decode_point::<C>(&h(&r["y"])).unwrap();
+        assert_eq!(h(&r["auditor"]), zether_prover::curve::ua_of::<C>(&y));
+        let t = zether_prover::api::call(
+            "typedDigest",
+            &serde_json::json!({"op": "AuditorListConsent", "chainId": r["chainId"], "chainUid": r["chainUid"],
+                "token": r["token"], "message": {"token": r["token"], "auditor": r["auditor"], "keyVersion": r["keyVersion"], "chainUid": r["chainUid"]}})
+            .to_string(),
+        )
+        .unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&t).unwrap()["digest"], r["d"]);
+        let d: [u8; 32] = h(&r["d"]).try_into().unwrap();
+        verify_auditor_pop::<C>(&y, &d, &h(&r["pop"])).unwrap();
+    }
+    assert_eq!(v["listConsent"].as_array().unwrap().len(), 2);
     for r in v["refused"].as_array().unwrap() {
         let y = decode_point::<C>(&h(&r["y"])).unwrap();
         let d: [u8; 32] = h(&r["d"]).try_into().unwrap();
@@ -62,8 +78,8 @@ fn hedged_proofs_verify_and_bind_the_key() {
     let r = &v["rows"][0];
     let k = ZetherKey::<C>::from_secret(decode_scalar::<C>(&h(&r["x"])).unwrap()).unwrap();
     let d: [u8; 32] = h(&r["d"]).try_into().unwrap();
-    let a = auditor_pop(&k, &d, &mut ChaCha20Rng::seed_from_u64(1));
-    let b = auditor_pop(&k, &d, &mut ChaCha20Rng::seed_from_u64(2));
+    let a = auditor_pop(&k, &d, &mut ChaCha20Rng::seed_from_u64(1)).unwrap();
+    let b = auditor_pop(&k, &d, &mut ChaCha20Rng::seed_from_u64(2)).unwrap();
     assert_ne!(a, b, "a fresh nonce per draw");
     verify_auditor_pop::<C>(&k.y, &d, &a).unwrap();
     verify_auditor_pop::<C>(&k.y, &d, &b).unwrap();

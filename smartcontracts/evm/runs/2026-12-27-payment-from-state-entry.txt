@@ -1,0 +1,62 @@
+payment-from-state, Task 0: the entry record. Base fa51db5ca. By reading and searching only; no build. UNAUDITED.
+
+1. The pins Task M moves, as committed at the base (the files are the figures; the rows that matter most, named)
+
+  layout   test/v2/layout/namespaces.json, keys regulated (orders[A], taxRate, taxClasses, feeFloorsEta), zether (entryPtrs 10,
+           taxedEntries 18, taxedCredits 19), pqz (entryPtr 9), zetherPool (poolTaxRecords)
+  router   test/vectors/sdk_gas/GovernanceRouter.json, total = regular + state
+           mtxRecordOrder fresh 607,530 = 117,930 + 489,600; used 509,610
+           mtxRevokeOrder fresh 207,527 = 109,607 + 97,920; used 109,607
+           mtxSetTaxRate fresh 276,543 = 80,703 + 195,840; used 178,623
+           mtxSetConfTaxClass fresh 397,272 = 103,512 + 293,760; used 299,352
+           mtxSetConfMinAmt fresh 281,584 = 85,744 + 195,840; used 183,664
+           mtxSetConfFeeFloors fresh 285,962 = 90,122 + 195,840; used 188,042
+           mtxRetireConfTaxClass fresh 281,466 = 85,626 + 195,840 (keeps no version: the regular part only may move)
+  tokens   test/vectors/sdk_gas/{ZetherToken,PqzToken}.json with clients/scaas-sdk/gas/{reference/,gas-8037-table.json};
+           test/vectors/pqz-gas/<set>.json (four sets), test/vectors/pqz-pool-gas/<set>.json (three sets);
+           ZetherGasLimit and zether-prover's gas_limits
+  size     size-baseline/{regulated,zether,zether-pool,pqz,pqz-pool}.json, runtime bytes:
+           NormalRegulatedToken 17,573 A 26,622 P 29,411; WrappedRegulatedToken 23,169 P 29,846 W 28,925
+           NormalZetherRegulatedToken 28,276 A 25,544 O 29,372 P 30,592 Z 26,738
+           WrappedZetherRegulatedToken 33,448 O 29,408 P 31,139 W 29,983 Z 32,255
+           NormalPqzRegulatedToken 33,628 A 30,436 O 35,505 P 31,130 Q 27,470 R 32,652
+           WrappedPqzRegulatedToken 25,618 O 35,519 P 31,736 Q 33,390 R 33,484 W 30,197
+           ZetherLib 32,258; ZetherPoolLib 33,565; ZetherPoolSpendLib 22,551; ZetherPoolTaxLib 25,790
+           PqzTaxLib 29,571; PqzTransferLib 25,447; PqzBurnLib 14,133; PqzStateLib 26,170; PqzViewLib 26,812; PqzPoolDepositLib 33,222
+
+2. The readers the spec's lists do not name, by object (tests that only call a view are left out)
+
+  taxedEntries / taxedCredits (PFS-0001, PFS-0002)
+    A3 or A4  scaas-sdk confidential/zether_tax_sent.rs (the sender's reader: labels taxedEntries[V].flags, .envelopes)
+    A3        ua-rs facade/zether_tax.rs (command taxedCredit), tests/support/ztax.rs, tests/ztax_read.rs
+    A1        script/onchain/ZetherTax.s.sol (taxedCreditAt), script/modules/add_zether_tax.py (the entry's row)
+  the Zether pointer word entryPtrs (B2: its low 160 bits are the address)
+    contracts ZetherLayer (transferEntry); writers ZetherLib, ZetherTaxLib
+    clients   zether-prover state.rs (the entry reader refuses a pointer word with anything above its low 20 bytes, and the
+              layout row), which zether-read-balance and ua-rs feed;
+              scaas-sdk pool_read.rs, zether_tax_seller.rs, zether_tax_sent.rs
+  the PQZ pointer word entryPtr (B2)
+    contracts PqzCore (disclosure statement, transferEntry, transferCiphertextHash), PqzLayer (pqzEntryBlob, transferEntry),
+              PqzTaxLib.entryRecord, PqzPoolTaxLib.entryR, PqzPoolExitLib and PqzPoolWithdrawLib (they copy the word into the
+              spend's outBlob); writers PqzCore, PqzPoolTaxLib, PqzPoolWithdrawLib
+    clients   ua-rs facade/pqz.rs (entry_at refuses a word with anything above its low 20 bytes: a taxed entry's
+              would be refused), bin/pqz-read.rs; scaas-sdk pqz_tax_sent.rs (low 160 bits already)
+  a PQZ blob's tail (PFS-0004)
+    A2 tests  PqzOwnTag._tail, PqzStateVectors._tail and _kvOf, PqzState (accBlob length)
+    A3        ua-rs facade/pqz.rs entry_at and entry_of (auditRead, proveDisclose, proveDiscloseSender, openMemo) and the
+              own-part reader beside them; facade/pqz/proven.rs check; facade/pqz/tax_rebuild.rs; pqz3k/handle.rs sink_blob and
+              handle/tax.rs; fuzz/seeds.py; tests/pqz_chain (it builds blobs)
+    A4 / B3   scaas-sdk confidential/pqz.rs reads code by the slot and hands it to ua-rs: it parses no tail itself
+  order(recordId) (PFS-0020, PFS-0021)
+    contracts RegulatedLib, RegulatedBase and the six faces only
+    C2        scaas-node abi.rs (a hand copy of OrderRecord and order), indexer.rs (document_hash of the event: a zero hash is
+              shown as a hash today); clientkeys regulated.js (its model of revokeOrder). The SDK and the CLI have no reader today
+  the built views of the terms (B1 adds version numbers, so their return layouts move)
+    B3        scaas-sdk src/tax/terms.rs (abi of confTaxClasses, confMinAmt, confFeeFloors), its test worlds and admin's bound
+    node      abi.rs TaxConfig (taxConfig)
+    B1        script/onchain/ZetherTax.s.sol, script/onchain/pqztax.py (by position), the Zether tax tests
+
+3. Where the texts disagree (told to the controller; nothing chosen here)
+    spec section 9's row of PTX-0034 puts the three numbers in the main blob's R after payId; PFS-0011 puts them in the pointer
+    word and says R does not change
+    the plan names the branch zether-credit-index; the branch is payment-from-state

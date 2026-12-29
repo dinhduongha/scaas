@@ -451,7 +451,7 @@ async fn a_session_is_not_created_on_a_none_home_when_required() {
         info: Info {
             stores: vec![StoreEntry::Chain {
                 chain_id: "31337".into(),
-                chain_uid: hex_of(&[7; 32]),
+                chain_uid: common::sdk::uid(),
                 contract: HOME.into(),
             }],
             name: "signed".into(),
@@ -564,7 +564,7 @@ fn info_of() -> Info {
     Info {
         stores: vec![StoreEntry::Chain {
             chain_id: "31337".into(),
-            chain_uid: hex_of(&[7; 32]),
+            chain_uid: common::sdk::uid(),
             contract: HOME.into(),
         }],
         name: "chain".into(),

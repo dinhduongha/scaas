@@ -1,0 +1,18 @@
+# pages-node mutants at commit f692a328a (name | outcome | test)
+a page's ctHashes up to the list's cap | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page's ctTargets up to the list's cap | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+pageHashes up to the list's cap | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page before the last of any size | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+page one past the page hashes | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+page hashes not checked against ctListHash | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page of any size | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page not checked against its own hash | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page already in state relayed again | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a page sent before the one before it | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a list over one page sent whole | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+the next page before the one before is final | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+the landed pages read as one | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a ciphertext before its page not waited for | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+a ciphertext past ctCount not refused | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+the list missing only with no page | killed | CAPPED_MEM=3G ../scripts/capped cargo test --locked --lib -- typed:: tree_set:: submit::tests
+16 mutants, 16 killed, 0 survived (0 killed elsewhere), 0 not loaded

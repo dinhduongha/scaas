@@ -80,7 +80,7 @@ void main() {
   test('load_refuses_wrong_abi_or_features', () async {
     load(); // positive control
     expect(features() & kRequiredFeatures, kRequiredFeatures);
-    UaLoadHook.reportedAbiVersion = () => 6; // an older library
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion - 1; // an older library: ABI - 1, so a check loosened to >= fails
     expect(() => load(), throwsA(isA<UAError>().having((e) => e.code, 'code', 'UAAbiMismatch')));
     final words = secs(mn['pq_kat']!['words'] as String);
     expect(await code(() => walletFromMnemonic(words: words, bip39Passphrase: none())), 'UAAbiMismatch');
@@ -90,7 +90,7 @@ void main() {
       await code(() => seal(kemPk: Uint8List(1601)..[0] = 1, purpose: 'scaas/backup/v1', aad: [], pt: none())),
       'UAAbiMismatch',
     );
-    UaLoadHook.reportedAbiVersion = () => 8;
+    UaLoadHook.reportedAbiVersion = () => kAbiVersion + 1;
     expect(await code(() async => load()), 'UAAbiMismatch');
     UaLoadHook.reset();
     UaLoadHook.reportedFeatures = () => kRequiredFeatures & ~BigInt.from(UaFeature.pqz);
@@ -141,20 +141,9 @@ void main() {
   });
 
   test('handle_freed_once', () async {
-    final wl = await walletOf('twelve_words');
-    final before = liveHandles();
-    final k = await wl.uaKey(kind: 0x0102, account: 0, index: 0);
-    final k30 = await wl.uaKey(kind: 0x0130, account: 0, index: 0);
-    final kk = await keyKemKey(k: k30, version: BigInt.zero);
-    expect(liveHandles(), before + 3);
-    k.dispose();
-    k.dispose(); // a second dispose frees nothing
-    expect(liveHandles(), before + 2);
-    expect(() => k.keyData(), throwsA(isA<Object>()), reason: 'a disposed handle is refused');
-    kk.dispose();
-    k30.dispose();
-    wl.dispose();
-    expect(liveHandles(), before - 1, reason: 'each handle freed once, the wallet too');
+    // in a process of its own, where no other test's handle is counted
+    final r = await Process.run(Platform.resolvedExecutable, ['test/handle_count.dart']);
+    expect((r.exitCode, r.stdout), (0, 'handles freed once\n'), reason: '${r.stderr}');
   });
 
   test('keys_json', () async {
@@ -913,6 +902,24 @@ void main() {
         reason: c,
       );
     }
+    // ABS-0016: the auditor's read of an entry, its known answers and its refusals
+    final auds = {
+      'auditor': await wl.zetherKey(coin: 60, account: 0, keyUse: 8),
+      'dave': await wl.zetherKey(coin: 60, account: 1, keyUse: 8),
+    };
+    expect(st['auditorRead'], isNotEmpty);
+    expect(st['auditorReadRefused'], isNotEmpty);
+    for (final r in st['auditorRead'] as List) {
+      final out = await auds[r['key']]!.call(cmd: 'auditorRead', requestJson: jsonEncode(r['request']));
+      expect(jsonDecode(out), r['answer'], reason: r['name'] as String);
+    }
+    for (final r in st['auditorReadRefused'] as List) {
+      expect(
+        await code(() => auds[r['key']]!.call(cmd: 'auditorRead', requestJson: jsonEncode(r['request']))),
+        r['error'],
+        reason: r['name'] as String,
+      );
+    }
   });
 
   // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
@@ -938,7 +945,7 @@ void main() {
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(words))), 'UAArgument');
     final other = {
       ...words,
-      'psid': '0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee',
+      'psid': '0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e',
     }; // n2048-kmax1024
     expect(await code(() => k.call(cmd: 'balance', requestJson: jsonEncode(other))), 'UAPqzSetMismatch');
     for (final c in raw) {

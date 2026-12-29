@@ -1,0 +1,4 @@
+# R2 mutants at commit b374c960b (name | outcome | test)
+E-3: a non-file at an indexed path no longer refused | killed | python3 -I docker/test_bundle.py static
+E-3: only directories refused and the archive's error ignored | killed | python3 -I docker/test_bundle.py static
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -169,7 +169,7 @@ number (section 9).
 Summary: counts P0 / P1 / P2 / P3 / info; one line per P0 and P1.
 
 ## Findings
-### PQP-1 [P1] <short title>
+### PQP-0001 [P1] <short title>
 - Where: T/<path>:<line>[-<line>] (every place, if the class recurs)
 - Rule or invariant: <rule id or invariant from section 8>
 - Dimension: <number and name, from the dimension table of section 8 (`docs/review.md` §1)>

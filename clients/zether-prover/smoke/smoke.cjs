@@ -21,6 +21,10 @@ const HAZMAT = [
   "openMemo",
   "recoverTransfer",
   "openDisclosure",
+  "proveTax",
+  "readTaxedCredit",
+  "openPayEnvelope",
+  "reopenPayEnvelope",
 ];
 const mnemonic = Array(23).fill("abandon").concat("art").join(" ");
 const token = "0x5fbdb2315678afecb367f032d93f642f64180aa3";
@@ -35,6 +39,38 @@ for (const curve of ["bls12381"]) {
   // Same R33 key as the native vectors.
   assert.equal(from.x, r33[curve].keys[0].x);
   assert.equal(from.UA, r33[curve].keys[0].UA);
+  n++;
+
+  // core-l0 ZP-CZT-7: a request above the cap (1 MiB, as ua-rs's Zether facade bounds its command JSON) is refused by name
+  // before it is parsed
+  assert.throws(() => zetherCall("keygen", " ".repeat((1 << 20) + 1)), /above 1048576 bytes/);
+  n++;
+
+  // L0 M23: the multi statement's M is bounded as a u64 before its usize cast (wasm32 read 2^32 + 3 as 3).
+  const mv = JSON.parse(fs.readFileSync(path.join(__dirname, `../vectors/transfer_multi_${curve}.json`), "utf8"));
+  assert.equal(call("verifyTransferMulti", { curve, statement: mv.statement, proof: mv.proof }).ok, true);
+  const at = 2 + 2 * (512 + 6 * 128 + 27); // the byte of 2^32 in the M word (HEADER_LEN + 6P, P = 128)
+  const wide = mv.statement.slice(0, at) + "01" + mv.statement.slice(at + 2);
+  assert.match(
+    call("verifyTransferMulti", { curve, statement: wide, proof: mv.proof }).error,
+    /multi transfer statement length/,
+  );
+  n++;
+
+  // the taxed payment (spec 2026-12-22-zether-taxed-payment §6.7): the rows the native reader and forge take, in wasm32
+  const tax = (f) =>
+    JSON.parse(fs.readFileSync(path.join(__dirname, `../../../smartcontracts/vectors/zether/${f}.json`), "utf8"));
+  const taxOk = (p) => call("verifyTax", { curve, statement: p.statement, proof: p.proof }).ok;
+  for (const r of tax("tax_proofs").rows) assert.equal(taxOk(r), true, r.id);
+  const neg = tax("tax_negative");
+  for (const r of [...neg.decoder, ...neg.rule, ...neg.shift, ...tax("tax_wrap").rows]) {
+    assert.equal(taxOk(r.control), true, r.id);
+    assert.equal(taxOk(r.bad), false, r.id);
+  }
+  for (const k of ["equalKeys", "sigma", "shape"]) {
+    for (const c of neg[k].controls) assert.equal(taxOk(c), true, k);
+    for (const r of neg[k].rows) assert.equal(taxOk(r.bad), false, `${k} ${r.id}`);
+  }
   n++;
 
   const acc = call("encrypt", { curve, Y: from.Y, amount: 50000 });

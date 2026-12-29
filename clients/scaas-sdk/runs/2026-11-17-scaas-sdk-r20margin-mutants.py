@@ -48,15 +48,15 @@ MUTANTS = [
         [
             (
                 G,
-                "        f.saturating_add(tx.intrinsic)\n            .saturating_add(bytes)\n            .saturating_add(with_margin(d))",
-                "        with_margin(f.saturating_add(tx.intrinsic).saturating_add(bytes))\n            .saturating_add(with_margin(d))",
+                "    let gas = sum(execution(fixed.0, data.0));",
+                "    let gas = with_margin(sum(fixed.0)).saturating_add(with_margin(data.0));",
             )
         ],
         M20,
     ),
     (
         "the data-dependent parts without the margin",
-        [(G, "            .saturating_add(with_margin(d))", "            .saturating_add(d)")],
+        [(G, "f.saturating_add(with_margin(d));", "f.saturating_add(d);")],
         MARGIN,
     ),
     (
@@ -64,15 +64,15 @@ MUTANTS = [
         [
             (
                 G,
-                "        f.saturating_add(tx.intrinsic)\n            .saturating_add(bytes)\n",
-                "        f.saturating_add(tx.intrinsic)\n            .saturating_add(0 * bytes)\n",
+                "        x.saturating_add(tx.intrinsic).saturating_add(bytes)\n",
+                "        x.saturating_add(tx.intrinsic).saturating_add(0 * bytes)\n",
             )
         ],
         M20,
     ),
     (
         "the regular bound the whole",
-        [(G, "        regular: total(fixed.1, data.1).min(gas),", "        regular: gas,")],
+        [(G, "        regular: regular.min(gas),", "        regular: gas,")],
         MARGIN,
     ),
 ]

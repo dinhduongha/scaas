@@ -27,7 +27,7 @@ const SPEC = {
   MemberKey: "MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   Wrap: "Wrap(bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey)",
   PqChatSession:
-    "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
+    "PqChatSession(bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   PqChatEpoch:
     "PqChatEpoch(bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo)MemberKey(bytes32 ua,uint64 keyId,bytes32 via)",
   PqChatLeave: "PqChatLeave(bytes32 sessionId,bytes32 epochId,bytes32 member,uint64 nonce)",
@@ -50,12 +50,18 @@ const STRUCT_OF = {
   session: "PqChatSession",
   sessionTreeKem: "PqChatSession",
   sessionMode2: "PqChatSession",
+  sessionMode3: "PqChatSession",
   sessionBound0: "PqChatSession",
   sessionBound24: "PqChatSession",
   sessionBound510: "PqChatSession",
   sessionBound511: "PqChatSession",
   sessionMode0Bound1: "PqChatSession",
   sessionMode0Tag: "PqChatSession",
+  sessionSize1024: "PqChatSession",
+  sessionSize1024Bound1023: "PqChatSession",
+  sessionSize0Mode1: "PqChatSession",
+  sessionSize256: "PqChatSession",
+  sessionMode0Size512: "PqChatSession",
   epoch: "PqChatEpoch",
   epochDevices: "PqChatEpoch",
   leave: "PqChatLeave",
@@ -209,10 +215,14 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
   assert.equal(R.sessionTreeKem.record.groupMode, 1);
   assert.equal(R.sessionTreeKem.error, undefined);
   checkRow("sessionTreeKem", R.sessionTreeKem);
-  // review C-5: the reserved mode 2 (with 3, after the freeze) is a signed record refused by name
+  // ARCH-POS-0033: mode 2 (path-less Adds) is accepted; review C-5 moved: the reserved mode 3 (with 4) is a signed record
+  // refused by name
   assert.equal(R.sessionMode2.record.groupMode, 2);
-  assert.equal(R.sessionMode2.error, "PqChatModeUnsupported");
+  assert.equal(R.sessionMode2.error, undefined);
   checkRow("sessionMode2", R.sessionMode2);
+  assert.equal(R.sessionMode3.record.groupMode, 3);
+  assert.equal(R.sessionMode3.error, "PqChatModeUnsupported");
+  checkRow("sessionMode3", R.sessionMode3);
   // the path-less delta §3.1: both new fields 0 in mode 0; the bound rows accepted or refused by PqChatShape
   assert.equal(S.record.pathRefreshBound, 0);
   assert.equal(S.record.confirmTag, Z32);
@@ -224,16 +234,28 @@ test("session records: digests, ids, scopes, the message signature and blob", ()
     ["sessionBound511", 1, 511, "PqChatShape"],
     ["sessionMode0Bound1", 0, 1, "PqChatShape"],
     ["sessionMode0Tag", 0, 0, "PqChatShape"],
+    // ARCH-POS-0033: the tree's size
+    ["sessionSize1024", 2, 1022, undefined],
+    ["sessionSize1024Bound1023", 1, 1023, "PqChatShape"],
+    ["sessionSize0Mode1", 1, 0, "PqChatShape"],
+    ["sessionSize256", 1, 0, "PqChatShape"],
+    ["sessionMode0Size512", 0, 0, "PqChatShape"],
   ]) {
     assert.equal(R[name].record.groupMode, mode, name);
     assert.equal(R[name].record.pathRefreshBound, bound, name);
     assert.equal(R[name].error, error, name);
-    assert.equal(R[name].record.confirmTag === Z32, name === "sessionMode0Bound1", name);
+    assert.equal(R[name].record.confirmTag === Z32, ["sessionMode0Bound1", "sessionMode0Size512"].includes(name), name);
+    const size = { sessionSize1024: 1024, sessionSize1024Bound1023: 1024, sessionSize0Mode1: 0, sessionSize256: 256 };
+    assert.equal(
+      R[name].record.treeLeaves,
+      size[name] ?? (mode === 0 && name !== "sessionMode0Size512" ? 0 : 512),
+      name,
+    );
     checkRow(name, R[name]);
   }
   for (const rec of [S.record, E.record, L.record, Mg.record]) {
     for (const [f, v] of Object.entries(rec))
-      if (!["groupMode", "pathRefreshBound", "confirmTag"].includes(f))
+      if (!["groupMode", "pathRefreshBound", "confirmTag", "treeLeaves"].includes(f))
         assert.ok(
           v !== 0 && v !== Z32 && v !== "0x" && v !== hex(new Uint8Array(20)) && !(Array.isArray(v) && !v.length),
           f,
@@ -407,8 +429,8 @@ test("KEM keys and P14: valid keys encapsulate, each refusal throws its named er
       "wrong length",
       "modulus check",
       "modulus check",
-      "all-zero X25519",
-      "all-zero X25519",
+      "pkX small order",
+      "pkX small order",
     ],
   );
   for (const r of rows) {
@@ -421,13 +443,11 @@ test("KEM keys and P14: valid keys encapsulate, each refusal throws its named er
         (e) => e instanceof pc.PqChatError && e.code === r.error,
         r.name,
       );
-      if (r.error !== "all-zero X25519")
-        assert.throws(
-          () => pc.checkKemPk(r.kemPk),
-          (e) => e.code === r.error,
-          r.name,
-        );
-      else assert.doesNotThrow(() => pc.checkKemPk(r.kemPk), r.name);
+      assert.throws(
+        () => pc.checkKemPk(r.kemPk),
+        (e) => e.code === r.error,
+        r.name,
+      );
     }
   }
   // the modulus rows are alice's key with one coefficient changed: positive control at q - 1 beside q
@@ -750,6 +770,13 @@ test("contact cards (UA-7 §14 O7): digests, signatures; refused cards fail thei
     assert.equal(pc.verifyCard(r.ua, r.record, r.uaSig, key), false, r.name);
     assert.ok(pc.verifyCard(r.twin.ua, r.twin.record, r.twin.uaSig, signer[r.twin.key].publicKey), `${r.name}: twin`);
   }
+  // a malformed signature is refused, not thrown (the valid card above is the control)
+  const [c] = C.cards;
+  const s = c.uaSig.signature;
+  const key = signer[c.signer].publicKey;
+  for (const bad of [s.slice(0, -2), `${s}00`, "0x", s.slice(0, -1), `${s.slice(0, -2)}zz`, undefined])
+    assert.equal(pc.verifyCard(c.record.ua, c.record, { ...c.uaSig, signature: bad }, key), false, `${bad}`.slice(-8));
+  assert.equal(pc.verifyCard(c.record.ua, c.record, c.uaSig, key.slice(0, -2)), false, "a key one byte short");
   for (const id of C.matrixIdAccepted) assert.equal(pc.checkMatrixId(id), id, id);
   assert.ok(C.matrixIdAccepted.some((id) => utf8ToBytes(id).length === 255));
   for (const r of C.matrixIdRefused) {

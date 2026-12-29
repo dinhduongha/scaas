@@ -24,10 +24,17 @@ import {
   pqzEntryHash,
   pqzEntriesHash,
   pqzOpeningBlobOf,
+  pqzSlotShield,
   pqzScopedKeyMessages,
   pqzScopedKeyDigest,
   pqzScopedKeyRecordDigest,
   SKIP,
+  taxGroupSeed,
+  taxOpeningCoins,
+  taxKekInfo,
+  sealTaxOpening,
+  openTaxOpening,
+  heldOpenKemSeed,
 } from "../src/pqzopen.js";
 import { seedFromWords } from "../src/seed.js";
 import { concatBytes } from "../src/bytes.js";
@@ -54,6 +61,35 @@ test("opening KEM seed and key (K3-6b) = pqz-ffi, both classes, every KAT row", 
   }
 });
 
+test("MOK-0002: a held key's opening KEM seeds and keys = pqz-ffi, every set, both labels, apart from the single-key ones", () => {
+  for (const set of ["", "n2304-kmax4096/", "n2560-kmax16384/", "n2816-kmax65536/"]) {
+    const J = JSON.parse(readFileSync(new URL(`smartcontracts/vectors/pqz/${set}opening.json`, ROOT), "utf8"));
+    const seed32 = fromHex(h0(J.held_seed32));
+    assert.equal(J.heldKemSeeds.length, 12, set);
+    const seen = new Set();
+    for (const r of J.heldKemSeeds) {
+      const at = {
+        ua: h0(r.ua),
+        chainUid: h0(r.chainUid),
+        token: r.token ? h0(r.token) : undefined,
+        version: r.version,
+      };
+      const s = heldOpenKemSeed(seed32, at);
+      assert.equal(hex(s), h0(r.openKemSeed), `${set}${JSON.stringify([r.chainUid, r.token, r.version])}`);
+      assert.equal(hex(keccak_256(openKemKey(s).kemPk)), h0(r.kemPk_keccak));
+      // the single-key derivation of the same inputs (the same bytes as its ikm) is another seed
+      assert.notEqual(hex(openKemSeed(concatBytes(seed32, seed32), at)), hex(s), "the single-key label");
+      seen.add(hex(s));
+    }
+    assert.equal(seen.size, 12, `${set}: pairwise distinct`);
+    assert.deepEqual([...new Set(J.heldKemSeeds.map((r) => r.token === ""))].sort(), [false, true], "both labels");
+  }
+  assert.throws(
+    () => heldOpenKemSeed(new Uint8Array(64), { ua: "0x" + "00".repeat(32), chainUid: CU[0], version: 0 }),
+    /seed32/,
+  );
+});
+
 test("leg seed (K3-4) = pqz-ffi; recipient and key inside", () => {
   for (const r of K.rows)
     assert.equal(hex(legSeedOfKeyHash(h0(r.seed_enc), h0(r.toUA), h0(r.pk_t_keccak))), h0(r.seed_leg));
@@ -68,6 +104,8 @@ test("leg seed (K3-4) = pqz-ffi; recipient and key inside", () => {
 });
 
 const L = pqzLayout(2304, 46, 4096);
+// an auditor's PQZ key of L's PK length (P(u) unpacked: 8 bytes a lane, 2,304 lanes); the bytes are not read by a test verify
+const AUD_PK = new Uint8Array(8 * 2304).fill(7);
 
 test("scoped PQZ seeds (K3-2): three classes, two chains, two tokens, versions 0 and 1 pairwise distinct; registry unchanged", () => {
   // the seeds live in the handle; its commitment keccak256(seed32) stands for them (Fable P1-1)
@@ -217,7 +255,21 @@ test("client rows: handle commitments, ownTag over u_f, h(i) / entriesHash, scop
   assert.deepEqual(b.at, k.openingBlob.at);
   assert.deepEqual(b.kv, [0n, 2n]);
   assert.equal(hex(b.toUA), k.ua);
-  assert.throws(() => pqzOpeningBlobOf(k.openingBlob.code.slice(0, -2), k.layout), /not an opening op 1 blob/);
+  const o = k.openingBlob.origin;
+  assert.deepEqual(b.origin, { kind: 1, fromUA: o.fromUA, sendCounter: BigInt(o.sendCounter), length: 41 });
+  // PFS-0003: the built layout, which had no origin, and a kind nobody writes
+  const d = k.openingBlob.code;
+  const bare = d.slice(0, 2 + 2 * (1 + b.at.origin)) + d.slice(-2);
+  for (const x of [bare, d.slice(0, -4) + "0302"])
+    assert.throws(() => pqzOpeningBlobOf(x, k.layout), /BLOB_ORIGIN|not an opening op 1 blob/);
+  // PFS-0009: the slot of three merged shields, read and hashed whole
+  const ms = k.mergedShield;
+  assert.deepEqual(pqzSlotShield(ms.slot), { amount: 350n, block: 9n, payers: 3 });
+  assert.equal(hex(pqzEntryHash(ms.index, ms.slot)), ms.h);
+  const shields = k.entries.rows.map((r) => pqzSlotShield(r.slot));
+  assert.deepEqual(shields, [null, null, { amount: 100n, block: 9n, payers: 1 }]);
+  assert.equal(pqzSlotShield("0x" + "00".repeat(32)), null);
+  assert.throws(() => pqzOpeningBlobOf(k.openingBlob.code.slice(0, -2), k.layout), /BLOB_ORIGIN/);
 });
 
 // ------------------------------------------------------------------ the key handle (Fable P1-1, P2-1; spec §6, §14.1, §14.18)
@@ -273,9 +325,28 @@ function blob({ h, token, seedLeg, junk = false, wrongSeed = null, aud = null, f
     filled(32, 6),
     be8(0),
     aud ? be8(aud.kv) : new Uint8Array(0),
+    ...[filled(32, 12), be8(9), Uint8Array.of(1)], // its origin (PFS-0003)
     Uint8Array.of(n),
   );
 }
+
+test("core-l0 cx F-2 / G-7: openKem is a copy; clearing it never turns the next honest credit into a skip", () => {
+  const h = pqzKeyHandle(SEED, { ...at0, token: TOK[0] });
+  const seedLeg = filled(32, 0x5e);
+  const good = blob({ h, token: TOK[0], seedLeg });
+  const kem = hex(h.openKem);
+  h.openKem.fill(0);
+  assert.equal(hex(h.openKem), kem, "the handle's key unchanged");
+  const credit = {
+    token: TOK[0],
+    index: 0,
+    slot: SLOT,
+    code: good,
+    reads: { block: 1, finalized: true, strictMajority: true },
+  };
+  const ok = h.check(credit, () => 42n);
+  assert.equal(ok.value, 42n, "the honest credit still accepted");
+});
 
 test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the window prove; acceptance bound to handle and bytes", () => {
   for (const token of [undefined, TOK[0]]) {
@@ -369,12 +440,24 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       32,
       "control: the own part alone",
     );
+    // owner 2026-12-02 (final): the counter enters ownTag as the 32-byte word, no bound below 2^64: lastDebit 2^32 + 5
+    const far = { ...own };
+    far.ownTag = h.withSecretKeygen(
+      (s) =>
+        pqzOwnTag({ seed32: s, chainUid: CU[0], token: tok, fromUA: UA, sendCounter: 2n ** 32n + 4n, ...own }).ownTag,
+    );
+    assert.equal(
+      h.withSecretDebit(deb(2n ** 32n + 5n, [], far), (s) => s.length),
+      32,
+      "an own part at counter 2^32 + 4",
+    );
+    assert.throws(() => h.withSecretDebit(deb(5, [], far), () => 0), /OwnTag/, "its tag is not counter 4's");
     assert.equal(
       h.withSecretDebit(deb(0, w(MARKED)), (s) => s.length),
       32,
       "control: a first debit, the window alone",
     );
-    assert.equal(h.secretLoads, 3);
+    assert.equal(h.secretLoads, 4);
     // the own part's gates (T21 L43): no empty-window bypass; every field named
     assert.throws(() => h.withSecretDebit(deb(5, []), () => 0), /OwnRequired/, "lastDebit > 0, zero entries");
     assert.throws(() => h.withSecretDebit(deb(5, w(MARKED)), () => 0), /OwnRequired/, "lastDebit > 0, no own part");
@@ -474,7 +557,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
         "a class-3 debit of another token",
       );
     }
-    assert.equal(h.secretLoads, token ? 5 : 6, "no refusal loaded the secret");
+    assert.equal(h.secretLoads, token ? 6 : 7, "no refusal loaded the secret"); // + the own part at counter 2^32 + 4
     const o2 = pqzKeyHandle(
       SEED.map((x) => x ^ 1),
       { ...at0, token },
@@ -539,7 +622,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       throw new Error("the check ran");
     };
     assert.throws(() => h.check(credit(0, good, { slot: TRIV }), never), /TRIVIAL/);
-    assert.throws(() => h.check(credit(0, good.subarray(0, good.length - 1)), never), /not an opening op 1 blob/);
+    assert.throws(() => h.check(credit(0, good.subarray(0, good.length - 1)), never), /BLOB_ORIGIN/);
     const r = () => h.check(credit(0, good, { token: TOK[1] }), () => 1n);
     if (token) assert.throws(r, /not this offchain-token handle's/);
     else assert.ok(r().skip, "class 2 serves every token; the aad binds the token: another token is a skip");
@@ -547,7 +630,7 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
       h.withSecretKeygen((s) => s.length),
       32,
     );
-    assert.equal(h.keygens, 2);
+    assert.equal(h.keygens, 3); // + the tag of the own part at counter 2^32 + 4
     // U4h-4: after wipe the honest credit that was accepted above is refused locally, never a (markable) skip
     h.wipe();
     assert.throws(() => h.withSecretKeygen(() => 0), /wiped/);
@@ -565,6 +648,39 @@ test("pqzKeyHandle: the planted probe never loads the secret; a mark lets the wi
   }
 });
 
+test("PTX-22: opening.json tax, every set: the group seeds, coins, kek info and sealed openings = pqz-ffi; each reader opens its own", () => {
+  for (const set of ["", "n2304-kmax4096/", "n2560-kmax16384/", "n2816-kmax65536/"]) {
+    const T = JSON.parse(readFileSync(new URL(`smartcontracts/vectors/pqz/${set}opening.json`, ROOT), "utf8")).tax;
+    assert.equal(T.rows.length, 3, set);
+    assert.equal(T.pool_rows?.length, set.startsWith("n2816") ? undefined : 2, set);
+    for (const r of [...T.rows, ...(T.pool_rows ?? [])]) {
+      const seed = h0(r.seed_enc ?? r.seed_pay); // a pool payout's groups come from its payment seed (PPX-0012)
+      const legs = r.uas.map((ua, j) => ({ ua: h0(ua), pkHash: h0(r.pk_keccak[j]) }));
+      const seeds = [taxGroupSeed(seed, 1, legs.slice(0, 2))];
+      if (legs.length === 3) seeds.push(taxGroupSeed(seed, 2, legs.slice(2)));
+      assert.deepEqual(seeds.map(hex), r.seed_grp.map(h0), `${set}${r.case}`);
+      const apart = new Set();
+      for (const o of r.openings) {
+        const at = `${set}${r.case}: role ${o.role}, leg ${o.leg}`;
+        const seedGrp = seeds[o.role === 0 ? (o.leg === 2 ? 1 : 0) : o.leg - 1];
+        const k = openKemKey(h0(o.openKemSeed));
+        const aad = h0(o.aad);
+        assert.equal(hex(taxOpeningCoins(seedGrp, o.role, o.leg, k.kemPk)), h0(o.coins), at);
+        assert.equal(hex(taxKekInfo(o.role, o.leg)), h0(o.kek_info), at);
+        const sealed = sealTaxOpening({ seedGrp, role: o.role, leg: o.leg, kemPk: k.kemPk, aad });
+        assert.equal(hex(sealed.bytes), h0(o.opening), at);
+        const open = (x) => openTaxOpening({ opening: h0(o.opening), role: o.role, leg: o.leg, aad, ...k, ...x });
+        assert.equal(hex(open({})), hex(seedGrp), at);
+        assert.equal(open({ leg: o.leg === 1 ? 2 : 1 }), null, `${at}: another index`);
+        assert.equal(openOpening({ opening: h0(o.opening), aad, ...k }), null, `${at}: the single transfer's kek`);
+        apart.add(o.coins).add(o.kek_info);
+      }
+      assert.equal(apart.size, 2 * r.openings.length, `${set}${r.case}: coins and info pairwise apart`);
+    }
+  }
+  assert.throws(() => taxKekInfo(1, 0), /group 1 or 2/);
+});
+
 test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under role 0's coins is not K3-6's, a malformed kemPk is refused", () => {
   const r1 = K.rows.find((r) => r.auditorOn);
   const reader = (ua) => openKemKey(openKemSeed(SEED, { ua, chainUid: CU[0], version: 0 }));
@@ -579,10 +695,19 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
     hex(sealOpening({ seedLeg: fromHex(h0(r1.seed_leg)), role: 0, kemPk: T.kemPk, aad: h0(r1.aad_t) }).bytes),
     h0(r1.opening_t),
   );
-  assert.ok(K.rejects.length >= 22);
+  assert.ok(K.rejects.length >= 24);
   const seen = new Set();
   for (const x of K.rejects) {
     seen.add(x.field);
+    // core-l0 A-3 / F-1: a key handle refuses an audited leg's malformed auditor key (Input) before the check, never a skip
+    const au = x.field === "auditor.kemPk" || x.field === "auditor.pk";
+    assert.equal(x.handle, au ? "Input" : undefined, x.case);
+    if (x.field === "auditor.pk") {
+      // a handle row only: the native readers take the PK by its length (no recipient or auditor outcome)
+      assert.equal(x.recipient, undefined, x.case);
+      assert.equal(x.auditor, undefined, x.case);
+      continue;
+    }
     assert.equal(x.recipient, "skip", x.case);
     if (x.field === "to.kemPk" || x.field === "auditor.kemPk") {
       const au = x.field === "auditor.kemPk";
@@ -627,6 +752,7 @@ test("U2-2: opening.json rejects: a malformed opening opens to null, O_a under r
   assert.deepEqual([...seen].sort(), [
     "auditor.kemPk",
     "auditor.opening",
+    "auditor.pk",
     "chainUid",
     "to.kemPk",
     "to.keyVersion",
@@ -755,7 +881,7 @@ test("P2-1: an audited credit checked against the auditor's key of another versi
     index: 4,
     slot: SLOT,
     code,
-    auditor: { ua: audUA, pk: "0x", kemPk },
+    auditor: { ua: audUA, pk: AUD_PK, kemPk },
     reads,
   });
   const one = { block: 100, finalized: false, strictMajority: false };
@@ -768,6 +894,57 @@ test("P2-1: an audited credit checked against the auditor's key of another versi
     /without the auditor's keys/,
     "a missing read is an error, not a skip",
   );
+});
+
+test("CPZ-2: an audited leg's auditor kemPk absent, empty, short or of scheme 2 is Input, never a skip a mark could use", () => {
+  const h = pqzKeyHandle(SEED, at0);
+  const audUA = "0x" + "33".repeat(32);
+  const kp = openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: 0 })).kemPk;
+  const code = blob({ h, token: TOK[0], seedLeg: filled(32, 0x5e), aud: { ua: audUA, kemPk: kp, kv: 0 } });
+  const all = { block: 100, finalized: true, strictMajority: true };
+  const c = (kemPk) => ({
+    token: TOK[0],
+    index: 4,
+    slot: SLOT,
+    code,
+    auditor: { ua: audUA, pk: AUD_PK, kemPk },
+    reads: all,
+  });
+  assert.equal(h.check(c(kp), () => 5n).value, 5n, "control: the full inputs accept");
+  for (const [kemPk, why] of [
+    [undefined, "absent"],
+    ["0x", "empty"],
+    [kp.subarray(0, 100), "100 bytes"],
+    [concatBytes(Uint8Array.of(2), kp.subarray(1)), "scheme 2"],
+  ]) {
+    assert.throws(() => h.check(c(kemPk), () => 5n), /Input: the auditor's kemPk/, why);
+  }
+});
+
+test("F-1 (core-l0 audit): an audited leg's auditor pk absent, 0x, empty, short or long is Input before any opening, never a skip", () => {
+  const h = pqzKeyHandle(SEED, at0);
+  const audUA = "0x" + "33".repeat(32);
+  const kp = openKemKey(openKemSeed(SEED, { ua: audUA, chainUid: CU[0], version: 0 })).kemPk;
+  const code = blob({ h, token: TOK[0], seedLeg: filled(32, 0x5e), aud: { ua: audUA, kemPk: kp, kv: 0 } });
+  const all = { block: 100, finalized: true, strictMajority: true };
+  const c = (pk) => ({ token: TOK[0], index: 4, slot: SLOT, code, auditor: { ua: audUA, pk, kemPk: kp }, reads: all });
+  assert.equal(h.check(c(AUD_PK), () => 5n).value, 5n, "control: a key of the set's PK length accepts");
+  for (const [pk, why] of [
+    [undefined, "absent"],
+    ["0x", "0x"],
+    [new Uint8Array(0), "empty"],
+    [AUD_PK.subarray(1), "one byte short"],
+    [concatBytes(AUD_PK, Uint8Array.of(0)), "one byte long"],
+  ]) {
+    assert.throws(
+      () =>
+        h.check(c(pk), () => {
+          throw new Error("verify ran");
+        }),
+      /Refusing: Input: the PQZ keys of the leg \(auditor\.pk\)/,
+      why,
+    );
+  }
 });
 
 test("the review (Codex 2): an acceptance keeps a copy of its token bytes; the caller overwriting its buffer moves nothing", () => {

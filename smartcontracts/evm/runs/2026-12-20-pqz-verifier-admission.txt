@@ -1,0 +1,1117 @@
+CTR-PQZ-0028 R5: the verifiers REST 9,699,000 -> 10,078,000 turns away at n2304-kmax4096 (accepted -> PqzVerifierGas)
+script/pqz/verifier_admission.py n2304-kmax4096 9699000; cap 16,777,216, REST_FLOOR 14,897,000; single keys and n-of-n quorums to
+8 members at the deployed caps; line 1 before = W + W/63 + 5,000 + 9,699,000 + 16 A; after = (W + n * 6,000)
++ (W + n * 6,000)/63 + 5,000 + 10,078,000 + 21 A, n the quorum's slots (0 for a single key). UNAUDITED.
+
+== ML-DSA checked in Solidity
+single classical: line 1 headroom 6,262,331, accepted -> accepted
+single fndsa1024: line 1 headroom 1,329,971, accepted -> accepted
+single fndsa512: line 1 headroom 4,136,390, accepted -> accepted
+single mldsa44: line 1 headroom 2,321,652, accepted -> accepted
+single mldsa65: line 1 headroom 575,852, accepted -> accepted
+single mldsa87: line 1 headroom -2,397,732, refused -> refused
+single secp256k1: line 1 headroom 6,617,887, accepted -> accepted
+single slhdsa128s: line 1 headroom 5,102,650, accepted -> accepted
+quorums accepted: 308 -> 264; turned away: 44
+  16,829,917 | 1 classical + 1 mldsa65
+  17,182,646 | 1 fndsa512 + 1 mldsa44
+  16,958,056 | 1 classical + 1 mldsa65 + 1 secp256k1
+  16,983,065 | 2 fndsa512 + 1 slhdsa128s
+  16,828,220 | 1 classical + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  17,031,900 | 3 classical + 1 fndsa1024
+  17,086,195 | 1 classical + 1 mldsa65 + 2 secp256k1
+  17,111,204 | 2 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  17,183,775 | 2 classical + 1 mldsa44 + 1 slhdsa128s
+  16,790,773 | 3 classical + 2 fndsa512
+  16,804,484 | 2 classical + 1 fndsa1024 + 2 secp256k1
+  16,858,779 | 1 mldsa65 + 4 secp256k1
+  16,956,359 | 1 classical + 1 mldsa44 + 2 secp256k1 + 1 slhdsa128s
+  16,984,194 | 2 classical + 1 fndsa512 + 2 slhdsa128s
+  17,160,039 | 3 classical + 1 fndsa1024 + 1 secp256k1
+  17,214,335 | 1 classical + 1 mldsa65 + 3 secp256k1
+  17,239,343 | 2 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  16,918,913 | 3 classical + 2 fndsa512 + 1 secp256k1
+  16,932,623 | 2 classical + 1 fndsa1024 + 3 secp256k1
+  16,986,918 | 1 mldsa65 + 5 secp256k1
+  16,991,484 | 5 classical + 1 mldsa44
+  17,084,498 | 1 classical + 1 mldsa44 + 3 secp256k1 + 1 slhdsa128s
+  17,112,333 | 2 classical + 1 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  16,791,903 | 5 classical + 1 fndsa512 + 1 slhdsa128s
+  16,857,082 | 1 mldsa44 + 5 secp256k1 + 1 slhdsa128s
+  16,884,917 | 1 classical + 1 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+  16,967,586 | 4 classical + 3 slhdsa128s
+  17,047,052 | 3 classical + 2 fndsa512 + 2 secp256k1
+  17,060,762 | 2 classical + 1 fndsa1024 + 4 secp256k1
+  17,115,057 | 1 mldsa65 + 6 secp256k1
+  17,119,623 | 5 classical + 1 mldsa44 + 1 secp256k1
+  17,212,637 | 1 classical + 1 mldsa44 + 4 secp256k1 + 1 slhdsa128s
+  17,240,473 | 2 classical + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  16,819,635 | 2 classical + 2 fndsa512 + 4 secp256k1
+  16,833,346 | 1 classical + 1 fndsa1024 + 6 secp256k1
+  16,892,206 | 4 classical + 1 mldsa44 + 3 secp256k1
+  16,920,042 | 5 classical + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  16,985,221 | 1 mldsa44 + 6 secp256k1 + 1 slhdsa128s
+  17,013,056 | 1 classical + 1 fndsa512 + 4 secp256k1 + 2 slhdsa128s
+  17,175,191 | 3 classical + 2 fndsa512 + 3 secp256k1
+  17,188,901 | 2 classical + 1 fndsa1024 + 5 secp256k1
+  17,243,197 | 1 mldsa65 + 7 secp256k1
+  17,247,762 | 5 classical + 1 mldsa44 + 2 secp256k1
+  17,275,597 | 6 classical + 1 fndsa512 + 1 slhdsa128s
+
+== ML-DSA on its precompile
+single classical: line 1 headroom 6,262,331, accepted -> accepted
+single fndsa1024: line 1 headroom 1,329,971, accepted -> accepted
+single fndsa512: line 1 headroom 4,136,390, accepted -> accepted
+single mldsa44: line 1 headroom 6,435,938, accepted -> accepted
+single mldsa65: line 1 headroom 6,417,122, accepted -> accepted
+single mldsa87: line 1 headroom 6,338,776, accepted -> accepted
+single secp256k1: line 1 headroom 6,617,887, accepted -> accepted
+single slhdsa128s: line 1 headroom 5,102,650, accepted -> accepted
+quorums accepted: 4,013 -> 3,579; turned away: 434
+  16,983,065 | 2 fndsa512 + 1 slhdsa128s
+  16,781,849 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87
+  16,800,665 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87
+  16,802,565 | 1 fndsa1024 + 3 mldsa87
+  16,858,293 | 2 classical + 1 fndsa1024 + 1 mldsa44
+  16,877,109 | 2 classical + 1 fndsa1024 + 1 mldsa65
+  16,879,010 | 1 classical + 1 fndsa1024 + 2 mldsa87
+  16,955,455 | 2 classical + 1 fndsa1024 + 1 mldsa87
+  17,031,900 | 3 classical + 1 fndsa1024
+  17,111,204 | 2 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  16,790,773 | 3 classical + 2 fndsa512
+  16,804,484 | 2 classical + 1 fndsa1024 + 2 secp256k1
+  16,810,588 | 1 classical + 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  16,812,826 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 secp256k1
+  16,821,168 | 1 fndsa1024 + 4 mldsa44
+  16,829,404 | 1 classical + 1 fndsa512 + 1 mldsa65 + 2 slhdsa128s
+  16,831,304 | 1 fndsa512 + 2 mldsa87 + 2 slhdsa128s
+  16,831,642 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  16,833,543 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  16,839,984 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65
+  16,850,458 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 secp256k1
+  16,852,359 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  16,858,800 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65
+  16,877,616 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65
+  16,896,432 | 1 fndsa1024 + 4 mldsa65
+  16,907,749 | 1 classical + 1 fndsa512 + 1 mldsa87 + 2 slhdsa128s
+  16,909,988 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  16,918,330 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87
+  16,928,804 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,930,704 | 1 fndsa1024 + 3 mldsa87 + 1 secp256k1
+  16,937,146 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  16,955,962 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  16,974,778 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87
+  16,984,194 | 2 classical + 1 fndsa512 + 2 slhdsa128s
+  16,986,433 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 secp256k1
+  16,994,775 | 1 classical + 1 fndsa1024 + 3 mldsa44
+  17,005,249 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 1 secp256k1
+  17,007,149 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 1 secp256k1
+  17,013,591 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65
+  17,015,492 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa87
+  17,032,407 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65
+  17,034,308 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  17,051,223 | 1 classical + 1 fndsa1024 + 3 mldsa65
+  17,053,124 | 1 fndsa1024 + 2 mldsa65 + 2 mldsa87
+  17,083,594 | 2 classical + 1 fndsa1024 + 1 mldsa87 + 1 secp256k1
+  17,091,937 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87
+  17,110,753 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  17,112,653 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa87
+  17,129,569 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87
+  17,131,469 | 1 fndsa1024 + 1 mldsa65 + 3 mldsa87
+  17,160,039 | 3 classical + 1 fndsa1024 + 1 secp256k1
+  17,168,382 | 2 classical + 1 fndsa1024 + 2 mldsa44
+  17,187,198 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65
+  17,189,098 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87
+  17,206,014 | 2 classical + 1 fndsa1024 + 2 mldsa65
+  17,207,914 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87
+  17,209,815 | 1 fndsa1024 + 4 mldsa87
+  17,239,343 | 2 fndsa512 + 2 secp256k1 + 1 slhdsa128s
+  16,777,832 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 3 secp256k1
+  16,779,733 | 1 fndsa1024 + 2 mldsa87 + 3 secp256k1
+  16,783,936 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  16,786,175 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1
+  16,791,280 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65
+  16,793,181 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  16,802,752 | 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  16,804,991 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1
+  16,810,096 | 1 classical + 2 fndsa512 + 3 mldsa65
+  16,811,997 | 2 fndsa512 + 2 mldsa65 + 2 mldsa87
+  16,823,807 | 1 fndsa1024 + 3 mldsa65 + 2 secp256k1
+  16,842,468 | 2 classical + 2 fndsa512 + 1 mldsa87 + 1 secp256k1
+  16,850,810 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa87
+  16,856,178 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 3 secp256k1
+  16,862,282 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  16,864,520 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 secp256k1
+  16,869,626 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87
+  16,871,527 | 2 fndsa512 + 1 mldsa44 + 3 mldsa87
+  16,881,098 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  16,883,336 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,888,442 | 1 classical + 2 fndsa512 + 2 mldsa65 + 1 mldsa87
+  16,890,343 | 2 fndsa512 + 1 mldsa65 + 3 mldsa87
+  16,902,152 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,918,913 | 3 classical + 2 fndsa512 + 1 secp256k1
+  16,927,255 | 2 classical + 2 fndsa512 + 2 mldsa44
+  16,932,623 | 2 classical + 1 fndsa1024 + 3 secp256k1
+  16,938,727 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  16,940,965 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 2 secp256k1
+  16,946,071 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65
+  16,947,069 | 1 fndsa512 + 3 mldsa44 + 2 slhdsa128s
+  16,947,972 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa87
+  16,949,308 | 1 fndsa1024 + 4 mldsa44 + 1 secp256k1
+  16,957,543 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  16,959,443 | 1 fndsa512 + 2 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  16,959,781 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  16,961,682 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1
+  16,964,887 | 2 classical + 2 fndsa512 + 2 mldsa65
+  16,965,885 | 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  16,966,788 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 mldsa87
+  16,968,124 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1
+  16,968,688 | 2 fndsa512 + 4 mldsa87
+  16,978,597 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 2 secp256k1
+  16,980,498 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  16,984,701 | 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  16,986,940 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1
+  17,003,517 | 1 fndsa512 + 3 mldsa65 + 2 slhdsa128s
+  17,005,756 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1
+  17,024,417 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87
+  17,024,572 | 1 fndsa1024 + 4 mldsa65 + 1 secp256k1
+  17,035,888 | 1 classical + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  17,038,127 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  17,043,233 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87
+  17,044,231 | 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  17,045,133 | 1 classical + 2 fndsa512 + 3 mldsa87
+  17,046,469 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1
+  17,056,943 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,058,844 | 1 fndsa1024 + 3 mldsa87 + 2 secp256k1
+  17,063,047 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  17,065,285 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,081,863 | 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  17,084,101 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,100,862 | 3 classical + 2 fndsa512 + 1 mldsa44
+  17,102,917 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,112,333 | 2 classical + 1 fndsa512 + 1 secp256k1 + 2 slhdsa128s
+  17,114,572 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 2 secp256k1
+  17,119,678 | 3 classical + 2 fndsa512 + 1 mldsa65
+  17,120,676 | 1 classical + 1 fndsa512 + 2 mldsa44 + 2 slhdsa128s
+  17,121,578 | 2 classical + 2 fndsa512 + 2 mldsa87
+  17,122,914 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 1 secp256k1
+  17,131,257 | 1 fndsa1024 + 5 mldsa44
+  17,133,388 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 2 secp256k1
+  17,135,289 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 2 secp256k1
+  17,139,492 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  17,141,392 | 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s
+  17,141,730 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1
+  17,143,631 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1
+  17,150,073 | 1 fndsa1024 + 4 mldsa44 + 1 mldsa65
+  17,158,308 | 1 classical + 1 fndsa512 + 2 mldsa65 + 2 slhdsa128s
+  17,160,546 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  17,162,447 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,168,889 | 1 fndsa1024 + 3 mldsa44 + 2 mldsa65
+  17,179,362 | 1 classical + 1 fndsa1024 + 3 mldsa65 + 1 secp256k1
+  17,181,263 | 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,187,705 | 1 fndsa1024 + 2 mldsa44 + 3 mldsa65
+  17,198,023 | 3 classical + 2 fndsa512 + 1 mldsa87
+  17,206,521 | 1 fndsa1024 + 1 mldsa44 + 4 mldsa65
+  17,211,733 | 2 classical + 1 fndsa1024 + 1 mldsa87 + 2 secp256k1
+  17,217,837 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s
+  17,220,076 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  17,225,337 | 1 fndsa1024 + 5 mldsa65
+  17,228,418 | 1 fndsa1024 + 4 mldsa44 + 1 mldsa87
+  17,236,653 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s
+  17,238,892 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,240,793 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1
+  17,247,234 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87
+  17,257,708 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,259,609 | 1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  17,266,050 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87
+  17,284,866 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87
+  17,294,282 | 2 classical + 1 fndsa512 + 1 mldsa44 + 2 slhdsa128s
+  17,314,999 | 1 classical + 1 fndsa512 + 2 mldsa87 + 2 slhdsa128s
+  16,783,445 | 2 fndsa512 + 4 mldsa65 + 1 secp256k1
+  16,791,903 | 5 classical + 1 fndsa512 + 1 slhdsa128s
+  16,797,000 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  16,805,343 | 2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1
+  16,808,472 | 1 fndsa512 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  16,810,710 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 4 secp256k1
+  16,815,816 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,817,717 | 2 fndsa512 + 3 mldsa87 + 2 secp256k1
+  16,824,159 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,829,526 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 4 secp256k1
+  16,842,975 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,861,791 | 2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,873,445 | 2 classical + 2 fndsa512 + 1 mldsa44 + 2 secp256k1
+  16,881,788 | 1 classical + 2 fndsa512 + 3 mldsa44 + 1 secp256k1
+  16,884,917 | 1 classical + 1 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+  16,887,155 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 4 secp256k1
+  16,890,130 | 2 fndsa512 + 5 mldsa44
+  16,892,261 | 2 classical + 2 fndsa512 + 1 mldsa65 + 2 secp256k1
+  16,893,259 | 1 fndsa512 + 2 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  16,894,162 | 1 classical + 2 fndsa512 + 2 mldsa87 + 2 secp256k1
+  16,895,498 | 1 fndsa1024 + 3 mldsa44 + 3 secp256k1
+  16,900,604 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1
+  16,902,504 | 2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 secp256k1
+  16,905,971 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 4 secp256k1
+  16,907,872 | 1 fndsa1024 + 2 mldsa87 + 4 secp256k1
+  16,908,946 | 2 fndsa512 + 4 mldsa44 + 1 mldsa65
+  16,912,075 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  16,914,314 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 3 secp256k1
+  16,919,420 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1
+  16,921,320 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  16,927,762 | 2 fndsa512 + 3 mldsa44 + 2 mldsa65
+  16,930,891 | 1 fndsa512 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  16,933,130 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 3 secp256k1
+  16,938,236 | 1 classical + 2 fndsa512 + 3 mldsa65 + 1 secp256k1
+  16,940,136 | 2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  16,946,578 | 2 fndsa512 + 2 mldsa44 + 3 mldsa65
+  16,951,946 | 1 fndsa1024 + 3 mldsa65 + 3 secp256k1
+  16,965,394 | 2 fndsa512 + 1 mldsa44 + 4 mldsa65
+  16,967,586 | 4 classical + 3 slhdsa128s
+  16,970,607 | 2 classical + 2 fndsa512 + 1 mldsa87 + 2 secp256k1
+  16,978,949 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1
+  16,984,210 | 2 fndsa512 + 5 mldsa65
+  16,984,317 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 4 secp256k1
+  16,987,292 | 2 fndsa512 + 4 mldsa44 + 1 mldsa87
+  16,990,421 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  16,992,659 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 3 secp256k1
+  16,997,765 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,999,666 | 2 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 secp256k1
+  17,006,108 | 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87
+  17,009,237 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  17,011,475 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  17,016,581 | 1 classical + 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,018,482 | 2 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  17,024,924 | 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87
+  17,030,291 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 3 secp256k1
+  17,043,740 | 2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87
+  17,047,052 | 3 classical + 2 fndsa512 + 2 secp256k1
+  17,055,394 | 2 classical + 2 fndsa512 + 2 mldsa44 + 1 secp256k1
+  17,060,762 | 2 classical + 1 fndsa1024 + 4 secp256k1
+  17,062,556 | 2 fndsa512 + 4 mldsa65 + 1 mldsa87
+  17,063,737 | 1 classical + 2 fndsa512 + 4 mldsa44
+  17,066,866 | 1 classical + 1 fndsa512 + 1 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  17,069,104 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 3 secp256k1
+  17,074,210 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1
+  17,075,208 | 1 fndsa512 + 3 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  17,076,111 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  17,077,447 | 1 fndsa1024 + 4 mldsa44 + 2 secp256k1
+  17,082,553 | 1 classical + 2 fndsa512 + 3 mldsa44 + 1 mldsa65
+  17,084,453 | 2 fndsa512 + 3 mldsa44 + 2 mldsa87
+  17,085,682 | 1 classical + 1 fndsa512 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  17,087,583 | 1 fndsa512 + 2 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  17,087,920 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1
+  17,089,821 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 3 secp256k1
+  17,093,026 | 2 classical + 2 fndsa512 + 2 mldsa65 + 1 secp256k1
+  17,094,024 | 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  17,094,927 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,096,263 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 2 secp256k1
+  17,096,828 | 2 fndsa512 + 4 mldsa87 + 1 secp256k1
+  17,101,369 | 1 classical + 2 fndsa512 + 2 mldsa44 + 2 mldsa65
+  17,103,269 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87
+  17,106,736 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 3 secp256k1
+  17,108,637 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 3 secp256k1
+  17,112,840 | 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  17,115,079 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 2 secp256k1
+  17,120,185 | 1 classical + 2 fndsa512 + 1 mldsa44 + 3 mldsa65
+  17,122,085 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87
+  17,131,656 | 1 fndsa512 + 3 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  17,133,895 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 secp256k1
+  17,139,001 | 1 classical + 2 fndsa512 + 4 mldsa65
+  17,140,901 | 2 fndsa512 + 3 mldsa65 + 2 mldsa87
+  17,152,556 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1
+  17,152,711 | 1 fndsa1024 + 4 mldsa65 + 2 secp256k1
+  17,160,898 | 1 classical + 2 fndsa512 + 3 mldsa44 + 1 mldsa87
+  17,164,028 | 1 classical + 1 fndsa512 + 1 mldsa87 + 2 secp256k1 + 2 slhdsa128s
+  17,166,266 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1
+  17,171,372 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,172,370 | 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  17,173,273 | 1 classical + 2 fndsa512 + 3 mldsa87 + 1 secp256k1
+  17,174,608 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 2 secp256k1
+  17,179,714 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87
+  17,181,615 | 2 fndsa512 + 2 mldsa44 + 3 mldsa87
+  17,185,082 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  17,186,983 | 1 fndsa1024 + 3 mldsa87 + 3 secp256k1
+  17,191,186 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  17,193,424 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,198,530 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87
+  17,200,431 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87
+  17,212,240 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,217,346 | 1 classical + 2 fndsa512 + 3 mldsa65 + 1 mldsa87
+  17,219,247 | 2 fndsa512 + 2 mldsa65 + 3 mldsa87
+  17,229,001 | 3 classical + 2 fndsa512 + 1 mldsa44 + 1 secp256k1
+  17,231,056 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,237,343 | 2 classical + 2 fndsa512 + 3 mldsa44
+  17,240,473 | 2 classical + 1 fndsa512 + 2 secp256k1 + 2 slhdsa128s
+  17,242,711 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 3 secp256k1
+  17,247,817 | 3 classical + 2 fndsa512 + 1 mldsa65 + 1 secp256k1
+  17,248,815 | 1 classical + 1 fndsa512 + 2 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  17,249,717 | 2 classical + 2 fndsa512 + 2 mldsa87 + 1 secp256k1
+  17,251,053 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 2 secp256k1
+  17,256,159 | 2 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65
+  17,257,157 | 1 fndsa512 + 4 mldsa44 + 2 slhdsa128s
+  17,258,060 | 1 classical + 2 fndsa512 + 2 mldsa44 + 2 mldsa87
+  17,259,396 | 1 fndsa1024 + 5 mldsa44 + 1 secp256k1
+  17,263,428 | 1 classical + 1 fndsa1024 + 2 mldsa87 + 3 secp256k1
+  17,267,631 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  17,271,770 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 2 secp256k1
+  17,275,973 | 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s
+  17,276,876 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87
+  17,278,212 | 1 fndsa1024 + 4 mldsa44 + 1 mldsa65 + 1 secp256k1
+  17,278,777 | 2 fndsa512 + 1 mldsa44 + 4 mldsa87
+  17,286,447 | 1 classical + 1 fndsa512 + 2 mldsa65 + 1 secp256k1 + 2 slhdsa128s
+  17,290,586 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  17,294,789 | 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s
+  17,295,692 | 1 classical + 2 fndsa512 + 2 mldsa65 + 2 mldsa87
+  17,297,593 | 2 fndsa512 + 1 mldsa65 + 4 mldsa87
+  16,789,165 | 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 secp256k1
+  16,792,410 | 3 classical + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s
+  16,794,310 | 2 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  16,811,226 | 3 classical + 1 fndsa512 + 3 mldsa65 + 1 slhdsa128s
+  16,813,126 | 2 classical + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  16,819,635 | 2 classical + 2 fndsa512 + 4 secp256k1
+  16,827,978 | 1 classical + 2 fndsa512 + 2 mldsa44 + 3 secp256k1
+  16,833,346 | 1 classical + 1 fndsa1024 + 6 secp256k1
+  16,836,320 | 2 fndsa512 + 4 mldsa44 + 2 secp256k1
+  16,839,450 | 1 fndsa512 + 1 mldsa44 + 4 secp256k1 + 2 slhdsa128s
+  16,841,688 | 1 fndsa1024 + 2 mldsa44 + 5 secp256k1
+  16,843,597 | 4 classical + 1 fndsa512 + 1 mldsa87 + 1 secp256k1 + 1 slhdsa128s
+  16,846,794 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1
+  16,848,694 | 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 secp256k1
+  16,851,939 | 3 classical + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  16,855,136 | 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 secp256k1
+  16,858,266 | 1 fndsa512 + 1 mldsa65 + 4 secp256k1 + 2 slhdsa128s
+  16,860,504 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 5 secp256k1
+  16,865,610 | 1 classical + 2 fndsa512 + 2 mldsa65 + 3 secp256k1
+  16,867,510 | 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 secp256k1
+  16,870,755 | 3 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  16,872,656 | 2 classical + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 slhdsa128s
+  16,873,952 | 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 secp256k1
+  16,879,320 | 1 fndsa1024 + 2 mldsa65 + 5 secp256k1
+  16,889,571 | 3 classical + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  16,891,472 | 2 classical + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 slhdsa128s
+  16,892,768 | 2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 secp256k1
+  16,911,584 | 2 fndsa512 + 4 mldsa65 + 2 secp256k1
+  16,920,042 | 5 classical + 1 fndsa512 + 1 secp256k1 + 1 slhdsa128s
+  16,925,139 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1
+  16,928,384 | 4 classical + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s
+  16,933,482 | 2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 secp256k1
+  16,936,611 | 1 fndsa512 + 1 mldsa87 + 4 secp256k1 + 2 slhdsa128s
+  16,938,850 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 5 secp256k1
+  16,943,955 | 1 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  16,945,856 | 2 fndsa512 + 3 mldsa87 + 3 secp256k1
+  16,947,200 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s
+  16,949,101 | 3 classical + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s
+  16,952,298 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,957,666 | 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 5 secp256k1
+  16,966,016 | 4 classical + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s
+  16,967,917 | 3 classical + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s
+  16,971,114 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,989,930 | 2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,001,584 | 2 classical + 2 fndsa512 + 1 mldsa44 + 3 secp256k1
+  17,009,927 | 1 classical + 2 fndsa512 + 3 mldsa44 + 2 secp256k1
+  17,013,056 | 1 classical + 1 fndsa512 + 4 secp256k1 + 2 slhdsa128s
+  17,015,295 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 5 secp256k1
+  17,018,269 | 2 fndsa512 + 5 mldsa44 + 1 secp256k1
+  17,020,400 | 2 classical + 2 fndsa512 + 1 mldsa65 + 3 secp256k1
+  17,021,398 | 1 fndsa512 + 2 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  17,022,301 | 1 classical + 2 fndsa512 + 2 mldsa87 + 3 secp256k1
+  17,023,637 | 1 fndsa1024 + 3 mldsa44 + 4 secp256k1
+  17,025,546 | 4 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s
+  17,028,743 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1
+  17,030,643 | 2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 secp256k1
+  17,034,111 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 5 secp256k1
+  17,036,011 | 1 fndsa1024 + 2 mldsa87 + 5 secp256k1
+  17,037,085 | 2 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 secp256k1
+  17,040,214 | 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  17,042,453 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 4 secp256k1
+  17,044,362 | 4 classical + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s
+  17,046,262 | 3 classical + 1 fndsa512 + 3 mldsa87 + 1 slhdsa128s
+  17,047,559 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1
+  17,049,459 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  17,055,901 | 2 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 secp256k1
+  17,059,030 | 1 fndsa512 + 2 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  17,061,269 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 4 secp256k1
+  17,066,375 | 1 classical + 2 fndsa512 + 3 mldsa65 + 2 secp256k1
+  17,068,275 | 2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 secp256k1
+  17,074,717 | 2 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 secp256k1
+  17,080,085 | 1 fndsa1024 + 3 mldsa65 + 4 secp256k1
+  17,093,533 | 2 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 secp256k1
+  17,098,746 | 2 classical + 2 fndsa512 + 1 mldsa87 + 3 secp256k1
+  17,101,991 | 5 classical + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  17,107,088 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 secp256k1
+  17,112,349 | 2 fndsa512 + 5 mldsa65 + 1 secp256k1
+  17,112,456 | 1 classical + 1 fndsa1024 + 1 mldsa87 + 5 secp256k1
+  17,115,431 | 2 fndsa512 + 4 mldsa44 + 1 mldsa87 + 1 secp256k1
+  17,118,560 | 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  17,120,799 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 4 secp256k1
+  17,120,807 | 5 classical + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s
+  17,122,707 | 4 classical + 1 fndsa512 + 2 mldsa87 + 1 slhdsa128s
+  17,125,904 | 1 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,127,805 | 2 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 secp256k1
+  17,134,247 | 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,137,376 | 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  17,139,615 | 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 4 secp256k1
+  17,144,720 | 1 classical + 2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 secp256k1
+  17,146,621 | 2 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 secp256k1
+  17,153,063 | 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,158,431 | 1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 4 secp256k1
+  17,171,879 | 2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,175,191 | 3 classical + 2 fndsa512 + 3 secp256k1
+  17,183,533 | 2 classical + 2 fndsa512 + 2 mldsa44 + 2 secp256k1
+  17,188,901 | 2 classical + 1 fndsa1024 + 5 secp256k1
+  17,190,695 | 2 fndsa512 + 4 mldsa65 + 1 mldsa87 + 1 secp256k1
+  17,191,876 | 1 classical + 2 fndsa512 + 4 mldsa44 + 1 secp256k1
+  17,195,005 | 1 classical + 1 fndsa512 + 1 mldsa44 + 3 secp256k1 + 2 slhdsa128s
+  17,197,244 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 4 secp256k1
+  17,199,152 | 5 classical + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s
+  17,200,218 | 2 fndsa512 + 6 mldsa44
+  17,202,349 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1
+  17,203,347 | 1 fndsa512 + 3 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  17,204,250 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 secp256k1
+  17,205,586 | 1 fndsa1024 + 4 mldsa44 + 3 secp256k1
+  17,210,692 | 1 classical + 2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 secp256k1
+  17,212,592 | 2 fndsa512 + 3 mldsa44 + 2 mldsa87 + 1 secp256k1
+  17,213,821 | 1 classical + 1 fndsa512 + 1 mldsa65 + 3 secp256k1 + 2 slhdsa128s
+  17,216,060 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 4 secp256k1
+  17,217,960 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 4 secp256k1
+  17,219,034 | 2 fndsa512 + 5 mldsa44 + 1 mldsa65
+  17,221,165 | 2 classical + 2 fndsa512 + 2 mldsa65 + 2 secp256k1
+  17,222,163 | 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  17,223,066 | 1 classical + 2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 secp256k1
+  17,224,402 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 3 secp256k1
+  17,224,967 | 2 fndsa512 + 4 mldsa87 + 2 secp256k1
+  17,229,508 | 1 classical + 2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 secp256k1
+  17,231,408 | 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,234,876 | 1 classical + 1 fndsa1024 + 2 mldsa65 + 4 secp256k1
+  17,236,776 | 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 4 secp256k1
+  17,237,850 | 2 fndsa512 + 4 mldsa44 + 2 mldsa65
+  17,240,979 | 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1 + 2 slhdsa128s
+  17,243,218 | 1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 3 secp256k1
+  17,248,324 | 1 classical + 2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 secp256k1
+  17,250,224 | 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,256,666 | 2 fndsa512 + 3 mldsa44 + 3 mldsa65
+  17,262,034 | 1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 3 secp256k1
+  17,267,140 | 1 classical + 2 fndsa512 + 4 mldsa65 + 1 secp256k1
+  17,269,040 | 2 fndsa512 + 3 mldsa65 + 2 mldsa87 + 1 secp256k1
+  17,275,482 | 2 fndsa512 + 2 mldsa44 + 4 mldsa65
+  17,275,597 | 6 classical + 1 fndsa512 + 1 slhdsa128s
+  17,280,850 | 1 fndsa1024 + 4 mldsa65 + 3 secp256k1
+  17,289,037 | 1 classical + 2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 secp256k1
+  17,292,167 | 1 classical + 1 fndsa512 + 1 mldsa87 + 3 secp256k1 + 2 slhdsa128s
+  17,294,298 | 2 fndsa512 + 1 mldsa44 + 5 mldsa65
+  17,297,380 | 2 fndsa512 + 5 mldsa44 + 1 mldsa87
+  17,301,412 | 1 classical + 2 fndsa512 + 3 mldsa87 + 2 secp256k1
+  17,309,754 | 2 fndsa512 + 2 mldsa44 + 3 mldsa87 + 1 secp256k1
+  17,313,114 | 2 fndsa512 + 6 mldsa65
+
+CTR-UA-0016: the PQZ holders the debit bound turns away at n2304-kmax4096 when PQZ_DEBIT_RETENTION_GAS 935,000 enters its line 1
+(registrable -> UAPqzHolder): w + w/63 + 5,000 + 6,359,000 [+ 935,000] + 16 A <= cap, 6,359,000 + 64 A <= cap; the
+single KEM-holder kinds and n-of-n quorums to 8 members with a PQ member, at the deployed caps.
+
+== ML-DSA checked in Solidity
+group classical: native, p256, webauthn-p256
+group secp256k1: bip340, frost-bn254, frost-secp256k1, musig2-bn254, musig2-secp256k1, schnorr-bn254, secp256k1
+single fndsa1024: line 1 headroom 4,121,331 after
+single fndsa512: line 1 headroom 6,924,710 after
+single mldsa44: line 1 headroom 5,118,772 after
+single mldsa65: line 1 headroom 3,377,452 after
+single mldsa87: line 1 headroom 410,428 after
+holder quorums registrable (a group as one kind): 40,087 -> 33,863; turned away: 6224
+  by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ
+  member's): turned away where the others' caps sum to the first figure or more and at most the second
+  (registrable before); then how many such quorums, a group above counted as one kind
+  1 fndsa1024 + 1 fndsa512 + 3 other: 1,180,388 to 2,100,778, 1
+  1 fndsa1024 + 1 fndsa512 + 4 other: 1,116,236 to 2,036,626, 55
+  1 fndsa1024 + 1 fndsa512 + 5 other: 1,052,084 to 1,972,474, 276
+  1 fndsa1024 + 1 fndsa512 + 6 other: 987,932 to 1,908,322, 677
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 0 other: 0 to 721,226, 1
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 1 other: 0 to 657,074, 7
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 2 other: 0 to 592,922, 20
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 3 other: 0 to 528,770, 24
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 4 other: 0 to 464,618, 13
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 5 other: 0 to 400,466, 7
+  1 fndsa1024 + 1 mldsa44 + 0 other: 0 to 515,514, 1
+  1 fndsa1024 + 1 mldsa44 + 1 other: 0 to 451,362, 7
+  1 fndsa1024 + 1 mldsa44 + 2 other: 0 to 387,210, 8
+  1 fndsa1024 + 1 mldsa44 + 3 other: 0 to 323,058, 7
+  1 fndsa1024 + 1 mldsa44 + 4 other: 0 to 258,906, 3
+  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,974,532 to 2,894,922, 60
+  1 fndsa1024 + 2 slhdsa128s + 2 other: 659,132 to 1,579,522, 6
+  1 fndsa1024 + 2 slhdsa128s + 3 other: 594,980 to 1,515,370, 57
+  1 fndsa1024 + 2 slhdsa128s + 4 other: 530,828 to 1,451,218, 181
+  1 fndsa1024 + 2 slhdsa128s + 5 other: 466,676 to 1,387,066, 325
+  1 fndsa1024 + 3 slhdsa128s + 0 other: 0 to 135,818, 1
+  1 fndsa1024 + 3 slhdsa128s + 1 other: 0 to 71,666, 2
+  3 fndsa512 + 4 other: 1,360,855 to 2,281,245, 14
+  3 fndsa512 + 5 other: 1,296,703 to 2,217,093, 157
+  3 fndsa512 + 1 slhdsa128s + 1 other: 0 to 901,693, 7
+  3 fndsa512 + 1 slhdsa128s + 2 other: 0 to 837,541, 28
+  3 fndsa512 + 1 slhdsa128s + 3 other: 0 to 773,389, 53
+  3 fndsa512 + 1 slhdsa128s + 4 other: 0 to 709,237, 55
+  2 fndsa512 + 1 mldsa44 + 0 other: 0 to 732,355, 1
+  2 fndsa512 + 1 mldsa44 + 1 other: 0 to 668,203, 7
+  2 fndsa512 + 1 mldsa44 + 2 other: 0 to 604,051, 21
+  2 fndsa512 + 1 mldsa44 + 3 other: 0 to 539,899, 24
+  2 fndsa512 + 1 mldsa44 + 4 other: 0 to 475,747, 13
+  2 fndsa512 + 1 mldsa44 + 5 other: 0 to 411,595, 8
+  2 fndsa512 + 2 slhdsa128s + 3 other: 839,599 to 1,759,989, 24
+  2 fndsa512 + 2 slhdsa128s + 4 other: 775,447 to 1,695,837, 148
+  2 fndsa512 + 3 slhdsa128s + 0 other: 0 to 380,437, 1
+  2 fndsa512 + 3 slhdsa128s + 1 other: 0 to 316,285, 4
+  2 fndsa512 + 3 slhdsa128s + 2 other: 0 to 252,133, 4
+  2 fndsa512 + 3 slhdsa128s + 3 other: 0 to 187,981, 2
+  1 fndsa512 + 1 mldsa44 + 6 other: 1,985,661 to 2,906,051, 56
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 670,261 to 1,590,651, 5
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 606,109 to 1,526,499, 53
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 4 other: 541,957 to 1,462,347, 178
+  1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 5 other: 477,805 to 1,398,195, 328
+  1 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 0 other: 0 to 146,947, 1
+  1 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 1 other: 0 to 82,795, 2
+  1 fndsa512 + 1 mldsa65 + 2 other: 501,173 to 1,421,563, 12
+  1 fndsa512 + 1 mldsa65 + 3 other: 437,021 to 1,357,411, 73
+  1 fndsa512 + 1 mldsa65 + 4 other: 372,869 to 1,293,259, 180
+  1 fndsa512 + 1 mldsa65 + 5 other: 308,717 to 1,229,107, 265
+  1 fndsa512 + 1 mldsa65 + 6 other: 244,565 to 1,164,955, 271
+  1 fndsa512 + 4 slhdsa128s + 1 other: 382,495 to 1,302,885, 1
+  1 fndsa512 + 4 slhdsa128s + 2 other: 318,343 to 1,238,733, 21
+  1 fndsa512 + 4 slhdsa128s + 3 other: 254,191 to 1,174,581, 79
+  2 mldsa44 + 2 other: 464,549 to 1,384,939, 13
+  2 mldsa44 + 3 other: 400,397 to 1,320,787, 74
+  2 mldsa44 + 4 other: 336,245 to 1,256,635, 177
+  2 mldsa44 + 5 other: 272,093 to 1,192,483, 250
+  2 mldsa44 + 6 other: 207,941 to 1,128,331, 252
+  1 mldsa44 + 2 slhdsa128s + 4 other: 1,528,557 to 2,448,947, 3
+  1 mldsa44 + 2 slhdsa128s + 5 other: 1,464,405 to 2,384,795, 87
+  1 mldsa44 + 3 slhdsa128s + 1 other: 149,005 to 1,069,395, 5
+  1 mldsa44 + 3 slhdsa128s + 2 other: 84,853 to 1,005,243, 28
+  1 mldsa44 + 3 slhdsa128s + 3 other: 20,701 to 941,091, 70
+  1 mldsa44 + 3 slhdsa128s + 4 other: 0 to 876,939, 95
+  1 mldsa65 + 7 other: 2,739,021 to 3,659,411, 2
+  1 mldsa65 + 1 slhdsa128s + 4 other: 1,359,469 to 2,279,859, 14
+  1 mldsa65 + 1 slhdsa128s + 5 other: 1,295,317 to 2,215,707, 157
+  1 mldsa65 + 1 slhdsa128s + 6 other: 1,231,165 to 2,151,555, 572
+  1 mldsa65 + 2 slhdsa128s + 1 other: 0 to 900,307, 7
+  1 mldsa65 + 2 slhdsa128s + 2 other: 0 to 836,155, 28
+  1 mldsa65 + 2 slhdsa128s + 3 other: 0 to 772,003, 53
+  1 mldsa65 + 2 slhdsa128s + 4 other: 0 to 707,851, 55
+  1 mldsa65 + 2 slhdsa128s + 5 other: 0 to 643,699, 41
+  1 mldsa87 + 1 other: 157,238 to 1,077,628, 5
+  1 mldsa87 + 2 other: 93,086 to 1,013,476, 28
+  1 mldsa87 + 3 other: 28,934 to 949,324, 71
+  1 mldsa87 + 4 other: 0 to 885,172, 97
+  1 mldsa87 + 5 other: 0 to 821,020, 80
+  1 mldsa87 + 6 other: 0 to 756,868, 58
+  1 mldsa87 + 7 other: 0 to 692,716, 36
+  6 slhdsa128s + 0 other: 0 to 799,089, 1
+  6 slhdsa128s + 1 other: 0 to 734,937, 7
+  6 slhdsa128s + 2 other: 0 to 670,785, 23
+
+== ML-DSA on its precompile
+group classical: native, p256, webauthn-p256
+group secp256k1: bip340, frost-bn254, frost-secp256k1, musig2-bn254, musig2-secp256k1, schnorr-bn254, secp256k1
+single fndsa1024: line 1 headroom 4,121,331 after
+single fndsa512: line 1 headroom 6,924,710 after
+single mldsa44: line 1 headroom 9,233,058 after
+single mldsa65: line 1 headroom 9,218,722 after
+single mldsa87: line 1 headroom 9,146,936 after
+holder quorums registrable (a group as one kind): 154,031 -> 143,582; turned away: 10449
+  by PQ members + m other members (A 1,216 each; the largest cap named where an other member's is above every PQ
+  member's): turned away where the others' caps sum to the first figure or more and at most the second
+  (registrable before); then how many such quorums, a group above counted as one kind
+  1 fndsa1024 + 1 fndsa512 + 3 other: 1,180,388 to 2,100,778, 1
+  1 fndsa1024 + 1 fndsa512 + 4 other: 1,116,236 to 2,036,626, 55
+  1 fndsa1024 + 1 fndsa512 + 5 other: 1,052,084 to 1,972,474, 276
+  1 fndsa1024 + 1 fndsa512 + 6 other: 987,932 to 1,908,322, 677
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 other: 894,060 to 1,814,450, 17
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 other: 829,908 to 1,750,298, 128
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 other: 765,756 to 1,686,146, 364
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 other: 671,884 to 1,592,274, 5
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 other: 607,732 to 1,528,122, 53
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 other: 543,580 to 1,463,970, 178
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 other: 385,556 to 1,305,946, 20
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 other: 321,404 to 1,241,794, 77
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 other: 163,380 to 1,083,770, 5
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 other: 99,228 to 1,019,618, 28
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 0 other: 0 to 861,594, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 other: 0 to 797,442, 7
+  1 fndsa1024 + 1 fndsa512 + 6 mldsa44 + 0 other: 0 to 575,266, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 mldsa65 + 0 other: 0 to 561,154, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa44 + 1 mldsa87 + 0 other: 0 to 490,490, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 0 other: 0 to 847,482, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 other: 0 to 783,330, 7
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 mldsa65 + 0 other: 0 to 547,042, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 mldsa87 + 0 other: 0 to 476,378, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 0 other: 0 to 776,818, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 1 mldsa87 + 1 other: 0 to 712,666, 7
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa44 + 2 mldsa87 + 0 other: 0 to 405,714, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 149,268 to 1,069,658, 5
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 other: 85,116 to 1,005,506, 28
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 0 other: 0 to 833,370, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 other: 0 to 769,218, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa65 + 0 other: 0 to 532,930, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 mldsa87 + 0 other: 0 to 462,266, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 0 other: 0 to 762,706, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 0 to 698,554, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 mldsa87 + 0 other: 0 to 391,602, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 78,604 to 998,994, 5
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 other: 14,452 to 934,842, 28
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 0 other: 0 to 692,042, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 2 mldsa87 + 1 other: 0 to 627,890, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa44 + 3 mldsa87 + 0 other: 0 to 320,938, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 371,444 to 1,291,834, 21
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 other: 307,292 to 1,227,682, 79
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 135,156 to 1,055,546, 5
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 other: 71,004 to 991,394, 28
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 0 other: 0 to 819,258, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 other: 0 to 755,106, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa65 + 0 other: 0 to 518,818, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 mldsa87 + 0 other: 0 to 448,154, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 0 other: 0 to 748,594, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 0 to 684,442, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 377,490, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 64,492 to 984,882, 6
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 340 to 920,730, 28
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 0 other: 0 to 677,930, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 0 to 613,778, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 306,826, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 other: 364,932 to 1,285,322, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 300,780 to 1,221,170, 21
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 3 other: 236,628 to 1,157,018, 79
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 other: 0 to 914,218, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 other: 0 to 850,066, 28
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87 + 0 other: 0 to 607,266, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 3 mldsa87 + 1 other: 0 to 543,114, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 4 mldsa87 + 0 other: 0 to 236,162, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 0 other: 0 to 148,570, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 1 other: 0 to 84,418, 2
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 other: 657,772 to 1,578,162, 6
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 593,620 to 1,514,010, 57
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 other: 529,468 to 1,449,858, 182
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 357,332 to 1,277,722, 21
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 other: 293,180 to 1,213,570, 80
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 121,044 to 1,041,434, 5
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 other: 56,892 to 977,282, 28
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 0 other: 0 to 805,146, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 other: 0 to 740,994, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 mldsa65 + 0 other: 0 to 504,706, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 mldsa87 + 0 other: 0 to 434,042, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 0 other: 0 to 734,482, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 1 other: 0 to 670,330, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 363,378, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 50,380 to 970,770, 6
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 other: 0 to 906,618, 28
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 663,818, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 1 other: 0 to 599,666, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 292,714, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 350,820 to 1,271,210, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 286,668 to 1,207,058, 21
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 other: 222,516 to 1,142,906, 78
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 0 to 900,106, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 other: 0 to 835,954, 28
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 593,154, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 1 other: 0 to 529,002, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 mldsa87 + 0 other: 0 to 222,050, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 134,458, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 70,306, 2
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 other: 587,108 to 1,507,498, 8
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 522,956 to 1,443,346, 60
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 other: 458,804 to 1,379,194, 184
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 1 other: 280,156 to 1,200,546, 3
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 216,004 to 1,136,394, 25
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 3 other: 151,852 to 1,072,242, 78
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 0 other: 0 to 893,594, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 other: 0 to 829,442, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 other: 0 to 765,290, 27
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87 + 0 other: 0 to 522,490, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 4 mldsa87 + 1 other: 0 to 458,338, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 5 mldsa87 + 0 other: 0 to 151,386, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 63,794, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 0 other: 0 to 434,898, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 1 other: 0 to 370,746, 6
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 0 to 306,594, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 0 to 242,442, 4
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 other: 879,948 to 1,800,338, 19
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 other: 815,796 to 1,736,186, 131
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 5 other: 751,644 to 1,672,034, 365
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 other: 643,660 to 1,564,050, 6
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 other: 579,508 to 1,499,898, 59
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 other: 515,356 to 1,435,746, 185
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 other: 343,220 to 1,263,610, 21
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 other: 279,068 to 1,199,458, 79
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 other: 106,932 to 1,027,322, 5
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 other: 42,780 to 963,170, 28
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 0 other: 0 to 791,034, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 other: 0 to 726,882, 7
+  1 fndsa1024 + 1 fndsa512 + 6 mldsa65 + 0 other: 0 to 490,594, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa65 + 1 mldsa87 + 0 other: 0 to 419,930, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 0 other: 0 to 720,370, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 1 mldsa87 + 1 other: 0 to 656,218, 7
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa65 + 2 mldsa87 + 0 other: 0 to 349,266, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 36,268 to 956,658, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 other: 0 to 892,506, 28
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 649,706, 1
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 2 mldsa87 + 1 other: 0 to 585,554, 7
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa65 + 3 mldsa87 + 0 other: 0 to 278,602, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 1 other: 336,708 to 1,257,098, 2
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 272,556 to 1,192,946, 22
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 3 other: 208,404 to 1,128,794, 78
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 other: 0 to 885,994, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 other: 0 to 821,842, 28
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 579,042, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 3 mldsa87 + 1 other: 0 to 514,890, 7
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 4 mldsa87 + 0 other: 0 to 207,938, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 120,346, 1
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 1 other: 0 to 56,194, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 other: 572,996 to 1,493,386, 8
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 508,844 to 1,429,234, 61
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 other: 444,692 to 1,365,082, 184
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 1 other: 266,044 to 1,186,434, 3
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 201,892 to 1,122,282, 25
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 3 other: 137,740 to 1,058,130, 78
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 879,482, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 other: 0 to 815,330, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 other: 0 to 751,178, 27
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87 + 0 other: 0 to 508,378, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 4 mldsa87 + 1 other: 0 to 444,226, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 5 mldsa87 + 0 other: 0 to 137,274, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 49,682, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 420,786, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 356,634, 6
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 292,482, 7
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 3 other: 0 to 228,330, 4
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 3 other: 809,284 to 1,729,674, 27
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 4 other: 745,132 to 1,665,522, 151
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 5 other: 680,980 to 1,601,370, 374
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 2 other: 502,332 to 1,422,722, 12
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 3 other: 438,180 to 1,358,570, 73
+  1 fndsa1024 + 1 fndsa512 + 2 mldsa87 + 4 other: 374,028 to 1,294,418, 180
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 1 other: 195,380 to 1,115,770, 5
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 2 other: 131,228 to 1,051,618, 26
+  1 fndsa1024 + 1 fndsa512 + 3 mldsa87 + 3 other: 67,076 to 987,466, 72
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 0 other: 0 to 808,818, 1
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 1 other: 0 to 744,666, 7
+  1 fndsa1024 + 1 fndsa512 + 4 mldsa87 + 2 other: 0 to 680,514, 24
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa87 + 0 other: 0 to 437,714, 1
+  1 fndsa1024 + 1 fndsa512 + 5 mldsa87 + 1 other: 0 to 373,562, 6
+  1 fndsa1024 + 1 fndsa512 + 6 mldsa87 + 0 other: 0 to 66,610, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 350,122, 1
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 285,970, 4
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 2 other: 0 to 221,818, 3
+  1 fndsa1024 + 1 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 3 other: 0 to 157,666, 1
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 0 other: 0 to 721,226, 1
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 1 other: 0 to 657,074, 7
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 2 other: 0 to 592,922, 20
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 3 other: 0 to 528,770, 24
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 4 other: 0 to 464,618, 13
+  1 fndsa1024 + 1 fndsa512 + 1 slhdsa128s + 5 other: 0 to 400,466, 7
+  1 fndsa1024 + 5 mldsa44 + 2 slhdsa128s + 0 other: 0 to 276,186, 1
+  1 fndsa1024 + 4 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 0 other: 0 to 262,074, 1
+  1 fndsa1024 + 4 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 191,410, 1
+  1 fndsa1024 + 4 mldsa44 + 2 slhdsa128s + 0 other: 0 to 562,514, 1
+  1 fndsa1024 + 4 mldsa44 + 2 slhdsa128s + 1 other: 0 to 498,362, 7
+  1 fndsa1024 + 3 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 0 other: 0 to 247,962, 1
+  1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 177,298, 1
+  1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 0 other: 0 to 548,402, 1
+  1 fndsa1024 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 0 to 484,250, 7
+  1 fndsa1024 + 3 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 106,634, 1
+  1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 477,738, 1
+  1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 413,586, 7
+  1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s + 0 other: 0 to 848,842, 1
+  1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s + 1 other: 0 to 784,690, 7
+  1 fndsa1024 + 3 mldsa44 + 2 slhdsa128s + 2 other: 0 to 720,538, 25
+  1 fndsa1024 + 2 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 233,850, 1
+  1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 163,186, 1
+  1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 0 other: 0 to 534,290, 1
+  1 fndsa1024 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 1 other: 0 to 470,138, 7
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 92,522, 1
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 463,626, 1
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 399,474, 6
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 0 other: 0 to 834,730, 1
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 0 to 770,578, 7
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 0 to 706,426, 25
+  1 fndsa1024 + 2 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 21,858, 1
+  1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 392,962, 1
+  1 fndsa1024 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 328,810, 4
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 764,066, 1
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 699,914, 7
+  1 fndsa1024 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 635,762, 22
+  1 fndsa1024 + 2 mldsa44 + 1 slhdsa128s + 4 other: 1,530,180 to 2,450,570, 2
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 1 other: 150,628 to 1,071,018, 5
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 2 other: 86,476 to 1,006,866, 28
+  1 fndsa1024 + 2 mldsa44 + 2 slhdsa128s + 3 other: 22,324 to 942,714, 70
+  1 fndsa1024 + 1 mldsa44 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 219,738, 1
+  1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 149,074, 1
+  1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 520,178, 1
+  1 fndsa1024 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 1 other: 0 to 456,026, 7
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 78,410, 1
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 449,514, 1
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 385,362, 6
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 0 other: 0 to 820,618, 1
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 1 other: 0 to 756,466, 7
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 2 other: 0 to 692,314, 25
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 7,746, 1
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 378,850, 1
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 314,698, 4
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 749,954, 1
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 685,802, 7
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 621,650, 22
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 4 other: 1,516,068 to 2,436,458, 3
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 136,516 to 1,056,906, 5
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 72,364 to 992,754, 28
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 3 other: 8,212 to 928,602, 68
+  1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 308,186, 1
+  1 fndsa1024 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 244,034, 4
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,138,452 to 2,058,842, 2
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 679,290, 1
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 615,138, 7
+  1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 550,986, 19
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,445,404 to 2,365,794, 6
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 65,852 to 986,242, 6
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 1,700 to 922,090, 28
+  1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 3 other: 0 to 857,938, 61
+  1 fndsa1024 + 1 mldsa44 + 1 slhdsa128s + 5 other: 1,752,356 to 2,672,746, 15
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 2 other: 372,804 to 1,293,194, 21
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 3 other: 308,652 to 1,229,042, 79
+  1 fndsa1024 + 1 mldsa44 + 2 slhdsa128s + 4 other: 244,500 to 1,164,890, 162
+  1 fndsa1024 + 5 mldsa65 + 2 slhdsa128s + 0 other: 0 to 205,626, 1
+  1 fndsa1024 + 4 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 134,962, 1
+  1 fndsa1024 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 506,066, 1
+  1 fndsa1024 + 4 mldsa65 + 2 slhdsa128s + 1 other: 0 to 441,914, 7
+  1 fndsa1024 + 3 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 64,298, 1
+  1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 435,402, 1
+  1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 371,250, 6
+  1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 806,506, 1
+  1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s + 1 other: 0 to 742,354, 7
+  1 fndsa1024 + 3 mldsa65 + 2 slhdsa128s + 2 other: 0 to 678,202, 24
+  1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 364,738, 1
+  1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 300,586, 4
+  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 3 other: 1,195,004 to 2,115,394, 1
+  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 735,842, 1
+  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 671,690, 7
+  1 fndsa1024 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 607,538, 21
+  1 fndsa1024 + 2 mldsa65 + 1 slhdsa128s + 4 other: 1,501,956 to 2,422,346, 3
+  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 1 other: 122,404 to 1,042,794, 5
+  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 2 other: 58,252 to 978,642, 28
+  1 fndsa1024 + 2 mldsa65 + 2 slhdsa128s + 3 other: 0 to 914,490, 68
+  1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 294,074, 1
+  1 fndsa1024 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 229,922, 4
+  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 slhdsa128s + 3 other: 1,124,340 to 2,044,730, 3
+  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 665,178, 1
+  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 601,026, 7
+  1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 536,874, 17
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 4 other: 1,431,292 to 2,351,682, 7
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 51,740 to 972,130, 6
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 0 to 907,978, 28
+  1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 3 other: 0 to 843,826, 60
+  1 fndsa1024 + 1 mldsa65 + 1 slhdsa128s + 5 other: 1,738,244 to 2,658,634, 18
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 2 other: 358,692 to 1,279,082, 21
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 3 other: 294,540 to 1,214,930, 80
+  1 fndsa1024 + 1 mldsa65 + 2 slhdsa128s + 4 other: 230,388 to 1,150,778, 161
+  1 fndsa1024 + 4 mldsa87 + 1 slhdsa128s + 2 other: 746,724 to 1,667,114, 1
+  1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s + 0 other: 0 to 223,410, 1
+  1 fndsa1024 + 4 mldsa87 + 2 slhdsa128s + 1 other: 0 to 159,258, 2
+  1 fndsa1024 + 3 mldsa87 + 1 slhdsa128s + 3 other: 1,053,676 to 1,974,066, 6
+  1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 594,514, 1
+  1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 530,362, 7
+  1 fndsa1024 + 3 mldsa87 + 2 slhdsa128s + 2 other: 0 to 466,210, 15
+  1 fndsa1024 + 2 mldsa87 + 1 slhdsa128s + 4 other: 1,360,628 to 2,281,018, 14
+  1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 901,466, 7
+  1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 2 other: 0 to 837,314, 28
+  1 fndsa1024 + 2 mldsa87 + 2 slhdsa128s + 3 other: 0 to 773,162, 53
+  1 fndsa1024 + 1 mldsa87 + 1 slhdsa128s + 5 other: 1,667,580 to 2,587,970, 31
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 1 other: 352,180 to 1,272,570, 1
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 2 other: 288,028 to 1,208,418, 21
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 3 other: 223,876 to 1,144,266, 78
+  1 fndsa1024 + 1 mldsa87 + 2 slhdsa128s + 4 other: 159,724 to 1,080,114, 146
+  1 fndsa1024 + 1 slhdsa128s + 6 other: 1,974,532 to 2,894,922, 60
+  1 fndsa1024 + 2 slhdsa128s + 2 other: 659,132 to 1,579,522, 6
+  1 fndsa1024 + 2 slhdsa128s + 3 other: 594,980 to 1,515,370, 57
+  1 fndsa1024 + 2 slhdsa128s + 4 other: 530,828 to 1,451,218, 181
+  1 fndsa1024 + 2 slhdsa128s + 5 other: 466,676 to 1,387,066, 325
+  1 fndsa1024 + 3 slhdsa128s + 0 other: 0 to 135,818, 1
+  1 fndsa1024 + 3 slhdsa128s + 1 other: 0 to 71,666, 2
+  3 fndsa512 + 4 other: 1,360,855 to 2,281,245, 14
+  3 fndsa512 + 5 other: 1,296,703 to 2,217,093, 157
+  3 fndsa512 + 1 mldsa44 + 3 other: 1,138,679 to 2,059,069, 2
+  3 fndsa512 + 1 mldsa44 + 4 other: 1,074,527 to 1,994,917, 68
+  3 fndsa512 + 2 mldsa44 + 3 other: 852,351 to 1,772,741, 23
+  3 fndsa512 + 3 mldsa44 + 2 other: 630,175 to 1,550,565, 6
+  3 fndsa512 + 3 mldsa44 + 1 mldsa65 + 1 other: 393,887 to 1,314,277, 1
+  3 fndsa512 + 3 mldsa44 + 1 mldsa87 + 1 other: 323,223 to 1,243,613, 3
+  3 fndsa512 + 3 mldsa44 + 1 slhdsa128s + 0 other: 0 to 106,861, 1
+  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 other: 616,063 to 1,536,453, 6
+  3 fndsa512 + 2 mldsa44 + 2 mldsa65 + 1 other: 379,775 to 1,300,165, 1
+  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 other: 309,111 to 1,229,501, 3
+  3 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 92,749, 1
+  3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 other: 545,399 to 1,465,789, 9
+  3 fndsa512 + 2 mldsa44 + 2 mldsa87 + 1 other: 238,447 to 1,158,837, 3
+  3 fndsa512 + 2 mldsa44 + 3 mldsa87 + 0 other: 0 to 851,885, 1
+  3 fndsa512 + 2 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 22,085, 1
+  3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 0 other: 0 to 393,189, 1
+  3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 1 other: 0 to 329,037, 4
+  3 fndsa512 + 2 mldsa44 + 1 slhdsa128s + 2 other: 0 to 264,885, 5
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 other: 838,239 to 1,758,629, 24
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 other: 601,951 to 1,522,341, 7
+  3 fndsa512 + 1 mldsa44 + 3 mldsa65 + 1 other: 365,663 to 1,286,053, 1
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 other: 294,999 to 1,215,389, 3
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 mldsa87 + 0 other: 0 to 908,437, 1
+  3 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 78,637, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 other: 531,287 to 1,451,677, 11
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 1 other: 224,335 to 1,144,725, 3
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 0 other: 0 to 837,773, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 7,973, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 379,077, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 314,925, 4
+  3 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 250,773, 4
+  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 3 other: 767,575 to 1,687,965, 31
+  3 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 other: 460,623 to 1,381,013, 13
+  3 fndsa512 + 1 mldsa44 + 3 mldsa87 + 1 other: 153,671 to 1,074,061, 5
+  3 fndsa512 + 1 mldsa44 + 4 mldsa87 + 0 other: 0 to 767,109, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 308,413, 1
+  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 244,261, 4
+  3 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 slhdsa128s + 2 other: 0 to 180,109, 3
+  3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 0 other: 0 to 679,517, 1
+  3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 1 other: 0 to 615,365, 7
+  3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 2 other: 0 to 551,213, 19
+  3 fndsa512 + 1 mldsa44 + 1 slhdsa128s + 3 other: 0 to 487,061, 21
+  3 fndsa512 + 1 mldsa65 + 3 other: 1,124,567 to 2,044,957, 3
+  3 fndsa512 + 1 mldsa65 + 4 other: 1,060,415 to 1,980,805, 71
+  3 fndsa512 + 2 mldsa65 + 3 other: 824,127 to 1,744,517, 24
+  3 fndsa512 + 3 mldsa65 + 2 other: 587,839 to 1,508,229, 8
+  3 fndsa512 + 4 mldsa65 + 1 other: 351,551 to 1,271,941, 1
+  3 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 other: 280,887 to 1,201,277, 3
+  3 fndsa512 + 3 mldsa65 + 2 mldsa87 + 0 other: 0 to 894,325, 1
+  3 fndsa512 + 3 mldsa65 + 1 slhdsa128s + 0 other: 0 to 64,525, 1
+  3 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 other: 517,175 to 1,437,565, 12
+  3 fndsa512 + 2 mldsa65 + 2 mldsa87 + 1 other: 210,223 to 1,130,613, 3
+  3 fndsa512 + 2 mldsa65 + 3 mldsa87 + 0 other: 0 to 823,661, 1
+  3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 0 other: 0 to 364,965, 1
+  3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 1 other: 0 to 300,813, 4
+  3 fndsa512 + 2 mldsa65 + 1 slhdsa128s + 2 other: 0 to 236,661, 3
+  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 3 other: 753,463 to 1,673,853, 34
+  3 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 other: 446,511 to 1,366,901, 14
+  3 fndsa512 + 1 mldsa65 + 3 mldsa87 + 1 other: 139,559 to 1,059,949, 5
+  3 fndsa512 + 1 mldsa65 + 4 mldsa87 + 0 other: 0 to 752,997, 1
+  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 294,301, 1
+  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 230,149, 4
+  3 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 slhdsa128s + 2 other: 0 to 165,997, 3
+  3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 0 other: 0 to 665,405, 1
+  3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 1 other: 0 to 601,253, 7
+  3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 2 other: 0 to 537,101, 17
+  3 fndsa512 + 1 mldsa65 + 1 slhdsa128s + 3 other: 0 to 472,949, 19
+  3 fndsa512 + 1 mldsa87 + 3 other: 1,053,903 to 1,974,293, 6
+  3 fndsa512 + 1 mldsa87 + 4 other: 989,751 to 1,910,141, 88
+  3 fndsa512 + 2 mldsa87 + 2 other: 746,951 to 1,667,341, 1
+  3 fndsa512 + 2 mldsa87 + 3 other: 682,799 to 1,603,189, 43
+  3 fndsa512 + 3 mldsa87 + 2 other: 375,847 to 1,296,237, 21
+  3 fndsa512 + 4 mldsa87 + 1 other: 68,895 to 989,285, 6
+  3 fndsa512 + 5 mldsa87 + 0 other: 0 to 682,333, 1
+  3 fndsa512 + 2 mldsa87 + 1 slhdsa128s + 0 other: 0 to 223,637, 1
+  3 fndsa512 + 2 mldsa87 + 1 slhdsa128s + 1 other: 0 to 159,485, 2
+  3 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 0 other: 0 to 594,741, 1
+  3 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 1 other: 0 to 530,589, 7
+  3 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 2 other: 0 to 466,437, 15
+  3 fndsa512 + 1 mldsa87 + 1 slhdsa128s + 3 other: 0 to 402,285, 10
+  3 fndsa512 + 1 slhdsa128s + 1 other: 0 to 901,693, 7
+  3 fndsa512 + 1 slhdsa128s + 2 other: 0 to 837,541, 28
+  3 fndsa512 + 1 slhdsa128s + 3 other: 0 to 773,389, 53
+  3 fndsa512 + 1 slhdsa128s + 4 other: 0 to 709,237, 55
+  2 fndsa512 + 4 mldsa44 + 2 slhdsa128s + 0 other: 0 to 807,133, 1
+  2 fndsa512 + 3 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 0 other: 0 to 793,021, 1
+  2 fndsa512 + 3 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 722,357, 1
+  2 fndsa512 + 3 mldsa44 + 2 slhdsa128s + 1 other: 108,919 to 1,029,309, 5
+  2 fndsa512 + 2 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 0 other: 0 to 778,909, 1
+  2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 708,245, 1
+  2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 94,807 to 1,015,197, 5
+  2 fndsa512 + 2 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 637,581, 1
+  2 fndsa512 + 2 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 24,143 to 944,533, 7
+  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 1 other: 395,247 to 1,315,637, 1
+  2 fndsa512 + 2 mldsa44 + 2 slhdsa128s + 2 other: 331,095 to 1,251,485, 21
+  2 fndsa512 + 1 mldsa44 + 3 mldsa65 + 2 slhdsa128s + 0 other: 0 to 764,797, 1
+  2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 694,133, 1
+  2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 2 slhdsa128s + 1 other: 80,695 to 1,001,085, 5
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 623,469, 1
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 10,031 to 930,421, 7
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 1 other: 381,135 to 1,301,525, 1
+  2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 slhdsa128s + 2 other: 316,983 to 1,237,373, 21
+  2 fndsa512 + 1 mldsa44 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 552,805, 1
+  2 fndsa512 + 1 mldsa44 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 859,757, 7
+  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 1 other: 310,471 to 1,230,861, 3
+  2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 slhdsa128s + 2 other: 246,319 to 1,166,709, 25
+  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 2 other: 617,423 to 1,537,813, 6
+  2 fndsa512 + 1 mldsa44 + 2 slhdsa128s + 3 other: 553,271 to 1,473,661, 59
+  2 fndsa512 + 1 mldsa44 + 3 slhdsa128s + 0 other: 0 to 94,109, 1
+  2 fndsa512 + 4 mldsa65 + 2 slhdsa128s + 0 other: 0 to 750,685, 1
+  2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 0 other: 0 to 680,021, 1
+  2 fndsa512 + 3 mldsa65 + 2 slhdsa128s + 1 other: 66,583 to 986,973, 6
+  2 fndsa512 + 2 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 609,357, 1
+  2 fndsa512 + 2 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 0 to 916,309, 7
+  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 1 other: 367,023 to 1,287,413, 1
+  2 fndsa512 + 2 mldsa65 + 2 slhdsa128s + 2 other: 302,871 to 1,223,261, 21
+  2 fndsa512 + 1 mldsa65 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 538,693, 1
+  2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 0 other: 0 to 909,797, 1
+  2 fndsa512 + 1 mldsa65 + 2 mldsa87 + 2 slhdsa128s + 1 other: 0 to 845,645, 7
+  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 1 other: 296,359 to 1,216,749, 3
+  2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 slhdsa128s + 2 other: 232,207 to 1,152,597, 25
+  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 2 other: 603,311 to 1,523,701, 7
+  2 fndsa512 + 1 mldsa65 + 2 slhdsa128s + 3 other: 539,159 to 1,459,549, 60
+  2 fndsa512 + 1 mldsa65 + 3 slhdsa128s + 0 other: 0 to 79,997, 1
+  2 fndsa512 + 4 mldsa87 + 2 slhdsa128s + 0 other: 0 to 468,029, 1
+  2 fndsa512 + 3 mldsa87 + 2 slhdsa128s + 0 other: 0 to 839,133, 1
+  2 fndsa512 + 3 mldsa87 + 2 slhdsa128s + 1 other: 0 to 774,981, 7
+  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 1 other: 225,695 to 1,146,085, 3
+  2 fndsa512 + 2 mldsa87 + 2 slhdsa128s + 2 other: 161,543 to 1,081,933, 25
+  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 2 other: 532,647 to 1,453,037, 11
+  2 fndsa512 + 1 mldsa87 + 2 slhdsa128s + 3 other: 468,495 to 1,388,885, 68
+  2 fndsa512 + 1 mldsa87 + 3 slhdsa128s + 0 other: 0 to 9,333, 1
+  2 fndsa512 + 2 slhdsa128s + 3 other: 839,599 to 1,759,989, 24
+  2 fndsa512 + 2 slhdsa128s + 4 other: 775,447 to 1,695,837, 148
+  2 fndsa512 + 3 slhdsa128s + 0 other: 0 to 380,437, 1
+  2 fndsa512 + 3 slhdsa128s + 1 other: 0 to 316,285, 4
+  2 fndsa512 + 3 slhdsa128s + 2 other: 0 to 252,133, 4
+  2 fndsa512 + 3 slhdsa128s + 3 other: 0 to 187,981, 2
+  1 fndsa512 + 3 mldsa44 + 4 slhdsa128s + 0 other: 0 to 508,053, 1
+  1 fndsa512 + 2 mldsa44 + 1 mldsa65 + 4 slhdsa128s + 0 other: 0 to 493,941, 1
+  1 fndsa512 + 2 mldsa44 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 423,277, 1
+  1 fndsa512 + 2 mldsa44 + 4 slhdsa128s + 0 other: 0 to 794,381, 1
+  1 fndsa512 + 2 mldsa44 + 4 slhdsa128s + 1 other: 0 to 730,229, 7
+  1 fndsa512 + 1 mldsa44 + 2 mldsa65 + 4 slhdsa128s + 0 other: 0 to 479,829, 1
+  1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 409,165, 1
+  1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 slhdsa128s + 0 other: 0 to 780,269, 1
+  1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 4 slhdsa128s + 1 other: 0 to 716,117, 7
+  1 fndsa512 + 1 mldsa44 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 338,501, 1
+  1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 709,605, 1
+  1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 4 slhdsa128s + 1 other: 0 to 645,453, 7
+  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 1 other: 96,167 to 1,016,557, 5
+  1 fndsa512 + 1 mldsa44 + 4 slhdsa128s + 2 other: 32,015 to 952,405, 28
+  1 fndsa512 + 3 mldsa65 + 4 slhdsa128s + 0 other: 0 to 465,717, 1
+  1 fndsa512 + 2 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 395,053, 1
+  1 fndsa512 + 2 mldsa65 + 4 slhdsa128s + 0 other: 0 to 766,157, 1
+  1 fndsa512 + 2 mldsa65 + 4 slhdsa128s + 1 other: 0 to 702,005, 7
+  1 fndsa512 + 1 mldsa65 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 324,389, 1
+  1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 0 other: 0 to 695,493, 1
+  1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 4 slhdsa128s + 1 other: 0 to 631,341, 7
+  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 1 other: 82,055 to 1,002,445, 5
+  1 fndsa512 + 1 mldsa65 + 4 slhdsa128s + 2 other: 17,903 to 938,293, 28
+  1 fndsa512 + 3 mldsa87 + 4 slhdsa128s + 0 other: 0 to 253,725, 1
+  1 fndsa512 + 2 mldsa87 + 4 slhdsa128s + 0 other: 0 to 624,829, 1
+  1 fndsa512 + 2 mldsa87 + 4 slhdsa128s + 1 other: 0 to 560,677, 7
+  1 fndsa512 + 1 mldsa87 + 4 slhdsa128s + 1 other: 11,391 to 931,781, 7
+  1 fndsa512 + 1 mldsa87 + 4 slhdsa128s + 2 other: 0 to 867,629, 28
+  1 fndsa512 + 4 slhdsa128s + 1 other: 382,495 to 1,302,885, 1
+  1 fndsa512 + 4 slhdsa128s + 2 other: 318,343 to 1,238,733, 21
+  1 fndsa512 + 4 slhdsa128s + 3 other: 254,191 to 1,174,581, 79
+  2 mldsa44 + 6 slhdsa128s + 0 other: 0 to 226,433, 1
+  1 mldsa44 + 1 mldsa65 + 6 slhdsa128s + 0 other: 0 to 212,321, 1
+  1 mldsa44 + 1 mldsa87 + 6 slhdsa128s + 0 other: 0 to 141,657, 1
+  1 mldsa44 + 6 slhdsa128s + 0 other: 0 to 512,761, 1
+  1 mldsa44 + 6 slhdsa128s + 1 other: 0 to 448,609, 7
+  2 mldsa65 + 6 slhdsa128s + 0 other: 0 to 198,209, 1
+  1 mldsa65 + 1 mldsa87 + 6 slhdsa128s + 0 other: 0 to 127,545, 1
+  1 mldsa65 + 6 slhdsa128s + 0 other: 0 to 498,649, 1
+  1 mldsa65 + 6 slhdsa128s + 1 other: 0 to 434,497, 7
+  2 mldsa87 + 6 slhdsa128s + 0 other: 0 to 56,881, 1
+  1 mldsa87 + 6 slhdsa128s + 0 other: 0 to 427,985, 1
+  1 mldsa87 + 6 slhdsa128s + 1 other: 0 to 363,833, 6
+  6 slhdsa128s + 0 other: 0 to 799,089, 1
+  6 slhdsa128s + 1 other: 0 to 734,937, 7
+  6 slhdsa128s + 2 other: 0 to 670,785, 23

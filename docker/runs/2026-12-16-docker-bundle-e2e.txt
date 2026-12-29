@@ -1,0 +1,102 @@
+# docker-bundle Tasks 6-7: the e2e run beside a stock Nethermind copy (plan docs/superpowers/plans/2026-12-16-node-verifier-docker.md)
+# docker/e2e.sh from a clean state, twice (Task 7 Step 3), then once on Task 8's rebuilt images and limits (G-run);
+# then the review's fix round (2026-12-17): run 4 at n2816-kmax65536 before the owner ruled the round to n2304-kmax4096
+# only, run 5 at n2304-kmax4096 on the final tree (51d8ec0bf; the commits after it touch no file of either image's
+# context); run 6 after the re-review R1 fixes (63dc0b2a0). From run 4 the harness writes the verifier's keystore at
+# the accepted scrypt maximum (n 2^18 r 8 p 4, 256 MiB; runs 1-3 had scrypt n 2^15, 8 MiB) and asks two verdicts at
+# once, so runs 4-6 peaks are not comparable with runs 1-3.
+# The copy: pqz-core/nethermind/chain/copy.sh (project pqzcopy, network pqzcopy_net 10.76.22.0/24: signer .10, follower
+# .11, nginx proxy .12), nethermind/nethermind:2.2.0 stock, chain 1337, Clique period 2, block gas limit 200,000,000,
+# Amsterdam from timestamp 1; never the live stack. Each run's directory is a mktemp -d under the git-ignored
+# scratchpad/ (Nethermind refuses to start with too little free disk under its data dir); teardown removes it, the
+# copy, the bundle projects and their volumes. Full output in the git-ignored docker/runs/<date>-e2e.log. No key,
+# password or secret below. UNAUDITED.
+#
+# RPC: the verifier reads through the copy's proxy (nginx, 10 requests a second per address, burst 20, 8 at once);
+# the node reads and sends through the signer: through the proxy its simulation of a PQZ debit got 429 and it dropped
+# the 202-queued gateway operation (finding); through the follower its transaction stayed in the follower's pool and
+# never reached the signer (finding, a 100 B and a 60 KB self-send the same). The harness uses the signer.
+
+## run 1 (commit ad9d48ca9, the images of group A)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 61 ok, 0 FAIL; deploy 40 s; teardown done; rc 0
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:a1f06ee8ed4c5a24fa4896fa0e77961bd14cc618574c7c70e7d70f3c2c2fd64d', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:7fe40703c4faccc521b58594f9b5e8bc3c087ec0bf25e903d6e91667d9a41535'}
+chain 1337, block 0 0xa094c038080e385053679bcb2ac893bb243a5dce5de7a4532c8f77c8de58da4b, chain_uid 0x7931f4af47ce8eb0a61192f4dc78d875b70d51f4e11388b76287036e18b71972, gas limit 200,000,000
+registry 0x72CEDd449aC8d30CC9EfeDA1FA5CFc49e652b097 (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0x76d9b7d6cae7fca6cadec7eb364d686e02cb52e2
+UAs {'verifier': 'a509e59bc55410ffb6c793fb4fca288a23fc0758a9b25a799a48846ec7270268', 'second': '583b2e8a8574b3ce99cb8b89057e4bc1066d326bf21e668eb17ea51e1d0ec745', 'alice': 'e5b4d76695f4409fbf105b026cc5d24020d428e29862b531965ee0ca2409724d', 'bob': 'af8e8a451c3613cae3a59003cfc8fb7777450b2bc1ba56999b7a8f3af133aec5'}; the node's lane 0x5be61e33dd8a91007e230e555a351fed54ee57c5
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0xc8cd9f7cb938850c49c5a4f6f674e57ea590d094c4c893df0967b185ae344c1f block 184: receipt 35,173,581, estimate 36,236,304, block 53,667,881 with 31 fillers of 40,052,000: regular 13,615,881, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0x1317919480b8e2eee820fa715eab594ddff4c3fb3492a2b0bb97d0f8f5790244 block 223: receipt 35,072,554, estimate 36,637,353, block 53,958,534 with 31 fillers of 40,052,000: regular 13,906,534, state 21,166,020
+relayed by the node: tx 0xdade5f09d3bc652a3a3e28954cfb1a21374e270e611529e4f0c5e3b7ba9bc345 block 218: receipt 35,163,917, its block 21,263,940 (1 tx)
+memory peaks {'scaas-node': 10854400, 'scaas-pqz-verifier': 220647424}
+
+## run 2 (commit ad9d48ca9, the images of group A)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 61 ok, 0 FAIL; deploy 43 s; teardown done; rc 0
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:a1f06ee8ed4c5a24fa4896fa0e77961bd14cc618574c7c70e7d70f3c2c2fd64d', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:7fe40703c4faccc521b58594f9b5e8bc3c087ec0bf25e903d6e91667d9a41535'}
+chain 1337, block 0 0xd266bef5943a8ea8f9ae77f0d5624ec688f300bd7d04169f7c61348b1d6d64c5, chain_uid 0x8ace781ba9f77451d3cea1d1067a52ffdadee7fdfaadee56cc132dac4c90061f, gas limit 200,000,000
+registry 0x8604a9D3218b82c3f6d571d55AD60aE822316daC (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0x44864360e61ea8df29a4dee77b8f5b35b0e61db2
+UAs {'verifier': '423de9cd60c3428e4d959f4534c40abdc0555121a730c570d7292cea98f24fa4', 'second': '489cbeefd8cdefb05c071cbbf573a4189c2c810be581c41486bcce276fd75e0d', 'alice': '81225c30c37e992d07dea768b2a234b93569aa6515a82e7d341d41cec58c7155', 'bob': 'b74af49ce5e60b074660b88a84e6f4e9449dd6d9f54b4b448ba932aa26e0aeaf'}; the node's lane 0x48bebd1bb27493d364a211055a003bcc4f19e0d2
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0x8adba012255395f4d58562c8b7ac1eaba9573df773f909d848e015cafa954294 block 184: receipt 35,168,677, estimate 36,231,361, block 53,662,977 with 31 fillers of 40,052,000: regular 13,610,977, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0xaec9e18ccf5235ea8e892a71095287f412d8c4a8aa0a1496b757efc453ec69c7 block 220: receipt 35,066,235, estimate 36,631,034, block 53,952,215 with 31 fillers of 40,052,000: regular 13,900,215, state 21,166,020
+relayed by the node: tx 0x5aefd759367059b3eebb340f4734e73825720563837912b82b417f3fd4fadab7 block 216: receipt 35,162,113, its block 21,263,940 (1 tx)
+memory peaks {'scaas-node': 10854400, 'scaas-pqz-verifier': 219869184}
+## run 3 (G-run of Task 8: commit ec5724ad7 + the plan's ticks, the images rebuilt at ec5724ad7, limits 256m / 768m)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 61 ok, 0 FAIL; deploy 41 s; teardown done; rc 0
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:97a94e8c3d718851827b11e93b5766aacd8c6366e1fecb6c6d6aaad7e6afdd10', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:94fbb7e5f354d220c408e1a26780b4a335e5eb1604dd3f0de874ec70fcb8615e'}
+chain 1337, block 0 0x856755de2a1f8bb0a5e15d5c7df19f1d4493a38dcc983333104afbe62780be15, chain_uid 0xd5578daf3a8e6f863d1c459ea73b31b3ed14c1ca79f74006773bd4837dbd58cc, gas limit 200,000,000
+registry 0xB750bb6Adc65d763901B819c5998FaF4AAAb6f96 (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0xd8dbb3e2831e80393a09fec3fd81cba5ac7953b6
+UAs {'verifier': '6ce2d54efdcd167c7b17ee8afa485053ec539ebbe36b62279a0eb5b0d30c9ea4', 'second': '337d3069f6e1b3fed02ea491ab679f8973c953dec0de23b232da60e33d38432f', 'alice': '019b353745205d702f294c4109aae4ded5ab9bb4e57da51b36059eb42abad49e', 'bob': '4694088ae12696935e84784e3fc78726f6546d8658a402b08c70580672220596'}; the node's lane 0x6597619fd2541560da7a0176936a2b2884eff868
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0x633c9253dca9c31197ac35671c54c06bbdec6694566d94c05e378011e9e274eb block 194: receipt 35,160,425, estimate 36,223,043, block 53,654,725 with 31 fillers of 40,052,000: regular 13,602,725, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0xe4e8878018ef53c45ab6a7daecbd41dffaf4f4b901035b40e64dd81eb4c1a2d8 block 231: receipt 35,060,996, estimate 36,625,795, block 53,946,976 with 31 fillers of 40,052,000: regular 13,894,976, state 21,166,020
+relayed by the node: tx 0x56871da2071615a0eca7b148778fa5154f0c6d4d7ceb6e35b87cce1bf4cd3abd block 226: receipt 35,163,492, its block 21,263,940 (1 tx)
+memory peaks {'scaas-node': 11272192, 'scaas-pqz-verifier': 221188096}
+
+## run 4 (review fix round, n2816-kmax65536, before the owner's ruling; node image built at ec5724ad7, verifier image
+## labelled 86222dc02-dirty, both before 51d8ec0bf: kept as a reading, not a gate of the final tree)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 76 ok, 0 FAIL; deploy 37 s; teardown done; rc 0
+two verdicts asked at once: [200, 200]
+set n2816-kmax65536; images {'scaas/scaas-node:local': 'sha256:97a94e8c3d718851827b11e93b5766aacd8c6366e1fecb6c6d6aaad7e6afdd10', 'scaas/scaas-pqz-verifier:n2816-kmax65536': 'sha256:a9913813e12c9a19666e5496be9703e6028b39f6d9c2181ca6ab14192009b752'}
+chain 1337, block 0 0xa54f808065fd4e72c1ed0d6bc6b3e7280d1ae38aeb350625fc791fc219903efe, chain_uid 0x8d98cd1a9f5b8db860ddba9d63e3551ad056cf142397500653983f548f6b2d58, gas limit 200,000,000
+registry 0xbc35e015D7796C557B112835A70DCbE64d002FC0 (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xdde5b23e2efd9c4b41272a468237be3c3dc7eb05, token 0x509f2680a5bb89905a7c62c19b7161c203f05ad2
+UAs {'seed': 'e3bc378d9ef1dac611b06923d264c3a61b1ea0c920015865dc54c4a39523755b', 'verifier': '7b2b819554e3befaa9a66b49509c96e6aeeb13a7e75302a09be3f01cf5e94757', 'second': '36e63239afd65da3ba260ad1179ef9400117105dddb15733adf0d67ba4d63184', 'alice': 'e85acb74068e8cb5b548893027fc23f7a6f506b356ac428a9bcb259aafc4ba0a', 'bob': '03cc0fb56d61bfa41dc6c0c072d9be0d4eb668d931cfc9712bcef7b18075259c'}; the node's lane 0x50c04e925d023192bf422e6018e3934847ca5189
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0x852494b077839147b373db51511b6dca725e62128e5aa80bb5dff740f9da6320 block 236: receipt 44,409,925, estimate 45,545,952, block 64,378,465 with 39 fillers of 50,388,000: regular 13,990,465, state 30,419,460
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0xc6aaee73e6f8bf88d915510c4eea7bc3fe9bf318f84e1cdd71a4a893550ceb85 block 252: receipt 44,364,697, estimate 45,929,496, block 64,724,917 with 39 fillers of 50,388,000: regular 14,336,917, state 30,027,780
+relayed by the node: tx 0x1258259215f0322929055b66bfa056f9fcf8657592808ec8d400bf319257ac8b block 247: receipt 44,461,105, its block 30,125,700 (1 tx)
+memory peaks {'scaas-node': 12038144, 'scaas-pqz-verifier': 270503936}; after two verdicts at once {'scaas-node': 10833920, 'scaas-pqz-verifier': 270573568}
+
+## run 5 (review fix round, final tree: commit 51d8ec0bf, images rebuilt at it; limits 256m / 768m)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 76 ok, 0 FAIL; deploy 47 s; teardown done; rc 0
+two verdicts asked at once: [200, 200]
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:2266e97f2a2578e27424b1dbe717b52e026ee97e1015be8c57ce4858b3ce7082', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:88aa4ec5f2ce22a66a3bf099cceba1fe66e417b8de2636c02f6fddc251121b18'}
+chain 1337, block 0 0x11e622560daf2355954233aaddf1b86dd4501c624c6dca9950bf155170714d45, chain_uid 0x488e363fbdba1900a9f0659abf2ab790b9acd32bd90eec8bee2ab8ee2423f26b, gas limit 200,000,000
+registry 0x560B2d61B4771e08af31d0bfB56517773A7AC1e7 (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0x1ecc02f0b9771c06a978940875756731ca99a096
+UAs {'seed': 'a2007ee0b91633a0a831d05f077eead7d11c86a7d047605af53e674d00846a05', 'verifier': 'f2b2e95f58bbf01acae42ecbefee96cdc1981508c96802a40571c1ce209ad07c', 'second': 'c66a12fecda8f57b2113b29d55620be41d9cc3f6bddfdd9d2ab9c981101cc408', 'alice': '48ea5981f714fee24a8e7cb73090e91328f6e5fd94a51b7ab820eec37efbeaad', 'bob': 'b769f2bd9aaebb6fdbf43c196d10520ce00eb2e2b7bb835902cf63802f08ef6a'}; the node's lane 0xbb74aaba587fa640fc7b5694598e5e1cf39cabcb
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0x153470f4d5514807f1a87424712bb1fb6bf4a01237549f7d97c7026b795546c0 block 253: receipt 35,164,944, estimate 36,227,598, block 53,659,244 with 31 fillers of 40,052,000: regular 13,607,244, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0xaf1d008af7784de634c8a2dfa318a620db9e47545f4f59d14826a34ef196ba2e block 271: receipt 35,068,254, estimate 36,633,053, block 53,954,234 with 31 fillers of 40,052,000: regular 13,902,234, state 21,166,020
+relayed by the node: tx 0xad5a80998bd4e61e347ba8971656513854c8b4ca32507e4255dd93efe16fcf95 block 266: receipt 35,169,316, its block 21,263,940 (1 tx)
+memory peaks {'scaas-node': 11096064, 'scaas-pqz-verifier': 271024128}; after two verdicts at once {'scaas-node': 10297344, 'scaas-pqz-verifier': 270630912}
+
+## run 6 (re-review R1 fix round: commit 63dc0b2a0, node and n2304-kmax4096 images rebuilt at it, the other sets not
+## rebuilt (owner ruling); fee file opt-in by docker-compose.fee.yml, D-10's negative; limits 256m / 768m)
+stages ok: genesis, wait-chain, deploy, chain, files, bundle, verdict, summary; checks: 78 ok, 0 FAIL; deploy 43 s; teardown done; rc 0
+two verdicts asked at once, both signed ([200, 200])
+set n2304-kmax4096; images {'scaas/scaas-node:local': 'sha256:a4a2a3653eed9ba9b91afad11a01a9bff7ae1b48ad800c92c076c3b3d5b840b5', 'scaas/scaas-pqz-verifier:n2304-kmax4096': 'sha256:5f8295d6d38b8dc16f204f7c9e6c6d55cad572153919254b8295fa6b1c3b7a14'}
+chain 1337, block 0 0x21eb2b59e9e27bca8cc0cd6dd39886f3a337366354063222eeea5c592dae9d9e, chain_uid 0xc25aa6f60818beb25207158eb66a2c99b28ed28bfdef4011a6003004739eb208, gas limit 200,000,000
+registry 0x344fEf264bDc0e29EA550ccfDa4b4983b26EEdff (generation 1), factory 0x88aBf613602B0eACfF7c973Db3EdC57Dbf7aEfdb, release kind 4 0xf4f3bbd8343f2d7574ca11ac229cb914b5e28fa0, token 0xb4e70a77358b5ec28324565645d689b7cf1cd2a7
+UAs {'seed': '128c5add308663ccc6f0fbf172d35eb7b7187eadf9eb3bdd9ef6d8037d329ab2', 'verifier': 'c2c4776591b67e0960e641017beb94287058193c87a1e65c0c1c1b1e429b9f52', 'second': '922566cb1cf64a5693392932c2961f9d3353bd96eb2b7e1e7fa6e52eae75aede', 'alice': '916a173ba124e2585f9634b509b91cc7071d06bd2fe28525fbb3fc579486657d', 'bob': '9e2f139648e2d4f65099e25f7d69ee4689684ebc184aec293c9d5b79ac71c696'}; the node's lane 0xeb4048863824fe458449d42a631390f5fd8d4d50
+RPC: the verifier http://10.76.22.12:8545 (the copy's nginx: 10 r/s per address, burst 20, 8 at once), the node http://10.76.22.10:8545, the harness http://10.76.22.10:8545
+gas direct: mldsa65 holder, mldsa65 verifier: tx 0xe4f322e3f162f09c5270968814a2f5da87947a4f615ed8efa3255420c26b23bc block 256: receipt 35,163,877, estimate 36,226,523, block 53,658,177 with 31 fillers of 40,052,000: regular 13,606,177, state 21,557,700
+gas relayed: classical envelope signer, mldsa65 holder, mldsa65 verifier: tx 0x406093bf313c06fbbf1701db6c523e5e81498c51d8d4bae305a3fc3280c8eed7 block 274: receipt 35,065,520, estimate 36,630,319, block 53,951,500 with 31 fillers of 40,052,000: regular 13,899,500, state 21,166,020
+relayed by the node: tx 0x306259a57f1ae28f4c13fdf57b7540cf986e0b8d8f10b06c7bfcd1a3a2a67a87 block 269: receipt 35,160,708, its block 21,263,940 (1 tx)
+memory peaks: first start, two verdicts at once asked of the verifier directly {'scaas-node': 10829824, 'scaas-pqz-verifier': 270258176}; second start, the node's relayed debit then the Q10 verdicts one at a time {'scaas-node': 11501568, 'scaas-pqz-verifier': 271454208}
+
+# Memory (B-3; review R1 D-8: each peak is since its own start, the keystore at the accepted scrypt maximum, n 2^18 r 8
+# p 4 = 256 MiB, read at both starts). Run 5: first start, two verdicts at once asked of the verifier directly,
+# 270,630,912 B; second start, the node's relayed debit then the Q10 verdicts one at a time, 271,024,128 B. Run 6:
+# 270,258,176 B and 271,454,208 B (258.9 MiB), the higher at the second start, not under concurrency. The verifier's
+# limit, 768m, stays, about 3x over either; the node's peak 11,501,568 B (run 6, second start: one relayed debit, one
+# verdict asked through it) under 256m. The n2816-kmax65536 reading (run 4, 270,573,568 B) has no pool circuits at
+# that set. n2048-kmax1024 and n2560-kmax16384 are unmeasured by owner ruling 2026-12-17 (TODO.md).

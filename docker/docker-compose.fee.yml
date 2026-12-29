@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+# The node's fee file (NODE-JOB-0037), opt-in: add it beside the bundle when node.toml names fee_file = "node.fee.toml",
+# from the repository root:
+#   docker compose -f docker/docker-compose.yml -f docker/docker-compose.fee.yml --profile node up -d --wait
+# node.toml reads the file beside itself. Without this override nothing is mounted there and such a node stops at start
+# with FEE_FILE_MISSING; a node.toml without fee_file needs neither. SCAAS_NODE_FEE_PATH must be set here (never an
+# empty file read as no fee table, review R1 D-10).
+services:
+  scaas-node:
+    volumes:
+      - type: bind
+        source: ${SCAAS_NODE_FEE_PATH:?SCAAS_NODE_FEE_PATH, the node's fee file, is not set}
+        target: /etc/scaas-node/node.fee.toml
+        read_only: true
+        bind: { create_host_path: false }

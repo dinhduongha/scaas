@@ -1,0 +1,11 @@
+id-pad-branch | 093b2d347 | 0 | id_pad 1627 ids, 1978 files, 52348 tokens; decisions_split 1373 entries; both --check 0; generated outputs restored (gen_set.py --all --check 4 sets, 94 files; gen_pool_hash.py --check)
+merge-dev | 1e3febddf | 0 | origin/dev ff4fe85ce; 94 conflicted paths re-merged against the padded merge base: 89 automatic, 5 hand-merged (text only), 0 code hunks hand-merged
+id-pad-check | 1e3febddf | 0 | id_pad --check 0 ids to change; decisions_split --check 1375 entry files, 0 problems
+gen-set-check | 1e3febddf | 0 | gen_set.py --all --check 4 sets, 94 files; gen_pool_hash.py --check (n2560-kmax16384 hash rows' inputs sha256 regenerated)
+docs-check | 1e3febddf | 0 | check 0 errors, 8 warnings (doc budgets), 15 notes; paths 0; test_docs_check ok
+deps-exceptions | 1e3febddf | 0 | scripts/test_deps_current.py: 16 tests OK (the hand-merged reason string)
+forge-build-src | 1e3febddf | 0 | forge build src, default set: 170 files compiled
+cargo-check | 1e3febddf | 0 | check --all-targets --locked: pqz-core/pqzl/rust, pqz-core/ffi, pqz-core/ffi/offchain, scaas-pqz-verifier, clients/ua-rs, clients/scaas-sdk
+node-syntax | 1e3febddf | 0 | node --check clientkeys src/evm.js, src/pqz-pool.js
+format-check | 1e3febddf | 1 | every part ok but js, py, c: the system ruff 0.16.4, prettier and clang-format ahead of the pinned tools on PATH (ruff refused the version)
+format-check-pinned | 1e3febddf | 0 | format.sh --check js py c with the pinned tools first (ruff 0.17.6, clang-format 23.1.5, Prettier): ok; dart ok with Dart 3.14.1

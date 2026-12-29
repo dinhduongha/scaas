@@ -1,0 +1,90 @@
+SPDX-License-Identifier: Apache-2.0 OR MIT
+Patch to Akita (https://github.com/LayerZero-Labs/akita) at e023b6a46143f7b23199ccecb2684192baf7b640.
+Copyright (c) 2025 a16z (upstream; LICENSE-APACHE, LICENSE-MIT of the package). This patch is offered under the same
+terms. Applied by scripts/vendor.sh install (vendor/akita-e023b6a.VENDORED.md), in file order.
+What (spec CTR-PQZ-0049, 0050; plan 2026-12-13-fndsa-multi-l01 Task 4): wasm32-unknown-unknown.
+- crates/akita-params/src/sis/honest_fold_policy.rs: `MAX_EXACT_F64_INTEGER` is `u64` (was `usize`, `1usize << 52`
+  overflows a 32-bit target, E0080); same value, the comparisons widen to u64.
+- The clock of the prover's metrics (akita-pcs scheme/mod.rs, akita-cpu-backend opaque/compression.rs): std's clock,
+  and on wasm32-unknown-unknown (no clock; a read panics) a zero clock. No proof byte reads it.
+
+diff --git a/crates/akita-cpu-backend/src/opaque/compression.rs b/crates/akita-cpu-backend/src/opaque/compression.rs
+index 374eb71..14a82fd 100644
+--- a/crates/akita-cpu-backend/src/opaque/compression.rs
++++ b/crates/akita-cpu-backend/src/opaque/compression.rs
+@@ -9,7 +9,26 @@ use akita_params::{
+ use akita_types::RingVec;
+ use jolt_field::{CanonicalEncoding, Field};
+ use std::collections::BTreeMap;
+-use std::time::{Duration, Instant};
++use std::time::Duration;
++#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
++use std::time::Instant;
++// SCaaS patch (CTR-PQZ-0050): wasm32-unknown-unknown has no clock (a read panics); there the metrics read a zero
++// clock, elsewhere std's. No value of a proof or a verdict reads it.
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++mod scaas_zero_clock {
++    #[derive(Clone, Copy, Debug)]
++    pub struct Instant;
++    impl Instant {
++        pub fn now() -> Self {
++            Self
++        }
++        pub fn elapsed(&self) -> std::time::Duration {
++            std::time::Duration::ZERO
++        }
++    }
++}
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++use scaas_zero_clock::Instant;
+ 
+ /// Maximum number of expanded right-hand sides in one compression kernel call.
+ pub(crate) const MAX_COMPRESSION_RHS_BATCH: usize = 8;
+diff --git a/crates/akita-params/src/sis/honest_fold_policy.rs b/crates/akita-params/src/sis/honest_fold_policy.rs
+index 5d54fbc..1f9f6d6 100644
+--- a/crates/akita-params/src/sis/honest_fold_policy.rs
++++ b/crates/akita-params/src/sis/honest_fold_policy.rs
+@@ -196,8 +196,11 @@ impl UnitOneHotFoldPolicy {
+         }
+         let groups = self.independent_challenge_groups(query)?;
+         let worst_case = self.deterministic_cap(query)?;
+-        const MAX_EXACT_F64_INTEGER: usize = 1usize << 52;
+-        if groups > MAX_EXACT_F64_INTEGER || query.num_fold_coeffs > MAX_EXACT_F64_INTEGER {
++        // SCaaS patch (CTR-PQZ-0049): u64, so the crate builds for a 32-bit target; the value is unchanged.
++        const MAX_EXACT_F64_INTEGER: u64 = 1u64 << 52;
++        if groups as u64 > MAX_EXACT_F64_INTEGER
++            || query.num_fold_coeffs as u64 > MAX_EXACT_F64_INTEGER
++        {
+             return None;
+         }
+         // For each exact power-of-two point, solve the Chernoff
+diff --git a/crates/akita-pcs/src/scheme/mod.rs b/crates/akita-pcs/src/scheme/mod.rs
+index b4c63bd..163a83a 100644
+--- a/crates/akita-pcs/src/scheme/mod.rs
++++ b/crates/akita-pcs/src/scheme/mod.rs
+@@ -11,7 +11,25 @@ use akita_types::FpExtEncoding;
+ use akita_verifier::AkitaVerifier;
+ use jolt_field::{AdditiveGroup, CanonicalEncoding, ExtField, Field, PseudoMersenne, Ring};
+ use jolt_field::{Fold, Unreduced, WithCommitAccumulator};
++#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+ use std::time::Instant;
++// SCaaS patch (CTR-PQZ-0050): wasm32-unknown-unknown has no clock (a read panics); there the metrics read a zero
++// clock, elsewhere std's. No value of a proof or a verdict reads it.
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++mod scaas_zero_clock {
++    #[derive(Clone, Copy, Debug)]
++    pub struct Instant;
++    impl Instant {
++        pub fn now() -> Self {
++            Self
++        }
++        pub fn elapsed(&self) -> std::time::Duration {
++            std::time::Duration::ZERO
++        }
++    }
++}
++#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
++use scaas_zero_clock::Instant;
+ 
+ /// End-to-end PCS wrapper, generic over commitment config `Cfg`.
+ ///

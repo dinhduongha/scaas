@@ -6,7 +6,7 @@
 //! binary targets have no depth: `sealed` one byte short of its tag, `kem_pk` scheme 2 and 1,602 bytes, `mnemonic` past 1 KiB
 //! and 24 words. T12: the container open's JSON inputs (`expect_json`, `accepted_json`: 16 KiB, depth 4; `members_json`: 512 KiB,
 //! depth 4, owner 2026-11-06) and
-//! the `UASig` request (64 KiB, depth 6) of the C ABI. T14: the Zether command (1 MiB, depth 8) and cache box (2 MiB, depth 1). T15: the PQZ command (1 MiB, depth 8) and
+//! the `UASig` request (64 KiB, depth 6) of the C ABI. T14: the Zether command (1 MiB, depth 8) and cache box (2 MiB, depth 1). T15: the PQZ command (4 MiB, depth 8) and
 //! cache box (2 MiB, depth 1). UNAUDITED.
 use scaas_ua::wallet::{
     bounded, kem_encaps, vectors_backup_payload, AcceptedJson, ContainerExpectJson, CurrentJson,
@@ -114,7 +114,7 @@ fn json_inputs_longer_than_their_cap_are_refused_unparsed() {
     // the same files without `x`, padded with spaces to the cap (accepted) and one byte past it (refused, unparsed)
     type Dec<'a> = &'a dyn Fn(&[u8]) -> Result<()>;
     let cases: [(&str, usize, Dec); 11] = [
-        ("typed_data/over-depth-9.json", 64 << 10, &|b| {
+        ("typed_data/over-depth-9.json", 1_310_720, &|b| {
             TypedData::from_json(b).map(|_| ())
         }),
         ("expect/over-depth-5.json", 16 << 10, &|b| {

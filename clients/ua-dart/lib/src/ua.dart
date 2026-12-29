@@ -37,7 +37,7 @@ Uint8List tag(int kind) => _k([_utf8(kindTagString(kind))]);
 
 /// Throws ArgumentError for a group outside the table (a programming error; the table is closed).
 String groupTagString(String group) {
-  if (!groups.contains(group)) throw ArgumentError('unknown keyHash group $group');
+  if (!groups.contains(group)) throw ArgumentError('unknown keyHash group');
   return 'scaas.ua.group.$group.v1';
 }
 
@@ -46,7 +46,7 @@ Uint8List groupTag(String group) => _k([_utf8(groupTagString(group))]);
 /// The tag of a purpose version: every purpose is v1, `pop` is also v2 (UA-8: the portable PoP).
 Uint8List purposeTag(String purpose, [int version = 1]) {
   if (!purposes.contains(purpose) || !(version == 1 || (purpose == 'pop' && version == 2))) {
-    throw UAError('UAPurposeUnknown', purpose);
+    throw UAError('UAPurposeUnknown');
   }
   return _k([_utf8('scaas.ua.purpose.$purpose.v$version')]);
 }
@@ -115,6 +115,11 @@ Uint8List nativeId(int kind, Object? raw) {
   if (!k.lengths.contains(r.length)) throw UAError('UAKeyData', 'length');
   final id = Uint8List(32);
   id.setRange(32 - r.length, 32, r);
+  if (kind == 0x0019) {
+    // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal; the anonymous principal refused
+    if (r.length == 1 && r[0] == 0x04) throw UAError('UAKeyData', 'anonymous principal');
+    id[0] = r.length;
+  }
   return id;
 }
 
@@ -206,7 +211,7 @@ const portableTypes = {
 };
 
 Uint8List portableTypehash(String name) =>
-    _k([_utf8(portableTypes[name] ?? (throw ArgumentError('not a portable struct: $name')))]);
+    _k([_utf8(portableTypes[name] ?? (throw ArgumentError('not a portable struct')))]);
 
 /// `keccak256(typehash(name) ‖ words)`: every portable field is a 32-byte word or a nested struct hash.
 Uint8List hashStruct(String name, List<Uint8List> words) =>
@@ -221,9 +226,39 @@ Uint8List _typed(Uint8List structHash) => _k([
 
 final _two64 = BigInt.one << 64;
 
+final _p25519 = (BigInt.one << 255) - BigInt.from(19);
+
+/// The canonical X25519 values of small order: 0, 1, the two of order 8, p - 1.
+final _x25519SmallOrder = [
+  BigInt.zero,
+  BigInt.one,
+  BigInt.parse('325606250916557431795983626356110631294008115727848805560023387167927233504'),
+  BigInt.parse('39382357235489614581723060781553021112529911719440698176882885853963445705823'),
+  _p25519 - BigInt.one,
+];
+
+/// The public admission check of a scheme-1 `kemPk` (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme byte 1,
+/// 1,601 B, every 12-bit coefficient of `ek` below 3,329 (FIPS 203 §7.2), `pk_X` canonical (bit 255 clear, below p) and of none
+/// of the five small orders. Null when admitted, else the reason. A rule on bytes only.
+String? kemAdmission(Uint8List kemPk) {
+  if (kemPk.isEmpty || kemPk[0] != kemSchemeMlkem1024X25519) return 'wrong scheme byte';
+  if (kemPk.length != kemPkLength) return 'wrong length';
+  for (var i = 1; i < 1537; i += 3) {
+    if ((kemPk[i] | (kemPk[i + 1] & 15) << 8) >= 3329 || (kemPk[i + 1] >> 4 | kemPk[i + 2] << 4) >= 3329)
+      return 'modulus check';
+  }
+  if (kemPk[1600] & 0x80 != 0) return 'pkX bit 255';
+  var x = BigInt.zero;
+  for (var i = 1600; i >= 1569; i--) {
+    x = (x << 8) | BigInt.from(kemPk[i]);
+  }
+  if (x >= _p25519) return 'pkX not below p';
+  return _x25519SmallOrder.contains(x) ? 'pkX small order' : null;
+}
+
 /// `hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)})`: version 0 … 2^64 − 1 (a [BigInt]:
 /// a Dart int cannot hold it on the VM or in JS; version 0 = the key given at `register`, owner 2026-10-31), `kemPk` = scheme
-/// byte ‖ key (`UAKemScheme` for an id other than 1, 0 included). No key (version 0, no key) is the zero record
+/// byte ‖ key (`UAKemScheme` for an id other than 1, 0 included; `UAKemCheck` for a key [kemAdmission] refuses). No key (version 0, no key) is the zero record
 /// `UAKemRecord{ua, 0, 0, 0}` (TS-D2: a present record has scheme ≠ 0): the `kem` word of a `UAPortableRecord`.
 Uint8List kemRecordHash(Uint8List ua, BigInt version, Uint8List kemPk) {
   if (version == BigInt.zero && kemPk.isEmpty)
@@ -231,6 +266,8 @@ Uint8List kemRecordHash(Uint8List ua, BigInt version, Uint8List kemPk) {
   if (version < BigInt.zero || version >= _two64) throw UAError('UAKemVersion', '$version');
   if (kemPk.isNotEmpty && kemPk[0] != kemSchemeMlkem1024X25519) throw UAError('UAKemScheme', '${kemPk[0]}');
   if (kemPk.length != kemPkLength) throw UAError('UAKemKeyLength', '${kemPk.length}');
+  final why = kemAdmission(kemPk);
+  if (why != null) throw UAError('UAKemCheck', why);
   final v = Uint8List(32);
   var x = version;
   for (var i = 31; i >= 24; i--) {
@@ -526,9 +563,11 @@ PqzKeyVersionRecord pqzKeyVersionRecordMessage(
   );
 }
 
-/// POP_V2, KEM, PQZ_KEY: the only purposes where a code-less native `msig` member signs the record's typed digest itself
-/// (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other purpose stays
-/// UAAuth (CTR-MTX-0014).
+/// POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not list
+/// (ua-rs `portable_record_purposes`, clientkeys `PORTABLE_RECORD_TAGS`: pqz-scoped-key and payment-kem, ZAP-0054's payment
+/// KEM record and payment request) and under msig-update, a code-less native `msig` member signs the record's typed digest
+/// itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other purpose
+/// stays UAAuth (CTR-MTX-0014). `false` here alone does not mean UAAuth.
 bool isPortablePurpose(Uint8List tag) =>
     [popV2Tag, purposeTag('kem'), purposeTag('pqz-key'), purposeTag('membership')].any((t) => _same(t, tag));
 
@@ -571,8 +610,8 @@ Uint8List uaAuthDomainSeparator(Domain d) => _k([
 ]);
 
 /// EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except that
-/// under the portable purposes ([isPortablePurpose]) a code-less native msig member signs the record's typed digest
-/// instead (CTR-MTX-0014, TS-D4).
+/// under the portable purposes ([isPortablePurpose], and the portable record purposes it does not list: pqz-scoped-key,
+/// payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead (CTR-MTX-0014, TS-D4).
 Uint8List uaAuthDigest(Domain d, Uint8List ua, Uint8List purpose, Uint8List digest) => _k([
   Uint8List.fromList([0x19, 0x01]),
   uaAuthDomainSeparator(d),
@@ -598,7 +637,7 @@ final _idPattern = RegExp(r'^0x([0-9a-fA-F]{40}|[0-9a-fA-F]{64})$');
 String canonicalId(String text) {
   // `$` in Dart matches only at the end (not before a trailing \n) unless multiLine is set.
   final m = _idPattern.firstMatch(text);
-  if (m == null) throw UAError('UAIdFormat', text);
+  if (m == null) throw UAError('UAIdFormat');
   final h = m.group(1)!.toLowerCase();
   return '0x${h.length == 64 && h.startsWith('0' * 24) ? h.substring(24) : h}';
 }
@@ -610,7 +649,7 @@ final _id32Pattern = RegExp(r'^0x([0-9a-fA-F]{64})$');
 /// registry kind (0 = none known: refused, never an address). [id] is `0x` + 64 hex digits.
 String idDisplay(String id, int kind) {
   final m = _id32Pattern.firstMatch(id);
-  if (m == null) throw UAError('UAIdFormat', id);
+  if (m == null) throw UAError('UAIdFormat');
   final h = m.group(1)!.toLowerCase();
   if (h.startsWith('0' * 24)) {
     final a = h.substring(24);
@@ -661,7 +700,7 @@ void _lengthIs(bool ok) {
 }
 
 /// `KemKey{scheme, mlkemEk, x25519}` (TS-D11) of `kemPk = scheme ‖ ek ‖ x25519`; null / empty = the empty key; a malformed key is
-/// refused as the registry does ([kemRecordHash]: `UAKemScheme`, `UAKemKeyLength`).
+/// refused as the registry does ([kemRecordHash]: `UAKemScheme`, `UAKemKeyLength`, `UAKemCheck`).
 Map<String, Object?> kemKeyOf(Uint8List? kemPk) {
   final pk = kemPk ?? Uint8List(0);
   if (pk.isEmpty) return {'scheme': 0, 'mlkemEk': '0x', 'x25519': _zeroWord};
@@ -833,24 +872,20 @@ Map<String, Object?> setPqzKeyArgs(Uint8List ua, Uint8List pqzKey, Uint8List pqz
 int _tail(Object? h) => 32 + ((h as String).length + 61) ~/ 64 * 32; // a `bytes` tail: length word + padded data
 int _bytesArr(Object? xs) => (xs as List).fold(32, (n, x) => n + 32 + _tail(x));
 int _kemLen(Object? k) => 96 + _tail((k as Map)['mlkemEk']);
-int _attrsLen(Object? a) => 128 + _tail((a as Map)['pqzKey']) + _kemLen(a['kem']);
 int _innerSigsLen(Object? ms) => (ms as List).fold(32, (n, m) => n + 32 + 64 + _tail(m['sig']));
 int _memberSigsLen(Object? ms) =>
     (ms as List).fold(32, (n, m) => n + 32 + 96 + _innerSigsLen(m['members']) + _tail(m['sig']));
+int _uaSigLen(Object? s) => 96 + _tail((s as Map)['keyData']) + _tail(s['signature']) + _memberSigsLen(s['members']);
+// ZAP-0054 (Task 25c): `paymentKems`, a `UAPaymentKemAttr[]` tail: per entry its offset, (family, version, kem, sig) heads,
+// both tails
+int _paymentKemsLen(Object? es) =>
+    ((es as List?) ?? const []).fold(32, (n, e) => n + 32 + 128 + _kemLen(e['kem']) + _uaSigLen(e['sig']));
+int _attrsLen(Object? a) => 160 + _tail((a as Map)['pqzKey']) + _kemLen(a['kem']) + _paymentKemsLen(a['paymentKems']);
 
 /// The ABI calldata length (selector included) of a `register` / `registerMsig` / `registerWebAuthn` / `registerMuSig2` /
 /// `registerFrost` / `setKemKey` call from its named arguments, as clientkeys `registryCalldataLength`.
 int registryCalldataLength(String entry, Map<String, Object?> a) {
-  if (entry == 'setKemKey') {
-    final s = a['sig'] as Map;
-    return 4 +
-        128 +
-        _kemLen(a['kem']) +
-        96 +
-        _tail(s['keyData']) +
-        _tail(s['signature']) +
-        _memberSigsLen(s['members']);
-  }
+  if (entry == 'setKemKey') return 4 + 128 + _kemLen(a['kem']) + _uaSigLen(a['sig']);
   if (entry == 'registerMsig') {
     return 4 +
         128 +
@@ -875,17 +910,18 @@ int registryCalldataLength(String entry, Map<String, Object?> a) {
       4 + 160 + 96 + _tail(k['groupKey']) + 32 + rest,
       (n, m) => n + 32 + 96 + _bytesArr(m['commitments']) + _tail(m['r']),
     ),
-    _ => throw ArgumentError('no calldata length for $entry'),
+    _ => throw ArgumentError('no calldata length for this entry'),
   };
 }
 
 /// The registry call of a registration (TS-D10 … TS-D13), as clientkeys `registrationArgs`: `(args, kemFill)`, `args` the named
 /// arguments with `entry` — `register(kind, keyData, attrs, pop, pqzPop)`, `registerMsig(structure, attrs, pop, pqzPop)`,
 /// `registerWebAuthn(key, attrs, pop, pqzPop)` or `registerMuSig2` / `registerFrost(kind, key, attrs, pop, pqzPop)` — with
-/// `attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash}`. The KEM key is version 0 (owner 2026-10-31): in full, or, only when the
-/// full call is over [registerCalldataLimit] (X0: PQZH n2560-kmax16384 with a PQZ key) or [kemCommit] is true, the hash commit
-/// (`kem = {scheme, 0x, 0}`, `kemPkHash = keccak256(kemPk)`) plus `kemFill = setKemKey(ua, 0, kem, UASig())`, open to anyone (the
-/// pop signed the same record). [kemCommit] false forces the full key. [pop]: the signer's signature; [members]: an msig's.
+/// `attrs = {pqzKey, pqzPopHash, kem: KemKey, kemPkHash, paymentKems}`. The KEM key is version 0 (owner 2026-10-31): in full,
+/// or, only when the full call is over [registerCalldataLimit] (X0: PQZH n2560-kmax16384 with a PQZ key) or [kemCommit] is true,
+/// the hash commit (`kem = {scheme, 0x, 0}`, `kemPkHash = keccak256(kemPk)`) plus `kemFill = setKemKey(ua, 0, kem, UASig())`,
+/// open to anyone (the pop signed the same record). [kemCommit] false forces the full key. [pop]: the signer's signature;
+/// [members]: an msig's.
 (Map<String, Object?>, Map<String, Object?>?) registrationArgs(
   int kind,
   Object? keyData, {
@@ -908,6 +944,8 @@ int registryCalldataLength(String entry, Map<String, Object?> a) {
     'pqzPopHash': _hexOf(popHash),
     'kem': kemKeyOf(kemPk),
     'kemPkHash': _zeroWord,
+    // ZAP-0054 (Task 25c): the payment KEM entries at registration; none built here (their path is L3)
+    'paymentKems': <Object?>[],
   };
   final tail = <String, Object?>{'attrs': attrs, 'pqzPop': _hexOf(pqzPop)};
   final key = typedKey(kind, d);

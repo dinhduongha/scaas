@@ -1,0 +1,5 @@
+# 24 mutants at commit 2526e736c (name | outcome | test)
+wasm-resend-refusal-replaced | killed | ../../../../../scripts/capped node pqz_pool.cjs n2304-kmax4096
+wasm-viewkey-refusal-replaced | killed | ../../../../../scripts/capped node pqz_pool.cjs n2304-kmax4096
+ci-selection-drops-ua-dart | killed | python3 .github/ci_changes.py
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

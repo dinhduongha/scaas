@@ -359,8 +359,8 @@ contract SdkGasConfZetherTest is SdkGasZetherBase {
         IZetherToken.ZetherMulti memory x = _zMulti(y.payload, _none());
         IUARegistry.UASig memory s = _auth(e, _multiDigest(compact, e, x, y.proof), false);
         return compact
-            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, y.proof, s))
-            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, y.proof, s));
+            ? abi.encodeCall(IZetherSigned.mtxConfidentialTransferCompact, (e, x, _namedAud(x), 0, y.proof, s))
+            : abi.encodeCall(IZetherSigned.mtxConfidentialTransfer, (e, x, _namedAud(x), 0, y.proof, s));
     }
 
     function _zMultiFull(address, uint256 nonce) internal view returns (bytes memory) {

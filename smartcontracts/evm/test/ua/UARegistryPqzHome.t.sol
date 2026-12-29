@@ -30,7 +30,7 @@ contract UARegistryPqzHomeTest is UARegistryBase {
 
     function setUp() public override {
         super.setUp();
-        all = address(new VerifyOnlyStandIn(address(0), 0, 1));
+        all = _pqzIdOf(address(new VerifyOnlyStandIn(address(0), 0, 1)));
     }
 
     function _k(uint16 kind, address v, uint64 cap) internal pure returns (UARegistry.KindConfig memory) {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan 2026-11-23-pqchat-treekem T6a, T6b (feature `vectors`): the crate's tree mode over a model of the home that answers
 //! the contract's views by their ABI names (`IPqChat`, `IPqChatTreeViews`, `IUARegistry`), built from
-//! `smartcontracts/vectors/pqchat/tree-secrets.json`'s scenarios (the trees by `ua-rs`'s public tree, the records, pieces,
+//! `smartcontracts/vectors/pqchat/tree-secrets/`' scenarios (the trees by `ua-rs`'s public tree, the records, pieces,
 //! signatures and KEM records as the vectors give them). Recovery from state for every scenario's every device (codex-11,
 //! codex-r3-1: the late joiner, the removed and the retired keys), the hostile reads refused before anything opens and with
 //! nothing sent, the trace of a failed open equal to its control's (ARCH-POS-0013), R13's majority read, one snapshot per
@@ -29,11 +29,14 @@ use std::sync::{Arc, Mutex};
 const ZERO: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
 const ALL: &str = "115792089237316195423570985008687907853269984665640564039457584007913129639935";
 
+include!("../../ua-rs/tests/support/tree_secrets.rs");
+
+/// `smartcontracts/vectors/pqchat/tree-secrets/` as one document (ARCH-POS-0041).
 fn vectors() -> Value {
-    serde_json::from_str(include_str!(
-        "../../../smartcontracts/vectors/pqchat/tree-secrets.json"
-    ))
-    .unwrap()
+    tree_secrets_at(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../smartcontracts/vectors/pqchat/tree-secrets"
+    )))
 }
 fn hx(b: &[u8]) -> String {
     format!("0x{}", alloy::hex::encode(b))
@@ -139,7 +142,13 @@ impl Home {
                 }
             })
             .collect();
-        let tree = Tree::cold_with(&cold, u(&rec["pathRefreshBound"]) as u32).unwrap();
+        let tree = Tree::cold_with(
+            &cold,
+            u(&rec["pathRefreshBound"]) as u32,
+            u(&rec["groupMode"]) == 2,
+            u(&rec["treeLeaves"]) as u32,
+        )
+        .unwrap();
         let mut msigs = BTreeMap::new();
         let mut signers = BTreeMap::new();
         for r in v["signers"].as_array().unwrap() {
@@ -487,12 +496,12 @@ impl Home {
             "IUARegistry.registrationOf" => match self.signers.get(a["ua"].as_str()?) {
                 Some((kind, kd)) => {
                     json!({"kind": kind.to_string(), "keyData": kd, "attrs": {"pqzKey": "0x",
-                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO},
+                    "pqzPopHash": ZERO, "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []},
                     "pop": "0x", "pqzPop": "0x"})
                 }
                 None => {
                     json!({"kind": "0", "keyData": "0x", "attrs": {"pqzKey": "0x", "pqzPopHash": ZERO,
-                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO}, "pop": "0x", "pqzPop": "0x"})
+                    "kem": {"scheme": "0", "mlkemEk": "0x", "x25519": ZERO}, "kemPkHash": ZERO, "paymentKems": []}, "pop": "0x", "pqzPop": "0x"})
                 }
             },
             "IUARegistry.msigStateOf" => json!({"version": "0", "enabled": ALL, "accepted": ALL}),
@@ -555,6 +564,8 @@ struct HomeNet {
     writes: Mutex<usize>,
     /// every write prepared, by item (each refused after it is recorded)
     prepared: Mutex<Vec<String>>,
+    /// every write's named arguments, in the order prepared
+    args: Mutex<Vec<Value>>,
     tamper: Option<Tamper>,
     /// `read_majority`: the named endpoints the chain lists, and whether the majority's head is the home's
     named: usize,
@@ -568,6 +579,8 @@ struct HomeNet {
     failover: bool,
     /// CLI-SDK-0036: every signing call the crate made through the port
     signs: std::sync::atomic::AtomicU64,
+    /// each write prepared with the tree rows' figure (owner 2026-12-01, the tree-creation ruling): its item and figure
+    measured: Mutex<Vec<(String, scaas_sdk::pqchat_tree::PqGas)>>,
 }
 
 impl HomeNet {
@@ -580,6 +593,7 @@ impl HomeNet {
             reads: Mutex::new(vec![]),
             writes: Mutex::new(0),
             prepared: Mutex::new(vec![]),
+            args: Mutex::new(vec![]),
             signs: Default::default(),
             tamper,
             named,
@@ -587,6 +601,7 @@ impl HomeNet {
             majority: None,
             latest: None,
             failover: false,
+            measured: Mutex::new(vec![]),
         })
     }
     /// The endpoint serves `home`; a strict majority of `named` named endpoints serves `majority`.
@@ -596,6 +611,7 @@ impl HomeNet {
             reads: Mutex::new(vec![]),
             writes: Mutex::new(0),
             prepared: Mutex::new(vec![]),
+            args: Mutex::new(vec![]),
             signs: Default::default(),
             tamper: None,
             named,
@@ -603,6 +619,7 @@ impl HomeNet {
             majority: Some(Mutex::new(majority)),
             latest: None,
             failover: false,
+            measured: Mutex::new(vec![]),
         })
     }
     fn items(&self) -> Vec<String> {
@@ -657,11 +674,27 @@ impl Net for HomeNet {
         _: &str,
         _: &str,
         item: &'static str,
-        _: Value,
+        args: Value,
         _: &KeyRef,
+        _: Option<&KeyRef>,
     ) -> Result<AppCall, PqChatError> {
         *self.writes.lock().unwrap() += 1;
         self.prepared.lock().unwrap().push(item.to_string());
+        self.args.lock().unwrap().push(args);
+        Err(PqChatError::Internal)
+    }
+    async fn prepare_measured(
+        &self,
+        _: &str,
+        _: &str,
+        item: &'static str,
+        args: Value,
+        _: &KeyRef,
+        gas: scaas_sdk::pqchat_tree::PqGas,
+    ) -> Result<AppCall, PqChatError> {
+        *self.writes.lock().unwrap() += 1;
+        self.measured.lock().unwrap().push((item.to_string(), gas));
+        self.args.lock().unwrap().push(args);
         Err(PqChatError::Internal)
     }
     async fn submit(&self, _: AppCall) -> Result<String, PqChatError> {
@@ -1572,9 +1605,165 @@ async fn a_record_landed_alone_is_not_complete() {
                 "{:?}",
                 got.err()
             );
+            // ARCH-POS-0033: page 0, the whole short list, its page hashes hashing to the signed ctListHash
+            let a = net.args.lock().unwrap()[0].clone();
+            assert_eq!(a["page"], "0");
+            assert_eq!(a["ctHashes"], step["ctHashes"]);
+            let pages: Vec<u8> = a["pageHashes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(unhex)
+                .collect();
+            assert_eq!(
+                hx(&scaas_ua::keccak256(&pages)),
+                step["record"]["ctListHash"].as_str().unwrap()
+            );
         } else {
             assert!(matches!(got, Ok(None)), "complete: {:?}", got.err());
             assert!(prepared.is_empty());
+        }
+    }
+}
+
+/// ARCH-POS-0033: a list of 300 (the vectors' `pagedList`) goes page by page: with page 0 landed, the next send is page 1, its
+/// 128 entries `128..256`, with pages 0 and 1 landed page 2, the last 44, each with every page's hash (the vectors'
+/// `pageHashes`); a one-transaction plan never puts the long list inline.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_long_list_goes_page_by_page() {
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let pg: Value = serde_json::from_str::<Value>(include_str!(
+        "../../../smartcontracts/vectors/pqchat/tree.json"
+    ))
+    .unwrap()["digests"]["pagedList"]
+        .clone();
+    let sc = scenario(&v, "main");
+    let step = &sc["steps"][1];
+    let mut c = signed_of(&w, step);
+    let all = |k: &str| pg[k].as_array().unwrap().clone();
+    c.ct_targets = all("ctTargets").iter().map(|x| u(x) as u32).collect();
+    c.ct_hashes = all("ctHashes")
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect();
+    c.record["ctCount"] = json!(300);
+    c.cts = vec![json!({}); 300];
+    let plan = scaas_sdk::pqchat_tree::PqTreePlan {
+        txs: vec![scaas_sdk::pqchat_tree::PqTreeTx {
+            entry: "commit",
+            first: 0,
+            count: 0,
+            gas: Default::default(),
+        }],
+        completion: Default::default(),
+        dearest_last: Default::default(),
+    };
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    // page 0 landed: page 1, a full one; pages 0 and 1 landed: page 2, the last 44
+    for (have, page, want) in [(128, "1", 128..256), (256, "2", 256..300)] {
+        let mut home = Home::scenario(&v, &sc, Some(1));
+        home.stage_record(step);
+        let none = json!({"mlkemCt": "0x", "x25519Eph": ZERO, "sealedSecret": "0x"});
+        let e = home.staged.as_mut().unwrap();
+        e.ct_targets = all("ctTargets")[..have].to_vec();
+        e.ct_hashes = all("ctHashes")[..have].to_vec();
+        e.cts = vec![none; 300];
+        let s = sref(&home);
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let got = r.pq.tree_next(&s, &c, &plan, &payer).await;
+        assert_eq!(
+            net.prepared.lock().unwrap().clone(),
+            vec!["IPqChat.addPathList".to_string()],
+            "{:?}",
+            got.err()
+        );
+        let a = net.args.lock().unwrap()[0].clone();
+        assert_eq!(a["page"], page);
+        assert_eq!(a["pageHashes"], pg["pageHashes"]);
+        assert_eq!(a["ctHashes"], json!(all("ctHashes")[want.clone()].to_vec()));
+        assert_eq!(
+            a["ctTargets"],
+            json!(all("ctTargets")[want]
+                .iter()
+                .map(|x| u(x).to_string())
+                .collect::<Vec<_>>())
+        );
+    }
+    // a one-transaction plan never carries a list longer than a page inline (`commit` refuses it): nothing prepared; the
+    // control, the step's one-page list, goes whole
+    for (long, signed) in [(true, &c), (false, &signed_of(&w, step))] {
+        let home = Home::scenario(&v, &sc, Some(1));
+        let s = sref(&home);
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let got = r.pq.tree_next(&s, signed, &plan, &payer).await;
+        let prepared = net.prepared.lock().unwrap().clone();
+        if long {
+            assert!(matches!(got, Err(PqChatError::Internal)), "{:?}", got.err());
+            assert!(prepared.is_empty(), "{prepared:?}");
+        } else {
+            assert_eq!(
+                prepared,
+                vec!["IPqChat.commit".to_string()],
+                "{:?}",
+                got.err()
+            );
+        }
+    }
+}
+
+/// Owner 2026-12-01 (the tree-creation ruling; review R3-C-1): a planned piece is prepared with its plan's figure
+/// (`PqTreeTx::gas`); the control, a plan made without rows (`PqGas::default()`): no figure, the estimate.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_piece_takes_its_plans_figure() {
+    use scaas_sdk::pqchat_tree::{PqGas, PqTreePlan, PqTreeTx};
+    let _one = common::sdk::ONE.lock().await;
+    let w = common::sdk::world().await;
+    let v = vectors();
+    let sc = scenario(&v, "main");
+    let c = signed_of(&w, &sc["steps"][1]);
+    let payer = KeyRef::Native {
+        seed: w.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let fig = PqGas {
+        regular: 1_234_567,
+        state: 7_654_321,
+    };
+    for gas in [fig, PqGas::default()] {
+        let plan = PqTreePlan {
+            txs: vec![PqTreeTx {
+                entry: "commit",
+                first: 0,
+                count: 0,
+                gas,
+            }],
+            completion: Default::default(),
+            dearest_last: Default::default(),
+        };
+        let home = Home::scenario(&v, &sc, Some(1));
+        let s = sref(&home);
+        let net = HomeNet::new(home);
+        let r = crate_over(&w, net.clone());
+        let _ = r.pq.tree_next(&s, &c, &plan, &payer).await;
+        let (measured, prepared) = (
+            net.measured.lock().unwrap().clone(),
+            net.prepared.lock().unwrap().clone(),
+        );
+        if gas == fig {
+            assert_eq!(measured, vec![("IPqChat.commit".to_string(), fig)]);
+            assert!(prepared.is_empty());
+        } else {
+            assert!(measured.is_empty(), "no rows: the estimate");
+            assert_eq!(prepared, vec!["IPqChat.commit".to_string()]);
         }
     }
 }
@@ -1852,6 +2041,7 @@ async fn a_record_landed_not_final_is_not_sent_again() {
         reads: Mutex::new(vec![]),
         writes: Mutex::new(0),
         prepared: Mutex::new(vec![]),
+        args: Mutex::new(vec![]),
         tamper: None,
         named: 3,
         majority_agrees: true,
@@ -1859,6 +2049,7 @@ async fn a_record_landed_not_final_is_not_sent_again() {
         latest: Some(Mutex::new(latest)),
         failover: false,
         signs: Default::default(),
+        measured: Mutex::new(vec![]),
     });
     let r = crate_over(&w, net.clone());
     let payer = KeyRef::Native {
@@ -2017,6 +2208,7 @@ async fn a_record_unknown_behind_a_down_first_endpoint_is_not_landed() {
         reads: Mutex::new(vec![]),
         writes: Mutex::new(0),
         prepared: Mutex::new(vec![]),
+        args: Mutex::new(vec![]),
         tamper: None,
         named: 3,
         majority_agrees: true,
@@ -2024,6 +2216,7 @@ async fn a_record_unknown_behind_a_down_first_endpoint_is_not_landed() {
         latest: None,
         failover: true,
         signs: Default::default(),
+        measured: Mutex::new(vec![]),
     });
     let r = crate_over(&w, net.clone());
     let payer = KeyRef::Native {

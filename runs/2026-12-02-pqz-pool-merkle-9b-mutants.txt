@@ -1,0 +1,3 @@
+# merkle-9b mutants at commit 434a2c2d1 (name | outcome | test)
+cp-optional-unread | killed | python3 -I pqz-core/nethermind/chain/check-provisional-ids.py --check
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

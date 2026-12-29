@@ -20,7 +20,7 @@ TestCase {
         const id = fixture.key("pq_kat", 0x0102, 0, 0)
         verify(UaWallet.keyData(id).length > 2)
         compare(UaWallet.lastError, "")
-        fixture.reportAbi(5)  // an older core
+        fixture.reportAbi(fixture.abiVersion() - 1)  // an older core: ABI - 1, so a check loosened to >= fails
         compare(UaWallet.keyData(id), "")
         compare(UaWallet.lastError, "UAAbiMismatch")
         compare(UaWallet.signUa(id, "0x" + "00".repeat(32), "0x" + "00".repeat(32)), "")

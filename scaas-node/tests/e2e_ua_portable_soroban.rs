@@ -7,6 +7,7 @@
 //! never a value against its own copy. The registry writes go through the node's `call` jobs (`lane_step` on Soroban, the
 //! outbox on EVM); only the published byte limits of `ua_portable_network_fit` use `raw_send`, junk `slhdsa128s` signatures the
 //! off-chain check would refuse and the chain never reads. Log prefixes: `COPY`, `FIT`, `EDGE`, `FEE`, `BOUNDARY`, `ENTRY`, `P1` … `P5` (the brief's proofs).
+mod fork_gate;
 mod soroban_common;
 
 use std::process::Command;
@@ -78,12 +79,14 @@ const STELLAR_ACCOUNT: u16 = 0x0011;
 
 alloy::sol! {
     struct SolKem { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; }
     struct SolMember { uint16 kind; bytes32 id; uint16 weight; }
     struct SolStructure { uint16 threshold; SolMember[] members; }
     struct SolInnerSig { uint16 index; bytes sig; }
     struct SolMemberSig { uint16 index; SolInnerSig[] members; bytes sig; }
     struct SolSig { bytes keyData; bytes signature; SolMemberSig[] members; }
+    // ZAP-0054: the payment KEM entries (`registrationOf` and `UARegistered` carry them empty)
+    struct SolPaymentKem { uint8 family; uint64 version; SolKem kem; SolSig sig; }
+    struct SolAttrs { bytes pqzKey; bytes32 pqzPopHash; SolKem kem; bytes32 kemPkHash; SolPaymentKem[] paymentKems; }
     function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32 ua);
     function register(uint16 kind, bytes keyData, SolAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
     function registerMsig(SolStructure structure, SolAttrs attrs, SolMemberSig[] pop, bytes pqzPop) external returns (bytes32);
@@ -181,11 +184,18 @@ fn kem_eq(what: &str, a: &KemKey, b: &KemKey) {
 impl Rec {
     fn of_row(r: &Value) -> Rec {
         let a = &r["args"]["attrs"];
+        // ZAP-0054: Soroban has no payment KEM record; an EVM row's empty `paymentKems` drops, a non-empty one is refused
+        assert_eq!(
+            a["paymentKems"].as_array().map(Vec::len),
+            Some(0),
+            "a portable row carries an empty paymentKems"
+        );
         let attrs = UAAttrs {
             pqz_key: hx(&a["pqzKey"]),
             pqz_pop_hash: hx32(&a["pqzPopHash"]),
             kem: kem_of_row(&a["kem"]),
             kem_pk_hash: hx32(&a["kemPkHash"]),
+            payment_kems: vec![],
         };
         Rec {
             kind: r["kind"].as_u64().unwrap() as u16,
@@ -209,6 +219,7 @@ impl Rec {
             pqz_pop_hash: by32(field(a, "pqz_pop_hash")),
             kem: kem_sc(field(a, "kem")),
             kem_pk_hash: by32(field(a, "kem_pk_hash")),
+            payment_kems: vec![],
         };
         Rec {
             kind: kind as u16,
@@ -338,7 +349,10 @@ fn evm_kem(k: &KemKey) -> Value {
 }
 
 fn evm_attrs(a: &UAAttrs) -> Value {
-    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash)})
+    // a `Rec` never holds payment KEM entries (Soroban has no record of them)
+    assert!(a.payment_kems.is_empty());
+    json!({"pqzKey": h(&a.pqz_key), "pqzPopHash": h(&a.pqz_pop_hash), "kem": evm_kem(&a.kem), "kemPkHash": h(&a.kem_pk_hash),
+        "paymentKems": []})
 }
 
 fn evm_member_sigs(m: &[MemberSig]) -> Vec<Value> {
@@ -357,6 +371,10 @@ fn evm_sig(kind: u16, stored: &[u8]) -> Value {
 }
 
 fn attrs_json(a: &UAAttrs) -> Value {
+    assert!(
+        a.payment_kems.is_empty(),
+        "a Soroban registration carries no payment KEM entry"
+    );
     json!({"pqz_key": h(&a.pqz_key), "pqz_pop_hash": h(&a.pqz_pop_hash), "kem": kem_json(&a.kem), "kem_pk_hash": h(&a.kem_pk_hash)})
 }
 
@@ -393,6 +411,10 @@ fn sol_attrs(a: &UAAttrs) -> SolAttrs {
         pqzPopHash: a.pqz_pop_hash.into(),
         kem: sol_kem(&a.kem),
         kemPkHash: a.kem_pk_hash.into(),
+        paymentKems: {
+            assert!(a.payment_kems.is_empty());
+            vec![]
+        },
     }
 }
 
@@ -964,8 +986,11 @@ fn evm_of(env_name: &str) -> (u64, String) {
     (id.parse().unwrap(), rpc.to_string())
 }
 
-/// `script/Deploy.s.sol` on an anvil of the script's: the registry with every kind the chain runs (`DeployBase`).
+/// `script/Deploy.s.sol` on an anvil of the script's: the registry with every kind the chain runs (`DeployBase`), after
+/// the live fork gate (KP-23) on that anvil (the harness's first broadcast; e2e-ua-portable-local.sh starts the anvils
+/// at `SCAAS_TEST_HARDFORK`, default amsterdam).
 fn deploy_evm(id: u64, rpc: &str) -> Address {
+    fork_gate::gate(rpc, DEPLOYER_ADDRESS).unwrap_or_else(|e| panic!("{e}"));
     let st = Command::new("forge")
         .current_dir(EVM_DIR)
         .args([
@@ -1063,11 +1088,17 @@ impl Evm {
     async fn rec(&self, ua: &[u8; 32]) -> Rec {
         let r = self.view(registrationOfCall { ua: ua.into() }).await;
         let a = r.attrs;
+        // ZAP-0054: `registrationOf` returns `attrs.paymentKems` empty in every case
+        assert!(
+            a.paymentKems.is_empty(),
+            "registrationOf: paymentKems not empty"
+        );
         let attrs = UAAttrs {
             pqz_key: a.pqzKey.to_vec(),
             pqz_pop_hash: a.pqzPopHash.0,
             kem: kem_sol(&a.kem),
             kem_pk_hash: a.kemPkHash.0,
+            payment_kems: vec![],
         };
         let pop = if r.kind == MSIG && !r.pop.is_empty() {
             self.msig_pop(ua, &r.keyData, &r.pop).await
@@ -1699,6 +1730,51 @@ async fn copy_pqz(
         .await
         .eq(&format!("{name}: EVM B after setPqzKey"), rec);
     println!("COPY {record}: set_pqz_key + store_pqz_pop byte-equal on A, Soroban and B: key {} B, proof {} B, sig {} B", bkey.len(), bpop.len(), bsig.len());
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, plan Task 6): the harness's deploy refuses an anvil at osaka by the live fork
+/// gate's name, before its broadcast (the deploy key's nonce 0, read before the anvil stops). Its own anvil, no Soroban.
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    struct Stop(std::process::Child);
+    impl Drop for Stop {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+        }
+    }
+    let port = "31964";
+    let _a = Stop(
+        Command::new("anvil")
+            .args([
+                "--chain-id",
+                port,
+                "--hardfork",
+                "osaka",
+                "--port",
+                port,
+                "--silent",
+            ])
+            .spawn()
+            .expect("anvil in PATH"),
+    );
+    let rpc = format!("http://127.0.0.1:{port}");
+    for _ in 0..50 {
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        let up = Command::new("cast")
+            .args(["chain-id", "--rpc-url", &rpc])
+            .output();
+        if up.is_ok_and(|o| o.status.success()) {
+            break;
+        }
+    }
+    let e = std::panic::catch_unwind(|| deploy_evm(31964, &rpc))
+        .expect_err("an anvil at osaka passed the gate");
+    let e = e.downcast_ref::<String>().cloned().unwrap_or_default();
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
 }
 
 #[tokio::test]
@@ -2828,6 +2904,8 @@ async fn host_refuses(n: &Node, name: &str, f: &str, args: Value, code: u32) {
 
 /// `KemHolder` (CTR-UA-0032): an `msig` has no KEM key, at `register` or `set_kem_key`.
 const KEM_HOLDER: u32 = 14;
+/// `KemCheck` (CTR-UA-0079).
+const KEM_CHECK: u32 = 22;
 
 /// A slot kind's registered members, junk signatures of its length.
 struct Pool {
@@ -3011,6 +3089,12 @@ async fn ua_portable_relayer_table() {
         .await;
         let sig = sig_json(FNDSA512, &[0x5a; 666]);
         table_row(&n, &format!("set_pqz_key fndsa512 {set}"), "set_pqz_key", json!({"ua": h(&bare.ua()), "pqz_key": h(&attrs.pqz_key), "pqz_pop_hash": h(&attrs.pqz_pop_hash), "sig": sig, "relayer": me})).await;
+        // CTR-UA-0079: the contract itself refuses a key that fails the public key check; the next row, same write, is its control
+        let bad = KemKey {
+            x25519: [0; 32],
+            ..kem1.clone()
+        };
+        host_refuses(&n, &format!("set_kem_key fndsa512, pk_X 0 {set}"), "set_kem_key", json!({"ua": h(&bare.ua()), "version": 1, "kem": kem_json(&bad), "sig": sig, "relayer": me}), KEM_CHECK).await;
         table_row(&n, &format!("set_kem_key fndsa512 {set}"), "set_kem_key", json!({"ua": h(&bare.ua()), "version": 1, "kem": kem_json(&kem1), "sig": sig, "relayer": me})).await;
     }
     let point = |i: u8| h(&[0x40 + i; 64]);
@@ -3221,10 +3305,11 @@ async fn binds_on_host(n: &Node, what: &str, a: &Value, b: &Value) {
     assert!(refused, "{what}: {}", sim_answer(&other));
 }
 
+/// The last byte's low bit: of an `mlkem_ek` it is in the 32 B that may be any bytes, so the changed key passes the public key
+/// check (CTR-UA-0079) and the attestation alone decides.
 fn flip_field(v: &mut Value) {
     let mut b = hx(v);
-    let i = b.len() / 2;
-    b[i] ^= 1;
+    *b.last_mut().unwrap() ^= 1;
     *v = json!(h(&b));
 }
 

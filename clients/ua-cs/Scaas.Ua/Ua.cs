@@ -3,6 +3,7 @@
 // The same rules live in Solidity (UAKinds.sol), JS (clientkeys ua.js), Rust (scaas-ua), Python and Go;
 // smartcontracts/vectors/ua pins all six. UNAUDITED.
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Org.BouncyCastle.Crypto.Digests;
@@ -46,6 +47,7 @@ public static partial class UA
         new(0x0016, "ton-wallet", true, [32], null),
         new(0x0017, "near-account", true, [32], null),
         new(0x0018, "algorand-address", true, [32], null),
+        new(0x0019, "icp-principal", true, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29], null), // NET-ICP-0005: 1 to 29 bytes
         new(0x0100, "webauthn-p256", false, [96], "p256"),
         new(0x0101, "p256", false, [64], "p256"),
         new(0x0102, "ed25519", false, [32], "ed25519"),
@@ -79,7 +81,8 @@ public static partial class UA
 
     public static readonly string[] Purposes =
         ["pop", "metatx", "metatx-cancel", "member", "zether-auth", "zether-owner", "keyop", "payee-fee", "vp",
-         "vc-anchor", "trade", "kem", "pqz-key", "membership", "msig-update", "pqz-verdict", "auditor-consent"];
+         "vc-anchor", "trade", "kem", "pqz-key", "membership", "msig-update", "pqz-verdict", "auditor-consent",
+         "zether-pool"];
 
     public const string DomainType =
         "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)";
@@ -99,8 +102,8 @@ public static partial class UA
 
     public static readonly byte[] MsgTag = Keccak256(Utf8("scaas.ua.msg.v1"));
 
-    /// <summary>The governance bits 0-32 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the
-    /// app from smartcontracts/vectors/governance/governance_bits.json; bits 33-127 are free, 128-255 the application's bitLabel(bit).</summary>
+    /// <summary>The governance bits 0-34 (spec 2026-11-02-governance §1.2), (name, type) by bit. The disclosure sentences are read by the
+    /// app from smartcontracts/vectors/governance/governance_bits.json; bits 35-127 are free, 128-255 the application's bitLabel(bit).</summary>
     public static readonly (string Name, string Type)[] GovernanceBits =
     [
         ("PAYABLE", "capability"), ("MINTABLE", "power"), ("BURNABLE", "capability"), ("RATE_ADJUSTABLE", "power"),
@@ -118,6 +121,8 @@ public static partial class UA
         ("BURNER", "power"), ("SUPPLY_CAP_ADJUSTABLE", "capability"),
         // the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
         ("AUDITOR", "power"),
+        // CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): a hidden relayer fee's minimums, the per-seller tax account
+        ("RELAY_FEE_MIN", "power"), ("TAX_ACCOUNT", "power"),
     ];
 
     public static Kind KindInfo(ushort kind) =>
@@ -194,6 +199,11 @@ public static partial class UA
         if (Array.IndexOf(k.Lengths, raw.Length) < 0) throw new UAException("UAKeyData", "length");
         var id = new byte[32];
         raw.CopyTo(id, 32 - raw.Length);
+        if (kind == 0x0019) // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal
+        {
+            if (raw.Length == 1 && raw[0] == 0x04) throw new UAException("UAKeyData", "anonymous principal");
+            id[0] = (byte)raw.Length;
+        }
         return id;
     }
 
@@ -287,9 +297,37 @@ public static partial class UA
     /// <summary><c>keccak256(0x1901 ‖ DS_P ‖ structHash)</c>: what <c>eth_signTypedData_v4</c> returns for a portable record.</summary>
     static byte[] Typed(byte[] structHash) => Keccak256(new byte[] { 0x19, 0x01 }, PortableDomainSeparator, structHash);
 
+    static readonly BigInteger P25519 = BigInteger.Pow(2, 255) - 19;
+
+    /// <summary>The canonical X25519 values of small order: 0, 1, the two of order 8, p - 1.</summary>
+    static readonly BigInteger[] X25519SmallOrder =
+    [
+        0,
+        1,
+        BigInteger.Parse("325606250916557431795983626356110631294008115727848805560023387167927233504", CultureInfo.InvariantCulture),
+        BigInteger.Parse("39382357235489614581723060781553021112529911719440698176882885853963445705823", CultureInfo.InvariantCulture),
+        P25519 - 1,
+    ];
+
+    /// <summary>The public admission check of a scheme-1 <c>kemPk</c> (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme
+    /// byte 1, 1,601 B, every 12-bit coefficient of <c>ek</c> below 3,329 (FIPS 203 §7.2), <c>pk_X</c> canonical (bit 255 clear,
+    /// below p) and of none of the five small orders. Null when admitted, else the reason. A rule on bytes only.</summary>
+    public static string? KemAdmission(byte[] kemPk)
+    {
+        if (kemPk.Length == 0 || kemPk[0] != KemSchemeMlkem1024X25519) return "wrong scheme byte";
+        if (kemPk.Length != KemPkLength) return "wrong length";
+        for (var i = 1; i < 1537; i += 3)
+            if ((kemPk[i] | (kemPk[i + 1] & 15) << 8) >= 3329 || (kemPk[i + 1] >> 4 | kemPk[i + 2] << 4) >= 3329)
+                return "modulus check";
+        var x = new BigInteger(kemPk.AsSpan(1569), isUnsigned: true); // little-endian
+        if (x >> 255 != 0) return "pkX bit 255";
+        if (x >= P25519) return "pkX not below p";
+        return X25519SmallOrder.Contains(x) ? "pkX small order" : null;
+    }
+
     /// <summary><c>hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)})</c>: version 0 … 2^64 − 1
     /// (version 0 = the key given at <c>register</c>, owner 2026-10-31), <c>kemPk</c> = scheme byte ‖ key (<c>UAKemScheme</c> for an
-    /// id other than 1, 0 included). No key (version 0, no key) is the zero record <c>UAKemRecord{ua, 0, 0, 0}</c> (TS-D2: a present
+    /// id other than 1, 0 included; <c>UAKemCheck</c> for a key <see cref="KemAdmission"/> refuses). No key (version 0, no key) is the zero record <c>UAKemRecord{ua, 0, 0, 0}</c> (TS-D2: a present
     /// record has scheme ≠ 0): the <c>kem</c> word of a <c>UAPortableRecord</c>.</summary>
     public static byte[] KemRecordHash(byte[] ua, ulong version, byte[] kemPk)
     {
@@ -297,6 +335,7 @@ public static partial class UA
         if (version == 0 && kemPk.Length == 0) return HashStruct("UAKemRecord", ua, new byte[32], new byte[32], new byte[32]);
         if (kemPk.Length > 0 && kemPk[0] != KemSchemeMlkem1024X25519) throw new UAException("UAKemScheme", kemPk[0].ToString(CultureInfo.InvariantCulture));
         if (kemPk.Length != KemPkLength) throw new UAException("UAKemKeyLength", kemPk.Length.ToString(CultureInfo.InvariantCulture));
+        if (KemAdmission(kemPk) is { } why) throw new UAException("UAKemCheck", why);
         return HashStruct("UAKemRecord", ua, Word(version), Word(kemPk[0]), Keccak256(kemPk));
     }
 
@@ -474,14 +513,18 @@ public static partial class UA
             Keccak256(Utf8(d.Generation.ToString(CultureInfo.InvariantCulture))), Word(d.ChainId), AddressWord(d.Registry),
             Sized(d.ChainUid, 32, "chainUid"));
 
-    /// <summary>The portable purposes (POP_V2, KEM, PQZ_KEY, MEMBERSHIP): the only ones where a code-less native msig member signs the record's
-    /// typed digest itself (<c>eth_signTypedData_v4</c>, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4).</summary>
+    /// <summary>POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate does not
+    /// list (ua-rs <c>portable_record_purposes</c>, clientkeys <c>PORTABLE_RECORD_TAGS</c>: pqz-scoped-key and payment-kem,
+    /// ZAP-0054's payment KEM record and payment request) and under msig-update, a code-less native msig member signs the
+    /// record's typed digest itself (<c>eth_signTypedData_v4</c>, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over
+    /// it; TS-D4). <c>false</c> here alone does not mean UAAuth.</summary>
     public static bool IsPortablePurpose(byte[] tag) =>
         new[] { PopV2Tag, PurposeTag("kem"), PurposeTag("pqz-key"), PurposeTag("membership") }.Any(t => t.AsSpan().SequenceEqual(tag));
 
     /// <summary>EIP-712 digest of <c>UAAuth(ua, purpose, digest)</c>: what native signers behind the registry sign, except that
-    /// under the three portable purposes (<see cref="IsPortablePurpose"/>) a code-less native msig member signs the record's typed
-    /// digest instead (CTR-MTX-0014, TS-D4).</summary>
+    /// under the portable purposes (<see cref="IsPortablePurpose"/>, and the portable record purposes it does not list:
+    /// pqz-scoped-key, payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead
+    /// (CTR-MTX-0014, TS-D4).</summary>
     public static byte[] UAAuthDigest(Domain d, byte[] ua, byte[] purpose, byte[] digest) =>
         Keccak256(new byte[] { 0x19, 0x01 }, UAAuthDomainSeparator(d),
             Keccak256(Keccak256(Utf8(UAAuthType)), Sized(ua, 32, "ua"), Sized(purpose, 32, "purposeTag"), Sized(digest, 32, "digest")));

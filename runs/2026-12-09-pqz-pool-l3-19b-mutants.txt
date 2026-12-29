@@ -1,0 +1,7 @@
+# 19b mutants at commit b3d7ed78c (name | outcome | test)
+sink-read-of-any-recipient | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact sink::ordinary_credit_with_zeroed_recipient_opening_unreadable
+sink-read-at-another-key-version | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact sink::genuine_sink_credit_read
+sink-fault-is-unreadable | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_fault -- --exact a_fault_is_not_an_argument
+link-fault-is-an-argument | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_fault -- --exact a_fault_is_not_an_argument
+record-scope-byte-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact record_associated_data_known_answers
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

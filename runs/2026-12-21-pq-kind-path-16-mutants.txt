@@ -1,0 +1,9 @@
+# 16 mutants at commit b97546413 (name | outcome | test)
+read-one-answer-off | killed | ../../scripts/capped cargo test --lib -- op::tests::pq_verify_path_is_read_per_kind
+read-one-answer-failed | killed | ../../scripts/capped cargo test --lib -- op::tests::pq_verify_path_is_read_per_kind
+falcon-unread | killed | ../../scripts/capped cargo test --lib -- op::tests::pq_verify_path_is_read_per_kind
+quote-one-answer | killed | ../../scripts/capped cargo test --lib -- op::gas::tests::mldsa_path_per_kind
+falcon-filter-dropped | killed | ../../scripts/capped cargo test --lib -- op::gas::tests::falcon_path_per_kind
+line-row-as-verifier | killed | ../../scripts/capped cargo test --lib -- op::gas::tests::falcon_path_per_kind
+solidity-anywhere | killed | ../../scripts/capped cargo test --lib -- op::gas::tests::solidity_path_parses_only_as_a_falcon_verifier_path
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

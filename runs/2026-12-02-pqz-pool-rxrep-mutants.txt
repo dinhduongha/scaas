@@ -1,0 +1,6 @@
+# rxrep mutants at commit fd90173a5 (name | outcome | test)
+rx-l8-digest-bit | killed | node vectors/replay_wasm.mjs wasm/target/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm ../../smartcontracts/vectors/pqz/n2304-kmax4096
+rx-l9-export-empty | killed | node vectors/replay_wasm.mjs wasm/target/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm ../../smartcontracts/vectors/pqz/n2304-kmax4096
+rx-l10-offchain-accepts | killed | node vectors/replay_wasm.mjs wasm/target/wasm32-unknown-unknown/release/pqz_ffi_wasm.wasm ../../smartcontracts/vectors/pqz/n2304-kmax4096
+rx-x6-row-dropped | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_vectors exported_rows_are_the_vector_keys
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

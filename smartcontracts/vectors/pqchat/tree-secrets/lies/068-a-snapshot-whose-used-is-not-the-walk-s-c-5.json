@@ -1,0 +1,21 @@
+{
+  "name": "a snapshot whose used is not the walk's (C-5)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "treeOf()": {
+      "treeId": "0x10415e8fd27f02378f5b899e82fb01542a8b0e56927fdfe003e8aec5dc4ab757",
+      "leaves": 4,
+      "used": 4,
+      "treeHash": "0x03a1097b53f8963cb7fce5a9b0a7861afd168767235704c1bf1b9a3e9ebf1fe4",
+      "genesisTreeHash": "0xe17e1df9553a508c8936d47dfd53f1921e9b4486d2a74f33c37686cbdaaea85b",
+      "sincePath": 0,
+      "owed": 0
+    }
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeHeadRoot",
+    "prepare": "TreeHeadRoot"
+  }
+}

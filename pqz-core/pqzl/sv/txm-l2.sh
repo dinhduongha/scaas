@@ -8,7 +8,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 L=$1 R=sv/runs/$1
-export PQZ_ARENA_MB=${PQZ_ARENA_MB:-2048}
+export PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072}
 case $2 in
     diff)
         ./build.sh native >"$R-build.txt" 2>&1

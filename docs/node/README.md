@@ -174,7 +174,8 @@ mode without an issuer, two enabled listeners on one port (same host, or either 
 `[app] enabled` without `dir/index.html`, and more than the capacity caps (16 chains, 8 lanes per chain, 32
 namespaces, 64 tokens per chain, 256 watched wrapper legs; admin routes answer `422 LIMIT`,
 [NODE-OPS-0013](ops.md#NODE-OPS-0013)). `MAX_BODY` is a per-route parameter: gateway 64 KiB, a job submission (`POST /v1/op`) 1.25 MiB on every chain
-([NODE-GW-0008](gateway.md#NODE-GW-0008)), job API 1 MiB.
+([NODE-GW-0008](gateway.md#NODE-GW-0008)), job API 1 MiB (`POST /v1/jobs` the same 1.25 MiB; one dependent pool group 3,932,160 B,
+[NODE-JOB-0032](job-api.md#NODE-JOB-0032)).
 
 Toml sections of the listeners (toml-only per [NODE-STO-0003](store.md#NODE-STO-0003), except the bootstrap list, which
 is imported into the store):
@@ -198,12 +199,12 @@ is imported into the store):
 | <a id="NODE-GEN-0003"></a>**NODE-GEN-0003** | No outer nonce is ever abandoned. | Replacement up to the fee cap; expired job ⇒ 0-value self-send gap-filler at that nonce ([NODE-LANE-0004](submit-lanes.md#NODE-LANE-0004)) | **BUILT** |
 | <a id="NODE-GEN-0004"></a>**NODE-GEN-0004** | At most one live outer transaction per intent per node. | Per-chain in-flight digest set shared by every lane, gateway and mesh (G2); durable `job_live_digest` UNIQUE index ([NODE-JOB-0002](job-api.md#NODE-JOB-0002)) | set **BUILT**; index **SPECIFIED** |
 | <a id="NODE-GEN-0005"></a>**NODE-GEN-0005** | After observing consumption, never bump, resend or re-sign that intent. | Consumption read before every bump/resend and after every reverted receipt; fails closed ([NODE-LANE-0009](submit-lanes.md#NODE-LANE-0009), G3) | **BUILT** |
-| <a id="NODE-GEN-0006"></a>**NODE-GEN-0006** | A job is never `dead`/`reverted` because someone else landed it. | `consumed` state; the client marks it final from the event feed, or `dead` only if superseded after `valid_until + grace + 1 h` (G6) | **BUILT** |
+| <a id="NODE-GEN-0006"></a>**NODE-GEN-0006** | A job is never `dead`/`reverted` because someone else landed it. | `consumed` state; the client marks it final from the event feed, or `dead` only if superseded after `valid_until + grace + 1 h` (G6); an unsigned pool job is `consumed` by its own record ([NODE-JOB-0031](job-api.md#NODE-JOB-0031), SPECIFIED) | **BUILT** |
 | <a id="NODE-GEN-0007"></a>**NODE-GEN-0007** | Wire values of unbound `relayer`/`feeRecipient` are never submitted. | normalization on every origin ([NODE-LANE-0010](submit-lanes.md#NODE-LANE-0010)) | **BUILT** for gateway and outbox jobs (EVM, Hedera); mesh **SPECIFIED** |
 | <a id="NODE-GEN-0008"></a>**NODE-GEN-0008** | Nothing is booked before finality. | The indexer delivers only final, quorum-agreed, contiguous ranges ([indexer-feeds.md](indexer-feeds.md)) | **BUILT** |
 | <a id="NODE-GEN-0009"></a>**NODE-GEN-0009** | Circuit breakers never block indexing, tracking of signed txs, rescues or gap-fillers. | Breakers gate new work only ([NODE-LANE-0005](submit-lanes.md#NODE-LANE-0005)) | **BUILT** |
 | <a id="NODE-GEN-0010"></a>**NODE-GEN-0010** | One owner process per store. | Backend lock + fencing epoch checked in every journal transaction ([store.md#backends](store.md#backends)) | **SPECIFIED** |
-| <a id="NODE-GEN-0011"></a>**NODE-GEN-0011** | Every outer tx the lane pays for is metered, and a subject cannot make the node pay repeatedly. | Breaker meters `fee + value_out + deposits` of every included tx (failures too); one requeue after a billed failure; `max_attempts`; per-subject grief score ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013)–[NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015)) | EVM metering **BUILT**; rest **SPECIFIED** |
+| <a id="NODE-GEN-0011"></a>**NODE-GEN-0011** | Every outer tx the lane pays for is metered, and a subject cannot make the node pay repeatedly without a count, except by a spent nonce (its own, or a lost race), which the node bears; only the operator's gas budget, where one is set, bounds that ([NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015)). | Breaker meters `fee + value_out + deposits` of every included tx (failures too); one requeue after a billed failure; `max_attempts`; per-subject grief score ([NODE-LANE-0013](submit-lanes.md#NODE-LANE-0013)–[NODE-LANE-0015](submit-lanes.md#NODE-LANE-0015)) | EVM metering **BUILT**; rest **SPECIFIED** |
 | <a id="NODE-GEN-0012"></a>**NODE-GEN-0012** | Fields the signed payload carries are read from it, never from job JSON. | `contract`, `valid_until`, `from`, lane, nonce, relayer binding, value/forward floors from the decoded payload; a differing JSON copy ⇒ `422 BAD_PAYLOAD`; unsigned fields may only narrow ([NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016)) | mesh decoders **BUILT**; job paths **SPECIFIED** |
 | <a id="NODE-GEN-0013"></a>**NODE-GEN-0013** | No lane sends native value or funds deposits it cannot get back, beyond caps. | `chain.max_value_out` ([NODE-LANE-0017](submit-lanes.md#NODE-LANE-0017)), deposit rule ([NODE-LANE-0018](submit-lanes.md#NODE-LANE-0018)) | **SPECIFIED** |
 | <a id="NODE-GEN-0014"></a>**NODE-GEN-0014** | Mesh and gateway intents are signature-checked before any chain call. | Per-family local verify, `BAD_SIGNATURE` counts against the peer ([NODE-MESH-0016](mesh.md#NODE-MESH-0016)) | EVM `eoa` **BUILT**; rest **SPECIFIED** |
@@ -363,7 +364,8 @@ Additions for the store-backed rulings (each lands with the change it covers):
   `max_tx_per_payer_hour × max_cost_per_tx`, `SPONSOR_TOO_SHORT`, `sponsor_fallback` booking, `POLICY_INVALID` without
   `fallback_to_namespace`, the `~gateway` UA-registration policy accepted and any other `~gateway` `call` policy
   refused, `DUPLICATE_CALL {uid}`.
-- Chain binding (T-CHAIN at the node, [gateway.md#chain-binding](gateway.md#chain-binding)): genesis hash, registry
+- Chain binding (T-CHAIN at the node, [gateway.md#chain-binding](gateway.md#chain-binding)): genesis hash (BUILT 2026-12-02:
+  the `chain_uid` derived from it and the chain id, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)), registry
   code or `chainUid()` mismatch holds the chain; two `evm:22779` profiles with different `chain_uid`. A 7702-delegated
   payer's ECDSA signature passes the local check; a delegate (ERC-1271) signature is refused (venue key-only, contract
   `MetaTxBadSignature` in simulation), and a designator payer gets no ERC-1271 gas floor (`guard::gas`, CTR-UA-0024).
@@ -391,7 +393,7 @@ legacy pull path to the store ([job-api.md#legacy-pull](job-api.md#legacy-pull))
 | Attempts | `store/sqlite.rs:162` increments `attempt_count`; every `Rejected` goes back to `queued` (`adapter.rs:293-299`) | billed-failure rule ([NODE-LANE-0014](submit-lanes.md#NODE-LANE-0014)) |
 | Unsigned job fields | Cosmos `relay_msg` (`cosmos.rs:177-198`), Soroban `max_time` (`tx_deadline`), GRAM forward amount (`ton.rs:1145`; `ton.rs:1140-1149`, `jetton-wallet.tolk` `JettonTransferInternal`, `Wallet.signedOp`) | read from the payload ([NODE-LANE-0016](submit-lanes.md#NODE-LANE-0016), [NODE-LANE-0017](submit-lanes.md#NODE-LANE-0017)) |
 | Adapter-local journals | Sui gas-coin `Pending` (`sui.rs:465-467`) | store ([NODE-LANE-0019](submit-lanes.md#NODE-LANE-0019)) |
-| Gateway | unjournaled `Work`, in-memory `mpsc` (`gateway.rs:139-150`, `main.rs:139-153`); auth `gwauth.rs:5-8`, `gwauth.rs:23`, `gwauth.rs:74-104`, `gwauth.rs:108-116` | a job in `~gateway` ([gateway.md#door-a-intake](gateway.md#door-a-intake)) |
+| Gateway | a `~gateway` job row (`gateway.rs` `relay`, [NODE-GW-0011](gateway.md#NODE-GW-0011)); auth `gwauth.rs:5-8`, `gwauth.rs:23`, `gwauth.rs:74-104`, `gwauth.rs:108-116` | a job in `~gateway` ([gateway.md#door-a-intake](gateway.md#door-a-intake)) |
 | Indexer | `index_step` / `indexer::step` (`adapter.rs:443-458`, `indexer.rs:106-118`); finality read from the client (`indexer.rs:113`); race fix `indexer.rs:81-82`; normalization `indexer.rs:21-59, 69-77`, `adapters/hedera.rs:14-15`, `adapters/cosmos.rs:278-290`, `adapters/sui.rs:364-393`, `adapters/aptos.rs:352-380`, `adapters/aptos.rs:555-572`, `adapters/ton.rs:1022-1024, 1263-1272`, `adapters/solana.rs:543-566`, `adapters/soroban.rs:191-198` | cursor in `chain_index`, one transaction per range ([indexer-feeds.md](indexer-feeds.md)) |
 | Drift | `node_config.indexed_block` + `balance_report` (`drift.rs:30-50`) | `chain_index` + `feed_item(balances)` |
 | Readiness | via the client (`admin.rs:125-153`) | store + RPC + lag ([ops.md#health](ops.md#health)) |

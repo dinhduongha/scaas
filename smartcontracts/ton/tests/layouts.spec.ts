@@ -27,7 +27,8 @@ import {
 const W: any = require("./wrappers");
 
 const FILE = join(__dirname, "..", "vectors", "ton-layouts.json");
-const UPDATE = !!process.env.UPDATE_LAYOUTS || !existsSync(FILE);
+const UPDATE = !!process.env.UPDATE_LAYOUTS;
+if (!UPDATE && !existsSync(FILE)) throw new Error(`${FILE} is missing: UPDATE_LAYOUTS=1 writes it (review T-7)`);
 const golden: any = UPDATE ? { messages: {}, getters: {}, values: {} } : JSON.parse(readFileSync(FILE, "utf8"));
 afterAll(() => {
   if (UPDATE) writeFileSync(FILE, JSON.stringify(golden, null, 2) + "\n");
@@ -45,7 +46,9 @@ function shape(items: TupleItem[]): string[] {
 const u256 = (c: Cell) => BigInt("0x" + c.hash().toString("hex"));
 
 describe("golden layouts (frozen from Tact 1.6.13)", () => {
-  it("encoder golden: every message and event, byte for byte", () => {
+  // Since the port the wrappers' `storeX` is the schema file's own `encode`: this case pins the schema file (and its
+  // inputs) to the frozen bytes; what the contracts read, emit and send is held by the cases below (review T-5).
+  it("encoder golden: the frozen schema file, every message and event, byte for byte", () => {
     for (const key of Object.keys(FIXED)) {
       const name = schemaOf(key);
       const frozen = encode(name, FIXED[key]);
@@ -283,6 +286,59 @@ describe("golden layouts (frozen from Tact 1.6.13)", () => {
         "TradeSettled",
       ].sort(),
     );
+  });
+
+  it("sent golden: what the contracts send to third parties (TEP-74 / TEP-89) decodes strictly in its frozen layout (review T-5)", async () => {
+    const w = await world();
+    const { relayer, aw, alice, bob, token } = w;
+    const SENT: Record<number, string> = {
+      0x7362d09c: "JettonNotification",
+      0xd53276db: "JettonExcesses",
+      0x7bdd97de: "JettonBurnNotification",
+      0xd1735400: "TakeWalletAddress",
+    };
+    const seen = new Set<string>();
+    const check = (txs: any[]) => {
+      for (const t of txs)
+        for (const m of t.outMessages.values()) {
+          if (m.info.type !== "internal" || m.body.beginParse().remainingBits < 32) continue;
+          const name = SENT[m.body.beginParse().preloadUint(32)];
+          if (!name) continue;
+          expect([name, hex(encode(name, decode(name, m.body)))]).toEqual([name, hex(m.body)]);
+          seen.add(name);
+        }
+    };
+    // a plain transfer by the owner: the payee's notification and the excess to the response address
+    const transfer = encode("JettonTransfer", {
+      queryId: 7n,
+      amount: 1n,
+      destination: bob.address,
+      responseDestination: alice.address,
+      customPayload: null,
+      forwardTonAmount: toNano("0.01"),
+      forwardPayload: FIXED.JettonTransfer.forwardPayload,
+    });
+    check((await w.raw(alice.address, aw.address, transfer)).transactions);
+    // a burn: the wallet's notification to the master (and the master's excess)
+    const burn = encode("JettonBurn", {
+      queryId: 8n,
+      amount: 1n,
+      responseDestination: alice.address,
+      customPayload: null,
+    });
+    check((await w.raw(alice.address, aw.address, burn)).transactions);
+    // TEP-89 discovery: the master's answer, with and without the owner
+    for (const includeAddress of [true, false])
+      check(
+        (
+          await w.raw(
+            relayer.address,
+            token.address,
+            encode("ProvideWalletAddress", { queryId: 9n, ownerAddress: bob.address, includeAddress }),
+          )
+        ).transactions,
+      );
+    expect([...seen].sort()).toEqual(Object.values(SENT).sort());
   });
 
   it("getter shape golden: every getter's stack (types, slot count) on a fixed state", async () => {

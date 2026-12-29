@@ -5,3 +5,4 @@
 **Why.** A third-party RPC can forge every read.
 **Cost if wrong.** One extra call per token and chain.
 **Source.** [history/specs/2026-10-06-scaas-app-design.md](../history/specs/2026-10-06-scaas-app-design.md) line 127.
+Change (2026-12-02, through NET-ALL-0022's Change of that day; owner: yes; status: BUILT on branch `chain-uid-derived` (plan T4, 0dbc08687, UNAUDITED); spec `superpowers/specs/2026-12-02-chain-uid-derived.md`): EVM and Hedera: the word derived from block 0 and the chain id must equal the chain profile's `chain_uid`; old, the block 0 hash.

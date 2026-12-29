@@ -14,7 +14,9 @@ use scaas_ua::wallet::tree::{
     self, CommitInput, PathlessInput, PreparedCommit, Replay, TargetKey, TreeDevice, TreePrepared,
     TreeReader, View, PQCHAT_TREE,
 };
-use scaas_ua::wallet::tree_public::{Add, KemRecord, Remove};
+/// ARCH-POS-0033: a commit's list lands in pages of this many entries (`scaas-ua`'s, the contract's `PqChatTypes.PATH_PAGE`).
+pub use scaas_ua::wallet::tree_public::PATH_PAGE;
+use scaas_ua::wallet::tree_public::{path_page_hashes, Add, KemRecord, Remove};
 use serde_json::Value;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -166,6 +168,8 @@ impl TreeReader for Snap<'_> {
                         pk => KemKey::from_kem_pk(&pk).ok()?,
                     },
                     kem_pk_hash: h32(&x.kem_pk_hash).ok()?,
+                    // `registrationOf` answers it empty always (ZAP-0054)
+                    payment_kems: vec![],
                 },
                 unhex(&x.pop).ok()?,
             )),
@@ -288,7 +292,11 @@ fn sig_of(s: &UASig) -> AppUaSig {
 
 alloy::sol! {
     struct TreeKemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-    struct TreeUAAttrs { bytes pqzKey; bytes32 pqzPopHash; TreeKemKey kem; bytes32 kemPkHash; }
+    struct TreeInnerSig { uint16 index; bytes sig; }
+    struct TreeMemberSig { uint16 index; TreeInnerSig[] members; bytes sig; }
+    struct TreeUASig { bytes keyData; bytes signature; TreeMemberSig[] members; }
+    struct TreeUAPaymentKemAttr { uint8 family; uint64 version; TreeKemKey kem; TreeUASig sig; }
+    struct TreeUAAttrs { bytes pqzKey; bytes32 pqzPopHash; TreeKemKey kem; bytes32 kemPkHash; TreeUAPaymentKemAttr[] paymentKems; }
     function registrationOf(bytes32 ua) external view returns (uint16 kind, bytes keyData, TreeUAAttrs attrs, bytes pop, bytes pqzPop);
     function kemKeyAt(bytes32 ua, uint64 version) external view returns (TreeKemKey kem, bytes sig);
     function msigStateOf(bytes32 ua) external view returns (uint64 version, uint256 enabled, uint256 accepted);
@@ -656,6 +664,22 @@ impl PqTreeCommit {
     }
 }
 
+impl PqTreeCommitSigned {
+    /// Each page's `hashStruct(PathList)` (ARCH-POS-0033), what every `addPathList` carries as `pageHashes`; their `keccak256`
+    /// is the signed `ctListHash`.
+    pub fn page_hashes(&self) -> Result<Vec<String>, SdkError> {
+        let hs = self
+            .ct_hashes
+            .iter()
+            .map(|h| crate::app_core::hex32(h))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(path_page_hashes(PQCHAT_TREE.typed, &self.ct_targets, &hs)?
+            .iter()
+            .map(|h| hex(h))
+            .collect())
+    }
+}
+
 /// A tree exit (`PqChatTreeLeave`, `PqChatTreeRemove`) prepared for its signature: review, digest, the record by name.
 pub struct PqTreeExit {
     pub review: Vec<(String, String)>,
@@ -753,6 +777,9 @@ pub struct PqTreeReplay {
     pub since_path: u32,
     pub path_bound: u32,
     pub path_warning: bool,
+    /// the session's `groupMode` 2 (path-less Adds) and its `treeLeaves` (ARCH-POS-0033)
+    pub pathless_adds: bool,
+    pub tree_leaves: u32,
     /// the head's admin list, from the walk (also on a resume that finds no new epoch, fable-D-3)
     pub head_admins: Vec<String>,
     /// whether the device holds the head's epoch (its handle with `next`, inside `scaas-ua`): a path-less Add can be built
@@ -813,13 +840,18 @@ impl AppCore {
         if let Some(o) = session.as_object_mut() {
             o.entry("pathRefreshBound")
                 .or_insert(Value::from(PATH_REFRESH_BOUND_DEFAULT));
+            // ARCH-POS-0033: a session of 512 when the caller names no size
+            o.entry("treeLeaves").or_insert(Value::from(512));
         }
-        if session.get("groupMode").and_then(Value::as_u64) != Some(1)
-            || session
-                .get("creator")
-                .and_then(Value::as_str)
-                .and_then(|c| h32(c).ok())
-                != Some(me)
+        // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-0033)
+        if !matches!(
+            session.get("groupMode").and_then(Value::as_u64),
+            Some(1 | 2)
+        ) || session
+            .get("creator")
+            .and_then(Value::as_str)
+            .and_then(|c| h32(c).ok())
+            != Some(me)
         {
             return Err(SdkError::Argument);
         }
@@ -1154,7 +1186,7 @@ impl AppCore {
     }
 
     /// Test-only (feature `vectors`, never in a release build): [`AppCore::pqchat_tree_replay`] (resumed from `from` when
-    /// given, [`AppCore::pqchat_tree_resume`]) by a vector device's KEM key (`kemSeed`, 96 B, as `tree-secrets.json` lays it
+    /// given, [`AppCore::pqchat_tree_resume`]) by a vector device's KEM key (`kemSeed`, 96 B, as `tree-secrets/` lays it
     /// out) instead of a wallet key; `K` handles in `seed`'s arena.
     #[cfg(feature = "vectors")]
     #[allow(clippy::too_many_arguments)]
@@ -1254,6 +1286,8 @@ impl AppCore {
                 review: r.review.clone(),
                 since_path: r.since_path,
                 path_bound: r.pin.tree.path_bound,
+                pathless_adds: r.pathless_adds,
+                tree_leaves: r.tree_leaves,
                 path_warning: r.path_warning,
                 head_admins: r.head_admins.iter().map(|a| hex(a)).collect(),
                 holds_head: r.head.is_some(),
@@ -1289,14 +1323,16 @@ impl AppCore {
             .count())
     }
 
-    /// `chain`'s limits for a tree plan: the latest block's gas limit (read by RPC, failed over) and the chain profile's regular
-    /// gas cap of a transaction (EIP-7825; none assumed when the chain profile names none, as the SDK's quote).
+    /// `chain`'s limits for a tree plan, the SDK's quote's two caps (ARCH-POS-0033; wave-2 review B-6): the total, the latest
+    /// block's gas limit (read by RPC, failed over) or `Limits::max_gas` where lower; the regular, the lower of the chain
+    /// profile's cap of a transaction (EIP-7825) and `Limits::max_regular_gas` (none assumed where neither names one).
     pub async fn pqchat_tree_limits(&self, chain: &str) -> Result<PqLimits, SdkError> {
         let (chain_profile, _, pool) = crate::op::evm(&self.sdk, chain)?;
         let block = pool.block_gas().await.map_err(crate::op::sim)?;
+        let limits = &self.sdk.limits;
         Ok(PqLimits {
-            block: block.limit,
-            tx_regular: chain_profile.tx_gas_cap,
+            block: limits.max_gas.map_or(block.limit, |m| m.min(block.limit)),
+            tx_regular: crate::op::quote::regular_cap(limits, &chain_profile),
         })
     }
 }
@@ -1350,8 +1386,9 @@ pub struct PqKindRow {
 }
 
 /// A chain's tree gas rows (release data; `gas/pqchat-tree.json` is the forge reference): never a figure in code (the
-/// SDK's gas-table rule). Each transaction's limit is still its estimate at send time; these rows plan and quote. The
-/// record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
+/// SDK's gas-table rule). These rows plan and quote: a tree transaction's limit is the larger of its estimate and the rows'
+/// figure × 1.05, its regular bound the rows' regular part plus the estimate's excess (`AppCore::prepare_app_call_measured`,
+/// owner 2026-12-01). The record and the completion are sized by what they do: a tree term per path target, per Add, per Remove, per admin and per
 /// KiB of `sealedInfo` above the reference's one each (B-1, B-2, B-3 of the T4-T9 review).
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1422,6 +1459,8 @@ pub struct PqCommitShape {
     pub cts: u64,
     pub keys: u64,
     pub adds: u64,
+    /// the session's `treeLeaves` (512 or 1,024; 0 reads as 512): its changes per commit (ARCH-POS-0033)
+    pub leaves: u32,
 }
 
 impl PqCommitShape {
@@ -1430,7 +1469,29 @@ impl PqCommitShape {
     }
 }
 
-/// One planned transaction: the entry, its first index and count (ciphertexts, wraps), and its gas.
+/// ARCH-POS-0033 (owner 2026-11-30): at 512 leaves an ML-DSA-87 author's commit carries at most 16 Adds (the worst Adds commit
+/// at 20 changes was 17.03 M regular, over 2^24, and is 16.55 M since CTR-UA-0079's key check, over the cap less the margin; the
+/// contract keeps 20).
+pub const MLDSA87_ADDS_512: u64 = 16;
+
+/// The most Adds one commit of `s` may carry whatever the gas: the session's changes per commit (`scaas-ua`'s
+/// `changes_max`: 20 at 512 leaves, 8 at 1,024) less its Removes; at 512 an ML-DSA-87 author at most [`MLDSA87_ADDS_512`].
+pub fn adds_cap(signer: &str, s: &PqCommitShape) -> u64 {
+    let leaves = if s.leaves == 0 { 512 } else { s.leaves };
+    let cap =
+        (scaas_ua::wallet::tree_public::changes_max(leaves) as u64).saturating_sub(s.removes());
+    if leaves <= 512 && signer == "mldsa87" {
+        cap.min(MLDSA87_ADDS_512)
+    } else {
+        cap
+    }
+}
+
+/// A commit whose Removes leave no room for one Add in the session's changes per commit ([`adds_cap`]).
+pub const NO_ADD_ROOM: &str = "no room for an Add in the session's changes per commit";
+
+/// One planned transaction: the entry, its first index and count (ciphertexts, wraps; for `addPathList` the page's index
+/// and its entries, ARCH-POS-0033), and its gas.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PqTreeTx {
     pub entry: &'static str,
@@ -1526,9 +1587,19 @@ fn completion_gas(g: &PqTreeGas, s: &PqCommitShape) -> PqGas {
         .add(g.completion_per_remove.times(s.removes()))
 }
 
-/// The plan of a commit (spec §13, C37): the whole commit in one transaction when it fits; else the record alone, the list,
-/// the node keys, the ciphertexts but one and the wraps (in chunks that fit), and the held ciphertext (else the last wrap)
-/// alone with the completion. A commit with no piece is one transaction by its own row. A required piece that does not fit
+/// The list's pages (ARCH-POS-0033): each page's index, entries and gas, the list row at its entries.
+fn list_pages(g: &PqTreeGas, cts: u64) -> impl Iterator<Item = (u64, u64, PqGas)> + '_ {
+    let per = PATH_PAGE as u64;
+    (0..cts.div_ceil(per)).map(move |p| {
+        let k = per.min(cts - p * per);
+        (p, k, g.list.at(k))
+    })
+}
+
+/// The plan of a commit (spec §13, C37): the whole commit in one transaction when it fits and its list is at most one page
+/// (ARCH-POS-0033: `commit` refuses a longer list inline); else the record alone, the list page by page, the node keys, the
+/// ciphertexts but one and the wraps (in chunks that fit), and the held ciphertext (else the last wrap) alone with the
+/// completion. A commit with no piece is one transaction by its own row. A required piece that does not fit
 /// refuses the operation by name with its figures.
 pub fn plan_commit(
     g: &PqTreeGas,
@@ -1563,7 +1634,8 @@ pub fn plan_commit(
         .add(at(&g.cts, s.cts))
         .add(g.wrap.times(s.adds))
         .add(completion);
-    if l.fits(whole) {
+    // ARCH-POS-0033: `commit` takes the list inline only as one page; a longer one goes by `addPathList` pages
+    if s.cts <= PATH_PAGE as u64 && l.fits(whole) {
         let mut p = one(whole);
         p.completion = completion;
         p.dearest_last = pieces(g, l, s, record).map_or(whole, |x| x.dearest_last);
@@ -1587,8 +1659,8 @@ pub fn margined(l: PqLimits) -> PqLimits {
 }
 
 /// The most Adds of `s` one commit takes within the margined limits (`s` with that many Adds, its Removes, admins, info and
-/// pieces as they are): what an app suggests ("at most N Adds per transaction"). A shape with no Add: 0. Not even one Add:
-/// the refusal by name of the one-Add commit.
+/// pieces as they are) and within [`adds_cap`]: what an app suggests ("at most N Adds per transaction"). A shape with no
+/// Add: 0. Not even one Add: the refusal by name of the one-Add commit ([`NO_ADD_ROOM`] when the cap leaves none).
 pub fn adds_per_commit(
     g: &PqTreeGas,
     l: PqLimits,
@@ -1601,8 +1673,17 @@ pub fn adds_per_commit(
         changes: s.removes() + n,
         ..*s
     };
+    let cap = adds_cap(signer, s);
+    if s.adds > 0 && cap == 0 {
+        return Err(PqTreeRefused {
+            what: NO_ADD_ROOM,
+            asked: s.changes,
+            regular: 0,
+            limits: (l.block, l.tx_regular),
+        });
+    }
     let mut best = 0;
-    for n in 1..=s.adds {
+    for n in 1..=s.adds.min(cap) {
         match plan_commit(g, m, signer, &with(n)) {
             Ok(_) => best = n,
             Err(e) if n == 1 => return Err(e),
@@ -1632,8 +1713,8 @@ pub fn split_adds(
     Ok(out)
 }
 
-/// The split plan of `s` with the record's gas `record` (C37): the record, the list, the node keys, the ciphertexts but one
-/// and the wraps in chunks that fit, the held piece with the completion. Also the fallback of a one-transaction plan whose
+/// The split plan of `s` with the record's gas `record` (C37): the record, the list's pages in order, the node keys, the
+/// ciphertexts but one and the wraps in chunks that fit, the held piece with the completion. Also the fallback of a one-transaction plan whose
 /// record another sender stored (fable-r2-9), with `record` zero.
 fn pieces(
     g: &PqTreeGas,
@@ -1641,18 +1722,17 @@ fn pieces(
     s: &PqCommitShape,
     record: PqGas,
 ) -> Result<PqTreePlan, PqTreeRefused> {
-    let list = if s.cts > 0 {
-        g.list.at(s.cts)
-    } else {
-        PqGas::default()
-    };
+    // the dearest page: the first (a full one, or the whole list when shorter)
+    let list = list_pages(g, s.cts)
+        .next()
+        .map_or(PqGas::default(), |x| x.2);
     let keys = if s.keys > 0 {
         g.keys.at(s.keys)
     } else {
         PqGas::default()
     };
     let completion = completion_gas(g, s);
-    // the dearest piece if it were last: the node keys (or the list) with the completion
+    // the dearest piece if it were last: the node keys (or a page of the list) with the completion
     let dearest_last = if keys.asked() >= list.asked() {
         keys
     } else {
@@ -1663,21 +1743,17 @@ fn pieces(
         return Err(refused("the commit (no piece: one transaction)", record, l));
     }
     let mut txs = Vec::new();
-    for (entry, gas, n) in [
-        ("commit", record, 1),
-        ("addPathList", list, s.cts),
-        ("addPathKeys", keys, s.keys),
-    ] {
-        if n == 0 {
-            continue;
-        }
+    let serial = std::iter::once(("commit", 0, 0, record))
+        .chain(list_pages(g, s.cts).map(|(p, k, x)| ("addPathList", p, k, x)))
+        .chain((s.keys > 0).then_some(("addPathKeys", 0, 0, keys)));
+    for (entry, first, count, gas) in serial {
         if !l.fits(gas) {
             return Err(refused(entry, gas, l));
         }
         txs.push(PqTreeTx {
             entry,
-            first: 0,
-            count: 0,
+            first,
+            count,
             gas,
         });
     }
@@ -1724,6 +1800,8 @@ pub fn deferred_cost(g: &PqTreeGas, owed_ciphertexts: u64) -> PqGas {
 /// is not visible: the contract's order decides) and a `try` is left; otherwise a path commit with the Adds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct PqPathlessCheck {
+    /// the session's `groupMode` 2 (ARCH-POS-0033): in mode 1 every commit carries its path
+    pub pathless_adds: bool,
     pub holds_head: bool,
     pub owed: u32,
     pub gone_admin: bool,
@@ -1739,6 +1817,9 @@ pub struct PqPathlessCheck {
 impl PqPathlessCheck {
     /// The path-less form is offered (`Ok`); else the reason the path form is built.
     pub fn form(&self) -> Result<(), &'static str> {
+        if !self.pathless_adds {
+            return Err("the session carries a path on every commit (groupMode 1)");
+        }
         if !self.holds_head {
             return Err("the device does not hold the head's epoch");
         }
@@ -1805,7 +1886,8 @@ fn chunk(
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PqTreeLanded {
     pub record: bool,
-    pub list: bool,
+    /// the list's pages landed (ARCH-POS-0033: in order, so a count; `pathListOf`'s entries in pages of [`PATH_PAGE`])
+    pub list_pages: u64,
     pub keys: bool,
     pub cts: Vec<bool>,
     pub wraps: Vec<bool>,
@@ -1818,7 +1900,8 @@ pub struct PqTreeLanded {
 pub enum PqTreeNext {
     /// send this (the planned transaction's entry and range)
     Send(PqTreeTx),
-    /// wait: the one before is not final (the list and the node keys go one by one), or the last piece is not final yet
+    /// wait: the one before is not final (the list's pages and the node keys go one by one), or the last piece is not final
+    /// yet
     Wait,
     /// complete at the final block
     Done,
@@ -1829,11 +1912,11 @@ pub enum PqTreeNext {
 
 /// The next send of `plan` on `landed` (at the latest block) with `fin` (at the final block). Done only when the epoch is
 /// complete at the final block (C-1 of the T4-T9 review): a one-transaction plan whose record another sender stored goes on
-/// through the piece entries (fable-r2-9). Otherwise the first transaction not landed: the record, the list and the node
-/// keys each once the one before is final, the held piece once every other is final. When the held piece was landed by
-/// another sender first, the piece left last pays the completion: a chunk sends all but one item first and the last one
-/// alone; an indivisible piece (the list, the node keys) or one item that cannot pay it makes the commit void, decided on
-/// the final state.
+/// through the piece entries (fable-r2-9). Otherwise the first transaction not landed: the record, each page of the list in
+/// order and the node keys each once the one before is final (so no ciphertext before its page), the held piece once every
+/// other is final. When the held piece was landed by another sender first, the piece left last pays the completion: a chunk
+/// sends all but one item first and the last one alone; an indivisible piece (a page of the list, the node keys) or one
+/// item that cannot pay it makes the commit void, decided on the final state.
 pub fn next_send(
     g: &PqTreeGas,
     l: PqLimits,
@@ -1858,7 +1941,7 @@ pub fn next_send(
     let at = |v: &[bool], i: u64| v.get(i as usize).copied().unwrap_or(false);
     let is_in = |st: &PqTreeLanded, t: &PqTreeTx| match t.entry {
         "commit" => st.record,
-        "addPathList" => st.list,
+        "addPathList" => t.first < st.list_pages,
         "addPathKeys" => st.keys,
         "addPath" => (t.first..t.first + t.count.max(1)).all(|i| at(&st.cts, i)),
         _ => (t.first..t.first + t.count.max(1)).all(|i| at(&st.wraps, i)),
@@ -1898,12 +1981,13 @@ pub fn next_send(
     };
     let all_final = |upto: usize| plan.txs.iter().take(upto).all(|x| is_in(fin, x));
     let last_left = left.len() == 1;
-    // the record, the list and the node keys, and the last piece left (the held one), each once every one before is final
+    // the record, the list's pages and the node keys, and the last piece left (the held one), each once every one before
+    // is final
     if (serial(t) || last_left) && !all_final(first) {
         return PqTreeNext::Wait;
     }
     if !serial(t) && !last_left && first != held {
-        // a ciphertext or wrap chunk goes once the record, the list and the node keys are final
+        // a ciphertext or wrap chunk goes once the record, every page of the list and the node keys are final
         if !plan.txs.iter().filter(|x| serial(x)).all(|x| is_in(fin, x)) {
             return PqTreeNext::Wait;
         }
@@ -1945,19 +2029,30 @@ pub fn next_send(
     })
 }
 
+/// The creation's gas in one transaction (owner 2026-11-25): the session record of `keys` member keys with as many wraps and
+/// `admins` admins, signed by a key of kind `signer` (its verify and signature); the figure the payer's call is quoted from
+/// (owner 2026-12-01, the tree-creation ruling: `AppCore::prepare_app_call_measured`). `NO_KIND_ROW` for a kind the rows do
+/// not name.
+pub fn creation_gas(
+    g: &PqTreeGas,
+    signer: &str,
+    keys: u64,
+    admins: u64,
+) -> Result<PqGas, PqTreeRefused> {
+    Ok(g.creation
+        .at(keys)
+        .add(g.creation_per_admin.times(admins.saturating_sub(1)))
+        .add(kind_gas(g, signer)?))
+}
+
 /// The largest creation that fits one transaction (owner 2026-11-25): the session record of `k` member keys with its `k`
 /// wraps and `admins` admins, measured as one transaction (B-13), within the chain's limits; 0 when not even one fits.
 pub fn create_cap(g: &PqTreeGas, l: PqLimits, signer: &str, admins: u64) -> u64 {
-    let Ok(k) = kind_gas(g, signer) else {
-        return 0;
-    };
     let mut best = 0;
     for n in 1..=512u64 {
-        let gas = g
-            .creation
-            .at(n)
-            .add(g.creation_per_admin.times(admins.saturating_sub(1)))
-            .add(k);
+        let Ok(gas) = creation_gas(g, signer, n, admins) else {
+            return 0;
+        };
         if !l.fits(gas) {
             break;
         }
@@ -1982,6 +2077,7 @@ mod tests {
     #[test]
     fn pathless_form_and_its_plan() {
         let ok = PqPathlessCheck {
+            pathless_adds: true,
             holds_head: true,
             owed: 0,
             gone_admin: false,
@@ -1994,7 +2090,15 @@ mod tests {
             tries_left: true,
         };
         assert_eq!(ok.form(), Ok(()));
-        let no: [(PqPathlessCheck, &str); 9] = [
+        let no: [(PqPathlessCheck, &str); 10] = [
+            // ARCH-POS-0033: mode 1 carries a path on every commit
+            (
+                PqPathlessCheck {
+                    pathless_adds: false,
+                    ..ok
+                },
+                "groupMode 1",
+            ),
             (
                 PqPathlessCheck {
                     holds_head: false,
@@ -2106,6 +2210,7 @@ mod tests {
             cts: 3,
             keys: 2,
             adds: 0,
+            leaves: 512,
         }
     }
     fn bounds() -> PqCommitShape {
@@ -2116,7 +2221,52 @@ mod tests {
             cts: 511,
             keys: 9,
             adds: 20,
+            leaves: 512,
         }
+    }
+
+    /// ARCH-POS-0033 (owner 2026-11-30): the tree's size caps a commit whatever the gas. At 1,024 leaves at most 8 changes: 20
+    /// cheap Adds (a warm tree, nothing else) split 8 + 8 + 4, and with 3 Removes 5 Adds a commit; at 512 the same Adds are one
+    /// commit with ML-DSA-65 (20 changes) and 16 + 4 with an ML-DSA-87 author; Removes filling the 8 leave no Add: refused by
+    /// name. Controls: `leaves` 0 reads as 512; a 512 ML-DSA-65 commit of 20 cheap Adds is one.
+    #[test]
+    fn the_trees_size_caps_the_adds_per_commit() {
+        let g = rows();
+        let cheap = |leaves, adds, changes| PqCommitShape {
+            changes,
+            admins: 0,
+            info: 0,
+            cts: 0,
+            keys: 0,
+            adds,
+            leaves,
+        };
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(1024, 20, 20)),
+            Ok(vec![8, 8, 4])
+        );
+        assert_eq!(
+            adds_per_commit(&g, L60, "mldsa65", &cheap(1024, 20, 23)),
+            Ok(5)
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(512, 20, 20)),
+            Ok(vec![20])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa65", &cheap(0, 20, 20)),
+            Ok(vec![20])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa87", &cheap(512, 20, 20)),
+            Ok(vec![16, 4])
+        );
+        assert_eq!(
+            split_adds(&g, L60, "mldsa87", &cheap(512, 16, 16)),
+            Ok(vec![16])
+        );
+        let e = adds_per_commit(&g, L60, "mldsa65", &cheap(1024, 1, 9)).unwrap_err();
+        assert_eq!(e.what, NO_ADD_ROOM);
     }
 
     /// Owner 2026-11-27 (CTR-CHAT-0027): the worst case's 20 Adds split into 16 + 4, each commit planned within the cap less
@@ -2150,8 +2300,9 @@ mod tests {
             .unwrap()
             .regular,
             // the path-less delta P4's rows (gas/pqchat-tree.json regenerated: the record's two fields): 16,310,179 ->
-            // 16,314,102, under the margined cap 16,357,786
-            16_314_102
+            // 16,314,102; gas-8037 T4 (the rows on the paged list): 16,314,102 -> 16,316,364; the KEM key check of
+            // CTR-UA-0079 at 18,984 less an Add: 16,316,364 -> 16,012,572, under the margined cap 16,357,786
+            16_012_572
         );
         let sixteen = PqCommitShape {
             adds: 16,
@@ -2185,15 +2336,32 @@ mod tests {
             "{e:?}"
         );
         // at 60 M the bound commit plans with ML-DSA-65, in C37's order, the held ciphertext last and alone; with ML-DSA-87 its
-        // record alone is over 2^24 by the rows (20 Adds on 511 targets measured at 16.58 M with the verify, 32 admins and
-        // 4,124 B of info adding 0.34 M), refused by name
-        let e = plan_commit(&g, L60, "mldsa87", &bounds()).unwrap_err();
-        assert!(e.what == "commit" && e.regular > 1 << 24, "{e:?}");
+        // record (20 Adds on 511 targets, 32 admins, 4,124 B of info) is 16,553,892 by the rows since the KEM key check of
+        // CTR-UA-0079: under 2^24, over the cap less the margin, which refuses it by name (`split_adds` sends 16 + 4)
+        let p = plan_commit(&g, L60, "mldsa87", &bounds()).unwrap();
+        assert_eq!(
+            (p.txs[0].entry, p.txs[0].gas.regular),
+            ("commit", 16_553_892)
+        );
+        let m = margined(L60);
+        let e = plan_commit(&g, m, "mldsa87", &bounds()).unwrap_err();
+        assert!(
+            e.what == "commit" && e.regular > m.tx_regular.unwrap(),
+            "{e:?}"
+        );
         let p = plan_commit(&g, L60, "mldsa65", &bounds()).unwrap();
         let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
+        // ARCH-POS-0033: the 511 targets' list in four pages
         assert_eq!(
-            &names[..3],
-            &["commit", "addPathList", "addPathKeys"],
+            &names[..6],
+            &[
+                "commit",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathKeys"
+            ],
             "{names:?}"
         );
         let last = p.txs.last().unwrap();
@@ -2216,7 +2384,7 @@ mod tests {
         let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: false,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2230,7 +2398,8 @@ mod tests {
             ),
             x => panic!("{x:?}"),
         }
-        // the record stored by an earlier send: the next is the list, then (once final) the node keys
+        // the record stored by an earlier send: the next is the list (its four pages one by one, a_missing_middle_page_is_
+        // the_next_send), then (once final) the node keys
         landed = PqTreeLanded {
             record: true,
             cts: vec![false; 511],
@@ -2241,13 +2410,13 @@ mod tests {
         assert!(
             matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPathList")
         );
-        landed.list = true;
+        landed.list_pages = 4;
         assert_eq!(
             next_send(&g, L60, &p, &s, &landed, &fin),
             PqTreeNext::Wait,
             "the list not final"
         );
-        fin.list = true;
+        fin.list_pages = 4;
         assert!(
             matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPathKeys")
         );
@@ -2265,7 +2434,7 @@ mod tests {
         // the control: everything but the held ciphertext landed and final, then it goes, then done
         landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2287,6 +2456,120 @@ mod tests {
         assert_eq!(
             next_send(&g, L60, &p, &s, &landed, &landed.clone()),
             PqTreeNext::Done
+        );
+    }
+
+    /// ARCH-POS-0033: the list goes in pages of `PATH_PAGE` (128) entries, one `addPathList` each, in order: 300 targets plan
+    /// three (128, 128, 44), each `first` its page and `count` its entries, each priced by the list row at its entries, after
+    /// the record and before the node keys.
+    #[test]
+    fn a_list_of_300_plans_three_pages() {
+        let g = rows();
+        let s = PqCommitShape {
+            cts: 300,
+            ..bounds()
+        };
+        let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+        let names: Vec<&str> = p.txs.iter().map(|t| t.entry).collect();
+        assert_eq!(
+            &names[..5],
+            &[
+                "commit",
+                "addPathList",
+                "addPathList",
+                "addPathList",
+                "addPathKeys"
+            ],
+            "{names:?}"
+        );
+        let pages: Vec<(u64, u64, PqGas)> = p
+            .txs
+            .iter()
+            .filter(|t| t.entry == "addPathList")
+            .map(|t| (t.first, t.count, t.gas))
+            .collect();
+        assert_eq!(
+            pages,
+            vec![
+                (0, 128, g.list.at(128)),
+                (1, 128, g.list.at(128)),
+                (2, 44, g.list.at(44))
+            ]
+        );
+        // a list of one page may go inline in one transaction; one of 129 never does, whatever the block (the contract
+        // refuses it inline)
+        let huge = PqLimits {
+            block: 1 << 40,
+            tx_regular: None,
+        };
+        let small = |cts| PqCommitShape { cts, ..plain() };
+        assert_eq!(
+            plan_commit(&g, huge, "mldsa65", &small(128))
+                .unwrap()
+                .txs
+                .len(),
+            1
+        );
+        let p = plan_commit(&g, huge, "mldsa65", &small(129)).unwrap();
+        let pages: Vec<(u64, u64)> = p
+            .txs
+            .iter()
+            .filter(|t| t.entry == "addPathList")
+            .map(|t| (t.first, t.count))
+            .collect();
+        assert_eq!(pages, vec![(0, 128), (1, 1)], "{p:?}");
+        // a list of exactly one page, and of 129: one page more
+        for (n, k) in [(128, 1), (129, 2)] {
+            let s = PqCommitShape { cts: n, ..bounds() };
+            let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+            assert_eq!(
+                p.txs.iter().filter(|t| t.entry == "addPathList").count(),
+                k,
+                "{n}"
+            );
+        }
+    }
+
+    /// ARCH-POS-0033: the pages land in order, each once the one before is final: a missing middle page is the next send, and
+    /// nothing of a later page (the next page, the node keys, a ciphertext) leaves before it is final.
+    #[test]
+    fn a_missing_middle_page_is_the_next_send() {
+        let g = rows();
+        let s = PqCommitShape {
+            cts: 300,
+            ..bounds()
+        };
+        let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
+        let mut landed = PqTreeLanded {
+            record: true,
+            list_pages: 1,
+            cts: vec![false; 300],
+            wraps: vec![false; 20],
+            ..Default::default()
+        };
+        let mut fin = landed.clone();
+        match next_send(&g, L60, &p, &s, &landed, &fin) {
+            PqTreeNext::Send(t) => assert_eq!((t.entry, t.first, t.count), ("addPathList", 1, 128)),
+            x => panic!("{x:?}"),
+        }
+        // page 1 landed, not final: page 2 waits
+        landed.list_pages = 2;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        fin.list_pages = 2;
+        match next_send(&g, L60, &p, &s, &landed, &fin) {
+            PqTreeNext::Send(t) => assert_eq!((t.entry, t.first, t.count), ("addPathList", 2, 44)),
+            x => panic!("{x:?}"),
+        }
+        // the last page landed, not final: neither the node keys nor a ciphertext leaves
+        landed.list_pages = 3;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        // the node keys landed by another sender too: still no ciphertext before the last page is final
+        landed.keys = true;
+        fin.keys = true;
+        assert_eq!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Wait);
+        fin.list_pages = 3;
+        assert!(
+            matches!(next_send(&g, L60, &p, &s, &landed, &fin), PqTreeNext::Send(t) if t.entry == "addPath")
         );
     }
 
@@ -2337,6 +2620,7 @@ mod tests {
             cts: 0,
             keys: 0,
             adds: 0,
+            leaves: 512,
         };
         for kind in ["mldsa65", "mldsa87"] {
             let p = plan_commit(&g, L60, kind, &s).unwrap_or_else(|e| panic!("{kind}: {e:?}"));
@@ -2414,6 +2698,7 @@ mod tests {
             cts: 0,
             keys: 0,
             adds: 0,
+            leaves: 512,
         }
     }
 
@@ -2459,7 +2744,7 @@ mod tests {
         let p = plan_commit(&g, L60, "mldsa65", &s).unwrap();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],
@@ -2504,7 +2789,7 @@ mod tests {
             .clone();
         let mut landed = PqTreeLanded {
             record: true,
-            list: true,
+            list_pages: 4,
             keys: true,
             cts: vec![true; 511],
             wraps: vec![true; 20],

@@ -26,14 +26,19 @@ pub(crate) fn urandom_i64(
     }
     let nb = log2mod as usize;
     let mut st = Rng::new(seed, dom);
-    let mut out = Vec::new();
+    // early audit 2026-12-02 (Codex PQL-3): one buffer of the first (largest) refill's length, its stream bytes
+    // cleared before each shorter refill and on drop
+    let mut out = crate::Wiped(Vec::new());
+    out.try_reserve((nb * vec.len()).div_ceil(8))
+        .map_err(|_| Error::Memory)?;
+    crate::name_buf(&*out);
     let mut k = 0;
     while k < vec.len() {
         let l = vec.len() - k;
         let outlen = (nb * l).div_ceil(8);
+        crate::wipe(&mut out[..]);
         out.clear();
-        out.try_reserve(outlen).map_err(|_| Error::Memory)?;
-        out.resize(outlen, 0);
+        out.resize(outlen, 0); // within the reserved capacity: no reallocation
         st.urandom(&mut out)?;
         for i in 0..l {
             let mut t = 0i64;

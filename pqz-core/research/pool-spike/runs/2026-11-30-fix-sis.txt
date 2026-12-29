@@ -1,0 +1,27 @@
+PQZ anonymity spike, review fix round, extra (i): the SIS (Ajtai) tree path in the Ligero copy at n2304-kmax4096
+command: ... --features set-n2304-kmax4096,fixed-seed --bin pool_measure -- --insert 5545492 --sis; tree: 602969076
+the path alone (a withdraw adds its leaf, nullifier and conservation rows); the output decomposition not proven canonical
+(as the H2 sizing): a lower bound. Execution [estimate]: H2's scalar upper 123,519 gas per node + 100,000.
+
+preset n 45752 k 952 t 120 l 831; precompile 3322000 [estimate: the R_REG row]; cap 2^24 with 1000000 headroom
+reference R_REG (crate) | rows 63 | own rows 8 | t own l 797760
+reference R_TX (crate) | rows 124 | own rows 16 | t own l 1595520
+SIS path, n = 1 (64 coefficients of 46 bits), A of 92 ring elements
+depth | rows m | bound | regular gas at the bound | fits
+1 | 20 | 176728 | 11362968 | true
+2 | 39 | 190408 | 12238488 | true
+3 | 55 | 201928 | 12975768 | true
+4 | 74 | 215608 | 13851288 | true
+5 | 90 | 227128 | 14588568 | true
+6 | 109 | 240808 | 15464088 | true
+7 | 125 | 252328 | 16201368 | false
+8 | 144 | 266008 | 17076888 | false
+9 | 160 | 277528 | 17814168 | false
+10 | 179 | 291208 | 18689688 | false
+11 | 195 | 302728 | 19426968 | false
+12 | 215 | 317128 | 20348568 | false
+32 | 569 | 572008 | 36660888 | false
+largest depth within 2^24 with 1 M headroom: 6; within 2^24: 7
+relation | rows m | triples | proof bytes | bound | soundness bits | calldata | regular gas | fits | own rows | t own l | / R_REG | sparse terms | tolerance (floor - standard) | precompile price that still fits with headroom
+SIS path, depth 6 | 109 | 65 | 237256 | 240808 | 127.40 | 237840 | 15236760 | yes | 109 | 10869480 | 13.62 | 88320 | 7253206 | 11115662
+SIS path, depth 32 | 569 | 341 | 569064 | 572008 | 127.40 | 569648 | 36472472 | no | 569 | 56740680 | 71.12 | 471040 | 19968496 | floor over the cap

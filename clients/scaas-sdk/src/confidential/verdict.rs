@@ -3,27 +3,30 @@
 //! verifier the token names. The SDK asks the chain profile's verifiers (`ChainProfile.verifiers` with its own policy, owner
 //! 2026-11-19, T16-a) through `scaas-rpc`'s `VerifierClient` and checks the answer before it is attached: every field of the
 //! `PqzVerdict` against the token's state read at the chain profile's final block (`pqzVerifierUA`, `pqzVerifierEpoch`, `psid`, by
-//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the SDK's clock, and its signer: the
+//! `STATE_LAYOUT`, storage only), the statement and proof hashes, `validUntil` against the chain head's time plus
+//! `Limits::verdict_margin_secs` ([`holds`]; OPL-0003, never the device's clock), and its signer: the
 //! verifier UA's registry record read at the same block by the same rules as the words it serves (R1 to R4, owner 2026-11-19,
-//! T16-c), its key the signature's, `UA(key)` the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)`
-//! verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
+//! T16-c), its key the signature's (a stored kind's, `mldsa65` among them, the record's with empty `keyData`, Q15), `UA(key)`
+//! the token's verifier, the signature over `uaMessage(kind, pqz-verdict, digest)` verified by `scaas-ua`. Refused, unreachable or not checking: `VerdictRefused`, and nothing is attached or sent.
 //!
 //! A native-id verifier (an EOA, `UAKinds.inNativeSpace`) signs the registry's `uaAuthDigest(verifier, pqz-verdict, digest)`
 //! (`UARegistry._native`): its code read at the same block must be empty (an account with code answers ERC-1271 by a call, not
 //! checked here) and the low-s ECDSA signature must recover the verifier's address under the token's registry's domain
-//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: the signature is accepted under the
-//! domain of any generation 1 to 16 of that registry (the line's `MAX_GENERATION`); the token's own check decides on chain. An `msig` verifier stays
+//! (P-T16-3). The registry's generation is an immutable of its code, not a storage word: it is read by `generation()` at the
+//! same block (a public view), and the signature is accepted under that generation's domain only, the one the token binds
+//! (core-l0 cx E-8, CTR-UA-0070; a registry that does not answer it: `VerdictRefused`). An `msig` verifier stays
 //! `VerdictRefused` (fail closed). UNAUDITED.
 use super::words::{
-    add, be, class_kind, held_at, map_slot, rec_slot, word, CLASS_TOKEN, PURPOSE, W,
+    add, be, class_kind, code_within, held_at, map_slot, rec_slot, word, CLASS_TOKEN, CODE_MAX, W,
 };
 use crate::op::{addr20, evm, final_block, hex, unhex};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, B256};
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::{ReadAt, ReadError};
+use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz::STATE_LAYOUT;
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 /// The PQZ kinds of the factory record (R5).
 const PQZ_KINDS: [u16; 4] = [4, 5, 12, 13];
@@ -44,14 +47,16 @@ struct Raw {
     /// the token's registry; a native-id verifier's own code
     registry: [u8; 20],
     native_code: Vec<u8>,
+    /// the token's registry's `generation()` for a native-id verifier (cx E-8); `None`: not answered as one word
+    generation: Option<u32>,
 }
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
-fn slot_of(label: &str) -> (W, usize, usize) {
-    let r = STATE_LAYOUT
-        .iter()
-        .find(|r| r.0 == label)
-        .map_or((0, 0, 0), |r| (r.1, r.3, r.4));
+pub(crate) fn slot_of(label: &str) -> (W, usize, usize) {
+    let row = STATE_LAYOUT.iter().find(|r| r.0 == label);
+    // a label the table renamed would read slot 0
+    debug_assert!(row.is_some(), "no field {label}");
+    let r = row.map_or((0, 0, 0), |r| (r.1, r.3, r.4));
     (add(&super::pqz::root(), r.0), r.1, r.2)
 }
 
@@ -63,26 +68,27 @@ async fn fetch(
 ) -> Result<Raw, ReadError> {
     let at = &at;
     let rec = word(pool, at, factory, &rec_slot(&token.into_array())).await?;
-    let code = pool.code_at(at, token).await?.to_vec();
+    let code = code_within(pool, at, token, CODE_MAX).await?;
     let psid = word(pool, at, token, &slot_of("psid").0).await?;
     let verifier = word(pool, at, token, &slot_of("pqzVerifierUA").0).await?;
     let epoch = word(pool, at, token, &slot_of("pqzVerifierEpoch").0).await?;
-    let (mut record, mut key_code, mut registry, mut native_code) =
-        ([0; 32], vec![], [0; 20], vec![]);
+    let (mut record, mut key_code, mut registry, mut native_code, mut generation) =
+        ([0; 32], vec![], [0; 20], vec![], None);
     if native(&verifier) {
-        native_code = pool
-            .code_at(at, Address::from_slice(&verifier[12..]))
-            .await?
-            .to_vec();
+        let who = Address::from_slice(&verifier[12..]);
+        native_code = code_within(pool, at, who, CODE_MAX).await?;
     }
     if let Some((_, env)) = scaas_ua::factory::clone_env(&code) {
         registry = env.registry;
+        if native(&verifier) {
+            generation = generation_of(pool, at, Address::from(env.registry)).await?;
+        }
         // CTR-UA-0070 (review F2): the verifier's record where it is held on the bound registry's line
         let (held, _) = held_at(pool, at, Address::from(env.registry), &verifier).await?;
         record = word(pool, at, held, &map_slot(&verifier, &be(REG_RECORDS_SLOT))).await?;
         let ptr = Address::from_slice(&record[5..25]);
         if !ptr.is_zero() {
-            key_code = pool.code_at(at, ptr).await?.to_vec();
+            key_code = code_within(pool, at, ptr, CODE_MAX).await?;
         }
     }
     Ok(Raw {
@@ -95,7 +101,30 @@ async fn fetch(
         key_code,
         registry,
         native_code,
+        generation,
     })
+}
+
+/// `registry.generation()` at the read's block (cx E-8): `None` for a revert or an answer that is not one word below 2^32.
+async fn generation_of(
+    pool: &EvmPool,
+    at: &ReadAt<B256>,
+    registry: Address,
+) -> Result<Option<u32>, ReadError> {
+    let sel = scaas_ua::keccak256(b"generation()");
+    let data: Vec<u8> = sel.iter().take(4).copied().collect();
+    match pool.call_at(at, registry, data.into()).await {
+        Ok(r) => Ok(<[u8; 32]>::try_from(r.as_ref())
+            .ok()
+            .filter(|w| w.iter().take(28).all(|b| *b == 0))
+            .map(|w| {
+                w.iter()
+                    .skip(28)
+                    .fold(0u32, |a, b| (a << 8) | u32::from(*b))
+            })),
+        Err(ReadError::Revert { .. }) => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A native id: the top 96 bits zero (`UAKinds.inNativeSpace`).
@@ -136,8 +165,10 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         .map_err(|_| SdkError::Argument)?;
     let (stmt, proof) = (unhex(&r.statement)?, unhex(&r.proof)?);
     let pool = &pool;
+    // core-l0 cx D-7: public state (the token's verifier words, the verifier's record), not a read that feeds a decryption
+    // (CLI-SDK-0010): plain, discovered nodes too
     let a = pool
-        .read_at_block(final_block(&chain_profile), PURPOSE, |at| {
+        .read_at_block(final_block(&chain_profile), Purpose::Plain, |at| {
             fetch(pool, at, factory, Address::from(t))
         })
         .await?;
@@ -162,9 +193,10 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
     if x.verifier == [0; 32] {
         return Err(SdkError::VerdictRefused);
     }
+    // the head's time, read before the verifier is asked
+    let (_, head) = crate::op::head(pool).await?;
     let client = sdk.verifiers(&r.chain)?;
-    let req = json!({"token": hex(&t), "chainId": chain_id, "op": r.op, "statement": r.statement,
-        "proof": r.proof, "pqzVerifierEpoch": epoch});
+    let req = body(&t, chain_id, r, epoch);
     let answer = client
         .verdict(&req)
         .await
@@ -178,9 +210,114 @@ pub(crate) async fn request(sdk: &Sdk, r: &PqzVerdictRequest) -> Result<Value, S
         epoch,
         &stmt,
         &proof,
-        sdk.now(),
+        (head, sdk.limits.verdict_margin_secs),
     )
     .ok_or(SdkError::VerdictRefused)
+}
+
+/// OPL-0003: whether a verdict valid until `until` holds at the chain head's time `head`: `until ≥ head + margin`, the contract
+/// comparing it with the time of a later block.
+pub(crate) fn holds(until: u64, head: u64, margin: u64) -> bool {
+    until >= head.saturating_add(margin)
+}
+
+/// The token's `pqzVerifierEpoch` at the chain profile's final block (core-l0 E-1 / G-4: an attached verdict of another epoch
+/// is asked again before a send).
+pub(crate) async fn epoch(sdk: &Sdk, chain: &str, token: &str) -> Result<u64, SdkError> {
+    let (chain_profile, _, pool) = evm(sdk, chain)?;
+    let t = Address::from(addr20(&token.to_ascii_lowercase())?);
+    let (slot, eb, ew) = slot_of("pqzVerifierEpoch");
+    let (pool, slot) = (&pool, &slot);
+    let a = pool
+        .read_at_block(
+            final_block(&chain_profile),
+            Purpose::Plain,
+            |at| async move { word(pool, &at, t, slot).await },
+        )
+        .await?;
+    Ok(a.value
+        .get(32 - eb - ew..32 - eb)
+        .unwrap_or_default()
+        .iter()
+        .fold(0u64, |a, b| (a << 8) | u64::from(*b)))
+}
+
+/// The body of `POST /v1/pqz-verdict` (VS-0020, VWF-0006).
+fn body(token: &[u8; 20], chain_id: u64, r: &PqzVerdictRequest, epoch: u64) -> Value {
+    json!({"token": hex(token), "chainId": chain_id, "op": r.op, "statement": r.statement, "proof": r.proof,
+        "pqzVerifierEpoch": epoch})
+}
+
+/// The verifier's `op` of a debit: `args` the node job's named fields with `p` and `keyVersion` as numbers, which the verifier
+/// decodes its `uint64`s from (core-l0 cx G-3), `rest` the entry's `amount` and `recipient`, its `unwrap`, or a payment's
+/// `auditorUA`, `auditorKeyVersion` (a number too) and `auditorCheck`.
+pub(super) fn verifier_op(
+    entry: &str,
+    binding: &str,
+    mut args: Map<String, Value>,
+    rest: Map<String, Value>,
+) -> Result<Value, SdkError> {
+    let number = |o: &mut Map<String, Value>, k: &str| {
+        let n = o.get(k).and_then(Value::as_str);
+        let n: u64 = n.and_then(|n| n.parse().ok()).ok_or(SdkError::Internal)?;
+        o.insert(k.into(), json!(n));
+        Ok::<_, SdkError>(())
+    };
+    number(&mut args, "p")?;
+    number(&mut args, "keyVersion")?;
+    let mut op = rest;
+    if op.contains_key("auditorKeyVersion") {
+        number(&mut op, "auditorKeyVersion")?;
+    }
+    op.insert("entry".into(), json!(entry));
+    op.insert("binding".into(), json!(binding));
+    op.insert("args".into(), Value::Object(args));
+    Ok(Value::Object(op))
+}
+
+/// A verifier's answer as read (VWF-0007): a single signer's `{pqzVerdict, pqzVerdictSig}`.
+#[derive(Debug, PartialEq)]
+struct Answer {
+    token: String,
+    chain_id: u64,
+    psid: String,
+    statement_hash: String,
+    proof_hash: String,
+    epoch: u64,
+    valid_until: u64,
+    key_data: Vec<u8>,
+    signature: Vec<u8>,
+}
+
+impl Answer {
+    /// `None`: a field missing or of another form, or a signature with `members` (none is accepted here).
+    fn of(answer: &Value) -> Option<Self> {
+        let (v, s) = (answer.get("pqzVerdict")?, answer.get("pqzVerdictSig")?);
+        let text = |o: &Value, k: &str| Some(o.get(k)?.as_str()?.to_ascii_lowercase());
+        // a number, a decimal string or a `0x` quantity (core-l0 cx G-3: the reference verifier's `uint256 chainId` is `"0x7a69"`)
+        let num = |k: &str| match v.get(k)? {
+            Value::Number(n) => n.as_u64(),
+            Value::String(s) => match s.strip_prefix("0x") {
+                Some(h) => u64::from_str_radix(h, 16).ok(),
+                None => s.parse().ok(),
+            },
+            _ => None,
+        };
+        if !s.get("members")?.as_array()?.is_empty() {
+            return None;
+        }
+        Some(Answer {
+            token: text(v, "token")?,
+            chain_id: num("chainId")?,
+            psid: text(v, "proofSystemId")?,
+            statement_hash: text(v, "statementHash")?,
+            proof_hash: text(v, "proofHash")?,
+            epoch: num("pqzVerifierEpoch")?,
+            valid_until: num("validUntil")?,
+            key_data: unhex(&text(s, "keyData")?).ok()?,
+            signature: unhex(&text(s, "signature")?).ok()?,
+        })
+    }
 }
 
 /// The answer's `PqzVerdict` and its signer checked against the token's state `x` (module doc); `None` on any mismatch.
@@ -194,46 +331,25 @@ fn checked(
     epoch: u64,
     stmt: &[u8],
     proof: &[u8],
-    now: u64,
+    (head, margin): (u64, u64),
 ) -> Option<Value> {
-    let v = answer.get("pqzVerdict")?;
-    let s = answer.get("pqzVerdictSig")?;
-    let str_of = |o: &Value, k: &str| {
-        o.get(k)
-            .and_then(Value::as_str)
-            .map(str::to_ascii_lowercase)
-    };
-    let num = |k: &str| match v.get(k)? {
-        Value::Number(n) => n.as_u64(),
-        Value::String(s) => s.parse().ok(),
-        _ => None,
-    };
-    let fields = [
-        ("token", hex(token)),
-        ("proofSystemId", hex(&x.psid)),
-        ("statementHash", hex(&scaas_ua::keccak256(stmt))),
-        ("proofHash", hex(&scaas_ua::keccak256(proof))),
-    ];
-    if fields
-        .iter()
-        .any(|(k, want)| str_of(v, k).as_deref() != Some(want.as_str()))
-        || num("chainId")? != chain_id
-        || num("pqzVerifierEpoch")? != epoch
-        || num("validUntil")? < now
+    let a = Answer::of(answer)?;
+    if a.token != hex(token)
+        || a.psid != hex(&x.psid)
+        || a.statement_hash != hex(&scaas_ua::keccak256(stmt))
+        || a.proof_hash != hex(&scaas_ua::keccak256(proof))
+        || a.chain_id != chain_id
+        || a.epoch != epoch
+        || !holds(a.valid_until, head, margin)
     {
         return None;
     }
+    // the verdict as the SDK attaches it: `chainId` the checked number, whatever form the verifier gave it (cx G-3)
+    let mut v = answer.get("pqzVerdict")?.clone();
+    v.as_object_mut()?.insert("chainId".into(), json!(chain_id));
+    let v = &v;
     // the signer: a single derived key, the token's verifier, by its registry record at the same block
-    let (key_data, sig) = (
-        unhex(&str_of(s, "keyData")?).ok()?,
-        unhex(&str_of(s, "signature")?).ok()?,
-    );
-    if s.get("members")
-        .and_then(Value::as_array)
-        .is_none_or(|m| !m.is_empty())
-    {
-        return None;
-    }
+    let (key_data, sig) = (a.key_data, a.signature);
     let digest = scaas_ua::wallet::pqz_verdict_typed_data(token, chain_id, uid, v)
         .ok()?
         .digest()
@@ -244,9 +360,8 @@ fn checked(
         let addr: [u8; 20] = x.verifier.get(12..)?.try_into().ok()?;
         let refused = !key_data.is_empty()
             || !x.native_code.is_empty()
-            // the bound registry's generation is an immutable of its code: any of the line's 1..=16 (MAX_GENERATION; the
-            // round's merge review A2), the token's own check deciding on chain
-            || !(1..=16u32).any(|g| {
+            // core-l0 cx E-8: the bound registry's own generation, read at the same block, and no other
+            || !x.generation.is_some_and(|g| {
                 let d = scaas_ua::Domain {
                     generation: g,
                     chain_id,
@@ -262,14 +377,26 @@ fn checked(
         return (!refused).then(|| json!({"pqzVerdict": v, "sig": {"keyData": "0x", "signature": hex(&sig), "members": []}}));
     }
     let kind = u16::from_be_bytes([x.record[30], x.record[31]]);
-    if kind == 0 || x.key_code.split_first() != Some((&0, key_data.as_slice())) {
+    if kind == 0 {
         return None;
     }
-    if scaas_ua::derive_ua(kind, &key_data, false).ok()? != x.verifier {
+    // Q15 (`UARegistry._derived`, CTR-UA-0017): a stored kind's key is its record's and its `keyData` empty, attached so;
+    // any other kind's key data is the record's key
+    let key = if scaas_ua::wallet::stored_kind(kind) {
+        if !key_data.is_empty() {
+            return None;
+        }
+        x.key_code.strip_prefix(&[0])?.to_vec()
+    } else if x.key_code.split_first() == Some((&0, key_data.as_slice())) {
+        key_data.clone()
+    } else {
+        return None;
+    };
+    if scaas_ua::derive_ua(kind, &key, false).ok()? != x.verifier {
         return None;
     }
     let msg = scaas_ua::ua_message(kind, &purpose, &digest).ok()?;
-    if !scaas_ua::verify::verify(kind, &key_data, &msg, &sig, false, false) {
+    if !scaas_ua::verify::verify(kind, &key, &msg, &sig, false, false) {
         return None;
     }
     Some(
@@ -287,3 +414,7 @@ impl super::Confidential {
         self.sdk.spawn(async move { request(&sdk, &r).await }).await
     }
 }
+
+#[cfg(test)]
+#[path = "verdict_wire_tests.rs"]
+mod wire_tests;

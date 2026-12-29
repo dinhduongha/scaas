@@ -172,6 +172,7 @@ def zether_seeds():
             **{k: x[k] for k in ("blob", "memoWords") if k in x},
         }
         out += [zc("openDisclosure", {**ent, "ua": x["to"][0], "kind": "receiver", "index": 0})]
+    out += [zc("auditorRead", r["request"]) for k in ("auditorRead", "auditorReadRefused") for r in st[k]]
     out += [bytes([BOX]) + js(r["box"]) for k in ("cacheBox", "cacheRefusals") for r in load("zether.json")[k]]
     return out
 
@@ -194,7 +195,7 @@ def pqz_seeds():
 
     def header(r):
         f = r["header"]
-        o = {k: f[k] for k in ("chainId", "fee", "sendCounter", "p", "validUntilBlock", "plainUsed")}
+        o = {k: f[k] for k in ("chainId", "fee", "sendCounter", "p", "validUntilBlock", "shieldIn")}
         o.update({k: "0x" + f[k] for k in ("token", "registry")})
         o.update({k: word(f[k]) for k in ("fromUA", "beneficiaryUA", "chainUid", "envelopeBinding") if k in f})
         return o
@@ -212,7 +213,10 @@ def pqz_seeds():
         qc("dec", {"ct": h(t)}),
         qc("dec", {"ct": h(t), "window": 3}),
         qc("proveRegister", {"proofSystemId": pqzl, "kind": 0x0131, "ua": h(bytes(range(32)))}),
-        qc("proveRegister", {"proofSystemId": pqzl, "kind": 0x0130, "ua": h(bytes(32)), "kemPk": "0x01" + "00" * 1600}),
+        qc(
+            "proveRegister",
+            {"proofSystemId": pqzl, "kind": 0x0130, "ua": h(bytes(32)), "kemPk": "0x01" + "00" * 1599 + "09"},
+        ),
         qc("proveKeyRecord", {"proofSystemId": pqzl, "ua": h(bytes(range(32))), "version": 1}),
         qc(
             "rawProveTransfer",
@@ -555,7 +559,7 @@ def regress():
         "zether_cmd/cmd-over-depth-9.bin": bytes([ZCMDS.index("rawProveTransfer")])
         + over(zreq("transfer_bls12381.json"), 8),
         "zether_cmd/box-over-depth-2.bin": bytes([BOX]) + over(load("zether.json")["cacheBox"][0]["box"], 1),
-        # T15: a PQZ command (1 MiB, depth 8) and a cache box (2 MiB, depth 1), each behind its index byte
+        # T15: a PQZ command (4 MiB, depth 8) and a cache box (2 MiB, depth 1), each behind its index byte
         "pqz_cmd/cmd-over-depth-9.bin": bytes([QCMDS.index("proveRegister")])
         + over(
             {

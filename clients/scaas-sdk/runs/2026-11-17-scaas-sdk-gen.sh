@@ -18,7 +18,7 @@
 #           one generator defect fixed after it by bindings/python/fix_generated.py (call_soon from a foreign thread)
 #   kotlin  the Kotlin binding (the same generator, ktlint not run) over the same library: bindings/kotlin/generated/
 #   swift   the Swift binding (the same generator, swiftformat not run) over the same library: bindings/swift/generated/
-#   java    the Java binding (uniffi-bindgen-java 0.4.2, unformatted) over the same library: bindings/java/generated/; three
+#   java    the Java binding (uniffi-bindgen-java 0.4.2, unformatted) over the same library: bindings/java/generated/; four
 #           generator defects fixed after it by bindings/java/fix_generated.py (decisions CLI-SDK-30, T20e2 change)
 #   go      the Go binding (uniffi-bindgen-go v0.7.1+v0.31.0, its module path in bindings/go/uniffi.toml) over the same library:
 #           bindings/go/generated/; one generator defect fixed after it by bindings/go/fix_generated.py (decisions CLI-SDK-30,

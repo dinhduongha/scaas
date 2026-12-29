@@ -106,6 +106,10 @@ pub enum ProfileEvent {
     ProfileRollback,
     /// a UUID-named directory without a usable envelope (never removed)
     ProfileDamaged,
+    /// a keychain item the profile no longer uses (a platform key a re-seal dropped) could not be removed; each later protected
+    /// open retries the removal and says this again while it fails (reviews A-7, wave-2 F-8). `hide()` reports the same state
+    /// as its own error (`VaultIo`, after its envelope write: the profile is hidden; review A-2), not as this event (wave-2 A-1)
+    ProfileKeychainStale,
 }
 
 /// The heavy limiter: at most `max` Argon2id runs at once.
@@ -408,7 +412,7 @@ impl Profiles {
     pub(crate) fn remove_keychain(&self, id: &str) -> Result<(), Error> {
         if let Some(kc) = &self.keychain {
             for what in KEYCHAIN_ITEMS {
-                kc.delete(&keychain_name(id, what))?;
+                kc.delete_if_there(&keychain_name(id, what))?;
             }
         }
         Ok(())
@@ -880,9 +884,12 @@ impl Profiles {
             if kc.get(&marker)?.is_none() {
                 kc.put(&marker, b"1")?;
             }
-            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort
-            if env.platform.is_none() {
-                let _ = kc.delete(&keychain_name(&env.id, "unlock"));
+            // a platform key no wrap names (a re-seal's or `hide()`'s delete that failed, review A-7): removed best-effort, the
+            // event said again while it fails (wave-2 review F-8); only an item that is there (review R2-C-1: a keychain may
+            // answer the delete of an absent item with an error), a read that fails counted as there
+            let unlock = keychain_name(&env.id, "unlock");
+            if env.platform.is_none() && kc.delete_if_there(&unlock).is_err() {
+                opened.core.event(ProfileEvent::ProfileKeychainStale);
             }
         }
         Ok(opened)

@@ -18,15 +18,18 @@ import {MtxDigest} from "../helpers/MtxDigest.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
 import {nid} from "../helpers/Ids.sol";
 import {SdkGasRouterFix} from "./SdkGasFixtures.sol";
+import {SdkGasMetered} from "./SdkGasMeter.sol";
 import {MockWallet} from "../ua/UARegistryBase.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
+import {PqzPoolDigest} from "../../src/pqz/pool/PqzPoolTypes.sol";
+import {PoolExcludeGasStub} from "../governance/PoolExcludeStub.sol";
 
 /// The `gov_router` domain kind's base rows (owner 2026-11-19, part 3b): each router entry signed for its target, on the
 /// router of `GovRouterFixture` (its targets clones of the real kinds, this test their factory), the variant the target's
 /// kind. The signer is the fixture's native id `eoa` (an ECDSA key: the reference signer), its successor `next` where the
 /// op is the successor's (`mtxAcceptAdmin`, `mtxRenounceAdmin` after it), the order's seat (`next`) for `mtxRecordOrder`
-/// and `mtxRevokeOrder`; the wrapped token's rate admin is the fixture's `wallet` (`RATE_ADJUSTABLE` is a contract-only
-/// bit: no native key can hold it, so the rate rows carry that wallet's ERC-1271 check). Each entry is measured in the
+/// and `mtxRevokeOrder`; the wrapped token's rate admin is the fixture's `wallet` (a contract,
+/// so the rate rows carry that wallet's ERC-1271 check). Each entry is measured in the
 /// state the fixture's own sequence of ops reaches just before it (`_grSt` measures, then applies the op on lane 0 so the
 /// next entry finds its effect); every write a first write (a mint, a force or operator transfer to an account holding
 /// nothing, a list entry, a grant, a freeze). G2: each sequence runs once more with derived identities
@@ -204,7 +207,7 @@ abstract contract SdkGasRouterBase is SdkGasRouterFix {
 /// The governance entries on a Normal token (variant `normal`, `MINTABLE`, grant delay 1 hour) and a regulated Normal
 /// (`regulated`, kind 8, `MINTABLE` too, the same delay), in the fixture's order (`GovRouterTest._tokenOps`): the mints (to
 /// an account and a UA holding nothing), `MINTABLE`'s grant narrowed, granted to `next` (pending under the delay),
-/// cancelled, the role revoked (barring `next`), renounced, the feature disabled, the admin handed to `next`, accepted,
+/// cancelled, the role revoked (barring `next`), renounced, the feature disabled, the role-holder level raised, the admin handed to `next`, accepted,
 /// renounced.
 contract SdkGasRouterTokenTest is SdkGasRouterBase {
     function _grGov(string memory v, address t) internal {
@@ -221,6 +224,15 @@ contract SdkGasRouterTokenTest is SdkGasRouterBase {
         _grSt("mtxRenounceRole", v, T.UA_RENOUNCE_ROLE, router.mtxRenounceRole.selector, s, t, abi.encode(MINT, u));
         _grSt(
             "mtxDisableFeature", v, T.UA_DISABLE_FEATURE, router.mtxDisableFeature.selector, s, t, abi.encode(MINT, u)
+        );
+        _grSt(
+            "mtxSetRoleHolderLevel",
+            v,
+            T.UA_SET_ROLE_HOLDER_LEVEL,
+            router.mtxSetRoleHolderLevel.selector,
+            s,
+            t,
+            abi.encode(uint8(2), u)
         );
         _grAdminRows(v, t);
     }
@@ -322,7 +334,7 @@ contract SdkGasRouterWrappedTest is SdkGasRouterBase {
 }
 
 /// The regulated controls on the fixture's regulated Normal (variant `regulated`, kind 8: `FREEZE`, `FORCE`, `PAUSE` with the
-/// issuer seat `wallet` and `RECORD` with the compliance seat, another such wallet, contract-only bits, so these rows carry its ERC-1271
+/// issuer seat `wallet` and `RECORD` with the compliance seat, another such wallet, so these rows carry its ERC-1271
 /// check; `OPERATOR_TRANSFER` and `TAX` granted to `eoa`; no grant delay; `BOB` holds 1,000), in the fixture's order
 /// (`GovRouterRegulatedTest._eight`): paused, unpaused, an order recorded on `BOB`, `BOB` frozen under it, 30 forced to
 /// `TREASURY` (holding nothing), the order revoked, another account frozen (applied only) and unfrozen, 5 moved by the
@@ -380,8 +392,8 @@ contract SdkGasRouterRegulatedTest is SdkGasRouterBase {
 
     function test_sdkGas_routerRegulated() public {
         string memory v = "regulated";
-        // the fixture's regulated Normal: the issuer seat `wallet`, the compliance seat `cw`, a wallet like it (bits 5-7 and
-        // 10 are contract-only: an ERC-1271 check in these rows), bits 22 and 23 granted to `eoa`
+        // the fixture's regulated Normal: the issuer seat `wallet`, the compliance seat `cw`, a wallet like it (an
+        // ERC-1271 check in these rows), bits 22 and 23 granted to `eoa`
         (address wo, uint256 wpk) = makeAddrAndKey("compliance wallet owner");
         bytes32 cw = _pad(address(new MockWallet(wo, 0, 0, PREG)));
         pkOf[cw] = wpk;
@@ -590,5 +602,64 @@ contract SdkGasRouterHybridTest is SdkGasRouterBase {
             t,
             abi.encode(uint256(500), u)
         );
+    }
+}
+
+/// CTR-GOV-0034: the PQZ pool exclusion (variant `stub`) on a stub that records its arguments as one word
+/// (`PoolExcludeGasStub`): the router's pipeline and the holder's signature, a 32-digest `path`, a floor of the relayed
+/// exclusion and never a quote for it (no token's exclusion is in the figure). The relayed exclusion on a real token replaces
+/// the row old (stub) -> new where the token exists (the PQZ pool's gas task). The Zether pool's stub rows were replaced by
+/// zether-pool L2 Task 32 (`SdkGasRouterZetherPool.t.sol`, the real token).
+contract SdkGasRouterPoolTest is SdkGasRouterBase, SdkGasMetered {
+    function _grStub() internal returns (address t) {
+        t = address(new PoolExcludeGasStub());
+        grT = t;
+    }
+
+    /// The rows of one exclusion: the call carries a 32-member array (2 KiB of digests, 1 KiB of siblings), so its transaction
+    /// sits on EIP-7976's calldata floor and is measured inside the transaction (`SdkGasMetered`): a fresh lane and a used one
+    /// (native `eoa`), or the derived signer's row (`_grUaRun`).
+    function _grPoolRow(string memory entry, function(address, uint256) internal view returns (bytes memory) build)
+        internal
+    {
+        grWho = eoa;
+        address r = address(router);
+        uint256 s = vm.snapshotState();
+        if (sgUaRun) {
+            _measureMetered(_k("gov_router", entry, "ua", "stub"), r, build(r, 0));
+            vm.revertToState(s);
+            return;
+        }
+        _measureMetered(_k("gov_router", entry, "fresh", "stub"), r, build(r, 0));
+        vm.revertToState(s);
+        _setNonce(r, eoa, SG_LANE, 1);
+        _measureMetered(_k("gov_router", entry, "used", "stub"), r, build(r, 1));
+        vm.revertToState(s);
+    }
+
+    function _grPqzExclude(address, uint256 nonce) internal view returns (bytes memory) {
+        MetaTxLib.UAEnvelope memory e = _grE(nonce);
+        PqzPoolDigest[] memory path = new PqzPoolDigest[](32);
+        bytes32[] memory h = new bytes32[](32);
+        for (uint256 i; i < 32; ++i) {
+            path[i] = PqzPoolDigest(
+                uint256(keccak256(abi.encode("w0", i))) >> 4, uint256(keccak256(abi.encode("w1", i))) >> 4
+            );
+            h[i] = keccak256(abi.encode(T.PQZ_POOL_DIGEST_TYPEHASH, path[i].w0, path[i].w1));
+        }
+        (uint64 dn, bytes32 ref, bytes32 u) = (uint64(nonce + 1), bytes32(uint256(0x5EF)), EnvKit.codeUidOf(grT));
+        bytes32 d = _grD(T.UA_PQZ_POOL_EXCLUDE, grT, abi.encode(dn, ref, keccak256(abi.encodePacked(h)), u), e);
+        return abi.encodeCall(router.mtxPqzPoolExclude, (e, grT, dn, ref, path, u, _auth(grWho, d)));
+    }
+
+    function test_gas_mtxPqzPoolExclude_routerAndStub() public {
+        _grStub();
+        _grPoolRow("mtxPqzPoolExclude", _grPqzExclude);
+    }
+
+    /// G2: the same rows by a derived identity (`_grUaRun`).
+    function test_gas_mtxPqzPoolExclude_routerAndStub_ua() public {
+        _grUaRun();
+        test_gas_mtxPqzPoolExclude_routerAndStub();
     }
 }

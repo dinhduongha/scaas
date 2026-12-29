@@ -1,0 +1,9 @@
+# t18 mutants at commit 4228282a1 (name | outcome | test)
+the cap left at 512 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact count_out_of_range_is_bad_count'
+the cap at 1,023 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact count_out_of_range_is_bad_count'
+the cap at 1,025 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact count_out_of_range_is_bad_count'
+MAX_BODY left at 68,438 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test max_body'
+the derivation's range left at k <= 9 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test max_body'
+the limit computed from 512 | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test verify -- --exact length_bounds_at_1024_and_the_166_byte_band_at_512'
+neg-count-1025: the change removed (the row is its control) | killed | FNDSA_MULTI_VECTORS_DIR=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --features prove --test vectors -- --exact negatives_give_their_named_refusal'
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

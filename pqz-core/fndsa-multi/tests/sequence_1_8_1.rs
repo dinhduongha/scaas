@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
+//! Plan Task 6 (CTR-PQZ-0051): a verdict does not depend on the calls before it. In one process (this test binary, one
+//! test) N = 1 → 8 → 1 give the verdicts of a cold process: each proof verifies, each with a flipped salt is rejected.
+//! Red case: with one wrapper kept per `k`, the second call would be refused (`SetupSize`).
+mod common;
+
+use fndsa_multi::{verify, Refusal, FRAME_HEADER_BYTES};
+
+#[test]
+fn verdicts_do_not_depend_on_earlier_calls() {
+    let first = common::fixture(b"fndsa-multi/test/sequence/a", 1, false);
+    let second = common::fixture(b"fndsa-multi/test/sequence/b", 8, false);
+    for f in [&first, &second, &first] {
+        let n = f.keys.len();
+        assert_eq!(verify(&f.input()), Ok(()), "N = {n}");
+        let mut bad = f.input();
+        let at = bad.len() - f.proof.len() + FRAME_HEADER_BYTES;
+        bad[at] ^= 1;
+        assert_eq!(
+            verify(&bad),
+            Err(Refusal::Rejected),
+            "N = {n}, flipped salt"
+        );
+    }
+}

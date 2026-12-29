@@ -1,0 +1,7 @@
+# M8 mutants at commit 2c1de6574 (name | outcome | test)
+own-part-proof-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k own_part_proof_must_match
+own-part-bytes-not-compared | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k own_part_proof_must_match
+container-dropped-when-its-own-debit-lands | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k cosigner_keeps_last_debit
+record-proof-not-verified | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k record_signed_on_verified_proof
+rotation-test-dropped-at-the-cosigner | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k rotation_refused_when_value_cannot_move
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

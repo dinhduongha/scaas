@@ -5,7 +5,7 @@
 //! records per version and `(latest, current)` per UA; credits go to `current`, a debit settles the version whose key is the
 //! statement's `pk_f` (the contract selects it by `keyVersion` and checks that key). Group 3h (T58, T59; ua-rs-sign T20d1): no
 //! pending slot is deleted, every debit writes its record `debitRec[from][k]` (`w0`, `w1`) and the account's `lastDebit`, every
-//! op blob ends with the tail `ownTag ‖ kv ‖ u8(n)` ([`Chain::own_tag`], the key versions of the credited keys). The test's own code, not the facade's: the packer here, the facade's unpacker and
+//! op blob ends with the tail `ownTag ‖ kv ‖ [origin] ‖ u8(n)` ([`Chain::own_tag`], the key versions of the credited keys). The test's own code, not the facade's: the packer here, the facade's unpacker and
 //! rebuild there; the forge rows (`state.json`) tie both to the contract. Proofs come from the facade and verify with pqz-ffi's
 //! precompile before a settlement. UNAUDITED.
 #![allow(dead_code)]
@@ -59,6 +59,21 @@ fn bytes(c: &[u64]) -> Vec<u8> {
     c.iter().flat_map(|x| (x % Q).to_be_bytes()).collect()
 }
 
+/// PFS-0003's origin of a payment from a balance: `fromUA ‖ be8(sendCounter) ‖ 1`.
+pub fn of_balance(from: &Word, counter: u64) -> Vec<u8> {
+    [&from[..], &counter.to_be_bytes(), &[1]].concat()
+}
+/// PFS-0003's origin of a pool payout: the nullifier's two words and the kind 2.
+pub fn of_pool(nf: &[u64; 8]) -> Vec<u8> {
+    let mut b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+    b.push(2);
+    b
+}
+/// `keccak256(abi.encode(nf))`: the key of a nullifier's records.
+pub fn nf_key(nf: &[u64; 8]) -> Word {
+    let b: Vec<u8> = nf.iter().flat_map(|w| w.to_be_bytes()).collect();
+    scaas_ua::keccak256(&b)
+}
 /// `PqzCore.entryRefOf`.
 pub fn entry_ref(from: &Word, counter: u64) -> Word {
     let tag = scaas_ua::keccak256(b"SCAAS-PQZ-ENTRY-V1");
@@ -301,11 +316,14 @@ impl Chain {
             (ptr, u_off as u64, v_off as u64, 1, a.flags & !1);
         (a.rolled, a.floor, a.cleared) = (p, p, p);
     }
-    /// The 3h tail of an op blob: `ownTag ‖ be64 kv[0..n) ‖ u8(n)`.
-    fn tail(&self, kv: &[u64]) -> Vec<u8> {
+    /// The 3h tail of an op blob: `ownTag ‖ be64 kv[0..n) ‖ [origin] ‖ u8(n)`, `origin` (PFS-0003) where `n` is not 0.
+    pub fn tail(&self, kv: &[u64], origin: &[u8]) -> Vec<u8> {
         let mut t = self.own_tag.to_vec();
         for v in kv {
             t.extend(v.to_be_bytes());
+        }
+        if !kv.is_empty() {
+            t.extend(origin);
         }
         t.push(kv.len() as u8);
         t
@@ -457,6 +475,52 @@ impl Chain {
             "sendCounter": e.ctr, "entryPtr": hx(&ptr), "block": self.block, "psid": hx(&st::PQZL_ID),
             "blobs": self.blobs_json(&[e.ptr, self.key_ptr(holder)]), "keyRecord": hx(&self.key_record(holder))})
     }
+    /// A pool payout's op blob as `PqzPoolWithdrawLib._payoutBlob` writes it on a token without openings: op 1's `R` for `to`,
+    /// then the sender-only `P(v_f)` and `ownTag` zero and the credited key versions `kv` (the auditor's last, with its copy); its
+    /// origin the nullifier `nf`.
+    pub fn put_payout(
+        &mut self,
+        nf: &[u64; 8],
+        to: &Word,
+        salt: &[u8],
+        u: &[u8],
+        vs: &[&[u8]],
+        kv: &[u64],
+    ) -> [u8; 20] {
+        let mut b = [salt, &pack(u)].concat();
+        vs.iter().for_each(|v| b.extend(pack(v)));
+        b.extend(to);
+        b.extend([0; VP]);
+        self.own_tag = [0; 32];
+        b.extend(self.tail(kv, &of_pool(nf)));
+        self.put(b)
+    }
+    /// A payout's words for `holder` as the pool's pages give them: the blob, the nullifier key of its `poolSpends` entry and
+    /// that spend record's first word (`outBlob ‖ auditorEpoch ‖ w`). No `nf`, no `entryRef`, no log.
+    pub fn payout_entry(&self, ptr: [u8; 20], nf_key: &Word, epoch: u32, holder: &Word) -> Value {
+        let (mut at, mut w) = ([0u8; 32], [0u8; 32]);
+        at[12..].copy_from_slice(&ptr);
+        w[12..].copy_from_slice(&ptr);
+        w[8..12].copy_from_slice(&epoch.to_be_bytes());
+        json!({"chainId": CHAIN_ID, "chainUid": hx(&UID), "token": hx(&TOKEN), "entryPtr": hx(&at), "block": self.block,
+            "psid": hx(&st::PQZL_ID), "blobs": self.blobs_json(&[ptr, self.key_ptr(holder)]),
+            "keyRecord": hx(&self.key_record(holder)), "nullifierKey": hx(nf_key),
+            "spendSlot": hx(&pool_record_slot(nf_key, 129)), "spendWord": hx(&w)})
+    }
+    /// The auditor words of a payout of `epoch` with the auditor's key version `v`: [`Chain::auditor_words_of`]'s, the epoch in
+    /// the spend record instead of `entryAuditorEpoch`.
+    pub fn payout_auditor(&self, epoch: u32, v: u64) -> Value {
+        let mut x = self.auditor_words(2);
+        x.as_object_mut().unwrap().remove("entryAuditorEpoch");
+        x["keyVersion"] = json!(v);
+        if epoch != self.auditor_epoch {
+            x["auditorUASlot"] = json!(hx(&scaas_ua::keccak256(
+                &[st::u64_word(u64::from(epoch)), slot(25)].concat()
+            )));
+            x["auditorUA"] = json!(hx(&self.auditor_hist[epoch as usize]));
+        }
+        x
+    }
     /// The token's `auditorMode` (slot 0: `pqz ‖ disclosureMode ‖ auditorMode ‖ … ‖ auditorEpoch`, `mode`) and the auditor words
     /// of an entry of the current epoch (CTR-PQZ-0043): `entryAuditorEpoch` 0, the current `auditorUA` at slot 7, `keyVersion` 0.
     pub fn auditor_words(&self, mode: u8) -> Value {
@@ -529,7 +593,7 @@ impl Chain {
         if let Some(pk_a) = d.pk_a {
             kv.push(self.version_of(&self.auditor.unwrap(), pk_a));
         }
-        blob.extend(self.tail(&kv));
+        blob.extend(self.tail(&kv, &of_balance(&from, ctr)));
         self.block += 1;
         let ptr = self.put(blob);
         let audited = d.pk_a.is_some();
@@ -541,7 +605,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         self.credit(&to, ptr, 16, 16 + PKP);
         let er = entry_ref(&from, ctr);
@@ -594,7 +658,7 @@ impl Chain {
         if let Some(pk_a) = m.pk_a {
             kv.push(self.version_of(&self.auditor.unwrap(), pk_a));
         }
-        blob.extend(self.tail(&kv));
+        blob.extend(self.tail(&kv, &of_balance(&from, ctr)));
         self.block += 1;
         let ptr = self.put(blob);
         let v = self.version_of(&from, m.pk_f);
@@ -605,7 +669,7 @@ impl Chain {
             16,
             len - VP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
         let (us, ls) = (16 + PKP * g, 32 + VP * (1 + aud as usize));
         for (j, ua) in uas.iter().enumerate() {
@@ -636,7 +700,7 @@ impl Chain {
         let hd = &d.header;
         let p = st::word_u64(&hd[st::H_P]).unwrap();
         self.block += 1;
-        let ptr = self.put([pack(d.u), pack(d.v_f), self.tail(&[])].concat());
+        let ptr = self.put([pack(d.u), pack(d.v_f), self.tail(&[], &[])].concat());
         let v = self.version_of(&hd[st::H_FROM], d.pk_f);
         self.debit(
             &hd[st::H_FROM],
@@ -645,7 +709,7 @@ impl Chain {
             0,
             PKP,
             p,
-            st::word_u64(&hd[st::H_PLAIN_USED]).unwrap(),
+            st::word_u64(&hd[st::H_SHIELD_IN]).unwrap(),
         );
     }
 }
@@ -786,7 +850,7 @@ impl Chain {
         let d = &self.blobs[&ptr][1..];
         let n = *d.last().unwrap() as usize;
         let kv: Vec<u64> = (0..n)
-            .map(|j| u64::from_be_bytes(d[d.len() - 1 - 8 * (n - j)..][..8].try_into().unwrap()))
+            .map(|j| u64::from_be_bytes(d[d.len() - 42 - 8 * (n - j)..][..8].try_into().unwrap()))
             .collect();
         let (op, uas, aud) = self.legs_of(&e.from, e.ctr);
         let mut keys = vec![(e.from, kv_s)];
@@ -871,7 +935,7 @@ impl Chain {
                 let n = *d.last().unwrap() as usize;
                 let kv: Vec<u64> = (0..n)
                     .map(|j| {
-                        u64::from_be_bytes(d[d.len() - 1 - 8 * (n - j)..][..8].try_into().unwrap())
+                        u64::from_be_bytes(d[d.len() - 42 - 8 * (n - j)..][..8].try_into().unwrap())
                     })
                     .collect();
                 let (_, uas, aud) = self.legs_of(ua, k);
@@ -961,6 +1025,13 @@ pub fn slot(n: u64) -> Word {
         carry = (carry >> 8) + (t >> 8);
     }
     root
+}
+
+/// The first slot of `scaas.pqz.pool`'s record `key` in the mapping at slot `n` (the layout pin: `spends` 129, `links` 135).
+pub fn pool_record_slot(key: &Word, n: u8) -> Word {
+    let mut root = hex_literal("997b267b1521885216829dbe1f28e2ddf10c1e4e8d7d3605ae7d1a677a885100");
+    root[31] += n; // the root's last byte is zero
+    scaas_ua::keccak256(&[*key, root].concat())
 }
 
 fn hex_literal(s: &str) -> Word {

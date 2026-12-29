@@ -1,0 +1,6 @@
+{
+  "comment": "Written by test/zether/pool/harness/PoolExcludeFixture.t.sol (EXCLUDE_FIXTURE=1), do not edit: the state of each CHAIN_DERIVED row (L2 plan controller call 27). Test keys only. UNAUDITED.",
+  "rows": [
+    {"name": "rq_excluded", "seed": 220, "circuitId": 17, "token": "0x52959c5eAb00a11333f8626B82a39f858999C336", "chainUid": "0x24e43dcbfc9624b23bf89409acd104d6e5671e2c41d8c192373d65519321c464", "chainId": 31337, "poolId": "0x000000003302a675bbc8de7b94eba7f1179e9bc6ea26be9af16160746f3f0c28", "leafIndex": 0, "label": "0x0b5fab53fa0e4e4c55ec39260da5055f19b8b3ecd9089d6df0924e67fdca74a9", "amount": 1000, "rho": 192, "validUntilBlock": 1000000}
+  ]
+}

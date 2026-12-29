@@ -1,0 +1,10 @@
+# Functional runs made with agg_bench.py directly (not through run.py), 2026-12-10, load 3-4.5 (other agents
+# building); transcribed from the console RESULT lines: mode real, Falcon-512.
+N    seed  verify_ok  tampered_msg_rejected  note
+8    1     true       true
+16   1     true       true                   LaBRADOR phase timing build (AGG_TIMING=4): verify 2.46 s, first Labrador round 1.32 s
+64   1     true       true                   prove 8.10 s, verify 5.07 s, 110.84 KiB, 165 MiB
+512  1     true       true                   prove 22.76 s, verify 10.99 s, 106.54 KiB, 1,168 MiB; half_bound_fail 1
+512  2     true       -
+512  3     false      -                      ldr_tail_reduce(): the system check is not satisfied
+640  1     true       true

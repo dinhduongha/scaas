@@ -6,6 +6,11 @@ import {PqzFixture} from "./helpers/PqzFixture.sol";
 import {IPqzToken} from "../../src/pqz/IPqzToken.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "../ua/UACall.sol";
+import {NormalPqzToken} from "../../src/pqz/NormalPqzToken.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// UA-8 Task A6 (UA8-D8, D9; ruling A5-c1): a PQZ token holds only proven PQZ keys. `PqzCore._keyPtr` reads
 /// `pqzKeyOf(ua)` and refuses an unproven key with `AccountNotRegistered(ua)`, as for a UA without a key.

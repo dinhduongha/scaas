@@ -32,8 +32,9 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         }
         c[1].verifier = address(new P256Verifier());
         c[2].verifier = address(new Ed25519Verifier());
-        c[base.length] =
-            UARegistry.KindConfig(UAKinds.FNDSA512, address(new FndsaVerifier(0x0132)), 2_500_000, false, 0);
+        c[base.length] = UARegistry.KindConfig(
+            UAKinds.FNDSA512, address(new FndsaVerifier(0x0132, address(0), "", "", 0)), 2_500_000, false, 0
+        );
         return _deploy(at, chainUidA, address(0), false, BUDGET, address(0), true, c);
     }
 
@@ -318,6 +319,25 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
         assertEq(valid, 1);
     }
 
+    /// CLI-SGN-0088, PTX-0042: the structs of typed_ops.json signed by an `msig` with `msig` members, every level's message
+    /// built from the struct, are authorized under their purpose, and under no other purpose or digest.
+    function test_nestedVectors_typedOps() public {
+        _registerUpTo("");
+        j = vm.readFile("../vectors/typed/typed_ops.json");
+        string[2] memory rows = [".ops.UACancelNonce.domains.token.msig", ".ops.PqzTaxAuth.domains.pqz.msig"];
+        bytes32[2] memory purposes = [UAKinds.PURPOSE_METATX, keccak256("scaas.ua.purpose.pqz-tax-auth.v1")];
+        for (uint256 i; i < 2; ++i) {
+            bytes32 ua = vm.parseJsonBytes32(j, string.concat(rows[i], ".ua"));
+            bytes32 digest = vm.parseJsonBytes32(j, string.concat(rows[i], ".digest"));
+            IUARegistry.UASig memory s = _sigOf(string.concat(rows[i], ".uaSig"));
+            r.requireAuthorized(ua, purposes[i], digest, s);
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.requireAuthorized(ua, purposes[1 - i], digest, s);
+            vm.expectRevert(abi.encodeWithSelector(IUARegistry.UAUnauthorized.selector, ua));
+            r.requireAuthorized(ua, purposes[i], ~digest, s);
+        }
+    }
+
     /// Each row names a record whose members are registered and which is not itself: the first nested row and every row after it, or
     /// afterAcceptance's, whose own pop is refused here because no memberships row has run (inner-slot-not-accepted).
     function test_nestedVectors_negatives() public {
@@ -377,11 +397,14 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
     }
 
     /// A PQZ holder passes the holder check and stops at the signature, a classical-dominant `msig` at the holder check. T66a: probed
-    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-0032).
+    /// by `setPqzKey` (was `setKemKey`, whose holder check no `msig` passes now, CTR-UA-0032). At n2816-kmax65536 the debit bound's
+    /// retention term (CTR-UA-0016, owner 2026-12-19) refuses row 0's shape with the same error first, so that eligible row cannot be told
+    /// apart there; the rule is set-independent and the other three sets test it.
     function test_nestedVectors_eligibility() public {
         _registerUpTo("");
         uint256 n = _count(".eligibility");
         assertEq(n, 3);
+        bool n2816 = keccak256(bytes(PqzSet.NAME)) == keccak256("n2816-kmax65536");
         string memory k = _p("pqzKeyRecords", 0, "");
         (bytes memory key, bytes32 ph) =
             (_bytes(string.concat(k, ".pqzKey")), vm.parseJsonBytes32(j, string.concat(k, ".pqzPopHash")));
@@ -391,7 +414,10 @@ contract UARegistryNestedVectorsTest is UARegistryBase {
             bool eligible = vm.parseJsonBool(j, string.concat(e, ".eligible"));
             vm.expectRevert(
                 abi.encodeWithSelector(
-                    eligible ? IUARegistry.UAUnauthorized.selector : IUARegistry.UAPqzHolder.selector, ua
+                    eligible && !(n2816 && i == 0)
+                        ? IUARegistry.UAUnauthorized.selector
+                        : IUARegistry.UAPqzHolder.selector,
+                    ua
                 )
             );
             r.setPqzKey(ua, 0, key, ph, IUARegistry.UASig("", "", new IUARegistry.MemberSig[](0)));

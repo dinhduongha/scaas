@@ -1,0 +1,9 @@
+# merkle-0 mutants at commit 4104281d8 (name | outcome | test)
+sel-still-13 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_precompile selftest_moved_to_op15
+sel-both | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test pool_precompile selftest_moved_to_op15
+sel-plugin-13 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Op15_digest_with_complete_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+sel-row-15-accepted | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Ordinary_row_naming_selftest_op_refused' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+sel-pool-op-13 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Pool_proof_rows_are_exactly_8_to_12_and_14' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+sel-fuzz-byte-13 | killed | ${CAPPED:-scripts/capped} pqz-core/fuzz/run.sh pool_op15 10 merkle-t0
+sel-cal-14 | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~Calibrate_singleton_15_runs_pool_dry' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

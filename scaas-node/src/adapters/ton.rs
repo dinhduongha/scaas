@@ -12,7 +12,7 @@ use ed25519_dalek::{Signature, VerifyingKey};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
-use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, Signed, TxStatus};
+use crate::adapter::{Built, ChainAdapter, Family, Head, Lane, NoReading, Signed, TxStatus};
 use crate::adapters::evm::{building, BUILDING};
 use crate::chain::SimError;
 use crate::config::ChainCfg;
@@ -280,7 +280,7 @@ impl Reader<'_> {
 /// Single-root BOC (`b5ee9c72`), no index, no CRC.
 pub fn boc_serialize(root: &Arc<Cell>) -> Vec<u8> {
     // Order: DFS pre-order (de-duplicated), then stable-sorted by the longest distance from the root so every
-    // cell comes after all its parents — the same order @ton/core and fam_ton.py produce for these trees.
+    // cell comes after all its parents — the same order @ton/core produces for these trees.
     let mut seen: Vec<Arc<Cell>> = Vec::new();
     let mut level: HashMap<[u8; 32], usize> = HashMap::new();
     fn walk(
@@ -729,7 +729,7 @@ pub fn pubkey_from_state_init(si: &Arc<Cell>, owner: &Addr) -> Result<[u8; 32]> 
     d.b256()
 }
 
-/// The connector's signature JSON (`ton.js` / ExternalPull `fam_ton.parse_signature`).
+/// The connector's signature JSON (`ton.js` / the ExternalPull connector's parser).
 #[derive(Debug, Clone)]
 pub enum Auth {
     TonConnect {
@@ -953,6 +953,24 @@ pub const EV_RELAY_FEE_PAID: u128 = 0x9b1c0d05;
 pub const EV_RELAY_FEE_REFUNDED: u128 = 0x9b1c0d06;
 /// The served fee-less entries (relayfee.tolk `servedCall`): the wallet's `revoke` / `set_key`, the Mandate's `revoke`.
 const SERVED_OPS: [u8; 2] = [4, 5];
+/// The router's `MAX_CALL_CELLS` (relayfee.tolk): the largest relayed call in distinct cells. Above it the router
+/// refuses the RelayCall (`E_RELAY_SHAPE`); the node refuses the job first, so a lane never pays that refusal.
+const MAX_CALL_CELLS: usize = 64;
+
+/// Whether `c` has at most `max` distinct cells, counted as TVM's `CDATASIZE` counts them (one per distinct hash).
+fn cells_at_most(c: &Arc<Cell>, max: usize) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    let mut todo = vec![c];
+    while let Some(x) = todo.pop() {
+        if seen.insert(x.hash()) {
+            if seen.len() > max {
+                return false;
+            }
+            todo.extend(x.refs());
+        }
+    }
+    true
+}
 /// The `deadline` the node sets on a `RelayCall`: inside the router's `RELAY_TIMEOUT` (3,600 s).
 const RELAY_DEADLINE_S: u64 = 600;
 /// A sent `RelayRefund` that has not settled the escrow after this long is sent again.
@@ -1161,21 +1179,21 @@ pub fn relay_refund_body(from: &Addr, r: &[u8; 32]) -> Result<Arc<Cell>> {
 }
 
 /// What the node accepts as a relay-fee job (controller call 2026-10-27/28, owner may override): the configured router,
-/// a registered token (jetton master), a fee of at least `min_amount`, and a fee worth at least the TON the relay
-/// puts at risk (`min_ton_value`: the node's floor price of one base unit of the token, in nanoton; spec §9).
+/// a registered token (jetton master), and, when the token's rule in the fee file sets `convert = true` (NODE-JOB-0037), a
+/// fee worth at its `rate` (nanoton per base unit) at least the TON the relay puts at risk (spec §9).
 #[derive(Debug, Clone, Default)]
 pub struct RelayFeePolicy {
     pub router: Option<Addr>,
     pub tokens: Vec<Addr>,
     pub params: crate::config::RelayParams,
-    pub min_ton_value: HashMap<Addr, u128>,
+    /// The fee file's token tables (NODE-JOB-0037), `rate` in nanoton per base unit.
+    pub fees: HashMap<Addr, crate::config::TokenFee>,
 }
 
 impl RelayFeePolicy {
-    /// `params.relay_fee = { router = "<router address>", min_amount = N, min_ton_value = { "<master>" = nanoton } }`
-    /// (`min_amount` default 1; a master without a `min_ton_value` gets no relay-fee job) and the chain's `tokens` (jetton
-    /// masters). A `router`, a token or a `min_ton_value` key that is not a TON address, or an amount that is not a
-    /// non-negative integer, is a startup error, never a silently disabled router.
+    /// `params.relay_fee = { router = "<router address>", relay_bound_payee }`, the fee file's tables (NODE-JOB-0037) and
+    /// the chain's `tokens` (jetton masters). A `router`, a token or a fee table key that is not a TON address is a
+    /// startup error, never a silently disabled router.
     pub fn from_cfg(cfg: &ChainCfg) -> Result<Self> {
         let t = cfg.params.get("relay_fee");
         let router = match t.and_then(|t| t.get("router")) {
@@ -1196,29 +1214,12 @@ impl RelayFeePolicy {
                     .with_context(|| format!("tokens: {} is not a TON address", t.address))
             })
             .collect::<Result<_>>()?;
-        let mut min_ton_value = HashMap::new();
-        if let Some(v) = t.and_then(|t| t.get("min_ton_value")) {
-            let table = v.as_table().ok_or_else(|| {
-                anyhow!("params.relay_fee.min_ton_value must be a table of master = nanoton")
-            })?;
-            for (k, n) in table {
-                let master = Addr::parse(k).with_context(|| {
-                    format!("params.relay_fee.min_ton_value: {k} is not a TON address")
-                })?;
-                let n = n
-                    .as_integer()
-                    .and_then(|n| u128::try_from(n).ok())
-                    .ok_or_else(|| {
-                        anyhow!("params.relay_fee.min_ton_value.{k} must be a non-negative integer")
-                    })?;
-                min_ton_value.insert(master, n);
-            }
-        }
+        let fees = params.fee_tokens(|k| Addr::parse(k).context("not a TON address"))?;
         Ok(Self {
             router,
             tokens,
             params,
-            min_ton_value,
+            fees,
         })
     }
 }
@@ -1226,7 +1227,7 @@ impl RelayFeePolicy {
 /// A relay-fee job, checked before any getter (fail closed). `op.contract` = the router, `op.payload` = the payer's
 /// router-bound `OP_PAY` MetaOp, `op.extra` = `{ target, target_code, target_data (the target's StateInit, BOC hex),
 /// call (BOC hex), salt (32 bytes hex), master }`, optional `op.ref`: the policy (router, registered master with a
-/// `min_ton_value`, minimum fee), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
+/// the fee file's rule), the StateInit derives the target, the call is a served entry's `SignedOp` (the router
 /// also checks the code set and the executor), and the payment commits to exactly this call: `pay_ref == relay_ref(global
 /// id, target, call, salt)`, `lane == payLane(ref)`, `nonce == 0`, `relayer == to == router`.
 pub fn relay_fee_job(
@@ -1254,17 +1255,11 @@ pub fn relay_fee_job(
     if !policy.tokens.contains(&master) {
         bail!("token {} is not registered on this chain", master.raw());
     }
-    if !policy.min_ton_value.contains_key(&master) {
-        bail!(
-            "params.relay_fee.min_ton_value has no price for token {}",
-            master.raw()
-        );
-    }
     if m.op != 1 {
         bail!("the relay-fee payment is not a pay op");
     }
     // always open mode on TON (`to == router`, checked below: the escrow releases to the relaying lane)
-    crate::adapter::relay_fee_ours(true, false, m.amount, &policy.params)?;
+    crate::adapter::relay_fee_ours(true, false, &policy.params)?;
     let target = addr("target")?;
     let boc = |k: &str| {
         hex_field(&x[k], &format!("extra.{k}"))
@@ -1281,6 +1276,9 @@ pub fn relay_fee_job(
         bail!("op.extra.target_code / target_data do not derive op.extra.target");
     }
     let call = boc("call")?;
+    if !cells_at_most(&call, MAX_CALL_CELLS) {
+        bail!("op.extra.call is above {MAX_CALL_CELLS} cells (the router refuses it)");
+    }
     let mut cs = call.parser();
     let inner = (cs.uint(32).ok() == Some(OP_SIGNED))
         .then(|| call.refs().first().cloned())
@@ -1699,22 +1697,39 @@ impl Api {
         self.net.client.pool().saw_block(seqno);
     }
 
-    /// Get-method; numeric results only (`num` entries, `0x…` hex or decimal).
+    /// Get-method; numeric results only (`num` entries, `0x…` hex or decimal). An exit code other than 0 is the contract's answer, no
+    /// reading; every status but a 2xx is a failed read, held. TON Center's own handler was not read: that an account without code
+    /// or a missing getter comes back as an exit code (users report -13, ston-fi/sdk issue 44, its cause unconfirmed) and not as
+    /// an error status is an assumption. Were it wrong, such a job would be held, never `dead`.
     pub async fn run_get(
         &self,
         addr: &Addr,
         method: &str,
         stack: Vec<Value>,
     ) -> Result<Vec<Value>> {
-        let v = self
-            .post(
-                "runGetMethod",
-                json!({"address": addr.raw(), "method": method, "stack": stack}),
-            )
-            .await?;
+        let (route, body) = (
+            "runGetMethod",
+            json!({"address": addr.raw(), "method": method, "stack": stack}),
+        );
+        let v = match building() {
+            true => self.post(route, body).await?,
+            // a contract that a job names may answer: over the reader's bound that is no reading
+            false => {
+                let (client, probe) = (&self.net.client, &*self.net);
+                let path = format!("/api/v3/{route}");
+                let (status, v) =
+                    crate::adapter::view_first(client, probe, &path, Some(body)).await?;
+                if !(200..300).contains(&status) {
+                    let message = scaas_rpc::error::endpoint_text(&v.to_string());
+                    let e = scaas_rpc::family::FamilyError::Status { status, message };
+                    return Err(anyhow::Error::from(e).context(route));
+                }
+                v
+            }
+        };
         let code = v.get("exit_code").and_then(Value::as_i64).unwrap_or(0);
         if code != 0 {
-            bail!("{method}: exit code {code}");
+            return Err(NoReading::new(format!("{method}: exit code {code}")).into());
         }
         Ok(v.get("stack")
             .and_then(Value::as_array)
@@ -1723,21 +1738,38 @@ impl Api {
     }
 }
 
+/// Whether the never sent job of a getter that failed so waits for it no longer: the endpoint answered with an error status, which may be
+/// its way to say that the contract has no such getter (unread at the source, [`Api::run_get`]) unless it is a gateway's own (429, 502,
+/// 503, 504), and by this node's clock the op is past
+/// its deadline, or signs one further ahead than any contract takes. No claim about the deadline: the job ends as unknown.
+pub(crate) fn waited(e: &anyhow::Error, valid_until: u64) -> bool {
+    use scaas_rpc::family::FamilyError;
+    let answered = matches!(e.downcast_ref(), Some(FamilyError::Status { status, .. })
+        if !matches!(status, 429 | 502..=504));
+    let now = crate::submit::now();
+    answered && !(now..=now + LANE_TTL_S).contains(&valid_until)
+}
+
+/// A number of an answered stack; an answer that is none is no reading ([`NoReading`]).
 pub fn stack_num(v: &Value) -> Result<u128> {
-    let s = v
-        .get("value")
-        .and_then(Value::as_str)
-        .ok_or_else(|| anyhow!("stack entry without value"))?;
-    let neg = s.starts_with('-');
-    let t = s.trim_start_matches('-');
-    let n = match t.strip_prefix("0x") {
-        Some(h) => u128::from_str_radix(h, 16)?,
-        None => t.parse()?,
+    let read = || {
+        let s = v.get("value")?.as_str()?;
+        let t = s.trim_start_matches('-');
+        let n = match t.strip_prefix("0x") {
+            Some(h) => u128::from_str_radix(h, 16).ok()?,
+            None => t.parse().ok()?,
+        };
+        (n == 0 || !s.starts_with('-')).then_some(n)
     };
-    if neg && n != 0 {
-        bail!("negative stack number");
+    read().ok_or_else(|| NoReading::new(format!("no number: {v}")).into())
+}
+
+/// What a getter's failure means for the job: an answer without a reading refuses it, no answer is asked again.
+fn getter_error(e: anyhow::Error) -> SimError {
+    match e.is::<NoReading>() {
+        true => SimError::Revert(format!("{e:#}")),
+        false => SimError::Transport(format!("{e:#}")),
     }
-    Ok(n)
 }
 
 pub fn stack_cell(v: &Value) -> Result<Arc<Cell>> {
@@ -1846,7 +1878,7 @@ pub struct TonAdapter {
     attach: u128,
     forward: u128,
     /// master ⇒ its jetton wallet code (hash, depth), `None` = not a jetton master; immutable, one call per master.
-    codes: RwLock<HashMap<Addr, Option<WalletCode>>>,
+    codes: RwLock<HashMap<Addr, WalletCode>>,
     relay_fee: RelayFeePolicy,
     /// escrow key ⇒ when this node last sent its `RelayRefund` (one in flight per escrow).
     refunds: RwLock<HashMap<[u8; 32], u64>>,
@@ -1933,10 +1965,11 @@ impl TonAdapter {
     }
 
     /// Wallet code of a registered master (`get_jetton_data`, cached). A contract that answers with a non-zero
-    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall.
+    /// exit code is not a jetton master (e.g. a Mandate ExternalPull registered): `None`, never a stall. Only a code is
+    /// cached: `None` is asked again, so a master not yet deployed or one wrong answer does not disable it (review E-4).
     async fn wallet_code(&self, master: &Addr) -> Result<Option<WalletCode>> {
         if let Some(c) = self.codes.read().ok().and_then(|m| m.get(master).copied()) {
-            return Ok(c);
+            return Ok(Some(c));
         }
         let v = self
             .api
@@ -1955,8 +1988,8 @@ impl TonAdapter {
             }
             _ => None,
         };
-        if let Ok(mut m) = self.codes.write() {
-            m.insert(*master, code);
+        if let (Some(c), Ok(mut m)) = (code, self.codes.write()) {
+            m.insert(*master, c);
         }
         Ok(code)
     }
@@ -2031,7 +2064,6 @@ impl TonAdapter {
         auth: &Auth,
     ) -> std::result::Result<u64, SimError> {
         let revert = |e: anyhow::Error| SimError::Revert(format!("{e:#}"));
-        let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
         let next = self
             .api
             .run_get(
@@ -2040,12 +2072,12 @@ impl TonAdapter {
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let next = next
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0) as u64;
         if next != m.nonce && !(m.op == 4 && next == m.nonce + 1) {
             return Err(SimError::Revert(format!(
@@ -2064,7 +2096,7 @@ impl TonAdapter {
                 .api
                 .run_get(contract, "get_owner_pubkey", vec![])
                 .await
-                .map_err(transport)?;
+                .map_err(getter_error)?;
             let bound = bound
                 .first()
                 .and_then(|v| v.get("value"))
@@ -2088,11 +2120,11 @@ impl TonAdapter {
 
     /// I1 (final review, fix round 1): the relayed call must run on its target as far as the getters show, so the relayer
     /// never pays the bounce of a call bound to fail (every other family simulates the whole relay). Locally: the envelope
-    /// (target, chain, `from` = the target's owner, valid past the relay's deadline), `relayer` none or the executor. By
+    /// (target, chain, `from` = the target's owner, valid past the relay's deadline and at most `LANE_TTL` ahead), `relayer` none or the executor. By
     /// the router's getters: `responseDestination` = `get_executor(payer, salt)` (else 741 in the router), the target's
     /// code one of `get_codes` (else 741: refused here, never retried). The jetton wallet: TON Connect only (a passkey's
     /// P-256 signature is not checkable here yet, F1), like any signed op (`simulate_signed`: lane nonce incl. a revoke at
-    /// n+1, bound or StateInit key, signature), plus its `E_TTL`, set_key (`params` hashing to `extra`, laid out as a
+    /// n+1, bound or StateInit key, signature), plus set_key (`params` hashing to `extra`, laid out as a
     /// passkey record) and cancel rules. The Mandate: an owner revoke, TON Connect-signed, at `get_lane_nonce`, verified
     /// against `get_state`'s `ownerPubkey`; a revoke of a revoked Mandate is a no-op and refused as such (owner rulings
     /// list item 6), not because it would fail.
@@ -2118,6 +2150,9 @@ impl TonAdapter {
         }
         if m.valid_until <= rc.deadline as u64 {
             return Err(refuse("the call expires before the relay's deadline"));
+        }
+        if m.valid_until > now + LANE_TTL_S {
+            return Err(refuse("the call is valid further ahead than LANE_TTL"));
         }
         if m.relayer.is_some_and(|r| r != response) {
             return Err(refuse(
@@ -2169,9 +2204,6 @@ impl TonAdapter {
             if matches!(auth, Auth::Passkey { .. }) {
                 return Err(refuse("a passkey-signed call is not relayed: the node cannot check its P-256 signature yet"));
             }
-            if m.valid_until > now + LANE_TTL_S {
-                return Err(refuse("the call is valid further ahead than LANE_TTL"));
-            }
             if m.op == 5
                 && m.extra != [0; 32]
                 && !params.as_ref().is_some_and(|p| {
@@ -2217,12 +2249,12 @@ impl TonAdapter {
             .api
             .run_get(&rc.target, "get_state", vec![])
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let field = |i: usize| {
             st.get(i)
                 .and_then(|v| v.get("value"))
                 .and_then(Value::as_str)
-                .ok_or_else(|| SimError::Transport(format!("get_state: no field {i}")))
+                .ok_or_else(|| SimError::Revert(format!("get_state: no field {i}")))
         };
         if !matches!(field(0)?, "0" | "0x0") {
             return Err(refuse("the Mandate is already revoked: the revoke would change nothing (a no-op is not relayed)"));
@@ -2235,12 +2267,12 @@ impl TonAdapter {
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let next = next
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0);
         if next != m.nonce as u128 {
             return Err(refuse(&format!(
@@ -2278,26 +2310,12 @@ impl TonAdapter {
         let (router, mut rc) =
             relay_fee_job(&self.relay_fee, self.global_id, cell, op).map_err(revert)?;
         let now = crate::submit::now();
-        if m.network != self.global_id {
-            return Err(SimError::Revert(
-                "payload network does not match the chain".into(),
-            ));
-        }
-        if m.valid_until <= now {
-            return Err(SimError::Revert("signed payload expired".into()));
-        }
         // A payment that could expire in transit (two hops: lane, router, payer wallet; E_EXPIRED) bounces at the
         // relayer's cost: the same floor as the relayed call (Q1); the lane tx expires half of it before the payment.
         if m.valid_until <= now + RELAY_DEADLINE_S {
             return Err(SimError::Revert(format!(
                 "the payment must stay valid more than {RELAY_DEADLINE_S} s"
             )));
-        }
-        // The payer's wallet refuses it (E_TTL) after the router escrowed it: the relayer would pay the bounce (P1).
-        if m.valid_until > now + LANE_TTL_S {
-            return Err(SimError::Revert(
-                "the payment is valid further ahead than LANE_TTL".into(),
-            ));
         }
         pay_forward_floor(m).map_err(revert)?; // the router prices the signed floor into get_relay_value
         let auth = parse_auth(op["signature"].as_str().unwrap_or_default()).map_err(revert)?;
@@ -2320,12 +2338,12 @@ impl TonAdapter {
             .api
             .run_get(&m.contract, "get_wallet_data", vec![])
             .await
-            .map_err(transport)?;
+            .map_err(getter_error)?;
         let balance = data
             .first()
             .map(stack_num)
             .transpose()
-            .map_err(transport)?
+            .map_err(getter_error)?
             .unwrap_or(0);
         if balance < m.amount {
             return Err(SimError::Revert(format!(
@@ -2354,14 +2372,16 @@ impl TonAdapter {
             .map_err(transport)?
             .ok_or_else(|| SimError::Transport("get_relay_value: empty".into()))?;
         let value = self.attach.max(value);
-        let price = self
-            .relay_fee
-            .min_ton_value
-            .get(&rc.master)
-            .copied()
-            .unwrap_or(0);
-        if m.amount.saturating_mul(price) < value {
-            return Err(SimError::Revert(format!("fee {} × min_ton_value {price} is below the {value} nanoton the relay puts at risk", m.amount)));
+        let rate = crate::config::conversion(
+            &self.relay_fee.fees,
+            self.relay_fee.params.default.as_ref(),
+            &rc.master,
+        );
+        if let Some(rate) = rate.filter(|r| !r.covers(m.amount, value)) {
+            return Err(SimError::Revert(format!(
+                "fee {} × rate {}/{} is below the {value} nanoton the relay puts at risk",
+                m.amount, rate.units, rate.per
+            )));
         }
         // The lane tx expires before the RelayCall's deadline would (the router refuses a past deadline).
         Ok(Built {
@@ -2554,6 +2574,26 @@ impl TonAdapter {
         self.api.send(json!({"boc": b64encode(&raw)})).await
     }
 
+    /// The payload of a job and what refuses it with no read of the chain.
+    fn payload_of(&self, op: &Value) -> Result<(Arc<Cell>, MetaOp)> {
+        let s = |k: &str| op[k].as_str().unwrap_or_default();
+        let cell = boc_parse(&alloy::hex::decode(s("payload").trim_start_matches("0x"))?)?;
+        let m = parse_metaop(&cell)?;
+        if hex0x(&m.digest) != s("digest").to_lowercase() {
+            bail!("payload does not hash to the job digest");
+        }
+        // the longest a lane signs, whatever the kind; the jetton wallet refuses more itself (E_TTL)
+        if m.valid_until > crate::submit::now() + LANE_TTL_S {
+            bail!("the payload is valid further ahead than LANE_TTL");
+        }
+        // a relay-fee job names the router there
+        let ours = op["kind"] == "relay_fee" || Addr::parse(s("contract"))? == m.contract;
+        if !ours || m.network != self.global_id {
+            bail!("payload contract/network does not match the job");
+        }
+        Ok((cell, m))
+    }
+
     async fn build_on(&self, job: &Job, lane: usize) -> std::result::Result<Built, SimError> {
         let revert = |e: anyhow::Error| SimError::Revert(format!("{e:#}"));
         let transport = |e: anyhow::Error| SimError::Transport(format!("{e:#}"));
@@ -2567,27 +2607,11 @@ impl TonAdapter {
                 .unwrap_or_default()
                 .to_string()
         };
-        let cell = alloy::hex::decode(s("payload").trim_start_matches("0x"))
-            .map_err(|e| revert(e.into()))
-            .and_then(|b| boc_parse(&b).map_err(revert))?;
-        let m = parse_metaop(&cell).map_err(revert)?;
-        if hex0x(&m.digest) != s("digest").to_lowercase() {
-            return Err(SimError::Revert(
-                "payload does not hash to the job digest".into(),
-            ));
-        }
+        let (cell, m) = self.payload_of(op).map_err(revert)?;
         if op["kind"] == "relay_fee" {
             return self.build_relay_fee(job, op, &cell, &m).await;
         }
-        let contract = Addr::parse(&s("contract")).map_err(revert)?;
-        if contract != m.contract || m.network != self.global_id {
-            return Err(SimError::Revert(
-                "payload contract/network does not match the job".into(),
-            ));
-        }
-        if m.valid_until <= crate::submit::now() {
-            return Err(SimError::Revert("signed payload expired".into()));
-        }
+        let contract = m.contract;
         let me = self
             .lane_wallet(lane)
             .and_then(|w| w.address())
@@ -2938,33 +2962,56 @@ impl ChainAdapter for TonAdapter {
         &self.lanes
     }
 
-    /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. Revoke (`next == nonce + 1`
-    /// là còn chờ) và mandate không trả lời (review M6).
+    fn unreadable(&self, job: &Job, _lane: usize) -> Option<String> {
+        let read = match &job.op {
+            Some(op) => self.payload_of(op),
+            None => Err(anyhow!("not a signed_op job")),
+        };
+        read.err().map(|e| format!("bad payload: {e:#}"))
+    }
+
+    /// The `MetaOp`'s own deadline. Past it a job that was sent is held `EXPIRY_UNREAD`, and any other ends as unknown
+    /// ([`ChainAdapter::expiry`]'s default): the read of one shard block (submit-lanes.md#expiry-family-read, 3) is PLANNED; a spent
+    /// lane is `consumed` at any time.
+    fn job_valid_until(&self, job: &Job) -> u64 {
+        let op = job.op.as_ref().and_then(|o| o["payload"].as_str());
+        let cell = op.and_then(|p| alloy::hex::decode(p.trim_start_matches("0x")).ok());
+        let m = cell.and_then(|b| boc_parse(&b).and_then(|c| parse_metaop(&c)).ok());
+        m.map_or(0, |m| m.valid_until)
+    }
+
+    /// A lane message is valid no longer than the payment it carries, which the contracts take at most `LANE_TTL` ahead.
+    async fn unread_clock(&self) -> Result<(u64, u64)> {
+        let v = self.api.get("masterchainInfo", &[]).await?;
+        let t = &v["last"]["gen_utime"];
+        let t = t.as_u64().or_else(|| t.as_str()?.parse().ok());
+        Ok((
+            t.ok_or_else(|| anyhow!("the masterchain's block names no time"))?,
+            LANE_TTL_S,
+        ))
+    }
+
+    /// R80: `pay` (op 1) ⇒ getter `get_lane_nonce` của ví người trả so với nonce đã ký. The signed op decides,
+    /// never the job's `op_kind`: another op is no reading (a revoke waits while `next == nonce + 1`).
     async fn op_consumed(&self, job: &Job) -> Result<Option<bool>> {
-        // A relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status).
-        let Some(op) = job
-            .op
-            .as_ref()
-            .filter(|o| o["op_kind"] == "pay" && o["kind"] != "relay_fee")
-        else {
-            return Ok(None);
-        };
-        let s = |k: &str| {
-            op.get(k)
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_string()
-        };
-        let m = parse_metaop(&boc_parse(&alloy::hex::decode(
-            s("payload").trim_start_matches("0x"),
-        )?)?)?;
-        if m.op != 1 {
-            return Ok(None);
+        let read = |b: &[u8]| boc_parse(b).and_then(|c| parse_metaop(&c));
+        // a relay-fee payment's lane is spent by a refunded escrow too: its outcome is the escrow's (tx_status)
+        let m = crate::adapter::signed_op(job, read, |m, o| match o["kind"] == "relay_fee" {
+            true => Some(crate::adapter::REFUND_SPENDS),
+            false => {
+                let here = m.network == self.global_id && m.op == 1;
+                (!here).then_some("its payload is no pay of this chain")
+            }
+        })?;
+        // TON has the masterchain and one workchain: no contract is on another
+        if !matches!(m.contract.wc, -1 | 0) {
+            let what = format!("no contract is on workchain {}", m.contract.wc);
+            return Err(NoReading::new(what).into());
         }
         let next = self
             .api
             .run_get(
-                &Addr::parse(&s("contract"))?,
+                &m.contract,
                 "get_lane_nonce",
                 vec![json!({"type": "num", "value": hex0x(&m.lane)})],
             )
@@ -3277,7 +3324,7 @@ fn left_pad32(v: &str) -> Result<[u8; 32]> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::signer::Curve;
 
@@ -3865,7 +3912,7 @@ mod tests {
             );
             axum::Json(match path.as_str() {
                 "masterchainInfo" => {
-                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32])}})
+                    json!({"last": {"seqno": 1, "root_hash": b64encode(&[0; 32]), "gen_utime": "1700000000"}})
                 }
                 // T24.6: a masterchain block's root hash (a later endpoint's identity read)
                 "blocks" => json!({"blocks": [{"root_hash": b64encode(&[0; 32])}]}),
@@ -4110,8 +4157,13 @@ mod tests {
                 want,
                 "next {next}"
             );
-            assert_eq!(a.op_consumed(&job("pay", 4)).await.unwrap(), None, "revoke");
-            assert_eq!(a.op_consumed(&job("mandate_pay", 1)).await.unwrap(), None);
+            // the signed code decides, never the job's `op_kind`
+            let e = a.op_consumed(&job("pay", 4)).await.unwrap_err();
+            assert!(e.is::<NoReading>(), "revoke: {e:#}");
+            assert_eq!(
+                a.op_consumed(&job("mandate_pay", 1)).await.unwrap(),
+                a.op_consumed(&job("pay", 1)).await.unwrap()
+            );
         }
     }
 
@@ -4503,11 +4555,11 @@ mod tests {
         RelayFeePolicy {
             router: Some(ROUTER),
             tokens: vec![MASTER],
-            params: crate::config::RelayParams {
-                min_amount: 5,
-                ..Default::default()
-            },
-            min_ton_value: HashMap::from([(MASTER, 100_000_000)]),
+            params: Default::default(),
+            fees: HashMap::from([(
+                MASTER,
+                crate::config::TokenFee::of(crate::config::FeeRule::at(100_000_000)),
+            )]),
         }
     }
 
@@ -4515,13 +4567,13 @@ mod tests {
         let mut p = toml::Table::new();
         let mut t = toml::Table::new();
         t.insert("router".into(), ROUTER_RAW.into());
-        t.insert("min_amount".into(), 5.into());
         t.insert(
-            "min_ton_value".into(),
-            toml::Value::Table(toml::Table::from_iter([(
-                MASTER.raw(),
-                toml::Value::Integer(price as i64),
-            )])),
+            MASTER.raw(),
+            toml::Value::Table(toml::Table::from_iter([
+                ("charge".to_string(), true.into()),
+                ("convert".to_string(), true.into()),
+                ("rate".to_string(), toml::Value::Integer(price as i64)),
+            ])),
         );
         p.insert("relay_fee".into(), toml::Value::Table(t));
         p
@@ -4661,6 +4713,22 @@ mod tests {
         .unwrap()
     }
 
+    /// Review E-4: "not a jetton master" is never cached; a code is (one getter run for two reads).
+    #[tokio::test]
+    async fn ton_wallet_code_caches_only_a_code() {
+        let (url, shared) = fake_api_shared(Fake::default()).await;
+        let ad = adapter(&url);
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), None);
+        let code = wallet_code(&vectors());
+        shared.lock().unwrap().getters = relay_getters();
+        let want = Some((code.hash(), code.depth()));
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        shared.lock().unwrap().getters.clear();
+        assert_eq!(ad.wallet_code(&MASTER).await.unwrap(), want);
+        let ran = shared.lock().unwrap().ran.clone();
+        assert_eq!(ran, ["get_jetton_data", "get_jetton_data"]);
+    }
+
     /// The Mandate target: a code other than the jetton wallet's, owned by the payer.
     fn mandate_init() -> (Arc<Cell>, Arc<Cell>, Addr) {
         target_of(Builder::new().uint(0x3a4d, 16).end().unwrap())
@@ -4707,6 +4775,11 @@ mod tests {
 
     /// A served call: a `SignedOp` whose MetaOp is `op` (5 = set_key) with `relayer`.
     fn served_call(op: u8, relayer: Option<&Addr>) -> Arc<Cell> {
+        served_call_params(op, relayer, None)
+    }
+
+    /// `served_call` with `params` (a revoke or a `set_key` clear ignores them).
+    fn served_call_params(op: u8, relayer: Option<&Addr>, params: Option<Arc<Cell>>) -> Arc<Cell> {
         let a = Addr {
             wc: 0,
             hash: [0x61; 32],
@@ -4740,7 +4813,7 @@ mod tests {
         signed_op_body(
             &m,
             &Builder::new().uint(0, 8).end().unwrap(),
-            None,
+            params,
             None,
             &a,
             0,
@@ -4827,6 +4900,29 @@ mod tests {
             master: MASTER,
             deadline,
         }
+    }
+
+    /// Review X-4: the node's `MandatePay` is the frozen layout golden (`ton-layouts.json`, inputs of `tests/layouts.ts`:
+    /// op = an 8-bit cell 5, signature 64 × 0x5e, response 0:88…88), byte for byte.
+    #[test]
+    fn ton_mandate_pay_layout_golden() {
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/ton/vectors/ton-layouts.json"
+        );
+        let v: Value =
+            serde_json::from_str(&std::fs::read_to_string(p).expect("layouts")).expect("json");
+        let golden = cell(&v, "/messages/MandatePay");
+        let body = mandate_pay_body(
+            &Builder::new().uint(5, 8).end().unwrap(),
+            &[0x5e; 64],
+            &Addr {
+                wc: 0,
+                hash: [0x88; 32],
+            },
+        )
+        .unwrap();
+        assert_eq!(body.hash(), golden.hash());
     }
 
     /// Rule 2: the router's `ref`, escrow key and message bodies, byte for byte the contract's (@ton/core vectors).
@@ -4920,23 +5016,14 @@ mod tests {
             ),
             format!("token {} is not registered on this chain", MASTER.raw())
         );
-        assert_eq!(
-            err(
-                &o,
-                &RelayFeePolicy {
-                    min_ton_value: HashMap::new(),
-                    ..policy()
-                }
-            ),
-            format!(
-                "params.relay_fee.min_ton_value has no price for token {}",
-                MASTER.raw()
-            )
-        );
-        assert_eq!(
-            err(&relay_job(4, |_| {}).0, &policy()),
-            "fee 4 is below relay_fee.min_amount 5"
-        );
+        // NODE-JOB-0037: no fee table = no conversion, accepted; `min_amount` is not enforced (PLANNED)
+        let no_table = RelayFeePolicy {
+            fees: HashMap::new(),
+            ..policy()
+        };
+        assert!(relay_fee_job(&no_table, -239, &cell0, &o).is_ok());
+        let (low, _, low_cell, _) = relay_job(4, |_| {});
+        assert!(relay_fee_job(&policy(), -239, &low_cell, &low).is_ok());
         const BOUND: &str = "the payment is not bound to this call (ref, payLane(ref), nonce 0, relayer = to = router)";
         assert_eq!(
             err(&relay_job(25, |m| m.lane = [1; 32]).0, &policy()),
@@ -4982,6 +5069,37 @@ mod tests {
             &relay_job_with(25, served_call(4, None), |_| {}).0
         )
         .is_ok());
+        // review T-1: a call above the router's MAX_CALL_CELLS distinct cells (unused params) is refused first
+        let padded = |n: usize| {
+            let base = served_call(5, None);
+            let mut seen = std::collections::HashSet::new();
+            let mut todo = vec![base.clone()];
+            while let Some(x) = todo.pop() {
+                if seen.insert(x.hash()) {
+                    todo.extend(x.refs().iter().cloned());
+                }
+            }
+            let mut p: Option<Arc<Cell>> = None;
+            for i in 0..n - seen.len() {
+                let b = Builder::new().uint(0x7a11 + i as u128, 32);
+                p = Some(match p {
+                    Some(c) => b.reference(c).end().unwrap(),
+                    None => b.end().unwrap(),
+                });
+            }
+            served_call_params(5, None, p)
+        };
+        assert!(cells_at_most(&padded(MAX_CALL_CELLS), MAX_CALL_CELLS));
+        assert!(!cells_at_most(&padded(MAX_CALL_CELLS + 1), MAX_CALL_CELLS));
+        let at = relay_job_with(25, padded(MAX_CALL_CELLS), |_| {});
+        assert!(relay_fee_job(&policy(), -239, &at.2, &at.0).is_ok());
+        assert_eq!(
+            err(
+                &relay_job_with(25, padded(MAX_CALL_CELLS + 1), |_| {}).0,
+                &policy()
+            ),
+            "op.extra.call is above 64 cells (the router refuses it)"
+        );
         let with = |k: &str, val: Value| {
             let mut x = o.clone();
             x["extra"][k] = val;
@@ -5044,15 +5162,12 @@ mod tests {
                 }
             }
         };
-        assert!(refused(relay_job(4, |_| {}).0)
-            .await
-            .contains("below relay_fee.min_amount"));
         assert!(refused(relay_job(25, |m| m.lane = [1; 32]).0)
             .await
             .contains("not bound"));
         assert!(refused(relay_job(25, |m| m.valid_until = 1).0)
             .await
-            .contains("expired"));
+            .contains("must stay valid more than"));
         // the router-bound payment sent as a plain pay is refused (only the router may submit it), so is a non-string kind
         let (plain, _) = pay_job([3; 32], [4; 32], 0, 1, json!({}));
         let mut to_router = plain.op.clone().unwrap();
@@ -5064,6 +5179,46 @@ mod tests {
             .contains("bound to another relayer"));
         to_router["kind"] = json!(7);
         assert!(refused(to_router).await.contains("unknown op.kind 7"));
+    }
+
+    /// No payload valid further ahead than `LANE_TTL` is signed, whatever the job's kind: refused before any getter. Control: a
+    /// minute less goes on (the mandate payment is built, the signed op asks the unreachable API).
+    #[tokio::test]
+    async fn a_payload_valid_past_the_lane_ttl_is_refused_on_every_kind() {
+        let dead = adapter("http://127.0.0.1:9");
+        let at = |kind: &str, code: u128, ahead: u64| {
+            let mut m = pay_job([3; 32], [4; 32], 0, code, json!({})).1;
+            m.valid_until = crate::submit::now() + ahead;
+            let op = metaop_cell(&m);
+            let mut job = pay_job([3; 32], [4; 32], 0, code, json!({})).0;
+            let o = job.op.as_mut().unwrap();
+            o["op_kind"] = json!(kind);
+            o["payload"] = json!(alloy::hex::encode(boc_serialize(&op)));
+            o["digest"] = json!(hex0x(&op.hash()));
+            if kind == "mandate_pay" {
+                o["signature"] = json!("5e".repeat(64));
+            }
+            job
+        };
+        for (kind, code) in [
+            ("pay", 1),
+            ("trade", 2),
+            ("revoke", 4),
+            ("set_key", 5),
+            ("mandate_pay", 3),
+        ] {
+            match dead.build(&at(kind, code, LANE_TTL_S + 600), 0).await {
+                Err(SimError::Revert(e)) => assert!(e.contains("LANE_TTL"), "{kind}: {e}"),
+                other => panic!("{kind}: {other:?}"),
+            }
+            match (kind, dead.build(&at(kind, code, LANE_TTL_S - 60), 0).await) {
+                ("mandate_pay", Ok(b)) => {
+                    assert!(b.valid_until <= crate::submit::now() + LANE_TTL_S)
+                }
+                (k, Err(SimError::Transport(_))) if k != "mandate_pay" => {}
+                (_, other) => panic!("control {kind}: {other:?}"),
+            }
+        }
     }
 
     /// The plain pay to the router (relayer open, to = router) is refused before any getter (rule 4: never pay the router).
@@ -5081,8 +5236,8 @@ mod tests {
         }
     }
 
-    /// Rule 8: a configured but unparsable `params.relay_fee.router` / `min_amount` / `min_ton_value` / token fails at
-    /// startup.
+    /// Rule 8: a configured but unparsable `params.relay_fee.router` / fee table / token fails at startup; the old keys
+    /// are refused by name.
     #[test]
     fn ton_relay_fee_policy_config() {
         let cfg = |t: toml::Table, tokens: Vec<&str>| {
@@ -5114,27 +5269,22 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            (
-                ok.relay_fee.router,
-                ok.relay_fee.params.min_amount,
-                ok.relay_fee.tokens.clone()
-            ),
-            (Some(ROUTER), 5, vec![MASTER])
+            (ok.relay_fee.router, ok.relay_fee.tokens.clone()),
+            (Some(ROUTER), vec![MASTER])
         );
-        assert_eq!(ok.relay_fee.min_ton_value.get(&MASTER), Some(&7));
+        assert_eq!(
+            ok.relay_fee.fees.get(&MASTER).map(|f| f.rule),
+            Some(crate::config::FeeRule::at(7))
+        );
         for (t, what) in [
             (toml::toml! { router = "0:zz" }, "router"),
             (toml::toml! { router = 7 }, "router"),
-            (toml::toml! { min_amount = "9" }, "min_amount"),
-            (toml::toml! { min_amount = -1 }, "min_amount"),
+            (toml::toml! { min_amount = 9 }, "min_amount"),
             (toml::toml! { min_ton_value = 5 }, "min_ton_value"),
+            (toml::toml! { nope = { convert = false } }, "nope"),
             (
-                toml::toml! { min_ton_value = { nope = 5 } },
-                "min_ton_value",
-            ),
-            (
-                toml::toml! { min_ton_value = { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = -5 } },
-                "min_ton_value",
+                toml::toml! { "0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e" = { charge = true, convert = true, rate = -5 } },
+                "\"0:5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e\".rate",
             ),
         ] {
             let e = cfg(t, vec![])
@@ -5387,8 +5537,9 @@ mod tests {
                 tx_hash: Some(hex0x(&[0x0c; 32]))
             }
         );
-        // a relay-fee job is never "consumed" by its spent pay lane (a refunded escrow spends it too)
-        assert_eq!(a.op_consumed(&job_of(&o)).await.unwrap(), None);
+        // a relay-fee job's spent pay lane is no reading (a refunded escrow spends it too)
+        let e = a.op_consumed(&job_of(&o)).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
     }
 
     async fn try_relay(
@@ -5715,6 +5866,11 @@ mod tests {
             "the owner's revoke",
         );
         refused_before_send(&a, &sh, md.clone(), revoke(&[3; 32]), "ownerPubkey").await;
+        let far = signed_call_at(&md.2, &[1; 32], |m| {
+            m.op = 4;
+            m.valid_until = crate::submit::now() + LANE_TTL_S + 600
+        });
+        refused_before_send(&a, &sh, md.clone(), far, "LANE_TTL").await;
         refused_before_send(
             &a,
             &sh,
@@ -6019,6 +6175,243 @@ mod tests {
             ]),
             ..Default::default()
         }
+    }
+
+    /// submit-lanes.md#expiry-hold: no read of one shard block is built, so nothing ends a GRAM job by time; its own deadline is the
+    /// signed one.
+    #[tokio::test]
+    async fn a_gram_job_past_its_deadline_has_no_read_yet() {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let job = signed_pay();
+        let p = job.op.as_ref().unwrap()["payload"].as_str().unwrap();
+        let p = alloy::hex::decode(p.trim_start_matches("0x")).unwrap();
+        let m = parse_metaop(&boc_parse(&p).unwrap()).unwrap();
+        assert!(m.valid_until > 0);
+        assert_eq!(a.job_valid_until(&job), m.valid_until);
+        assert!(a.expiry(&job, 0).await.is_err());
+        // an unreadable job: the masterchain's time, and the furthest deadline the contracts take
+        let clock = a.unread_clock().await.unwrap();
+        assert_eq!(clock, (1_700_000_000, LANE_TTL_S));
+    }
+
+    /// submit-lanes.md#expiry-hold: with that read PLANNED, a GRAM job of ours past its deadline waits for it, and one never sent, or
+    /// of a source that does not say, ends as unknown on its first claim, never `dead`; a spent lane ends each `consumed`.
+    #[tokio::test]
+    async fn an_expired_gram_job_waits_only_when_it_was_sent() {
+        use crate::guard::EXPIRY_UNREAD;
+        for (next, undeclared, sent, state, why) in [
+            (0, false, Some(true), "queued", EXPIRY_UNREAD),
+            (0, false, Some(false), "consumed", "unknown: "),
+            (0, true, None, "consumed", "unknown: not known whether"),
+            (1, false, Some(true), "consumed", "unknown"),
+            (1, false, Some(false), "consumed", "unknown"),
+        ] {
+            let a = adapter(&fake_api(lane_at(next)).await);
+            let mut job = expired_pay();
+            if let Some(sent) = sent {
+                job["sent"] = json!(sent);
+            }
+            let (states, e) = crate::adapter::tests::claimed(&a, job, undeclared).await;
+            assert_eq!(states, [state], "{next} {sent:?}: {e}");
+            assert!(e.starts_with(why), "{next} {sent:?}: {e}");
+            assert_eq!(
+                e.ends_with("not sent by this node"),
+                (next, sent) == (0, Some(false)),
+                "{e}"
+            );
+        }
+    }
+
+    /// Row N4: a contract that answers no reading of its lane (no such getter, or a stack that holds no number) refuses the job, which
+    /// ends on its first claim, `consumed` as unknown with what the node sent for it: the lane goes on. Control: an indexer that does not answer puts it back as `rpc:`.
+    #[tokio::test]
+    async fn a_contract_without_a_lane_nonce_ends_the_job() {
+        let word = json!({"exit_code": 0, "stack": [{"type": "num", "value": "none"}]});
+        for (nonce, what) in [
+            (json!({"exit_code": 11, "stack": []}), "exit code 11"),
+            (word, "no number"),
+        ] {
+            for (undeclared, sent, said) in [
+                (false, None, "; not sent by this node"),
+                (true, None, "unknown: not known whether"),
+                (false, Some(true), "; sent before"),
+            ] {
+                let mut f = lane_at(0);
+                f.getters.insert("get_lane_nonce".into(), nonce.clone());
+                let (url, f) = fake_api_shared(f).await;
+                let mut job = pay_until(crate::submit::now() + 3_600);
+                if let Some(sent) = sent {
+                    job["sent"] = json!(sent);
+                }
+                let a = adapter(&url);
+                let (states, e) = crate::adapter::tests::claimed(&a, job, undeclared).await;
+                assert_eq!(states, ["consumed"], "{undeclared} {sent:?}: {e}");
+                assert!(e.starts_with("unknown: "), "{undeclared} {sent:?}: {e}");
+                assert!(
+                    e.contains(what) && e.contains(said),
+                    "{undeclared} {sent:?}: {e}"
+                );
+                assert!(f.lock().unwrap().posted.is_empty());
+            }
+        }
+        let job = pay_until(crate::submit::now() + 3_600);
+        let (states, e) = crate::adapter::tests::claimed(&adapter(DOWN), job, false).await;
+        assert_eq!(states, ["queued"], "{e}");
+        assert!(e.starts_with("rpc: "), "{e}");
+    }
+
+    /// job-api.md#unreadable-in-flight: an op with nothing in it.
+    #[tokio::test]
+    async fn a_gram_content_refusal_ends_by_what_was_sent() {
+        let a = adapter("http://127.0.0.1:9");
+        let good: Job = serde_json::from_value(expired_pay()).unwrap();
+        assert_eq!(a.unreadable(&good, 0), None, "control");
+        let [job, _] = crate::adapter::tests::without_op(&expired_pay());
+        crate::adapter::tests::ends_by_content(&a, &job, "bad payload").await;
+    }
+
+    /// [`pay_job`]'s plain pay with this deadline, nonce, network and op code, as the pull path hands it.
+    fn pay_of(ahead: u64, nonce: u64, network: i32, code: u8) -> Value {
+        pay_with(nonce, |m| {
+            m.valid_until = crate::submit::now() + ahead;
+            (m.network, m.op) = (network, code);
+        })
+    }
+
+    fn pay_with(nonce: u64, tweak: impl FnOnce(&mut MetaOp)) -> Value {
+        let (job, mut m) = pay_job([3; 32], [4; 32], nonce, 1, json!({}));
+        tweak(&mut m);
+        let cell = metaop_cell(&m);
+        let mut op = job.op.unwrap();
+        op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
+        op["digest"] = json!(hex0x(&cell.hash()));
+        json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    /// This family's row of `every_family_ends_a_refused_job_by_what_was_read`.
+    pub(crate) async fn refused_ends() -> Vec<crate::adapter::tests::Ends> {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let mut job = pay_of(600, 0, -239, 1);
+        job["op"]["digest"] = json!(hex0x(&[7; 32]));
+        let [undecodable, later] = crate::adapter::tests::without_op(&job);
+        let elsewhere = pay_of(600, 0, -3, 1);
+        crate::adapter::tests::ends_of(&a, [job, undecodable, elsewhere, later]).await
+    }
+
+    /// NODE-LANE-0009: a cell that reads, refused for a digest that is not its own, for another contract in the job, or for a deadline past
+    /// `LANE_TTL`: its lane, at the contract the cell signs, is read first.
+    #[tokio::test]
+    async fn a_refused_gram_job_ends_by_its_nonce() {
+        let a = adapter(&fake_api(lane_at(1)).await);
+        let set = |field: &'static str, to: String| {
+            move |n| {
+                let mut job = pay_of(600, n, -239, 1);
+                job["op"][field] = json!(to);
+                job
+            }
+        };
+        let digest = set("digest", hex0x(&[7; 32]));
+        let contract = set("contract", format!("0:{}", "5e".repeat(32)));
+        let far = |n| pay_of(LANE_TTL_S + 600, n, -239, 1);
+        for (job, why) in [
+            (&digest as &dyn Fn(u64) -> Value, "does not hash"),
+            (&contract, "does not match the job"),
+            (&far, "LANE_TTL"),
+        ] {
+            crate::adapter::tests::ends_by_its_nonce(&a, &adapter(DOWN), job, why).await;
+        }
+        // of another network; an op of another code, which the unsigned `op_kind` calls a pay
+        let a = adapter(&fake_api(lane_at(0)).await);
+        // nor of a contract on a workchain that TON has not
+        let nowhere = pay_with(0, |m| m.contract.wc = 5);
+        for other in [pay_of(600, 0, -3, 1), pay_of(600, 0, -239, 4), nowhere] {
+            crate::adapter::tests::ends_without_a_reading(&a, &other).await;
+        }
+    }
+
+    /// NODE-LANE-0009: whether an error status is the contract's answer is not known, so a refused job that was never sent waits for the read
+    /// no longer than its own deadline, and not at all with one further ahead than any contract takes. One of ours waits on, and so does
+    /// any where the endpoint does not answer.
+    #[tokio::test]
+    async fn a_gram_job_waits_for_a_status_to_its_deadline() {
+        for (code, sent, until, state) in [
+            (404, false, 600, "queued"),
+            (404, false, -10, "consumed"),
+            (500, false, -10, "consumed"),
+            // the endpoint's own words, never the contract's
+            (429, false, -10, "queued"),
+            (502, false, -10, "queued"),
+            (503, false, -10, "queued"),
+            (504, false, -10, "queued"),
+            (404, false, LANE_TTL_S as i64 + 600, "consumed"),
+            (404, true, -10, "queued"),
+            (0, false, -10, "queued"),
+        ] {
+            let url = match code {
+                0 => DOWN.to_string(),
+                _ => crate::adapters::stub(move |_, _| (code, json!({"error": "?"}))).await,
+            };
+            let mut job = pay_with(0, |m| {
+                m.valid_until = crate::submit::now().saturating_add_signed(until);
+            });
+            job["op"]["digest"] = json!(hex0x(&[7; 32]));
+            job["sent"] = json!(sent);
+            let (states, e) = crate::adapter::tests::claimed(&adapter(&url), job, false).await;
+            assert_eq!(states, [state], "{code} {sent} {until}: {e}");
+            assert_eq!(e.starts_with("unknown: "), state == "consumed", "{e}");
+        }
+    }
+
+    /// A getter's stack nested over the reader's depth is the contract's own answer: no reading.
+    #[tokio::test]
+    async fn a_nested_stack_is_no_reading() {
+        let deep = (0..80).fold(json!(1), |v, _| json!([v]));
+        let url =
+            crate::adapters::stub(move |_, _| (200, json!({"exit_code": 0, "stack": deep}))).await;
+        let e = adapter(&url).op_consumed(&signed_pay()).await.unwrap_err();
+        assert!(e.is::<NoReading>(), "{e:#}");
+    }
+
+    /// Whatever the status, one other than 2xx is the endpoint's failure and the read is asked again: a contract that has no such getter,
+    /// or an address without code, is a 200 with its exit code.
+    #[tokio::test]
+    async fn a_status_of_the_endpoint_is_a_failed_read() {
+        for (code, no_reading) in [(200, true), (404, false), (429, false), (500, false)] {
+            let answer = json!({"exit_code": 11, "stack": []});
+            let url = crate::adapters::stub(move |_, _| (code, answer.clone())).await;
+            let e = adapter(&url).op_consumed(&signed_pay()).await.unwrap_err();
+            assert_eq!(e.is::<NoReading>(), no_reading, "{code}: {e:#}");
+        }
+    }
+
+    /// NODE-LANE-0009: a relay fee that reads has no reading of its nonce: refused by its content or, with no router configured here, at its
+    /// build it ends as unknown, never `dead` with nothing read.
+    #[tokio::test]
+    async fn a_refused_gram_relay_fee_is_never_dead() {
+        let a = adapter(&fake_api(lane_at(0)).await);
+        let mut job = json!({"id": 5, "kind": "signed_op", "op": relay_job(25, |_| {}).0});
+        assert_eq!(
+            a.unreadable(&serde_json::from_value(job.clone()).unwrap(), 0),
+            None
+        );
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+        job["payee_fee"] = json!("1");
+        crate::adapter::tests::ends_without_a_reading(&a, &job).await;
+    }
+
+    /// [`pay_job`]'s plain pay with this deadline, as the pull path hands it.
+    fn pay_until(until: u64) -> Value {
+        let (job, mut m) = pay_job([3; 32], [4; 32], 0, 1, json!({}));
+        m.valid_until = until;
+        let cell = metaop_cell(&m);
+        let mut op = job.op.unwrap();
+        op["payload"] = json!(alloy::hex::encode(boc_serialize(&cell)));
+        op["digest"] = json!(hex0x(&cell.hash()));
+        json!({"id": 5, "kind": "signed_op", "op": op})
+    }
+
+    fn expired_pay() -> Value {
+        pay_until(crate::submit::now() - 600)
     }
 
     /// F3: a status, `op_consumed` and the lane sequence are endpoint 0's only: with it down each is unread (asked again;

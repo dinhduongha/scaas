@@ -398,8 +398,15 @@ capped verify (a `SmartKeyAccount` 400 k check, an `mldsa65` UA leg up to 5.95 M
 puller makes into any token (`balanceOf`, `transferFrom`, `transfer`; `TokenCall`) is
 forwarded at most `TOKEN_GAS = 500,000` gas (a transfer into a fresh account is about 130 k, a hook token needs room
 above that); running out inside it is an ordinary failed call with empty return data, so the settlement is `MatchFailed`
-with an empty reason (the node's `out_of_gas`) and the next settlement keeps its gas. A submitter budgets the worst case,
-at most `500,000` per outside-token call of the settlement, on top of what the verifies need. A per-settlement gas
+with an empty reason (the node's `out_of_gas`) and the next settlement keeps its gas. Under EIP-8037
+([ARCH-POS-0033](../decisions/ARCH-POS-0033.md), owner 2026-11-30) `TOKEN_GAS` caps the call's **regular** gas only: the
+callee's state gas comes from the transaction's reservoir first, which no call can cap (measured on anvil 1.9.0 and the
+local Nethermind copy: a token under the cap drew 3,035,520 state gas at `tx.gas` 30 M,
+`smartcontracts/evm/runs/2026-11-30-gas8037-sites-summary.txt`); the total stays bounded by the gas limit the sender sets,
+and the node bounds it per settlement job (its state-gas allowance, [docs/node/dex-venue.md](../node/dex-venue.md)). The
+settlement still fails closed (`MatchFailed`), and the DEX stays open to any token. A submitter budgets the worst case, at
+most `500,000` regular gas per outside-token call of the settlement plus the state gas it allows, on top of what the
+verifies need. A per-settlement gas
 field (`Settlement.gas`, held as `gas · 64/63 + margin`) was not built: it changes the `Settlement` ABI the node and
 clientkeys encode; the cap needs no wire change.
 
@@ -471,8 +478,12 @@ The DEX decodes each leg into one internal form with ids as `bytes32` and runs t
 | `slhdsa128s` | 1,400,000 | 7,856 B | 10 | 9 |
 | `ed25519` | 210,000 | 96 B | ≈ 50 | ≈ 45 |
 | `p256`, `webauthn-p256` | 400,000 (the registry's, `DeployBase`; owner 2026-11-10) | ≤ 400 B | ≈ 31 | ≈ 28 |
-| classical (`bip340`, `secp256k1`, native) | ≤ 50,000 | ≤ 400 B | > 90 (settlement work bounds it) | > 80 |
+| classical (`bip340`, `secp256k1`, a native id) | ≤ 50,000 | ≤ 400 B | > 90 (settlement work bounds it) | > 80 |
+| a native id that is a `SmartKeyAccount` clone | 400,000 ([CTR-DEX-0008](#CTR-DEX-0008)) | the wallet's | ≈ 31 | ≈ 28 |
 | `msig` at `verifyBudget` | up to 12,000,000 | Σ members | 1, plus classical legs | 1 |
+
+The caps are the registry's (`DeployBase`). A kind that is not in the table has its cap there too; the node's `verify_cap` names
+no figure for it, and the simulation alone decides whether such an order fits.
 
 A PQ taker against one PQ maker fits everywhere; against two `mldsa65` makers it does not, and the node splits it. A
 resting order's second fill verifies nothing ([CTR-DEX-0015](#CTR-DEX-0015) step 4). Status **BUILT** (UA-5b; the shapes per token kind ua-mtx-merge T6): `ISCaaSDex`,
@@ -481,7 +492,7 @@ the typed fields; a shape other than 0 or 1, or shape 0 on a SCaaS sell token, r
 `tokenKind == SCaaS` and `IUALedger(token).registry() ≠ 0`; a derived destination is checked by the receive token's own
 `transferToUA` at the payout, so an unregistered one fails that settlement as `MatchFailed`); `test/ua/UADex.t.sol`,
 `UADexInvariant.t.sol` (conservation with UA handlers, 0 reverts), `UATradeVectors.t.sol`; the P2b suites build their
-legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline.json` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
+legs through `test/helpers/DexLegs.sol`. `SCaaSDex`'s runtime size is its `size-baseline/` row (a ratchet; ceiling 131,072 B, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
 Measured before the merge (forge, osaka; one taker × one maker, `mtxSettle` execution gas; SCaaS tokens on both sides):
 shape 0 × 0 354,530; shape 1 × 1 with
@@ -825,7 +836,7 @@ assumes gas price 0 or a chain's own block limit — the bound is EIP-7825 per t
 (none had the floor, none has an exchange path; 1 × N follows with the `OrderRouter`). *Deployment*: redeploy, no migration
 (all chains are test-only): a new `TradeLib` means new token releases (a release pins the library's code hash) and a
 new `SCaaSDex` a new DEX release; tokens made before keep the 50 % floor until redeployed. *Code size*: no
-micro-optimisation and no `via_ir` (it would move every CREATE2-derived vector); `SCaaSDex` has a `size-baseline.json`
+micro-optimisation and no `via_ir` (it would move every CREATE2-derived vector); `SCaaSDex` has a `size-baseline/`
 entry, its current runtime size (a ratchet; the six token kinds' entries moved +0.7–0.8 KB with the new token
 functions of that round), ceiling 131,072 B ([CTR-GOV-0019](../decisions/CTR-GOV-0019.md)).
 
@@ -924,7 +935,7 @@ Deployed per chain only where Uniswap exists (a `uniswap_executor` key in `deplo
 not on the SCaaS testnet (no Uniswap there), and **no deploy script yet**: it comes with the first chain that has Uniswap. v2 and v3
 routers stay on path (a). Status **BUILT** (`src/dex/UniswapExecutor.sol`, `src/dex/uniswap/IUniswapV3.sol`,
 `IUniswapV4.sol` — minimal in-repo interfaces, no Uniswap source vendored; 5,536 B runtime, 6,109 B init, no
-`size-baseline.json` entry asked); `test/v2/UniswapExecutor.t.sol` (12 tests with a mock v3 factory that creates pools
+`size-baseline/` entry asked); `test/v2/UniswapExecutor.t.sol` (12 tests with a mock v3 factory that creates pools
 through CREATE2 with its own init-code hash and a mock `PoolManager`).
 
 **The fork test** (`smartcontracts/evm/test/fork/UniswapFork.t.sol`, **BUILT, opt-in**). The RPC URL comes only from
@@ -980,7 +991,7 @@ input token's) or expiry. Status **BUILT** on EVM: `src/dex/SCaaSDexLiquidityMod
 `src/trade/LiquidityLib.sol`; tests `test/liquidity/` (UNAUDITED; the `mldsa65` two-input fit, `DexLiquidityMldsa.t.sol`,
 signs through `vm.ffi` and runs with `--ffi` and `MLDSA_CLIENTKEYS`: 12,143,505 regular gas within 2^24). Size (owner 2026-11-10, spec §9.3's lever (b)): the
 DEX-domain cancels `mtxCancelOrders`, `mtxInvalidateNonces` and their digest views run in the liquidity module too, behind
-typed stubs (the same rules, [CTR-DEX-0018](#CTR-DEX-0018)); `SCaaSDex` 32,809 B (its margin 33,594 B), the module 19,055 B; after fix2 (2026-11-12: `rescue`, the live read) 33,238 B and 19,487 B; after fix2-dex (the kind at use, no deprecation read, bit 29) 33,061 B and 19,158 B (measured at `a18e9464`: 33,222 B and 19,487 B); with the exchange path's recipient-balance check (owner 2026-11-12) `SCaaSDex` 33,461 B; with the settle outcome rule 34,359 B (over its 33,594 B notice line, accepted by the owner); with no measuring of SCaaS tokens and the hybrid's option (b) 34,893 B, its `size-baseline.json` row moved each time.
+typed stubs (the same rules, [CTR-DEX-0018](#CTR-DEX-0018)); `SCaaSDex` 32,809 B (its margin 33,594 B), the module 19,055 B; after fix2 (2026-11-12: `rescue`, the live read) 33,238 B and 19,487 B; after fix2-dex (the kind at use, no deprecation read, bit 29) 33,061 B and 19,158 B (measured at `a18e9464`: 33,222 B and 19,487 B); with the exchange path's recipient-balance check (owner 2026-11-12) `SCaaSDex` 33,461 B; with the settle outcome rule 34,359 B (over its 33,594 B notice line, accepted by the owner); with no measuring of SCaaS tokens and the hybrid's option (b) 34,893 B, its `size-baseline/` row moved each time.
 **Deprecation is not the DEX's** (owner 2026-11-12, superseding the live read of Fable review D P3-4, whose code and test
 are in `smartcontracts/evm/legacy/ua-mtx-fix2-dex/`): the kind is the factory's at use ([CTR-DEX-0018](#CTR-DEX-0018)), never
 a release's deprecation. A SCaaS input is pulled by its token's `mtxLiquidityPull`, which verifies `h` itself, deprecated

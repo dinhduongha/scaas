@@ -57,6 +57,8 @@ RUN T=$(mktemp -d) && curl -fsSLo "$T/rustup-init" "https://static.rust-lang.org
  && rm -rf "$T" && rustc --version && cargo --version && chmod -R a+rwX "$RUSTUP_HOME" "$CARGO_HOME"
 
 COPY . /src
+# falcon-rs, pqz-ffi's path dependency: the repository's pinned core group, fetched and checked here before any cargo
+RUN sh /src/scripts/vendor.sh install core && sh /src/scripts/vendor.sh check core
 WORKDIR /src/pqz-core
 # the crates' dependencies by Cargo.lock, into the image (the runs use --offline)
 RUN for d in pqzh/ligero pqzh/ligero/wasm stmt ffi ffi/wasm pqzl/rust pqzl/rust/wasm; do \

@@ -1,0 +1,11 @@
+# 6 mutants at commit b8165a1ba (name | outcome | test)
+records-written-plain | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::pool_records_without_user_profile
+payment-id-named-as-it-is | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::names_read_back
+ua-record-under-the-pool | survived | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::pool_records_without_user_profile
+deposit-and-change-one-name | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::names_read_back
+pass-whole-store | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::only_requested_entries_per_call
+call-past-the-commands-bound | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::only_requested_entries_per_call
+unused-entry-given | not loaded | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::only_requested_entries_per_call
+items-in-zethers-tree | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin,user-profile,test-hooks --lib pqz_pool::records::tests::pool_records_with_user_profile
+hidden-set-written-to-the-store | killed | ../../scripts/capped cargo test --locked --features vault,account,wallet,zether,pqz,pqz-set-n2304-kmax4096,admin --lib pqz_pool::records::tests::hidden_set_keeps_in_the_session_alone
+9 mutants, 7 killed, 1 survived (0 killed elsewhere), 1 not loaded

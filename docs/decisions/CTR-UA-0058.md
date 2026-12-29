@@ -129,3 +129,7 @@ P3-8, P3-9, P3-10 docs. P3 deferred, each with its reason:
   carries `0x0142` only where a predecessor enables it, and ordinary new kinds are not built in the later-generation mode),
   and nothing is lost (the holder sets a new scoped key); the holder fallback and its §11.2 (d) test go with the next
   registry round.
+
+<a id="tx-cap-raise"></a>
+Change (owner 2026-12-19; owner: yes; nothing to build): **a chain that raises its per-transaction gas cap takes a new registry generation, when it is needed**: X1 above stands. `txGasCap` stays an immutable of `UARegistry`. A registry already deployed keeps the cap it was deployed with, and so do the tokens bound to it: they go on refusing an `msig`, a PQZ key holder or an `OFFCHAIN` verifier over the old cap, while calls the contracts do not bound by `txGasCap` (a ragequit, for example) follow the chain's own limit. A later generation declares the new cap and new token releases bind to it; registered ids stay valid through the line. A deploy never declares a cap the chain does not have yet: the registry would admit keys that cannot be used, and could lock what they receive.
+**Deferred, to be considered before the contract freeze; not decided, not specified:** a registry that raises its own `txGasCap` by a permissionless call, upward only, when the gas left in that same transaction is above the stored cap. It would serve tokens already deployed and would change X1.

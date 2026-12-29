@@ -123,7 +123,7 @@ contract PqzScopedKeysTest is UARegistryBase {
     }
 
     function _kem(uint256 salt) internal pure returns (IUARegistry.KemKey memory k) {
-        (k.scheme, k.mlkemEk, k.x25519) = (1, _bytes(0xcee + salt, 1568), keccak256(abi.encode("x", salt)));
+        k = UACall.admitted(_bytes(0xcee + salt, 1568), keccak256(abi.encode("x", salt)));
     }
 
     function _class(address scope) internal pure returns (uint8) {
@@ -756,7 +756,7 @@ contract PqzScopedKeysTest is UARegistryBase {
     function _setReg() internal returns (UARegistry r) {
         UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](2);
         c[0] = UARegistry.KindConfig(ML, address(mock), 400_000, false, 0);
-        c[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(new SetVerifierStandIn()), 1_000_000, false, 0);
+        c[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, _pqzIdOf(address(new SetVerifierStandIn())), 1_000_000, false, 0);
         r = _deploy(
             address(0x5ca0000000000000000000000000000000000043),
             chainUidA,

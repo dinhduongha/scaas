@@ -1,0 +1,4 @@
+# 9f mutants at commit 6fe7ba208 (name | outcome | test)
+stage-offchain-registry-key | killed | "$CAPPED" cargo test --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks,pqzh --test pool_entries -- entries_offchain_reads_holder_keys --exact
+writer-offchain-registry-key | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolEntriesFixture.t.sol --match-test test_fixtureFile_equalsTokens
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

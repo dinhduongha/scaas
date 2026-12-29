@@ -120,7 +120,7 @@ Libraries (the direct allowlist, [CLI-APP-0015](#CLI-APP-0015)):
 | Cosmos | `cosmjs-types` + clientkeys secp256k1 (preferred); `@cosmjs/*` only if vetting shows no `libsodium`/`elliptic` | — |
 | Soroban | `@stellar/stellar-base` (XDR, auth entries) + `fetch` JSON-RPC; `@stellar/freighter-api` 6.0.1 | no Horizon client |
 | Sui | `@mysten/sui` (`bcs`, `Transaction`, client with a guarded `fetch`) | — |
-| Aptos | `@aptos-labs/ts-sdk` 7.5.0 (`AptosConfig({client})` guarded) | as `smartcontracts/move/aptos/scripts` |
+| Aptos | `@aptos-labs/ts-sdk` 8.0.2 (`AptosConfig({client})` guarded) | as `smartcontracts/move/aptos/scripts` |
 | GRAM | `@ton/core` 0.63.1 + `fetch` against toncenter **v3** (the shim speaks v3) | `@ton/ton` dropped: its client is v2 |
 | Solana | `@solana/kit` 8.6.0, HTTP transport only, no subscriptions | as `smartcontracts/solana/scripts` |
 | Polyfill | `buffer` (feross), imported **only** inside the Soroban and GRAM adapter chunks (`globalThis.Buffer ??= Buffer` there) | `stellar-base` and `@ton/core` need it |
@@ -175,7 +175,7 @@ Fake wallets are not duplicated: end-to-end tests inject clientkeys `test/wallet
     { "key": "evm:100", "family": "evm", "label": "Gnosis", "rpc": ["https://a…", "https://b…"],
       "explorer": "https://gnosisscan.io", "native": { "symbol": "xDAI", "decimals": 18 },
       "dev": false, "private": false, "gatewayNode": "main",
-      "chainUid": "0x…",                                     // genesis hash = every domain salt (NET-ALL-0024)
+      "chainUid": "0x…",                                     // chain_uid (NET-ALL-0022) = every domain salt (NET-ALL-0024)
       "contracts": { "factory": "0x…", "dex": "0x…",               // dex = the venue's SCaaSDex clone
                      "dexes": ["0x…"],                         // the DEX list (NET-ALL-0024, SPECIFIED)
                      "smartKeyAccountFactory": "0x…", "uaRegistry": null },
@@ -288,7 +288,7 @@ trusted.** (a) Once per RPC at adapter load the chain identity is checked; a mis
 
 | Family | Call | Must equal |
 |---|---|---|
-| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the chain profile's `chain_uid` (genesis hash; a chain id such as 22779 is not assumed unique, [NET-ALL-0022](../networks/README.md#NET-ALL-0022)) |
+| EVM, Hedera | `eth_chainId`; block 0 hash | the id in `key`; the word derived from block 0 and the chain id equals the chain profile's `chain_uid` (a chain id such as 22779 is not assumed unique, [NET-ALL-0022](../networks/README.md#NET-ALL-0022); BUILT 2026-12-02 in `scaas-rpc`, [CLI-RPC-0003](scaas-rpc.md#CLI-RPC-0003)) |
 | Sui | `sui_getChainIdentifier` | the configured `chainIdentifier` (from the `key` network: mainnet/testnet/devnet known values; localnet: first-run pinned in dev only) |
 | Solana | `getGenesisHash` | `<genesis>` in `key` |
 | Soroban | `getNetwork().passphrase` | `networkPassphrase` |
@@ -533,7 +533,7 @@ zether-prover has no raw decrypt (its raw commands exist only under `hazmat`); i
 binding (PLANNED).
 
 <a id="contract-roles"></a><a id="CLI-APP-0018"></a>**CLI-APP-0018** — **Contract-held roles get calldata, not transactions.**
-`rateAdmin` must be a contract, so rate operations are emitted as **Safe Transaction Builder JSON** (`{to, value: "0",
+`rateAdmin` must be a contract (built; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): any holder at the token's holder level 0, so this calldata form then serves a contract holder only), so rate operations are emitted as **Safe Transaction Builder JSON** (`{to, value: "0",
 data}`) or `MultiSig.sol` submit data, never as an EIP-681 link (an EOA sender reverts); the guardian acts directly. Issuer
 wizards build Safe transactions the same way. From build 3zb + 3zc (SPECIFIED) every such call carries the token's
 `chainUid()` as its last argument ([integration.md](../integration.md#holder-chain-word)).
@@ -643,7 +643,7 @@ As built: order fields (`dex.rs:540-580`): `taker` 0 (public book); amounts in `
 market fee by default; `relayer` = `/v1/gateway` `dex.relayer` (home-bound), or 0 on `unbound` markets (resting GTC only);
 relayer fee `feeMode` 0 by default, otherwise within `/v1/gateway` `dex.relayer_fee_policy` (`feeMode ≤ 2`, ppm cap 10 000);
 ≤ `MAX_OPEN_PER_MAKER` (50) open orders per maker. The review shows the relayer fee separately from the market fee. Funding:
-`approve(dex)` per [CLI-APP-0023](#CLI-APP-0023) (configured DEX only, exact amount); `checkOrder` runs after signing. Wording:
+`approve(dex)` per [CLI-APP-0023](#CLI-APP-0023) (configured DEX only, exact amount); the venue checks the signed order at its [intake](../node/dex-venue.md#intake). Wording:
 an unbound order says "anyone may execute within your limit; cancel binds only when mined"; cancel signatures have no
 expiry, and the review says so. Prices are the node's decimal strings, never a float division.
 

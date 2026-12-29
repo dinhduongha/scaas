@@ -20,6 +20,7 @@ owner, or the controller session the owner has allowed to back up, reset and dep
 | [Zether on the SCaaS testnet](#zether-on-the-scaas-testnet-executed-2026-10-31) — the whole contract stack again with a new CREATE2 salt and `DEPLOY_ZETHER=1` beside the phase C set (no reset), the Zether e2e, Blockscout verification | 2026-10-31 | `smartcontracts/evm/runs/2026-10-31-zether-testnet-*-7622.txt` |
 | [Code size 128 KiB: reset 1](#code-size-128-kib-on-the-scaas-testnet-reset-1-executed-2026-11-04) — reset onto image `2.2.0-pqz7`: `maxCodeSize` `0x20000`, EIP-7954 left out (CTR-GOV-0019), `MLDSA87` with PROVISIONAL `mldsa87Gas` (CTR-UA-0039); genesis unchanged; every kind deployed, PQZ / Zether e2e, governance smoke, Blockscout reset and verified | 2026-11-04 | `../runs/2026-11-04-testnet-reset1.txt`, `smartcontracts/evm/runs/2026-11-04-testnet-reset1-7622.txt` |
 | [Chain id 22779](#chain-id-22779-at-the-reset-before-the-pre-freeze-tag-prepared-2026-11-26) — the next reset moves the SCaaS testnet to chain id 22779 with a new genesis (`scaas-testnet/genesis.json`, hash computed); **prepared, not executed** | 2026-11-26 | `runs/2026-11-26-chain-id-22779-summary.txt` |
+| [The schedule rules and the calibrated ML-DSA prices at genesis](#the-schedule-rules-and-the-calibrated-ml-dsa-prices-at-genesis-fndsa-precompile-fp-4-merkle-hash-plan-task-9b) — the plugin refuses a dropped key, a raised price or a reserved allocation; the next reset carries 59,000 / 100,000 / 135,000 from genesis; the live testnet keeps its image | prepared 2026-12-09 | — |
 
 The commands below are the ones that were executed. Steps marked *live only* ran on the SCaaS testnet itself; everything else
 ran on the copy. Plan: [P6f](../../../docs/superpowers/plans/2026-10-14-p6f-precompiles.md) Tasks 7, 8, 10; spec:
@@ -120,6 +121,24 @@ $C/probe.sh $E && python3 -I $C/e2e.py e2e --engine $E --key <throwaway key>
 4. The rollback rehearsal: `copy.sh down`, `copy.sh restore pre`, the stock image; the head must equal the recorded head.
 
 Results: `../runs/*-copy-*.txt`, `../runs/*-rehearsal.txt`.
+
+## The two long-lived local chains (`local-chain.sh`; written 2026-12-27, no container started yet)
+
+| Chain | Id | Node | For |
+|---|---|---|---|
+| `scaas-testnet-pre` | 22780 | the PQZ plugin's image (op 16), the reset genesis with `engine.Pqz` | the dry run before a reset of the SCaaS testnet, the `PRECOMPILE` runs |
+| `scaas-testnet-noprecompile` | 22781 | the stock Nethermind the plugin's image is built on, the same genesis without `engine.Pqz` | the software path (ARCH-POS-0018), `OFFCHAIN` tokens, the service bundle |
+
+`copy-genesis.py --chain <name>` makes each genesis from `scaas-testnet/genesis.json`: only the name, the chain ids, the
+signer, the `extraData` nonce and, on 22781, `engine.Pqz` differ. Each chain is a row of `smartcontracts/evm/chain-uids.json`,
+so its genesis is the same on every machine; `--check` compares it with the row. The signer is the public test key
+whose number is the chain id: never expose these chains. A new genesis is a new chain (NET-ALL-0025): a new nonce and row.
+
+The data is under `$HOME/scaas-chains/<name>` (`SCAAS_CHAINS_DIR`), never in a work tree. `local-chain.sh <name>` takes `init`,
+`up`, `stop`, `status`, `backup <label>`, `restore <label>`. It has no command that wipes a chain. It refuses, by name and before any
+change, a container, network, port or data directory that is not the chain's own (`test_local_chain.py`), and any change
+while a run or another command holds the chain (`CHAIN_BUSY`). A `restore` needs room for the data twice. A run ends with
+`stop`. Memory: 3.5 GB a chain (its containers' limits), so one at a time beside builds.
 
 ## Live roll-out on the SCaaS testnet (Task 10, executed 2026-10-16)
 
@@ -484,8 +503,10 @@ sh pqz-core/nethermind/runs/2026-10-22-testnet-reset-200m.sh check   # head, blo
 `0xbebc200`. Success: `PQZ-START` (library `16dd99ce…`), block 0 hash `0xa17faef497fa29ec90603969dad0176ea18fd1cc2eaf0f9f4fa2dacc9c952ac2`
 (predicted by the throwaway run with the live genesis) and `gasLimit` 200,000,000 from block 0, probe and e2e all checks
 passed, `codesize` deploys 65,536 B at once (no ramp). After it: record block 1's hash and the image id in this section
-and in `../README.md`; the genesis hash is the new `chainUid` of chain 7622 (`smartcontracts/evm/chain-uids.json`
-`scaas-testnet`, the chain profile's `genesis_hash`, every contract that pins `chainUid`); everything deployed on the old
+and in `../README.md`; the genesis hash is the new `genesisHash` of the chain's row (`smartcontracts/evm/chain-uids.json`
+`scaas-testnet`, the chain profile's `genesis_hash`), and its `chainUid` the word derived from it and the chain id
+(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, NET-ALL-0022; every contract that
+pins `chainUid` takes that word); everything deployed on the old
 chain is gone and is redeployed by its own scripts (`smartcontracts/evm/script/pqz/e2e.py` for the PQZ stack). The test
 vectors that use `0x24e43dcb…c464` as a fixed `chainUid` keep it (a test constant, not the live chain's).
 
@@ -568,7 +589,7 @@ option (b), the CREATE2 deployer in the genesis alloc, Blockscout on with caps, 
 5. `docker compose up -d blockchain-node` by hand (restart policy `no`). `PQZ-START sha256=dd0e7668… selftest=d6c01fbc…
    id_check_head=0 (genesis, empty database) set=n2304-kmax4096`, 26 rows at the new prices; **genesis hash
    `0xf1f491abec46eb7c1784b7fc75a0174171b41831530e510c46b7178c02d63164`** (the alloc changes the state root; new
-   `chainUid`, `smartcontracts/evm/chain-uids.json`); `cast code 0x4e59…956C` = the proxy code.
+   `chainUid`, `smartcontracts/evm/chain-uids.json`; then the raw genesis hash, since NET-ALL-0022 the derived word); `cast code 0x4e59…956C` = the proxy code.
 6. Probe 420 ok / 0 FAIL; node e2e (`--key 0x…04 --no-ua`) 84 ok / 0 FAIL.
 7. EIP-7702 off: `cast send --auth … --gas-limit 200000` → `-32000 InvalidTxType: Transaction type in Custom is not
    supported`; a distinct raw type-4 transaction (`0x04f8…`) through `cast publish` → the same; an EIP-1559 transfer
@@ -753,7 +774,7 @@ self-check `--check`): `params.maxCodeSize` `0x20000` (131,072 B), `maxCodeSizeT
 `eip7954TransitionTimestamp` removed; the other ten Amsterdam keys of the 2026-10-21 section (EIP-2780, 7708, 7778, 7928,
 7976, 7981, 8024, 8037, 8038, 8246) stay at 1, and the script refuses any other change of `params` ("unexpected diff").
 `genesis.gasLimit` is already `0xbebc200`; `engine.Pqz` is the run's engine file. No header field moves, so the genesis hash,
-and with it `chainUid`, is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
+and with it `chainUid` (then the raw hash; since NET-ALL-0022 the word derived from it), is expected to stay `0xf1f491ab…3164` [inference: params are not in the header; confirm on a
 throwaway copy first, as on 2026-10-22]. It is a reset all the same: the chain starts again from its genesis with a
 fresh data dir on both nodes of the [node split](#node-split-sealer--rpc-owner-2026-10-31), and everything deployed is gone.
 The 2026-10-21 section's EIP list stays as the record of that run.
@@ -768,11 +789,13 @@ alike (`../runs/2026-11-03-code-size-probe.txt`, arms C and D; the live director
 | With EIP-7954 active (today) | 65,536 B whatever `maxCodeSize` says; init 131,073 B refused |
 | 200 M block | the deploy gate needs `runtime x 1,530 + 2^24`: 119,753 B is the largest runtime it admits at 200 M, below `maxCodeSize`; 131,072 B needs about 200.8 M of gas (arm D, a 300 M block) |
 
-**Deploy after the reset:** `CHAIN_CODE_LIMIT=131072 DEPLOY_ZETHER=1 DEPLOY_WRAPPED=1 CHAIN_UID=<genesis hash> NOTICE_PERIOD=600
+**Deploy after the reset:** `CHAIN_CODE_LIMIT=131072 DEPLOY_ZETHER=1 DEPLOY_WRAPPED=1 CHAIN_UID=<derived word> NOTICE_PERIOD=600
 PRIVATE_KEY=<registrar> scripts/capped smartcontracts/scripts/deploy.sh evm <rpc>`, then the PQZ kinds by
 `smartcontracts/evm/script/pqz/e2e.py`. Every release fits a 200 M block (`smartcontracts/evm/runs/2026-11-03-governance-deploy-gas.txt`,
 `test/governance/GovDeploy.t.sol`). Without `CHAIN_CODE_LIMIT` the deploy refuses a release above 65,536 B by name before
-anything is sent (GD-4).
+anything is sent (GD-4). `CHAIN_UID` is the chain's `chainUid`, derived from the genesis hash and the chain id
+(`python3 -I smartcontracts/evm/script/deploybook.py chain-uid <genesis hash> <chain id>`, or `genesis-hash.py`'s `chainUid`
+line; NET-ALL-0022); the raw genesis hash is refused.
 
 **Checks** (as the 2026-10-22 section, plus): `e2e.py codesize --rpc <rpc> --key <test key 0x…04> --sizes 65537:ok,119800:ok
 --gas 199900000` (arm C's rows: 65,537 B deploys once EIP-7954 is out); `eth_getCode` of every release of the deploy JSON
@@ -866,28 +889,86 @@ changed, 2026-11-26) with exactly three edits — `params.chainId` and `params.n
 re-created from the same genesis file would repeat its hash). The alloc (test keys, the CREATE2 deployer, the RescueVault
 of `smartcontracts/vectors/governance/rescue_vault_testnet_alloc.json`, now `chainId` 22779) and every other header field
 are reset 4's, but for one account: on 2026-11-29 (owner) the RescueVault of reset 4 (`0xd33d1799…B465`) was replaced by
-the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account), the only vault in the alloc.
+the vault rebuilt with OpenZeppelin 5.7.0 (`0xf687dc5A…0e73`, the alloc vector's account until 2026-12-03), the only vault in the alloc.
+On 2026-12-03 (owner) the vault was rebuilt with a new first admin (`0xEA6267e8…D099`, the alloc vector's account now); it is
+this genesis's only vault since 2026-12-26, when `engine.Pqz` became `engine-pqz.json`'s three schedules too
+(`patch-chainspec.py … 0 <out> --testnet-reset --rescue-vault-alloc <vector>` on the file with the old vault's account
+taken out; the prices move no hash).
 Genesis hash: **`0x9ae9048b…5b13` → `0x9693692c…5be86` (2026-11-26) →
-`0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2`** (2026-11-29), computed by `python3 -I
+`0x4fae525491c41b2c772f48d7fea006d095a53434d6a70cd22521361a9c601ab2` (2026-11-29) →
+`0xa9962a6f3fa82855de575ef258272b5265b709d3c104100b930623a15986d87d`** (2026-12-26), computed by `python3 -I
 genesis-hash.py scaas-testnet/genesis.json`; `genesis-hash.py --check` reproduces reset 4's `0x9ae9048b…5b13` (the hash
 the RPC reported) from the same file with the nonce zeroed and reset 4's vault account
 (`scaas-testnet/reset4-rescue-vault.json`) put back. The chain id is no header field, so
-the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` and `scaas-node/node.example.toml` carry the new
-hash.
+the nonce alone moved the hash on 2026-11-26. `smartcontracts/evm/chain-uids.json` carries the new hash as `genesisHash` and
+its derived word (`0x3bd22be9…b7f5` at chain id 22779, NET-ALL-0022) as `chainUid`; `scaas-node/node.example.toml` the
+derived word.
 
 **At the reset** (the reset-5 procedure, with these differences):
 
 ```sh
 cp scaas-testnet/genesis.json <stack>/genesis.json                      # the new chainspec (chain id 22779, new nonce)
 python3 -I patch-chainspec.py <stack>/genesis.json <engine-pqz.json> 0 <out> --testnet-reset   # TESTNET = 22779
-python3 -I genesis-hash.py <out>                                         # must print 0x4fae5254…1ab2 (header unchanged)
+python3 -I genesis-hash.py <out>                                         # must print genesisHash 0xa9962a6f…d87d (header unchanged), chainUid 0x3bd22be9…b7f5
 # compose: CHAIN_ID / NEXT_PUBLIC_NETWORK_ID "22779" (scaas-testnet/docker-compose.yml); Blockscout DB reset (new chain)
 # scripts: RPC_SCAAS_TESTNET=<rpc> (replaces RPC_7622); forge broadcasts land under broadcast/*/22779/
 ```
 
-After it: `eth_chainId` = `0x58fb`, block 0's hash = `0x4fae5254…1ab2` on every configured RPC (stop if not), then the
-deploy sets, `chain-uids.json`'s `sources` from the RPC and the node's `chain_uid`. A genesis whose hash differs (the
-RescueVault code or an alloc changed before the reset) is recomputed with `genesis-hash.py` and the pins move with it.
+After it: `eth_chainId` = `0x58fb`, block 0's hash = `0xa9962a6f…d87d` on every configured RPC (stop if not), then the
+deploy sets (`CHAIN_UID=0x3bd22be9…b7f5`, the derived word), `chain-uids.json`'s `sources` from the RPC and the node's
+`chain_uid` (the derived word). A genesis whose hash differs (the RescueVault code or an alloc changed before the reset) is
+recomputed with `genesis-hash.py`, which prints both values, and the pins move with it.
+
+## The schedule rules and the calibrated ML-DSA prices at genesis (fndsa-precompile FP-4; Merkle hash plan Task 9b)
+
+**What the plugin refuses at start-up** (from Task 9b on; `PQZ-REFUSE`, exit 120), over the whole schedule list whatever
+the head: a later schedule without an optional key an earlier one carries (`PQ_KEY_DROPPED <key> <timestamp>`, for
+`mldsa87Gas`, `fndsa512Gas`, `fndsa1024Gas`, `fndsaMulti`), a later price above the earlier one (`PQ_PRICE_RAISED <key>
+<timestamp> <old> <new>`, for those three, `mldsa44Gas`, `mldsa65Gas`, each `fndsaMulti` row as `fndsaMulti[k=<k>]` and
+`fndsaMultiSelftestGas`; CTR-PQZ-0053), and a genesis allocation at a PQ precompile address
+(`PQ_ALLOC_RESERVED <address>`, `0x…5caa0f01` and `0x…5caa0012` to `0x…5caa0016`). `patch-chainspec.py` and
+`add-schedule.py` refuse to write any of them.
+
+**`FNDSA_MULTI`: eight rows or none, and the placeholder** (CTR-PQZ-0053, spec 2026-12-13-fndsa-multi-l01 §9 items 16
+and 21; plan Task 20). A schedule's `fndsaMulti` holds exactly the eight rows `k` = 3 to 10, each once; seven rows, a
+missing or duplicate `k` or `k` = 11 refuses the start and `add-schedule.py --fndsa-multi`. `fndsaMulti[k=10]` at exactly
+8,000,000 is the test fixtures' placeholder, never a price: in any schedule of the list it is
+`PQ_PLACEHOLDER_ROW fndsaMulti[k=10] <timestamp>` at start-up (`PQZ-REFUSE`), and `add-schedule.py`,
+`patch-chainspec.py`, `smartcontracts/evm/script/onchain/copygen.py` and `copy.sh init` (its genesis step,
+`copy-genesis.py`) refuse to write it, from the chainspec they read or the result, whatever the chain id or
+`--testnet-reset`. No flag lifts it. **Schedule 2 activates `FNDSA_MULTI`** (plan Task 23; owner ruling 2026-12-16,
+spec §9 item 16's Change): `engine-pqz.json`'s schedule 2 at `0x6b2221d8` (2026-12-16T05:30:00Z) is the pool schedule
+with the eight rows and the self-test price of `runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json`.
+That file is `add-schedule.py --max-of-passes <out> <pass1> <pass2> <pass3>` over the three pass files of
+2026-12-16: per `k` the highest gas, the self-test price the smallest row; it writes nothing for a missing pass file,
+a `row[10]` at or above 8,000,000, or a `row[10]` below the smallest of the other seven rows. The install is Task 17
+Step 2's path: `patch-chainspec.py scaas-testnet/genesis.json engine-pqz.json 0 <tmp>/p0.json --testnet-reset`, then
+`add-schedule.py <tmp>/p0.json <eight-row file> <timestamp> <tmp>/new.json --fndsa-multi`, and `engine.Pqz` of the
+result written back (indent 2). Task 17's seven rows
+(`runs/2026-12-15-calib-fndsa-multi-17-max-of-passes-1-3-engine-pqz.json`) are the record of its run and install
+nothing.
+
+**The live testnet keeps its image.** Its chainspec (reset 5's schedules; the committed
+[`scaas-testnet/genesis.json`](scaas-testnet/genesis.json) holds the next reset's since 2026-12-26) raises `mldsa44Gas` 49,000 → 59,000 and `mldsa65Gas` 68,000 → 100,000 at schedule 1 (`0x6afa7f2a`): this plugin
+refuses it (`PQ_PRICE_RAISED mldsa44Gas 0x6afa7f2a 49000 59000`). Its image is deployed only with a testnet reset the owner
+approves, whose genesis schedule carries the calibrated ML-DSA prices from the start.
+
+**At that reset** (the reset-5 procedure and the chain-id differences above, with these): the genesis schedule is
+`chain/engine-pqz.json`, whose `0x0` schedule (and each `engine-pqz-provisional-<set>.json`'s) carries `mldsa44Gas`
+111,712, `mldsa65Gas` 151,712 and `mldsa87Gas` 203,712 (the calibrated figures of 2026-12-13); reset 5's second line,
+`add-schedule.py … --mldsa`, is gone (it would raise nothing now, and a schedule that raises a price is refused).
+
+```sh
+python3 -I chain/check-provisional-ids.py                                  # ids and optional keys of every provisional file
+python3 -I chain/patch-chainspec.py <genesis> chain/engine-pqz.json 0 <out> --testnet-reset
+#    a throwaway node (the image, <out>, mining off, no ports): PQZ-START with fndsa_kat=<FnDsaKat.ExpectedHash>, then remove it
+```
+
+**No `add-schedule.py` step for Falcon.** `chain/engine-pqz.json` already carries `fndsa512Gas` and `fndsa1024Gas` from
+its schedule 1 (`0x6b1e8d70`) on and `fndsaMulti` from schedule 2 (`0x6b2221d8`), so the command above installs them;
+running `add-schedule.py … --fndsa512 … --fndsa1024 …` on its result would append a schedule nobody wants. (That command
+is how the two keys entered the file after the owner's calibration, FP-10, as a first activation after genesis: the
+Merkle plan's Task 13, the figures from the price table, never a literal.)
 
 ## SCaaS testnet node layout and access (owner 2026-10-31)
 

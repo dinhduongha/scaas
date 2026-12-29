@@ -21,6 +21,10 @@ import {Catalogue, pqzEnv, pinned, withModules} from "../helpers/Catalogue.sol";
 import {SigCheck} from "../../src/common/SigCheck.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// A verifier that claims any precompile and proof system and says "supported" (review W-B).
 contract FakePqzVerifier {
@@ -394,11 +398,18 @@ contract PqzNormalTest is PqzFixture {
         bytes memory r = _rOf(out, bob);
         assertEq(cpt.transferEntry(ref), bytes.concat(keccak256(r), memo), "hash || memo");
         assertEq(cpt.transferCiphertextHash(ref), keccak256(r));
-        // group 3h (T59, C5): then the tail, ownTag 0 ‖ kv (bob 0, the auditor 0) ‖ u8(2)
+        // group 3h (T59, C5): then the tail, ownTag 0 ‖ kv (bob 0, the auditor 0) ‖ origin (PFS-0003) ‖ u8(2)
         assertEq(
             cpt.pqzEntryBlob(ref),
-            bytes.concat(r, _packed(_cut(out, PqzCt.CT, 128)), bytes32(0), bytes16(0), bytes1(0x02)),
-            "the op blob: R || P(v_f) || ownTag || kv || n"
+            bytes.concat(
+                r,
+                _packed(_cut(out, PqzCt.CT, 128)),
+                bytes32(0),
+                bytes16(0),
+                abi.encodePacked(alice, uint64(0), uint8(1)),
+                bytes1(0x02)
+            ),
+            "the op blob: R || P(v_f) || ownTag || kv || origin || n"
         );
         // disclosure of a COMPACT entry reads R from the blob: no bundle argument
         assertEq(_cut(cpt.disclosureStatement(ref, 0, 5, 1, 0), O_DU, PqzCt.CT), _cut(out, 0, PqzCt.CT), "u || v_t");
@@ -556,8 +567,8 @@ contract PqzNormalTest is PqzFixture {
         bad[4].deps[0] = dVer; // a designator verifier
         bad[5].registry = dReg; // a designator registry
         bad[0].deps = new address[](0); // no verifier
-        bad[1].deps = new address[](2); // two
-        (bad[1].deps[0], bad[1].deps[1]) = (address(pqv), address(pqv));
+        bad[1].deps = new address[](3); // three (two are the verifier and the pool's sink pointer, PQP-0005; pqz-pool L2 Task 7)
+        (bad[1].deps[0], bad[1].deps[1], bad[1].deps[2]) = (address(pqv), address(pqv), address(pqv));
         bad[2].hedera = true; // never on Hedera
         bad[3].deps[0] = address(0x1234); // a verifier without code
         // T66b: release 1's body modules, named in implArgs and pinned in each env (the release constructs; its env is refused)
@@ -696,7 +707,9 @@ contract PqzNormalTest is PqzFixture {
 
     /// W-B / CTR-ZTH-0020: the verifier is the release env's (plan 5g-Z2); even an env whose registrar listed a fake
     /// verifier gets tokens whose verdicts come from `PqzSafety.PQZ` only, for PQZL or PQZH only, after the self-test
-    /// (the init check is the second line).
+    /// (the init check is the second line). The first line, the pool release's publication, refuses a verifier not
+    /// bound to `PqzSafety.PQZ` (PWR-0016's Change of 2026-12-16, `PqzPoolPublishOrder.t.sol`): to reach the init check,
+    /// the fake answers `PqzSafety.PQZ` while the release is published and its own address after.
     function test_initPinsThePrecompile() public {
         assertEq(factory.tokenEnvOf(IOpenFactory.TokenKind.NORMAL_PQZ, 1).deps[0], address(pqv));
         address fake = address(0xFA4E);
@@ -706,6 +719,8 @@ contract PqzNormalTest is PqzFixture {
         for (uint256 i; i < 3; ++i) {
             address fv = address(new FakePqzVerifier(pre[i], ids[i]));
             OpenFactory g = EnvKit.factory(registrar, PQZ_UID, 0);
+            bytes memory bound = abi.encodeWithSignature("PRECOMPILE()");
+            vm.mockCall(fv, bound, abi.encode(PQZ));
             Catalogue.release(
                 g,
                 IOpenFactory.TokenKind.NORMAL_PQZ,
@@ -713,6 +728,7 @@ contract PqzNormalTest is PqzFixture {
                 pqzEnv(address(g), PQZ_UID, address(reg), fv),
                 type(NormalPqzToken).creationCode
             );
+            vm.mockCall(fv, bound, abi.encode(pre[i])); // its own answer again
             vm.prank(registrar);
             g.setTokenKindEnabled(IOpenFactory.TokenKind.NORMAL_PQZ, true, EnvKit.uidOf(address(g)));
             if (i == 2) vm.mockCall(PQZ, hex"0600000000", abi.encode(bytes32(0))); // the real pair, self-test failing

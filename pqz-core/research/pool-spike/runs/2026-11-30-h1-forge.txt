@@ -1,0 +1,25 @@
+PQZ anonymity spike H1: the pool hash in Solidity (forge 1.9.0, the repository's pinned build; solc 0.8.38, Amsterdam, isolate = true)
+command: cd smartcontracts/evm && PATH=<pinned foundry-1.9.0>/bin:$PATH ../../scripts/capped forge test --match-path test/research/pool/PoolHashGas.t.sol -vv
+tree: 942aeca1d (H1); full log local (<tmp>, not kept). `forge --version`: forge Version: 1.9.0. The first run (H1 commit)
+used forge 1.8.5 from the user's PATH; the rerun under the pinned 1.9.0 gave the same figures to the gas, and the
+mutant below was rerun under 1.9.0 with the same result.
+
+step | commit | rc | counts
+gen_params --check | H1 | 0 | params.rs and Poseidon2Q.sol byte-identical
+pool_kat check | H1 | 0 | vectors byte-identical (12 permutations, 4 compressions, 4 sponges, tree roots 0..5)
+forge PoolHashGasTest | H1 | 0 | 4 passed, 0 failed
+mutant: first partial-round constant + 1 in Poseidon2Q.sol | H1 | 1 | test_kat FAIL (permute 0), test_treeRoots FAIL (root after insert 1); restored by gen_params, check byte-identical
+
+figures [measured]
+gas: one permutation 134240
+gas: ten permutations 1341599
+gas: one compression 138362
+gas: insert 1 5350617
+gas: insert 2 5330400
+gas: insert 3 5330166
+gas: insert 4 5309901
+gas: insert 5 5330155
+gas: insert 6 5309878
+gas: insert 7 5309668
+gas: insert 8 5289427
+(insert: vm.lastCallGas().gasTotalUsed of the isolated call; permutation / compression: gasleft() deltas inside one call)

@@ -395,7 +395,7 @@ code hash (§3.4).
 | token `creator()` | `address` | `address`, unchanged (0 for a derived creator) |
 | new | | `configureChain`, `govRouter()`, `chainEnv()`, `validateEnv(ChainEnv)`; the router's `mtxCreateToken` / `mtxCreateDex` / `mtxCreateInstance` (T76) |
 
-- **`selector_audit.json`:** new rows for `configureChain`, `chainEnv`, `validateEnv`, the new `predictAddress`,
+- **`selector_audit/`:** new rows for `configureChain`, `chainEnv`, `validateEnv`, the new `predictAddress`,
   `getWrapper*`, `initialize`, and the router's three create ops; the removed rows moved to legacy.
 - **Node:** allow-lists (`typed.rs` `TYPED` / `PLAIN`, `guard.rs`) unchanged for the kinds (no `mtx*` selector of a kind moves);
   the guard's `chainUid()` call is unchanged and now reads code (an implementation answers 0 and is refused); `config.rs`'s
@@ -566,7 +566,7 @@ T68 (mutants, with this spec's), **T75** beside (docs, lands with T19).
 | T71 | `OpenFactory`: constructor `(registrar)`, `configureChain` with the genesis and reference-block checks (BLOCKHASH, EIP-2935), `govRouter`, `Create3` with the clone-with-env init code, `InstanceNotCreated`, the proxy salt check, `s` with class and kind, `creatorId`, `predictAddress`, `Env` without `factory` / `chainUid` / `govRouter`, `publishEnv`'s registry check, `validateEnv` at release deploy; factory tests | 2 |
 | T72 | the env in every token kind: `ChainEnvCode` reader, `SaltedEIP712` hook (revert on 0), `UAMetaTxBase` / `MetaTokenBase` / `GovernanceBase` / `ZetherLayer` / `PqzLayer` reads, `initialize`'s env check, `validateEnv` (kinds 10–13 in their libraries), constructors `(factory_, implArgs)`, `initialize(bytes32 creatorId, …)`; the whole suite and the four PQZ sets, gas pins old → new, size old → new | 3.5 |
 | T73 | DEX and the generic surface (`NoteKind` / `RosterKind` env reads, `PqChat`'s PC0 note); deploy scripts (`DeployBase`, Hedera, `e2e.py`): factory by `0x4e59`, `configureChain` dry run and reference, sibling order, `releases.json` generator and gate reader, the gate's new checks | 2 |
-| T74 | the two-chain tests (§8) on forks and two `anvil`s, the replay test, the Hedera local-node check; `create3_kat.json` and its readers in Solidity, `clientkeys`, `ua-rs`; the §6.3 ABI in `clientkeys` and every `ua-*` binding, the node's `abi.rs` and indexer, `selector_audit.json` rows; the nine KATs checked and the moved ones regenerated; the operator note | 3 |
+| T74 | the two-chain tests (§8) on forks and two `anvil`s, the replay test, the Hedera local-node check; `create3_kat.json` and its readers in Solidity, `clientkeys`, `ua-rs`; the §6.3 ABI in `clientkeys` and every `ua-*` binding, the node's `abi.rs` and indexer, `selector_audit/` rows; the nine KATs checked and the moved ones regenerated; the operator note | 3 |
 | T76 | (S3) the router's `mtxCreateToken` / `mtxCreateDex` / `mtxCreateInstance`, the factory's router path (`subject()` once at entry), typed vector rows; tests: native and derived creators, replay on another chain refused, the reentrant `initialize` | 1.5 |
 | T68 | + this spec's mutants (§8) | +0.5 |
 | T75 | docs: NET-ALL-0022 (§9), NET-EVM-0005, CTR-TOK-0003 / -0025 / -0029, CTR-GEN-0005, `decisions.md`, integration guides | 1 |
@@ -613,7 +613,7 @@ deployer as a requirement for 22776 (§6.2) are consequences of A and B the owne
 | Finding | Outcome |
 |---|---|
 | P1-1 replayed `configureChain` on a same-chain-id sibling → full replay | `refBlock` / `refHash` (§3.1), the sibling order and the consequence (§3.3), Q4, replay test (§8) |
-| P1-2 `creatorId` changes event and view ABIs | §6.3 table, `selector_audit.json` rows, the node's `abi.rs` and indexer, every binding, operator note; T74 |
+| P1-2 `creatorId` changes event and view ABIs | §6.3 table, `selector_audit/` rows, the node's `abi.rs` and indexer, every binding, operator note; T74 |
 | P2-1 `_chainUid()` 0 on the implementation | reverts `ChainUidZero` (§2.2); mutant |
 | P2-3 `TokenStore.creator` widening | stays `address` (§4.4); no slot |
 | P2-4 the deterministic deployer | a chain requirement, 22776's alloc not optional; Hedera's evidence is a local dry run only (§6.2) |

@@ -6,12 +6,21 @@ import {GovernanceBits} from "../governance/GovernanceBits.sol";
 import {TokenStore} from "../metatx/TokenStore.sol";
 
 // Positions in `IFactoryToken.Env.deps` (plan 5g-Z2): the `*_ZETHER` kinds' transfer, burn and inner-product verifiers
-// and `ZetherDisclosure` of one curve (CTR-ZTH-0020); the `*_PQZ` kinds' `PqzKeyVerifier`.
+// and `ZetherDisclosure` of one curve (CTR-ZTH-0020), then (ZAP-0009, owner 2026-12-06) the Zether pool's verifier set, carried
+// only by a release with the pool; the `*_PQZ` kinds' `PqzKeyVerifier`.
 uint256 constant ENV_ZETHER_TRANSFER = 0;
 uint256 constant ENV_ZETHER_BURN = 1;
 uint256 constant ENV_ZETHER_INNER_PRODUCT = 2;
 uint256 constant ENV_ZETHER_DISCLOSURE = 3;
+uint256 constant ENV_ZETHER_POOL = 4;
+// Kinds 10 and 11 with the taxed payment (ZTX-0025): six dependencies (position 4 zero: no pool) or seven; the taxed
+// transfer's verifier and the pool's taxed verifier. Every other Zether release keeps four or five.
+uint256 constant ENV_ZETHER_TAX = 5;
+uint256 constant ENV_ZETHER_POOL_TAX = 6;
 uint256 constant ENV_PQZ_VERIFIER = 0;
+// the PQZ pool's sink key pointer (PQP-0005): an SSTORE2 pointer of `pk_pool`, one per chain and set; absent (one dep) or 0
+// on a release whose tokens get no pool
+uint256 constant ENV_PQZ_POOL_SINK = 1;
 
 /// @title What `OpenFactory` needs from every token implementation (CTR-TOK-0025, CTR-TOK-0029; plan 5g-Z2, chain-neutral spec
 ///        §2): chain-neutral code (`constructor(address factory_, bytes implArgs)`: the same bytes and address on every
@@ -26,7 +35,7 @@ interface IFactoryToken {
     ///         the chain values the factory publishes per kind and version (`OpenFactory.publishTokenEnv`), never changed.
     ///         `registry` the UA registry (0 = none; its `chainUid()` must be the factory's); `deps` the kind's dependencies
     ///         by position (`*_ZETHER`: `ENV_ZETHER_*`; `*_PQZ`: `ENV_PQZ_VERIFIER`; plain kinds and the DEX: none; at most
-    ///         4); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
+    ///         7); `params` a generic class's chain values by documented position (at most 2); `libs` the linked
     ///         libraries of the code, each checked against `libCodeHashes` (`extcodehash`) when a release is deployed.
     ///         The factory's own values (`chainUid`, the router, its address) are not in it: it fills them.
     struct Env {
@@ -99,8 +108,8 @@ interface IFactoryToken {
         bytes32 pqzVerifierUA;
         bool pqzVerifierFixed;
         /// `*_PQZ` kinds only (group 3h, pqz-proof-path spec §4.1, PP-4, C8; every other kind requires 0): where each debit's
-        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only) or 1
-        /// `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
+        /// proof and its 640-byte header live besides the transaction's calldata: 0 `NONE` (the default, calldata only) or
+        /// 1 `LOG` (a `PqzDebitProof` event of the token); any other value `ProofStoreInvalid`. Changed later only through bit
         /// 24 `PQZ_PROOF` (`setProofStore`), effective at the next debit.
         uint8 proofStore;
         /// `*_PQZ` kinds in `OFFCHAIN` mode only (round 3t, CTR-PQZ-0036; every other kind and `PRECOMPILE` require both 0): the
@@ -113,6 +122,35 @@ interface IFactoryToken {
         /// `offchain-token`). Any other combination: `PqzVerifyConfigInvalid`.
         bool pqzOwnKey;
         bool pqzOpening;
+        /// The two anonymity designs' pool fields (PQP-0001, ZAP-0001; review X-4: `pqzPool` then `zetherPool`), each read by its
+        /// own design's kinds only; the other design's must be empty (`ConfigFieldForOtherKind(4)`). On this release neither
+        /// pool is built: a kind's own field in `DEFAULT` or `OFF` resolves to off, `CUSTOM` is `ConfigFieldForOtherKind(4)`.
+        PqzPoolConfig pqzPool;
+        ZetherPoolConfig zetherPool;
+    }
+
+    /// @notice PQP-0001, verbatim: the PQZ kinds' (4, 5, 12, 13) pool property; `mode` 0 `DEFAULT`, 1 `CUSTOM`, 2 `OFF`.
+    struct PqzPoolConfig {
+        uint8 mode;
+        uint8 hashMatrix;
+        uint8 hashKind;
+        uint8 ragequitMode;
+        uint8 associationMode;
+        bytes32 aspUA;
+        bool auditorLink;
+        uint64[] denominations;
+        uint64 maxFee;
+    }
+
+    /// @notice ZAP-0001, verbatim: the Zether kinds' (2, 3, 10, 11) pool property; `mode` 0 `DEFAULT`, 1 `CUSTOM`, 2 `OFF`.
+    struct ZetherPoolConfig {
+        uint8 mode;
+        uint64[] denominations;
+        uint8 ragequitMode;
+        bool auditorLink;
+        uint8 associationMode;
+        bytes32 aspUA;
+        uint8 depositProofSystem;
     }
 
     /// @notice Regulated-kinds spec §2.4: the regulated kinds' (8-13) only; a plain kind (0-5) refuses any set field
@@ -154,6 +192,9 @@ interface IFactoryToken {
     ///         maxWrapSupply, 6 reg).
     error ConfigFieldForOtherKind(uint8 field);
 
+    /// @notice PQP-0002, ZAP-0002: a pool field refused, `field` its 1-based position in the kind's own pool struct (1 `mode`).
+    error PoolConfigInvalid(uint8 field);
+
     /// @notice Called by the factory only, in the same call as the clone's creation, on a clone carrying its env
     ///         (`EnvMissing`); `creatorId` the creator's UA id (S3); `initArgs` is the creator's, opaque to the factory
     ///         (here `abi.encode(TokenConfig)`), decoded and validated by the implementation.
@@ -172,6 +213,36 @@ interface IFactoryToken {
     /// @notice The kind's checks of an env (the constructor checks before chain-neutral releases): reverts (`BadInit`)
     ///         unless this code can run on `env`. The factory calls it by `staticcall` once per release and chain.
     function validateEnv(ChainEnv calldata env) external view;
+}
+
+/// @dev PQP-0002 / ZAP-0002's rule for the fields after `mode`: the 1-based position of the first one set, 0 when none is.
+function pqzPoolFirstSet(IFactoryToken.PqzPoolConfig memory p) pure returns (uint8) {
+    if (p.hashMatrix != 0) return 2;
+    if (p.hashKind != 0) return 3;
+    if (p.ragequitMode != 0) return 4;
+    if (p.associationMode != 0) return 5;
+    if (p.aspUA != 0) return 6;
+    if (p.auditorLink) return 7;
+    if (p.denominations.length != 0) return 8;
+    if (p.maxFee != 0) return 9;
+    return 0;
+}
+
+/// @dev As `pqzPoolFirstSet`, for `ZetherPoolConfig`'s order (ZAP-0001).
+function zetherPoolFirstSet(IFactoryToken.ZetherPoolConfig memory z) pure returns (uint8) {
+    if (z.denominations.length != 0) return 2;
+    if (z.ragequitMode != 0) return 3;
+    if (z.auditorLink) return 4;
+    if (z.associationMode != 0) return 5;
+    if (z.aspUA != 0) return 6;
+    if (z.depositProofSystem != 0) return 7;
+    return 0;
+}
+
+/// @dev A kind with no pool design (0, 1, 8, 9): both pool fields empty, `ConfigFieldForOtherKind(4)`.
+function poolsEmpty(IFactoryToken.ConfidentialConfig memory c) pure returns (bool) {
+    return c.pqzPool.mode == 0 && pqzPoolFirstSet(c.pqzPool) == 0 && c.zetherPool.mode == 0
+        && zetherPoolFirstSet(c.zetherPool) == 0;
 }
 
 /// @dev Regulated-kinds spec §2.4: a plain kind (0-5) refuses a set `reg` with `ConfigFieldForOtherKind(6)`; a regulated kind

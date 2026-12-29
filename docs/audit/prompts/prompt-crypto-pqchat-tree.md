@@ -170,7 +170,7 @@ This unit leads dimension 2 for the tree; unit `evm-pqchat` audits the contract 
   leaves with the same key bytes): `PqGroupTree.sol`; `ua-rs` `tree_public.rs`; clientkeys `treekem.js`, `kem.js`
 - **PCS on removal and the no-return sets** (`gone`, `goneOwnKey`, `goneKey`; a removed or departed UA's leaves blanked by the
   next commit): `PqGroupTree.sol`, `PqChatTree.sol`; the clients' replay
-- **Vectors and fixtures**: `smartcontracts/vectors/pqchat/tree.json`, `tree-secrets.json`, clientkeys
+- **Vectors and fixtures**: `smartcontracts/vectors/pqchat/tree.json`, `tree-secrets/`, clientkeys
   `scripts/pqchat-vectors.mjs`, `scripts/treekem-fixture.mjs`; tests `clients/clientkeys/test/treekem.test.js`,
   `pqchat-tree.test.js`, `clients/ua-rs/tests/tree.rs`, `smartcontracts/evm/test/pqchat/PqChatTree*.t.sol`,
   `PqChatTreeModel.sol`
@@ -185,7 +185,7 @@ This unit leads dimension 2 for the tree; unit `evm-pqchat` audits the contract 
 - decisions CTR-CHAT-0026, -0027, -0028; `T/docs/clients/pqchat-core.md` CLI-PQC-0017
 
 **Invariants to check (beyond section 5; each a finding when it fails):**
-1. The key schedule equal in clientkeys and `ua-rs` byte for byte on `tree-secrets.json`, and equal to the spec's §5;
+1. The key schedule equal in clientkeys and `ua-rs` byte for byte on `tree-secrets/`, and equal to the spec's §5;
    every label `<prefix>/<name>` from the scope (CTR-CHAT-0028), no two derivations sharing a label and input.
 2. Path secrets from the seed (committer's `firstPathSecret` from `kemSeed(ua, keyId)` and the path context): what binds the
    path context (`treeId`, epoch, `ctTargets`, removes, adds), and that a committer cannot reuse a path secret across commits
@@ -275,7 +275,7 @@ number (section 9).
 | 5 | Secrets and privacy | Path secrets, node private keys, `joinerSecret` and `K` only in `ua-rs` key memory; what the tree shape reveals. |
 | 6 | Robustness and denial of service | Tree sizes at the bounds (512 leaves at depth 9, 20 changes) in every implementation; the resolution walk's cost. |
 | 7 | Failure handling | A member that cannot follow an epoch shows it and sends nothing; a closed session's state. |
-| 8 | Consistency across languages and layers | The same tree hash, schedule and admission in Solidity, `ua-rs` and clientkeys on `tree.json` and `tree-secrets.json`; `PqChatTreeModel.sol` against both. |
+| 8 | Consistency across languages and layers | The same tree hash, schedule and admission in Solidity, `ua-rs` and clientkeys on `tree.json` and `tree-secrets/`; `PqChatTreeModel.sol` against both. |
 | 9 | Contract specifics | `PqGroupTree.sol`'s namespace, the body module split, the size gate, gas pins. |
 | 10 | Performance and cost | Commit size and client CPU at 512 leaves; the completion's gas (spec §13 estimates). |
 | 11 | Interfaces and misuse | The tree API in `ua-rs` (`tree_prepare*`) hard to misuse: the scope explicit, every field shown before signing. |

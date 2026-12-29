@@ -74,8 +74,10 @@ it. BUILT.
   the wallet's full code (`get_jetton_data` returns it, as TEP-74 asks); the Mandate and the DEX store the wallet code's hash
   and depth; the router stores the wallet code's hash, depth and size (cells, bits: a recipient wallet's deploy is priced
   from it), the Mandate code's hash and the executor's full code. Nothing changes them later (no setter, no admin). The
-  deployer checks them against the compiled artefacts (`smartcontracts/ton/build/<name>.json`); the router shows the
-  hashes through `get_codes`. A wrong hash derives wrong wallet addresses and fails closed: notifications from unknown
+  deployer builds the same set with `node scripts/codes.js` (from the compiled `smartcontracts/ton/build/<name>.json`; the
+  tests build their init data with it) and checks each deployed contract's `get_code_set` against it: the router's whole set
+  (wallet hash, depth, cells, bits, the Mandate's hash, the executor code's hash), the Mandate's and the DEX's wallet hash
+  and depth (review T-4); `get_codes` (the two hashes the node reads) is unchanged. A wrong hash derives wrong wallet addresses and fails closed: notifications from unknown
   wallets are ignored and payouts go to wallets that do not exist. BUILT.
 - **Wallet data** (flattened in round `ton-tolk`, owner 2026-11-29). One cell: `owner master balance:coins pubkey:uint256
   passkey:Maybe ^Cell lanes:HashmapE oldLanes:HashmapE rotatedAt:uint32 laneCount:uint32 oldCount:uint32` (1,013 bits and
@@ -88,7 +90,8 @@ it. BUILT.
   `get_jetton_data` as before (vectors: `smartcontracts/ton/vectors/ton-vectors.json` `jetton`). BUILT.
 - **Parsing** (round `ton-tolk`). Every message is read with Tolk's `fromSlice`, which refuses bits or refs left after the
   last field (exit 9) in the root and in every tail cell; Tact ignored trailing data. An address field takes an internal
-  standard address only (Tact's `Address` took any `MsgAddress`). An opcode no receiver takes is exit 130, as in Tact.
+  standard address only; Tact refused a non-standard address too, with its own exit code, so what changed is the exit code
+  (9) and the refusal of trailing data. An opcode no receiver takes is exit 130, as in Tact.
   Bounces carry 256 bits of the body (`BounceMode.Only256BitsOfBody`, Tact's `bounce: true`), read by hand. A value that
   must exist and does not fails with exit 128 (Tact's `!!`); the build refuses Tolk's `x!`, which checks nothing at run
   time. Wire layouts, events and getter stack shapes are Tact's, byte for byte (`smartcontracts/ton/vectors/ton-layouts.json`,
@@ -132,7 +135,9 @@ metaop$_ domain:bits120 network:int32 op:uint8 amount:uint128 nonce:uint64 valid
   `network` in the cell.
 - Pruning: `lanes` has two generations rotated every `LANE_TTL` (highload-wallet style): an entry written at t lives
   until ≥ t + LANE_TTL, and an op that ran at t is expired after t + LANE_TTL, so a dropped entry can never replay
-  ([NET-ALL-0001](README.md#NET-ALL-0001)). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
+  ([NET-ALL-0001](README.md#NET-ALL-0001)). When a zero or lower lane read after the deadline still says "not spent" is
+  decided from the wallet's `rotatedAt` and the account's own shard block time
+  ([NODE-LANE-0009](../node/submit-lanes.md#expiry-gram-window); SPECIFIED). The wallet keeps a reserve of `0.01 + 0.002 GRAM × entries` (measured in the
   sandbox ≈ 0.00015 GRAM per entry per year), so a heavy, long-lived wallet is never frozen.
 
 <a id="NET-TON-0006"></a>**NET-TON-0006** — **The GRAM network domain is the `global_id` read on chain from config parameter
@@ -251,13 +256,18 @@ available on mainnet/testnet and in MyLocalTon (profile `indexer`). BUILT. The c
 Center's `/api/v2/` paths of the same endpoints, since v3's `runGetMethod` and `walletInformation` take no seqno: `scaas-rpc`
 `Ton::run_get_at` (`runGetMethod` with `seqno`) and `Ton::account_at` (`getAddressInformation` with `seqno`), each answer
 required to name that masterchain block, the stack's cells read by `scaas_rpc::boc` (at most 4096 cells, depth 1024, no hash);
-BUILT (SDK plan rpc T24.ton-seqno). The node adapter still uses v3 alone.
+BUILT (SDK plan rpc T24.ton-seqno). The node adapter still uses v3 alone. The node's expiry read (PLANNED,
+[NODE-LANE-0009](../node/submit-lanes.md#expiry-family-read)) uses `/api/v2/getAddressInformation` and `/api/v2/runGetMethod`
+of the same endpoint; until it is built, and later without them, GRAM jobs past their deadline are held (`EXPIRY_UNREAD`).
 
 Endpoints (BUILT, scaas-rpc T22): `rpc_urls` are read through the crate's family client (16 MiB, depth 64, no redirect,
 20 s a request; `api_key_env` names the key's env var: a name, the first endpoint's key only, or a list of names, one per
 `rpc_urls` entry (`""` for none): a later endpoint gets no key unless one is configured for it, scaas-rpc T24.10). `build`'s getters fail over
 ([CLI-RPC-0004](../clients/scaas-rpc.md#CLI-RPC-0004)): TON Center names no network, so every listed endpoint is this network
-(the chain profile constant, [NET-ALL-0022](README.md#NET-ALL-0022)) names endpoint 0's network, and a later endpoint is this network
+(the chain profile constant, [NET-ALL-0022](README.md#NET-ALL-0022); BUILT 2026-12-03 for the SDK, plan chain-uid-derived T7b,
+UNAUDITED: the SDK's chain profile names the zero-state id and `scaas-rpc` compares it with TON Center v2
+`getMasterchainInfo`'s `init` where the endpoint serves it, every endpoint the first included; the node sets none; the
+localnet end-to-end run later, owner 2026-12-03) names endpoint 0's network, and a later endpoint is this network
 when its masterchain block at the last seqno endpoint 0 showed has endpoint 0's root hash (unreadable or none seen yet: skipped
 and asked again; another hash: dropped; scaas-rpc T24.6, owner 2026-11-18); the next endpoint must show a masterchain seqno at or above the
 one the first endpoint last showed; a status other than 2xx from it decides nothing and a refusal read while it answered
@@ -438,11 +448,21 @@ GRAM `pay` only.
   node-built bodies parsed and misplaced fields refused, every emitted event decoded strictly, every getter's stack shape,
   the keccak commitments. Null checks (`nullchecks.spec.ts`): one case per check no ported case reaches;
   `scripts/mutants.js` removes each check (and moves wire fields) one at a time and requires a case to fail: 48 mutants,
-  47 killed, NULL-D7 equivalent (its lookup sits inside `parseLeg`'s `try`, so the leg is refunded either way).
+  47 killed, NULL-D7 equivalent (its lookup sits inside `parseLeg`'s `try`, so the leg is refunded either way). The review
+  fix round added nine: the six contracts' hand-written bounce readers (`BOUNCE-*`), the call-size bound (T-1) and a gas
+  constant below its measured use (T-3); the runner shows a mutant killed only by an error (not an assertion) apart.
+- Sent golden (`layouts.spec.ts`, review T-5): what the contracts send to third parties (`JettonNotification`,
+  `JettonExcesses`, `JettonBurnNotification`, `TakeWalletAddress`) decodes strictly in its frozen layout. The encoder
+  golden pins the schema file itself (the wrappers encode with it since the port). A missing golden or vector file is
+  refused unless `UPDATE_LAYOUTS` / `UPDATE_VECTORS` is set.
+- Gas (review T-3): `tests/gas-probe.ts` measures every step over the whole suite; the measurement is committed as
+  `vectors/ton-gas-probe.jsonl`, and the release case of `relayfee.spec.ts` holds each step's compute gas under the constant
+  it is priced with (read from the sources).
 - Format: no TON format check for now (owner ruling 2026-11-29): Tact's `tact-fmt` left with Tact, and no Tolk formatter is
   on npm; the check comes back when one is.
 - Rust: cell/BOC/hash, W5R1 external messages equal to `@ton/ton`, normalized hash, payload/response decoders (proptest),
-  end to end `tests/e2e_ton.rs` (`#[ignore]`).
+  `MandatePay` against the layout golden (review X-4), end to end `tests/e2e_ton.rs` (`#[ignore]`: the adapter against the
+  compiled Tolk contracts through the sandbox shim; CI runs it in the node job, `test.sh ton` compiles the shim).
 - Client: cross vectors `smartcontracts/ton/vectors/ton-vectors.json` generated by `vectors.spec.ts` (BOC, digest, envelope hash),
   jetton-wallet address derivation, verify, issue/accept; connector against a fake bridge.
 - Devnet: end to end on **MyLocalTon** (genesis + API v3) when resources allow, else on an API-v3 shim around
@@ -474,10 +494,13 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   (300 snake cells) settles and the 301st cell aborts the emulator, as under Tact; the node caps at 2,048 B. The payer
   wallet's transaction at the node's 0.15 GRAM attach: plain pay 2,223,057 nanoton (20,014 gas; Tact 2,792,811 / 27,687),
   pay-meta 0 B 2,609,524 (24,056), 160 B 2,723,924 (24,392), 2,048 B 4,164,324 (29,394), 4,192 B 5,799,057 (35,063).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-ton`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). The payer's jetton wallet accepts, beside `lane == payLane(payRef)` (else `E_PARAMS` 713), a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0, as built, and the round sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain (until the lane rotates). The change covers the contract, the node's TON adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 - **Payee bounce burns the id.** The payer's wallet writes its lane (the once-set) before the payee's wallet runs. If the
   payee's wallet bounces (any rejected transfer), the `PaymentMeta` was emitted without a
   `PaymentSettled`, and `(payer, payId)` is burnt for good. `PaymentMeta` alone is never proof of payment. A client that
-  sees a bounce signs again with a **new salt** (a new `payId`); the indexer joins on `(from, pay_ref)` and rejects a meta
+  sees a bounce signs again with a **new salt** (a new `payId`) until the `ua-ton` round; after it, a bounced
+  `pay-request` payment is paid again on its own `payId` on another lane at nonce 0, keeping the request's commitment
+  (PLANNED; re-review 8, PR-41); the indexer joins on `(from, pay_ref)` and rejects a meta
   with more than one ref.
 - **Relay fee.** Escrow router `ScaasRelayFee` (`relayfee.tolk`, executor `relay-executor.tolk`) and a one-shot `RelayExecutor`, served targets = the SCaaS
   jetton wallet and the Mandate; released only on a positive `RelayAck` from the known target (spec §7.2 TON row, T16 fix 1).
@@ -496,6 +519,11 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   - `relayer` is none or the executor, and `responseDestination` is the payer's executor (`get_executor(payer, salt)` on
     the router);
   - the target's code is the jetton wallet's or the Mandate's (`get_codes`); any other code is refused at once;
+  - **call size** (review T-1): the call has at most 64 distinct cells (the router's `MAX_CALL_CELLS`; an honest call with
+    a W5R1 StateInit has 29), checked before any getter. The router and the executor walk the call several times, so its
+    size bounds their gas; the router refuses a larger call too (`E_RELAY_SHAPE`, 741), before any escrow. Without the
+    bound a call padded with unused cells (a revoke's or a `set_key` clear's `params`) ran the router out of its fixed
+    gas at about 300 cells and the relayer paid the failed payment;
   - jetton wallet: **TON Connect only** (see below); the same check as a signed op (`get_lane_nonce`, a revoke at `n` or
     `n + 1`; `get_owner_pubkey` or the StateInit key; the signature); `valid_until <= now + LANE_TTL`; a set_key with
     `extra != 0` carries `params` that hash to `extra` and are a passkey record (520 bits and one ref, as the wallet
@@ -504,7 +532,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
     verified against `get_state`'s `ownerPubkey`. A revoke of an already revoked Mandate would run and change nothing; the
     node refuses it as a no-op (the payer does not pay for nothing; owner rulings list item 6), not as a failure.
 
-  Without the check a failing call bounced and the relayer paid the bounce (about 0.018 GRAM in the sandbox under Tolk: the refund's 17,637,664 nanoton of fees; 0.024 under Tact), repeatable at
+  Without the check a failing call bounced and the relayer paid the bounce (about 0.018 GRAM in the sandbox under Tolk: the refund's 17,693,465 nanoton of fees; 0.024 under Tact), repeatable at
   no cost to the submitter. **Passkey users on TON cannot use the relay-fee router for now** (owner ruling 2026-10-28:
   P-256 in the node is a TODO item): the node cannot verify a passkey's P-256 signature, and any submitter could send a passkey call
   with a garbage signature, so a passkey-signed relayed call is refused until the node verifies P-256 (then

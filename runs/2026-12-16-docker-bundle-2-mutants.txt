@@ -1,0 +1,12 @@
+# 2 mutants at commit 5f33cfe8d (name | outcome | test)
+verifier: a FROM by tag only | killed | python3 -I docker/test_bundle.py static
+verifier: another Rust digest | killed | python3 -I docker/test_bundle.py static
+verifier: the compiler check removed | killed | python3 -I docker/test_bundle.py static
+verifier: the vendor check removed | killed | python3 -I docker/test_bundle.py static
+verifier: USER removed | killed | python3 -I docker/test_bundle.py static
+verifier: the ignore file's * removed | killed | python3 -I docker/test_bundle.py static
+verifier: -j 2 removed | killed | python3 -I docker/test_bundle.py static
+verifier: the Dockerfile's hash check removed | killed | python3 -I docker/test_bundle.py static
+build.sh: the script's compare removed | killed | python3 -I docker/test_bundle.py static
+verifier: the set not passed to the service's cargo line | killed | python3 -I docker/test_bundle.py static
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded

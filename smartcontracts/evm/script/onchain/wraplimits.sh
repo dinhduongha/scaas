@@ -29,6 +29,8 @@ B=broadcast/WrapLimits.s.sol/$CHAIN
 R=$OUTD/records-$NET-wraplimits.jsonl
 NEXT=deployments/wraplimits-$NET-next.txt
 SENDER=$(cast wallet address --private-key "$ONCHAIN_K1")
+# KP-23 (spec 2026-12-21-pq-kind-path): the live fork gate before the first transaction, the probe built into its out
+python3 -I script/fork_live_gate.py "$RPC" --from "$SENDER" --out out/onchain-wraplimits || exit 1
 L=$OUTD/wraplimits-$NET.log
 ALL="setup p1 p2 p3 p4 p5 p6"
 PHASES=${WRAPLIMITS_PHASES:-$ALL}
@@ -86,7 +88,7 @@ wait_for() {
         [ $((i % 30)) != 0 ] || say "$p: waiting for $1 ($(utc "$1")), $(($1 - now)) s left"
     done
 }
-SLOW=--slow
+SLOW="--slow --start-fresh" # a local chain is new each run: an unfinished record of a former one never blocks it
 [ "$REMOTE" != 1 ] || SLOW=
 . script/onchain/fee.sh
 rc=0 done_=
@@ -110,9 +112,10 @@ for p in $PHASES; do
     [ "$p" != setup ] || tc=WrapLimitsSetup
     rm -f "$B/$p-latest.json"
     remote_fee "$RPC" # a remote target: a fee with headroom (fee.sh)
-    ONCHAIN_NET=$NET WRAPLIMITS_PROFILE=$PROFILE forge script script/onchain/WrapLimits.s.sol --tc "$tc" --sig "$p()" \
-        --rpc-url "$RPC" --broadcast $SLOW --sender "$SENDER" --disable-code-size-limit --out out/onchain-wraplimits \
-        --cache-path cache/onchain-wraplimits >"$T/$p.log" 2>&1 || rc=$?
+    # the release build (controller call 21: WrapLimits.s.sol deploys the releases of kinds 5 and 13 from its artefacts)
+    ONCHAIN_NET=$NET WRAPLIMITS_PROFILE=$PROFILE FOUNDRY_OUT=out/onchain-wraplimits FOUNDRY_CACHE_PATH=cache/onchain-wraplimits \
+        script/release.sh forge script script/onchain/WrapLimits.s.sol --tc "$tc" --sig "$p()" \
+        --rpc-url "$RPC" --broadcast $SLOW --sender "$SENDER" --disable-code-size-limit >"$T/$p.log" 2>&1 || rc=$?
     cat "$T/$p.log" >>"$L"
     if [ "$REMOTE" = 1 ] && ! grep -q 'No files changed, compilation skipped' "$T/$p.log"; then
         say "FAIL $p: forge did not skip compilation (a remote run compiles under scripts/capped first)"
@@ -132,7 +135,8 @@ for p in $PHASES; do
         echo $(($(cat "$NEXT") + t1 - t0)) >"$T/next" && mv "$T/next" "$NEXT"
     fi
     done_="$done_ $p"
-    python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
+    : >"$T/neg.txt" # the setup lists no negative
+    [ "$p" = setup ] || python3 -I script/onchain/coverage.py --out "$OUTD" neg "$NET" wraplimits "$RPC" >"$T/neg.txt" 2>&1 || rc=1
     cat "$T/neg.txt" >>"$L"
     [ ! -f "$R" ] || {
         cat "$R" >>"$NEG"

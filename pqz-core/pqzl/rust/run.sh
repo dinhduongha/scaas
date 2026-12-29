@@ -31,12 +31,13 @@ CB=../build/$S/native/pqz_bench
 fnvs() { grep -o '"proofs_fnv": *"[0-9a-f]*"' "$1" | grep -o '[0-9a-f]\{8\}' | tr '\n' ' '; }
 # FNV label file np nv mask: the file's proofs_fnv values in order = the C core's bench np nv mask
 FNV() {
-    want=$(PQZ_ARENA_MB=2048 $CB "$3" "$4" "$5" >"$L-c-$3-$4-$5.jsonl" && fnvs "$L-c-$3-$4-$5.jsonl")
+    want=$(PQZ_ARENA_MB=3072 $CB "$3" "$4" "$5" >"$L-c-$3-$4-$5.jsonl" && fnvs "$L-c-$3-$4-$5.jsonl")
     got=$(fnvs "$2")
     [ -n "$got" ] && [ "$got" = "$want" ] && echo "fnv $1: equal to C ($got)" || echo "fnv $1: MISMATCH: $got, C $want"
 }
 
 OUT cargo test -j2 --release --offline --no-fail-fast $KF --features c-oracle,test-hooks,bench -- --nocapture >"$L-test.txt" 2>&1
+OUT cargo test -j2 --release --offline $KF --doc >"$L-doc.txt" 2>&1 # CLI-UAL-0042: compile_fail without hazmat
 {
     echo "# arithmetic KAT: kat_dump vs the set's upstream LaZer golden file (params/sets/<set>/lazer-3330e48-kat.json;"
     echo "# review R2-C9: the file moved there in 15c929b3, and a failed check fails this job)"

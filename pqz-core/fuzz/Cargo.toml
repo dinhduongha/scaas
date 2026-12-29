@@ -17,6 +17,15 @@ crate-type = ["staticlib"]
 pqz-ffi = { path = "../ffi", default-features = false, features = ["fuzz", "pqzl-rust"] }
 # target `offchain`: the off-chain verifier's entry (three-key spec K3-0004), on the same pqz-ffi build
 pqz-offchain = { path = "../ffi/offchain", default-features = false }
+# op 13's oracle (the Merkle hash plan's Task 7): the reference compression and the empty subtrees of the pool hash, never
+# the op's optimised code; feature `pool`, which build.sh sets at a set with PQZH (the set feature reaches this crate
+# through pqz-ffi's own `pqzh-ligero?/set-<set>`)
+pqzh-ligero = { path = "../pqzh/ligero", default-features = false, optional = true }
+# target `fndsa_multi` (plan 2026-12-13-fndsa-multi-l01 Task 10): the fndsa512-multi verifier, the crate's `verify` (no
+# `prove`); the vendored Aerie and Akita (scripts/vendor.sh group core). Cargo.lock holds the packages it shares with
+# pqz-ffi at Aerie's lock versions (cc 1.4.4, syn 2.0.118, ...): ARCH-POS-0030 exception (controller 2026-12-14), lock
+# parity with the vendored Aerie (scripts/aerie_lock_check.py), this lock only, ends with the next Aerie pin, review 2027-03-14
+fndsa-multi = { path = "../fndsa-multi" }
 
 [features]
 # the parameter set (pqz-core/params/sets/<set>, one per build): n2304-kmax4096 by default (pqz-ffi's); build.sh: PQZ_SET
@@ -27,6 +36,8 @@ set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
 set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
 set-n2816-kmax65536 = ["pqz-ffi/set-n2816-kmax65536"]
 # END gen_set.py sets
+# op 13's reference oracle (above); build.sh: at every set whose set.toml has `pqzh = true`
+pool = ["dep:pqzh-ligero", "pqz-ffi/pqzh"]
 # mode `pqzl-diff` (pqzl-rust plan Task 11; PQZ_FUZZ_MODE=pqzl-diff build.sh): also the C core (ASan + UBSan, pqz-ffi's
 # `pqzl::c`), compared with the Rust core on every PQZL input (verdict, pqz_test_mutate bytes)
 pqzl-diff = ["pqz-ffi/pqzl-c"]

@@ -1,0 +1,11 @@
+# b0 mutants at commit f7b191869 (name | outcome | test)
+cosign-empty-proof | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+builder-sink-beneficiary | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact step1_refusal_before_key
+cosigner-sink-beneficiary | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+cosign-header-unread | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact cosign_hidden_deposit_over_the_attestation
+ragequit-public-zero | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_typed -- --exact sign_ragequit_public_zero_refused
+leg-counter-low-bytes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+step1-counter-low-bytes | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_deposit -- --exact a_cosigner_with_the_key_checks_the_amount
+leg-v-length-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test facade_pqz -- --exact a_leg_is_checked_or_refused_or_a_fault
+step1-receiver-word-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test no_oracle -- --exact a_cosigners_amount_answers_no_crafted_query
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

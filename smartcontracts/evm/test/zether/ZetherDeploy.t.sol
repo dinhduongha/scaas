@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 pragma solidity ^0.8.24;
 
+import {sizeBaseline} from "../../script/SizeBaseline.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 
 import {Test, Vm} from "forge-std/Test.sol";
@@ -20,6 +21,9 @@ import {
     ZetherTransferVerifierBls12381,
     ZetherBurnVerifierBls12381
 } from "../../src/zether/ZetherVerifier.sol";
+import {IZetherInnerProductVerifier} from "../../src/zether/IZetherVerifier.sol";
+import {ZetherTaxInnerProductVerifierBls12381} from "../../src/zether/ZetherTaxInnerProduct.sol";
+import {ZetherTaxVerifierBls12381} from "../../src/zether/ZetherTaxVerifier.sol";
 import {SmartKeyAccountFactory} from "../../src/account/SmartKeyAccountFactory.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
@@ -29,6 +33,11 @@ import {zetherEnv, closureLibs} from "../helpers/Catalogue.sol";
 import {kindArgs} from "../../script/KindModules.sol";
 import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
 import {envClosure} from "../helpers/ProbeModules.sol";
+import {IZetherPool} from "../../src/zether/pool/IZetherPool.sol";
+import {IZetherPoolVerifier} from "../../src/zether/pool/IZetherPoolVerifier.sol";
+import {ZetherPoolTaxVerifier} from "../../src/zether/pool/ZetherPoolTaxVerifier.sol";
+import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {PoolVerifierTwin} from "./pool/harness/PoolVerifierTwin.sol";
 
 /// @notice `DeployBase` with `DEPLOY_ZETHER` deploys and registers the Zether stack (kinds 2 and 3, the gate on) on any
 ///         chain but Hedera (owner ruling 2026-10-31: no dev-chain allowlist); without it (the default) none of it.
@@ -38,6 +47,15 @@ contract Create2Probe {
     function deploy(bytes calldata code, bytes32 salt) external returns (address a) {
         bytes memory c = code;
         assembly ("memory-safe") { a := create2(0, add(c, 32), mload(c), salt) }
+    }
+}
+
+/// A test-key pool verifier set that names the release's transcript: only the deploy's key pins tell it apart.
+contract PoolTwinReleaseTranscript is PoolVerifierTwin {
+    constructor() PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f)) {}
+
+    function POOL_TRANSCRIPT_SHA256() external pure override returns (bytes32) {
+        return 0xfcb5f57e7053176200fda87835cd635b218f7c2753aa7f36ae1a7dfa3cb57706;
     }
 }
 
@@ -127,8 +145,25 @@ contract ZetherDeployTest is Test {
         // a token from the deployed catalogue, on the deployed verifier
         IFactoryToken.TokenConfig memory c;
         (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
-        c.conf =
-            IFactoryToken.ConfidentialConfig("", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: 1,
+            maxShielded: 1 << 40,
+            confidentialFee: 0,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         NormalZetherToken t =
             NormalZetherToken(f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z"));
         assertEq(address(t.verifier()), tv);
@@ -213,9 +248,25 @@ contract ZetherDeployTest is Test {
             assertTrue(IUARegistry(vm.parseJsonAddress(json, ".ua_registry")).kindEnabled(UAKinds.ZETHER_BLS12381));
             IFactoryToken.TokenConfig memory c;
             (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
             assertTrue(f.isRegisteredToken(f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "z")));
         }
     }
@@ -253,14 +304,17 @@ contract ZetherDeployTest is Test {
         // T66b: each kind's `implArgs` names its body modules (deployed here for this factory, their own transactions)
         bytes memory zArgs = abi.encode(address(this), kindArgs(2, address(this), ""));
         bytes memory wArgs = abi.encode(address(this), kindArgs(3, address(this), ""));
-        bytes[7] memory codes = [
+        address taxIp = address(new ZetherTaxInnerProductVerifierBls12381(IZetherInnerProductVerifier(ip)));
+        bytes[9] memory codes = [
             type(ZetherDisclosure).creationCode,
             type(ZetherStatements).creationCode,
             type(ZetherInnerProductVerifierBls12381).creationCode,
             abi.encodePacked(type(ZetherTransferVerifierBls12381).creationCode, ipArg),
             abi.encodePacked(type(ZetherBurnVerifierBls12381).creationCode, ipArg),
             abi.encodePacked(type(NormalZetherToken).creationCode, zArgs),
-            abi.encodePacked(type(WrappedZetherToken).creationCode, wArgs)
+            abi.encodePacked(type(WrappedZetherToken).creationCode, wArgs),
+            abi.encodePacked(type(ZetherTaxInnerProductVerifierBls12381).creationCode, ipArg),
+            abi.encodePacked(type(ZetherTaxVerifierBls12381).creationCode, abi.encode(taxIp))
         ];
         Create2Probe probe = new Create2Probe();
         for (uint256 i; i < codes.length; ++i) {
@@ -280,9 +334,193 @@ contract ZetherDeployTest is Test {
             // C5-1: regular + state gas against the budget of the deploy gate (NET-EVM-0006): runtime x 1,530 + 2^24
             assertLe(
                 txGas + uint256(int256(vg.gasStateUsed)),
-                vm.parseJsonUint(vm.readFile("./size-baseline.json"), ".WrappedZetherToken") * 1530 + TX_GAS_CAP,
+                sizeBaseline("WrappedZetherToken") * 1530 + TX_GAS_CAP,
                 "regular + state gas fits the deploy gate's budget"
             );
         }
+    }
+
+    // ------------------------------------------------------------------ zether-pool L2 Task 31 (ZAP-0009, ZAP-0080)
+
+    /// The deploy publishes the release pool verifier set as `deps[4]` (`ENV_ZETHER_POOL`) of the four Zether kinds, its
+    /// keys the committed release rows and the deploy's pins equal to them; a kind-2 token of the deployed catalogue with the pool's `DEFAULT` has it on, and
+    /// its `mtxSelectors()` names no pool entry (the pre-pool list; `PoolViews.t.sol` checks `_uaAllowed`).
+    function test_poolSetIsTheFifthDep() public {
+        DeployHarness h = new DeployHarness();
+        (OpenFactory f, string memory json) = h.deploy(ZUID, true, ska);
+        address pool = vm.parseJsonAddress(json, ".zether_pool_verifier_set");
+        string memory rows = vm.readFile(string.concat(vm.projectRoot(), "/../vectors/zether-pool/keys-release.json"));
+        bytes memory pins = h.poolReleaseKeyDigests();
+        assertEq(pins.length, 19 * 32);
+        for (uint8 c; c < 19; ++c) {
+            bytes32 d = vm.parseJsonBytes32(rows, string.concat("[", vm.toString(c), "].digest"));
+            assertEq(sha256(IZetherPoolVerifier(pool).keyBytes(c)), d, "a release key");
+            bytes32 pin;
+            assembly ("memory-safe") {
+                pin := mload(add(add(pins, 32), mul(c, 32)))
+            }
+            assertEq(pin, d, "the deploy's pin is the release row");
+        }
+        for (uint8 k = 2; k <= 3; ++k) {
+            address[] memory d = f.tokenEnvOf(IOpenFactory.TokenKind(k), 1).deps;
+            assertEq(d.length, 5, "five deps");
+            assertEq(d[4], pool, "deps[ENV_ZETHER_POOL]");
+            address[] memory r = f.tokenEnvOf(IOpenFactory.TokenKind(k + 8), 1).deps;
+            assertEq(r.length, 7, "seven deps (ZTX-0025)");
+            for (uint256 i; i < 5; ++i) {
+                assertEq(r[i], d[i], "the base kind's five");
+            }
+            assertEq(r[5], _taxVerifier(h, json, r[2]), "deps[ENV_ZETHER_TAX]");
+            address poolTax = _at(
+                h,
+                bytes.concat(
+                    type(ZetherPoolTaxVerifier).creationCode,
+                    abi.encode(address(ZetherTaxVerifierBls12381(r[5]).innerProduct()))
+                )
+            );
+            assertEq(r[6], poolTax, "deps[ENV_ZETHER_POOL_TAX], on the same inner-product verifier");
+            assertEq(vm.parseJsonAddress(json, ".zether_pool_tax_verifier"), poolTax);
+        }
+        IFactoryToken.TokenConfig memory c;
+        (c.name, c.symbol, c.decimals, c.features) = ("Z", "Z", 6, 1 << GovernanceBits.PAYABLE);
+        c.conf.shieldScale = 1;
+        c.conf.maxShielded = 1 << 40;
+        c.conf.zetherPool = IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0);
+        address t = f.createToken(IOpenFactory.TokenKind.NORMAL_ZETHER, 1, abi.encode(c), "zp");
+        assertTrue(IZetherPool(t).poolOn(), "DEFAULT is on over the release set");
+        (bytes4[] memory s,,) = IMetaTx(t).mtxSelectors();
+        bytes4[6] memory pool_ = [
+            IZetherPool.mtxPoolDepositPublic.selector,
+            IZetherPool.mtxPoolDepositHidden.selector,
+            IZetherPool.mtxPoolWithdraw.selector,
+            IZetherPool.mtxPoolWithdrawHidden.selector,
+            IZetherPool.mtxPoolRagequit.selector,
+            IZetherPool.mtxPoolSetAspRoot.selector
+        ];
+        for (uint256 i; i < s.length; ++i) {
+            for (uint256 k; k < pool_.length; ++k) {
+                assertTrue(s[i] != pool_[k], "a pool entry on mtxSelectors");
+            }
+        }
+    }
+
+    /// ZTX-0025: the taxed verifier of the deploy, on its own inner-product verifier over the built `ip`; the second store's
+    /// bytes are the prover's `blob_ext()`.
+    function _taxVerifier(DeployHarness h, string memory json, address ip) internal view returns (address tv) {
+        address taxIp = _at(h, bytes.concat(type(ZetherTaxInnerProductVerifierBls12381).creationCode, abi.encode(ip)));
+        tv = _at(h, bytes.concat(type(ZetherTaxVerifierBls12381).creationCode, abi.encode(taxIp)));
+        assertEq(vm.parseJsonAddress(json, ".zether_tax_inner_product_verifier_bls12381"), taxIp);
+        assertEq(vm.parseJsonAddress(json, ".zether_tax_verifier_bls12381"), tv);
+        string memory ext =
+            vm.readFile(string.concat(vm.projectRoot(), "/../vectors/zether/generators_ext_bls12381.json"));
+        assertEq(
+            keccak256(ZetherTaxInnerProductVerifierBls12381(taxIp).generatorsExt()),
+            vm.parseJsonBytes32(ext, ".blobExtKeccak"),
+            "the second store is blob_ext()"
+        );
+    }
+
+    /// The deploy refuses a pool verifier set that is not the release's before any env names it: a test-key set with no
+    /// transcript, and a test-key set naming the release's transcript (its keys agree with its own pins, so only the
+    /// deploy's key pins catch it: `PoolKeyDigest(0)`).
+    function test_deployRefusesTestKeyPoolSet() public {
+        DeployHarness h = new DeployHarness();
+        h.setPoolSet(address(new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f))));
+        vm.expectRevert("pool verifier set: POOL_TRANSCRIPT_SHA256 is not the release's (ZAP-0009)");
+        h.deploy(ZUID, true, ska);
+        h = new DeployHarness();
+        h.setPoolSet(address(new PoolTwinReleaseTranscript()));
+        vm.expectRevert(abi.encodeWithSelector(IZetherPool.PoolKeyDigest.selector, uint8(0)));
+        h.deploy(ZUID, true, ska);
+    }
+
+    /// ZAP-0080's fit check (Codex B-21) over a fixture table, on the whole transaction (review S-4): regular gas plus
+    /// the intrinsic 15,000 and the calldata at its floor (64 a byte, at least the standard cost) against 2^24, and that
+    /// plus state against the block. `fits` (16 M + 44 M with 100 calldata bytes at a 60 M block: the execution alone
+    /// sits on the limit) is refused (old: accepted); `fitsTx`, smaller by the 21,400 of overhead, passes; one over 2^24
+    /// with its overhead, one over the block, a missing row and a row without its calldata count are refused by name.
+    function test_gasRowsFit() public {
+        DeployHarness h = new DeployHarness();
+        h.limitBlockGas(60_000_000);
+        string memory table = string.concat(
+            '{"fits_regular": 16000000, "fits_state": 44000000, "fits_calldata": 100,',
+            ' "fitsTx_regular": 15978600, "fitsTx_state": 44000000, "fitsTx_calldata": 100,',
+            ' "overcap_regular": 16755817, "overcap_state": 0, "overcap_calldata": 100,',
+            ' "overblock_regular": 15978600, "overblock_state": 44000001, "overblock_calldata": 100,',
+            ' "nocd_regular": 1, "nocd_state": 0}'
+        );
+        string[] memory r = new string[](1);
+        r[0] = "fitsTx";
+        h.checkGasRowsFit(table, r);
+        r[0] = "fits";
+        vm.expectRevert(
+            "gas row fits: transaction 16021400 (regular 16000000 + intrinsic and calldata 21400) + state 44000000 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
+        h.checkGasRowsFit(table, r);
+        r[0] = "overcap";
+        vm.expectRevert(
+            "gas row overcap: transaction 16777217 (regular 16755817 + intrinsic and calldata 21400) + state 0 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
+        h.checkGasRowsFit(table, r);
+        r[0] = "overblock";
+        vm.expectRevert(
+            "gas row overblock: transaction 16000000 (regular 15978600 + intrinsic and calldata 21400) + state 44000001 does not fit TX_GAS_CAP 16777216 / block gas limit 60000000"
+        );
+        h.checkGasRowsFit(table, r);
+        r[0] = "absent";
+        vm.expectRevert("gas row absent: missing (sdk_gas)");
+        h.checkGasRowsFit(table, r);
+        r[0] = "nocd";
+        vm.expectRevert("gas row nocd: missing (sdk_gas)");
+        h.checkGasRowsFit(table, r);
+    }
+
+    /// Task 32 Step 4: the deploy's fit rows over the measured table: the largest-entry row is the largest pool entry row
+    /// of `ZetherToken.json` on the deploy's own sums (review R1-3): its transaction gas (regular + the intrinsic 15,000 +
+    /// 64 a calldata byte, `_checkGasRowsFit`'s) and that + state are each at least every pool row's; and every pool row
+    /// passes the deploy's check on its own (2^24 and the block, each), so the deploy's two rows cover them all.
+    function test_poolGasFitRowsAreTheLargest() public {
+        DeployHarness h = new DeployHarness();
+        string[] memory r = h.poolGasFitRows();
+        string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/sdk_gas/ZetherToken.json"));
+        (uint256 topTx, uint256 topAll) = _txAndBlock(j, r[1]);
+        string[] memory keys = vm.parseJsonKeys(j, "$");
+        string[] memory one = new string[](1);
+        uint256 n;
+        for (uint256 i; i < keys.length; ++i) {
+            bytes memory k = bytes(keys[i]);
+            if (k.length < 14 || keccak256(_slice(k, 14)) != keccak256("zether_mtxPool")) continue;
+            if (_endsWith(k, "_regular") || _endsWith(k, "_state") || _endsWith(k, "_calldata")) continue;
+            ++n;
+            (uint256 tx_, uint256 all) = _txAndBlock(j, keys[i]);
+            assertLe(tx_, topTx, string.concat(keys[i], ": transaction gas"));
+            assertLe(all, topAll, string.concat(keys[i], ": transaction + state"));
+            one[0] = keys[i];
+            h.checkGasRowsFit(j, one);
+        }
+        assertGt(n, 10, "the pool rows");
+        h.checkGasRowsFit(j, r);
+    }
+
+    /// `_checkGasRowsFit`'s two sums of row `k`: the transaction gas and that + state.
+    function _txAndBlock(string memory j, string memory k) internal pure returns (uint256 tx_, uint256 all) {
+        tx_ = vm.parseJsonUint(j, string.concat(".", k, "_regular")) + 15_000 + 64
+            * vm.parseJsonUint(j, string.concat(".", k, "_calldata"));
+        all = tx_ + vm.parseJsonUint(j, string.concat(".", k, "_state"));
+    }
+
+    function _slice(bytes memory b, uint256 n) internal pure returns (bytes memory o) {
+        o = new bytes(n);
+        for (uint256 i; i < n; ++i) {
+            o[i] = b[i];
+        }
+    }
+
+    function _endsWith(bytes memory b, bytes memory s) internal pure returns (bool) {
+        if (b.length < s.length) return false;
+        for (uint256 i; i < s.length; ++i) {
+            if (b[b.length - s.length + i] != s[i]) return false;
+        }
+        return true;
     }
 }

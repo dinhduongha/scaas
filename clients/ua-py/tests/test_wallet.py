@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""scaas_ua.wallet (libscaas_ua_c, C ABI v6, ctypes) against smartcontracts/vectors/ua/{keys,sign,kem,seal,vault,zether}.json,
+"""scaas_ua.wallet (libscaas_ua_c at ABI_VERSION, ctypes) against smartcontracts/vectors/ua/{keys,sign,kem,seal,vault,zether}.json,
 clients/zether-prover/vectors/ and the PQZ facade; the load check, handle freeing and secret wiping of the binding itself.
 Needs the library: cargo build --release in clients/ua-c (or SCAAS_UA_C_LIB). From clients/ua-py:
 python3 -m unittest tests.test_wallet"""
@@ -27,8 +27,8 @@ MN = {m["id"]: m for m in KEYS["mnemonics"]}
 DETERMINISTIC = {0x0101, 0x0102, 0x0106, 0x0107, 0x0108}  # RFC 6979, ed25519, BLS: byte-equal in a release build
 FALCON = (0x0132, 0x0135)
 PQZL_ID = {
-    "n2048-kmax1024": "a626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee",
-    "n2304-kmax4096": "41852bdcad5a49d19e7a054f1a658373a97126e7db09bd8f51aaab8d19a504fc",
+    "n2048-kmax1024": "ef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e",
+    "n2304-kmax4096": "9c2af7b34ebe5caa56fdfc4b1e520a53aa2d23bcea20e94119c8ab15b0f1e0e2",
 }
 
 
@@ -137,7 +137,7 @@ class Load(unittest.TestCase):
     def test_load_refuses_wrong_abi_or_features(self):
         lib = W.load()
         try:
-            W._abi_hook = lambda v: 6
+            W._abi_hook = lambda v: W.ABI_VERSION - 1  # an older library
             with self.assertRaises(W.LibraryMismatch):
                 W.load(W._default_path())
         finally:
@@ -146,25 +146,25 @@ class Load(unittest.TestCase):
         f = W.FEATURE
         # ua-rs-native (spec §10.2): a good build carries bit native-networks; a library without it is refused
         good = f["wallet"] | f["pq"] | f["pqz"] | f["pqz-set-n2304-kmax4096"] | f["native-networks"]
-        W.check_build(7, good)
-        W.check_build(7, f["wallet"] | f["pq"] | f["native-networks"])
+        W.check_build(W.ABI_VERSION, good)
+        W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"] | f["native-networks"])
         for label, abi, feats in [
-            ("abi 6", 6, good),  # T26 A2-1: 6 -> 7
-            ("abi 8", 8, good),
-            ("no wallet", 7, good & ~f["wallet"]),
-            ("no pq", 7, good & ~f["pq"]),
-            ("an unknown bit", 7, good | 1 << 13),
-            ("a library without native-networks", 7, good & ~f["native-networks"]),
-            ("a vectors build (C1)", 7, good | f["vectors"]),
-            ("two sets", 7, good | f["pqz-set-n2048-kmax1024"]),
-            ("pqz without a set", 7, f["wallet"] | f["pq"] | f["pqz"]),
-            ("a set without pqz", 7, f["wallet"] | f["pq"] | f["pqz-set-n2304-kmax4096"]),
+            ("an older ABI", W.ABI_VERSION - 1, good),  # review C-2: ABI - 1, so a check loosened to >= fails
+            ("a newer ABI", W.ABI_VERSION + 1, good),
+            ("no wallet", W.ABI_VERSION, good & ~f["wallet"]),
+            ("no pq", W.ABI_VERSION, good & ~f["pq"]),
+            ("an unknown bit", W.ABI_VERSION, good | 1 << 13),
+            ("a library without native-networks", W.ABI_VERSION, good & ~f["native-networks"]),
+            ("a vectors build (C1)", W.ABI_VERSION, good | f["vectors"]),
+            ("two sets", W.ABI_VERSION, good | f["pqz-set-n2048-kmax1024"]),
+            ("pqz without a set", W.ABI_VERSION, f["wallet"] | f["pq"] | f["pqz"]),
+            ("a set without pqz", W.ABI_VERSION, f["wallet"] | f["pq"] | f["pqz-set-n2304-kmax4096"]),
         ]:
             with self.subTest(label), self.assertRaises(W.LibraryMismatch):
                 W.check_build(abi, feats)
 
-    def test_abi_version_is_7_and_features_bits(self):
-        self.assertEqual(W.abi_version(), 7)
+    def test_abi_version_is_9_and_features_bits(self):
+        self.assertEqual(W.abi_version(), 9)
         f = W.features()
         self.assertTrue(f & W.FEATURE["wallet"] and f & W.FEATURE["pq"])
         self.assertFalse(f & W.FEATURE["external"], "MD-13: no external key in this round")
@@ -972,6 +972,14 @@ class Zether(Case):
         self.assertEqual(code(lambda: bob.call("balance", words("alice"))), "UAArgument", "another holder's words")
         for c in raw:
             self.assertEqual(code(lambda: alice.call(c, {})), "UAArgument", c)
+        # ABS-0016: the auditor's read of an entry, its known answers and its refusals
+        auds = {"auditor": self.keep(w.zether_key(60, 0, 8)), "dave": self.keep(w.zether_key(60, 1, 8))}
+        self.assertTrue(rows["auditorRead"] and rows["auditorReadRefused"])
+        for r in rows["auditorRead"]:
+            self.assertEqual(json.loads(auds[r["key"]].call("auditorRead", r["request"])), r["answer"], r["name"])
+        for r in rows["auditorReadRefused"]:
+            got = code(lambda: auds[r["key"]].call("auditorRead", r["request"]))
+            self.assertEqual(got, r["error"], r["name"])
 
     def test_cache_box_rows(self):
         for r in ZJ["cacheBox"]:
@@ -1295,7 +1303,15 @@ class Pqz(Case):
         self.assertEqual(code(lambda: kb.call("provenOpen", wide)), "UAArgument", "more than K_MAX parts")
         # a forged ownTag: one bit of A v0's accBlob tag
         c = bytearray(own0)
-        c[len(c) - 1 - 32 - 8 * c[-1]] ^= 1
+        # `P(v_f) || ownTag || kv(8n) || fromUA || be8(sendCounter) || 1 || n`: the tag stands between the account's own v_f and the
+        # origin (PFS-0003), so the byte below it is P(v_f)'s last, and the sender's UA follows the versions
+        tag = len(c) - 1 - 41 - 32 - 8 * c[-1]
+        self.assertEqual(tag, 1 + acc_v + vp, "the byte below is P(v_f)'s last")
+        after = tag + 32 + 8 * c[-1]
+        self.assertEqual(
+            hx(bytes(c[after : after + 32])), a0["open"]["ua"], "the origin after the tag and the versions"
+        )
+        c[tag] ^= 1
         self.assertEqual(
             code(lambda: ka0.call("provenOpen", with_code(a0["open"], acc, c))), "UAArgument", "a forged ownTag"
         )
@@ -1344,8 +1360,8 @@ class Native(unittest.TestCase):
         self.assertEqual(list(W.NETWORKS), NATIVE["networks"])
         f = W.FEATURE
         with self.assertRaises(W.LibraryMismatch):
-            W.check_build(7, f["wallet"] | f["pq"])  # a library without the native-networks bit
-        W.check_build(7, f["wallet"] | f["pq"] | f["native-networks"])
+            W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"])  # a library without the native-networks bit
+        W.check_build(W.ABI_VERSION, f["wallet"] | f["pq"] | f["native-networks"])
 
     def test_addresses_witness_programs_ss58(self):
         n = 0

@@ -22,10 +22,15 @@ import {ZetherTypes} from "../../../src/zether/ZetherTypes.sol";
 import {IPqzToken} from "../../../src/pqz/IPqzToken.sol";
 import {IUARegistry} from "../../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../../src/ua/UARegistry.sol";
+import {UACall} from "../../ua/UACall.sol";
 import {MetaTxLib} from "../../../src/common/MetaTxLib.sol";
 import {Catalogue, pqzEnv} from "../../helpers/Catalogue.sol";
 import {nid} from "../../helpers/Ids.sol";
 import {EnvKit} from "../../helpers/EnvKit.sol";
+import {PqzNamed} from "./PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice The PQZ token stack of chain 22779 in forge (P6g plan D6): the gen-1 registry (`PqzRegistryBase`), `OpenFactory`
 ///         with the PQZ gate on, `NormalPqzToken` clones. The `PQZ` precompile answers 1 for ops 1, 2, 4, 5 unless
@@ -79,16 +84,20 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
     /// gas harness (`test/gas/SdkGasDeploy.sol`, G4) names the one a real deploy names.
     function _fixtureSka() internal view virtual returns (address) {}
 
-    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`).
+    /// The pool's sink key pointer the stack's PQZ releases name (`deps[ENV_PQZ_POOL_SINK]`; 0 unless a pool fixture
+    /// stores the key before `_stack()`: such an env's pool tokens revert `PoolSinkKeyMismatch`, pool-off ones read nothing).
+    address internal poolSink;
+
+    /// The release env of the PQZ kinds on this stack (`deps`: the `PqzKeyVerifier`, the pool's sink key pointer).
     function _penv() internal view returns (IFactoryToken.Env memory e) {
-        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv));
+        e = pqzEnv(address(factory), PQZ_UID, address(reg), address(pqv), poolSink);
         e.smartKeyAccountImpl = _fixtureSka();
     }
 
     function _stack() internal virtual {
         _registryStack();
         ct = new PqzCtHarness();
-        factory = EnvKit.factory(registrar, PQZ_UID, notice);
+        factory = _newFactory();
         // plan 5g-Z2: the PQZL release, its verifier the env's (CTR-ZTH-0020)
         normalImpl = NormalPqzToken(
             Catalogue.release(factory, IOpenFactory.TokenKind.NORMAL_PQZ, 1, _penv(), type(NormalPqzToken).creationCode)
@@ -108,6 +117,11 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         carol = _pqzUA(_pk(7), 4);
     }
 
+    /// The stack's factory; a test whose tokens take a `GovernanceRouter` makes the router first and passes it.
+    function _newFactory() internal virtual returns (OpenFactory) {
+        return EnvKit.factory(registrar, PQZ_UID, notice);
+    }
+
     function _cfg(uint256 maxShielded) internal view virtual returns (IFactoryToken.TokenConfig memory c) {
         c.name = "PQZ USD";
         c.symbol = "pqUSD";
@@ -116,23 +130,25 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         c.roles.minter = nid(address(this));
         c.lockedFeatures = 1 << GovernanceBits.MINTABLE; // no owner: the minter survives creation on a locked bit (B-06, GD-14)
         bool withAud = aMode != uint8(ZetherTypes.AuditorMode.NONE);
-        c.conf = IFactoryToken.ConfidentialConfig(
-            withAud ? abi.encode(aud) : bytes(""),
-            SCALE,
-            maxShielded,
-            FEE,
-            dMode,
-            aMode,
-            minDecoy,
-            vMode,
-            vUA,
-            vFixed,
-            pStore,
-            vFee,
-            vFeeMax,
-            vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
-            vOpening
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: withAud ? abi.encode(aud) : bytes(""),
+            shieldScale: SCALE,
+            maxShielded: maxShielded,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: aMode,
+            minDecoyFee: minDecoy,
+            pqzVerifyMode: vMode,
+            pqzVerifierUA: vUA,
+            pqzVerifierFixed: vFixed,
+            proofStore: pStore,
+            verifierFee: vFee,
+            verifierFeeMax: vFeeMax,
+            pqzOwnKey: vOwnKey || (vMode == PqzCore.OFFCHAIN && !vOpening),
+            pqzOpening: vOpening,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
     }
 
     /// A `NORMAL_PQZ` token of the fixture's factory with the next token's settings. `OFFCHAIN` without either flag set:
@@ -313,7 +329,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         return ct.sumMixed(base, cs, am);
     }
 
-    function _public(NormalPqzToken t, address to, uint256 units) internal {
+    function _public(NormalPqzToken t, address to, uint256 units) internal virtual {
         NormalPqzToken(address(t)).mint(to, units, EnvKit.codeUidOf(address(t)));
         minted += units;
     }
@@ -419,7 +435,7 @@ abstract contract PqzFixture is PqzRegistryBase, PqzArgs {
         v = scopedNext[ua][scope]++;
         IUARegistry.KemKey memory k;
         if (kem) {
-            (k.scheme, k.mlkemEk, k.x25519) = (1, _blob(uint256(ua) ^ v, 1568), keccak256(abi.encode(ua, scope, v)));
+            k = UACall.admitted(_blob(uint256(ua) ^ v, 1568), keccak256(abi.encode(ua, scope, v)));
         }
         r.setPqzScopedKey(ua, scope, v, pk, keccak256(hex"aa"), k, type(uint64).max, _pqAuth());
         if (pop) r.storePqzScopedPop(ua, scope, v, hex"aa");

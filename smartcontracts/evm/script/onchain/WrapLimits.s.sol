@@ -5,7 +5,9 @@ import {Vm} from "forge-std/Vm.sol";
 import {console2} from "forge-std/console2.sol";
 import {OnchainBase} from "./OnchainBase.sol";
 import {kindModuleNames, kindImplArgs} from "../KindModules.sol";
+import {pqzLibs, withConfTaxLib} from "../PqzClosure.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {OpenFactoryLib} from "../../src/factory/OpenFactoryLib.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {IWrappedToken} from "../../src/metatx/IWrappedToken.sol";
@@ -16,17 +18,15 @@ import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {GovernanceRouter} from "../../src/governance/GovernanceRouter.sol";
+import {GovernanceRouterLib} from "../../src/governance/GovernanceRouterLib.sol";
+import {WrapLimitsHashLib} from "../../src/governance/WrapLimitsHashLib.sol";
 import {GovernanceRouterBase} from "../../src/governance/GovernanceRouterBase.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
+import {RoleHolderLevelLib} from "../../src/governance/RoleHolderLevelLib.sol";
 import {HederaLib} from "../../src/hedera/HederaLib.sol";
 import {MtxPipelineLib} from "../../src/metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../../src/metatx/WrappedLib.sol";
-import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
-import {PqzStateLib} from "../../src/pqz/PqzStateLib.sol";
-import {PqzTransferLib} from "../../src/pqz/PqzTransferLib.sol";
-import {PqzBurnLib} from "../../src/pqz/PqzBurnLib.sol";
-import {PqzViewLib} from "../../src/pqz/PqzViewLib.sol";
-import {PqzWrappedLib} from "../../src/pqz/PqzWrappedLib.sol";
+import {PublishGuard} from "../pqz/PublishGuard.sol";
 import {MockERC20} from "../../test/helpers/Mocks.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 
@@ -103,6 +103,7 @@ abstract contract WrapLimitsKit is OnchainBase {
         );
         _profile(kept);
         (fw, usd) = (OpenFactory(vm.parseJsonAddress(j, ".fw")), MockERC20(vm.parseJsonAddress(j, ".usd")));
+        gr = GovernanceRouter(vm.parseJsonAddress(j, ".gr"));
         if (vm.keyExistsJson(j, ".t0")) {
             for (uint256 i; i < 3; ++i) {
                 tk[i] = vm.parseJsonAddress(j, string.concat(".t", vm.toString(i)));
@@ -140,6 +141,7 @@ abstract contract WrapLimitsKit is OnchainBase {
     function _save(uint256 next) internal {
         vm.serializeString("wls", "profile", short_ ? "short" : "full");
         vm.serializeAddress("wls", "fw", address(fw));
+        vm.serializeAddress("wls", "gr", address(gr));
         string memory j = vm.serializeAddress("wls", "usd", address(usd));
         _book(address(fw), "OpenFactory");
         _book(address(gr), "GovernanceRouter");
@@ -313,7 +315,7 @@ abstract contract WrapLimitsKit is OnchainBase {
         return keccak256(abi.encode(keccak256(bytes(LIMIT_T)), x.perUser, x.tokenWide, x.period));
     }
 
-    /// @dev EIP-712 `WrapLegLimits[]`, as `GovernanceRouter._legsHash`.
+    /// @dev EIP-712 `WrapLegLimits[]`, as `WrapLimitsHashLib.legsHash`.
     function _legsHash(IWrappedToken.WrapLegLimits[] memory legs) internal pure returns (bytes32) {
         bytes32[] memory h = new bytes32[](legs.length);
         for (uint256 i; i < legs.length; ++i) {
@@ -477,9 +479,25 @@ abstract contract WrapLimitsKit is OnchainBase {
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
         // the PQZ kinds in the OFFCHAIN verify mode (no PQZ precompile here): a fixed verifier, test key 3's native id
         if (i != 0) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 10_000, uint256(1) << 40, 2, 0, 0, 0, 1, _pad(a3), true, 0, 0, 0, true, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 10_000,
+                maxShielded: uint256(1) << 40,
+                confidentialFee: 2,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 1,
+                pqzVerifierUA: _pad(a3),
+                pqzVerifierFixed: true,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: true,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         // round 3s (token-lists spec §5.5): kind 13 with an admin keeps its deny list enableable, so it carries terms
         if (_kind(i) >= 8) c.reg.termsHash = keccak256("onchain wl terms");
@@ -493,8 +511,23 @@ contract WrapLimitsSetup is WrapLimitsKit {
     function setup() external {
         _start("setup", false);
         OpenFactory f5 = OpenFactory(_dep("token_factory"));
+        // OpenFactory links OpenFactoryLib (G-3, 2026-11-25): referenced here, so forge links it and vm.getCode returns
+        // the linked init code (unreferenced: "vm.getCode: no bytecode for contract; is it abstract or unlinked?")
+        require(address(OpenFactoryLib).code.length != 0, "OpenFactoryLib");
         bytes memory init = abi.encodePacked(vm.getCode("OpenFactory.sol:OpenFactory"), abi.encode(_pad(a1)));
         fw = OpenFactory(_create2(init, "fw", "factory: this group's OpenFactory"));
+        // G-3 (CTR-GOV-0033, 2026-11-25): configureChain refuses a router whose factory() is another factory
+        // (RouterFactoryMismatch), so this group's factory takes a GovernanceRouter of its own, naming it, on the deploy
+        // router's registry and Hedera flag; every router op below goes through it
+        (address r0, address ska, bool h0) = (gr.registry(), _dep("smart_key_account_implementation"), gr.IS_HEDERA());
+        // GovernanceRouter links GovernanceRouterLib and WrapLimitsHashLib: referenced here for the same reason as OpenFactoryLib
+        require(address(GovernanceRouterLib).code.length != 0, "GovernanceRouterLib");
+        require(address(WrapLimitsHashLib).code.length != 0, "WrapLimitsHashLib");
+        init = abi.encodePacked(
+            vm.getCode("GovernanceRouter.sol:GovernanceRouter"),
+            abi.encode(vm.parseJsonBytes32(dj, ".chain_uid"), r0, ska, h0, address(fw))
+        );
+        gr = GovernanceRouter(_create2(init, "gr", "router: this group's GovernanceRouter, naming its factory (G-3)"));
         _tx(
             k1,
             address(fw),
@@ -534,21 +567,19 @@ contract WrapLimitsSetup is WrapLimitsKit {
         require(a.code.length != 0, what);
     }
 
-    /// @dev The link closure of kind `_kind(i)` (Catalogue.closureLibs): referenced here, so forge links and deploys them.
+    /// @dev The link closure of kind `_kind(i)`: a PQZ kind's the release's own (`pqzLibs`, its eight pool libraries with it;
+    ///      module O links them whether the token has a pool or not); referenced here, so forge links and deploys them.
     function _libs(uint256 i) internal pure returns (address[] memory l) {
-        l = new address[](i == 0 ? 4 : i == 1 ? 9 : 10);
-        (l[0], l[1], l[2], l[3]) =
-        (address(GovernanceLib), address(HederaLib), address(MtxPipelineLib), address(WrappedLib));
-        if (i == 0) return l;
-        (l[4], l[5], l[6], l[7], l[8]) =
+        if (i != 0) return i == 2 ? withConfTaxLib(pqzLibs(true)) : pqzLibs(true);
+        l = new address[](5);
+        (l[0], l[1], l[2], l[3], l[4]) =
         (
-            address(PqzStateLib),
-            address(PqzTransferLib),
-            address(PqzBurnLib),
-            address(PqzViewLib),
-            address(PqzWrappedLib)
+            address(GovernanceLib),
+            address(HederaLib),
+            address(MtxPipelineLib),
+            address(RoleHolderLevelLib),
+            address(WrappedLib)
         );
-        if (i == 2) l[9] = address(RegulatedLib);
     }
 
     /// @dev Kind `k`'s body modules for this group's factory (`abi.encode(factory, core)`), each by CREATE2.
@@ -588,11 +619,13 @@ contract WrapLimitsSetup is WrapLimitsKit {
         bytes memory core = k >= 8 ? abi.encode(vm.parseJsonBytes32(dj, ".compliance_registry_codehash")) : bytes("");
         address[] memory ms = _modules(k, core);
         IOpenFactory.TokenKind kind = IOpenFactory.TokenKind(k);
+        IFactoryToken.Env memory env = _env(i, e5, ms);
+        if (k != 1) PublishGuard.harnessEnv(env.deps); // PWR-0016: the PQZ kinds 5, 13 here hold no pool
         _tx(
             k1,
             address(fw),
             0,
-            abi.encodeCall(OpenFactory.publishTokenEnv, (kind, 1, fw.chainUid(), _env(i, e5, ms))),
+            abi.encodeCall(OpenFactory.publishTokenEnv, (kind, 1, fw.chainUid(), env)),
             false,
             string.concat("factory | publishTokenEnv kind ", vm.toString(k))
         );

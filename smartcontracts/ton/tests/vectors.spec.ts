@@ -1,5 +1,5 @@
 // Cross-implementation vectors (deliverable 4): the SAME bytes/digests computed here (@ton/core, the
-// reference) must come out of dms_blockchain/lib/fam_ton.py and scaas-node/src/adapters/ton.rs.
+// reference) must come out of every connector and of scaas-node/src/adapters/ton.rs.
 // UPDATE_VECTORS=1 npx jest tests/vectors.spec.ts rewrites vectors/ton-vectors.json.
 import { Address, beginCell, Cell, external, internal, storeMessage, storeMessageRelaxed, toNano } from "@ton/core";
 import { keyPairFromSeed, sign } from "@ton/crypto";
@@ -333,7 +333,10 @@ async function build() {
 describe("cross-implementation vectors", () => {
   it("match vectors/ton-vectors.json", async () => {
     const v = JSON.parse(JSON.stringify(await build()));
-    if (process.env.UPDATE_VECTORS || !existsSync(FILE)) {
+    // a missing file is refused, never written by a plain run (review T-7)
+    if (!process.env.UPDATE_VECTORS && !existsSync(FILE))
+      throw new Error(`${FILE} is missing: UPDATE_VECTORS=1 writes it`);
+    if (process.env.UPDATE_VECTORS) {
       mkdirSync(join(__dirname, "..", "vectors"), { recursive: true });
       writeFileSync(FILE, JSON.stringify(v, null, 2) + "\n");
     }

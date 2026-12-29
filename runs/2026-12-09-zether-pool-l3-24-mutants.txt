@@ -1,0 +1,8 @@
+# 24 mutants at commit 0a2f1028a (name | outcome | test)
+cmd-allowlist-dropped | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_cmd
+surface-extra-secret-getter | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_surface
+cmd-page-run-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_cmd
+cmd-entry-count-unbounded | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_cmd
+surface-generic-route-reopened | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_surface
+surface-signing-route-unlisted | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_surface
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

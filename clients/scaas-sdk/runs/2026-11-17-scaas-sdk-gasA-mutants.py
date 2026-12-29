@@ -12,7 +12,7 @@ from mutants_lib import main
 
 G = "clients/scaas-sdk/src/op/gas.rs"
 C = "clients/scaas-sdk/src/config.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 UA_ADD = "            g = g.saturating_add(b.ua_extra.unwrap_or(0));\n"
 MUTANTS = [
@@ -61,7 +61,7 @@ MUTANTS = [
      U + "reference_rows_hold_their_sources"),
     # the ua_extra source held: first key less the others
     ("ua_extra source: the verify delta not subtracted",
-     [(G, "                        ks.fold(a, |g, k| g - key(k))\n", "                        a - key(ks.next().unwrap())\n")],
+     [(G, "                ks.fold(a, |g, k| g - of(k))\n", "                a - of(ks.next().unwrap())\n")],
      U + "reference_rows_hold_their_sources"),
 ]
 

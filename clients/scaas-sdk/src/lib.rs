@@ -40,6 +40,8 @@ compile_error!("scaas-sdk needs the feature `vault` (every module does)");
 compile_error!("scaas-sdk's feature `vectors` is test-only: never in a release build");
 #[cfg(all(feature = "test-hooks", not(debug_assertions)))]
 compile_error!("scaas-sdk's feature `test-hooks` is test-only: never in a release build");
+#[cfg(all(feature = "test-fixtures", not(debug_assertions)))]
+compile_error!("scaas-sdk's feature `test-fixtures` is test-only: never in a release build");
 
 // decisions CLI-SDK-0033 (100): the UniFFI surface is built over `evm` (the reference library's default features); UniFFI's
 // `#[uniffi::export]` on an impl block exports every method whatever its `#[cfg]`, so a list entry under `evm` cannot drop out
@@ -85,6 +87,7 @@ pub mod op;
     not(feature = "evm")
 ))]
 pub(crate) mod op {
+    pub(crate) mod row;
     pub(crate) mod state;
 }
 pub mod platform;
@@ -94,10 +97,17 @@ pub mod pqchat_keys;
 pub mod pqchat_records;
 #[cfg(feature = "pqchat-records")]
 pub mod pqchat_tree;
+/// The UniFFI surface of the user profiles (plan W7)
+#[cfg(all(feature = "uniffi", feature = "user-profile"))]
+#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
+pub mod profile_binding;
+#[cfg(all(feature = "evm", any(feature = "account", feature = "pqz")))]
+mod records;
 pub mod surface;
 #[cfg(feature = "sync-api")]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub mod sync_cpp;
+pub mod tax;
 pub(crate) mod text;
 #[cfg(feature = "user-profile")]
 pub mod user_profile;
@@ -131,8 +141,14 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use tokio::sync::{broadcast, Semaphore};
 
-/// The binding surface's version (§16.3): starts at 1, raised by any change a generated binding could misread.
+/// The binding surface's version (§16.3): 1 until a first release (owner 2026-11-18; wave-2 review D-5), then raised by any
+/// change a generated binding could misread; until then a binding is regenerated with the library it loads (`bind-gen --check`).
 pub const API_VERSION: u32 = 1;
+
+/// What the user is told where a store begins from a seed's words or from an export (OPL-0010, limit iv): what another store sent is
+/// not known here, and a payment begun there is paid here only after it was seen, there or by the payee, not to have landed and to
+/// be past its deadline. A code among the `warnings` of [`vault::Vault::import_words`]'s answer and of an import's review.
+pub const OTHER_STORE: &str = "other_store_payments";
 
 /// The feature bits of spec §3.3, appended only; bit 12 (the withdrawn `chat`) is never reused.
 pub mod bits {
@@ -177,6 +193,8 @@ pub mod bits {
     pub const USER_PROFILE: u64 = 1 << 33;
     /// user-profiles spec §7.5: the test KDF set and hooks; never in a release build nor a binding
     pub const TEST_HOOKS: u64 = 1 << 34;
+    /// Zether anonymity L4 Task 1 (ZAP-0077): the Zether pool's calls
+    pub const ZETHER_ANON: u64 = 1 << 35;
 }
 
 /// The load check of a binding (spec §16.3): `AbiMismatch` unless this library's `api_version` is `expect_api`, it has every
@@ -242,6 +260,7 @@ pub fn features() -> u64 {
         (cfg!(feature = "dev-chain-profiles"), DEV_CHAIN_PROFILES),
         (cfg!(feature = "user-profile"), USER_PROFILE),
         (cfg!(feature = "test-hooks"), TEST_HOOKS),
+        (cfg!(feature = "zether-anon"), ZETHER_ANON),
     ];
     on.iter()
         .filter(|(enabled, _)| *enabled)
@@ -266,30 +285,32 @@ pub(crate) struct Chain {
     /// the chain profile's PQZ verifiers (spec §9.3; owner 2026-11-19, T16-a)
     #[cfg(feature = "pqz")]
     pub(crate) verifiers: Option<scaas_rpc::node::VerifierClient>,
-    /// a NEAR chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base58
+    /// a NEAR chain profile's family client (plan T24), named by its params' genesis hash (base58)
     #[cfg(all(feature = "wallet", feature = "near"))]
     pub(crate) near: Option<Arc<scaas_rpc::near::Near>>,
-    /// an Algorand chain profile's family client (plan T24), named by its genesis hash: `chain_uid`'s 32 bytes in base64
+    /// an Algorand chain profile's family client (plan T24), named by its params' genesis hash (base64)
     #[cfg(all(feature = "wallet", feature = "algorand"))]
     pub(crate) algorand: Option<Arc<scaas_rpc::algorand::Algorand>>,
-    /// a Cosmos chain profile's family client (plan T24), named by its params' chain id
+    /// a Cosmos chain profile's family client (plan T24), named by its params' chain id and first block (`genesis` at
+    /// `initial_height`, NET-ALL-0022)
     #[cfg(all(feature = "wallet", feature = "cosmos"))]
     pub(crate) cosmos: Option<Arc<scaas_rpc::cosmos::Cosmos>>,
     /// an Aptos chain profile's family client (plan T24), named by its params' chain id
     #[cfg(all(feature = "wallet", feature = "aptos"))]
     pub(crate) aptos: Option<Arc<scaas_rpc::aptos::Aptos>>,
-    /// a Solana chain profile's family client (plan T24.solana), named by its genesis hash (`chain_uid`'s 32 bytes in base58), and
-    /// its params' program
+    /// a Solana chain profile's family client (plan T24.solana), named by its params' genesis hash (base58), and its params'
+    /// program
     #[cfg(all(feature = "wallet", feature = "solana"))]
     pub(crate) solana: Option<(Arc<scaas_rpc::solana::Solana>, [u8; 32])>,
     /// a Soroban chain profile's family client (plan T24.soroban), named by its params' passphrase, and the XLM SAC's contract id
     #[cfg(all(feature = "wallet", feature = "soroban"))]
     pub(crate) soroban: Option<(Arc<scaas_rpc::soroban::Soroban>, [u8; 32])>,
-    /// a Sui chain profile's GraphQL client (plan T24.sui), named by `chain_uid` (the genesis checkpoint's digest) in base58
+    /// a Sui chain profile's GraphQL client (plan T24.sui), named by its params' genesis checkpoint digest (base58)
     #[cfg(all(feature = "wallet", feature = "sui"))]
     pub(crate) sui: Option<Arc<scaas_rpc::sui::SuiGraphql>>,
-    /// a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`); endpoint 0 is this network by the
-    /// chain profile constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
+    /// a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`), named by its params' zero state
+    /// where an endpoint serves v2 `getMasterchainInfo` (NET-ALL-0022); else endpoint 0 is this network by the chain profile
+    /// constant, the later ones by its masterchain block's root hash (scaas-rpc T24.6)
     #[cfg(all(feature = "wallet", feature = "ton"))]
     pub(crate) ton: Option<Arc<scaas_rpc::ton::Ton>>,
     /// a chain profile's Substrate side (T32's read part: Polkadot Hub), named by its params' genesis, and its SS58 prefix
@@ -350,6 +371,19 @@ pub struct Sdk {
     pub(crate) open: Mutex<HashMap<String, Arc<vault::OpenSeed>>>,
     /// hidden sets of this session: session id -> (its seed's id, its wallet); never written
     pub(crate) hidden: Mutex<HashMap<String, (String, Arc<vault::OpenSeed>)>>,
+    /// the pools' sealed items of the hidden sets, by session id (ZAP-0078, PQP-0117, CLI-SDK-0004): never written, dropped
+    /// when the set's seed locks
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) pool_session: Mutex<confidential::pool_shelf::Session>,
+    /// the pools opened in this session ([`confidential::pool_shelf::Opened`])
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) pool_opened: Mutex<confidential::pool_shelf::Opened>,
+    /// the receive calls confirmed in this process, by group id (ZAP-0078's Change of 2026-12-22): never written
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    pub(crate) receives: Mutex<std::collections::BTreeSet<String>>,
+    /// the operation rows of the hidden sets ([`op::state::Row::hidden`]): never written, dropped when the set's seed locks
+    #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
+    pub(crate) session_ops: Mutex<Vec<op::state::Row>>,
     /// the store of the keystore and of `sdk.state` (spec §6.9)
     #[allow(dead_code)]
     pub(crate) store: Arc<dyn vault::SecureStore>,
@@ -360,6 +394,10 @@ pub struct Sdk {
     /// whose every handle the caller dropped can never be submitted and is pruned at the next preparation (review A2-9)
     #[cfg(all(feature = "account", feature = "evm"))]
     pub(crate) registry_writes: Mutex<HashMap<String, std::sync::Weak<account::RegistryWrite>>>,
+    /// the registrations built and not signed in this session, by id, held as `registry_writes` (ZAP-0077)
+    #[cfg(all(feature = "account", feature = "evm"))]
+    pub(crate) unsigned_registrations:
+        Mutex<HashMap<String, std::sync::Weak<account::UnsignedRegistration>>>,
     /// tokens read in this session, by (chain, address) (spec §8.2: metadata read once per session)
     #[cfg(feature = "evm")]
     pub(crate) tokens: Mutex<HashMap<(String, String), wallet::TokenInfo>>,
@@ -371,15 +409,43 @@ pub struct Sdk {
     /// floor above the endpoints' pending nonce (spec §8.5; under `strict_majority` the agreed nonce is the committed one)
     #[cfg(feature = "evm")]
     pub(crate) sent_nonces: Mutex<HashMap<(String, String), u64>>,
+    /// the self-relayed operations whose nonce was given back at a refused simulation in this session (review R3-B-1: only
+    /// such a row's `resend` can meet its nonce taken by a later write)
+    #[cfg(feature = "evm")]
+    pub(crate) given_back: Mutex<std::collections::HashSet<String>>,
+    /// where each chain's signers take an authenticated verdict request, by chain key
+    #[cfg(feature = "pqz")]
+    pub(crate) lean: Mutex<HashMap<String, Arc<confidential::pqz_pool::ask::Lean>>>,
+    /// the outcome of every handed-over proof verified in this session (PQP-0104)
+    #[cfg(feature = "pqz")]
+    pub(crate) handed: Mutex<confidential::pqz_pool::verifier::Proofs>,
+    /// held from the payer nonce an attach takes to the write of its row, so that of two calls attaching one row the second
+    /// finds it written and takes none (OPL-0004)
+    // ponytail: one lock for every payer; one a payer if a slow endpoint of one ever holds up another
+    #[cfg(feature = "evm")]
+    pub(crate) attaching: tokio::sync::Mutex<()>,
     /// the watched pairs and the polls' last reads (spec §14)
     #[cfg(feature = "evm")]
     pub(crate) watching: Mutex<watch::Watching>,
+    /// the watch's pause while a preview is unanswered (BCF-0006)
+    #[cfg(feature = "evm")]
+    pub(crate) preview: watch::Preview,
     /// `sdk.state`'s `rev` last seen by a poll or written by this SDK (R17)
     #[cfg(feature = "evm")]
     pub(crate) state_seen: std::sync::atomic::AtomicU64,
-    /// the tests' count of SCaaS signatures made (`op::submit::sign`)
+    /// the tests' count of SCaaS signatures made (`op::submit::signature`)
     #[cfg(all(test, feature = "evm"))]
     pub(crate) signs: std::sync::atomic::AtomicU32,
+    /// the tests' count of the withdraw proofs and of a registration's PQZ key proofs asked of `ua-rs`, and of the ragequit proofs
+    /// it made
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+    pub(crate) proofs: std::sync::atomic::AtomicU32,
+    /// the tests' count of the pool scans that began to try and to match what they read
+    #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+    pub(crate) trials: std::sync::atomic::AtomicU32,
+    /// the tests' copy of the auditor's terms the last pool withdraw was proved over: no field of the entry says them
+    #[cfg(all(test, feature = "zether-anon"))]
+    pub(crate) proved_auditor: Mutex<serde_json::Value>,
     /// a user profile's `Sdk` (`UserProfile::sdk`): the open profile, held as long as this `Sdk` lives (review C-4: its instance
     /// lock with it), its core read by [`Sdk::secrets_allowed`]; unset for a plain [`Sdk::open`]
     #[cfg(feature = "user-profile")]
@@ -405,8 +471,16 @@ fn gas_tables(modules: Vec<GasTable>) -> Result<Vec<GasTable>, SdkError> {
     #[allow(unused_mut)]
     let mut out = modules;
     #[cfg(feature = "evm")]
-    out.push(GasTable::parse(op::gas::REFERENCE_FILE)?);
+    out.push(GasTable::parse(op::gas::reference_file())?);
     Ok(out)
+}
+
+/// A `vectors` build makes no key handle before the process took the test marker: a test's every SDK takes it as it is opened,
+/// and a test that makes a key handle with no SDK calls this first.
+#[cfg(test)]
+pub(crate) fn vectors_unlock() {
+    #[cfg(feature = "vectors")]
+    scaas_ua::facade::vectors_unlock(scaas_ua::facade::TestOnly);
 }
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -417,9 +491,50 @@ impl Sdk {
     /// table the SDK does not hold (or one twice), a module gas table named `reference`, of a family other than `evm`, or two of
     /// one name (`Argument`).
     pub async fn open(config: SdkConfig) -> Result<Arc<Sdk>, SdkError> {
+        Self::open_at(config, &|_| None).await
+    }
+
+    /// Test-only (feature `test-fixtures`, chain-uid-derived T6, spec §6 "Fixtures"): [`Sdk::open`] with a checkpoint (block
+    /// number, hash) per EVM endpoint URL, for the suites whose `chain_uid` is a frozen vector word that no genesis derives: their
+    /// fake serves no block 0, and the endpoint is that chain by its checkpoint (CLI-RPC-0003).
+    #[cfg(all(feature = "test-fixtures", feature = "evm"))]
+    #[doc(hidden)]
+    pub async fn open_with_checkpoints(
+        config: SdkConfig,
+        checkpoints: HashMap<String, (u64, [u8; 32])>,
+    ) -> Result<Arc<Sdk>, SdkError> {
+        Self::open_at(config, &|u| checkpoints.get(u).copied()).await
+    }
+
+    /// Test-only (feature `test-fixtures`; PQZ pool L4 Task 25): the verifier `ua` of chain `chain` takes authenticated requests at
+    /// `url`, as if the chain profile's `pqz_signers` named it: for an address known only once the SDK is open.
+    #[cfg(all(feature = "test-fixtures", feature = "pqz"))]
+    #[doc(hidden)]
+    pub fn verify_at(&self, chain: &str, ua: [u8; 32], url: &str) -> Result<(), SdkError> {
+        let e = scaas_rpc::Endpoint::new(url, scaas_rpc::Class::Named, None, None)?;
+        let policy = scaas_rpc::Policy::Failover;
+        let list = scaas_rpc::NodeList::new(vec![e], policy, 5_000, 5_000, 10_000)?;
+        let mut lean = confidential::pqz_pool::ask::Lean::default();
+        let client = scaas_rpc::verify::VerifyClient::new(list)?;
+        lean.paths.endpoints.insert(ua, client);
+        let mut l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.insert(chain.into(), Arc::new(lean));
+        Ok(())
+    }
+
+    async fn open_at(
+        config: SdkConfig,
+        checkpoint: &CheckpointOf<'_>,
+    ) -> Result<Arc<Sdk>, SdkError> {
+        #[cfg(test)]
+        vectors_unlock();
+        config.limits.check()?;
         let gas_tables = gas_tables(config.gas_tables)?;
         let mut keys = HashSet::new();
+        let mut words = HashSet::new();
         let mut chains = Vec::with_capacity(config.chain_profiles.len());
+        #[cfg(feature = "pqz")]
+        let mut lean = HashMap::new();
         for p in config.chain_profiles {
             if !config::is_word_hex(&p.chain_uid) {
                 return Err(SdkError::Argument);
@@ -427,8 +542,19 @@ impl Sdk {
             if !keys.insert(p.key.clone()) {
                 return Err(SdkError::Argument);
             }
+            // one word names one chain (NET-ALL-0022): two chain profiles with one `chain_uid` are refused, whatever the family
+            if !words.insert(p.chain_uid.to_ascii_lowercase()) {
+                return Err(SdkError::Argument);
+            }
             if p.family_params.as_ref().is_some_and(|f| !f.fits(p.family)) {
                 return Err(SdkError::Argument);
+            }
+            // NET-ALL-0022, non-EVM (every family but EVM and Hedera): `chain_uid` is the word derived from the identity the
+            // params name; a chain profile without its params, or with another word (the raw identity), is refused
+            if let Some(w) = config::family_word(p.family, p.family_params.as_ref())? {
+                if text::unhex(&p.chain_uid.to_ascii_lowercase())?.as_slice() != w.as_slice() {
+                    return Err(SdkError::Argument);
+                }
             }
             // the head as final (`Depth(0)`) only on a local chain (anvil's chain id) or in a `dev-chain-profiles` build (owner
             // 2026-11-23, T26 B-22): on a real chain it would make decisive and decryption reads rest on the head
@@ -478,51 +604,52 @@ impl Sdk {
             {
                 return Err(SdkError::Argument);
             }
-            let rpc = list(&p.rpc, p.rpc_policy)?;
+            let rpc = list_at(&p.rpc, p.rpc_policy, checkpoint)?;
             let gateways = if p.gateways.is_empty() {
                 None
             } else {
                 Some(list(&p.gateways, scaas_rpc::Policy::Failover)?)
             };
             #[cfg(all(feature = "wallet", feature = "near"))]
-            let near = match p.family {
-                Family::Near => {
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
+            let near = match &p.family_params {
+                Some(FamilyParams::Near { genesis }) => {
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
-                    Some(Arc::new(scaas_rpc::near::Near::new(
-                        client,
-                        &bs58::encode(uid).into_string(),
-                    )))
+                    Some(Arc::new(scaas_rpc::near::Near::new(client, genesis)))
                 }
                 _ => None,
             };
             #[cfg(all(feature = "wallet", feature = "algorand"))]
-            let algorand = match p.family {
-                Family::Algorand => {
-                    use base64::Engine;
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
+            let algorand = match &p.family_params {
+                Some(FamilyParams::Algorand { genesis }) => {
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
                     Some(Arc::new(scaas_rpc::algorand::Algorand::new(
-                        client,
-                        &base64::engine::general_purpose::STANDARD.encode(uid),
+                        client, genesis,
                     )))
                 }
                 _ => None,
             };
             // a Cosmos chain profile's family client (plan T24.cosmos): its CometBFT endpoints (`rpc`) and its REST gateways, named by
-            // the chain id of its params
+            // the chain id of its params and its first block, the hash at `initial_height` on both lists (T7b)
             #[cfg(all(feature = "wallet", feature = "cosmos"))]
             let cosmos = match &p.family_params {
                 Some(FamilyParams::Cosmos {
                     chain_id,
                     rest,
                     rest_policy,
+                    genesis,
+                    initial_height,
                     ..
-                }) => Some(Arc::new(scaas_rpc::cosmos::Cosmos::new(
-                    scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
-                    scaas_rpc::family::Client::new(list(rest, *rest_policy)?)?,
-                    chain_id,
-                ))),
+                }) => Some(Arc::new(
+                    scaas_rpc::cosmos::Cosmos::new(
+                        scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
+                        scaas_rpc::family::Client::new(list(rest, *rest_policy)?)?,
+                        chain_id,
+                    )
+                    .with_genesis(
+                        *initial_height,
+                        config::hex_32(genesis).ok_or(SdkError::Argument)?,
+                    ),
+                )),
                 _ => None,
             };
             // an Aptos chain profile's family client (plan T24.aptos): its REST endpoints (`rpc`), named by the chain id of its
@@ -538,38 +665,32 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Solana chain profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the genesis hash;
-            // the params' program decoded to its 32 bytes, else `Argument`
+            // a Solana chain profile's family client (plan T24.solana): its JSON-RPC endpoints (`rpc`), named by the params'
+            // genesis hash; the params' program decoded to its 32 bytes, else `Argument`
             #[cfg(all(feature = "wallet", feature = "solana"))]
             let solana = match &p.family_params {
-                Some(FamilyParams::Solana { program }) => {
+                Some(FamilyParams::Solana { program, genesis }) => {
                     let program: [u8; 32] = bs58::decode(program)
                         .into_vec()
                         .ok()
                         .and_then(|v| v.try_into().ok())
                         .ok_or(SdkError::Argument)?;
-                    let genesis =
-                        bs58::encode(text::unhex(&p.chain_uid.to_ascii_lowercase())?).into_string();
                     let client = scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?;
                     Some((
-                        Arc::new(scaas_rpc::solana::Solana::new(client, &genesis)),
+                        Arc::new(scaas_rpc::solana::Solana::new(client, genesis)),
                         program,
                     ))
                 }
                 _ => None,
             };
-            // a Soroban chain profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase,
-            // whose SHA-256 (`ua-rs`'s) must be `chain_uid`; the XLM SAC decoded from its strkey, else `Argument`
+            // a Soroban chain profile's family client (plan T24.soroban): its RPC endpoints (`rpc`), named by the params' passphrase
+            // (its word checked above); the XLM SAC decoded from its strkey, else `Argument`
             #[cfg(all(feature = "wallet", feature = "soroban"))]
             let soroban = match &p.family_params {
                 Some(FamilyParams::Soroban {
                     passphrase,
                     xlm_sac,
                 }) => {
-                    let uid = text::unhex(&p.chain_uid.to_ascii_lowercase())?;
-                    if scaas_ua::sha256(passphrase.as_bytes()).as_slice() != uid.as_slice() {
-                        return Err(SdkError::Argument);
-                    }
                     let sac = match wallet::families::soroban::holder(xlm_sac) {
                         Some(wallet::families::soroban::Holder::Contract(k)) => k,
                         _ => return Err(SdkError::Argument),
@@ -582,28 +703,37 @@ impl Sdk {
                 }
                 _ => None,
             };
-            // a Sui chain profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to `chain_uid` in base58
+            // a Sui chain profile's GraphQL client (plan T24.sui): its params' endpoints, pinned to the params' genesis checkpoint
+            // digest (base58; its word checked above)
             #[cfg(all(feature = "wallet", feature = "sui"))]
             let sui = match &p.family_params {
                 Some(FamilyParams::Sui {
                     graphql,
                     graphql_policy,
-                }) => {
-                    let uid =
-                        bs58::encode(text::unhex(&p.chain_uid.to_ascii_lowercase())?).into_string();
-                    Some(Arc::new(scaas_rpc::sui::SuiGraphql::pinned(
-                        scaas_rpc::family::Client::new(list(graphql, *graphql_policy)?)?,
-                        Some(&uid),
-                    )))
-                }
+                    genesis_checkpoint,
+                }) => Some(Arc::new(scaas_rpc::sui::SuiGraphql::pinned(
+                    scaas_rpc::family::Client::new(list(graphql, *graphql_policy)?)?,
+                    Some(genesis_checkpoint),
+                ))),
                 _ => None,
             };
-            // a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`)
+            // a TON chain profile's family client (plan T24.ton): its TON Center endpoints (`rpc`), named by its params' zero
+            // state (T7b)
             #[cfg(all(feature = "wallet", feature = "ton"))]
-            let ton = match p.family {
-                Family::Ton => Some(Arc::new(scaas_rpc::ton::Ton::new(
-                    scaas_rpc::family::Client::new(list(&p.rpc, p.rpc_policy)?)?,
-                ))),
+            let ton = match &p.family_params {
+                Some(FamilyParams::Ton {
+                    zero_state_root,
+                    zero_state_file,
+                }) => {
+                    let id = |s: &str| config::base64_32(s).ok_or(SdkError::Argument);
+                    Some(Arc::new(
+                        scaas_rpc::ton::Ton::new(scaas_rpc::family::Client::new(list(
+                            &p.rpc,
+                            p.rpc_policy,
+                        )?)?)
+                        .with_zero_state(id(zero_state_root)?, id(zero_state_file)?),
+                    ))
+                }
                 _ => None,
             };
             // a chain profile's Substrate side (T32's read part): its params' endpoints, named by the params' genesis
@@ -651,6 +781,13 @@ impl Sdk {
                     p.verifier_policy,
                 )?)?)
             };
+            #[cfg(feature = "pqz")]
+            if !p.pqz_signers.is_empty() {
+                let of = confidential::pqz_pool::ask::Lean::of(&p.pqz_signers, |e| {
+                    list(e, scaas_rpc::Policy::Failover)
+                })?;
+                lean.insert(p.key.clone(), Arc::new(of));
+            }
             chains.push(Chain {
                 chain_profile: p,
                 #[cfg(feature = "evm")]
@@ -708,11 +845,21 @@ impl Sdk {
             heavy_max: Arc::default(),
             open: Mutex::new(HashMap::new()),
             hidden: Mutex::new(HashMap::new()),
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+            pool_session: Mutex::default(),
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+            pool_opened: Mutex::default(),
+            #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+            receives: Mutex::default(),
+            #[cfg(any(feature = "evm", feature = "soroban", feature = "user-profile"))]
+            session_ops: Mutex::default(),
             store: config.store,
             #[cfg(feature = "evm")]
             prepared: Mutex::new(HashMap::new()),
             #[cfg(all(feature = "account", feature = "evm"))]
             registry_writes: Mutex::new(HashMap::new()),
+            #[cfg(all(feature = "account", feature = "evm"))]
+            unsigned_registrations: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
             tokens: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
@@ -720,11 +867,27 @@ impl Sdk {
             #[cfg(feature = "evm")]
             sent_nonces: Mutex::new(HashMap::new()),
             #[cfg(feature = "evm")]
+            given_back: Mutex::default(),
+            #[cfg(feature = "pqz")]
+            lean: Mutex::new(lean),
+            #[cfg(feature = "pqz")]
+            handed: Mutex::default(),
+            #[cfg(feature = "evm")]
+            attaching: tokio::sync::Mutex::default(),
+            #[cfg(feature = "evm")]
             watching: Mutex::default(),
+            #[cfg(feature = "evm")]
+            preview: watch::Preview::default(),
             #[cfg(feature = "evm")]
             state_seen: std::sync::atomic::AtomicU64::new(watch::REV_UNSEEN),
             #[cfg(all(test, feature = "evm"))]
             signs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+            proofs: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, any(feature = "zether-anon", feature = "pqz")))]
+            trials: std::sync::atomic::AtomicU32::new(0),
+            #[cfg(all(test, feature = "zether-anon"))]
+            proved_auditor: Mutex::default(),
             #[cfg(feature = "user-profile")]
             profile: std::sync::OnceLock::new(),
             #[cfg(feature = "test-hooks")]
@@ -948,6 +1111,13 @@ impl Sdk {
             .unwrap_or(self.limits.max_valid_secs)
     }
 
+    /// Where the signers of chain `chain`'s tokens are asked by authenticated requests; `None`: not configured.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn lean(&self, chain: &str) -> Option<Arc<confidential::pqz_pool::ask::Lean>> {
+        let l = self.lean.lock().unwrap_or_else(PoisonError::into_inner);
+        l.get(chain).cloned()
+    }
+
     /// The verifier client of chain `chain`'s PQZ verifiers (`ChainUnknown`; `VerdictRefused`: the chain profile lists none).
     #[cfg(feature = "pqz")]
     pub(crate) fn verifiers(
@@ -985,10 +1155,28 @@ fn live(tasks: &Option<Vec<tokio::task::AbortHandle>>) -> Result<(), SdkError> {
     }
 }
 
+/// An endpoint URL's checkpoint (block number, hash), if it names one ([`Sdk::open`]: none; test-only otherwise).
+type CheckpointOf<'a> = dyn Fn(&str) -> Option<(u64, [u8; 32])> + Sync + 'a;
+
 fn list(entries: &[EndpointConfig], policy: scaas_rpc::Policy) -> Result<NodeList, SdkError> {
+    list_at(entries, policy, &|_| None)
+}
+
+/// [`list`], each endpoint naming the checkpoint `checkpoint` gives for its URL ([`Sdk::open`]: none).
+fn list_at(
+    entries: &[EndpointConfig],
+    policy: scaas_rpc::Policy,
+    checkpoint: &CheckpointOf<'_>,
+) -> Result<NodeList, SdkError> {
     let endpoints = entries
         .iter()
-        .map(|e| Endpoint::new(&e.url, e.class, e.label.as_deref(), e.auth.clone()))
+        .map(|e| {
+            let x = Endpoint::new(&e.url, e.class, e.label.as_deref(), e.auth.clone())?;
+            Ok::<_, SdkError>(match checkpoint(&e.url) {
+                Some((n, h)) => x.with_checkpoint(n, h),
+                None => x,
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(NodeList::new(
         endpoints,
@@ -1000,7 +1188,7 @@ fn list(entries: &[EndpointConfig], policy: scaas_rpc::Policy) -> Result<NodeLis
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
+pub(crate) fn runtime(choice: RuntimeChoice) -> Result<Option<Rt>, SdkError> {
     Ok(Some(match choice {
         RuntimeChoice::Adopt(handle) => Rt {
             handle,

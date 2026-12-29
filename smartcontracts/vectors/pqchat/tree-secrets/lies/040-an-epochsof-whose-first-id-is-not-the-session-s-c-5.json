@@ -1,0 +1,15 @@
+{
+  "name": "an epochsOf whose first id is not the session's (C-5)",
+  "world": "genesis",
+  "device": "A",
+  "overrides": {
+    "epochsOf()": [
+      "0x3ff36b8718e793e1c1b51a60b273f8744a04dc4270806bebdab5e341d18bbe0f"
+    ]
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": "TreeReadCorrupted"
+  }
+}

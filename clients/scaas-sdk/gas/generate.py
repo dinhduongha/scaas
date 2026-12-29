@@ -4,10 +4,12 @@
 
 Reads an input list (default clients/scaas-sdk/gas/inputs.json: the forge runs, the base rows' entries per domain kind,
 the per-byte inputs, the verify signer kinds, the assumptions) and the forge measurement file it names, and writes the
-whole table (default clients/scaas-sdk/gas/reference.json). A module with its own input list and measurement runs the same
+whole table (default clients/scaas-sdk/gas/reference/: `table.json` the header, one file per measured contract,
+ARCH-POS-0041). A module with its own input list and measurement runs the same
 script with --inputs and --out.
 
-  generate.py [--inputs F] [--out F]            regenerate the table from the measurement file
+  generate.py [--inputs F] [--out F]            regenerate the table from the measurement file (F a .json file: one
+                                                document, a module's table; else the reference directory, split)
   generate.py --measure [--inputs F] [--out F]  first re-measure: each forge run alone, SDK_GAS_WRITE=true, via scripts/capped
   generate.py --check [--inputs F] [--out F]    the table equals what the measurement file gives (CI); exit 1 if not
 
@@ -31,10 +33,11 @@ count of 0 (the line's intercept, fitted by the forge harness); where the harnes
 count (`<kind>_<entry>_overshoot_<variant>`: owner rulings P1, P2; proposal P4) an assumption states the worst. A base row's
 `regular` (EIP-8037, controller call, owner auto-run 2026-11-19) and a counted row's `per_item.regular` come from the
 measurement's `_regular` split (`regular`). A base group `fresh_only` (the registry writes: the registry's first write of
-its kind, the lane the SDK quotes) gets its `fresh` rows only. Prints its run time.
+its kind, the lane the SDK quotes) gets its `fresh` rows only, a group `used_only` (an app's calls, no lane) its not-fresh rows only. Prints its run time.
 """
 
 import argparse
+import itertools
 import json
 import os
 import re
@@ -43,7 +46,7 @@ import sys
 import time
 
 # The counts a row's `item` may name: the SDK's `GAS_ITEMS` (src/config.rs), which reads each from the operation.
-ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders")
+ITEMS = ("legs", "accounts", "entries", "members", "env_items", "orders", "wraps", "slots")
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
 
@@ -155,6 +158,48 @@ def per_item(inputs, m, src, name, prefix):
     }
 
 
+def per_item_also(inputs, m, src, kind, entry, lane, row):
+    """Wave-2 review B-2: a row's second count (`per_item_also` of the input list, `<kind>:<entry>` -> the item), measured as
+    its own line at the first count's largest: its whole-gas slope the harness's `<kind>_<entry>_per_also_<variant>` (the
+    row's intercept fitted by the harness over both lines), its regular slope the steepest between two neighbouring points
+    `<kind>_<entry>_also<W>_<lane>_<variant>_regular`, its `measured_max` the largest W. The row's regular line is then
+    checked at or above every such point (the first count at its measured largest) and every point inside the grid,
+    `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular` (review R2-B-5). Sets `item_also` and `per_item_also`."""
+    item = inputs.get("per_item_also", {}).get(f"{kind}:{entry}")
+    if item is None:
+        return
+    if item not in ITEMS or "per_item" not in row:
+        raise SystemExit(f"{kind}:{entry}: a second item {item!r} needs a first count and one of {ITEMS}")
+    keys = sorted(k for k in m if k.startswith(f"{kind}_{entry}_per_also_"))
+    pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_also(\d+)_{lane}_(.+)_regular$")
+    pts = {}
+    for k in m:
+        if hit := pat.match(k):
+            pts.setdefault(hit[2], {})[int(hit[1])] = k
+    if not keys or not pts:
+        raise SystemExit(f"no second-count measurement for {kind} {entry}")
+    slope = max(-(-(m[p[b]] - m[p[a]]) // (b - a)) for p in pts.values() for a, b in zip(sorted(p), sorted(p)[1:]))
+    top = row["per_item"]["measured_max"]
+    if "regular" in row:
+        for p in pts.values():
+            for w, k in p.items():
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * top + slope * w
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+        # review R2-B-5: the points inside the grid, `<kind>_<entry>_m<M>w<W>_<lane>_<variant>_regular`, under it too
+        inner = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_m(\d+)w(\d+)_{lane}_.+_regular$")
+        for k in m:
+            if hit := inner.match(k):
+                line = row["regular"]["measured"] + row["per_item"]["regular"] * int(hit[1]) + slope * int(hit[2])
+                if line < m[k]:
+                    raise SystemExit(f"{kind} {entry}: the regular line {line} is below {k} {m[k]}")
+    row["item_also"] = item
+    row["per_item_also"] = {"gas": max(m[k] for k in keys), "base_count": 0, "source": f"{src}#{','.join(keys)}"}
+    if "regular" in row:
+        row["per_item_also"]["regular"] = max(slope, 0)
+    row["per_item_also"]["measured_max"] = max(w for p in pts.values() for w in p)
+
+
 def regular(m, src, kind, entry, lane, keys, counted):
     """EIP-8037 (controller call, owner auto-run 2026-11-19): the row's regular gas, the part EIP-7825's 2^24 caps (the
     transaction's gas limit covers regular + state and is held to the block gas limit). An uncounted row: the worst
@@ -189,12 +234,34 @@ def regular(m, src, kind, entry, lane, keys, counted):
     return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(used)}"}, s
 
 
-def measured_max(m, kind, entry, lane):
-    """M18 (merged-tree review, 2026-11-20): the largest count `N` a counted row's own lane was measured at
-    (`<kind>_<entry>_n<N>_<lane>_<variant>`); a quote above it is refused, the line never extrapolated past its points."""
+def measured(m, kind, entry, lane):
+    """The counts `N` a counted row's own lane was measured at (`<kind>_<entry>_n<N>_<lane>_<variant>`)."""
     pat = re.compile(rf"^{re.escape(kind)}_{re.escape(entry)}_n(\d+)_{lane}_")
-    ns = [int(hit[1]) for k in m if (hit := pat.match(k))]
-    return max(ns) if ns else None
+    return [int(hit[1]) for k in m if (hit := pat.match(k))]
+
+
+def measured_max(m, kind, entry, lane):
+    """M18 (merged-tree review, 2026-11-20): the largest of them; a quote above it is refused, the line never extrapolated
+    past its points."""
+    return max(measured(m, kind, entry, lane), default=None)
+
+
+def bands(inputs, m, base):
+    """A counted entry whose cost steps (`inputs`' `bands`, the measured name -> the entry): a row a band of the count, in
+    rising order, the first whose `measured_max` reaches a count read. A count between two bands is priced at the upper one's
+    first point, never on its line below it: the reader takes that point for twice the lower band's `measured_max`, so a band
+    first measured elsewhere is refused."""
+    tops = {}
+    for row in base:
+        name = inputs.get("bands", {}).get(row["entry"])
+        if name is None:
+            continue
+        key, lane = (name, row["kind"], row["fresh"]), "fresh" if row["fresh"] else "used"
+        first = min(measured(m, row["kind"], row["entry"], lane))
+        if key in tops and first != 2 * tops[key]:
+            raise SystemExit(f"{row['kind']} {row['entry']}: first measured at {first}, not at twice {tops[key]}")
+        tops[key] = row["per_item"]["measured_max"]
+        row["entry"] = name
 
 
 def overshoots(m, base):
@@ -253,8 +320,66 @@ def line_rows(inputs, m, src):
     return out
 
 
+def derived_rows(inputs):
+    """Owner 2026-12-01 (review R4-C-2, option (a)): a counted app row derived from forge rows already measured, typed into
+    the input list's `derived` (`<kind>:<entry>` -> the forge file, its `line` (member keys, regular, state, row) of calls
+    carrying every wrap, other `points` of the same call, the `wrap` rows (wraps, regular, state, row) of `addWraps`, the
+    test's regular `slack`, `measured_max`, `stand_in`); no new measurement. Counted by `members` and `wraps`: a member's
+    regular the steepest regular slope of the line (the slack on both ends), all of the call's regular (a call carrying
+    fewer wraps costs no more regular than one carrying all), a wrap's state the smallest state slope of the `wrap` rows
+    and a member's the rest of the line's steepest state slope (a wrap's state put low keeps the row at or above a call
+    carrying fewer wraps than member keys); the intercepts the largest point less its slopes. Every point is checked at or
+    under the row."""
+    out = []
+    for key, d in inputs.get("derived", {}).items():
+        kind, entry = key.split(":")
+        sl, line, wrap = d["slack"], sorted(d["line"]), sorted(d["wrap"])
+        pts = line + d["points"]
+        # the fifth re-review's X-1: each typed point equals the forge file's pin of the same row, so a moved pin refuses the table
+        with open(os.path.join(ROOT, d["forge"])) as f:
+            pins = {
+                m[1]: (int(m[2].replace("_", "")), int(m[3].replace("_", "")))
+                for m in re.finditer(r'_row\(\s*"([^"]+)",\s*([0-9_]+),\s*([0-9_]+)\s*\)', f.read())
+            }
+        for p in pts + wrap:
+            if pins.get(p[3]) != (p[1], p[2]):
+                raise SystemExit(f"{key}: {p[3]!r} is {pins.get(p[3])} in {d['forge']}, typed {(p[1], p[2])}")
+
+        def steepest(ps, i, slack):
+            return max(-(-(b[i] + slack - a[i] + slack) // (b[0] - a[0])) for a, b in zip(ps, ps[1:]))
+
+        reg = steepest(line, 1, sl)
+        w = min((b[2] - a[2]) // (b[0] - a[0]) for a, b in zip(wrap, wrap[1:]))
+        member = reg + steepest(line, 2, 0) - w
+        r0 = max(1, max(p[1] + sl - reg * p[0] for p in pts))
+        g0 = max(1, max(p[1] + sl + p[2] - (member + w) * p[0] for p in pts))
+        for p in pts:  # each call carries every wrap: wraps = member keys
+            if ceil1000(r0) + reg * p[0] < p[1] + sl or ceil1000(g0) + (member + w) * p[0] < p[1] + sl + p[2]:
+                raise SystemExit(f"{key}: the row is below {p[3]}")
+        src = f"{INPUTS}#derived.{key} ({d['forge']})"
+        top = d["measured_max"]
+        out.append(
+            {
+                "entry": entry,
+                "kind": kind,
+                "fresh": False,
+                "gas": ceil1000(g0),
+                "measured": g0,
+                "source": src,
+                "item": "members",
+                "per_item": {"gas": member, "base_count": 0, "source": src, "regular": reg, "measured_max": top},
+                "regular": {"gas": ceil1000(r0), "measured": r0, "source": src},
+                "item_also": "wraps",
+                "per_item_also": {"gas": w, "base_count": 0, "source": src, "regular": 0, "measured_max": top},
+                "stand_in": d["stand_in"],
+            }
+        )
+    return out
+
+
 def table(inputs, m):
-    src = inputs["measurements"]
+    # the name the rows' sources cite: the table the measurement files make up (`measurements_source`, else the file)
+    src = inputs.get("measurements_source", inputs["measurements"])
     # the transaction's own gas (T26 B2-1): its intrinsic cost and calldata price, data the SDK reads as a base row
     tx = inputs["transaction"]
     base = [
@@ -268,12 +393,19 @@ def table(inputs, m):
             "per_byte": {"input": "calldata", "gas": tx["per_byte"], "source": tx["source"]},
         }
     ]
+    if "standard" in tx:  # the side EIP-7976's floor is compared with, and a new storage slot's state gas (EIP-8037)
+        s = tx["standard"]
+        part = {"input": "calldata", "gas": s["per_byte"], "source": s["source"]}
+        slot = {"gas": s["slot"], "base_count": 0, "source": s["source"]}
+        base.append({**base[0], "entry": "transaction.standard", "per_byte": part, "item": "slots", "per_item": slot})
     pending = []
     for group in inputs["base"]:
         for kind in group["kinds"]:
             for entry in group["entries"]:
-                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes
-                for fresh in (True,) if group.get("fresh_only") else (True, False):
+                # a group `fresh_only` (the registry writes, controller call 2026-11-19): only the lane the SDK quotes; a group
+                # `used_only` (an app's calls, controller call 2026-11-30: no lane, the SDK quotes them not fresh) the other
+                lanes = (True,) if group.get("fresh_only") else (False,) if group.get("used_only") else (True, False)
+                for fresh in lanes:
                     keys = variants(m, f"{kind}_{entry}_{'fresh' if fresh else 'used'}_")
                     if not keys:
                         raise SystemExit(f"no measurement for {kind} {entry} {'fresh' if fresh else 'used'}")
@@ -312,10 +444,16 @@ def table(inputs, m):
                             row["per_item"]["regular"] = slope
                     if "per_item" in row and (top := measured_max(m, kind, entry, lane)) is not None:
                         row["per_item"]["measured_max"] = top
+                    per_item_also(inputs, m, src, kind, entry, lane, row)
                     if f"{kind}:{entry}" in inputs.get("base_stand_in", {}):  # I2: a stand-in priced the row
                         row["stand_in"] = inputs["base_stand_in"][f"{kind}:{entry}"]
                     base.append(row)
     ua_fallback(base, pending)
+    base += pool_rows(inputs, m, src)
+    base += pqz_pool_rows(inputs, m, src)
+    base += taxed_rows(inputs, m, src)
+    without_check(inputs, m, base)
+    base += derived_rows(inputs)
     verify = [
         {
             "signer": 0,
@@ -337,7 +475,18 @@ def table(inputs, m):
         if str(signer) in inputs["stand_in"]:
             row["stand_in"] = inputs["stand_in"][str(signer)]
         verify.append(row)
+    # ARCH-POS-0018: a kind's check where the chain has no precompile for it, by path: `cache` the registry's, on its cached key;
+    # `uncached` the verifier's on the FIPS key, which the registry refuses (the reader's figure, never quoted)
+    for path, signers in inputs.get("verify_paths", {}).items():
+        for signer in signers:
+            k = f"verify_0x{signer:04x}"
+            d = f"{k}_{path}_delta"
+            if d not in m:
+                raise SystemExit(f"no measurement {d}")
+            row = {"signer": signer, "gas": ceil1000(m[d]), "measured": m[d], "source": f"{src}#{d}"}
+            verify.append({**row, "sig_bytes": m[f"{k}_sig_bytes"], "path": path})
     verify += line_rows(inputs, m, src)
+    bands(inputs, m, base)
     return {
         "format": "scaas.gas-table",
         "v": 2,
@@ -347,6 +496,236 @@ def table(inputs, m):
         "base": base,
         "verify": verify,
     }
+
+
+def without_check(inputs, m, base):
+    """CLI-SDK-0009's Change of 2026-12-27: every signature an entry has checked is a verify part of its own in the quote, so
+    the rows of `inputs`' `holder_check.entries` (`<kind>:<entry>`), measured with the holder's signature checked, lose that
+    check: each source item `a` becomes `a-<key>`, the first key less the verify delta of the kind it was measured with. A
+    figure and the delta are rounded up apart, so a row and its kind's verify row together are never under the measurement.
+    A row of `kept_check.entries` (`<kind>:<entry>`: whose check it was measured with) keeps its figures: the quote adds the
+    signer's check beside the one it holds, and the row says so."""
+    kept = inputs.get("kept_check", {"entries": {}})
+    left = set(kept["entries"])
+    if both := left & set(inputs.get("holder_check", {"entries": []})["entries"]):
+        raise SystemExit(f"holder_check and kept_check: {sorted(both)}")
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name in kept["entries"]:
+            left.discard(name)
+            note = kept["note"].format(check=kept["entries"][name])
+            row["stand_in"] = f"{row['stand_in']}; {note}" if "stand_in" in row else note
+    if left:
+        raise SystemExit(f"kept_check: no row of {sorted(left)}")
+    spec = inputs.get("holder_check")
+    if not spec:
+        return
+    key, left = spec["key"], set(spec["entries"])
+    for row in base:
+        name = f"{row['kind']}:{row['entry']}"
+        if name not in spec["entries"]:
+            continue
+        left.discard(name)
+        for part in (row, row["regular"]):
+            if part["measured"] <= m[key]:
+                raise SystemExit(f"{name}: {part['measured']} holds no check of {m[key]}")
+            part["measured"] -= m[key]
+            part["gas"] = ceil1000(part["measured"])
+            src, keys = part["source"].split("#")
+            part["source"] = f"{src}#{','.join(f'{k}-{key}' for k in keys.split(','))}"
+        row["stand_in"] += "; " + spec["note"]
+    if left:
+        raise SystemExit(f"holder_check: no row of {sorted(left)}")
+
+
+def pool_rows(inputs, m, src):
+    """ZAP-0078 "The row's key": the Zether pool's entries, one row a variant (ZAP-0080's columns by their values, `inputs`'
+    `pool_variants`), the worst of the measured runs named for it; a pool's nonce is no lane, so each row is `fresh`."""
+    out = []
+    for entry, rows in inputs.get("pool_variants", {}).items():
+        named = [x for names in rows.values() for x in names]
+        have = {k.split("_fresh_", 1)[1] for k in variants(m, f"zether_{entry}_fresh_") if not k.endswith("_calldata")}
+        if sorted(named) != sorted(have):
+            raise SystemExit(f"{entry}: the measured runs {sorted(have)} are not the variants' {sorted(named)}")
+        for variant, names in rows.items():
+            keys = [f"zether_{entry}_fresh_{x}" for x in names]
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            row = {"entry": entry, "kind": "zether", "fresh": True, "gas": ceil1000(g), "measured": g}
+            row["source"] = f"{src}#{','.join(keys)}"
+            row["regular"] = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            if variant:
+                row["variant"] = variant
+            out.append(row)
+    return out
+
+
+def pqz_pool_rows(inputs, m, src):
+    """PQP-0118 "The row's key": the PQZ pool's entries, one row a variant: PQP-0120's columns by their values (`inputs`'
+    `pqz_pool.columns`, in the table's order), the worst of the runs measured for it; a pool entry has no lane, so each row is
+    `fresh`. `ragequit` names what a script's run does not: the payout of each ragequit."""
+    spec = inputs.get("pqz_pool")
+    if not spec:
+        return []
+    out = []
+    for entry, columns in spec["columns"].items():
+        pre = f"pqz_pool_{spec['measured_as'].get(entry, entry)}_"
+        run = re.compile(
+            rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)(?:_(public|hidden))?$"
+        )
+        rows = {}
+        for k in m:
+            hit = run.match(k)
+            if not hit:
+                continue
+            _, path, matrix, assoc, a, c, link, u, payout = hit.groups()
+            value = {
+                **dict(zip("ACLU", (a, c, link, u))),
+                "op1": "pqzl",
+                "delivery": "empty",
+                "hashMatrix": matrix,
+                "path": path,
+                # `poolAssocStep()`: 1 (Cauchy) or 2 (Poseidon2) under `CHAIN_DERIVED`, else 0
+                "step": "0" if assoc != "chain" else "1" if matrix == "mds" else "2",
+                "payout": payout or (spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None),
+            }
+            if None in (value[x] for x in columns):
+                raise SystemExit(f"{k}: a column of {columns} is not named")
+            rows.setdefault(",".join(f"{x}={value[x]}" for x in columns), []).append(k)
+        if not rows:
+            raise SystemExit(f"no measurement for the pool entry {entry}")
+        for variant, keys in rows.items():
+            g, r = max(m[k] for k in keys), max(m[f"{k}_regular"] for k in keys)
+            regular = {
+                "gas": ceil1000(r),
+                "measured": r,
+                "source": f"{src}#{','.join(f'{k}_regular' for k in keys)}",
+            }
+            row = {"entry": entry, "kind": "pqz", "variant": variant, "fresh": True, "gas": ceil1000(g), "measured": g}
+            out.append({**row, "source": f"{src}#{','.join(keys)}", "regular": regular, "stand_in": spec["stand_in"]})
+    return out
+
+
+def taxed_rows(inputs, m, src):
+    """A PQZ taxed payment (`inputs`' `taxed`, an entry of the kind `pqz`): one row a form, its kind `pqz.<S><F><A>` (the
+    opening, the hidden fee, the auditor's copy; `pqz_<entry>_fresh_S<S>F<F>A<A>_<variant>`), and one a part a payment may have
+    besides, its kind `pqz.<part>` (`pqz_<entry>_part_<part>_<variant>`), each the worst of its variants. A form's
+    `fee_extra` and `ua_extra` are measured where the entry has a lane's envelope (`envelope`), a public fee only on a form that
+    hides none. One nonce state: every row is `fresh`."""
+    out = []
+
+    def row(entry, kind, keys):
+        def worst(keys):
+            x = max(m[k] for k in keys)
+            return {"gas": ceil1000(x), "measured": x, "source": f"{src}#{','.join(keys)}"}
+
+        split = worst([f"{k}_regular" for k in keys])
+        x = {"entry": entry, "kind": f"pqz.{kind}", "fresh": True, **worst(keys)}
+        # the format has no split of 0: a part that adds state gas alone counts whole on the regular side too
+        return {**x, "regular": split} if split["measured"] else x
+
+    less = f"verify_0x{inputs['ua_signer']:04x}_delta"
+    for entry, spec in inputs.get("taxed", {}).items():
+        pre = f"pqz_{entry}_"
+        for s, f, a in itertools.product("01", repeat=3):
+            tag = f"S{s}F{f}A{a}_"
+            keys = variants(m, f"{pre}fresh_{tag}")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}fresh_{tag}")
+            x = row(entry, s + f + a, keys)
+            if spec["envelope"]:
+                mine = {k: v for k, v in m.items() if f"_{tag}" in k or k == less}
+                fee, ua = extra(mine, src, "pqz", entry, "fee"), extra(mine, src, "pqz", entry, "ua", less)
+                if (fee is None) != (f == "1") or not variants(mine, f"{pre}ua_"):
+                    raise SystemExit(
+                        f"{pre}{tag}: a public fee is on a form that hides none, a derived signer on every form"
+                    )
+                x.update({k: v for k, v in (("fee_extra", fee), ("ua_extra", ua)) if v is not None})
+            out.append({**x, "stand_in": spec["stand_in"]})
+        for part in spec["parts"]:
+            keys = variants(m, f"{pre}part_{part}_")
+            if not keys:
+                raise SystemExit(f"no measurement for {pre}part_{part}")
+            out.append(row(entry, part, keys))
+    return out
+
+
+def load_measurements(path):
+    """The measurement table: one JSON file, or a directory of them merged (the SDK gas pins, one file per measured
+    contract, owner 2026-12-06; a key in two files is refused)."""
+    if not os.path.isdir(path):
+        with open(path) as f:
+            return json.load(f)
+    m = {}
+    for name in sorted(n for n in os.listdir(path) if n.endswith(".json")):
+        with open(os.path.join(path, name)) as f:
+            for k, v in json.load(f).items():
+                if k in m:
+                    raise SystemExit(f"[gas] {k} in two files of {path}")
+                m[k] = v
+    return m
+
+
+MAP = os.path.join(ROOT, "smartcontracts", "evm", "test", "vectors", "sdk_gas_map.json")
+
+
+def contract_of(key, rules):
+    """The contract of `key` by the forge pins' rule table (the longest prefix; an unmapped key is refused)."""
+    best = max((p for p, _ in rules if key.startswith(p)), key=len, default=None)
+    if best is None:
+        raise SystemExit(f"[gas] no contract for {key} in sdk_gas_map.json")
+    return dict(rules)[best]
+
+
+def split_table(t, map_path=MAP):
+    """The table as its files (ARCH-POS-0041): `table.json` the header, `<Contract>.json` its base rows (key
+    `<kind>_<entry>`) and verify rows (key `verify_0x<signer>`), each in the table's order."""
+    with open(map_path) as f:
+        m = json.load(f)
+    rules = list(zip(m["prefixes"], m["contracts"]))
+    files = {"table.json": {k: v for k, v in t.items() if k not in ("base", "verify")}}
+    for part, key in (
+        ("base", lambda r: f"{r['kind'].split('.')[0]}_{r['entry']}"),
+        ("verify", lambda r: f"verify_0x{r['signer']:04x}"),
+    ):
+        for r in t[part]:
+            files.setdefault(contract_of(key(r), rules) + ".json", {}).setdefault(part, []).append(r)
+    return {n: json.dumps(c, indent=2) + "\n" for n, c in files.items()}
+
+
+def load_table(path):
+    """The reference table, its files merged: the header, then each contract file's rows in file-name order."""
+    with open(os.path.join(path, "table.json")) as f:
+        t = dict(json.load(f), base=[], verify=[])
+    for n in sorted(os.listdir(path)):
+        if n.endswith(".json") and n != "table.json":
+            with open(os.path.join(path, n)) as f:
+                c = json.load(f)
+            t["base"] += c.get("base", [])
+            t["verify"] += c.get("verify", [])
+    return t
+
+
+def outputs(t, out):
+    """`--out`'s files, path to text: a `.json` path takes the one v2 document, unsplit (a module's own table,
+    CLI-SDK-0009; review X-6), any other path the reference directory split by measured contract (ARCH-POS-0041)."""
+    if out.endswith(".json"):
+        return {out: json.dumps(t, indent=2) + "\n"}
+    return {os.path.join(out, n): text for n, text in split_table(t).items()}
+
+
+def stale(out, files):
+    """In directory mode, the `.json` files of `out` the table no longer has. A directory holding `.json` files but no
+    `table.json` is not a reference directory: refused before anything in it changes (review X-7)."""
+    if out.endswith(".json") or not os.path.isdir(out):
+        return []
+    have = {os.path.join(out, n) for n in os.listdir(out) if n.endswith(".json")}
+    if have and os.path.join(out, "table.json") not in have:
+        raise SystemExit(f"[gas] {out}: .json files and no table.json, not a reference directory; refused")
+    return sorted(have - set(files))
 
 
 def measure(inputs):
@@ -366,7 +745,7 @@ def measure(inputs):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--inputs", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "inputs.json"))
-    p.add_argument("--out", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference.json"))
+    p.add_argument("--out", default=os.path.join(ROOT, "clients", "scaas-sdk", "gas", "reference"))
     p.add_argument("--measure", action="store_true")
     p.add_argument("--check", action="store_true")
     a = p.parse_args()
@@ -375,20 +754,34 @@ def main():
         inputs = json.load(f)
     if a.measure:
         measure(inputs)
-    with open(os.path.join(ROOT, inputs["measurements"])) as f:
-        m = json.load(f)
-    text = json.dumps(table(inputs, m), indent=2) + "\n"
+    m = load_measurements(os.path.join(ROOT, inputs["measurements"]))
+    t = table(inputs, m)
+    files = outputs(t, a.out)
     took = f"{time.monotonic() - t0:.1f} s"
+    gone = stale(a.out, files)
     if a.check:
-        with open(a.out) as f:
-            if f.read() != text:
-                raise SystemExit(f"[gas] {a.out} differs from the measurement; run generate.py ({took})")
-        print(f"[gas] check ok ({took})")
+        bad = list(gone)
+        for p, text in files.items():
+            if not os.path.isfile(p):
+                bad.append(p)
+                continue
+            with open(p) as f:
+                if f.read() != text:
+                    bad.append(p)
+        if bad:
+            names = ", ".join(
+                os.path.relpath(p, os.path.dirname(a.out) if a.out.endswith(".json") else a.out) for p in bad
+            )
+            raise SystemExit(f"[gas] {a.out}: {names} differ from the measurement; run generate.py ({took})")
+        print(f"[gas] check ok: {len(files)} files ({took})")
         return
-    with open(a.out, "w") as f:
-        f.write(text)
-    t = json.loads(text)
-    print(f"[gas] wrote {a.out}: {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
+    for p in gone:
+        os.remove(p)
+    for p, text in files.items():
+        os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
+        with open(p, "w") as f:
+            f.write(text)
+    print(f"[gas] wrote {a.out}: {len(files)} files, {len(t['base'])} base, {len(t['verify'])} verify rows ({took})")
 
 
 if __name__ == "__main__":

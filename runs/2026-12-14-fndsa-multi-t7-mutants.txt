@@ -1,0 +1,6 @@
+# t7 mutants at commit f36223cdf (name | outcome | test)
+the pre-check skipped | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact a_signature_valid_only_under_fn_dsa_framing_is_refused_by_index'
+the pre-check on FN-DSA framing | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact valid_signatures_are_proved_and_the_proof_verifies'
+the self-verify skipped (a fault injected into the proof bytes by the test hook) | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact a_proof_that_does_not_verify_is_never_returned'
+the message length check skipped | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --features test-hooks --test prove -- --exact the_message_is_32_bytes'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

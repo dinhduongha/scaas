@@ -1,0 +1,17 @@
+# t23 mutants at commit 71da33295 (name | outcome | test)
+row[10] one step off the highest, on the installed file | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi pqz-core/nethermind/test-session.sh test
+the test's selection taking the lowest pass (Highest) | killed | PQZ_TEST_FILTER=Name=Highest_of_passes_takes_each_rows_highest pqz-core/nethermind/test-session.sh test
+the test's selection taking the lowest pass (Installed) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi pqz-core/nethermind/test-session.sh test
+the test's selection taking the first pass (Highest) | killed | PQZ_TEST_FILTER=Name=Highest_of_passes_takes_each_rows_highest pqz-core/nethermind/test-session.sh test
+the test's selection taking the first pass (Installed) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi pqz-core/nethermind/test-session.sh test
+the test's selection taking the last pass (Highest) | killed | PQZ_TEST_FILTER=Name=Highest_of_passes_takes_each_rows_highest pqz-core/nethermind/test-session.sh test
+the test's selection taking the last pass (Installed) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi pqz-core/nethermind/test-session.sh test
+add-schedule.py --max-of-passes taking the lowest pass | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+add-schedule.py --max-of-passes taking the first pass | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+add-schedule.py --max-of-passes taking the last pass | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+8,000,000 given as row[10] in the eight-row file (control 7,999,999: by hand, the commit) | killed | python3 -I chain/add-schedule.py $T/p0.json runs/2026-12-16-calib-fndsa-multi-23b-max-of-passes-1-3-engine-pqz.json $(($(date +%s) + 86400)) $T/new.json --fndsa-multi'
+the upper stop at 8,000,001 | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+the lower stop dropped | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+the lower stop refusing equality | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+a missing pass file skipped | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+15 mutants, 15 killed, 0 survived (0 killed elsewhere), 0 not loaded

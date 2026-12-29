@@ -1,0 +1,23 @@
+# docker-bundle group end A (plan Task 4), 2026-12-16, on cc7e8561b (+ docker/e2e.py untracked: the labels say -dirty).
+# Builds by docker/build.sh, one at a time, memory cap 3g, cargo -j 2; each verifier set's libpqz_ffi.so built from the
+# same context equals SelfTest.cs's ExpectedLibrarySha256 (the script's compare and the Dockerfile's sha256sum -c).
+# Full output in git-ignored docker/runs/<date>-build-*.log; per-image records docker/runs/build-*.txt. UNAUDITED.
+step | commit | rc | counts
+verifier n2048-kmax1024 build | 365e42fb0 | 0 | 311 s, libpqz_ffi.so 6733407f...9c90 = pin
+verifier n2560-kmax16384 build | beaaeeba9 | 0 | 354 s, libpqz_ffi.so cd3cd7a9...92f8 = pin
+verifier n2816-kmax65536 build | 8313aa565 | 0 | 402 s, libpqz_ffi.so b19b7cd1...ed88 = pin
+verifier n2304-kmax4096 build (Task 2) | 66f2c364b | 0 | 353 s, libpqz_ffi.so 3bf139cb...502d = pin
+image mutants of Tasks 2 and 3 (runs/2026-12-16-docker-bundle-A-mutants.txt) | cc7e8561b | 0 | 2/2 killed
+G-image (python3 docker/test_bundle.py image: node, the four verifier sets, P1 canary) | cc7e8561b | 0 | 9 tests OK
+G-static (python3 docker/test_bundle.py static) | cc7e8561b | 0 | 40 tests OK
+G-fmt (scripts/format.sh --check yaml py sh lint) | cc7e8561b | 0 | ok (hadolint warnings only: DL3003, DL4006)
+G-docs (docs_check check, paths; decisions_split --check) | cc7e8561b | 0 | 0 errors, 0 paths, 0 problems
+
+image | id | size B | user | RepoDigests | scaas.pqz.ffi.sha256 | scaas.pqz.selftest
+scaas/scaas-node:local | sha256:a1f06ee8ed4c5a24fa4896fa0e77961bd14cc618574c7c70e7d70f3c2c2fd64d | 111,629,243 | 10001:10001 | [] | - | -
+scaas/scaas-pqz-verifier:n2048-kmax1024 | sha256:98a9918719b05bd8aa905e5af1c5108b903d797bbe96004a33caf55c5ac3cebb | 94,752,079 | 10002:10002 | [] | 6733407f43c3fe99476a2fcfc7f6b8514670e345a338046694372be01aa69c90 | 37c45f201c3f7a8f4dd3c84df85176f85f574d31a0209435761b1056519bfa9d
+scaas/scaas-pqz-verifier:n2304-kmax4096 | sha256:7fe40703c4faccc521b58594f9b5e8bc3c087ec0bf25e903d6e91667d9a41535 | 94,771,967 | 10002:10002 | [] | 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d | d6c01fbcda23be8d8dc72d0b245be63713bd37a5ffa58c4093b39c83d6c4f68d
+scaas/scaas-pqz-verifier:n2560-kmax16384 | sha256:0384460b6069014ecc437260e74d5013c20bc7582f7b56762a2c40389dc4233c | 94,804,943 | 10002:10002 | [] | cd3cd7a91a07845a3370c5d63f5347a2f450413ee3021373bdf48e69d31c92f8 | fb14244dbd6a4ca4c44f673ef878937d2437f164246260ef45f427a9f98de1cb
+scaas/scaas-pqz-verifier:n2816-kmax65536 | sha256:21836697b35d19a1d7ea285afd6ca547fb5ec9eb304caa261421c2eaa1f26309 | 93,933,103 | 10002:10002 | [] | b19b7cd1ffbbb057c6e248c01fbaeb92a494cb7ddc44cdac8aefa14579a1ed88 | 1e69e3cd195ff67983e603a8ea969e73e6edcd70f4ac04fa4e5d75c09ddee740
+Labels of every image: org.opencontainers.image.revision (the commit), scaas.toolchain "rustc 1.100.1 (20ddd0171 2026-11-25)";
+the verifier's also scaas.pqz.set and the two hashes above. ldd of each binary: libgcc_s, libm, libc, ld-linux only.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! TreeKEM in `ua-rs` (plan T2 of docs/superpowers/plans/2026-11-23-pqchat-treekem.md): every row of
-//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets.json` (the secrets
+//! `smartcontracts/vectors/pqchat/tree.json` (the public side, `wallet::tree_public`) and of `tree-secrets/` (the secrets
 //! behind handles, `wallet::tree`) reproduced byte for byte, the scenarios landed on a model of the home and every device's
 //! replay compared with its row: states, `K`, the info in force, the warnings and the reads in order; the tree's signing
 //! operations (every signature the rows carry reproduced through prepare → review → sign) and the registry KEM record check
@@ -17,13 +17,14 @@ use scaas_ua::wallet::tree::{
 };
 use scaas_ua::wallet::tree_public::{
     array_hash, ct_targets_hash, genesis_ctx, kem_admission, kem_record_key, leaf_hash,
-    path_list_hash, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node, Remove, Tree, ZERO,
+    path_list_hash, path_page_hashes, struct_hash, tree_id, Add, Changes, KemRecord, Leaf, Node,
+    Remove, Tree, PATH_PAGE, ZERO,
 };
 use scaas_ua::wallet::{
     pqchat, tree_public as tp, AppKeys, Error, ExternalKey, KemKeyPair, KeyRef, KeyUsage,
     SignRequest, Wallet,
 };
-use scaas_ua::{keccak256, ua_message, ua_of};
+use scaas_ua::{keccak256, ua_message, ua_of, UAError};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use zeroize::Zeroizing;
@@ -39,6 +40,67 @@ fn pq(f: &str) -> Value {
     );
     serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
 }
+include!("support/tree_secrets.rs");
+
+const TREE_SECRETS: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../smartcontracts/vectors/pqchat/tree-secrets"
+);
+
+/// `tree-secrets/` as one document (ARCH-POS-0041).
+fn tree_secrets() -> Value {
+    tree_secrets_at(std::path::Path::new(TREE_SECRETS))
+}
+
+/// ARCH-POS-0041: the reader takes every file of `tree-secrets/` (as many rows as files), and refuses a gap, a duplicate
+/// number and a renamed row, one change at a time after the control.
+#[test]
+fn tree_secrets_layout() {
+    let dir = std::path::Path::new(TREE_SECRETS);
+    let v = tree_secrets();
+    for part in ["scenarios", "lies"] {
+        let files = std::fs::read_dir(dir.join(part)).unwrap().count();
+        assert_eq!(v[part].as_array().unwrap().len(), files, "{part}");
+    }
+    assert_eq!(tree_secrets_slug("A (\u{a7}14) b--C"), "a-14-b-c");
+    let tmp = std::env::temp_dir().join(format!("tree-secrets-{}", std::process::id()));
+    let lay = |rows: &[(&str, &str)]| {
+        let _ = std::fs::remove_dir_all(&tmp);
+        for d in ["scenarios", "lies"] {
+            std::fs::create_dir_all(tmp.join(d)).unwrap();
+        }
+        std::fs::write(tmp.join("fixtures.json"), "{}").unwrap();
+        for (f, n) in rows {
+            std::fs::write(
+                tmp.join("scenarios").join(f),
+                json!({ "name": n }).to_string(),
+            )
+            .unwrap();
+        }
+    };
+    lay(&[("00-a.json", "a"), ("01-b.json", "b")]);
+    assert_eq!(
+        tree_secrets_at(&tmp)["scenarios"][1]["name"],
+        "b",
+        "the control"
+    );
+    for (why, rows) in [
+        ("a gap", [("00-a.json", "a"), ("02-b.json", "b")]),
+        (
+            "a duplicate number",
+            [("00-a.json", "a"), ("00-b.json", "b")],
+        ),
+        ("a renamed row", [("00-a.json", "a"), ("01-b.json", "c")]),
+    ] {
+        lay(&rows);
+        assert!(
+            std::panic::catch_unwind(|| tree_secrets_at(&tmp)).is_err(),
+            "{why}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
 fn unhex(v: &Value) -> Vec<u8> {
     hex::decode(v.as_str().unwrap().trim_start_matches("0x")).unwrap()
 }
@@ -155,15 +217,88 @@ fn tree_json_needs_its_counter() {
             kem_hash: keccak256(&ua),
         }],
         5,
+        true,
+        512,
     )
     .unwrap();
     let j = t.to_json();
     assert_eq!(Tree::vectors_from_json(&j).unwrap().to_json(), j, "control");
-    for f in ["sincePath", "pathBound"] {
+    // ARCH-POS-0033: the mode and the size likewise, and a size other than 512 or 1,024 is a lying read
+    for f in ["sincePath", "pathBound", "pathlessAdds", "size"] {
         let mut k = j.clone();
         k.as_object_mut().unwrap().remove(f);
         assert!(Tree::vectors_from_json(&k).is_err(), "{f} missing");
     }
+    let mut k = j.clone();
+    k["size"] = json!(600);
+    assert_eq!(code(Tree::vectors_from_json(&k)), "TreeReadCorrupted");
+}
+
+/// ARCH-POS-0033 (owner 2026-11-30): the tree's size per session and path-less Adds per mode, as clientkeys'
+/// `pqchat-tree.test.js`: sizes other than 512 and 1,024 refused; a session of 1,024 takes 8 changes and Adds past 512 and
+/// walks a path of 10; a path-less commit in a mode-1 tree is `PqChatTreePathRequired`, in a mode-2 tree it lands.
+#[test]
+fn tree_size_and_mode() {
+    let leaf = |i: u32| {
+        let mut ua = [0u8; 32];
+        ua[28..].copy_from_slice(&(i + 1).to_be_bytes());
+        Leaf {
+            ua,
+            key_id: 1,
+            kem_hash: keccak256(&ua),
+        }
+    };
+    for z in [0, 256, 513, 2048] {
+        assert_eq!(
+            code(Tree::cold_with(&[leaf(0)], 0, false, z)),
+            "PqChatShape",
+            "{z}"
+        );
+    }
+    let many = |n: u32| (0..n).map(leaf).collect::<Vec<_>>();
+    assert_eq!(
+        code(Tree::cold_with(&many(1025), 0, false, 1024)),
+        "PqChatShape"
+    );
+    let big = Tree::cold_with(&many(600), 0, false, 1024).unwrap();
+    assert_eq!(big.leaves, 1024);
+    assert_eq!(big.filtered_path(0).len(), 10);
+    let add = |l: u32, i: u32| Add {
+        leaf: l,
+        ua: leaf(i).ua,
+        key_id: 1,
+        via: ZERO,
+        kem_hash: leaf(i).kem_hash,
+    };
+    let ch = |adds: Vec<Add>, pathless: bool| Changes {
+        author: leaf(0).ua,
+        leaf: 0,
+        key_id: 1,
+        removes: vec![],
+        adds,
+        pathless,
+    };
+    let c = ch(vec![add(600, 5000)], false);
+    let n = big.filtered_path_after(&c).unwrap().len();
+    assert!(
+        big.apply_commit(&c, &vec![[7u8; 32]; n]).is_ok(),
+        "an Add past 512 in a session of 1,024"
+    );
+    let two = Tree::cold_with(&many(2), 0, false, 1024).unwrap();
+    let c8 = ch((0..8).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert!(two.filtered_path_after(&c8).is_ok(), "8 changes at 1,024");
+    let c9 = ch((0..9).map(|i| add(2 + i, 6000 + i)).collect(), false);
+    assert_eq!(
+        code(two.filtered_path_after(&c9)),
+        "PqChatShape",
+        "9 changes at 1,024"
+    );
+    let small = Tree::cold_with(&many(2), 0, false, 512).unwrap();
+    assert!(small.filtered_path_after(&c9).is_ok(), "9 changes at 512");
+    let pl = ch(vec![add(2, 7000)], true);
+    assert_eq!(code(small.apply_commit(&pl, &[])), "PqChatTreePathRequired");
+    let m2 = Tree::cold_with(&many(2), 0, true, 512).unwrap();
+    assert_eq!(m2.apply_commit(&pl, &[]).unwrap().tree.since_path, 1);
 }
 
 /// fable-E-4 of the path-less review: the two path-less refusals by name in the public walk. On a cold tree of 3 leaves with
@@ -181,7 +316,7 @@ fn tree_pathless_refusals_by_name() {
         }
     };
     let three: Vec<Leaf> = (0..3).map(leaf).collect();
-    let t = Tree::cold_with(&three, 2).unwrap();
+    let t = Tree::cold_with(&three, 2, true, 512).unwrap();
     let adds = |n: u32| -> Vec<Add> {
         (0..n)
             .map(|i| {
@@ -335,13 +470,17 @@ fn tree_json_every_row() {
     // the cold trees, the commits applied, the refusals
     let mut trees: BTreeMap<String, Tree> = BTreeMap::new();
     for r in v["treeHash"]["cold"].as_array().unwrap() {
-        let t = Tree::cold(
+        // ARCH-POS-0033: the rows' trees with their mode and size
+        let t = Tree::cold_with(
             &r["members"]
                 .as_array()
                 .unwrap()
                 .iter()
                 .map(leaf_of)
                 .collect::<Vec<_>>(),
+            0,
+            r["tree"]["pathlessAdds"].as_bool().unwrap(),
+            u(&r["tree"]["size"]) as u32,
         )
         .unwrap();
         assert_eq!(tree_json(&t), r["tree"], "{}", r["name"]);
@@ -500,13 +639,34 @@ fn tree_json_every_row() {
         .iter()
         .find(|r| r["struct"] == "PathList")
         .unwrap();
+    // ARCH-POS-0033: the `PathList` row is one page's struct hash; `ctListHash` is keccak256 of the page hashes
+    let one = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(one.len(), 1);
+    assert_eq!(hx(&one[0]), pl["structHash"]);
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
-        pl["structHash"]
+        hx(&keccak256(&one[0]))
     );
     assert_eq!(
         hx(&path_list_hash(pqchat::typed, &[], &[]).unwrap()),
         d["emptyPathList"]
+    );
+    assert!(path_page_hashes(pqchat::typed, &[], &[])
+        .unwrap()
+        .is_empty());
+    // a list of 300 in pages of 128, 128 and 44
+    let pg = &d["pagedList"];
+    assert_eq!(u(&pg["pathPage"]) as usize, PATH_PAGE);
+    let targets: Vec<u32> = arr(&pg["ctTargets"]).iter().map(|x| u(x) as u32).collect();
+    let hashes: Vec<[u8; 32]> = arr(&pg["ctHashes"]).iter().map(a32).collect();
+    let pages = path_page_hashes(pqchat::typed, &targets, &hashes).unwrap();
+    assert_eq!(
+        pages.iter().map(|h| hx(h)).collect::<Vec<_>>(),
+        arr(&pg["pageHashes"])
+    );
+    assert_eq!(
+        hx(&path_list_hash(pqchat::typed, &targets, &hashes).unwrap()),
+        pg["ctListHash"]
     );
     for r in d["records"].as_array().unwrap() {
         let name = r["struct"].as_str().unwrap();
@@ -760,7 +920,13 @@ fn new_home(
             kem_hash: keccak256(kems[&(a32(&m["ua"]), u(&m["keyId"]))].kem_pk()),
         })
         .collect();
-    let tree = Tree::cold_with(&cold, u(&rec["pathRefreshBound"]) as u32).unwrap();
+    let tree = Tree::cold_with(
+        &cold,
+        u(&rec["pathRefreshBound"]) as u32,
+        u(&rec["groupMode"]) == 2,
+        u(&rec["treeLeaves"]) as u32,
+    )
+    .unwrap();
     Home {
         tree_id,
         genesis_tree_hash: tree.tree_hash(),
@@ -790,7 +956,7 @@ fn new_home(
     }
 }
 
-// ------------------------------------------------------------------ tree-secrets.json
+// ------------------------------------------------------------------ tree-secrets/
 
 /// A vector person's ML-DSA-65 key: `ua_secret(rnd(tree-secrets/mldsa65-bip39-seed, 64), mldsa65, 0, i)`, `i` its `index`,
 /// signing as clientkeys' `signUA(…, {extraEntropy: false})`, the deterministic variant (FIPS 204, `rnd` zero).
@@ -928,7 +1094,7 @@ fn info_of(
 
 #[test]
 fn tree_secrets_every_row() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     for (name, label) in v["labels"].as_object().unwrap() {
         // clientkeys' scope names (addJoiner, addNonce) for the labels add-joiner, add-nonce (the path-less delta §4.1)
@@ -1123,7 +1289,7 @@ const EXPLICIT_INFO: &[&str] = &[
     "pathless-own-behind/epoch-2",
 ];
 
-/// The updated `msig`s of `tree-secrets.json`'s signers (F-1, CTR-UA-0074): `msigAt` of each version they hold, its structure and
+/// The updated `msig`s of `tree-secrets/`' signers (F-1, CTR-UA-0074): `msigAt` of each version they hold, its structure and
 /// enabled word.
 fn currents(v: &Value) -> MsigVersions {
     v["signers"]
@@ -1146,7 +1312,7 @@ fn currents(v: &Value) -> MsigVersions {
         .collect()
 }
 
-/// Every signer's registry record of `tree-secrets.json` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
+/// Every signer's registry record of `tree-secrets/` (F-3): the people, the keyless admins M (msig), W (WebAuthn) and
 /// N (an msig updated on its registry, F-1).
 fn signers(v: &Value) -> BTreeMap<[u8; 32], (u16, Vec<u8>)> {
     v["signers"]
@@ -1556,7 +1722,7 @@ fn flip(v: &mut Value) {
 
 #[test]
 fn tree_refusals_beside_twins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let main = &v["scenarios"][0];
@@ -1729,19 +1895,28 @@ fn tree_refusals_beside_twins() {
     };
     let d_rec = world.record(&add.ua, add.key_id);
     assert!(build(&keys, &mut h0, vec![(add.clone(), d_rec.clone())]).is_ok());
-    // bit 255 of pk_X set: X25519 ignores it (encapsulation alone would pass), the admission check refuses it (its registry
-    // record authenticates it: the admission is the check that refuses)
+    // bit 255 of pk_X set: X25519 ignores it (encapsulation alone would pass). No record of such a key can be signed or
+    // authenticated (CTR-UA-0079: `UAKemCheck` in the record's own digest): the build answers that refusal, `KemCheck`, not a
+    // record that is not authentic (`flipped` below)
     let mut bad = kd.kem_pk();
     *bad.last_mut().unwrap() |= 0x80;
     let bad_add = Add {
         kem_hash: keccak256(&bad),
         ..add.clone()
     };
-    let bad_rec = world.person(&add.ua).record(add.key_id, &bad);
-    assert!(matches!(
-        build(&keys, &mut h0, vec![(bad_add, bad_rec)]),
-        Err(Error::KemCheck)
-    ));
+    assert_eq!(
+        kem_record_message(MLDSA65, &add.ua, add.key_id, &bad),
+        Err(UAError::KemCheck)
+    );
+    let mut bad_rec = d_rec.clone();
+    let KemRecord::Version { kem_pk, .. } = &mut bad_rec else {
+        panic!("a versioned record")
+    };
+    *kem_pk = bad.clone();
+    assert_eq!(
+        code(build(&keys, &mut h0, vec![(bad_add, bad_rec)])),
+        "KemCheck"
+    );
     // the registry record check before an encapsulation (spec §8 step 5, codex-1), each refusal beside the twin above: an
     // added key whose record does not authenticate it (its signature flipped), an added key its record authenticates but the
     // Add's kemHash does not name (D's record of another device's key under D's Add)
@@ -1935,7 +2110,7 @@ impl Own {
         let session = json!({"creator": hx(&self.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
             "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&self.ua(0))],
             "members": (0..3).map(|i| json!({"ua": hx(&self.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-            "groupMode": 1, "pathRefreshBound": 0});
+            "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
         let kems: Vec<KemRecord> = (0..3).map(|i| self.record(i)).collect();
         let g = self
             .keys
@@ -2177,12 +2352,12 @@ fn line(name: &str, value: &Value) -> (String, String) {
 }
 
 /// `treeLeave` and `treeRemove` prepared from named fields, reviewed, then signed on PqChat's dedicated path: the digests of
-/// `tree.json`, every signed `treeRemove` of `tree-secrets.json` byte for byte (the commits: `rebuild`, every step), the
+/// `tree.json`, every signed `treeRemove` of `tree-secrets/` byte for byte (the commits: `rebuild`, every step), the
 /// review naming the session by `treeId` and saying the UA cannot come back. Refused beside their twins: a struct other
 /// than a tree record on the tree's path, a tree record on the generic record path.
 #[test]
 fn tree_signing_ops() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let world = World::new(&v);
     let d = &pq("tree")["digests"];
     let row = |name: &str| {
@@ -2466,6 +2641,7 @@ fn tree_kem_record_check() {
             pqz_pop_hash: a32(&g["attrs"]["pqzPopHash"]),
             kem: kem_of(&unhex(&g["attrs"]["kemPk"])),
             kem_pk_hash: [0; 32],
+            payment_kems: vec![],
         },
         pop: unhex(&g["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),
@@ -2482,6 +2658,7 @@ fn tree_kem_record_check() {
                 ..Default::default()
             },
             kem_pk_hash: a32(&c["attrs"]["kemPkHash"]),
+            payment_kems: vec![],
         },
         pop: unhex(&c["pop"]),
         kem_pk: unhex(&g["attrs"]["kemPk"]),
@@ -2568,11 +2745,11 @@ impl TreeReader for Lying<'_> {
 }
 
 /// The pin of every epoch is clientkeys' byte for byte, and the walk from any of them reaches the tree, admins and pin of the
-/// walk from the cold tree; every lie row of `tree-secrets.json` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
+/// walk from the cold tree; every lie row of `tree-secrets/` (E-1, F-1, sc-F-3, sc-F-7, E-4, the lag, exits under the
 /// wrong epoch, treeId or signer) gives the row's result in replay and in prepare, its honest views accepted.
 #[test]
 fn tree_lies_and_pins() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let mut homes = BTreeMap::new();
@@ -2847,7 +3024,7 @@ fn tree_judge_commit() {
 /// the head, and a join past the head, are `TreePeriod`; the honest period is the twin.
 #[test]
 fn tree_period_bounds() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let sc = v["scenarios"]
@@ -3157,7 +3334,7 @@ fn tree_resume_twice_keeps_the_keys_and_the_info() {
 /// none for a device that did not follow the head or whose period ended).
 #[test]
 fn tree_pathless_handle_of_another_parent() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let s = v["scenarios"]
@@ -3218,7 +3395,7 @@ fn tree_genesis_tag_decides() {
     let session = json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
         "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
         "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-        "groupMode": 1, "pathRefreshBound": 0});
+        "groupMode": 1, "pathRefreshBound": 0, "treeLeaves": 512});
     let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
     let g = o
         .keys
@@ -3258,7 +3435,7 @@ fn tree_session_bound_above_the_cap_is_a_lie() {
             json!({"creator": hx(&o.ua(0)), "nonce": 1, "homeChain": hx(&[7; 32]),
             "homeChatContract": hx(&[0xc4; 20]), "admins": [hx(&o.ua(0))],
             "members": (0..3).map(|i| json!({"ua": hx(&o.ua(i)), "keyId": 1, "via": hx(&ZERO)})).collect::<Vec<_>>(),
-            "groupMode": 1, "pathRefreshBound": b})
+            "groupMode": 1, "pathRefreshBound": b, "treeLeaves": 512})
         };
         let kems: Vec<KemRecord> = (0..3).map(|i| o.record(i)).collect();
         // fable-E-3 = C-5: a creation above the cap is refused before anything is built; the lying record is the 510 one
@@ -3306,7 +3483,7 @@ fn tree_session_bound_above_the_cap_is_a_lie() {
 /// leaves under review and the same C45 epochs as a cold replay of the head (each leaf left recomputed there).
 #[test]
 fn tree_resume_keeps_the_leaves_under_review() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let sc = v["scenarios"]
@@ -3409,7 +3586,7 @@ fn tree_resume_keeps_the_leaves_under_review() {
 /// controls: another member's wrong tag stays C45 at an anchored device and "welcome may not match" at an unanchored one.
 #[test]
 fn tree_pathless_own_wrong_tag_is_the_warning() {
-    let v = pq("tree-secrets");
+    let v = tree_secrets();
     let (_w, keys) = keys();
     let world = World::new(&v);
     let mut differs = vec![];

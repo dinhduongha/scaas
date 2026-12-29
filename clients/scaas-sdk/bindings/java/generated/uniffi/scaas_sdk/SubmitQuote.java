@@ -13,13 +13,15 @@ public class SubmitQuote {
      */
     private java.lang.String payer;
     /**
-     * the self-relay transaction's gas limit (`gas`); 0 on the gateway path, where the holder sends no transaction
+     * the self-relay transaction's gas limit: `gas` (with the L1 part of a chain that counts it as gas), cut to the total cap
+     * where that is lower (CLI-SDK-0009); 0 on the gateway path, where the holder sends no transaction
      */
     private long gasLimit;
     /**
-     * the bound of `gas_limit`'s regular part, with the margin (EIP-8037; controller call, owner auto-run 2026-11-19): the part
-     * held to the chain profile's `tx_gas_cap` (EIP-7825 caps the regular gas only), the whole `gas_limit` where the split is not
-     * known (a native send's estimate, an app's figure); 0 on the gateway path
+     * the transaction's regular gas as the chain counts it, no margin on it (EIP-8037; CLI-SDK-0009): what is held to the regular
+     * cap (`Limits::max_regular_gas`, else the chain profile's `tx_gas_cap`: EIP-7825 caps the regular gas only); the whole
+     * figure where no measured row splits it (the safe side), and `gas_from` then names the estimate or the app's figure
+     * as the base; 0 on the gateway path
      */
     private long regularGas;
     /**

@@ -173,15 +173,16 @@ version's chain is `lastDebit` → `prevCounter` → …, one lookup per step (C
 
 ```
 K      = HKDF-SHA256(ikm = pqzKeySeed_v, salt = "", info = "PQZ/owntag/v1", L = 32)
-ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))
+ownTag = HMAC-SHA256(K, chainUid(32) ‖ token(20) ‖ fromUA(32) ‖ sendCounter(32) ‖ keccak256(P(u) ‖ P(v_f)))
 ```
 
 - `pqzKeySeed_v` is the seed of the version debited (3g C8); `P(·)` the stored packed form
   ([§4.4](../../contracts/pq-zero-knowledge.md#stored-form)); `u` is `u_0` (op 1, op 7 group 0) or `u′` (burn, refresh, unwrap).
 - **`K` is counter-free on purpose:** one key per seed version; the counter, the location and the ciphertext hash are in the MAC's
   message. `K` is independent of `s`, so a check uses no secret key bit (research §15.3).
-- **Counter width:** `be32`, as CTR-PQZ-0019's `info`; `sendCounter` is `uint64`, and a counter at or above 2^32 (four billion
-  debits of one UA) is out of reach; the message also covers the ciphertext hash, so two tags never share an input.
+- **Counter width:** the full 32-byte statement word `H_SEND_COUNTER` (big-endian `uint256`) as it stands, no width
+  conversion and no bound, as CTR-PQZ-0019's `info` (owner 2026-12-02, final: [CTR-PQZ-0034's Change](../../decisions/CTR-PQZ-0034.md); this spec
+  first said `be32` of a counter below 2^32); the message also covers the ciphertext hash, so two tags never share an input.
 - **What it proves:** authorship, not inclusion. A tag match says the holder's seed wrote these bytes, not that they are the
   current state of the account. A client never treats a tag match as the latest state, and a migration's credit (a credit, not an
   own `v_f`) is checked by re-encryption (3g KV-11), not by the tag.
@@ -281,7 +282,7 @@ no scope. **Valid on kinds 4, 5, 12, 13 only;** every other kind, Zether's inclu
   `lastDebit` in the slot 3g freed. No existing slot moves. If T52 has not pinned `scaas.pqz` in `test/v2/layout/namespaces.json`,
   T58 pins it; the pin moves old → new.
 - **Typehashes:** the PQZ `UA*` structs that embed the args (§3.2) and `UASetProofStore`; old → new in the commit.
-- **Selectors:** `selector_audit.json` rows for `setProofStore`, `proofStore`, `pqzDebitRecord`, the router's `mtxSetProofStore`;
+- **Selectors:** `selector_audit/` rows for `setProofStore`, `proofStore`, `pqzDebitRecord`, the router's `mtxSetProofStore`;
   `mtxSelectors()` of the tokens unchanged.
 - **`pqz-core` vectors** (`smartcontracts/vectors/pqz/<set>/`): byte-equal.
 
@@ -517,7 +518,7 @@ that task (Codex C5); T62 finishes what is left.
 | T58 | Debit record (`Δp`, `w1` per R1, `lastDebit`, `prevCounter`), both deletions out, `pqzDebitRecord`, `pqzAccount.lastDebit`, `scaas.pqz` pin; kind 13 measured first and size lever 1 pulled | T50 | 3.5 |
 | T59 | `ownTag`, the `kv` tail and `rOf`, `memoHash`; typehash pins; with them the `typed_ops.json` PQZ rows, the shared `ownTag` KAT, `clientkeys` `evm.js` and every reader of those rows | T58 | 3.5 |
 | T60 | `proofStore` `NONE` / `LOG`: config, slot 0 byte 23, the `LOG` event, the record's mode; the `TokenConfig` rows and their readers; **the measurement matrix** (§7), the unsupported-combination table, the `PQZ_DEBIT_MIN_GAS` pin with `LOG` (O11) | T59 | 2.5 |
-| T61 | Bit 24: masks, holders, `setProofStore` (next debit, both directions), the disable freeze, the router op and its typed row and readers, `selector_audit.json`, `governance_bits.json` | T60 | 1.5 |
+| T61 | Bit 24: masks, holders, `setProofStore` (next debit, both directions), the disable freeze, the router op and its typed row and readers, `selector_audit/`, `governance_bits.json` | T60 | 1.5 |
 | T62 | The rest of the vectors: record-word, blob-tail and logged-P rows tagged `"release": "3h"`; any reader not yet moved | T61 | 1 |
 | T63 | Node: `own_tag`, the router row, allow-lists both directions, NODE-JOB-0024's lane check, the `ProofStoreSet` alert, the e2e encoder | T62 | 1.5 |
 | T64 | Invariants P1–P7 with P1′; mutants M1–M22 (without M12, M19) | T61; beside T62–T63 | 2 |

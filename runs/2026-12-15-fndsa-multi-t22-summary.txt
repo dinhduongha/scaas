@@ -1,0 +1,41 @@
+# fndsa512-multi Part C Task 22 (plan 2026-12-13-fndsa-multi-l01): the group ends A (Tasks 18-20) and B (Task 21) on one
+# tree, the merge 317b97774 plus the mutant-session tooling (d03fbd10a; 135f9cd95 = shfmt of test-session.sh only, read
+# by no step below but format). LOCAL = THE DEFAULT SET n2304-kmax4096 ONLY (owner): the other three sets and the full
+# pqz gate are CI's (list at the end). GREEN after controller call 22-F (c968c2da9): the one red forge test,
+# test/ua/UAMemberKeys.t.sol test_use_vectorRows, built its expected bytes with quadratic memory (below); fixed in the test
+# only (one allocation plus copies), assertions and rows unchanged. UNAUDITED. No timing run (Task 23 not started).
+# Pins moved by the round, old -> new (committed with their tasks; none moved here): core MAX_COUNT 512 -> 1,024,
+# MAX_BODY 68,438 -> 68,604, MAX_INPUT / the export's limit 548,244 -> 1,028,154 (Task 18, 4228282a1); plugin MaxCount
+# 512 -> 1,024, MaxK 9 -> 10; chain/engine-pqz.json sha256 e8a6d708... -> 5509ab16... (Task 20, 1c545708b); the four
+# ExpectedLibrarySha256 (3f689accd; values in runs/2026-12-15-fndsa-multi-t20-summary.txt). Task 21's gas pins are new
+# pins (7c8d9fbab), none moved.
+step | commit | rc | counts
+chain tools: add-schedule.py, patch-chainspec.py, copy-genesis.py, copygen.py --check; ci_changes.py; test_mutants_lib.py; docs_check.py check | d03fbd10a | 0 | ok; mutants_lib 15 tests; docs 0 errors
+gate step fndsa-multi: backends.sh gate (locks, tests, native, grid, wasm32) | d03fbd10a | 0 | locks ok on 4 workspaces; 29 test binaries; native scalar + avx2 every row and proof byte-identical (vectors --check); grid 9,216 rows native = wasm32; wasm32 simd128 and scalar 21 verify + 6 prove rows = native
+ffi step: ffi/run.sh 2026-12-15-fndsa-multi-t22 (CARGO_BUILD_JOBS=2) | d03fbd10a | 0 | 32 cargo test results ok, 0 failed; c_abi ok (fndsa-multi limit 1028154); native = wasm32 30 lines; wallet-wasm 13 pass
+plugin: run-tests.sh | d03fbd10a | 0 | 165/165
+pre-split releases: legacy_artifacts.py build (for test/modules) | 135f9cd95 | 0 | 13 libraries, 12 kinds + the DEX, 1,758 rows
+forge test, whole tree in one solc run | 135f9cd95 | 143 | memcg OOM at the 3G cap (solc 3.0 GB), then at CAPPED_MEM=4G (solc 4.1 GB): replaced by one run per directory
+forge test per directory (FOUNDRY_TEST=test/<dir>; top-level files from a copy dir), 26 directories | 135f9cd95 | 1 | 8,841 passed, 1 failed, 25 skipped; every directory rc 0 but test/ua
+forge test test/ua | 135f9cd95 | 1 | 1,158 passed, 1 failed, 4 skipped: [FAIL: EvmError: MemoryLimitOOG] test_use_vectorRows() (gas: 8589919528)
+forge test --isolate test/ua/{UAGas,UARegistryGroups,UAMemberKeysGas}.t.sol | 135f9cd95 | 0 | 33 passed, 2 skipped (test_fit_local / test_fit_deepest: opt-in MEMBER_KEYS_FIT)
+22-F fix: test_use_vectorRows alone, then a positive control each (one byte of `want`, then of `gaps`, flipped in a scratch edit, restored) | c968c2da9 | 0 / 1 / 1 | PASS (the N = 64 and N = 513 rows); FAIL "the keys, byte for byte" twice
+forge test test/ua again (FOUNDRY_TEST=test/ua) | c968c2da9 | 0 | 1,159 passed, 0 failed, 4 skipped (test_use_vectorRows PASS)
+forge test --isolate UA gas again | c968c2da9 | 0 | 33 passed, 2 skipped (opt-in MEMBER_KEYS_FIT)
+script/pqz/at-set.sh others modules (no outer capped; the plan's group B line, not on CI) | c968c2da9 | 0 | n2048-kmax1024, n2560-kmax16384, n2816-kmax65536: each 12 suites, 36 passed, 0 failed (the scope's test/modules/* at the set, its pre-split side built at the set)
+size gate | 135f9cd95 | 0 | 0 errors, 205 contracts
+format.sh --check rust sol py cs c sh yaml lint | 135f9cd95 | 0 | ok (a first run refused test-session.sh's shell format: fixed in 135f9cd95, formatter output only)
+# The red (fixed by 22-F): test_use_vectorRows reads every vector row with at least 64 keys. Group B was green on the N = 64 row
+# (ddb9e0c53); the merge brings Task 19's N = 513 row. After `listInput` at N = 513 returns, the test builds the expected
+# key bytes with `bytes.concat` in a loop (`want`, then `gaps`): each step copies the whole buffer, so the frame's memory
+# grows quadratically: 131,639,616 B at N = 513 (2,096,896 B at N = 64) against Foundry's default memory_limit 2^25 =
+# 33,554,432 B (foundry.toml sets none). The library is not the cause. Probe (scratch, the file restored after): the two
+# loops as one allocation with copies, nothing else changed: PASS on both rows. Committed as c968c2da9 (controller call
+# 22-F). No limit (memory_limit, gas_limit) and no test bound was edited.
+# For CI (owner: the other sets and the full gate): ci.yml full (ci-full) on this branch: contract-evm at the four sets
+# (at-set.sh <set> test; n2304's cell also gen_set --check, the --isolate UA gas, size gate, SDK gas pins, scaas-testnet
+# build, script tests), nethermind-plugin at the four sets (run-tests.sh per set), pqz (ffi with fndsa-multi, vectors
+# --check, backends.sh gate), fndsa-multi-arm64 (NEON), docs, format. at-set.sh others modules (local-only in ci.yml):
+# run here, green (above). pqz-gate.yml (ffi, vectors and
+# fndsa-multi at the four sets): Task 24, on the final core tree after Task 23 (row[10] moves the installed schedule the
+# gate reads); a run before is a scout.

@@ -14,6 +14,11 @@ public class PqzTransfer {
     private java.lang.String amount;
     private long validUntilBlock;
     private Envelope envelope;
+    /**
+     * the refused payment this one builds again, by its operation id: built on its nonce. Once that is spent: `PaymentLanded` where
+     * one of its attempts landed, `PaymentNonceSpent` where another operation took it
+     */
+    private java.lang.String rebuilds;
 
     public PqzTransfer(
         KeyRef signer, 
@@ -24,7 +29,8 @@ public class PqzTransfer {
         java.lang.String toUa, 
         java.lang.String amount, 
         long validUntilBlock, 
-        Envelope envelope
+        Envelope envelope, 
+        java.lang.String rebuilds
     ) {
         
         this.signer = signer;
@@ -44,6 +50,8 @@ public class PqzTransfer {
         this.validUntilBlock = validUntilBlock;
         
         this.envelope = envelope;
+        
+        this.rebuilds = rebuilds;
     }
     
     public KeyRef signer() {
@@ -81,6 +89,10 @@ public class PqzTransfer {
     public Envelope envelope() {
         return this.envelope;
     }
+    
+    public java.lang.String rebuilds() {
+        return this.rebuilds;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -108,6 +120,9 @@ public class PqzTransfer {
     public void setEnvelope(Envelope envelope) {
         this.envelope = envelope;
     }
+    public void setRebuilds(java.lang.String rebuilds) {
+        this.rebuilds = rebuilds;
+    }
 
     
 
@@ -133,7 +148,9 @@ public class PqzTransfer {
               
               validUntilBlock == t.validUntilBlock && 
               
-              java.util.Objects.equals(envelope, t.envelope)
+              java.util.Objects.equals(envelope, t.envelope) && 
+              
+              java.util.Objects.equals(rebuilds, t.rebuilds)
               
             );
         };
@@ -151,6 +168,7 @@ public class PqzTransfer {
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.lang.Long.hashCode(validUntilBlock);
         result = 31 * result + java.util.Objects.hashCode(envelope);
+        result = 31 * result + java.util.Objects.hashCode(rebuilds);
         return result;
     }
 

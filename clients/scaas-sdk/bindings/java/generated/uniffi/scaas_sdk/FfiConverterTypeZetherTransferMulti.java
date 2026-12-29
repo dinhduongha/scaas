@@ -19,7 +19,11 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf),
       FfiConverterOptionalInteger.INSTANCE.read(buf),
-      FfiConverterOptionalInteger.INSTANCE.read(buf)
+      FfiConverterOptionalInteger.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.read(buf),
+      FfiConverterByte.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -38,7 +42,11 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
             FfiConverterLong.INSTANCE.allocationSize(value.validUntilBlock()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope()) +
             FfiConverterOptionalInteger.INSTANCE.allocationSize(value.tableBits()) +
-            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits())
+            FfiConverterOptionalInteger.INSTANCE.allocationSize(value.boundBits()) +
+            FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.allocationSize(value.auditor()) +
+            FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.allocationSize(value.auditorOf()) +
+            FfiConverterByte.INSTANCE.allocationSize(value.auditorCheck()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.rebuilds())
       );
   }
 
@@ -57,6 +65,10 @@ public enum FfiConverterTypeZetherTransferMulti implements FfiConverterRustBuffe
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.tableBits(), buf);
       FfiConverterOptionalInteger.INSTANCE.write(value.boundBits(), buf);
+      FfiConverterOptionalTypeZetherAuditorChoice.INSTANCE.write(value.auditor(), buf);
+      FfiConverterOptionalTypeZetherAuditorOf.INSTANCE.write(value.auditorOf(), buf);
+      FfiConverterByte.INSTANCE.write(value.auditorCheck(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.rebuilds(), buf);
   }
 }
 

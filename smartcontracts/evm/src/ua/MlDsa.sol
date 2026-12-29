@@ -489,13 +489,15 @@ library MlDsa {
 }
 
 /// @title `mldsa44` / `mldsa65` / `mldsa87` UA verifier (accounts.md CTR-UA-0023, CTR-UA-0039, kinds 0x0130 / 0x0131 / 0x0134): FIPS 204
-///        ML-DSA over `pq_msg` with the empty context, on the FIPS 204 public key (`keyData`). An EIP-8355 precompile is used
-///        when the constructor's probe of `candidate` passes (`pk ‖ sig ‖ pq_msg` ⇒ exactly the word 1, a flipped
-///        signature ⇒ exactly 0), else pure Solidity. Two paths only (owner 2026-11-15, CTR-UA-0023): the precompile, or, without
-///        one, the EIP-8051 expanded key the UA registry derived itself and stored in parts (`expandedKeyPart`, `verifyCached`;
-///        P6c), the registry's only path there: the uncached FIPS-key verify of ML-DSA-65 / -87 is over EIP-7825's 2^24.
-///        `mldsa87` too (CTR-UA-0039 Q1 as rewritten 2026-11-15; before it, the constructor refused it without a precompile,
-///        `legacy/3zh-mldsa/`). `verify` stays the precompile path for outside callers. **UNAUDITED.**
+///        ML-DSA over `pq_msg` with the empty context, on the FIPS 204 public key (`keyData`). Two paths only (owner 2026-11-15,
+///        CTR-UA-0023), one per deployment: an EIP-8355-layout precompile, fixed in `PRECOMPILE` when the constructor's probe
+///        of `candidate` passes (`pk ‖ sig ‖ pq_msg` ⇒ exactly the word 1, a flipped signature ⇒ exactly 0), or, with no
+///        candidate, the EIP-8051 expanded key the UA registry derived itself and stored in parts (`expandedKeyPart`,
+///        `verifyCached`; P6c), the registry's only path there: the uncached FIPS-key verify of ML-DSA-65 / -87 is over
+///        EIP-7825's 2^24. A candidate that fails the probe reverts the creation, never a fall back to Solidity
+///        (fndsa-precompile spec FP-6, §0 item 10). `mldsa87` too (CTR-UA-0039 Q1 as rewritten 2026-11-15; before it, the
+///        constructor refused it without a precompile, `legacy/3zh-mldsa/`). `verify` stays the precompile path for outside
+///        callers. **UNAUDITED.**
 contract MldsaVerifier is IUAPopVerifier {
     uint16 public immutable KIND;
     bytes32 public immutable KIND_TAG;
@@ -503,17 +505,34 @@ contract MldsaVerifier is IUAPopVerifier {
 
     error UAMldsaKind(uint16 kind);
     error UAMldsaPart(uint256 part);
+    /// A zero candidate with a probe or a probe gas (FP-6: the Solidity verifier takes neither).
+    error UAMldsaProbeArgs();
+    /// A probe row that is not exactly `pkLen + sigLen + 32` bytes of this level (the split `verify` sends).
+    error UAMldsaProbeLength(uint256 valid, uint256 invalid, uint256 want);
+    /// `candidate` did not answer the probe (valid ⇒ exactly the word 1, invalid ⇒ exactly 0) within `probeGas` each.
+    error UAMldsaProbeFailed(address candidate);
 
-    /// @param probeValid an input `pk ‖ sig ‖ msg` in the EIP-8355 layout that verifies; `probeInvalid` one that does not.
-    ///        Both must be exactly `pkLen + sigLen + 32` bytes of this level (the split `verify` sends), else pure Solidity.
-    constructor(uint16 kind_, address candidate, bytes memory probeValid, bytes memory probeInvalid) {
+    /// @param candidate the chain's ML-DSA precompile of this level, or 0 for the Solidity verifier (the cache path).
+    /// @param probeValid an input `pk ‖ sig ‖ pq_msg` in the EIP-8355 layout that verifies; `probeInvalid` one that does not.
+    ///        Both exactly `pkLen + sigLen + 32` bytes of this level (the split `verify` sends); both empty with a zero
+    ///        candidate.
+    /// @param probeGas the gas each probe call gets, `PqUA.probeGas(kind, the registry cap)` (FP-6: the cap in the
+    ///        address); 0 with a zero candidate.
+    constructor(uint16 kind_, address candidate, bytes memory probeValid, bytes memory probeInvalid, uint256 probeGas) {
         if (kind_ != PqUA.MLDSA44 && kind_ != PqUA.MLDSA65 && kind_ != PqUA.MLDSA87) revert UAMldsaKind(kind_);
         KIND = kind_;
         KIND_TAG = PqUA.tag(kind_);
-        MlDsa.Params memory P = _params(kind_);
-        uint256 len = P.pkLen + P.sigLen + 32;
-        bool exact = probeValid.length == len && probeInvalid.length == len;
-        PRECOMPILE = exact && PqUA.probe(candidate, probeValid, probeInvalid) ? candidate : address(0);
+        if (candidate == address(0)) {
+            if (probeValid.length != 0 || probeInvalid.length != 0 || probeGas != 0) revert UAMldsaProbeArgs();
+        } else {
+            MlDsa.Params memory P = _params(kind_);
+            uint256 len = P.pkLen + P.sigLen + 32;
+            if (probeValid.length != len || probeInvalid.length != len) {
+                revert UAMldsaProbeLength(probeValid.length, probeInvalid.length, len);
+            }
+            if (!PqUA.probe(candidate, probeValid, probeInvalid, probeGas)) revert UAMldsaProbeFailed(candidate);
+        }
+        PRECOMPILE = candidate;
     }
 
     function verify(bytes calldata keyData, bytes32 message, bytes calldata sig) public view returns (bool) {

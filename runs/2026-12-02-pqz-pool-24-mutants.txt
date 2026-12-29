@@ -1,0 +1,3 @@
+# 24 mutants at commit f13f16d9d (name | outcome | test)
+abi-len-le | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G ${CAPPED:-scripts/capped} cargo test --manifest-path pqz-core/ffi/Cargo.toml --release --offline -j2 --no-default-features --features pqzl-rust,set-n2304-kmax4096,prove,test-hooks --test ffi pool_rows_c_abi
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

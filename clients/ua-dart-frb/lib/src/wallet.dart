@@ -17,8 +17,8 @@ import 'rust/api/ua.dart' show UAError;
 import 'rust/api/wallet.dart' as g;
 import 'rust/api/wallet.dart' show SecretBytes;
 
-/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 7).
-const int kAbiVersion = 7;
+/// The surface generation this facade was written for (the C ABI's `SCAAS_UA_ABI_VERSION`, 9).
+const int kAbiVersion = 9;
 
 /// The bits of `scaas_ua_features()`.
 abstract final class UaFeature {
@@ -378,3 +378,65 @@ Future<void> pqzCheckSet({required String deployedJson}) => _loaded(() => g.pqzC
 
 /// checkProven (no-oracle spec §4.14.8): an MPC quorum member's keyless check before a partial, no handle; {parts, sum}.
 Future<String> pqzCheck({required String requestJson}) => _loaded(() => g.pqzCheck(requestJson: requestJson));
+
+// zether-pool L3 Task 25 (ZAP-0076, ZAP-0079): the pool's entry points without a handle. The spend and viewing doors are
+// methods of their handles (`UaWallet.poolSpend`, `UaPoolSpend.call`, `UaPoolView.call`), the handles a command uses a
+// `UaPoolHandles` bundle (signers by position, a UA key, a Zether key, a payment KEM key).
+
+/// An empty handle bundle for a pool command.
+Future<g.UaPoolHandles> poolHandlesNew() => _loaded(g.poolHandlesNew);
+
+/// Loads the pool's keys from the release transcript, once per process (`UAPoolTranscript` for any other bytes).
+Future<void> poolKeysLoad({required List<int> transcript}) => _loaded(() => g.poolKeysLoad(transcript: transcript));
+
+/// The pool's commands: JSON `[{name, doors, fields}]`.
+Future<String> poolCommands() => _loaded(g.poolCommands);
+
+/// A free pool command (door 1): JSON in, JSON out.
+Future<String> poolCall({required String cmd, required String requestJson, required g.UaPoolHandles h}) =>
+    _loaded(() => g.poolCall(cmd: cmd, requestJson: requestJson, h: h));
+
+/// A registration's `args` -> `{calldata}`.
+Future<String> registryCalldata({required String argsJson}) => _loaded(() => g.registryCalldata(argsJson: argsJson));
+
+/// A viewing handle from an exported view key ([viewKey], a `SecretBytes` the caller disposes; never in the JSON) and
+/// [requestJson] `{named, kemRecords}`, and the import's JSON answer.
+Future<(g.UaPoolView, String)> poolViewImport({required SecretBytes viewKey, required String requestJson}) =>
+    _loaded(() => g.poolViewImport(viewKey: viewKey, requestJson: requestJson));
+
+// pqz-pool L3 Task 23 (PQP-0115): the PQZ pool's entry points without a handle, apart from the Zether pool's. The spend and
+// viewing doors are methods of their handles (`UaWallet.pqzPoolSpend`, `UaWallet.pqzPoolViewImport`, `UaPqzPoolSpend.call`,
+// `UaPqzPoolView.call`).
+
+/// An empty handle bundle for a PQZ pool command.
+Future<g.UaPqzPoolHandles> pqzPoolHandlesNew() => _loaded(g.pqzPoolHandlesNew);
+
+/// The PQZ pool's commands: JSON `[{name, doors, keys, fields}]`.
+Future<String> pqzPoolCommands() => _loaded(g.pqzPoolCommands);
+
+/// A free PQZ pool command (door 1): JSON in, JSON out.
+Future<String> pqzPoolCall({required String cmd, required String requestJson, required g.UaPqzPoolHandles h}) =>
+    _loaded(() => g.pqzPoolCall(cmd: cmd, requestJson: requestJson, h: h));
+
+/// The PQZ key of an OFFCHAIN scope ([kind] the kind of [ua], an `msig`'s refused; [token] empty: the scope the chain's tokens share; a version outside u64: `UAArgument`).
+Future<g.UaPqzScopedKey> walletPqzScopedKey({
+  required g.UaWallet w,
+  required int account,
+  required int index,
+  required List<int> ua,
+  required int kind,
+  required List<int> chainUid,
+  required List<int> token,
+  required BigInt version,
+}) => _loaded(
+  () => g.walletPqzScopedKey(
+    w: w,
+    account: account,
+    index: index,
+    ua: ua,
+    kind: kind,
+    chainUid: chainUid,
+    token: token,
+    version: _u64(version),
+  ),
+);

@@ -1,0 +1,7 @@
+[capped] slot acquired
+# pool-gap set n2304-kmax4096: 2 dearest rows; op 13 at start 2945 ms; n 300 per row after 3 warm
+| op | variant | stmt B | proof B | decode input p50 / p99 | decode pool p50 / p99 | shape lookup p50 / p99 | constants pass p50 / p99 | comb p50 / p99 | comb ring part p50 / p99 | verify_circuit p50 / p99 | columns + Merkle p50 / p99 | whole call p50 / p99 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 9 | WITHDRAW-COMMIT A1C1L1U0 mds | 680 | 206074 | 0.01 / 0.01 | 0.00 / 0.00 | 0.00 / 0.00 | 5.52 / 7.42 | 2.64 / 3.74 | 0.00 / 0.00 | 15.71 / 17.76 | 13.00 / 14.51 | 21.34 / 24.49 |
+| 9 | WITHDRAW-COMMIT A1C1L1U0 p2 | 680 | 219176 | 0.01 / 0.01 | 0.00 / 0.00 | 0.00 / 0.00 | 6.92 / 8.94 | 3.36 / 4.62 | 0.00 / 0.00 | 18.94 / 21.39 | 15.49 / 16.95 | 26.10 / 29.24 |
+rows 2, not valid 0

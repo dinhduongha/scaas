@@ -13,12 +13,17 @@ import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
+import {kindModuleNames} from "../../script/KindModules.sol";
 import {IConfidentialWrappedToken} from "../../src/confidential/IConfidentialToken.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
 import {GovernanceBits} from "../../src/governance/GovernanceBits.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice ua-rs-sign T15e (spec no-decryption-oracle §4.4, §5): the PQZ state vectors of the build's set. A token in several
 ///         account states (`acc` never debited, a reference to the last debit's blob, materialised by a rollover; TRIVIAL and
@@ -134,6 +139,22 @@ contract PqzStateVectorsTest is PqzSlots {
         if (!vm.exists(f)) return address(0);
         string[] memory p = vm.split(vm.readFile(f), "\"underlying\": \"");
         return p.length < 2 ? address(0) : vm.parseAddress(vm.split(p[1], "\"")[0]);
+    }
+
+    /// `_releaseWrapped` with no module at the rows' leg: the rows' leg sat at the first CREATE after the release's modules
+    /// when they were written, so a release with more modules (pqz-pool L2 Task 6: module O) would put one there; this
+    /// test's nonce then skips past the leg's address first. A set without state vectors: as `_releaseWrapped`.
+    function _releaseClearOfRows() internal {
+        address u =
+            rowsU != address(0) ? rowsU : (rowsFresh ? address(0) : _rowsLeg(string.concat(_vecDir(), "state.json")));
+        uint64 n = vm.getNonce(address(this));
+        for (uint64 i; u != address(0) && i < kindModuleNames(5).length + 8; ++i) {
+            if (vm.computeCreateAddress(address(this), n + i) == u) {
+                vm.setNonce(address(this), n + i + 1);
+                break;
+            }
+        }
+        _releaseWrapped();
     }
 
     function _newWrappedAtRows(bytes32 s) internal returns (WrappedPqzToken) {
@@ -538,13 +559,13 @@ contract PqzStateVectorsTest is PqzSlots {
         );
     }
 
-    /// An op blob's tail `ownTag ‖ be64 kv ‖ u8(n)` (spec §3.2), read here from its code and held to what the statement used
+    /// An op blob's tail `ownTag ‖ be64 kv ‖ [origin] ‖ u8(n)` (spec §3.2, PFS-0003), read here from its code and held to what the statement used
     /// (`kv`), with `rOf`'s length.
     function _tail(string memory name, address ptr, uint64[] memory kv, bool last) internal {
         bytes memory c = ptr.code;
         uint256 n = uint8(c[c.length - 1]);
         assertEq(n, kv.length, string.concat(name, ": n"));
-        uint256 t = c.length - 1 - (33 + 8 * n); // the tail's start in the data (c = STOP ‖ data)
+        uint256 t = c.length - 1 - PqzCore._tailLen(n); // the tail's start in the data (c = STOP ‖ data)
         string memory ks;
         for (uint256 i; i < n; ++i) {
             uint64 v = uint64(bytes8(_slice(c, 1 + t + 32 + 8 * i, 8)));
@@ -811,7 +832,7 @@ contract PqzStateVectorsTest is PqzSlots {
             _uEnv(tok, 9, 0, address(0xBEE4), 0, address(0xFEE4)),
             "refresh relayed carol; relayer and fee recipient unbound, both non-zero"
         );
-        _releaseWrapped();
+        _releaseClearOfRows();
         wt = _newWrappedAtRows("t62a");
         MockERC20 usd = MockERC20(wt.underlyings()[0]);
         usd.mint(address(this), 100 * SCALE);

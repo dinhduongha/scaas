@@ -4,6 +4,8 @@ pragma solidity ^0.8.24;
 import {DeployBase} from "../../script/DeployBase.sol";
 import {UAPrecompileProbe} from "../../script/UAPrecompileProbe.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
+import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
+import {ChainUid} from "../../src/common/ChainUid.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 
 /// The deploy steps without the RPC parts (`_setup`, the `eth_call` probe): the salt, `chain_uid`, `DEPLOY_ZETHER` and
@@ -13,16 +15,37 @@ contract DeployHarness is DeployBase {
     bool internal forcedBls;
     bool internal forcedBnG2;
     bool internal forcedPqz;
-    bool internal forcedMl87;
-    bool internal forcedMl44;
-    bool internal forcedMl65;
     uint256 internal gateLimit;
     uint256 internal codeLimit;
     uint8 internal gate; // 0 = `RELEASE_GAS_GATE` (env, or its default), 1 = testnet, 2 = public
 
     constructor() {
-        mldsaPrecompile = true; // `MLDSA_PRECOMPILE`'s default, `on` (`_setup` does not run here)
+        (mldsaPrecompile, fndsaPrecompile) = (true, true); // the two flags' default, `on` (`_setup` does not run here)
         txGasCap = 1 << 24; // `TX_GAS_CAP` (owner X1): a test chain under EIP-7825 (`setTxGasCap` for another)
+    }
+
+    address internal poolSet;
+
+    /// zether-pool L2 Task 31: a pool verifier set made by the test (a test-key set) in place of the release set.
+    function setPoolSet(address set) external {
+        poolSet = set;
+    }
+
+    function _poolVerifierSet() internal override returns (address) {
+        return poolSet == address(0) ? super._poolVerifierSet() : poolSet;
+    }
+
+    function poolGasFitRows() external pure returns (string[] memory) {
+        return _poolGasFitRows();
+    }
+
+    function poolReleaseKeyDigests() external pure returns (bytes memory) {
+        return POOL_RELEASE_KEY_DIGESTS;
+    }
+
+    /// `_checkGasRowsFit` over `table` (a JSON text), at this harness's `TX_GAS_CAP` and block gas limit.
+    function checkGasRowsFit(string calldata table, string[] calldata rows) external view {
+        _checkGasRowsFit(table, rows);
     }
 
     bool internal newerBook;
@@ -36,33 +59,93 @@ contract DeployHarness is DeployBase {
         return newerBook;
     }
 
-    bool internal draftFlag;
-    bool internal draftOwner;
+    string internal runtimeProfile;
 
-    /// Stands in for the chain row's `probe_draft_precompiles` and the book's `probe_draft_precompiles_owner` (CTR-UA-0069).
-    function setDraft(bool flag, bool owner) external {
-        (draftFlag, draftOwner) = (flag, owner);
+    /// Stands in for the run-time test profile (`PQ_TEST_PROFILE_JSON`; the process env is shared by parallel tests): a JSON
+    /// row keyed by `chainId` and `genesisHash`, taken by `DeployBase._chainProfile` under its key rule only.
+    function setRuntimeProfile(string calldata j) external {
+        runtimeProfile = j;
     }
 
-    /// `_voInit`: the init code `pq_verifiers.py verify-only` builds (Task 21 review P2-3).
-    function voInit(uint16 kind, uint8 form, uint256 callGas) external view returns (bytes memory) {
-        return _voInit(kind, form, callGas);
+    function _runtimeProfile() internal view override returns (string memory) {
+        return runtimeProfile;
     }
 
-    function mldsaCandidates(uint256 i) external view returns (address[] memory) {
-        return _mldsaCandidates(i);
+    mapping(address => bool) internal noCode;
+    string internal pathFlags;
+
+    /// pq-kind-path KP-21: `DeployBase._pqCodeAt` answers "no code" at `a` (a stand-in etched there, as a precompile has
+    /// none); every other address through the production read.
+    function setNoCode(address a) external {
+        noCode[a] = true;
     }
 
-    function mldsaPrecompileOf(uint256 i) external view returns (address p) {
-        (p,,) = _mldsaPrecompile(i);
+    function _pqCodeAt(address a) internal view override returns (bool) {
+        return !noCode[a] && super._pqCodeAt(a);
     }
 
-    function _draftFlag() internal view override returns (bool) {
-        return draftFlag;
+    /// KP-7: the flag variables this run sets (`DeployBase._pqPathFlagsSet`; the process env is shared by parallel tests).
+    function setPathFlags(string calldata set) external {
+        pathFlags = set;
     }
 
-    function _draftConfirmed() internal view override returns (bool) {
-        return draftOwner;
+    function _pqPathFlagsSet() internal view override returns (string memory) {
+        return pathFlags;
+    }
+
+    /// `DeployBase._pqPaths` over this harness's profile on the chain of `uid_`, and the kind names it reads.
+    function pqPaths(bytes32 uid_) external returns (bool declared, bool[5] memory pre, address[5] memory at) {
+        uid = uid_;
+        return _pqPaths();
+    }
+
+    function pqKindNames(uint256 j) external pure returns (string memory name, string memory software) {
+        return (_pqName(j), _pqSoftware(j));
+    }
+
+    function pqCodeAt(address a) external view returns (bool) {
+        return super._pqCodeAt(a);
+    }
+
+    function isTestChain(uint256 c) external pure returns (bool) {
+        return _isTestChain(c);
+    }
+
+    mapping(uint256 => uint64) internal pqCap;
+
+    /// Stands in for a lowered precompile-path cap of PQ kind `j` (`DeployBase._pqKinds`' order; 0: the build's).
+    function setPqCap(uint256 j, uint64 cap) external {
+        pqCap[j] = cap;
+    }
+
+    function _pqPrecompileCap(uint256 j) internal view override returns (uint64) {
+        return pqCap[j] != 0 ? pqCap[j] : super._pqPrecompileCap(j);
+    }
+
+    /// `DeployBase._pqWrapper`: the CREATE2 address of kind `j`'s wrapper on candidate `c` at cap `cap` with the deploy's
+    /// salt (`deploy` and `deployRegistry` set it), and its init code.
+    function pqWrapper(uint256 j, address c, uint64 cap) external returns (address w, bytes memory init) {
+        bytes32 s = salt;
+        salt = keccak256("scaas.deploy.v1");
+        (w, init) = (_pqWrapper(j, c, cap), _pqWrapperInit(j, c, cap));
+        salt = s;
+    }
+
+    function pqProbeRows(uint256 j) external view returns (bytes memory valid, bytes memory invalid) {
+        return _pqProbeRows(j);
+    }
+
+    function pqPrecompileCap(uint256 j) external view returns (uint64) {
+        return _pqPrecompileCap(j);
+    }
+
+    function onOff(string calldata name, string calldata value) external pure returns (bool) {
+        return _onOff(name, value);
+    }
+
+    /// `MLDSA_PRECOMPILE` and `FNDSA_PRECOMPILE` for the next deploy (the process env is shared by parallel tests).
+    function setFlags(bool ml, bool fn) external {
+        (mldsaPrecompile, fndsaPrecompile) = (ml, fn);
     }
 
     /// Stands in for `TX_GAS_CAP` (the process env is shared by parallel tests).
@@ -172,15 +255,71 @@ contract DeployHarness is DeployBase {
         public
         returns (OpenFactory f, string memory json)
     {
+        // the chain of the fixed word uid_ (no genesis preimage, NET-ALL-0022): no answer for block 0, by BLOCKHASH(0) or by
+        // EIP-2935 (forge's history contract), so configureChain takes the word (chain-uid-derived spec §4)
+        return _deployOn(uid_, bytes32(0), zether, ska, hedera);
+    }
+
+    /// A full deploy on a chain that proves its genesis `genesis_` (BLOCKHASH(0) and EIP-2935): the word is
+    /// `ChainUid.derive(genesis_, block.chainid)`, which `configureChain` checks (chain-uid-derived plan T2).
+    function deployOnGenesis(bytes32 genesis_, bool zether, address ska)
+        external
+        returns (OpenFactory f, string memory json)
+    {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, zether, ska, false);
+    }
+
+    /// `deployOnGenesis` on a Hedera chain (its 10.5 M verify budget).
+    function deployOnGenesisHedera(bytes32 genesis_, address ska) external returns (OpenFactory f, string memory json) {
+        return _deployOn(ChainUid.derive(genesis_, block.chainid), genesis_, false, ska, true);
+    }
+
+    function _deployOn(bytes32 uid_, bytes32 genesis_, bool zether, address ska, bool hedera)
+        internal
+        returns (OpenFactory f, string memory json)
+    {
         salt = keccak256("scaas.deploy.v1");
         uid = uid_;
-        // the chain this harness stands for: its genesis hash, by BLOCKHASH(0) and by EIP-2935 (forge's history contract)
-        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, uid_);
+        if (block.number >= 1 && block.number <= 256) vm.setBlockhash(0, genesis_);
         address history = 0x0000F90827F1C53a10cb7A02335B175320002935;
-        if (history.code.length != 0) vm.store(history, bytes32(0), uid_);
+        if (history.code.length != 0) vm.store(history, bytes32(0), genesis_);
         deployZether = zether;
         f = _deployTokenFactory(address(this), true, ska, hedera);
         json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// `_publicWrapsNone`, the deploy's self-check of PWR-0016, on any factory address.
+    function publicWrapsNone(OpenFactory f) external view {
+        _publicWrapsNone(f);
+    }
+
+    /// `_requireWrapHooks` as a `forge script` runs it: inside a broadcast of `sender` (public wraps B7: the
+    /// snapshot's deploy must come from `sender`, not from this contract).
+    function requireWrapHooksAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external {
+        vm.startBroadcast(sender);
+        _requireWrapHooks(f, kind, code, implArgs);
+        vm.stopBroadcast();
+    }
+
+    /// `_release` as a `forge script` runs it, inside a broadcast of `sender` (review D-2 / Codex G-7: the hook check is
+    /// reached through the release itself, not called alone).
+    function releaseAs(
+        address sender,
+        OpenFactory f,
+        IOpenFactory.TokenKind kind,
+        string calldata name,
+        bytes calldata code,
+        bytes calldata implArgs
+    ) external returns (address at) {
+        vm.startBroadcast(sender);
+        at = _release(f, kind, name, code, implArgs);
+        vm.stopBroadcast();
     }
 
     /// `_deployPqChat` alone on the chain of `uid_` (no factory: the gate runs before any call to it).
@@ -222,6 +361,11 @@ contract DeployHarness is DeployBase {
         (releasesPath, releasesWrite) = (path, write);
     }
 
+    /// The release list's rows of the last `deploy` (`DeployBase.releasesJson`).
+    function releases() external view returns (string memory) {
+        return releasesJson;
+    }
+
     function writeReleases() external {
         _writeReleases();
     }
@@ -248,31 +392,68 @@ contract DeployHarness is DeployBase {
     }
 
     function checkGen1Kinds(IUARegistry reg, bool bls, bool hedera) external view {
-        _checkGen1Kinds(reg, bls, hedera, false, false);
+        _checkGen1Kinds(reg, bls, hedera, false);
     }
 
-    function checkGen1Kinds(IUARegistry reg, bool bls, bool hedera, bool pqz, bool ml87) external view {
-        _checkGen1Kinds(reg, bls, hedera, pqz, ml87);
+    function checkGen1Kinds(IUARegistry reg, bool bls, bool hedera, bool pqz) external view {
+        _checkGen1Kinds(reg, bls, hedera, pqz);
     }
 
-    /// The chain's PQ precompile verdict (`_pqPrecompiles`: no RPC in a test), default none.
-    function forcePq(bool pqz, bool ml87) external {
-        (forcedPqz, forcedMl87) = (pqz, ml87);
+    /// The chain's `PQZ` self-test verdict (`_pqPrecompiles`: no RPC in a test), default none.
+    function forcePq(bool pqz) external {
+        forcedPqz = pqz;
     }
 
-    /// The chain's `mldsa44` / `mldsa65` precompile verdict (owner 2026-11-15), default none.
-    function forceMl(bool ml44, bool ml65) external {
-        (forcedMl44, forcedMl65) = (ml44, ml65);
+    /// `DEPLOY_PQZ`, `PQZ_KEY_VERIFIER` for the next `deploy` (owner 2026-11-15).
+    function setPqz(bool on, address pqzVerifier) external {
+        (deployPqz, pqzKeyVerifier) = (on, pqzVerifier);
     }
 
-    /// `DEPLOY_PQZ`, `PQZ_KEY_VERIFIER`, `MLDSA87_VERIFIER` for the next `deploy` (owner 2026-11-15).
-    function setPqz(bool on, address pqzVerifier, address ml87Verifier) external {
-        (deployPqz, pqzKeyVerifier, mldsa87Verifier) = (on, pqzVerifier, ml87Verifier);
+    bytes internal pqzNode;
+
+    /// What the node answers the PQZ words' probe (`PqzChainWords._pqzNode`): no RPC in a test; empty, a failed `eth_call`.
+    function setPqzNode(bytes calldata answer) external {
+        pqzNode = answer;
     }
 
-    /// `MLDSA_PRECOMPILE` (on / off), `MLDSA44_VERIFIER`, `MLDSA65_VERIFIER` for the next `deploy` (owner 2026-11-15).
-    function setMldsa(bool on, address ml44Verifier, address ml65Verifier) external {
-        (mldsaPrecompile, mldsa44Verifier, mldsa65Verifier) = (on, ml44Verifier, ml65Verifier);
+    function _pqzNode() internal view override returns (bytes memory) {
+        return pqzNode;
+    }
+
+    /// `_checkPqzCreationFit`'s rows.
+    function pqzCreationRows() external pure returns (string[] memory) {
+        return _pqzCreationRows();
+    }
+
+    address internal sinkGiven;
+
+    /// Stands in for `POOL_SINK_POINTER` (the process env is shared by parallel tests); 0: `_poolSink` stores it.
+    function setPoolSinkPointer(address p) external {
+        sinkGiven = p;
+    }
+
+    function _poolSinkGiven() internal view override returns (address) {
+        return sinkGiven;
+    }
+
+    /// `_deployPqz` alone on `f` (a deploy of this harness, its admin) with the registry `reg`, on the chain of `uid_`.
+    function pqzOn(OpenFactory f, bytes32 uid_, address reg, address ska) external returns (string memory json) {
+        (salt, uid) = (keccak256("scaas.deploy.v1"), uid_);
+        _deployPqz(f, reg, ska, false);
+        json = vm.serializeBytes32("deploy", "chain_uid", uid);
+    }
+
+    /// `_poolSink` alone on the chain of `uid_`: the pointer stored (or the given one checked).
+    function poolSinkOf(bytes32 uid_) external returns (address) {
+        uid = uid_;
+        return _poolSink();
+    }
+
+    /// The PQZ continuation (`_continuePqz`) on `f`, this harness its admin, on the chain of `uid_`.
+    function continuePqz(OpenFactory f, bytes32 uid_) external returns (string memory json) {
+        (salt, uid) = (keccak256("scaas.deploy.v1"), uid_);
+        _continuePqz(f);
+        json = vm.serializeBytes32("deploy", "chain_uid", uid);
     }
 
     /// MD-5: `_cacheFits` of ML-DSA kind `i` at the (stood-in) block gas limit.
@@ -280,13 +461,8 @@ contract DeployHarness is DeployBase {
         return _cacheFits(i);
     }
 
-    /// MD-15: the real `_pqPrecompiles` (its `eth_call`; a test has no RPC, so the call fails).
-    function realPq() external returns (bool pqz, bool[3] memory ml) {
-        return DeployBase._pqPrecompiles();
-    }
-
-    function _pqPrecompiles() internal view override returns (bool, bool[3] memory) {
-        return (forcedPqz, [forcedMl44, forcedMl65, forcedMl87]);
+    function _pqPrecompiles() internal view override returns (bool) {
+        return forcedPqz;
     }
 
     function defaultNotice(uint256 chainId) external pure returns (uint256) {

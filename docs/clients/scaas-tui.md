@@ -115,6 +115,8 @@ with the same `payNo` or on the same lane while one is in flight, offering wait,
 s) and said on screen, for every signed row to reach `sent`, then lock and exit; on start the rows the SDK sent at open are listed
 first.
 
+**Change (controller call 2026-12-13, the owner may override; follows the owner's ruling of 2026-12-13 that a registration is reviewed with its quote, then signed, then sent write by write; SPECIFIED).** A UA registration has a third outcome. `prepare_register` signs on the device after the review's confirm and before any operation row exists, and each write is then quoted and confirmed on its own. A cancel or an error after those signatures and before a write's row returns to the review with the signatures made (the registration's PoP and the number of payment KEM records, "no payment KEM record was signed" when none was carried), the writes already sent as their activity rows, and the words "signed on this device, not sent" for the writes dropped, which holds because no signed calldata leaves the device before a write's own confirm ([CLI-SDK-0030](../decisions/CLI-SDK-0030.md)'s Change of 2026-12-13); "nothing was signed" only where the registration's writes carried no signature (a UA that misses only a cache part, its stored proof or its KEM fill). Before `prepare_register` the first outcome holds unchanged.
+
 <a id="CLI-TUI-0010"></a>**CLI-TUI-0010** — **A panic, or `Internal` from the SDK, ends the process after the terminal is restored**
 (controller call; BUILT, UNAUDITED: `panic_aborts`, `guard_restores_on_handled_exits`, `error_never_exits`; the runtime's
 threads 8 MiB stacks). The panic hook restores the terminal, clears it, prints only the panic's location and aborts the process
@@ -169,9 +171,9 @@ draws a fixed banner with the file's digest on every screen and on the review.
 
 <a id="CLI-TUI-0012"></a>**CLI-TUI-0012** — **Fee and gas caps come from the build, may be lowered and never raised, and are shown on the
 quote** (controller call; BUILT except per-chain-profile caps (the SDK holds one `Limits` per `Sdk`: one `[caps]` table for every chain profile),
-UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_cost`) are
-compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The quote shows
-the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`). Forward note (SPECIFIED, with user profiles,
+UNAUDITED: `caps_lower_only`, `quote_shown_whole`, `settings_shown`). The SDK's `Limits` (`max_fee_per_gas`, `max_gas`, `max_regular_gas`,
+`max_cost`) are compiled defaults per chain profile; the TUI's config may lower each, never raise it, and never takes one from an endpoint. The
+quote shows the caps that apply beside the quoted values; above them the SDK refuses (`FeeAboveCap`; a gas cap `GasAboveTxCap`). Forward note (SPECIFIED, with user profiles,
 [CLI-UPR-0011](scaas-sdk.md#CLI-UPR-0011)): the lowered caps live in the profile's settings, not `tui.toml`.
 
 <a id="CLI-TUI-0006"></a>**CLI-TUI-0006** — **The user may add named endpoints; the TUI discovers none and shows no full URL** (follows

@@ -1,0 +1,76 @@
+# core-l0 audit fix batch 2: mutants per group (name | outcome | test)
+
+## node
+# afix2-node mutants at commit d4eeabb3d (name | outcome | test)
+cx B-1: the waiting orphan is not kept | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill
+cx B-1: the gap-fill receipt ends a waiting orphan dead | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- a_tracked_pqz_job_without_a_verdict_is_requeued_at_the_gap_fill
+cx B-2: intake ends the envelope at T | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- the_envelope_deadline_is_inclusive
+cx B-2: send ends the job at T | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- the_envelope_deadline_is_inclusive
+cx B-3: a verdict wait skips the nonce read | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- hedera_checks_the_nonce_on_a_verdict_wait
+Fable B-3: stores ignored | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --lib -- pqz_verifier_section_reaches_every_chain
+cx B-4: the probe signs any proofSystemId | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --test service -- probe_checks_the_proof_system_id
+Fable F-4: the self-test hash not compared | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --test service -- start_runs_the_self_test
+Fable F-4: the compiled-in expectation is another field | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --test service -- start_runs_the_self_test
+cx B-7: the test config keeps the default set's label | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --no-default-features --features set-n2560-kmax16384 --test service -- registry_generation_is_1_to_16
+10 mutants, 10 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## gen-wallets
+# afix2-gen-wallets mutants at commit ce583827f (name | outcome | test)
+Fable D-6: node takes secrets from the environment | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+Fable D-6: the shell hands the passphrase in the environment | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx D-13: the passphrase trimmed (generate) | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx D-13: the passphrase trimmed (recover) | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx G-10: the shell passes an empty ROOT | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx G-10: node takes an empty ROOT | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx G-9: words on stdout | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx G-9: no terminal, still runs | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+cx D-15: the UA handles not wiped | killed | ../../scripts/capped node --test --test-reporter=tap test/gen-wallets.test.js
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## contracts
+# afix2-contracts mutants at commit bd997094f (name | outcome | test)
+cx C-8: _getter copies the whole answer (the old code) | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/ua/UARegistryPqzId.t.sol --match-test test_hugeReply_refusedByName
+cx C-8: _getter takes any reply length | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/ua/UARegistryPqzId.t.sol
+Fable C-4: the native leg checks value against amount | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/v2/NativeLeg.t.sol --match-test test_native_valueIsTheUsedMultiple
+cx C-9: the list forgets PqzSafety | killed | sh script/pqz/lanes.sh x list | grep -qx test/ua/UARegistryPq.t.sol
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## zether
+# afix2-zether mutants at commit bd997094f (name | outcome | test)
+cx F-4: encrypt takes the identity key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test zether_proofs encrypt_refuses_the_identity_key
+F-3/D-12: secret_cat grows | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: schnorr::sign grows (the old code) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: auditor_pop grows (the old code) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: cp_open grows (the old code) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: draw_salt grows (the old code) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: witness_bytes grows | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+F-3/D-12: the EIP-2333 seed copy grows (the old code) | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --features hazmat --test secret_heap
+cx F-7: an unsafe Number is taken | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
+cx F-7: an unreadable accSeq is not stale | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
+cx F-7: above uint64 taken | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
+cx D-11: the marker rewritten anywhere (the old code) | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
+Fable F-6: the fixed-nonce form exported again | killed | ../../scripts/capped node --test --test-reporter=tap test/zether.test.js
+13 mutants, 13 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## tooling
+# afix2-tooling mutants at commit 1b1f78f65 (name | outcome | test)
+Fable A-4: the vendor/ tools unchecked (the old early return) | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-4
+cx A-5: a failing git status passes | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-5
+cx A-6: no restore after a partial move | killed | python3 -I pqz-core/params/sets/test_gen_set.py A-6
+cx A-7: an empty split_rows passes | killed | sh pqz-core/gate-controls.sh
+cx A-7: no negative.json passes | killed | sh pqz-core/gate-controls.sh
+cx A-8: --check goes on without the directory | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --test vectors_cli
+cx A-9: `=` read by its spelling | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --bin pqz-vectors toml_label
+cx A-9: a table's key taken | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --release --features prove,hazmat --bin pqz-vectors toml_label
+cx A-10: the build line without the digest | killed | sh pqz-core/gate-controls.sh
+cx B-5: the deploy margin uncapped (the old code) | killed | python3 -I pqz-core/nethermind/chain/e2e.py selftest
+cx F-9: root-level runs/ not exempt (the old list) | killed | python3 -I scripts/test_retired_ids_check.py
+11 mutants, 11 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+## remainder
+# afix2-remainder mutants at commit e8cddfe53 (name | outcome | test)
+cx F-6: frameOf leaves the decoded fields (the openKemSeed) | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx F-6: publicKey leaves the decoded seed | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx F-6: the caller's own array wiped | killed | PQZ_WALLET_DIR=../../pqz-core/ffi/wallet-wasm/target/out PQZ_WALLET_SETS=n2304-kmax4096 node --test --test-name-pattern 'cx F-6' test/pqz-wallet-wasm.test.js
+cx B-8: the service asks the token for a fixed kind (receiver) | killed | CARGO_INCREMENTAL=0 ../scripts/capped cargo test --locked --test service -- disclosure
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

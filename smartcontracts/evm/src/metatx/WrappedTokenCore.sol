@@ -70,21 +70,15 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return GovernanceBits.WRAPPED_BITS;
     }
 
-    /// @dev The `WRAPPED*` masks (spec §1.2): roles 1, 3, 4; bit 3 contract-only.
+    /// @dev The `WRAPPED*` masks (spec §1.2): roles 1, 3, 4.
     function _roleBits() internal pure virtual override returns (uint256) {
         return GovernanceBits.WRAPPED_ROLES;
-    }
-
-    function _contractOnlyBits() internal pure virtual override returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY;
     }
 
     /// @dev 5-9 are not in the kind's mask: `init` refuses each with `FeatureInvalidForKind` (regulated-kinds spec Q3).
     function _init(IFactoryToken.TokenConfig memory cfg) internal virtual override {
         _requireUnused(cfg, true, false, false, true);
-        WrappedLib.initToken(
-            cfg, _hedera(), TokenStore.KIND_WRAPPED, _validBits(), _roleBits(), _contractOnlyBits(), _registry()
-        );
+        WrappedLib.initToken(cfg, _hedera(), TokenStore.KIND_WRAPPED, _validBits(), _roleBits());
     }
 
     // ------------------------------------------------------------------ wrap / unwrap / reserve
@@ -453,10 +447,10 @@ abstract contract WrappedTokenCore is MetaTokenBase {
     function _legOfBody(address u)
         internal
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled)
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals_, bool wrapEnabled, bytes32 disableReason)
     {
         WrappedLib.Leg storage L = WrappedLib.$().legs[WrappedLib.indexOf(u)];
-        return (L.num, L.den, L.reserve, L.decimals, L.wrapEnabled);
+        return (L.num, L.den, L.reserve, L.decimals, L.wrapEnabled, L.disableReason);
     }
 
     /// @notice `Σ⌊reserve_i·num_i/den_i⌋`, saturating at `type(uint256).max` instead of overflowing.
@@ -468,7 +462,8 @@ abstract contract WrappedTokenCore is MetaTokenBase {
         return WrappedLib.$().maxSupply;
     }
 
-    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: clients round `amount` down to `used` so no dust stays in the reserve.
+    /// @notice `(⌊amount·q⌋, ⌈minted/q⌉)`: a wrap pulls `used`, the rest stays with the sender (CTR-TOK-0004 Change); when
+    ///         `num` does not divide `minted·den`, less than one raw unit per wrap stays in the reserve.
     ///         Ignores fee-on-transfer (assumes `received == amount`).
     function _previewWrapBody(address u, uint256 amount) internal view returns (uint256 minted, uint256 used) {
         return WrappedLib.previewWrap(u, amount);

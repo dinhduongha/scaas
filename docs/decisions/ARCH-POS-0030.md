@@ -22,6 +22,10 @@ the pins it touches, and a bump that moves a pinned byte format follows the byte
 
 Change (owner: yes, 2026-11-28): one exception to the 14-day line: alloy 2.6.1 (released 2026-11-16, its 14th day 2026-11-30; 2.6.0 of the same day is yanked) may be used now, with the alloy crates of the same release.
 
+Change (owner: yes, 2026-12-13): a second exception to the 14-day line, for yanked releases: serde, serde_core and serde_derive 1.0.229 and ecdsa 0.16.9 / 0.17.0 are yanked. Every lock moves to serde 1.0.228 (at least 14 days old) except the four whose dependencies require serde ^1.0.229 (scaas-matrix through matrix-sdk 0.20.0, solana through solana-program-runtime 4.3.2, stark-backup and its wasm build), which take serde 1.0.230 now; ecdsa takes 0.17.1, the only unyanked 0.17 release. The exception ends on each release's 14th day: serde 1.0.230 on 2026-12-22, ecdsa 0.17.1 on 2026-12-23.
+
+Change (controller, owner: no, owner may override, 2026-12-22): a third exception to the 14-day line, for a published security advisory: when `cargo deny`'s advisory check fails on a release and the fix is a patch release younger than 14 days, the lock moves to that patch release at once. First use: matrix-sdk, matrix-sdk-base, matrix-sdk-common, matrix-sdk-crypto, matrix-sdk-sqlite, matrix-sdk-indexeddb and matrix-sdk-store-encryption 0.20.0 to 0.20.1 in `clients/scaas-matrix/Cargo.lock` (RUSTSEC-2026-0699 to RUSTSEC-2026-0704: verification and cross-signing, in-room verification invites, unencrypted send in a new encrypted room). Lock only; `Cargo.toml` stays `0.20.0`.
+
 Change (owner: yes, 2026-11-28): major bumps are not deferred: every Rust major behind the line moves before the pre-freeze
 tag, like the minors; only a written exception (a ruling or an upstream constraint) keeps one behind.
 
@@ -263,6 +267,31 @@ W-G step of the 2026-10-19 plugin review fixes: the library built from the revie
 build cache) in the joint Fable review of user-profiles W7–W8 and round `ton-tolk`, on dev; no PQZ image built from these pins
 rolls out (reset 8b-6 included) before that review passes.
 
+Change (2026-11-30, controller calls on the wave-2 review S-1 … S-4, F-2 … F-4, F-10, owner may override; status: BUILT on
+branch `ton-pins-fixes`, the library UNAUDITED; whether the pins pass is still the owner's): (1) the hash script is in the
+repo, `pqz-core/nethermind/ffi-hashes.sh`, and builds from a commit's archive (`git archive`, as `build-image.sh`'s
+`FFI_REV`), printing the commit; the `ffi-hashes.sh` named above was the lane's scratch script, whose build context was its
+work tree. (2) The Dockerfile's `rust` stage installs no clang (the node's library has no C backend; the hash follows the base
+image's digest and the toolchain), pins the rustup-installed 1.100.1 by the digest of its sysroot files
+(`RUST_TOOLCHAIN_SHA256`, until `rust:1.100.1-trixie` is published), and the BuildKit frontend is pinned by digest. (3) Rebuilt
+on the review-fix tree with that Dockerfile: the four values unchanged; the plugin's whole suite (corpus replay included) passes
+against each pinned file; evidence `pqz-core/nethermind/runs/2026-11-30-pins-review-fixes.txt`. (4) The plugin hashes and
+loads the same bytes (`PqzNative.Image`, loaded from a sealed memfd), never the path twice.
+
+Change (2026-11-30, controller calls on the wave-2 second-pass review S2-1 … S2-4, owner may override; status: BUILT on
+branch `pins-s2-fixes`, the library UNAUDITED): (1) `RUST_TOOLCHAIN_SHA256` leaves `lib/rustlib/components` out of the
+sysroot digest (the file lists rustup's install order, which varies with the download order): new value `11b2fb3f…`, one
+value over twelve fresh installs. (2) The plugin keeps each library's memfd open for the life of the process, so its
+`/proc/self/fd/<n>` name is never reused for another library, and `Image` / `LoadImage` take one lock. (3) The suite's
+library check compares with the set's `ExpectedLibrarySha256`; `PQZ_EXPECT_PINNED=1` (pins runs) requires it equal, and
+the suite rows record the loaded hash. (4) Rebuilt from commit `d0efc1d5e` with and without the build cache: the four
+library pins unchanged; evidence section 4 of `pqz-core/nethermind/runs/2026-11-30-pins-review-fixes.txt`.
+Review result (2026-11-30): the SelfTest library pins pass the wave-2 review (Fable areas S, S2, S3: no P0, P1 or P2
+open; the reviewer rebuilt all four pins byte for byte at `35a66dcfc` without the cache). Open P3 only: S3-1 (the
+`LibraryDirectory` setter outside the lock), S3-2 (`PQZ_EXPECT_PINNED` enforced in one test, not the fixture), S3-3 (the
+script's "from the build cache" line). The owner's condition (no PQZ image from these pins before the review passes) is
+met; a roll-out stays the owner's word; the library stays UNAUDITED.
+
 Change (owner: yes, 2026-11-29, on the 2026-11-28 Changes above, item (2) and the native replacement): **no audit round for
 `falcon-rs` 0.4.0.** Its `round3` is a re-export of the published 0.3.1 crate, unchanged, the tree unit 32 `vendor-falcon-rs`
 read (2026-11-26); the 0.4.0 wrapper, the `vendor.sh` `round3_path` step and the `ua-rs` glue of `141a2beec` (native now on
@@ -276,5 +305,170 @@ in `scaas-matrix`. Neither selects the backend here: 4.1.3 picks AVX-512 at run 
 compiler, and every build is on the stable toolchain of `rust-toolchain.toml`; 5.0.0 needs `--cfg curve25519_dalek_backend` or
 the `avx512ifma` / `avx512vl` target features, which nothing in the repository sets. The id is ignored, with that reason, in
 every `deny.toml` and `.cargo/audit.toml` that runs in CI (scaas-profile gets its first `.cargo/audit.toml`). Review
-2026-12-13: `scaas-matrix` moves to 5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
+2026-12-13 (looked at again on 2026-12-27, next 2027-01-15: the Change of that day below): `scaas-matrix` moves to
+5.1.0 once 14 days old; the 4.x graphs leave the ignore when the dalek 2 crates
 move to 5.x.
+
+Change (owner: yes, 2026-12-07; status: BUILT on branch `id-pad4`): **a release that fixes a RustSec advisory is exempt from
+the 14-day line.** When an advisory fails `cargo deny` or `cargo audit` on a committed lock and a patched release exists, that
+release is taken at once, whatever its age. First use: `serde_json` 1.0.154 → 1.0.157 (released 2026-12-07, the newest) for
+RUSTSEC-2026-0649 (a `RawValue` deserialised from a `Map` skips JSON validation) and RUSTSEC-2026-0650 (parsing a `Value` from
+untrusted input can overflow the stack; patched from 1.0.157), in every tracked lock outside `legacy/` that a CI job or
+`deps-weekly.yml` reads (30 locks; only `serde_json` moves in each), and the exact pins of `clients/ua-rs/fuzz`,
+`clients/ua-rs/tests/fndsa/wasm` and `smartcontracts/evm/script/pqz/wallet` (`=1.0.154` → `=1.0.157`). The run-record and
+spike locks under `runs/`, `smartcontracts/soroban/spike` and `smartcontracts/soroban/research/pqz-measure` stay: no CI job
+reads them. Where no patched release exists the advisory is accepted with its reason and a review date: RUSTSEC-2026-0651
+(`pqcrypto-falcon` 0.4.1: with feature `serialization`, `DetachedSignature` derives `Deserialize` with an unbounded length
+field, and `verify_detached_signature` then reads out of bounds; no patched release, the crate is unmaintained and its
+repository archived) is ignored in `deny.toml` and `.cargo/audit.toml` of `scaas-pqz-verifier` and `scaas-node`. There
+`pqcrypto-falcon` is a dev-dependency only, kept on PQClean as an independent cross-check of the contracts' Falcon verifiers
+beside the clients' `falcon-rs`; `serialization` is off (no `serde` in its lock entry); the tests only sign (`detached_sign`,
+then `as_bytes`) and never deserialise or verify a `DetachedSignature`. Review 2027-02-28, with the crate's other entries.
+
+Change (controller, owner: no, owner may override, 2026-12-13; status: BUILT on branch `pqz-anonymity-build`): **the
+Nethermind plugin's Rust build image is `rust:1.100.1-trixie`**, by digest
+(`sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2`, published 2026-12-04). This ends the
+exception of 2026-11-29 above (the `rust:1.100.0-trixie` image plus a rustup-installed 1.100.1, pinned by the
+`RUST_TOOLCHAIN_SHA256` sysroot digest): the rustup step and the sysroot digest are gone, the image digest pins the
+toolchain, and the `rust` stage still refuses any `rustc --version` other than `rustc 1.100.1 (20ddd0171 2026-11-25)`
+before it compiles anything, with `RUSTUP_AUTO_INSTALL=0` so that rustup cannot fetch an unpinned 1.100.1 into another
+image (a control on the 1.100.0 image: refused, "toolchain '1.100.1-x86_64-unknown-linux-gnu' is not installed"). The `SelfTest.ExpectedLibrarySha256` pins are rebuilt on it (`ffi-hashes.sh`).
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; spec
+[2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), its vendoring rule): **the pinned Aerie lock.**
+`vendor/aerie-49b6c21` and `vendor/akita-e023b6a` stay at the commits the spec pins, and every crates.io and git package
+that an Aerie or Akita crate reaches stays at the version of Aerie's own `Cargo.lock` at that commit, in that tree's
+lock and in every lock that builds `pqz-core/fndsa-multi`, whatever the 14-day line says. Reason: upstream constraint,
+the pinned Aerie lock. It ends with the next Aerie pin (a new directory and a full rerun of the spec's §8 and §9);
+review 2027-03-14 (rows `aerie-49b6c21`, `akita-e023b6a` of `scripts/deps_exceptions.toml`). The releases this
+decision takes at once still move: `serde_json` 1.0.157 and `ctutils` 0.4.8 (RUSTSEC-2026-0649, -0650, -0385) and
+`serde` 1.0.228 (the yanked 1.0.229), listed in `vendor/aerie-49b6c21.VENDORED.md` and checked by
+`scripts/aerie_lock_check.py`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 10): **the fuzz workspace's lock follows the pinned Aerie lock.** `pqz-core/fuzz` builds
+`pqz-core/fndsa-multi` (its target `fndsa_multi`), so the Change above holds its lock to Aerie's versions; the packages
+it shares with `pqz-ffi`'s side move down with them in that lock only: `cc` 1.8.0 to 1.4.4, `cfg-if` 1.0.5 to 1.0.4,
+`cpufeatures` 0.3.1 to 0.3.0, `find-msvc-tools` 0.1.14 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to
+1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident` 1.0.27 to 1.0.24. Reason: lock parity with the vendored Aerie, checked
+by `scripts/aerie_lock_check.py lock pqz-core/fuzz/Cargo.lock` (Task 1's check, in `backends.sh locks`). Scope:
+`pqz-core/fuzz/Cargo.lock` only; `pqz-core/ffi/Cargo.lock` and every other lock are unchanged. Ends with the next Aerie
+pin bump; review 2027-03-14. The packages are transitive (none is a direct dependency of `pqz-fuzz`), so
+`scripts/deps_current.py` reads none of them and `scripts/deps_exceptions.toml` has no row (it would print STALE); the
+note beside the pin is in `pqz-core/fuzz/Cargo.toml`.
+
+Change (controller, owner: no, owner may override, 2026-12-14; status: BUILT on branch `fndsa-multi-build`, plan
+2026-12-13-fndsa-multi-l01 Task 11): **`pqz-ffi`'s lock follows the pinned Aerie lock too.** `pqz-ffi` takes
+`pqz-core/fndsa-multi` behind its feature `fndsa-multi` (the spec's FFI boundary), so its lock holds Aerie and the Change above
+holds it to Aerie's versions: in `pqz-core/ffi/Cargo.lock`, `cc` 1.12.0 to 1.4.4, `sha2` 0.11.1 to 0.11.0, `zeroize`
+1.9.1 to 1.9.0, `const-oid` 0.10.3 to 0.10.2, `cpufeatures` 0.3.1 to 0.3.0, `cfg-if` 1.0.5 to 1.0.4, `find-msvc-tools`
+0.1.16 to 0.1.11, `proc-macro2` 1.0.107 to 1.0.106, `quote` 1.0.47 to 1.0.46, `syn` 2.0.119 to 2.0.118, `unicode-ident`
+1.0.27 to 1.0.24. Same reason, check (`aerie_lock_check.py lock pqz-core/ffi/Cargo.lock`, in `backends.sh locks`),
+end and review date as the fuzz lock's. Every lock that takes `pqz-ffi` without the feature is unchanged. Two are
+direct dependencies of `pqz-ffi`: `cc` (feature `pqzl-c`, a minor behind: row `cc` 1.4 of `scripts/deps_exceptions.toml`,
+path `pqz-core/ffi/`) and `sha2` (feature `prove`, a patch behind: a warning only); the note beside each pin names
+this Change.
+
+Change (owner: yes, 2026-12-14; status: BUILT on branch `fndsa-multi-build`; review row B-5 of the `fndsa512-multi` L0
+and L1 review): **`pqz-ffi`'s lock at Aerie's lower versions is confirmed for the test chains.** The Change above
+(`pqz-ffi`'s lock follows the pinned Aerie lock) stands with the owner's confirmation, under three conditions:
+
+1. `cargo audit` on `pqz-core/ffi/Cargo.lock` reports no vulnerability in a package that the Aerie downgrade or the
+   Aerie and Akita dependencies brought into that lock.
+2. It ends at the next Aerie pin. A new pin re-decides every version in the lock.
+3. `sha2`, `zeroize` and `cc`, the three lowered packages that are relevant to cryptography (a hash, the wiping of
+   secrets, the compiler driver of the C core), are named in the mainnet bar of `fndsa512-multi`
+   ([CTR-UA-0076](CTR-UA-0076.md)).
+
+The confirmation covers the test chains only; it says nothing for a chain with value. Not taken: a second library
+for `FNDSA_MULTI` with a lock of its own (a second reviewed hash per set and a second load path). Record of condition
+1: `runs/2026-12-14-fndsa-multi-t15-audit-summary.txt` (the four locks that build `pqz-core/fndsa-multi`; advisory
+database of 2026-12-14): no vulnerability in such a package; two warnings on packages that came with Aerie, `paste`
+1.0.15 (unmaintained, RUSTSEC-2024-0436) and `pin-project-lite` 0.2.17 (yanked), which are not vulnerabilities. The
+run was made once by hand: no scheduled `cargo audit` reads `pqz-core/ffi/Cargo.lock` yet, so a later advisory on a
+lowered package is seen only when the run is repeated. Row `cc` 1.4 of `scripts/deps_exceptions.toml` carries the
+ruling.
+
+Change (controller, owner: no, owner may override, 2026-12-14; call 15-A of the same review): **the scope of
+condition 1 above is the packages Aerie and Akita brought.** The same run reports one vulnerability on
+`pqz-core/ffi/Cargo.lock`: RUSTSEC-2026-0620 on `curve25519-dalek` 4.1.3. It is outside the condition, for two reasons.
+It predates the branch: 4.1.3 is a direct dependency of `pqz-ffi` (the X25519 of the sealed opening) and was in that
+lock at the merge base, so neither the Aerie downgrade nor an Aerie or Akita dependency brought it; it has its own
+row in `scripts/deps_exceptions.toml`, which ends at a `schnorrkel` release on `curve25519-dalek` 5. And it is not
+reachable: the advisory is in the AVX-512 IFMA backend, which 4.1.3 compiles only under `cfg(nightly)`, and its build
+script sets that only when the compiler is a nightly `rustc`. So it is not reachable in any build on the pinned stable
+1.100.1 toolchain that `rust-toolchain.toml` pins (the Change of 2026-11-30 above): every shipped build and every CI
+default. A manual CI run with a nightly toolchain (the `rust_toolchain` input of `ci.yml`) is not a shipped build
+(call 15-B, controller, owner: no, 2026-12-15, on a review finding that the input can select a nightly).
+`RUSTC_BOOTSTRAP`, which one sanitizer script sets, does not change the channel the build script reads.
+
+Change (controller, owner: no, owner may override, 2026-12-16; status: BUILT on branch `zether-pool-l3-fix-vectors`, the
+zether-pool L3 round-end review D-5): **the arkworks 0.5 advisories carry the `ark-*` exception's exit.** RUSTSEC-2024-0436
+(paste), RUSTSEC-2024-0388 (derivative) and RUSTSEC-2025-0055 (tracing-subscriber 0.2.25) reach ua-rs's default graph again
+through arkworks 0.5, held by Jellyfish for the Zether pool (feature `zether`, the pool crate), so the removal of
+RUSTSEC-2024-0436 from ua-rs's `deny.toml` recorded above no longer holds. Each of their rows in the `deny.toml` of ua-rs,
+scaas-sdk and zether-prover/pool and in the `audit.toml` of scaas-sdk and pqchat-core names the exit "a Jellyfish release
+on arkworks 0.6" and "review by 2027-02-28", the `ark-*` exception's (`scripts/deps_exceptions.toml`), which
+`scripts/check_advisory_exits.py` reads.
+
+Change (owner: yes, 2026-12-17; status: BUILT on branch `docker-bundle`; owner ruling 9 of the node and verifier-service
+Docker bundle, its re-review row F-5, [ARCH-POS-0045](ARCH-POS-0045.md)): **the verifier's lock is exempt from the
+pinned Aerie lock until the service binary's own hash is pinned.** `scaas-pqz-verifier` builds `pqz-core/fndsa-multi`
+through `pqz-ffi`'s feature `fndsa-multi` (the bundle's owner ruling 6), so the Change "the pinned Aerie lock" of
+2026-12-14 above would hold `scaas-pqz-verifier/Cargo.lock` to Aerie's versions. It does not, until then: that lock
+resolves the packages below Aerie and Akita as the service's other dependencies require. On 2026-12-17
+`scripts/aerie_lock_check.py lock` reports 27 differences in it, among them `sha2` 0.11.1, `zeroize` 1.9.2, `smallvec`
+1.16.2 and `cc` 1.6.0 against Aerie's 0.11.0, 1.9.0, 1.15.2 and 1.4.4 (`zeroize` 1.9.0 cannot resolve there:
+`clients/ua-rs` requires 1.9.2), and its `sources` check passes; `pqz-core/fndsa-multi/backends.sh locks` does not
+read the lock. Consequence: the library that the verifier image's `lib` stage builds and checks against
+`Nethermind.Pqz/SelfTest.cs` is a sibling build of the same sources under `pqz-ffi`'s lock, and the service binary links
+those sources resolved under its own lock, so the reviewed library hash covers the sources and the toolchain, not the
+binary's dependency graph (`docker/README.md`, plan 2026-12-16-node-verifier-docker). Scope: `scaas-pqz-verifier/Cargo.lock`
+only; every other lock that builds the crate stays under the Change of 2026-12-14. Ends when the service binary's own
+hash is pinned (D5 of that plan, PLANNED; a TODO.md row), or earlier with the next Aerie pin, which re-decides every
+lock. Not taken: parity in the verifier's lock (eighteen packages lowered, `ua-rs`'s `zeroize` floor lowered, seven
+packages that only feature unification brings listed) and linking the `lib` stage's artefact through the C ABI.
+
+Change (controller's review, owner: no, 2026-12-27; the word on library bumps is the owner's, 2026-12-25; status: a
+review, no code): **RUSTSEC-2026-0620 was looked at again: its reason holds in every lock, next review 2027-01-15.** Of
+the committed locks outside `legacy/`, 35 hold `curve25519-dalek`: each holds 4.1.3, and five hold 5.0.0 beside it
+(`clients/scaas-matrix`, `smartcontracts/solana`, `smartcontracts/soroban` with its `spike` and
+`research/pqz-measure`); none holds 5.1.0. Every build is still on the stable toolchain of `rust-toolchain.toml`
+(1.100.1), so 4.1.3 does not compile its AVX-512 backend; and nothing tracked sets `--cfg curve25519_dalek_backend` or
+the `avx512ifma` / `avx512vl` target features for a Rust build, so 5.0.0 does not select it (the only
+`target-cpu` the tree names is `x86-64-v3`, in research notes and scripts, which has no AVX-512). By a search of the tracked files; nothing was
+built. The move of 5.0.0 to 5.1.0 that the Change of 2026-11-30 set for 2026-12-13 was not made and is not made by
+this review: **no library is bumped without the owner's word** (owner 2026-12-25). The ignores stay, with their
+reasons. Not judged here: the 3.2.0 that the Solana lock also holds, which the Change of 2026-11-30 does not name.
+
+Change (owner: yes, 2026-12-28; status: a rule of work from that day, the check needs no change; the approved moves are
+not made yet): **no dependency moves without the owner's approval, at any level.** A major, a minor, a
+patch, a lock-only move, a toolchain or a tool: each is proposed with its reason and what it moves (suites, vectors, pins,
+bytes), and is made only after the owner approves that move. Nothing in this entry is leave to bump by itself any more,
+and no agent, controller call or scheduled job bumps.
+- **What is proposed.** A major behind the line is proposed as nearly mandatory: it is kept back only where the move is
+  impossible, and then with its blocker written as an exception (the release or event that ends it, a review date). A
+  minor behind is weighed one by one, on what it brings and what it moves. A patch is proposed only for a severe
+  security fault that the code in use can reach; any other patch waits for the next minor or major of that dependency.
+- **The check is unchanged.** `scripts/deps_current.py` and `deps-weekly.yml` keep their exit rules: red on a major or a
+  minor behind without a written exception, a warning on a patch behind. A red run is a report for the owner, the
+  list from which moves are proposed; it is not leave to bump, and it is not closed by a bump nobody approved. An
+  approved hold is an exception row as before.
+- **What this replaces.** (1) The automatic lock move for an advisory: the third exception to the 14-day line
+  (controller, 2026-12-22: "the lock moves to that patch release at once") and the same words of the Change of
+  2026-12-07 ("that release is taken at once, whatever its age"). An advisory is now a report: the move is proposed
+  when the fault is severe and reachable, else the advisory is accepted with its reason and a review date, as that
+  Change already has it for an advisory without a patched release. What stays of both: an approved security patch is
+  not held back by the 14-day line. The moves made under them (`serde_json` 1.0.157, `matrix-sdk` 0.20.1) stand.
+  (2) The Rule's first point and the Change of 2026-11-28 "major bumps are not deferred" as orders that carry
+  themselves out: they stay as the target a proposal is measured against (the newest major and minor at least 14
+  days old, not yanked), and no longer move anything alone. (3) The second exception (2026-12-13, yanked releases)
+  as a standing rule: its two dates have passed, and a move off a yanked release is proposed like any other.
+  Unchanged: the 14-day line as the age a proposed target has, the LTS rule, the pinned Aerie lock, every written
+  exception and its review date.
+- **Approved on 2026-12-28.** (a) One PR, moving together: `slh-dsa` 0.2.0 (the code's move ends the exception of
+  [NET-SOR-0017](NET-SOR-0017.md) and its row in `scripts/deps_exceptions.toml`), the small majors behind the line,
+  and alloy 2.8.0 with the alloy crates of the same release. (b) A round of its own, the next contract-toolchain
+  round, before the freeze: solc 0.9.0 with Foundry 1.10.1; bytecode, gas pins, the size baseline and every KAT
+  made with forge move with it, old → new in its commits, and the `solc` and `foundry` rows of
+  `scripts/deps_exceptions.toml` end with it.

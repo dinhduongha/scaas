@@ -22,7 +22,7 @@ chain without the Amsterdam fork a contract deploys only when its `amsterdam` bu
                            CALLCODE, DELEGATECALL or STATICCALL in code position is FORKCHECK_RELEASE_DATA.
 The chain profile states the fork: src/chains/<key>/chain-profile.json {"evmFork", "codeSizeLimit", "initCodeSizeLimit", "txGasCap"?
 (null: none), "blockGasLimit"? (a record; check (2) reads the live block)}; at `amsterdam` (NET-EVM-0006) nothing here applies.
-A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet` and a local anvil
+A key without the file is refused (FORKCHECK_PROFILE), except the reset chain `scaas-testnet`, its two local chains (`-pre`, `-noprecompile`) and a local anvil
 (`local-…-testnet`), which are `amsterdam` (ARCH-POS-0020, review P1-1). Chain reads ask every node of the list and take the
 strict majority (ARCH-POS-0015) on the value used (a block's hash and gas limit at a number below the head, a code, a call's
 answer; a height, an estimate or a fee: the number a strict majority reaches), else FORKCHECK_NODES. One rule on every chain: no chain id is read here.
@@ -49,6 +49,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 
 EVM = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -221,8 +222,8 @@ def check_sizes(g, chain_profile):
 # ---- the chain profile and the release data
 
 
-# The keys that are amsterdam without a chain profile file: the reset chain and a local anvil (ARCH-POS-0020, review P1-1)
-NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet|local(-[a-z0-9-]+)?-testnet")
+# The keys that are amsterdam without a chain profile file: the reset chain, its two local chains (local-chain.sh) and a local anvil (ARCH-POS-0020, review P1-1)
+NO_PROFILE_AMSTERDAM = re.compile(r"scaas-testnet(-pre|-noprecompile)?|local(-[a-z0-9-]+)?-testnet")
 
 
 def chain_profile(key, root=EVM):
@@ -269,21 +270,50 @@ MAX_ANSWER = (
 )  # bytes of one answer read at most (a block is under 1 MiB, a 16-blob page under 1 MiB of hex; P3-3)
 
 
+# a rate-limited RPC (a proxy's 429, a busy node's 503) is asked again, bounded: Retry-After (seconds) honoured and capped,
+# else a doubling backoff; after RETRIES more tries the transport error as before. The same bytes each time. Never a
+# signed transaction (review R3-E-10, owner ruling 2026-12-22): each post of it follows the sender's identity read of the
+# node; a 429 / 503 on it is the transport error at once, marked `busy` with its Retry-After, which the recipient
+# fork_live_gate.recipients yields asks again after identifying the node (review R4-1).
+RETRY_STATUS, RETRIES, RETRY_BASE, RETRY_CAP = (429, 503), 5, 0.5, 8.0
+_sleep = time.sleep
+
+
+def _retry_delay(after, attempt):
+    try:
+        d = float(after)
+    except (TypeError, ValueError):  # absent, or an HTTP date: the backoff
+        d = None
+    if d is None or not 0.0 <= d < float("inf"):  # review A-5: nan, inf or negative is no number of seconds
+        d = RETRY_BASE * 2**attempt
+    return min(d, RETRY_CAP)
+
+
 def _post(url, method, params, timeout=30):
     req = urllib.request.Request(
         url,
         data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode(),
         headers={"Content-Type": "application/json"},
     )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            body = r.read(MAX_ANSWER + 1)
-        if len(body) > MAX_ANSWER:
-            return {"error": {"message": f"no answer (an answer above {MAX_ANSWER} B)", "transport": True}}
-        a = json.loads(body)
-        return a if isinstance(a, dict) else {"error": {"message": "no answer (not a JSON object)", "transport": True}}
-    except Exception as e:  # never the URL: it may hold a key
-        return {"error": {"message": f"no answer ({type(e).__name__})", "transport": True}}
+    for attempt in range(RETRIES + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                body = r.read(MAX_ANSWER + 1)
+            if len(body) > MAX_ANSWER:
+                return {"error": {"message": f"no answer (an answer above {MAX_ANSWER} B)", "transport": True}}
+            a = json.loads(body)
+            if isinstance(a, dict):
+                return a
+            return {"error": {"message": "no answer (not a JSON object)", "transport": True}}
+        except urllib.error.HTTPError as e:
+            err = {"message": f"no answer (HTTPError {e.code})", "transport": True}
+            if e.code in RETRY_STATUS and method == "eth_sendRawTransaction":
+                return {"error": dict(err, busy=True, retry_after=e.headers.get("Retry-After"))}
+            if e.code not in RETRY_STATUS or attempt == RETRIES:
+                return {"error": err}
+            _sleep(_retry_delay(e.headers.get("Retry-After"), attempt))
+        except Exception as e:  # never the URL: it may hold a key
+            return {"error": {"message": f"no answer ({type(e).__name__})", "transport": True}}
 
 
 def http_node(url):

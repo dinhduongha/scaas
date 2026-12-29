@@ -7,7 +7,9 @@ bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and 
   run(cmd, deadline, **kw)   subprocess.run's call, the command in its own session (process group); at the deadline, or on
                              any exception (SIGINT, SIGTERM and SIGHUP raise), the whole group is killed (capped, cargo and
                              node children too), and any child left after a normal exit; the result carries `seconds` and
-                             `timeout` (the deadline in s when it passed, else None)
+                             `timeout` (the deadline in s when it passed, else None); `on_start=f` calls f(Popen) once
+                             started (a worker thread's run, which a signal does not reach: the main thread kills it)
+  kill(p)                    that group killed (TERM, then KILL), as at a deadline
   deadline(base)             the per-mutant deadline in s: `--timeout N` from the command line, else 3 x the measured
                              baseline `base`, at least 10 min; counted from when capped holds its slot (its `[capped]
                              slot acquired` line; a command without capped at once), never the wait for a slot
@@ -16,15 +18,22 @@ bls-multi `mutants-run.py`, smartcontracts/evm/script/wraplimit/mutants.py) and 
   restore(saved)             every mutated file written back with the signals held off, then checked byte for byte; a file
                              that does not come back stops the whole run loudly (rc 3)
   outcome(r, text), counted  a hang's outcome is `killed (timeout N s)`: the test did not pass, so it counts as killed
+  ran_nothing(text)          a run that ran no test, from each runner's count (cargo, node, forge, unittest, pytest) or its
+                             own words for none: such a baseline fails the rows of its own command (NO_BASE), the others run;
+                             a green mutant run of none refuses the run (rc 2)
+  takes(modes, names, span)  a mode or argument the runner does not know is refused (rc 2), before it touches a file: called
+                             first of all. No argument at all is the runner's own default
 Importing it takes `--timeout N` out of sys.argv and makes SIGTERM and SIGHUP raise SystemExit (SIGINT already raises), so a
 runner's `finally` restores on every way out. A shell runner uses the command line:
   python3 -I scripts/mutant_guard.py time -- CMD...         the baseline: CMD once (output dropped), its seconds on stdout,
                                                             CMD's rc
   python3 -I scripts/mutant_guard.py exec SECONDS -- CMD... CMD under the deadline of a SECONDS baseline, its rc; at the
                                                             deadline rc 124 and `killed (timeout N s)` on stderr
+  python3 -I scripts/mutant_guard.py takes 'MODE...' 'NAME...' -- "$@"   `takes` over a shell runner's own arguments
 Self-check: python3 -I scripts/mutant_guard.py --self-test"""
 
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -34,6 +43,9 @@ from pathlib import Path
 
 FACTOR, FLOOR = 3, 600
 SIGS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+
+
+NO_BASE = "not run (its baseline ran no test)"  # a row whose own command proves nothing: never a kill, never a survivor
 
 
 def _pop_timeout(argv):
@@ -48,6 +60,22 @@ def _pop_timeout(argv):
 
 
 TIMEOUT = _pop_timeout(sys.argv)
+
+
+def takes(modes=(), names=(), span=0, argv=None):
+    """The one check of a runner's command line: a known mode first, then known names only; or, with `span` (the list's
+    length), `first last` within it. Anything else is refused: a runner that took an unknown word for "run all" mutated a
+    work tree on a `check` it did not have."""
+    args = (sys.argv if argv is None else argv)[1:]
+    if span and len(args) == 2 and all(a.isdigit() for a in args) and 1 <= int(args[0]) <= int(args[1]) <= span:
+        return
+    bad = [a for a in (args[1:] if args[:1] and args[0] in modes else args) if a not in names]
+    if bad:
+        known = [*modes, *(["<first> <last>"] if span else []), *([f"{len(names)} mutant names"] if names else [])]
+        print(
+            f"[mutants] refused, nothing touched: unknown argument {' '.join(bad)}; known: {', '.join(known) or 'none'}"
+        )
+        raise SystemExit(2)
 
 
 def _raise(signum, _frame):
@@ -101,15 +129,33 @@ def _killpg(pid, sig):
         pass
 
 
+def kill(p):
+    _kill(p)
+
+
+def _group_gone(pgid):
+    try:
+        os.killpg(pgid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        pass
+    return False
+
+
 def _kill(p):
     # a second Ctrl-C does not cut the kill short; a pending signal raises after it
     old = signal.pthread_sigmask(signal.SIG_BLOCK, SIGS)
     try:
         _killpg(p.pid, signal.SIGTERM)
-        try:
-            p.wait(5)
-        except subprocess.TimeoutExpired:
-            pass
+        # up to 5 s for the whole group to leave, not the shell alone: a member's TERM trap (test-session.sh stopping
+        # the test inside its container, review CX-5) finishes before the KILL
+        end = time.monotonic() + 5
+        while time.monotonic() < end:
+            p.poll()  # reaped: a dead shell is no zombie member of its own group
+            if _group_gone(p.pid):
+                break
+            time.sleep(0.05)
         _killpg(p.pid, signal.SIGKILL)
         p.wait()
     finally:
@@ -160,7 +206,10 @@ def run(cmd, deadline=None, **kw):
                 got[name].append(ln)
 
     err_pipe = subprocess.STDOUT if merged else subprocess.PIPE
+    on_start = kw.pop("on_start", None)
     p = subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.PIPE, stderr=err_pipe, **kw)
+    if on_start is not None:  # a parallel runner's main thread kills this group on a signal (runs/mutants_lib.py)
+        on_start(p)
     readers = [threading.Thread(target=pump, args=(p.stdout, "out"), daemon=True)]
     if not merged:
         readers.append(threading.Thread(target=pump, args=(p.stderr, "err"), daemon=True))
@@ -214,13 +263,39 @@ def restore(saved):
         signal.pthread_sigmask(signal.SIG_SETMASK, old)
 
 
+# each runner's count of tests run: cargo's result lines (passed + failed), node (spec `ℹ tests N`, TAP `# tests N`),
+# forge's summary (`(N total tests)`), unittest (`Ran N tests`), pytest (`collected N items`)
+_COUNTS = (
+    r"^test result: \w+\. (\d+) passed; (\d+) failed",
+    r"^ℹ tests (\d+)",
+    r"^# tests (\d+)",
+    r"\((\d+) total tests?\)",
+    r"^Ran (\d+) tests? in ",
+    r"collected (\d+) items?",
+)
+# a runner's own words for none run: forge (a filter of none, a project of none), pytest / unittest / dart, go
+_NONE = ("no tests match the provided pattern", "no tests found in project", "no tests ran", "no tests to run")
+
+
+def ran_nothing(text):
+    """Whether a run ran no test (follow-up of the sdk-gas-split review): every count a runner printed is 0, or a runner
+    said none ran and no count is above 0. Such a run proves nothing: a baseline of none fails its command's rows, a green
+    mutant run of none refuses the run (rc 2); a red mutant run goes to the kill rule (a binary that aborts leaves only the other binaries'
+    `0 passed` lines, FF-1). Limits: the output is read as one run, so in a compound command (`a && b`) one count above 0
+    hides another runner's none; words without a count (go's `[no tests to run]` beside packages that ran, a script that
+    prints "no tests ran") read as none, which refuses (fail closed)."""
+    counts = [sum(map(int, m)) if isinstance(m, tuple) else int(m) for r in _COUNTS for m in re.findall(r, text, re.M)]
+    low = text.lower()
+    return (bool(counts) and not any(counts)) or (not any(counts) and any(n in low for n in _NONE))
+
+
 def outcome(r, text):
     return f"killed (timeout {r.timeout} s)" if r.timeout else text
 
 
 def counted(text):
-    """The summary's bucket of a row's outcome: a timeout counts inside `killed`."""
-    return "killed" if text.startswith("killed (") else text
+    """The summary's bucket of a row's outcome: a timeout counts inside `killed`; `not run (<why>)` is `not run`."""
+    return next((k for k in ("killed", "not run") if text.startswith(f"{k} (")), text)
 
 
 def _scenario(name, d):
@@ -351,11 +426,15 @@ def _cli(argv):
             print(outcome(r, ""), file=sys.stderr)
             return 124
         return r.returncode
-    raise SystemExit("usage: mutant_guard.py time -- CMD... | exec SECONDS -- CMD... | --self-test")
+    if argv[0] == "takes" and argv[3:4] == ["--"]:
+        return takes(argv[1].split(), argv[2].split(), argv=argv[3:])
+    raise SystemExit(
+        "usage: mutant_guard.py time -- CMD... | exec SECONDS -- CMD... | takes MODES NAMES -- ARGS... | --self-test"
+    )
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["time"], ["exec"]):
+    if sys.argv[1:2] in (["time"], ["exec"], ["takes"]):
         sys.exit(_cli(sys.argv[1:]))
     elif sys.argv[1:2] == ["--scenario"]:
         _scenario(sys.argv[2], sys.argv[3])

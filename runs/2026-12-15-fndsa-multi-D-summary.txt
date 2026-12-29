@@ -1,0 +1,21 @@
+# Owner decision 2026-12-16 "D": plugin mutants faster, no rule changed (ARCH-POS-0023 / 0032: a task's mutants still
+# run locally through scripts/mutant_guard.py; restore, deadline and dirty-target guarantees unchanged). Code 109f9b502:
+# pqz-core/nethermind/test-session.sh (one container, one capped slot, restore once, docker exec per suite, removed on
+# every exit path), runs/mutants_lib.py (a command naming scripts/capped refused inside a capped scope; the baseline once
+# per distinct command, as before, now tested), the runner's plugin_test() in a session. UNAUDITED tooling.
+# Measured on Task 20's 18 plugin mutants (runs/2026-12-15-fndsa-multi-D-mutants.py), the same tree, slot 2 free (no
+# slot wait in either run). Not a timing run of the product: wall time of the test tooling only.
+step | commit | rc | counts
+python3 -I runs/test_mutants_lib.py (Session: one baseline per distinct command; the nested-capped refusal and its control; capped outside a scope runs) | 109f9b502 | 0 | 15 tests ok; each new test failed under its hand mutant (refusal dropped; a baseline per mutant)
+test-session.sh: SIGTERM during `run` | 109f9b502 | 124 (timeout's) | the container removed (0 left); `run` outside capped rc 2; `test` without a session rc 2
+old path: each suite its own docker run under its own scripts/capped (t20-plugin-old) | 109f9b502 | 1 (one survivor by design) | 18 mutants, 17 killed, 1 survived; 29 runs (11 baselines, 18 mutants), 522 s wall
+session: scripts/capped test-session.sh run ... (t20-plugin-session) | 109f9b502 | 1 (two survivors: the by-design row and the no-op control) | 19 mutants, 17 killed, 2 survived; 30 runs (11 baselines, 19 mutants), 343 s wall, one slot held throughout
+outcomes old vs session | 109f9b502 | 0 | the 18 Task 20 rows identical (name and outcome), = runs/2026-12-14-fndsa-multi-t20-mutants.txt
+control, known kill: the plugin's cap left at 512 (MaxCount 1,024 -> 512) in the session | 109f9b502 | 1 | killed (FnDsaMulti_vectors_and_negatives_through_plugin): the session rebuilds the edited plugin
+control, no-op: a comment added in FnDsaMultiPrecompile.Hi in the session | 109f9b502 | 0 | survived (FnDsaMulti_length_bounds_and_the_limit), after 17 restores of mutated files in the same container
+# Per run: old 18 s mean (fresh container, -p:UseSharedCompilation=false), session 11 s mean (build server alive). In
+# Task 20's own run (runs/2026-12-14-fndsa-multi-t20-mutants.log) the plugin runs took 382 s and the two waits for slot 2
+# between them 1,935 s (564 + 1,371: another job of the same work tree queued in the slot); a session holds its slot.
+# Docker bridge DNS (controller call 20-E): a host-side cause outside Docker's and this repository's configuration, gone
+# by itself the same afternoon; nothing changed. test-session.sh takes PQZ_DOCKER_NETWORK=host as a declared option; its
+# only network use is the start-up restore (packages from the ~/.nuget/packages mount).

@@ -6,3 +6,4 @@
 **Cost if wrong.** Payments from an archived account or to an archived payee die as dead jobs.
 **Source.** [history/specs/2026-10-03-net-soroban.md](../history/specs/2026-10-03-net-soroban.md) line 233.
 Change (2026-10-31, branch `ua-soroban` T9): the node's restore half is **built** (a simulation that restores archived entries is accepted within `params.max_deposit_per_job`; NET-SOR-0023); the UA entries and the mandate and DEX instances extend their TTL on use (NET-SOR-0022).
+Change (2026-12-03, owner, the `soroban-ua-gaps` round; status: BUILT on branch `soroban-ua-gaps`, UNAUDITED): `SmartKeyAccount.__check_auth` extends the account instance (30 / 60 days, as `save`) after a good signature; a test pins that `mtx_mandate_pay` extends `Key::Payee` through its read. The end-to-end archive ⇒ restore ⇒ `mined` test stays SPECIFIED. An account deployed before this round has no upgrade and extends only on a key change.

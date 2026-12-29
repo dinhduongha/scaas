@@ -9,6 +9,10 @@ import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {PqzCt} from "../../src/pqz/PqzCt.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Fable review of the three-key round, P2-2: the client rows of `smartcontracts/vectors/ua/pqz3k_kat.json` (clientkeys
 /// `scripts/pqz3k-vectors.mjs`, read by clientkeys and ua-rs) against the contracts, the authority for bytes: the scoped key
@@ -119,7 +123,7 @@ contract PqzClientRowsTest is PqzOffchainBase {
     }
 
     function _len(uint256 n) internal pure returns (uint256) {
-        return 16 + 2 * PqzCt.PKP + (n + 1) * PqzCt.VP + 32 + n * PqzCore.OPEN + 33 + 8 * n;
+        return 16 + 2 * PqzCt.PKP + (n + 1) * PqzCt.VP + 32 + n * PqzCore.OPEN + PqzCore._tailLen(n);
     }
 
     function _op(uint256 seed) internal pure returns (IPqzToken.PqzOpening memory o) {

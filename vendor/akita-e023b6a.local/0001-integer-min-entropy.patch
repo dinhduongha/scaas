@@ -1,0 +1,85 @@
+SPDX-License-Identifier: Apache-2.0 OR MIT
+Patch to Akita (https://github.com/LayerZero-Labs/akita) at e023b6a46143f7b23199ccecb2684192baf7b640.
+Copyright (c) 2025 a16z (upstream; LICENSE-APACHE, LICENSE-MIT of the package). This patch is offered under the same
+terms. Applied by scripts/vendor.sh install (vendor/akita-e023b6a.VENDORED.md), in file order.
+What (owner ruling 2026-12-14, the floating-point stop of the fndsa-multi plan's Task 2): the min-entropy check of a
+fold-challenge family, `log2_support_bits::<D>() < required_bits` in f64 with libm log2, is replaced by exact integer
+arithmetic with the same accept / refuse result on the dispatched dimensions (64 .. 2048): the support C(D, w) * C(w, count_pm1) * 2^w is below 2^required_bits
+exactly when its bit length is at most required_bits (`support_bit_length`, u64 limbs). Every verifier and prover
+setup reaches this check when it validates Aerie's compiled-in catalog (families off the production ladder take the
+generic path); no floating point is left on that path. `log2_support_bits` stays for upstream's tests.
+
+diff --git a/crates/akita-challenges/src/config.rs b/crates/akita-challenges/src/config.rs
+index 9dd4ec0..09617e4 100644
+--- a/crates/akita-challenges/src/config.rs
++++ b/crates/akita-challenges/src/config.rs
+@@ -255,16 +255,68 @@ impl SparseChallengeConfig {
+ 
+     /// Reject challenge families whose single-draw support is below
+     /// `required_bits` of min-entropy for ring degree `D`.
++    ///
++    /// SCaaS patch (owner 2026-12-14): exact integer arithmetic instead of
++    /// `log2_support_bits::<D>() < required_bits`. The support is
++    /// `C(D, w) * C(w, count_pm1) * 2^w`; it is below `2^required_bits` exactly
++    /// when its bit length is at most `required_bits`.
+     pub fn validate_min_entropy<const D: usize>(
+         &self,
+         required_bits: u32,
+     ) -> Result<(), &'static str> {
+-        if self.log2_support_bits::<D>() < f64::from(required_bits) {
++        if self.support_bit_length(D) <= u64::from(required_bits) {
+             return Err("sparse challenge family has insufficient min-entropy for security floor");
+         }
+         Ok(())
+     }
+ 
++    /// Exact bit length of `C(d, w) * C(w, count_pm1) * 2^w`, the number of
++    /// distinct challenges for ring degree `d`; 0 when `w > d` (no challenge).
++    /// SCaaS patch (owner 2026-12-14): integers only.
++    #[must_use]
++    pub fn support_bit_length(&self, d: usize) -> u64 {
++        // little-endian u64 limbs
++        fn mul_small(n: &mut Vec<u64>, m: u64) {
++            let mut carry = 0u128;
++            for limb in n.iter_mut() {
++                let t = u128::from(*limb) * u128::from(m) + carry;
++                *limb = t as u64;
++                carry = t >> 64;
++            }
++            if carry != 0 {
++                n.push(carry as u64);
++            }
++        }
++        fn div_small_exact(n: &mut Vec<u64>, m: u64) {
++            let mut rem = 0u128;
++            for limb in n.iter_mut().rev() {
++                let t = (rem << 64) | u128::from(*limb);
++                *limb = (t / u128::from(m)) as u64;
++                rem = t % u128::from(m);
++            }
++            assert_eq!(rem, 0, "binomial step must divide exactly");
++            while n.len() > 1 && n.last() == Some(&0) {
++                n.pop();
++            }
++        }
++        // n *= C(a, k), one exact step at a time: after step i it holds n * C(a - k + i, i)
++        fn mul_binom(n: &mut Vec<u64>, a: usize, k: usize) {
++            for i in 1..=k {
++                mul_small(n, (a - k + i) as u64);
++                div_small_exact(n, i as u64);
++            }
++        }
++        let w = self.weight();
++        if w > d || self.count_pm1 > w {
++            return 0;
++        }
++        let mut n = vec![1u64];
++        mul_binom(&mut n, d, w);
++        mul_binom(&mut n, w, self.count_pm1);
++        let top = *n.last().expect("at least one limb");
++        64 * (n.len() as u64 - 1) + u64::from(64 - top.leading_zeros()) + w as u64
++    }
++
+     /// Runtime ring-dimension dispatch for [`Self::validate_min_entropy`].
+     pub fn validate_min_entropy_for_ring_dim(
+         &self,

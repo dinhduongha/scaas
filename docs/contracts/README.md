@@ -70,13 +70,15 @@ clones of one implementation share the name; replay safety comes from `verifying
 chain-bound non-EIP-712 digest** (owner). Every domain is `(name, version, chainId, verifyingContract, salt =
 chain_uid)` and `eip712Domain()` returns fields `0x1f`; one helper, `SaltedEIP712` (OpenZeppelin `EIP712` has no salt),
 serves every contract and rebuilds the separator whenever `address(this)` differs from the cached one (clones share
-the implementation's immutables). `chain_uid` is the chain's genesis block hash as its RPC reports it
-([NET-ALL-0022](../networks/README.md#NET-ALL-0022)). Where it comes from:
+the implementation's immutables). `chain_uid` is the chain's word of [NET-ALL-0022](../networks/README.md#NET-ALL-0022),
+`keccak256("scaas.chain-uid.v1" ‖ genesisHash ‖ uint256(chainId))` (Change 2026-12-02, owner; **BUILT** by plan `2026-12-02-chain-uid-derived` T1–T4; Solidity helper `ChainUid.derive` in
+`src/common/ChainUid.sol`). Digest
+formulas do not change, only the word's value. Where it comes from:
 
 | Contract | Source of `chain_uid` |
 |---|---|
 | every factory-made contract (token kinds, `SCaaSDex`, generic classes such as `PqChat`) | the **clone's own code**: the factory appends the instance's `ChainEnv` to it and the code reads it by `EXTCODECOPY` on every use, no cache, never an immutable; the implementation reads an all-zero env and signs nothing (`ChainUidZero`) ([CTR-TOK-0029](token-wrappers.md#CTR-TOK-0029); BUILT, T71–T72) |
-| `OpenFactory` | set once by `configureChain`, equal to the genesis hash whenever the EVM can prove it; every creation checks the clone's `chainUid()` after `initialize` ([CTR-TOK-0003](token-wrappers.md#CTR-TOK-0003)) |
+| `OpenFactory` | set once by `configureChain`, equal to `ChainUid.derive(genesis hash, block.chainid)` whenever the EVM can prove the genesis hash (`BLOCKHASH(0)`, EIP-2935; BUILT 2026-12-02); every creation checks the clone's `chainUid()` after `initialize` ([CTR-TOK-0003](token-wrappers.md#CTR-TOK-0003)) |
 | `SmartKeyAccount` | the factory's constructor argument, passed to `new SmartKeyAccount(chainUid)` |
 | `MandateWallet`, `HederaMandateWallet` | constructor argument from the chain profile; the node checks it before relaying for that wallet |
 | `SCaaSDexV1` (legacy) | none (its domain is unsalted; constructor `(admin)`) |
@@ -84,8 +86,8 @@ the implementation's immutables). `chain_uid` is the chain's genesis block hash 
 | `UARegistry` | constructor immutable ([CTR-UA-0007](accounts.md#CTR-UA-0007)) |
 | any later contract with a signature (tender, asset suite) | the same helper, constructor argument |
 
-The deploy script reads the genesis hash from the RPC; the deploy gate and the node, at chain activation and every
-start, require each contract's `chainUid()` = the RPC's genesis hash = the chain profile, and refuse a mismatch (the node
+The deploy script derives the word from the RPC's block 0 and chain id; the deploy gate and the node, at chain activation and every
+start, require each contract's `chainUid()` = that derived word = the chain profile (BUILT 2026-12-02), and refuse a mismatch (the node
 also refuses to relay for a wallet or account whose `chainUid()` differs). A contract cannot read its own genesis hash
 after block 256, so this is checked off chain. A wrong value makes correct signatures fail; it is unsafe only if it
 equals **another** chain's `chain_uid`, which the per-contract check against the RPC excludes. Signing clients fill
@@ -94,13 +96,15 @@ MetaMask sign the domain they are given and check only `chainId`, and clientkeys
 profile.
 
 What protects is the contract: on chain B the digest uses B's `chain_uid`, so a signature for chain A reverts
-there, whichever wallet produced it. **Limit:** a genesis hash separates chains with different genesis blocks that
-share a chain id (another network on the SCaaS testnet, a private chain re-created with a new genesis). It does not separate two
-branches of a fork (they share genesis) nor a PoA chain re-created from the **same** genesis file. The second is closed
+there, whichever wallet produced it. **Limit:** `chain_uid` separates chains that differ in genesis block or in chain id (another network on the SCaaS
+testnet, a private chain re-created with a new genesis, Ethereum and ETC). It does not separate two
+branches of a fork (they share genesis and chain id) nor a PoA chain re-created from the **same** genesis file under the same
+chain id; and a contract keeps the word it was deployed with, so a fork that changes its chain id and keeps its state is a
+residual of its own ([NET-ALL-0025](../networks/README.md#NET-ALL-0025)). The second is closed
 by the deploy gate: every private chain's genesis carries a unique `extraData` nonce, and a genesis hash already
 present in any chain profile is refused. The first is ruled by the owner: a fork of a chain we run is a **new chain** —
 new chain id and `chain_key` — enforced by the deploy gate; on public chains, where a fork without a chain-id change
-replays on both branches, it is a documented residual. On Hedera `chain_uid` is the relay's block-0 hash, fixed only
+replays on both branches, it is a documented residual. On Hedera the genesis input is the relay's block-0 hash, fixed only
 after the Hedera profile confirms it is stable across mirror-node and relay restarts. **Transitional (BUILT):** only
 the UA registry design carries the salt; built token, wallet, account and DEX domains have none.
 
@@ -168,7 +172,7 @@ token's own `MINTABLE` holders only, never a balance power; a hybrid's minted un
 |---|---|---|---|
 | `OpenFactory` | `registrar` (immutable; an EOA by default — the deployer — and a multisig before mainnet) | `publishTokenEnv` / `publishDexEnv` (versioned, never changed), `deployTokenImplementation` / `deployDexImplementation` (the factory deploys each release on a named env, usable after `noticePeriod`), `deprecateToken` / `deprecateDex`, `setTokenKindEnabled`; the generic catalogue's `publishClassEnv`, `deployImplementation`, `deprecateRelease`, `setClassKindEnabled` ([CTR-TOK-0028](token-wrappers.md#CTR-TOK-0028)); `configureChain` once ([CTR-TOK-0029](token-wrappers.md#CTR-TOK-0029)); none over any token or instance | [token-wrappers](token-wrappers.md#factory) |
 | Any token (EVM) | the `admin` (the former `owner`, CTR-GOV-0023), a UA id (`bytes32`; optional, 0 = none) | `grantRole` / `setGrant` for the bits of set flags, in two calls within `[eta, eta + grantDelay]` when they add a holder or widen a grant; `cancelGrant`; `revokeRole` at once; `disableFeature(bit)` one-way on a flag not locked at creation; on a wrapped kind with bit 31, `setMaxSupply` / `setMaxWrapSupply` after `grantDelay` (BUILT, build 3zb + 3zc, [CTR-GOV-0030](../decisions/CTR-GOV-0030.md)); two-step `transferAdmin`, not delayed; `renounceAdmin`, refused while a bit that is not locked has a live root; no power touches a reserve or upgrades code | [CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022), [CTR-GOV-0004](../decisions/CTR-GOV-0004.md) |
-| Any token (EVM), holders of a bit | the holders of bit 1 `MINTABLE`, 3 `RATE_ADJUSTABLE` (a native id with code), 4 `WRAP_DISABLEABLE`, 30 `BURNER` (BUILT, build 3zb + 3zc), each whole or within a `Grant`; the regulated bits 5–7 and 10 when built (several holders allowed, may `renounceRole`) | the power of the bit only, each direct call with the token's chain word ([CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, BUILT, build 3zb + 3zc) (mint to a public balance, on a hybrid under `maxSupply`; burn its own balance under `BURNER`, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md); a bounded timelocked rate change; `disableWrap`; freeze / forced transfer against a recorded order / bounded pause, later); none touches a reserve or upgrades code | [CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022), [CTR-TOK-0006](token-wrappers.md#CTR-TOK-0006), [CTR-TOK-0007](token-wrappers.md#CTR-TOK-0007) |
+| Any token (EVM), holders of a bit | the holders of bit 1 `MINTABLE`, 3 `RATE_ADJUSTABLE` (a native id with code; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): any holder, narrowed by the contract's holder level), 4 `WRAP_DISABLEABLE`, 30 `BURNER` (BUILT, build 3zb + 3zc), each whole or within a `Grant`; the regulated bits 5–7 and 10 when built (several holders allowed, may `renounceRole`) | the power of the bit only, each direct call with the token's chain word ([CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, BUILT, build 3zb + 3zc) (mint to a public balance, on a hybrid under `maxSupply`; burn its own balance under `BURNER`, [CTR-GOV-0029](../decisions/CTR-GOV-0029.md); a bounded timelocked rate change; `disableWrap`; freeze / forced transfer against a recorded order / bounded pause, later); none touches a reserve or upgrades code | [CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022), [CTR-TOK-0006](token-wrappers.md#CTR-TOK-0006), [CTR-TOK-0007](token-wrappers.md#CTR-TOK-0007) |
 | Any token (EVM), `rescue` | anyone (bit 17 `RESCUABLE`, always locked) | `rescue(asset)` sends what the token does not owe to `rescueTo`, an address fixed at creation (0 with the bit: the constant dev address, [CTR-GOV-0025](../decisions/CTR-GOV-0025.md); no bit: no rescue); a leg's balance never falls below its reserve, and no other leg's balance moves | [CTR-GOV-0006](../decisions/CTR-GOV-0006.md) |
 | `SCaaSDex` | the `owner`, a UA id set at creation ([CTR-DEX-0024](dex.md#CTR-DEX-0024)), two-step transfer and renounce (a Safe, a multisig or a UA through the `GovernanceRouter` in production; the venue operator's multisig for a managed market); holders of bit 11 `LISTING` and bit 12 `FEE_ROUTING` | `LISTING`: `setMarket` (list or delist a pair), `setExchangeTarget` (list or delist an exchange target or executor), `setListedOnly` (DEX-wide listed-only mode for the exchange path); `FEE_ROUTING`: `setFeeSplit` (relayer share and treasury of the signed fee; never the amount); none touches funds; from build 3zb + 3zc (SPECIFIED) the four take the DEX's chain word and run in its governance module ([dex.md](dex.md#dex-governance-module)). `DexPuller.rescue(token)`: anyone, to its immutable `rescueTo` | [CTR-DEX-0003](dex.md#CTR-DEX-0003), [CTR-DEX-0023](dex.md#CTR-DEX-0023) |
 | `GovernanceRouter` (one per chain and UA registry; BUILT on branch `governance`) | none: no owner, no state, holds nothing (a stray: anyone's `rescue` to the constant dev address, [CTR-GOV-0026](../decisions/CTR-GOV-0026.md)) | none of its own: it relays the closed table of typed owner and power ops a subject signed (`mtx<Op>`, `ua<Op>`, fee 0) and names that subject to the target only for the call; the target decides | [CTR-GOV-0015](../decisions/CTR-GOV-0015.md), governance spec §3 |
@@ -205,14 +209,17 @@ multisig before mainnet; real deployments are recorded in `deployments/<key>.jso
 <a id="build-pins"></a>
 
 <a id="CTR-GEN-0001"></a>**CTR-GEN-0001** — Contracts have their own CI workflow (`.github/workflows/ci.yml`),
-run on every PR/push that touches `smartcontracts/**` or `scaas-node/**`: (a) forge (foundry-toolchain) with
+run on every PR/push that touches `smartcontracts/**` or `scaas-node/**`: (a) forge (Foundry from `.github/actions/foundry`: the release tarball at its sha256) with
 `lib/` installed and checked by `scripts/vendor.sh` (group `core`, [ARCH-POS-0024](../decisions/ARCH-POS-0024.md); `scripts/evm_libs.sh`
 wraps it) at pinned commits, each with the sha256 of its files and its git tree id — OpenZeppelin v5.7.0 (`cab19933`),
 forge-std v1.17.0 (`f3dae6e6`), in `vendor/`, `lib/<name>` a link to each — because `lib/` is not committed
 (`check` also verifies a local `lib/` before a deploying build; review W-N, 2026-10-19); both profiles; (b) cargo test + clippy `-D warnings` + the anvil end-to-end tests; (c) one job per on-chain
 family, `contract-<family>` (`contract-evm`, `contract-soroban`, `contract-solana`, `contract-near`, `contract-algorand`,
 `contract-aptos`, `contract-sui`, `contract-cosmos`, `contract-ton`), each running `smartcontracts/scripts/test.sh <family>`
-with the local toolchain versions; `contract-evm` runs the whole forge suite at every PQZ parameter set (`at-set.sh`).
+with the local toolchain versions; `contract-evm` runs the whole forge suite at every PQZ parameter set (`at-set.sh`), one cell per set and shard of test
+directories (`smartcontracts/evm/script/ci_shards.py`; the job `changes` fails if a test file is in no shard or in two);
+at the committed set, once, `contract-evm-pins` (generated files, cold gas, SDK gas pins, the gas tests behind a flag, the pool's state rows) and
+`contract-evm-build` (the `scaas-testnet` build, the script tests); `contract-evm-release` checks the release build and the errors the token faces name.
 
 | Pin | Value |
 |---|---|
@@ -221,7 +228,7 @@ with the local toolchain versions; `contract-evm` runs the whole forge suite at 
 | EVM profiles | every profile is `amsterdam` ([NET-EVM-0006](../networks/evm.md#NET-EVM-0006), owner 2026-10-21): `scaas-testnet` (the SCaaS testnet, [NET-EVM-0002](../networks/evm.md#NET-EVM-0002)), `zether`, `gnosis`, `celo`, `bsc`, `polygon`, `base`; test chains run anvil `--hardfork amsterdam --gas-limit 200000000 --code-size-limit 65536` (`scripts/e2e-zether.sh`: 131072, [CTR-GOV-0019](../decisions/CTR-GOV-0019.md)) |
 | Invariant runs | `[invariant] runs = 64, depth = 32, fail_on_revert = true` |
 | Storage layout | `extra_output = ["storageLayout"]`; the v2 layout is pinned by `test_storageLayoutIsPinned` against committed JSON |
-| Size | CI runs `scripts/size_gate.py` ([CTR-TOK-0024](token-wrappers.md#CTR-TOK-0024)): token implementations ≤ 20,480 B, other contracts ≤ 24,576 B (EIP-170), init code ≤ 49,152 B (EIP-3860); a contract in `size-baseline.json` may not exceed its recorded size; above every limit and row the ceiling of [CTR-GOV-0019](../decisions/CTR-GOV-0019.md), 131,072 B runtime and 262,144 B init, and the contracts above 65,536 B are a pinned list, `_above64KiB` (today `WrappedPqzToken`), an error when it differs in either direction |
+| Size | CI runs `scripts/size_gate.py` ([CTR-TOK-0024](token-wrappers.md#CTR-TOK-0024)): token implementations ≤ 20,480 B, other contracts ≤ 24,576 B (EIP-170), init code ≤ 49,152 B (EIP-3860); a contract in `size-baseline/` may not exceed its recorded size; above every limit and row the ceiling of [CTR-GOV-0019](../decisions/CTR-GOV-0019.md), EIP-7954's 65,536 B runtime and 131,072 B init (Change 2026-12-21), an error with or without a baseline row |
 | EIP-1153 | `TLOAD`/`TSTORE` is a prerequisite of every token (transient reentrancy guard); a chain without it cannot hold an eligible token |
 
 <a id="deploy"></a>Deploy (EVM): `script/Deploy.s.sol` (forge script; env `PRIVATE_KEY` = deployer and default registrar,
@@ -236,8 +243,10 @@ owner/admin is a Safe from the first block, and deployer keys come from a hardwa
 (BUILT, P1e):** every contract is deployed by `new X{salt: DEPLOY_SALT}` through forge's deterministic deployer (default
 salt `keccak256("scaas.deploy.v1")`; a re-run on the same chain collides, so a new version needs a new salt), the script
 stops without the deployer and checks `chainUid()` of the token factory, of the `NORMAL` implementation and of the `SCaaSDex` implementation against `chain_uid` (the v1 contracts have no
-`chainUid()`; controller ruling, pending the owner). `CHAIN_UID`, when set, must equal the RPC's block 0 hash (read at any head
-by rolling to block 1), else the script stops; unset it defaults to that hash.
+`chainUid()`; controller ruling, pending the owner). The script reads the RPC's block 0 hash (at any head by
+rolling to block 1), refuses a zero block 0 before deriving, and derives the word from that hash and the chain id; `CHAIN_UID`,
+when set, must equal the derived word, else the script stops; unset it defaults to that word (BUILT 2026-12-02,
+[CTR-GEN-0005](#CTR-GEN-0005)).
 
 The script creates `deployments/` itself. It deploys `OpenFactory` with `NormalToken` as version 1 of `NORMAL` (`WrappedToken` is over
 EIP-170 and waits for the size work) and, for the node until P5, the v1 line: `OpenFactoryV1` with `MetaToken` (version 1
@@ -315,7 +324,7 @@ transfer reads no governance slot (CTR-GOV-0011, pinned on every kind).
 |---|---|
 | `GovernanceBase` | abstract, inherited by every governed contract: the `IGovernance` ABI as one-line wrappers, the masks per kind (`_validBits`, `_roleBits`, `_contractOnlyBits`, `_scalarBits`, `_scopeBits`), `_govSubject()`, the immutable `GOV_ROUTER`; `use(bit, holder, scalar)` (`GovernanceUse`) guards every power |
 | `GovernanceLib` | external library, DELEGATECALL, one body: `init`, `grantRole`, `setGrant`, `cancelGrant`, `revokeRole`, `renounceRole`, `disableFeature`, the ownership entries, `useLimited`, rescue; storage `erc7201:scaas.governance` |
-| `GovernanceRouter` | one per chain and UA registry, CREATE2 (the PQZ e2e stack's own registry has its own), no owner, no state, holds nothing: 19 ops as typed `mtx<Op>` (a native signer) and `ua<Op>` (any registered UA kind), fee mode `NONE`, relayable at fee 0; no generic path (`mtxSelectors()` empty) |
+| `GovernanceRouter` | one per chain and UA registry, CREATE2 (the PQZ e2e stack's own registry has its own), no owner, no state, holds nothing: its ops are typed `mtx<Op>` entries (since the ua/mtx merge one per operation, signed by any registered UA kind or a native signer), fee mode `NONE`, relayable at fee 0; no generic path (`mtxSelectors()` empty); among them the pool tokens' exclusions `mtxPqzPoolExclude` and `mtxZetherPoolExclude` (BUILT on the router, UNAUDITED; the tokens' `poolExclude` they forward to is SPECIFIED; [CTR-GOV-0034](../decisions/CTR-GOV-0034.md)) |
 | `UARegistry` | verifies a UA's authorization for the router (`requireAuthorized`, `PURPOSE_METATX`): a PQ key, an `msig` up to its accepted threshold, every registered kind |
 
 ```mermaid
@@ -332,7 +341,7 @@ flowchart LR
 A native caller is its own subject (`_govSubject()` is its padded address, arithmetic only). A call from `GOV_ROUTER`
 takes the subject the router authenticated, and only while that call is live (0 otherwise, refused). No signature is
 verified in the governed contract, and no governance operation is on a governed contract's `mtx*` or `ua*` allow-list
-(the relay rule; `test/vectors/selector_audit.json` classifies every non-view entry). Who controls a power changes only
+(the relay rule; `test/vectors/selector_audit/` classifies every non-view entry). Who controls a power changes only
 by the governed contract's own rule: the admin grants or revokes, and the admin role moves by `transferAdmin` and
 `acceptAdmin`, both signed by the UA through the router when it is no native account. The node relays the router's
 rows as contract kind `gov_router`, config `governance_routers` ([NODE-JOB-0019](../node/job-api.md#NODE-JOB-0019)).

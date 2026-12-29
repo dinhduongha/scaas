@@ -308,9 +308,9 @@ public class MlDsaTests
     [Test]
     public void Calibrated_mldsa44_price()
     {
-        Assert.That(MlDsa.Calibrated44Gas, Is.EqualTo(59_000).And.GreaterThanOrEqualTo(MlDsa.Base44));
+        Assert.That(MlDsa.Calibrated44Gas, Is.EqualTo(111_712).And.GreaterThanOrEqualTo(MlDsa.Base44));
         IReleaseSpecStub spec = new(PqzPrecompileTests.Schedule(mldsa44Gas: MlDsa.Calibrated44Gas));
-        Assert.That(MlDsa44Precompile.Instance.DataGasCost(new byte[MlDsa.Pk44 + MlDsa.Sig44 + 32], spec.Spec), Is.EqualTo(59_006));
+        Assert.That(MlDsa44Precompile.Instance.DataGasCost(new byte[MlDsa.Pk44 + MlDsa.Sig44 + 32], spec.Spec), Is.EqualTo(111_718));
     }
 
     /// <summary>TODO 3zg (owner 2026-11-15): the calibrated ML-DSA-65 price, written by <c>add-schedule.py --mldsa</c>,
@@ -318,9 +318,9 @@ public class MlDsaTests
     [Test]
     public void Calibrated_mldsa65_price()
     {
-        Assert.That(MlDsa.Calibrated65Gas, Is.EqualTo(100_000).And.GreaterThanOrEqualTo(MlDsa.Base65));
+        Assert.That(MlDsa.Calibrated65Gas, Is.EqualTo(151_712).And.GreaterThanOrEqualTo(MlDsa.Base65));
         IReleaseSpecStub spec = new(PqzPrecompileTests.Schedule(mldsa65Gas: MlDsa.Calibrated65Gas));
-        Assert.That(MlDsa65Precompile.Instance.DataGasCost(new byte[MlDsa.Pk65 + MlDsa.Sig65 + 32], spec.Spec), Is.EqualTo(100_006));
+        Assert.That(MlDsa65Precompile.Instance.DataGasCost(new byte[MlDsa.Pk65 + MlDsa.Sig65 + 32], spec.Spec), Is.EqualTo(151_718));
     }
 
     /// <summary>CTR-UA-0039 Q4: EIP-8355's ML-DSA-87 base 13,500 + 6 per word above the split; a schedule without
@@ -336,8 +336,32 @@ public class MlDsaTests
         Assert.That(MlDsa87Precompile.Instance.DataGasCost(input, new IReleaseSpecStub(without).Spec), Is.EqualTo(ulong.MaxValue));
         PqzSchedule with = PqzPrecompileTests.Schedule(mldsa87Gas: MlDsa.Calibrated87Gas);
         Assert.That(MlDsa87Precompile.Instance.DataGasCost(input, new IReleaseSpecStub(with).Spec), Is.EqualTo(MlDsa.Calibrated87Gas + 6));
-        Assert.That(MlDsa.Calibrated87Gas, Is.EqualTo(135_000).And.GreaterThanOrEqualTo(MlDsa.Base87));
+        Assert.That(MlDsa.Calibrated87Gas, Is.EqualTo(203_712).And.GreaterThanOrEqualTo(MlDsa.Base87));
         Assert.That(PqzAddresses.MlDsa87, Is.EqualTo(new Address("0x000000000000000000000000000000005caa0014")));
+    }
+
+    /// <summary>pq-kind-path review D-9 (KP-22): every ML-DSA row of <c>smartcontracts/vectors/ua/pq_precompile_edge.json</c>
+    /// (the z rows at and past the bound on each side, the hint rows) through the plugin's own precompile of the row's
+    /// level: the word the row expects, as <c>MlDsa.sol</c> answers it in forge. A disagreement between the plugin and the
+    /// Solidity verifier on a row would otherwise show nowhere. Every level has rows; a missing file fails.</summary>
+    [Test]
+    public void Edge_rows_through_the_precompile()
+    {
+        JsonArray rows = JsonNode.Parse(File.ReadAllText(Repo.Path_("smartcontracts", "vectors", "ua", "pq_precompile_edge.json")))!["rows"]!.AsArray();
+        List<string> bad = [];
+        Dictionary<string, int> seen = [];
+        foreach (JsonObject r in rows.Select(x => x!.AsObject()).Where(x => ((string)x["kind"]!).StartsWith("mldsa")))
+        {
+            string kind = (string)r["kind"]!;
+            byte[] input = Hex.B((string)r["input"]!);
+            int want = (int)r["expect"]!;
+            byte[] got = Level(PkOf(input.Length)).run(input);
+            if (!got.AsSpan().SequenceEqual(Word(want == 1))) bad.Add($"{r["id"]} (want {want})");
+            seen[kind] = seen.GetValueOrDefault(kind) + 1;
+        }
+        TestContext.Progress.WriteLine($"pq_precompile_edge.json ML-DSA rows through the plugin: {string.Join(", ", seen.Select(e => $"{e.Key} {e.Value}"))}");
+        Assert.That(seen.Keys, Is.EquivalentTo(new[] { "mldsa44", "mldsa65", "mldsa87" }));
+        Assert.That(bad, Is.Empty, string.Join("; ", bad));
     }
 }
 

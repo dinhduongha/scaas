@@ -2,7 +2,7 @@
 //! them natively, `wasm/` exports them to `wasm/run_wasm.mjs`. Same test RNG, same setup order and same seeds as the C
 //! bench, so the same proofs (its `proofs_fnv`). Only the honest R_TXM shapes are built (`txm_build` without the
 //! negative-case knobs of `txm_check`, which is not ported).
-use crate::rel::{DISC_AMOUNT, DISC_PK, HDR_AMOUNT, HDR_AUDITOR_ON, HDR_FEE, HDR_LEGS};
+use crate::rel::{DISC_AMOUNT, DISC_PK, HDR_AMOUNT, HDR_AUDITOR_ON, HDR_FEE, HDR_LEGS, TAX_BLOCK};
 use crate::PROOF_SYSTEM_SPLIT_ID;
 use crate::{
     encrypt, keypair_from_secret, Ctx, Error, HEADER_BYTES, PREFIX_BYTES, PROOF_SYSTEM_ID,
@@ -35,8 +35,10 @@ const TXB: &[(usize, usize)] = &[
 ];
 
 /// bench relations: R_REG, R_TX, R_BURN, R_DS, R_DR, R_TX0, then the R_TXM shapes, then R_TXS, R_TXS0 (op 1 under
-/// PQZL_SPLIT_ID, three-key spec K3-0004)
-pub const NREL: usize = 8 + TXB.len();
+/// PQZL_SPLIT_ID, three-key spec K3-0004), then the eight forms (S, F, A) of R_TX_TAX
+pub const NREL: usize = 16 + TXB.len();
+/// the first form of R_TX_TAX, (0, 0, 0), in the order S F A read as a number
+pub const TAX_REL: usize = 8 + TXB.len();
 /// R_TXS's bench index (R_TXS0 the next)
 pub const TXS_REL: usize = 6 + TXB.len();
 
@@ -62,6 +64,14 @@ pub const NAMES: [&str; NREL] = [
     "R_TXM16_0",
     "R_TXS",
     "R_TXS0",
+    "R_TAX000",
+    "R_TAX001",
+    "R_TAX010",
+    "R_TAX011",
+    "R_TAX100",
+    "R_TAX101",
+    "R_TAX110",
+    "R_TAX111",
 ];
 
 /// adversarial verify kinds (`step_verify_bad`)
@@ -131,6 +141,48 @@ impl Xs {
     }
 }
 
+// Fable PQL-1 (b) (early audit 2026-12-02; test hook, `Bench::over`): the exact-l2 block (the shape's `blk` index:
+// s_f, e_f, then (r_g, e1_g) per group, then e2 of the legs, of v_f and of the auditor copies) built just above its
+// l2 bound in R_TX, every R_TXM shape and every form of R_TX_TAX
+#[cfg(feature = "test-hooks")]
+std::thread_local! {
+    static OVER: core::cell::Cell<Option<usize>> = const { core::cell::Cell::new(None) };
+}
+fn over_is(z: usize) -> bool {
+    #[cfg(feature = "test-hooks")]
+    return OVER.with(|c| c.get()) == Some(z);
+    #[cfg(not(feature = "test-hooks"))]
+    {
+        let _ = z;
+        false
+    }
+}
+/// block `z` of the instance (if `Bench::over` names it): one unit at a time away from zero, coefficient after
+/// coefficient, until ||x||^2 is above `bound`^2 (the least overshoot)
+fn bump8(z: usize, x: &mut [i8], bound: i64) {
+    let mut j = 0;
+    while over_is(z) && x.iter().map(|&v| v as i64 * v as i64).sum::<i64>() <= bound * bound {
+        x[j] += if x[j] >= 0 { 1 } else { -1 };
+        j = (j + 1) % x.len();
+    }
+}
+fn bump16(z: usize, x: &mut [i16], bound: i64) {
+    let mut j = 0;
+    while over_is(z) && x.iter().map(|&v| v as i64 * v as i64).sum::<i64>() <= bound * bound {
+        x[j] += if x[j] >= 0 { 1 } else { -1 };
+        j = (j + 1) % x.len();
+    }
+}
+/// the key with block 0 (s) or 1 (e) above its bound, if `Bench::over` names it
+fn bump_key(k: &mut Key) -> Result<(), Error> {
+    if over_is(0) || over_is(1) {
+        bump8(0, &mut k.s[..], crate::keys::BS);
+        bump16(1, &mut k.e[..], crate::keys::BE);
+        k.pk = keypair_from_secret(&k.s, &k.e)?;
+    }
+    Ok(())
+}
+
 fn digits(x: u64) -> [u8; 16] {
     core::array::from_fn(|i| ((x >> (4 * i)) & 15) as u8)
 }
@@ -172,14 +224,15 @@ fn key_wit(out: &mut Vec<u8>, k: &Key) {
     le16s(out, &k.e[..]);
 }
 
-/// `vfy`: the generic verifier, or with `fast` the specialised one (builds with feature `sv`)
-fn vfy(ctx: &mut Ctx, fast: bool, op: u8, st: &[u8], pf: &[u8]) -> bool {
+/// `vfy`: the generic verifier, or with `fast` the specialised one (builds with feature `sv`); a memory fault is an error, never
+/// a rejection (Codex T4-7: the runners count rejections)
+fn vfy(ctx: &mut Ctx, fast: bool, op: u8, st: &[u8], pf: &[u8]) -> Result<bool, Error> {
     #[cfg(feature = "sv")]
     if fast {
-        return ctx.verify_fast(op, st, pf);
+        return ctx.try_verify_fast(op, st, pf);
     }
     let _ = fast;
-    ctx.verify(op, st, pf)
+    ctx.try_verify(op, st, pf)
 }
 
 /// the bench state (`step_init`'s setup) and the last proof per relation
@@ -201,13 +254,14 @@ impl Bench {
     /// `step_init`: `setup` and `setup_txm`
     pub fn new() -> Result<Bench, Error> {
         let mut xs = Xs(0x243F6A8885A308D3);
-        let (kf, kt, ka, _kx) = (
+        let (mut kf, kt, ka, _kx) = (
             keygen(&mut xs)?,
             keygen(&mut xs)?,
             keygen(&mut xs)?,
             keygen(&mut xs)?,
         );
 
+        bump_key(&mut kf)?;
         // R_REG: prefix || message || pk
         let mut reg = vec![0xA5u8; PREFIX_BYTES];
         reg[32..].copy_from_slice(&PROOF_SYSTEM_ID);
@@ -222,8 +276,13 @@ impl Bench {
         let (r0, e10, e20) = (xs.r8(), xs.e16(), xs.e2());
         let t = encrypt(&[&kf.pk], &[digits(b)], &r0, &e10, &[e20])?;
         let (ut, vt) = (t.u, t.vs[0]);
-        let (r, e1) = (xs.r8(), xs.e16());
-        let e2 = [xs.e2(), xs.e2(), xs.e2()];
+        let (mut r, mut e1) = (xs.r8(), xs.e16());
+        let mut e2 = [xs.e2(), xs.e2(), xs.e2()];
+        bump8(2, &mut r[..], crate::keys::BS);
+        bump16(3, &mut e1[..], crate::keys::BE);
+        for (k, x) in e2.iter_mut().enumerate() {
+            bump16(4 + k, x, crate::params::set::BETA_2 as i64);
+        }
         let m = [digits(v), digits(bp), digits(v)];
         let c = encrypt(&[&kt.pk, &kf.pk, &ka.pk], &m, &r, &e1, &e2)?;
         let mut tx = vec![0x5Au8; HEADER_BYTES];
@@ -392,6 +451,23 @@ impl Bench {
         ops[TXS_REL + 1] = crate::OP_TRANSFER;
         seedmul[TXS_REL] = 43;
         seedmul[TXS_REL + 1] = 47;
+        // setup_tax: the keys (sender, payee, tax account, fee payee, auditor) from the test RNG reseeded here (state saved
+        // and restored), one statement per form
+        let xs0 = xs.0;
+        xs.0 = 0x7E57AB1E7A8F0001;
+        let mut kx = Vec::new();
+        for _ in 0..5 {
+            kx.push(keygen(&mut xs)?);
+        }
+        for form in 0..8 {
+            let (st, wt) = tax_build(&mut xs, &kx, form)?;
+            stmt.push(st);
+            wit.push(wt);
+            ops[TAX_REL + form] = crate::OP_TRANSFER_TAX;
+            seedmul[TAX_REL + form] = 53 + 2 * form as u32;
+            keyoff[TAX_REL + form] = HEADER_BYTES + TAX_BLOCK;
+        }
+        xs.0 = xs0;
         Ok(Bench {
             ctx: Ctx::new(),
             fast: false,
@@ -404,6 +480,17 @@ impl Bench {
             scaloff,
             proofs: vec![Vec::new(); NREL],
         })
+    }
+
+    /// Fable PQL-1 (b) (test hook): relation `rel`'s (op, statement, witness) with exact-l2 block `z` just above its
+    /// bound and the statement built from that witness (every other block, and the rest of the setup, as `new`'s)
+    #[cfg(feature = "test-hooks")]
+    pub fn over(rel: usize, z: usize) -> Result<(u8, Vec<u8>, Vec<u8>), Error> {
+        OVER.with(|c| c.set(Some(z)));
+        let b = Bench::new();
+        OVER.with(|c| c.set(None));
+        let b = b?;
+        Ok((b.ops[rel], b.stmt[rel].clone(), b.wit[rel].clone()))
     }
 
     /// `step_prove`: rnd32[i] = seed * SEEDMUL[rel] + i; the proof is kept (none after a failure)
@@ -450,6 +537,8 @@ impl Bench {
         const CODES: [u8; 6] = [3, 1, 2, 4, 5, 0x81];
         let code = if rel < 6 {
             CODES[rel]
+        } else if rel >= TAX_REL {
+            crate::params::set::TAX_FORMS[rel - TAX_REL].3
         } else if rel >= TXS_REL {
             [0x41, 0xc1][rel - TXS_REL]
         } else {
@@ -460,7 +549,7 @@ impl Bench {
     }
 
     /// `step_verify`
-    pub fn verify(&mut self, rel: usize) -> bool {
+    pub fn verify(&mut self, rel: usize) -> Result<bool, Error> {
         vfy(
             &mut self.ctx,
             self.fast,
@@ -473,10 +562,10 @@ impl Bench {
     /// `step_verify_bad`: kind 0 one random bit flipped in the proof, 1 random bytes of the valid length, 2 one
     /// statement coefficient changed, 3 the proof truncated by one byte, 4 an all-ones tail, 5 a public scalar
     /// changed; deterministic in (kind, seed): the test RNG state is restored
-    pub fn verify_bad(&mut self, rel: usize, kind: u32, seed: u32) -> bool {
+    pub fn verify_bad(&mut self, rel: usize, kind: u32, seed: u32) -> Result<bool, Error> {
         let (op, len) = (self.ops[rel], self.proofs[rel].len());
         if len == 0 {
-            return false; // no proof (C: undefined for kinds 0 and 3); the test RNG is untouched
+            return Err(Error::Internal); // no proof (C: undefined for kinds 0 and 3); the test RNG is untouched
         }
         let xs0 = self.xs.0; // step_verify_bad saves and restores it around verify_bad
         self.xs.0 ^= (seed as u64).wrapping_mul(0x9E3779B97F4A7C15);
@@ -532,6 +621,108 @@ impl Bench {
     }
 }
 
+/// `tax_build` (honest): the form `S << 2 | F << 1 | A` of R_TX_TAX: a net of 1,000, a tax of 100 (exactly 10 %), with F a
+/// fee of 13 (at least 1 % + 3), `minAmt` 500, public fee 7, from a balance of 1,000,000. Per form from the RNG, in this
+/// order: T's (r, e1, e2), each group's (r, e1) (payment, [fee], [sender's own]), e2 per leg, e2_f, e2 per auditor copy
+fn tax_build(xs: &mut Xs, kx: &[Key], form: usize) -> Result<(Vec<u8>, Vec<u8>), Error> {
+    let (s, f, a) = (form >> 2 & 1, form >> 1 & 1, form & 1);
+    let [k0, legs @ .., ka] = kx else {
+        return Err(Error::Internal);
+    };
+    let mut kf = Key {
+        s: k0.s.clone(),
+        e: k0.e.clone(),
+        pk: k0.pk.clone(),
+    };
+    bump_key(&mut kf)?;
+    let kf = &kf;
+    let (balance, fee, m) = (1_000_000u64, 7u64, 2 + f);
+    let am = [1000u64, 100, 13];
+    let rest = digits(balance - fee - am[..m].iter().sum::<u64>());
+    let (rt, e1t, e2t) = (xs.r8(), xs.e16(), xs.e2());
+    let t = encrypt(&[&kf.pk], &[digits(balance)], &rt, &e1t, &[e2t])?;
+    let mut g: Vec<_> = (0..1 + f + s).map(|_| (xs.r8(), xs.e16())).collect();
+    let mut e2l: Vec<_> = (0..m).map(|_| xs.e2()).collect();
+    let mut e2f = xs.e2();
+    let mut e2a: Vec<_> = (0..a * m).map(|_| xs.e2()).collect();
+    for (k, (r, e1)) in g.iter_mut().enumerate() {
+        bump8(2 + 2 * k, &mut r[..], crate::keys::BS);
+        bump16(3 + 2 * k, &mut e1[..], crate::keys::BE);
+    }
+    let e2s = e2l.iter_mut().chain([&mut e2f]).chain(e2a.iter_mut());
+    for (k, x) in e2s.enumerate() {
+        bump16(2 + 2 * g.len() + k, x, crate::params::set::BETA_2 as i64);
+    }
+    // leg j's group and window; v_f's group the last with S = 1
+    let at = |j: usize| [(0, 0), (0, 1), (1, 0)][j];
+    let own = if s > 0 { f + 1 } else { 0 };
+
+    let mut st = vec![0x7Au8; PREFIX_BYTES];
+    st[..32].copy_from_slice(&crate::TAX_OP_TAG);
+    st[32..].copy_from_slice(if s > 0 {
+        &crate::PROOF_SYSTEM_TAX_SPLIT_ID
+    } else {
+        &crate::PROOF_SYSTEM_TAX_ID
+    });
+    st.extend((PREFIX_BYTES..HEADER_BYTES).map(|i| (i * 11 + form) as u8));
+    wr_word(&mut st[HDR_FEE..], fee);
+    for z in [HDR_TO_UA, HDR_AMOUNT, HDR_RECIPIENT] {
+        wr_word(&mut st[z..], 0);
+    }
+    wr_word(&mut st[HDR_AUDITOR_ON..], a as u64);
+    st[HDR_SALT..HDR_SALT + 16].fill(0);
+    let f64 = f as u64;
+    let ua = |b: u8, on: bool| [if on { b } else { 0 }; 32];
+    st.extend_from_slice(&ua(0x11, true));
+    st.extend_from_slice(&ua(0x22, true));
+    st.extend_from_slice(&ua(0x33, f > 0));
+    for x in [100_000, 0, 100_000, 0, 500, 10_000 * f64, 3 * f64] {
+        let mut w = [0u8; 32];
+        wr_word(&mut w, x);
+        st.extend_from_slice(&w);
+    }
+    st.extend_from_slice(&ua(0x44, true));
+    st.extend_from_slice(&ua(0x55, true));
+    st.extend_from_slice(&kf.pk[..]);
+    legs[..m]
+        .iter()
+        .for_each(|k| st.extend_from_slice(&k.pk[..]));
+    if a > 0 {
+        st.extend_from_slice(&ka.pk[..]);
+    }
+    st.extend_from_slice(&t.u[..]);
+    st.extend_from_slice(&t.vs[0]);
+    for (r, e1) in &g {
+        st.extend_from_slice(&encrypt(&[&kf.pk], &[[0; 16]], r, e1, &[[0; 16]])?.u[..]);
+    }
+    for j in 0..m {
+        let (r, e1) = &g[at(j).0];
+        st.extend_from_slice(&encrypt(&[&legs[j].pk], &[digits(am[j])], r, e1, &[e2l[j]])?.vs[0]);
+    }
+    let (r, e1) = &g[own];
+    st.extend_from_slice(&encrypt(&[&kf.pk], &[rest], r, e1, &[e2f])?.vs[0]);
+    for j in 0..a * m {
+        let ((r, e1), w) = (&g[at(j).0], [at(j).1]);
+        let c = crate::encrypt_win(&[&ka.pk], &w, &[digits(am[j])], r, e1, &[e2a[j]])?;
+        st.extend_from_slice(&c.vs[0]);
+    }
+
+    let mut wt = Vec::new();
+    key_wit(&mut wt, kf);
+    for (r, e1) in &g {
+        i8s(&mut wt, &r[..]);
+        le16s(&mut wt, &e1[..]);
+    }
+    e2l.iter().for_each(|x| le16s(&mut wt, x));
+    le16s(&mut wt, &e2f);
+    e2a.iter().for_each(|x| le16s(&mut wt, x));
+    am[..m]
+        .iter()
+        .for_each(|&x| wt.extend_from_slice(&digits(x)));
+    wt.extend_from_slice(&rest);
+    Ok((st, wt))
+}
+
 /// `txm_build` (honest): sender KTS, leg j to KTR[j] in group j / lpg (S_AUD legs with the auditor, 4 without; R0-1),
 /// auditor KTA (the copy of leg j at window j mod lpg); one real leg (the last, 123,456),
 /// the rest decoys; balance 1,000,000, fee 7 (auditor on) / 0
@@ -554,10 +745,19 @@ fn txm_build(
     let xs0 = xs.0;
     xs.0 = 0x7E57AB1E00000000 ^ (tag as u64).wrapping_mul(0x9E3779B97F4A7C15);
     let (rt, e1t, e2t) = (xs.r8(), xs.e16(), xs.e2());
+    let mut ko = Key {
+        s: kts.s.clone(),
+        e: kts.e.clone(),
+        pk: kts.pk.clone(),
+    };
+    bump_key(&mut ko)?;
+    let kts = &ko;
     let t = encrypt(&[&kts.pk], &[digits(balance)], &rt, &e1t, &[e2t])?;
     let (mut r, mut e1, mut u) = (Vec::new(), Vec::new(), Vec::new());
-    for _ in 0..g {
-        let (rg, e1g) = (xs.r8(), xs.e16());
+    for k in 0..g {
+        let (mut rg, mut e1g) = (xs.r8(), xs.e16());
+        bump8(2 + 2 * k, &mut rg[..], crate::keys::BS);
+        bump16(3 + 2 * k, &mut e1g[..], crate::keys::BE);
         u.push(encrypt(&[&kts.pk], &[[0; 16]], &rg, &e1g, &[[0; 16]])?.u);
         r.push(rg);
         e1.push(e1g);
@@ -567,8 +767,16 @@ fn txm_build(
         e2l.push(xs.e2());
         e2a.push(xs.e2());
     }
-    let e2f = xs.e2();
+    let mut e2f = xs.e2();
     xs.0 = xs0;
+    let b2 = 2 + 2 * g;
+    for (j, x) in e2l.iter_mut().enumerate() {
+        bump16(b2 + j, x, crate::params::set::BETA_2 as i64);
+    }
+    bump16(b2 + m, &mut e2f, crate::params::set::BETA_2 as i64);
+    for (j, x) in e2a.iter_mut().enumerate().take(a * m) {
+        bump16(b2 + m + 1 + j, x, crate::params::set::BETA_2 as i64);
+    }
     let (mut v, mut va) = (Vec::new(), Vec::new());
     for j in 0..m {
         v.push(

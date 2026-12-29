@@ -1,0 +1,23 @@
+# pq-kind-path Group B's end (plan Task 15): Tasks 8 to 14, on the tree at 71146a464 (Group C merged at f7c98918e).
+# Default set, local. UNAUDITED.
+step | commit | rc | counts
+forge test --ffi test/ua | 71146a464 | 0 | 86 suites, 1184 passed, 0 failed, 2 skipped
+forge test --ffi test/gas | 71146a464 | 0 | 58 suites, 436 passed, 0 failed, 1 skipped
+forge test --ffi test/governance | 71146a464 | 0 | 98 suites, 1056 passed, 0 failed
+forge test --ffi test/metatx | 71146a464 | 0 | 50 suites, 605 passed, 0 failed, 1 skipped
+forge test --ffi test/v2 | 71146a464 | 0 | 92 suites, 1035 passed (FactoryPreMove's fixture not built in this work tree at first: test_preMove_sameBehaviour red until script/factory/premove-build.sh ran, then 2/2)
+forge test --ffi test/zether | 71146a464 | 0 | 79 suites, 873 passed, 0 failed, 5 skipped
+forge test --ffi test/pqz (CAPPED_MEM=4G after an oomd kill of its build at 3 GB) | 71146a464 | 1 | 131 suites, 1391 passed, 1 failed, 11 skipped: test_wideMsigVerifier_fitsTheCap pqz_verifier_msig16_createToken_tx 874645 != 867193, the dev red of the round's base (no src, test/pqz or pin file changed here), fixed on dev by bfaa59c5a
+forge directories not run: those no Group B file reaches (DeployBase and the test helpers compile into the seven above); every directory is ci-full's
+script tests (script/test_*.py, onchain/test_*.py, pqz/test_*.py) | 71146a464 | 1 | 14 ok; test_publishers.py OFF_THE_LIST script/pqz/public_wraps_e2e.py (the round base's, as at Group A); pqz/test_e2e_linked.py: its driver half (every driver importing e2e.py keeps EVM_OUT) passes over this run's out/release, then it stops reading WrappedPqzToken's deployedBytecode with a link placeholder from this work tree's builds (the test and its inputs unchanged since the base; CI's build, not claimed here)
+e2e.py --self-test; verifiers.py --self-check; test_mldsa_on | 0249df34d | 0 | 0 failures each
+Task 10 vectors: fndsa-vectors --check; fndsa/check.py; test_check.py; gen_pq_edge.mjs --check; pqz-ffi tests fndsa_vectors, fndsa; ua-rs fndsa_vrfy | 71146a464 | 0 | OK; 144 rows 0 failed; OK; ok (53 rows); 7 + 6 passed; 2 passed
+Task 9 readers: scaas-rpc evm_chain_profiles; scaas-node table_with_pq_paths_reads_as_committed; test_pq_paths_readers | 87ad291f4 | 0 | 6 passed; ok; ok
+after the Group C merge: scaas-sdk cargo build; scaas-pqz-verifier cargo test --lib; the mutant runner's check over every task | f7c98918e | 0 | built; 4 passed; every replacement found
+G-src: git diff b97339a91 71146a464 -- smartcontracts/evm/src | 71146a464 | 0 | empty: no bytecode, size or set-sensitive pin can move
+G-size: script/release.sh forge build src --sizes; size_gate.py size-baseline | 71146a464 | 0 | 0 errors, 238 contracts (two notes, WrappedZetherRegulatedToken and ZetherLib above their T-2 lines, the base's)
+G-fmt: scripts/format.sh --check py, sh, sol, rust; prettier 3.10.1 (the clientkeys pin) on the new .mjs | 71146a464 | 0 | ok
+deploy.sh evm on an anvil at amsterdam (as CI's contract-evm-release, its env), no run-time profile | 71146a464 | 0 | 137 txs; pq_path_source flags, mldsa_precompile on, fndsa_precompile on, mldsa65_path cache
+deploy.sh evm, PQ_TEST_PROFILE declaring pqPaths (mldsa44/65/87 cache, fndsa512/1024 solidity), a fresh anvil | 71146a464 | 0 | 137 txs; pq_path_source profile, mldsa_precompile profile, fndsa_precompile profile, mldsa65_path cache, fndsa512_path solidity
+mutants (runs/2026-12-21-pq-kind-path-<n>-mutants.txt) | 0249df34d | 0 | 8: 13/13, 9: 5/5, 10: 6/6, 11: 12/12, 12: 18/18, 13: 3/3, 14: 5/5 (Task 2's record rerun in full, 4/4)
+pins moved: none

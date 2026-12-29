@@ -129,6 +129,14 @@ The signature verifiers of every UA kind and the curve, hash and encoding librar
   must never take a candidate that answers `1` to a negative row; `BlsMultiKeyData.sol`, the `bls12381-multi` (0x0121) key-data
   forms (`compress`, `expand`, `point`; spec `2026-11-19-bls12381-multi.md` §2), inlined, unvalidated by design: invariants 1
   and 6 apply, and every caller must pass only key data `UAKinds.validateKeyData` accepted)
+  (added 2026-12-14, the Falcon precompile spec `T/docs/superpowers/specs/2026-12-08-fndsa-precompile.md` FP-6 and FP-16,
+  CTR-UA-0064, CTR-UA-0069; holds for a tree that carries branch `pqz-pool-l2-u`: `FndsaVerifier` and `MldsaVerifier` take
+  `(kind, candidate, probeValid, probeInvalid, probeGas)`, revert on a failed probe and never fall back to Solidity. **The
+  Draft-candidate probing and the verify-only carry are refused by name in the deploy** (`DRAFT_PROBE_UNAVAILABLE`,
+  `VERIFY_ONLY_UNAVAILABLE`): no deploy builds or installs `MlDsaVerifyOnly.sol`, which stays in `src/` with its contract
+  tests and stays in scope as code. Do not report the gaps FP-16 lists for those two paths as open findings; do report any
+  way a deploy reaches either path, or any call of a Draft address `0x12` / `0x13` / `0x14`. Their script code is in
+  `smartcontracts/evm/legacy/fndsa-precompile/`, not built and out of scope)
 - `smartcontracts/evm/src/common/{Bls12381,HashToCurve,Ed25519,Sha512,CurveSigs,SigCheck,WebAuthnClientData,MultiSig}.sol`
 - `smartcontracts/evm/src/pqz/PqzKeyVerifier.sol`
 
@@ -157,7 +165,7 @@ The signature verifiers of every UA kind and the curve, hash and encoding librar
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - the tag's closing gate summary under `T/smartcontracts/evm/runs/` (every forge directory at the default set, the set-sensitive tests at the other three sets)
 - `T/smartcontracts/evm/runs/2026-11-15-3zh-core-g2.txt`, `2026-11-15-burner-wrap-caps.txt`, `2026-11-15-pqz-three-keys-round/summary.txt`, `2026-11-13-fix3-chainuid/summary.txt`, `2026-11-14-msig-members/mutants.txt`, `2026-11-15-3zh-mldsa.txt`
-- `T/smartcontracts/evm/size-baseline.json` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
+- `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 - `T/pqz-core/nethermind/runs/2026-11-15-mldsa87-calib.txt` (the ML-DSA prices the verifiers rely on)
 
 **Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's

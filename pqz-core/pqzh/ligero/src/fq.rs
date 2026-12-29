@@ -46,14 +46,14 @@ pub(crate) fn cnt(_k: u64) {
 /// x - q if x >= q, else x (x < 2^63), by a mask instead of a branch (review P-B: the prover's arithmetic runs on
 /// secret values)
 #[inline(always)]
-fn csub(x: u64) -> u64 {
+pub(crate) const fn csub(x: u64) -> u64 {
     let y = x.wrapping_sub(Q);
     y.wrapping_add(Q & (y >> 63).wrapping_neg())
 }
 
 /// r < 3q -> r mod q
 #[inline(always)]
-fn red3q(r: u64) -> u64 {
+const fn red3q(r: u64) -> u64 {
     let t = r.wrapping_sub(2 * Q);
     csub(t.wrapping_add((2 * Q) & (t >> 63).wrapping_neg()))
 }
@@ -61,7 +61,7 @@ fn red3q(r: u64) -> u64 {
 /// x < 2^X -> x mod q (Barrett, PQZL's `redx`): qh = floor(floor(x / 2^(L-1)) MUX / 2^(X-L+1)) is at most 2 below
 /// floor(x / q), so x - qh q < 3q
 #[inline(always)]
-fn redx(x: u128) -> u64 {
+pub(crate) const fn redx(x: u128) -> u64 {
     let qh = (((x >> (L - 1)) * set::MUX as u128) >> (X - L + 1)) as u64;
     red3q((x as u64).wrapping_sub(qh.wrapping_mul(Q)))
 }
@@ -389,6 +389,10 @@ impl Acc4 {
     pub fn get(&self) -> F4 {
         F4(self.0.map(|v| Fq(red(v))))
     }
+    /// nothing added, or only zero products: its value is zero without a reduction
+    pub fn is_zero(&self) -> bool {
+        self.0 == [0; 4]
+    }
 }
 
 /// wasm32: the NC limb columns per component, x split once
@@ -407,31 +411,129 @@ impl Acc4 {
     pub fn get(&self) -> F4 {
         F4(self.0.map(|w| Fq(limb::red(w))))
     }
+    /// nothing added, or only zero products: its value is zero without a reduction
+    pub fn is_zero(&self) -> bool {
+        self.0.iter().all(|c| c.iter().all(|&x| x == 0))
+    }
 }
 
-/// x_i^{-1} for all i (Montgomery's trick); also returns the product of all x_i. Every x_i must be nonzero. The
-/// verifier's buffers, so reserved fallibly (review P-D).
+/// x_i^{-1} for all i (Montgomery's trick); also returns the product of all x_i. Every x_i must be nonzero (a zero one
+/// makes the product zero and every output zero, as with one chain). The verifier's buffers, so reserved fallibly
+/// (review P-D). Four interleaved product chains, lane `i mod 4` (research P2, owner 2026-12-09,
+/// docs/research/2026-12-09-pqzh-p2-verify-profile.md): one inversion of the total, each lane's inverse product from
+/// the other three; F_q is exact, so the same inverses and the same total as one chain, with a quarter of the
+/// dependent multiplications
 pub fn batch_inv(x: &[Fq]) -> Result<(Vec<Fq>, Fq), crate::Oom> {
-    let mut pre = crate::try_vec(x.len())?;
-    let mut acc = Fq::ONE;
-    for &v in x {
-        pre.push(acc);
-        acc = acc * v;
+    let n = x.len();
+    let mut pre = crate::try_vec(n)?;
+    let mut acc = [Fq::ONE; 4];
+    for (i, &v) in x.iter().enumerate() {
+        pre.push(acc[i & 3]);
+        acc[i & 3] = acc[i & 3] * v;
     }
-    let total = acc;
-    let mut inv = acc.inv();
-    let mut out = crate::try_vec(x.len())?;
-    out.resize(x.len(), Fq::ZERO);
-    for i in (0..x.len()).rev() {
-        out[i] = inv * pre[i];
-        inv = inv * x[i];
+    let (a01, a23) = (acc[0] * acc[1], acc[2] * acc[3]);
+    let total = a01 * a23;
+    let t = total.inv();
+    let mut inv = [
+        t * acc[1] * a23,
+        t * acc[0] * a23,
+        t * a01 * acc[3],
+        t * a01 * acc[2],
+    ];
+    let mut out = crate::try_vec(n)?;
+    out.resize(n, Fq::ZERO);
+    for i in (0..n).rev() {
+        out[i] = inv[i & 3] * pre[i];
+        inv[i & 3] = inv[i & 3] * x[i];
     }
     Ok((out, total))
+}
+
+/// `x^0, ..., x^(n-1)` into `out` (cleared first; the caller reserves `n`): four interleaved chains, `x^i = x^(i-4)
+/// x^4` (research P2, owner 2026-12-09): the same powers as one chain, a quarter of the dependent multiplications
+pub fn powers(x: Fq, n: usize, out: &mut Vec<Fq>) {
+    out.clear();
+    let x2 = x * x;
+    out.extend([Fq::ONE, x, x2, x2 * x].into_iter().take(n));
+    let x4 = x2 * x2;
+    for i in 4..n {
+        let y = out[i - 4] * x4;
+        out.push(y);
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// one chain: the verifier's batch inversion before P2 (the reference of `interleaved_chains_equal_one_chain`)
+    fn batch_inv_one(x: &[Fq]) -> (Vec<Fq>, Fq) {
+        let mut pre = vec![];
+        let mut acc = Fq::ONE;
+        for &v in x {
+            pre.push(acc);
+            acc = acc * v;
+        }
+        let total = acc;
+        let mut inv = acc.inv();
+        let mut out = vec![Fq::ZERO; x.len()];
+        for i in (0..x.len()).rev() {
+            out[i] = inv * pre[i];
+            inv = inv * x[i];
+        }
+        (out, total)
+    }
+
+    /// P2 (owner 2026-12-09): the four interleaved chains give one chain's powers, inverses and total, at every length
+    /// 0..=9 and a large one, zeros included (a zero element: every inverse and the total zero, as one chain)
+    #[test]
+    fn interleaved_chains_equal_one_chain() {
+        let mut r = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            r ^= r << 13;
+            r ^= r >> 7;
+            r ^= r << 17;
+            Fq(r % Q)
+        };
+        for n in (0..=9).chain([1031]) {
+            for _ in 0..8 {
+                let eta = next();
+                let mut xp = Vec::with_capacity(n);
+                powers(eta, n, &mut xp);
+                let mut one = vec![];
+                let mut x = Fq::ONE;
+                for _ in 0..n {
+                    one.push(x);
+                    x = x * eta;
+                }
+                assert_eq!(xp, one, "powers, n {n}");
+                let mut xs: Vec<Fq> = (0..n).map(|_| next()).collect();
+                xs.iter_mut()
+                    .filter(|v| **v == Fq::ZERO)
+                    .for_each(|v| *v = Fq::ONE);
+                assert_eq!(
+                    batch_inv(&xs).unwrap(),
+                    batch_inv_one(&xs),
+                    "inverses, n {n}"
+                );
+                for z in 0..n {
+                    let mut y = xs.clone();
+                    y[z] = Fq::ZERO;
+                    assert_eq!(
+                        batch_inv(&y).unwrap(),
+                        batch_inv_one(&y),
+                        "zero at {z}, n {n}"
+                    );
+                }
+            }
+        }
+        let mut xp = vec![];
+        powers(Fq::ZERO, 6, &mut xp);
+        assert_eq!(
+            xp,
+            [Fq::ONE, Fq::ZERO, Fq::ZERO, Fq::ZERO, Fq::ZERO, Fq::ZERO]
+        );
+    }
 
     #[test]
     fn mul_and_red_match_naive() {

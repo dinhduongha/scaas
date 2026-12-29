@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Script, console} from "forge-std/Script.sol";
 import {Vm} from "forge-std/Vm.sol";
+import {PqzChainWords} from "./pqz/PqzChainWords.sol";
 
 /// deploy.sh evm, the sending run (NET-EVM-27): the transactions of `Deploy.s.sol`'s simulation (`planFile`, the send plan
 /// deploy.sh writes from forge's dry-run file, see `plan`; the linked libraries first), sent in order, each with an explicit gas limit. Every transaction is first run in
@@ -18,7 +19,9 @@ import {Vm} from "forge-std/Vm.sol";
 /// 3r3s3t P3-5). It reads this run's fork: a front-run that lands between this run and its sends fails that send, and forge
 /// stops; re-run the plan, which then skips every release already there. A non-release transaction that already landed
 /// reverts on the fork (`PlanTxNotSendable(i, "reverts on the fork")`): re-plan from the deploy script after a front-run.
-contract DeploySend is Script {
+/// pqz-pool L2 review G-1: the release of a PQZ kind 4 or 5 (`validateEnv`) reads the chain's PQZ precompile, which this fork has not: its
+/// two words and their gas come from the node (`PqzChainWords`), so the measure and the limit hold the precompile's price.
+contract DeploySend is Script, PqzChainWords {
     error TxGasOverBlockLimit(uint256 index, uint256 regular, uint256 state, uint256 blockGasLimit);
     error PlanTxNotSendable(uint256 index, string why);
     error BatchOutOfRange(uint256 from, uint256 to, uint256 n);
@@ -56,6 +59,7 @@ contract DeploySend is Script {
         internal
     {
         uint256[] memory limit = new uint256[](end);
+        _pqzFromNode();
         uint256 snap = vm.snapshotState();
         for (uint256 i = from; i < end; ++i) {
             if (_done(to[i], input[i], i)) continue; // limit[i] = 0: not sent

@@ -4,6 +4,7 @@
 # is killed and it reads `KILLED ... killed (timeout N s)`; the file is restored on every exit (SIGINT / SIGTERM too); a
 # target file that differs from HEAD refuses the run.
 cd "$(git -C "$(dirname "$0")" rev-parse --show-toplevel)" || exit 2
+python3 -I scripts/mutant_guard.py takes '' 'allow deadline dedup door generic hedera inner lane leg len sig sigbound uadoor' -- "$@" || exit 2
 git diff --quiet HEAD -- scaas-node/src || {
     echo "refused: differs from HEAD (a leftover mutation: a run died): $(git diff --name-only HEAD -- scaas-node/src)"
     exit 2

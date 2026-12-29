@@ -384,7 +384,7 @@ shown, without a terminator; integers big-endian at the width shown.
   store fault while a received record is checked is a read that could not run (by its code, the read's position kept, nothing
   counted), never a drop (review C-3). The blocking task needs a Tokio runtime around the call: polled outside one (a
   binding's own executor), the store call runs in place on the caller's thread and can block it up to the 120 s write-lock wait
-  (review C-7; taking the SDK's runtime handle instead is W7's, with the bindings' executors). A caller future dropped while its
+  (review C-7; plan W7 binds no `PqChatStore`: `pqchat_part` stays Rust-only, so no binding's executor polls one). A caller future dropped while its
   call runs does not cancel the write (a counter it takes is then skipped, never used twice). pqvault-core has no store or
   cache in code today (its one trait is `Net`): its offline cache is a plan task of the app, written through the `SecureStore` face of
   part `pqvault`. The Matrix store keeps its own encryption; its store key is a sealed item, and it is **the one key that leaves the
@@ -778,8 +778,10 @@ profile), `ProfileNameTaken`, `ProfileNameInvalid`, `ProfileLimit`, `ProfileHidd
 `ProfilePassphraseRequired`, `ProfilePassphraseWeak`, `ProfileFormat`, `ProfileVersion`, `ProfileKdfTooLarge`,
 `ProfileKdfOutOfMemory`, `ProfileSearchTooLarge`, `ProfileImportOpen`, `ProfileExportTooLarge`, `ProfileHiddenAmbiguous` (two or
 more hidden matches, O20), `ProfileLocked`, `ProfileBusy` (a
-writer that waited 120 s on a re-seal), `KeyLocked`; events
-`ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`. No code, event or `Debug` carries an id, a name, a passphrase or a path.
+writer that waited 120 s on a re-seal), `KeyLocked`, `CredentialMissing` and `CredentialFileReadable` (a setting's credential
+reference that cannot be read, review B-3, plan W7); events
+`ProfileIndexMismatch`, `ProfileRollback`, `ProfileDamaged`, `ProfileKeychainStale` (a keychain item a re-seal dropped that could
+not be removed, review A-7, plan W7). No code, event or `Debug` carries an id, a name, a passphrase or a path.
 The `ua-rs` calls (the profile arena, the Argon2id wraps, the item seal and HMAC name, the label seal, the export chunk seal, the
 dummy run) and the two formats need vector rows in clientkeys and `ua-rs` before code (AGENTS.md: byte formats everywhere at once);
 the dummy run has no known answer and is checked by a count test.

@@ -4,7 +4,7 @@ test/ua/UARegistryMsigUpdate.t.sol through `scripts/capped`, the file restored b
 mutant: `mutant | red tests | rc` (rc 1 = killed). Resumes: a mutant already in `<runs>/mutants.txt` is skipped. Full output in
 git-ignored `.log` files under `<runs>/mutants/`. The runner is script/wraplimit/mutants.py's.
 
-usage (from smartcontracts/evm): python3 script/ua/msig-history-mutants.py <runs dir> [name ...]   UNAUDITED tooling."""
+usage (from smartcontracts/evm): python3 script/ua/msig-history-mutants.py <existing runs dir> [name ...]   UNAUDITED tooling."""
 
 import os
 import sys
@@ -61,8 +61,8 @@ M = [
     (
         "blob-forgets-the-one-before",
         AUX,
-        "version, UAStore.layout().records[ua].keyPtr); // CTR-UA-74",
-        "version, address(0)); // CTR-UA-74",
+        "version, UAStore.layout().records[ua].keyPtr);",
+        "version, address(0));",
     ),
     ("prev-read-off-by-one", STORE, "ptr.code.length - 21, 20", "ptr.code.length - 22, 20"),
     ("trailer-read-at-the-old-place", STORE, "ptr.code.length - 61, 40", "ptr.code.length - 41, 40"),
@@ -90,6 +90,7 @@ M = [
 
 
 def main():
+    runner.guard.takes([a for a in sys.argv[1:2] if os.path.isdir(a)], [m[0] for m in M])
     runs = sys.argv[1]
     os.makedirs(os.path.join(runs, "mutants"), exist_ok=True)
     only = set(sys.argv[2:])

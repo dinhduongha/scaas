@@ -18,7 +18,7 @@ MUTANTS = [
     ("the node's cap one byte larger", [(G, "pub const OP_BODY_MAX: usize = 1_310_720;", "pub const OP_BODY_MAX: usize = 1_310_721;")], NODE + "op_body_cap_is_the_job_submission_cap"),
     ("the HMAC check reads every route at 64 KiB", [(A, "crate::gateway::OP_BODY_MAX\n", "crate::gateway::BODY_MAX\n")], NODE + "hmac_reads_each_route_up_to_its_cap"),
     ("the HMAC check reads every route at the job cap", [(A, "            } else {\n                crate::gateway::BODY_MAX\n", "            } else {\n                crate::gateway::OP_BODY_MAX\n")], NODE + "hmac_reads_each_route_up_to_its_cap"),
-    ("scaas-rpc sends /v1/op at 64 KiB", [(R, "    if route == \"/v1/op\" {\n        OP_BODY_MAX", "    if route == \"/v1/opx\" {\n        OP_BODY_MAX")], RPC + "each_route_refuses_a_body_above_its_cap_unsent"),
+    ("scaas-rpc sends /v1/op at 64 KiB", [(R, "matches!(route, \"/v1/op\" | \"/v1/jobs\")", "matches!(route, \"/v1/jobs\")")], RPC + "each_route_refuses_a_body_above_its_cap_unsent"),
     ("the SDK keeps PQZ debits off the gateway", [(Q, "    matches!(p.t.kind, \"token\" | \"zether\" | \"pqz\")\n}", "    matches!(p.t.kind, \"token\" | \"zether\" | \"pqz\") && !p.t.name.starts_with(\"UAPqzUnshield\")\n}")], SDK + "--test confidential_pqz pqz_unshield_pairs"),
 ]
 

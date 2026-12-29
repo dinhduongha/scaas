@@ -13,12 +13,25 @@ pub struct EntryPoint {
     pub pairs: &'static [(&'static str, &'static str)],
 }
 
-/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry).
-pub const EXCLUDED: &[(&str, &str)] = &[("PqzAuth", "pqz")];
+/// Pairs no SDK function prepares by design: `PqzAuth` is attached by the PQZ facade to a debit (no `abi`, no entry),
+/// `PqzTaxAuth` (PTX-0032) likewise, of the taxed payment; `ZetherPoolPayWithTaxCtx` is the context the pool's taxed withdraw is
+/// proven over (ZPX-0003), which nobody signs.
+pub const EXCLUDED: &[(&str, &str)] = &[
+    ("PqzAuth", "pqz"),
+    ("PqzTaxAuth", "pqz"),
+    ("ZetherPoolPayWithTaxCtx", "zether"),
+];
 
 /// Pairs without an entry point yet: `PqzRollOver` waits with the opening-token reads and the scoped key's debit (P-T16-7,
-/// decisions CLI-SDK-0030, PLANNED).
-pub const PLANNED: &[(&str, &str)] = &[("PqzRollOver", "pqz")];
+/// decisions CLI-SDK-0030, PLANNED); the router's role-holder level (CTR-GOV-0038) for its plan
+/// (2026-12-24-role-holder-level, RH5). Of the auditor list (ABS-0003 to ABS-0006) `UAEnrolAuditorUA` and the PQZ consent wait for
+/// the PQZ list's calls.
+pub const PLANNED: &[(&str, &str)] = &[
+    ("PqzRollOver", "pqz"),
+    ("AuditorListConsent", "pqz"),
+    ("UAEnrolAuditorUA", "gov_router"),
+    ("UASetRoleHolderLevel", "gov_router"),
+];
 
 /// Every typed entry point.
 pub const ENTRY_POINTS: &[EntryPoint] = &[
@@ -250,6 +263,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         pairs: &[("UAZetherTransferCompact", "zether")],
     },
     EntryPoint {
+        function: "prepare_zether_tax_payment",
+        module: "confidential",
+        feature: "zether",
+        pairs: &[("UAZetherPayWithTax", "zether")],
+    },
+    EntryPoint {
         function: "prepare_zether_unshield",
         module: "confidential",
         feature: "zether",
@@ -338,6 +357,12 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "confidential",
         feature: "pqz",
         pairs: &[("UAPqzTransferCompact", "pqz")],
+    },
+    EntryPoint {
+        function: "prepare_pqz_tax_payment",
+        module: "confidential",
+        feature: "pqz",
+        pairs: &[("UAPqzPayWithTax", "pqz")],
     },
     EntryPoint {
         function: "prepare_pqz_unshield",
@@ -557,6 +582,42 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         pairs: &[("UASetTaxRecipient", "gov_router")],
     },
     EntryPoint {
+        function: "admin_ua_set_conf_tax_class",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfTaxClass", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_retire_conf_tax_class",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UARetireConfTaxClass", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_min_amt",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfMinAmt", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_fee_floors",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfFeeFloors", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_conf_tax_account",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetConfTaxAccount", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_tax_account_of",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetTaxAccountOf", "gov_router")],
+    },
+    EntryPoint {
         function: "admin_ua_pqz_set_verifier",
         module: "admin",
         feature: "admin",
@@ -591,6 +652,42 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         module: "admin",
         feature: "admin",
         pairs: &[("UASetAuditorUA", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_enrol_auditor_key",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UAEnrolAuditorKey", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_enable_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UAEnableAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_disable_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UADisableAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_ua_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetUaAuditor", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_ua_auditor_group",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetUaAuditorGroup", "gov_router")],
+    },
+    EntryPoint {
+        function: "admin_ua_set_group_auditor",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("UASetGroupAuditor", "gov_router")],
     },
     EntryPoint {
         function: "admin_ua_set_verifier_fee",
@@ -767,9 +864,57 @@ pub const ENTRY_POINTS: &[EntryPoint] = &[
         pairs: &[("AuditorConsent", "zether")],
     },
     EntryPoint {
+        function: "sign_zether_auditor_list_consent",
+        module: "admin",
+        feature: "admin",
+        pairs: &[("AuditorListConsent", "zether")],
+    },
+    EntryPoint {
         function: "sign_pqz_auditor_consent",
         module: "admin",
         feature: "admin",
         pairs: &[("AuditorConsent", "pqz")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_public",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositPublic", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_deposit_hidden",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolDepositHidden", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_ragequit",
+        module: "confidential",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolRagequit", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_set_asp_root",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("ZetherPoolAspRoot", "zether")],
+    },
+    EntryPoint {
+        function: "zether_anon_exclude",
+        module: "admin",
+        feature: "zether-anon",
+        pairs: &[("UAZetherPoolExclude", "gov_router")],
+    },
+    EntryPoint {
+        function: "pqz_anon_deposit_hidden",
+        module: "confidential",
+        feature: "pqz",
+        pairs: &[("UAPqzPoolDepositHidden", "pqz")],
+    },
+    EntryPoint {
+        function: "pqz_anon_exclude",
+        module: "admin",
+        feature: "pqz",
+        pairs: &[("UAPqzPoolExclude", "gov_router")],
     },
 ];

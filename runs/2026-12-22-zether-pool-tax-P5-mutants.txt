@@ -1,0 +1,7 @@
+# P5 mutants at commit d2c57ea66 (name | outcome | test)
+the-word-ranges-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/pool/ZetherPoolTaxVerifier.t.sol --match-test test_blockWordOutOfRange_refused
+the-key-comparison-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/pool/ZetherPoolTaxVerifier.t.sol --match-test test_equalKeys_eachPair
+a-leg-proof-not-asked-for | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/pool/ZetherPoolTaxVerifier.t.sol --match-test test_legProofDropped
+L5-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/pool/ZetherPoolTaxMsm.t.sol --match-test test_linkEquationsAloneRefused
+rho-over-the-structs-order | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/pool/ZetherPoolTaxMsm.t.sol --match-test test_transcript_rows
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

@@ -1,0 +1,4 @@
+exe,falcon,falcon_verify_raw_checked,impl,load_after,load_before,max_rss_mib,mode,n,proof_kib_estimate,t_keys_sign_s,t_preprocess_s,t_prove_s,t_verify_preprocess_s,t_verify_s,tampered_target_rejected,verify_ok,wall_s
+orthus_agg,512,2048,orthus,"[13.78, 13.89, 9.2]","[14.34, 13.95, 8.81]",768.0,real,2048,110.9,16.553,0.276,29.212,0.222,12.651,True,True,73.9
+orthus_agg,512,8192,orthus,"[14.49, 14.84, 10.45]","[13.78, 13.89, 9.2]",1688.1,real,8192,110.9,67.093,0.928,72.281,0.84,16.834,True,True,180.8
+orthus_agg,512,0,orthus,"[15.44, 15.08, 10.68]","[14.49, 14.84, 10.45]",345.2,fixed,512,110.62,4.14,0.032,16.91,0.031,9.144,,True,30.5

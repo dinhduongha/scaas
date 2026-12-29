@@ -1,0 +1,260 @@
+diff --git a/pqz-core/pqzh/ligero/src/fq.rs b/pqz-core/pqzh/ligero/src/fq.rs
+index 3e36662..2985b33 100644
+--- a/pqz-core/pqzh/ligero/src/fq.rs
++++ b/pqz-core/pqzh/ligero/src/fq.rs
+@@ -437,6 +437,30 @@ pub fn batch_inv(x: &[Fq]) -> Result<(Vec<Fq>, Fq), crate::Oom> {
+     Ok((out, total))
+ }
+ 
++/// PROTOTYPE (research P2): [`batch_inv`] with four interleaved product chains (lanes i mod 4): the same inverses and the
++/// same total (F_q is exact), a quarter of the dependent multiplications
++pub fn batch_inv4(x: &[Fq]) -> Result<(Vec<Fq>, Fq), crate::Oom> {
++    let n = x.len();
++    let mut pre = crate::try_vec(n)?;
++    let mut acc = [Fq::ONE; 4];
++    for (i, &v) in x.iter().enumerate() {
++        pre.push(acc[i & 3]);
++        acc[i & 3] = acc[i & 3] * v;
++    }
++    let (a01, a23) = (acc[0] * acc[1], acc[2] * acc[3]);
++    let total = a01 * a23;
++    let t = total.inv();
++    // each lane's inverse product: the total's inverse times the other three lanes
++    let mut inv = [t * acc[1] * a23, t * acc[0] * a23, t * a01 * acc[3], t * a01 * acc[2]];
++    let mut out = crate::try_vec(n)?;
++    out.resize(n, Fq::ZERO);
++    for i in (0..n).rev() {
++        out[i] = inv[i & 3] * pre[i];
++        inv[i & 3] = inv[i & 3] * x[i];
++    }
++    Ok((out, total))
++}
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/pqz-core/pqzh/ligero/src/ligero.rs b/pqz-core/pqzh/ligero/src/ligero.rs
+index 62e0d5a..2f4bf80 100644
+--- a/pqz-core/pqzh/ligero/src/ligero.rs
++++ b/pqz-core/pqzh/ligero/src/ligero.rs
+@@ -936,6 +936,9 @@ pub mod hooks {
+     }
+ }
+ 
++/// PROTOTYPE switch (research P2): interleaved power and inversion chains in the column checks
++pub static VC_ILP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
++
+ /// The generic verifier (plan Task 7): `Ok(None)` = valid, `Ok(Some(check))` = rejected by that check. Its first
+ /// check is the length, `1 <= len <= max_len_rows(m)`, before any hash (Q4, Codex V-12).
+ macro_rules! ck0 { () => {{ #[cfg(feature = "stage-clock")] { std::time::Instant::now() } #[cfg(not(feature = "stage-clock"))] { () } }} }
+@@ -1034,10 +1037,21 @@ pub fn verify_circuit(
+     for (&j, u) in idx.iter().zip(&cols) {
+         let eta = GEN * om.pow(j as u64);
+         xp.clear();
+-        let mut x = Fq::ONE;
+-        for _ in 0..d2 {
+-            xp.push(x);
+-            x = x * eta;
++        if VC_ILP.load(std::sync::atomic::Ordering::Relaxed) && d2 >= 4 {
++            // PROTOTYPE P2: four interleaved power chains (eta^i = eta^(i-4) eta^4): the same powers
++            let e2 = eta * eta;
++            xp.extend([Fq::ONE, eta, e2, e2 * eta]);
++            let e4 = e2 * e2;
++            for i in 4..d2 {
++                let y = xp[i - 4] * e4;
++                xp.push(y);
++            }
++        } else {
++            let mut x = Fq::ONE;
++            for _ in 0..d2 {
++                xp.push(x);
++                x = x * eta;
++            }
+         }
+         let (we, qe, he) = (eval4(&wp, &xp), eval4(&qp, &xp), eval4(&hp, &xp));
+         let blind = |b: usize| {
+@@ -1066,7 +1080,11 @@ pub fn verify_circuit(
+         // lc holds L_c / s: the linear test is linear in the L_c, so s multiplies its sum once (spike C `fold_s`)
+         dif.clear();
+         dif.extend((0..ell).map(|c| eta - hk.w[c]));
+-        let (inv, zeta) = batch_inv(&dif)?;
++        let (inv, zeta) = if VC_ILP.load(std::sync::atomic::Ordering::Relaxed) {
++            crate::fq::batch_inv4(&dif)?
++        } else {
++            batch_inv(&dif)?
++        };
+         let s = (xp[k] - Fq::ONE) * k_inv;
+         lc.clear();
+         lc.extend((0..ell).map(|c| hk.w[c] * inv[c]));
+diff --git a/pqz-core/pqzh/ligero/src/pool/cs.rs b/pqz-core/pqzh/ligero/src/pool/cs.rs
+index a333c7d..fc77511 100644
+--- a/pqz-core/pqzh/ligero/src/pool/cs.rs
++++ b/pqz-core/pqzh/ligero/src/pool/cs.rs
+@@ -19,6 +19,12 @@ use crate::ligero::Circuit;
+ use crate::ring::{Poly, D};
+ use crate::{try_vec, Oom, Wipe};
+ 
++/// PROTOTYPE switch (research): the generic permutation in a consts pass too (the differential's reference)
++pub static PERM_GENERIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
++/// PROTOTYPE switch (research, P1b): the consts pass's permutation computes no value (the verifier reads none)
++pub static PERM_NO_VALUES: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
++
+ /// a linear form `sum c_i x_slot_i + k` with its value under the witness
+ #[derive(Clone, Debug)]
+ pub struct V {
+@@ -510,6 +516,14 @@ impl B {
+         r
+     }
+     fn perm_inner(&mut self, m: PoolMatrix, s: [V; 16]) -> [V; 16] {
++        // PROTOTYPE (research p2-verify-profile): the constants-only pass's permutation on plain arrays: every form of a
++        // consts pass has no term, so a form is (k, v); the same columns, values and constraints as the generic path
++        if self.consts
++            && !PERM_GENERIC.load(std::sync::atomic::Ordering::Relaxed)
++            && s.iter().all(|x| x.t.is_empty())
++        {
++            return self.perm_consts(m, &s);
++        }
+         let c = consts(m);
+         let me = |s: &[V; 16]| -> [V; 16] {
+             std::array::from_fn(|i| {
+@@ -534,6 +548,94 @@ impl B {
+         s
+     }
+ 
++    /// PROTOTYPE: [`B::cube`] of a term-free form `(k, v)` in a consts pass: the same column, values and constraint
++    /// (`eq(a, x)` pushes `(no terms, k)`); the result is the term-free `(0, v^3)`
++    fn cube_kv(&mut self, k: Fq, v: Fq) -> Fq {
++        let (r, c) = self.col(G::Cube);
++        self.put(r, c, v);
++        self.lin.push((vec![], k));
++        self.put(r + 1, c, v * v);
++        let z = v * v * v;
++        self.put(r + 2, c, z);
++        z
++    }
++
++    /// PROTOTYPE: [`B::perm`] in a consts pass (every input form term-free)
++    fn perm_consts(&mut self, m: PoolMatrix, s: &[V; 16]) -> [V; 16] {
++        let c = consts(m);
++        let me = |x: &[Fq; 16]| -> [Fq; 16] {
++            std::array::from_fn(|i| (0..16).fold(Fq::ZERO, |a, j| a + Fq(c.me[i][j]) * x[j]))
++        };
++        if PERM_NO_VALUES.load(std::sync::atomic::Ordering::Relaxed) {
++            return self.perm_consts_k(m, s);
++        }
++        let mut k: [Fq; 16] = std::array::from_fn(|i| s[i].k);
++        let mut v: [Fq; 16] = std::array::from_fn(|i| s[i].v);
++        k = me(&k);
++        v = me(&v);
++        for r in 0..c.rf {
++            if r == c.rf / 2 {
++                for &rc in c.rc_part {
++                    let x = (k[0] + Fq(rc), v[0] + Fq(rc));
++                    k[0] = Fq::ZERO;
++                    v[0] = self.cube_kv(x.0, x.1);
++                    let (tk, tv) = (0..16).fold((Fq::ZERO, Fq::ZERO), |a, i| (a.0 + k[i], a.1 + v[i]));
++                    for i in 0..16 {
++                        k[i] = tk + Fq(c.mu[i]) * k[i];
++                        v[i] = tv + Fq(c.mu[i]) * v[i];
++                    }
++                }
++            }
++            let mut cubed = [Fq::ZERO; 16];
++            for i in 0..16 {
++                let rc = Fq(c.rc_full[r][i]);
++                cubed[i] = self.cube_kv(k[i] + rc, v[i] + rc);
++            }
++            // the S-box outputs are term-free slots (k 0), so the linear layer's k is zero
++            k = [Fq::ZERO; 16];
++            v = me(&cubed);
++        }
++        std::array::from_fn(|i| V {
++            t: vec![],
++            k: k[i],
++            v: v[i],
++        })
++    }
++
++    /// PROTOTYPE P1b: [`B::perm_consts`] without values: only the constraints' right-hand sides and the columns
++    fn perm_consts_k(&mut self, m: PoolMatrix, s: &[V; 16]) -> [V; 16] {
++        let c = consts(m);
++        let mut k: [Fq; 16] = std::array::from_fn(|i| {
++            (0..16).fold(Fq::ZERO, |a, j| a + Fq(c.me[i][j]) * s[j].k)
++        });
++        let mut cube = |b: &mut B, k: Fq| {
++            let (r, _) = b.col(G::Cube);
++            let _ = r;
++            b.lin.push((vec![], k));
++        };
++        for r in 0..c.rf {
++            if r == c.rf / 2 {
++                for &rc in c.rc_part {
++                    cube(self, k[0] + Fq(rc));
++                    k[0] = Fq::ZERO;
++                    let tk = (0..16).fold(Fq::ZERO, |a, i| a + k[i]);
++                    for i in 0..16 {
++                        k[i] = tk + Fq(c.mu[i]) * k[i];
++                    }
++                }
++            }
++            for i in 0..16 {
++                cube(self, k[i] + Fq(c.rc_full[r][i]));
++            }
++            k = [Fq::ZERO; 16];
++        }
++        std::array::from_fn(|i| V {
++            t: vec![],
++            k: k[i],
++            v: Fq::ZERO,
++        })
++    }
++
+     /// the number of weight exponents the combination uses
+     pub fn nweights(&self) -> u64 {
+         1 + self.lin.len() as u64
+diff --git a/pqz-core/pqzh/ligero/src/pool/rel.rs b/pqz-core/pqzh/ligero/src/pool/rel.rs
+index b8dc6ac..329db06 100644
+--- a/pqz-core/pqzh/ligero/src/pool/rel.rs
++++ b/pqz-core/pqzh/ligero/src/pool/rel.rs
+@@ -1495,6 +1495,40 @@ fn verify_cached(
+     Ok(ok)
+ }
+ 
++/// PROTOTYPE (research): the constants-only pass's full output of a pool statement: rows, triples, every linear
++/// constraint (terms and right-hand side), ring and big data, and every witness value
++pub fn consts_pass_dump(op: u8, stmt: &[u8], ell: usize) -> Option<String> {
++    let s = decode_pool(op, stmt).ok()?;
++    let b = build_mode(&s, None, ell, false, true, false)?;
++    let mut h = std::collections::hash_map::DefaultHasher::new();
++    use std::hash::{Hash, Hasher};
++    b.m().hash(&mut h);
++    b.triples.hash(&mut h);
++    for (t, c) in &b.lin {
++        t.hash(&mut h);
++        c.hash(&mut h);
++    }
++    let nv = super::cs::PERM_NO_VALUES.load(std::sync::atomic::Ordering::Relaxed);
++    if !nv {
++        b.rows().hash(&mut h);
++    }
++    for r in &b.rings {
++        r.rhs.hash(&mut h);
++        r.kk.hash(&mut h);
++        for x in r.x.iter().chain(&r.extra) {
++            x.t.hash(&mut h);
++            x.k.hash(&mut h);
++            if !nv {
++                x.v.hash(&mut h);
++            }
++        }
++    }
++    for g in &b.bigs {
++        (g.base, g.n, g.nr, g.bits, g.off, g.b2, g.slack, &g.rest).hash(&mut h);
++    }
++    Some(format!("m {} triples {} lin {} digest {:016x}", b.m(), b.triples.len(), b.lin.len(), h.finish()))
++}
++
+ /// the constants-only pass of a statement has its variant's cached circuit (a mismatch panics: a node fault)
+ fn same_shape(b: &B, k: &CachedCircuit) {
+     assert!(

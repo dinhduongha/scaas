@@ -1,0 +1,21 @@
+# Task 15 of docs/superpowers/plans/2026-12-09-pqz-verifier-service.md: every pool entry through its verdict on a local chain
+# (anvil, set n2304-kmax4096; filler proofs, pqz-ffi faked over its real decoder: no proof is verified here). UNAUDITED.
+# The runs were on the tree of 8c2afa4a6 with this task's files and Task 18's.
+step | tree | rc | counts
+clippy --all-targets | 8c2afa4a6 + T15 + T18 | 0 | clean
+anvil pool_entries_land_with_their_verdicts, run 1 | before 8c2afa4a6 | 101 | the fixture: a depositor without a PQZ key (UAPqzHolder)
+anvil the same, run 2 | 8c2afa4a6 + T15 + T18 | 101 | the fixture: arguments looked up by names the token's ABI does not have
+anvil the same, run 3 | 8c2afa4a6 + T15 + T18 | 0 | 1 passed; 10 landings of 8 entries
+
+entry | gas used | refused PqzVerdictMismatch(2) under the token's other proof system first
+mtxPoolDepositHidden | 25,631,199 | yes
+mtxPoolDepositComplete | 6,085,039 | yes
+mtxPoolWithdraw | 6,728,521 | yes
+mtxPoolLink (of the withdraw) | 21,610,804 | yes
+mtxPoolWithdrawStepA | 6,482,972 | yes
+mtxPoolLink (of the step A) | 21,578,547 | yes
+mtxPoolWithdrawStepB | 22,461,140 | yes
+mtxPoolRagequit | 3,229,856 | yes
+mtxPoolWithdrawStepA (kind 12) | 6,725,216 | yes
+mtxPoolPayWithTax (kind 12) | 22,846,692 | yes
+mtxPoolWithdrawHidden | none | an OFFCHAIN token does not take op 10: PoolWithdrawForm(2) with the verdict in hand

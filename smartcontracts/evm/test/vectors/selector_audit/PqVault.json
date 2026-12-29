@@ -1,0 +1,54 @@
+{
+ "PqVault": [
+  {
+   "sig": "addVaultWraps(bytes32,uint32,(bytes32,uint64,bytes,bytes32,bytes)[])",
+   "class": "PERMISSIONLESS(unsigned wraps of an epoch, checked against its signed hash; pqvault.md section 5)",
+   "error": ""
+  },
+  {
+   "sig": "createItem((bytes32,bytes32,bytes32,uint64,bytes),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "createItems((bytes32,bytes32,bytes32,uint64,(bytes32,bytes32,bytes32,uint64,bytes)[]),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "createVault((bytes32,uint64,uint8,bytes32,address,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],uint16,bytes32,bytes,uint8),(bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "editItem((bytes32,bytes32,bytes32,uint64,uint32,bytes),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "initialize(bytes32)",
+   "class": "FACTORY",
+   "error": "PqVaultNotFactory()"
+  },
+  {
+   "sig": "leaveVault((bytes32,bytes32,bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rekeyVault((bytes32,bytes32,uint64,uint64,bytes32,bytes32[],(bytes32,uint64,bytes32)[],bytes32[],uint16,bytes32,bytes),(bytes32,uint64,bytes,bytes32,bytes)[],(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "removeVaultMembers((bytes32,bytes32,uint64,bytes32[],bytes32,uint64),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))",
+   "class": "SIGNED",
+   "error": ""
+  },
+  {
+   "sig": "rescue(address)",
+   "class": "PERMISSIONLESS(the whole balance of a stray to the constant SCAAS_DEV_RESCUE; the contract holds nothing by design, CTR-GOV-26)",
+   "error": ""
+  }
+ ]
+}

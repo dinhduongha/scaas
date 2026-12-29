@@ -629,7 +629,7 @@ contract PqzKeyVersionsTest is UARegistryBase {
         pv.storePqzPop(ua, 1, x.proof);
         assertEq(_current(pv, ua), 1);
         assertEq(_keyAt(pv, ua, 0), _pkOther(0), "nothing replaced");
-        (, bytes memory kd, IUARegistry.UAAttrs memory a,,) = pv.registrationOf(ua);
+        (, bytes memory kd, IUARegistry.UAAttrs memory a,,) = UACall.registrationOf(address(pv), ua);
         assertEq(abi.encode(kd, a.pqzKey), abi.encode(ml1, _pkOther(0)), "registrationOf: the register arguments");
     }
 

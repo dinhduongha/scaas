@@ -461,7 +461,9 @@ impl Poly {
         seed: &[u8; 32],
         dom: u64,
     ) -> Result<Poly, Error> {
-        let mut v = IntVec::new(D, 1)?;
+        // early audit 2026-12-02 (Codex PQL-3): s2's coefficients pass through here; cleared on drop
+        let mut v = crate::Wiped(IntVec::new(D, 1)?);
+        crate::name_buf(v.buf());
         crate::rand::urandom::urandom_bnd(&mut v, lo, hi, seed, dom)?;
         Ok(Poly::from_fn(|j| v.get(j)))
     }

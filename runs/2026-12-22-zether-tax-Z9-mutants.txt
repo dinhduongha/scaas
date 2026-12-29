@@ -1,0 +1,11 @@
+# Z9 mutants at commit 4fd759112 (name | outcome | test)
+E5-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_sigmaEquationsAloneRefused_tax
+BP-2-removed | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_rangeEquationsAloneRefused_tax
+a-statement-point-out-of-the-msm | killed elsewhere | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_everyTaxPointReachesTheMsm
+a-shared-slot-overwritten | killed elsewhere | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_sharedSlotsAddModR_tax
+rho-without-the-proof | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_foldRho_againstVectors
+5 mutants, 3 killed, 2 survived (2 killed elsewhere), 0 not loaded
+# Z9 mutants at commit 4fd759112 (name | outcome | test)
+a-statement-point-out-of-the-msm | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_everyTaxPointReachesTheMsm
+a-shared-slot-overwritten | killed | PATH=$HOME/.foundry/bin:$PATH ../../scripts/capped forge test --match-path test/zether/ZetherTaxMsm.t.sol --match-test test_sharedSlotsAddModR_tax
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

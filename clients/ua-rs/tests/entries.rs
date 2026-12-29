@@ -19,6 +19,27 @@ fn root(p: &str) -> String {
 fn load(p: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(root(p)).unwrap()).unwrap()
 }
+/// forge's selector audit: `selector_audit/<Contract>.json` merged (ARCH-POS-0041, a key in one file only).
+fn selector_audit() -> Value {
+    let dir = root("smartcontracts/evm/test/vectors/selector_audit");
+    let mut names: Vec<_> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .collect();
+    names.sort();
+    let mut m = serde_json::Map::new();
+    for p in names
+        .iter()
+        .filter(|p| p.extension().is_some_and(|x| x == "json"))
+    {
+        let f: serde_json::Map<String, Value> =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        for (k, v) in f {
+            assert!(m.insert(k.clone(), v).is_none(), "{k} in two files");
+        }
+    }
+    Value::Object(m)
+}
 fn ops() -> Value {
     load("smartcontracts/vectors/typed/typed_ops.json")
 }
@@ -88,9 +109,11 @@ fn node() -> Node {
         rest[..rest.find("\n];").unwrap()].to_string()
     };
     let konst = |name: &str| -> String {
-        let head = format!("const {name}: &str = \"");
+        // rustfmt may put the literal on its own line
+        let head = format!("const {name}: &str =");
         let i = src.find(&head).unwrap_or_else(|| panic!("{name}"));
-        let rest = &src[i + head.len()..];
+        let rest = src[i + head.len()..].trim_start();
+        let rest = rest.strip_prefix('"').unwrap_or_else(|| panic!("{name}"));
         rest[..rest.find('"').unwrap()].to_string()
     };
     let kinds = |name: &str| -> Vec<String> {
@@ -310,8 +333,16 @@ fn vector_pairs(kind: &str) -> usize {
         let Some(d) = o["domains"].get(kind) else {
             continue;
         };
-        // no entry of their own: `PqzAuth` (attached by the PQZ facade), `AuditorConsent` (set-auditor, relayed beside the op)
-        if matches!(name.as_str(), "PqzAuth" | "AuditorConsent") {
+        // no entry of their own: `PqzAuth`, `PqzTaxAuth` (attached by the PQZ facade), `AuditorConsent` and `AuditorListConsent`
+        // (set-auditor, the auditor list: relayed beside the op), `ZetherPoolPayWithTaxCtx` (ZPX-0003, a proof's context)
+        if matches!(
+            name.as_str(),
+            "PqzAuth"
+                | "PqzTaxAuth"
+                | "AuditorConsent"
+                | "AuditorListConsent"
+                | "ZetherPoolPayWithTaxCtx"
+        ) {
             assert!(
                 d.get("calldata").is_none(),
                 "{name} has no entry of its own"
@@ -512,6 +543,7 @@ fn canon_unbound(kind: &str) {
     let v = ops();
     let rows = entry_rows();
     let mut checked = 0;
+    let mut seen_unbound = !matches!(kind, "gov_router" | "zether");
     let at_mode = |m: &Value, mode: u64, who: &str| -> Value {
         let mut m = m.clone();
         let t = if m.get("payment").is_some() {
@@ -559,6 +591,17 @@ fn canon_unbound(kind: &str) {
             !hex::encode(&b.calldata).contains("deadbeef"),
             "{name} on {kind}: an unbound value sent"
         );
+        // a row with the values a relayer sends (`unbound`, both non-zero): the same entry
+        if let Some(u) = d.get("unbound") {
+            assert_ne!(u["message"]["relayer"], json!(zero), "{name}");
+            assert_ne!(u["message"]["feeRecipient"], json!(zero), "{name}");
+            let u = entry(name, kind, &at, &u["message"], &x, &sig).unwrap();
+            assert_eq!(
+                json!(format!("0x{}", hex::encode(&u.calldata))),
+                d["calldata"]
+            );
+            seen_unbound = true;
+        }
         // control: mode 3 binds both: the named relayer is sent
         let c = entry(name, kind, &at, &at_mode(m, 3, beef), &x, &sig).unwrap();
         assert!(
@@ -568,6 +611,7 @@ fn canon_unbound(kind: &str) {
         checked += 1;
     }
     assert!(checked > 0, "{kind}: no row with a fee mode");
+    assert!(seen_unbound, "{kind}: the row with an unbound value");
 }
 
 /// Refusals by name, each with its control: an unknown field, a missing one, an unknown extra, a wrong signature form.
@@ -651,7 +695,10 @@ fn entries_zether() {
     table_both_ways("zether");
     assert_eq!(
         vector_pairs("zether"),
-        28,
+        // zether-pool L2 Task 17 (ZAP-0084): 28 -> 29, `ZetherPoolDepositPublic`; Task 18: 29 -> 30, `ZetherPoolDepositHidden`;
+        // Task 20: 30 -> 31, `ZetherPoolRagequit`; Task 23: 31 -> 32, `ZetherPoolAspRoot`; zether-tax Z13: 32 -> 33,
+        // `UAZetherPayWithTax`
+        33,
         "every zether pair of typed_ops.json"
     );
     canon_unbound("zether");
@@ -664,8 +711,9 @@ fn entries_pqz() {
     table_both_ways("pqz");
     assert_eq!(
         vector_pairs("pqz"),
-        26,
-        "every pqz pair of typed_ops.json with an entry (PqzAuth has none)"
+        // pqz-pool L2 Task 10 (PQP-0020): 26 -> 27, `UAPqzPoolDepositHidden`; pqz-tax C10: 27 -> 28, `UAPqzPayWithTax`
+        28,
+        "every pqz pair of typed_ops.json with an entry (PqzAuth and PqzTaxAuth have none)"
     );
     canon_unbound("pqz");
     refusals("pqz", "UAPqzTransferSingle");
@@ -737,6 +785,37 @@ fn entries_pqz() {
         ),
         Err(Error::Argument)
     );
+}
+
+/// A `proof` is held to 512 KiB, every other `bytes` to 64 KiB: a PQZH proof is past the second.
+#[test]
+fn entries_proof_has_its_own_bound() {
+    let v = ops();
+    for name in ["UAPqzUnshield", "UAPqzPayWithTax"] {
+        let o = &v["ops"][name];
+        let d = &o["domains"]["pqz"];
+        let r = entry_rows().into_iter().find(|r| r.name == name).unwrap();
+        let x = Value::Object(extra_of(name, r.plan, d));
+        let sig = sig_of("UASig", &d["signature"]);
+        let at = b20(&d["domain"]["verifyingContract"]);
+        for (field, len, taken) in [
+            ("proof", 65_537, true),
+            ("proof", 524_288, true),
+            ("proof", 524_289, false),
+            ("accHint", 65_536, true),
+            ("accHint", 65_537, false),
+        ] {
+            let mut m = o["message"].clone();
+            m[field] = json!(format!("0x{}", "5a".repeat(len)));
+            let got = entry(name, "pqz", &at, &m, &x, &sig).map(|b| b.calldata.len() > len);
+            let want = if taken {
+                Ok(true)
+            } else {
+                Err(Error::Argument)
+            };
+            assert_eq!(got, want, "{name}: {field} of {len} bytes");
+        }
+    }
 }
 
 #[test]
@@ -871,8 +950,10 @@ fn entries_router() {
     table_both_ways("gov_router");
     assert_eq!(
         vector_pairs("gov_router"),
-        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`
-        63,
+        // set-auditor (CTR-GOV-0031): 60 -> 62, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0033 Change: 62 -> 63, `UACancelNonceFor`;
+        // CTR-GOV-0034: 63 -> 65, `UAPqzPoolExclude`, `UAZetherPoolExclude`; pqz-tax C7: 65 -> 71, the six ops of the confidential tax configuration;
+        // CTR-GOV-0038: 71 -> 72, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 72 -> 79, the seven ops of the auditor list
+        79,
         "every GovernanceRouter pair of typed_ops.json"
     );
     canon_unbound("gov_router");
@@ -964,10 +1045,10 @@ fn entries_transfer_on_ids() {
     let m = &td["message"];
     let sig = json!({"keyData": "0x", "signature": row["auth"], "members": []});
     let b = transfer_on_ids("token", &token, m, &sig).unwrap();
-    // the selector: the contracts' published signature on every token kind (selector_audit.json, from the build)
+    // the selector: the contracts' published signature on every token kind (selector_audit/, from the build)
     let abi = "mtxExecuteTransfer((bytes32,bytes32,uint256,bytes32,uint256,uint256,uint256,uint32,address,uint256,address),(bytes,bytes,(uint16,(uint16,bytes)[],bytes)[]))";
     assert_eq!(b.calldata[..4], scaas_ua::keccak256(abi.as_bytes())[..4]);
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     for c in [
         "NormalToken",
         "WrappedToken",
@@ -1127,14 +1208,14 @@ fn pay_meta_of_paymeta_rows() {
 }
 
 /// Part 3b item 7 (owner 2026-11-19): every row names an entry its kinds' contracts have, so a quote or a job never names an
-/// entry the contract lacks. The contracts' entries are `selector_audit.json`'s (every non-view external of each artifact,
+/// entry the contract lacks. The contracts' entries are `selector_audit/`'s (every non-view external of each artifact,
 /// read by `SelectorAudit.t.sol` against the build) for the token kinds (Normal, Wrapped and their regulated variants: a
 /// row holds when one of them has the entry), the router, the DEX and the smart-key account; the mandate wallet (not an
 /// audit artifact) by its source. A row with a vector in `typed_ops.json` is held by its whole ABI signature (the selector),
 /// the others by the entry's name.
 #[test]
 fn rows_name_entries_their_contracts_have() {
-    let audit = load("smartcontracts/evm/test/vectors/selector_audit.json");
+    let audit = selector_audit();
     let vectors = ops();
     let wallet = ["MandateWallet.sol", "WalletExecute.sol"]
         .map(|f| {
@@ -1228,9 +1309,54 @@ fn registry_rows_equal_the_node() {
         let r = registry_rows().into_iter().find(|r| r.entry == e).unwrap();
         hex::encode(&scaas_ua::keccak256(r.signature.as_bytes())[..4])
     };
-    assert_eq!(sel("registerWebAuthn"), "ee03a1fe");
+    assert_eq!(sel("registerWebAuthn"), "4fabfcbe");
     assert_eq!(sel("setKemKey"), "6a3318f9");
     assert_eq!(sel("storePqzPop"), "9f7be2a3");
+}
+
+/// The pool entries without a typed row are the node's `PLAIN` rows on the Zether and the PQZ kinds, both ways, and their
+/// selectors the contract's own (`selector_audit`).
+#[test]
+fn unsigned_rows_equal_the_node() {
+    use scaas_ua::wallet::entries::unsigned_rows;
+    let src = std::fs::read_to_string(root("scaas-node/src/typed.rs")).unwrap();
+    let head = "const PLAIN: &[(&str, &[&str], &str)] = &[";
+    let i = src.find(head).unwrap();
+    let rest = &src[i + head.len()..];
+    let kind = |c: &str| match c {
+        "Z" => Some("zether"),
+        "P" => Some("pqz"),
+        _ => None,
+    };
+    let theirs: BTreeMap<(&str, String), String> = tuples(&rest[..rest.find("\n];").unwrap()])
+        .into_iter()
+        .filter_map(|t| Some(((kind(&t[1])?, t[0].clone()), t[2].clone())))
+        .collect();
+    let ours: BTreeMap<(&str, String), String> = unsigned_rows()
+        .into_iter()
+        .map(|r| ((r.kind, r.entry.to_string()), r.fields.to_string()))
+        .collect();
+    assert_eq!(ours, theirs, "both ways");
+    let audit = |c: &str| {
+        load(&format!(
+            "smartcontracts/evm/test/vectors/selector_audit/{c}.json"
+        ))
+        .to_string()
+    };
+    for (kind, plain, regulated) in [
+        ("zether", "NormalZetherToken", "NormalZetherRegulatedToken"),
+        #[cfg(feature = "pqz")]
+        ("pqz", "NormalPqzToken", "NormalPqzRegulatedToken"),
+    ] {
+        let (plain, regulated) = (audit(plain), audit(regulated));
+        for r in unsigned_rows().iter().filter(|r| r.kind == kind) {
+            let sig = r.signature().unwrap();
+            assert!(regulated.contains(&sig), "{kind} {}: {sig}", r.entry);
+            // ZPX-0010, PPX-0040: the taxed payment is of the regulated kinds alone
+            let taxed = r.entry == "mtxPoolPayWithTax";
+            assert_eq!(plain.contains(&sig), !taxed, "{kind} {}: {sig}", r.entry);
+        }
+    }
 }
 
 /// Every registration row of `ua/portable.json` encodes; its length is `RegisterArgs::calldata_len`'s (an independent count)
@@ -1274,4 +1400,120 @@ fn registry_calls_of_portable_rows() {
     assert_eq!(registry_call("register", &extra), Err(Error::Argument));
     assert_eq!(registry_call("registerMsig", a), Err(Error::Argument));
     assert!(registry_call("register", a).is_ok(), "the control");
+}
+
+/// ZAP-0054: a `paymentKems` entry (clients build none yet) encodes as the registry's `UAPaymentKemAttr[]`, and
+/// `RegisterArgs::calldata_len` counts it (an msig member signature with an inner one included).
+#[test]
+fn registry_call_counts_payment_kems() {
+    use scaas_ua::ua_portable::{
+        registration_args, InnerSig, KemKey, MemberSig, RegisterArgs, RegistrationInput,
+        UAPaymentKemAttr, UASig,
+    };
+    use scaas_ua::wallet::entries::registry_call;
+    let v = load("smartcontracts/vectors/ua/portable.json");
+    let r = &v["registrations"][1];
+    let mut a = r["args"].clone();
+    assert_eq!(a["entry"], "register");
+    let mut reg = registration_args(&RegistrationInput {
+        kind: r["kind"].as_u64().unwrap() as u16,
+        key_data: bytes(&r["keyData"]),
+        pqz_key: bytes(&r["attrs"]["pqzKey"]),
+        pqz_pop: bytes(&a["pqzPop"]),
+        kem_pk: bytes(&r["attrs"]["kemPk"]),
+        pop: bytes(&a["pop"]),
+        kem_commit: Some(false),
+        ..Default::default()
+    })
+    .unwrap()
+    .args;
+    let empty = reg.calldata_len();
+    assert_eq!(
+        registry_call("register", &a).unwrap().len(),
+        empty,
+        "the control"
+    );
+    let mut kem_pk = vec![0x5a; 1601];
+    kem_pk[0] = 1;
+    let entry = UAPaymentKemAttr {
+        family: 2,
+        version: 7,
+        kem: KemKey::from_kem_pk(&kem_pk).unwrap(),
+        sig: UASig {
+            key_data: vec![1; 33],
+            signature: vec![2; 65],
+            members: vec![MemberSig {
+                index: 1,
+                members: vec![InnerSig {
+                    index: 0,
+                    sig: vec![3; 64],
+                }],
+                sig: vec![4; 5],
+            }],
+        },
+    };
+    let RegisterArgs::Register { attrs, .. } = &mut reg else {
+        panic!("register")
+    };
+    attrs.payment_kems = vec![entry.clone(), entry];
+    let hx = |b: &[u8]| format!("0x{}", hex::encode(b));
+    let kem = json!({"scheme": 1, "mlkemEk": hx(&kem_pk[1..1569]), "x25519": hx(&kem_pk[1569..])});
+    let sig = json!({"keyData": hx(&[1; 33]), "signature": hx(&[2; 65]),
+        "members": [{"index": 1, "members": [{"index": 0, "sig": hx(&[3; 64])}], "sig": hx(&[4; 5])}]});
+    let one = json!({"family": 2, "version": 7, "kem": kem, "sig": sig});
+    a["attrs"]["paymentKems"] = json!([one.clone(), one]);
+    let cd = registry_call("register", &a).unwrap();
+    assert_eq!(cd.len(), reg.calldata_len());
+    assert!(cd.len() > empty + 2 * 1601, "two entries counted");
+}
+
+/// `v` with every value zeroed: a number string `"0"`, a hex string all zero bytes of its length, a bool `false`, a
+/// number 0, an array empty, an object field by field.
+fn zeroed(v: &Value) -> Value {
+    match v {
+        Value::Object(m) => Value::Object(m.iter().map(|(k, x)| (k.clone(), zeroed(x))).collect()),
+        Value::Array(_) => json!([]),
+        Value::Bool(_) => json!(false),
+        Value::Number(_) => json!(0),
+        Value::String(s) if s.starts_with("0x") => json!(format!("0x{}", "0".repeat(s.len() - 2))),
+        Value::String(_) => json!("0"),
+        Value::Null => Value::Null,
+    }
+}
+
+/// PWR-0009 / PWR-0016 (public wraps plan B5): every non-empty row of `public_wrap_config.json` is the encoding of its
+/// named config, built from `create_config.json`'s token config with every field zeroed and PWR-0009's fixed fields
+/// (`features = lockedFeatures = 0x20001`, one leg `num = 1`, `shieldScale = 1`) and the row's own (`name`, `symbol`,
+/// `d`, the underlying, `den`, `maxShielded`) set; `initHash` is its keccak.
+#[test]
+fn public_wrap_config_rows() {
+    let kat = load("smartcontracts/vectors/factory/public_wrap_config.json");
+    let template =
+        zeroed(&load("smartcontracts/vectors/factory/create_config.json")["token"]["config"]);
+    let mut checked = 0;
+    for r in kat["rows"].as_array().unwrap() {
+        let init = r["initArgs"].as_str().unwrap();
+        if init == "0x" {
+            assert!(r.get("name").is_none(), "{r}");
+            continue;
+        }
+        let mut c = template.clone();
+        c["name"] = r["name"].clone();
+        c["symbol"] = r["symbol"].clone();
+        c["decimals"] = r["d"].clone();
+        c["features"] = json!("131073");
+        c["lockedFeatures"] = json!("131073");
+        c["legs"] = json!([{"underlying": r["underlying"], "num": "1", "den": r["den"]}]);
+        c["conf"]["auditorKey"] = json!("0x");
+        c["conf"]["shieldScale"] = json!("1");
+        c["conf"]["maxShielded"] = r["maxShielded"].clone();
+        let x = json!({"config": c, "validUntil": "1800000300"});
+        let h = init_hash("UACreateToken", "gov_router", &x)
+            .unwrap()
+            .unwrap();
+        let b = hex::decode(init.trim_start_matches("0x")).unwrap();
+        assert_eq!(h, scaas_ua::keccak256(&b), "{r}");
+        checked += 1;
+    }
+    assert!(checked >= 40, "{checked} rows");
 }

@@ -1,0 +1,11 @@
+# fndsa512-multi L0/L1 Task 7: prove (pqz-core/fndsa-multi, feature prove; tests under test-hooks)
+step | rc | counts
+red (no prove) | 101 | error[E0432]: unresolved imports `fndsa_multi::prove`, `fndsa_multi::prove_with_fault`, `fndsa_multi::ProveRefusal`
+cargo test --release --features test-hooks --test prove | 0 | 6 passed, 0 failed
+cargo test --release (default features: the prove test is not built) | 0 | 25 passed, 0 failed
+clippy --all-targets -D warnings, default and --features test-hooks | 0 | fndsa-multi clean (manifest: `aerie` unused, predates Task 7)
+wasm32-unknown-unknown --lib --release --features prove | 0 | builds
+cargo tree -e normal -i aerie-prover | 0 | default features: nothing to print (off in the node's build); --features prove: fndsa-multi
+Note: falcon-rs 0.4.0's FN-DSA key codec packs 14-bit values little-endian by fours, so an FN-DSA key pair's key is
+not a round-3 key; the FN-DSA-framing negative is a round-3 signature by the same key over SHAKE256(salt || hpk || 0 || 0
+|| msg), its control falcon-rs's verify_start/verify_finish under that framing.

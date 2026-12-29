@@ -5,3 +5,4 @@
 **Cost if wrong.** The residual is stated in the rule: blinding narrows the leak; no constant-time BLS12-381 or bn254 exists in tree.
 **Status.** BUILT: T3c `b149726b`, zether-prover T14b `3b813d16`; structural test and `clippy.toml` positive control. UNAUDITED.
 **Source.** [signer spec](../superpowers/specs/2026-11-05-ua-rs-sign.md) §12, §17; [Codex review](../research/ua-rs-sign-codex-review.md).
+Change (owner 2026-12-02, core L0 review 2026-12-02; the review table and work order approved by the owner 2026-12-02; Fable D-1): the residual's wording is corrected: a timing leak of a fixed-base nonce multiplication over `x` (`[k_x]G` in the Σ-protocols, the disclosure's `A1 = [k]G`) can reveal `x`, since `z_x = k_x + c·x` is public and partial leaks over many proofs form a hidden-number problem; only a leak of a per-transfer secret is limited to that transfer's amounts. The risk stays accepted with this wording.

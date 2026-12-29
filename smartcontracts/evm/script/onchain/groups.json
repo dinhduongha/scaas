@@ -1,5 +1,5 @@
 {
-  "_comment": "T66b Step 5b: the deployed contracts by group (coverage.py). A contract: label, artifact (out/<file>/<name>.json, read for its methodIdentifiers) or t66b (a token kind: its entries from script/modules/entries.json), optional needs (an environment this run does not have) and via (a library: its entries run inside these callers). A group is added by name; pqchat: PqChat and its body module PqChatTopics (plan 3c T95, script/onchain/PqChat.s.sol).",
+  "_comment": "T66b Step 5b: the deployed contracts by group (coverage.py). A contract: label, artifact (out/<file>/<name>.json, read for its methodIdentifiers) or t66b (a token kind: its entries from script/modules/entries.json), optional needs (an environment this run does not have) and via (a library: its entries run inside these callers). A group is added by name; pqchat: PqChat and its body module PqChatTopics (plan 3c T95, script/onchain/PqChat.s.sol), PqChatStore (CTR-CHAT-0022), and PqVault (CTR-PQV-0001, script/onchain/PqVaultPart.sol).",
   "groups": {
     "tokens": [
       {"label": "NormalToken", "kind": 0, "t66b": "NormalToken"},
@@ -18,7 +18,11 @@
     "dex": [
       {"label": "SCaaSDex", "artifact": "SCaaSDex.sol/SCaaSDex"},
       {"label": "SCaaSDexGovernanceModule", "artifact": "SCaaSDexAdmin.sol/SCaaSDexGovernanceModule", "via": ["SCaaSDex"]},
-      {"label": "SCaaSDexLiquidityModule", "artifact": "SCaaSDexLiquidityModule.sol/SCaaSDexLiquidityModule", "via": ["SCaaSDex"]}
+      {"label": "SCaaSDexLiquidityModule", "artifact": "SCaaSDexLiquidityModule.sol/SCaaSDexLiquidityModule", "via": ["SCaaSDex"]},
+      {"label": "DexPuller", "artifact": "DexPuller.sol/DexPuller"},
+      {"label": "V4PositionReader", "artifact": "V4PositionReader.sol/V4PositionReader"},
+      {"label": "V3PositionReader", "artifact": "V3PositionReader.sol/V3PositionReader", "needs": "a Uniswap v3 position manager (a mainnet fork; no local chain has one)"},
+      {"label": "UniswapExecutor", "artifact": "UniswapExecutor.sol/UniswapExecutor", "needs": "Uniswap v3 / v4 pools (a mainnet fork; no local chain has one): its entries are the pools' callbacks"}
     ],
     "relay": [
       {"label": "RelayFeeRouter", "artifact": "RelayFeeRouter.sol/RelayFeeRouter"},
@@ -31,7 +35,9 @@
       {"label": "UARegistry", "artifact": "UARegistry.sol/UARegistry"},
       {"label": "UARegistryCoreLib", "artifact": "UARegistryCoreLib.sol/UARegistryCoreLib", "via": ["UARegistry"]},
       {"label": "UARegistryAuxLib", "artifact": "UARegistryAuxLib.sol/UARegistryAuxLib", "via": ["UARegistry"]},
-      {"label": "UARegistryRegLib", "artifact": "UARegistryRegLib.sol/UARegistryRegLib", "via": ["UARegistry"]}
+      {"label": "UARegistryRegLib", "artifact": "UARegistryRegLib.sol/UARegistryRegLib", "via": ["UARegistry"]},
+      {"label": "UARegistryPayLib", "artifact": "UARegistryPayLib.sol/UARegistryPayLib", "via": ["UARegistry"]},
+      {"label": "UAMemberKeysLib", "artifact": "UAMemberKeysLib.sol/UAMemberKeysLib", "needs": "a registry that links it (fndsa-multi L1 links it into no contract; L2 adds its entry points, CTR-UA-0077)"}
     ],
     "factory": [
       {"label": "OpenFactory", "artifact": "OpenFactory.sol/OpenFactory"},
@@ -69,29 +75,63 @@
       {"label": "MldsaVerifier", "artifact": "MlDsa.sol/MldsaVerifier"},
       {"label": "FndsaVerifier", "artifact": "FnDsa.sol/FndsaVerifier"},
       {"label": "SlhdsaVerifier", "artifact": "SlhDsa.sol/SlhdsaVerifier"},
-      {"label": "PqzKeyVerifier", "artifact": "PqzKeyVerifier.sol/PqzKeyVerifier"}
+      {"label": "PqzKeyVerifier", "artifact": "PqzKeyVerifier.sol/PqzKeyVerifier"},
+      {"label": "BlsMultiBls12381Verifier", "artifact": "BlsMultiBls12381Verifier.sol/BlsMultiBls12381Verifier"},
+      {"label": "MldsaVerifyOnly44", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly44", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"},
+      {"label": "MldsaVerifyOnly65", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly65", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"},
+      {"label": "MldsaVerifyOnly87", "artifact": "MlDsaVerifyOnly.sol/MldsaVerifyOnly87", "needs": "a later registry generation with an ML-DSA verify-only kind (CTR-UA-0058; no deploy makes one)"}
     ],
     "zether": [
       {"label": "ZetherStatements", "artifact": "ZetherStatements.sol/ZetherStatements"},
       {"label": "ZetherDisclosure", "artifact": "ZetherDisclosure.sol/ZetherDisclosure"},
       {"label": "ZetherTransferVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherTransferVerifierBls12381"},
       {"label": "ZetherBurnVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherBurnVerifierBls12381"},
-      {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"}
+      {"label": "ZetherInnerProductVerifierBls12381", "artifact": "ZetherVerifier.sol/ZetherInnerProductVerifierBls12381"},
+      {"label": "ZetherTaxInnerProductVerifierBls12381", "artifact": "ZetherTaxInnerProduct.sol/ZetherTaxInnerProductVerifierBls12381"},
+      {"label": "ZetherTaxVerifierBls12381", "artifact": "ZetherTaxVerifier.sol/ZetherTaxVerifierBls12381"},
+      {"label": "ZetherPoolVerifier", "artifact": "ZetherPoolVerifier.sol/ZetherPoolVerifier"},
+      {"label": "ZetherPoolTaxVerifier", "artifact": "ZetherPoolTaxVerifier.sol/ZetherPoolTaxVerifier"}
     ],
     "libraries": [
       {"label": "GovernanceLib", "artifact": "GovernanceLib.sol/GovernanceLib", "via": ["GovernanceRouter", "tokens"]},
+      {"label": "GovernanceRouterLib", "artifact": "GovernanceRouterLib.sol/GovernanceRouterLib", "via": ["GovernanceRouter"]},
+      {"label": "WrapLimitsHashLib", "artifact": "WrapLimitsHashLib.sol/WrapLimitsHashLib", "via": ["GovernanceRouter"]},
+      {"label": "RoleHolderLevelLib", "artifact": "RoleHolderLevelLib.sol/RoleHolderLevelLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "HederaLib", "artifact": "HederaLib.sol/HederaLib", "via": ["tokens"], "needs": "Hedera"},
       {"label": "ZetherLib", "artifact": "ZetherLib.sol/ZetherLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "ZetherWrappedLib", "artifact": "ZetherWrappedLib.sol/ZetherWrappedLib", "via": ["WrappedZetherToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherTaxLib", "artifact": "ZetherTaxLib.sol/ZetherTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolTaxLib", "artifact": "ZetherPoolTaxLib.sol/ZetherPoolTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolLib", "artifact": "ZetherPoolLib.sol/ZetherPoolLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolSpendLib", "artifact": "ZetherPoolSpendLib.sol/ZetherPoolSpendLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "PoseidonBls", "artifact": "PoseidonBls.sol/PoseidonBls", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
+      {"label": "ZetherPoolKeys", "artifact": "ZetherPoolKeys.sol/ZetherPoolKeys", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart0", "artifact": "ZetherPoolKeysPart0.sol/ZetherPoolKeysPart0", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart1", "artifact": "ZetherPoolKeysPart1.sol/ZetherPoolKeysPart1", "via": ["ZetherPoolVerifier"]},
+      {"label": "ZetherPoolKeysPart2", "artifact": "ZetherPoolKeysPart2.sol/ZetherPoolKeysPart2", "via": ["ZetherPoolVerifier"]},
       {"label": "WrappedLib", "artifact": "WrappedLib.sol/WrappedLib", "via": ["WrappedToken", "WrappedZetherToken", "WrappedPqzToken", "WrappedRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "RegulatedLib", "artifact": "RegulatedLib.sol/RegulatedLib", "via": ["NormalRegulatedToken", "WrappedRegulatedToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "ConfTaxLib", "artifact": "ConfTaxLib.sol/ConfTaxLib", "via": ["NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzTaxLib", "artifact": "PqzTaxLib.sol/PqzTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolTaxLib", "artifact": "PqzPoolTaxLib.sol/PqzPoolTaxLib", "via": ["NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "MtxPipelineLib", "artifact": "MtxPipelineLib.sol/MtxPipelineLib", "via": ["tokens"]},
+      {"label": "FaceLedgerLib", "artifact": "FaceLedgerLib.sol/FaceLedgerLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken", "WrappedPqzToken", "WrappedPqzRegulatedToken"]},
+      {"label": "ZetherAuditorLib", "artifact": "ZetherAuditorLib.sol/ZetherAuditorLib", "via": ["NormalZetherToken", "WrappedZetherToken", "NormalZetherRegulatedToken", "WrappedZetherRegulatedToken"]},
       {"label": "TradeLib", "artifact": "TradeLib.sol/TradeLib", "via": ["tokens", "SCaaSDex"]},
       {"label": "PqzStateLib", "artifact": "PqzStateLib.sol/PqzStateLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzViewLib", "artifact": "PqzViewLib.sol/PqzViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzAuditorLib", "artifact": "PqzAuditorLib.sol/PqzAuditorLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzWrappedLib", "artifact": "PqzWrappedLib.sol/PqzWrappedLib", "via": ["WrappedPqzToken", "WrappedPqzRegulatedToken"]},
       {"label": "PqzBurnLib", "artifact": "PqzBurnLib.sol/PqzBurnLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
-      {"label": "PqzTransferLib", "artifact": "PqzTransferLib.sol/PqzTransferLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]}
+      {"label": "PqzTransferLib", "artifact": "PqzTransferLib.sol/PqzTransferLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolDepositLib", "artifact": "PqzPoolDepositLib.sol/PqzPoolDepositLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolExitLib", "artifact": "PqzPoolExitLib.sol/PqzPoolExitLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolInitLib", "artifact": "PqzPoolInitLib.sol/PqzPoolInitLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolStmtLib", "artifact": "PqzPoolStmtLib.sol/PqzPoolStmtLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolViewLib", "artifact": "PqzPoolViewLib.sol/PqzPoolViewLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolWithdrawLib", "artifact": "PqzPoolWithdrawLib.sol/PqzPoolWithdrawLib", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolHashMds", "artifact": "PqzPoolHashMds.sol/PqzPoolHashMds", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]},
+      {"label": "PqzPoolHashP2", "artifact": "PqzPoolHashP2.sol/PqzPoolHashP2", "via": ["NormalPqzToken", "WrappedPqzToken", "NormalPqzRegulatedToken", "WrappedPqzRegulatedToken"]}
     ],
     "rescue": [
       {"label": "RescueVault", "artifact": "RescueVault.sol/RescueVault"}
@@ -102,7 +142,9 @@
       {"label": "PqChatTree", "artifact": "PqChatTree.sol/PqChatTree", "via": ["PqChat"]},
       {"label": "PqChatTreeViews", "artifact": "PqChatTreeViews.sol/PqChatTreeViews", "via": ["PqChat"]},
       {"label": "PqChatTreeMembers", "artifact": "PqChatTreeMembers.sol/PqChatTreeMembers", "via": ["PqChat"]},
-      {"label": "PqChatLib", "artifact": "PqChatLib.sol/PqChatLib", "via": ["PqChat"]}
+      {"label": "PqChatLib", "artifact": "PqChatLib.sol/PqChatLib", "via": ["PqChat"]},
+      {"label": "PqChatStore", "artifact": "PqChatStore.sol/PqChatStore"},
+      {"label": "PqVault", "artifact": "PqVault.sol/PqVault"}
     ]
   }
 }

@@ -84,7 +84,7 @@ library it names) and two in `WrappedLib` (to `GovernanceLib`: `init`, and `useL
 (`smartcontracts/evm/runs/2026-10-27-metatx-split-overhead-final.txt`, baseline `...-baseline.txt`): +7.4 k to +7.6 k
 gas per relayed call (+8.9 k for `unwrap`, 0 for cancel), and about +550 gas per call permanently on the wallets that
 stay on `MetaTxBase` (`_envelopeOf` pads and hashes the envelope). Sizes: `NormalToken` 38,195 B ... `WrappedPqzToken`
-61,137 B (runtime; headroom 27,341 to 4,399 B under 65,536; `smartcontracts/evm/size-baseline.json`, measured at T8 `69fce983`; the gate log `runs/2026-10-27-metatx-split-sizes.txt` holds only the gate's verdict).
+61,137 B (runtime; headroom 27,341 to 4,399 B under 65,536; `smartcontracts/evm/size-baseline/`, measured at T8 `69fce983`; the gate log `runs/2026-10-27-metatx-split-sizes.txt` holds only the gate's verdict).
 
 The tree is `MetaTxBase → ERC20MetaTx → MetaTokenBase`
 ([CTR-TOK-0021](token-wrappers.md#CTR-TOK-0021)): `MetaTxBase` holds the `MetaTransaction`, nonce lanes, signature check
@@ -355,7 +355,7 @@ struct UAEnvelope { bytes32 from; /* the same seven fields */ }
 - **Relay.** The relay-fee router and its executor run a named entry with fee 0 (`test_relayFeeRouterRunsNamedEntry`); every state-changing named entry is relayable (owner 2026-10-20), its fee
   may be 0. Clients and the node build the named entry by default and use the generic path only for a mixed batch or an operation with no named entry.
 - **Size.** The only ceiling is 65,536 B (EIP-7954). With the size levers (owner 2026-11-01: lever 2 `_enter` / `_exit`, lever 1 init path and selector table behind external library
-  calls) `WrappedPqzToken` is 63,423 B and `WrappedZetherToken` 62,169 B (`smartcontracts/evm/size-baseline.json`); the task reports and `docs/research/evm-size-levers.md` have the rest.
+  calls) `WrappedPqzToken` is 63,423 B and `WrappedZetherToken` 62,169 B (`smartcontracts/evm/size-baseline/`); the task reports and `docs/research/evm-size-levers.md` have the rest.
   Since the Zether bodies run in the libraries ([CTR-ZTH-0094](zether.md#CTR-ZTH-0094)), `WrappedZetherToken` is 58,407 B and `NormalZetherToken` 47,470 B.
 
 <a id="CTR-MTX-0029"></a>**CTR-MTX-0029** — **Every parameter is explicit** (owner 2026-10-31, general rule): every parameter is explicit, as in a REST / JSON / RPC API, with no packed / opaque
@@ -462,9 +462,9 @@ envelope, `msg.value` bound to the authorization, relayer reimbursed) was the ot
 | | `unwrapToUA(address,uint256,bytes32,uint256)` (BUILT, UA-5a; also on the UA allowlist) | `AMOUNT(1)` |
 | `NORMAL_ZETHER` / `WRAPPED_ZETHER` (built, P3) | the kind's public entries (`burn`; or `WrappedToken`'s six, without `unwrap(uint256,address)`) | as above |
 | | `mtxShield(bytes32,uint256)`, `mtxWrapShield(address,uint256,bytes32)` (`WRAPPED_ZETHER`) | `ABSOLUTE` |
-| | `mtxConfidentialTransfer(ZetherMulti,bytes proof)`, `…Compact`, `mtxConfidentialTransferSingle(ZetherSingle,bytes proof)` (`…NoBundle` retired: review C0-3), `mtxUnshield(ZetherBurn,uint256 amount,bytes32 recipient,bytes proof)`, `mtxUnshieldUnwrap(ZetherBurn,Unwrap,bytes proof)` ([CTR-ZTH-0045](zether.md#CTR-ZTH-0045); Zether takes no `pqzAuth` or `accHint`, Appendix X.3) | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-0034](zether.md#CTR-ZTH-0034)) |
+| | `mtxConfidentialTransfer(ZetherMulti,bytes32 auditorUA,uint8 auditorCheck,bytes proof)`, `…Compact`, `mtxConfidentialTransferSingle(ZetherSingle,bytes32 auditorUA,uint8 auditorCheck,bytes proof)` (`…NoBundle` retired: review C0-3), `mtxUnshield(ZetherBurn,uint256 amount,bytes32 recipient,bytes proof)`, `mtxUnshieldUnwrap(ZetherBurn,Unwrap,bytes proof)` ([CTR-ZTH-0045](zether.md#CTR-ZTH-0045); Zether takes no `pqzAuth` or `accHint`, Appendix X.3) | `ABSOLUTE`; envelope binding through the ticket ([CTR-ZTH-0034](zether.md#CTR-ZTH-0034)) |
 | | `mtxUnshield` / `mtxUnshieldUnwrap` with a derived-UA recipient (one selector each; the former `…ToUA` names are gone; BUILT, plan 5h Task 3b, [CTR-ZTH-0051](zether.md#CTR-ZTH-0051)) | `ABSOLUTE`; envelope binding as above |
-| `PqzToken` | `mtxConfidentialTransfer(PqzMultiArgs,bytes proof,UASig pqzAuth,bytes accHint)`, `…Compact`, `mtxConfidentialTransferSingle(PqzTransferArgs,…)`, `…SingleCompact`, `mtxUnshield(PqzBurnArgs,uint256 amount,bytes32 recipient,bytes proof,UASig pqzAuth,bytes accHint)`, `mtxShield(bytes32,uint256)` (`WRAPPED_PQZ`: also `mtxWrapShield`, `mtxUnshieldUnwrap`); `mtxRollOver` and `mtxPrepareAcc` too (Task R) | `ABSOLUTE`; not batchable ([CTR-PQZ-0021](pq-zero-knowledge.md#CTR-PQZ-0021)) |
+| `PqzToken` | `mtxConfidentialTransfer(PqzMultiArgs,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,UASig pqzAuth,bytes accHint)`, `…Compact`, `mtxConfidentialTransferSingle(PqzTransferArgs,…)`, `…SingleCompact`, `mtxUnshield(PqzBurnArgs,uint256 amount,bytes32 recipient,bytes proof,UASig pqzAuth,bytes accHint)`, `mtxShield(bytes32,uint256)` (`WRAPPED_PQZ`: also `mtxWrapShield`, `mtxUnshieldUnwrap`); `mtxRollOver` and `mtxPrepareAcc` too (Task R) | `ABSOLUTE`; not batchable ([CTR-PQZ-0021](pq-zero-knowledge.md#CTR-PQZ-0021)) |
 | `MandateWallet` | delegate: `payUnderMandate(address,address,uint256,bytes32,uint64)`, `revoke(address,uint64)`; owner: `setMandate`, `setPayee`, `revoke(address)`, `execute` ([CTR-ACC-0006](mandates.md#CTR-ACC-0006)) | fee `NONE` only |
 | `SmartKeyAccount` | `addKey`, `removeKey`, `rotateKey`, `setGuardian`, `cancelRecovery`, `execute`, signed by the account itself ([CTR-ACC-0010](accounts.md#CTR-ACC-0010)) | fee `NONE` only |
 
@@ -473,7 +473,7 @@ allowlisted, so one transfer has one encoding and one digest. `WrappedToken`'s t
 second digest and no `minOut`). **Never allowlisted:**
 `approve` and `transferFrom` (contract accounts approve and spend through their own call path,
 [CTR-TOK-0001](token-wrappers.md#CTR-TOK-0001)); every role function — `mint`, `mintToUA`, the `IGovernance` functions (`grantRole`, `revokeRole`, `renounceRole`, `setGrant`, `cancelGrant`, `disableFeature`, the ownership functions), `proposeRate`,
-`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit.json`, governance T13 `d8f2e492`; role holders act through their own
+`cancelRate`, `executeRate`, `disableWrap`, the DEX's `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit`, and the wrapped kinds' `setMaxSupply` / `setMaxWrapSupply` (build 3zb + 3zc, SPECIFIED; from that round every one of these direct role entries takes a trailing `chainUid_`, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change, which moves their selectors but adds no allow-list row) (a governance operation is no allow-list row on a governed contract, pinned by the selector audit `test/vectors/selector_audit/`, governance T13 `d8f2e492`; role holders act through their own
 contract, or a gas-less or derived UA through the chain's `GovernanceRouter`, whose own `mtxSelectors()` is empty ([CTR-GOV-0015](../decisions/CTR-GOV-0015.md)), [NODE-JOB-0001](../node/job-api.md#NODE-JOB-0001); a signature check would skip a minter contract's caps or a
 Safe's guards; the holder still acts gaslessly through its own contract account, [CTR-UA-0027](accounts.md#CTR-UA-0027)); `transfer` and `pay` (they are `MetaTransfer`s); `payWithFee` and `payWithFeeToUA` (they charge their own fee); `mtxExecute`, its alias and every other `mtx…` entry
 (no nesting); `initialize`; views; Zether `mtxRollOverSigned`/`mtxSetRollOverMode` (they carry their
@@ -507,7 +507,7 @@ shape — and returns `bool`. Steps, all or nothing and cheap first as [CTR-MTX-
 |---|---|---|
 | 1 | as [CTR-MTX-0017](#CTR-MTX-0017) step 1 on `t` (`from ≠ address(this)` always) | as there |
 | 2 | `auth` over the `UAMetaTransfer` digest (`mtxTransferDigest`), as step 2 there | `MetaTxBadSignature` |
-| 3 | `to ≠ 0`, `to` and a non-zero fee's recipient ∉ {`UA_POOL`, `SHIELD_POOL`} (before the nonce, as the UA twin; review C5-3); fee on `value` (`FeePolicy.compute`, `validateRecipient`, the payee check of [CTR-MTX-0008](#CTR-MTX-0008) with payee = `t.to`; `to`, fee recipient ≠ the token); balance ≥ value + fee | `PayToZero`, `TransferToSelf`, `UAPoolNotPayable`, `ShieldPoolNotPayable`, `FeeExceedsCap`, `FeeRecipientRequired`, `FeeRecipientIsPayee`, `MetaTxInsufficientForFee` |
+| 3 | `to ≠ 0`, `to` and a non-zero fee's recipient ∉ {`UA_POOL`, `SHIELD_POOL`} (before the nonce, as the UA twin; review C5-3); fee on `value` (`FeePolicy.compute`, `validateRecipient`, the payee check of [CTR-MTX-0008](#CTR-MTX-0008) with payee = `t.to`; `to`, fee recipient ≠ the token, in a fee mode also at a computed fee of 0; the self-call's `_callFee` the same); balance ≥ value + fee | `PayToZero`, `TransferToSelf`, `UAPoolNotPayable`, `ShieldPoolNotPayable`, `FeeExceedsCap`, `FeeRecipientRequired`, `FeeRecipientIsPayee`, `MetaTxInsufficientForFee` |
 | 4 | write `mtxNonce = expected + 1` | — |
 | 5 | transfer the fee, then the value (cannot fail after step 3); `entryRef ≠ 0` ⇒ `UAPaymentSettled(from, to, value, feeAmount, feeRecipient, entryRef)` | — |
 | 6 | `UAMetaTransactionExecuted(from, relayer, batch, nonce, digest, feeRecipient, fee)` | — |
@@ -582,7 +582,7 @@ mtxNonce(from, batch)`; execution increments it. Both structs share the one map.
 
 | Lane derivation | Rule | Status |
 |---|---|---|
-| Payment request | any lane of the payer (pay-meta-tax O3): the token ties no lane to `entryRef`. A client that wants one payment per request signs on `batch = keccak256("scaas.pay.lane" ‖ entryRef)` at `nonce = 0` (the view `payLane(entryRef)`, a client convention, not enforced) and builds typed data without reading the chain | **BUILT** (free lanes, T37 `3740b85e`) |
+| Payment request | any lane of the payer (pay-meta-tax O3): the token ties no lane to `entryRef`. A client that wants one payment per request signs on `batch = keccak256("scaas.pay.lane" ‖ entryRef)` at `nonce = 0` (the view `payLane(entryRef)`, a client convention, not enforced) and builds typed data without reading the chain. SCaaS's clients sign a QR or chat `pay-request`'s first payment on `payLane(entryRef)` at nonce 0 and a further payment on another lane ([lanes of a `pay-request` payment](#per-payment-lane)) | **BUILT** (free lanes, T37 `3740b85e`); the client lane rule **SPECIFIED** |
 | Agent × purpose | `batch = uint256(keccak256(agentId ‖ purpose))` (e.g. procurement settlement, logistics milestones, payout distribution, treasury rebalance), sequential nonce inside | **SPECIFIED** (client convention) |
 | Non-EVM | `(subject, lane: bytes32) → nonce: u64` in the subject's account object/wallet/PDA | **BUILT** |
 
@@ -811,7 +811,7 @@ with the same struct, so one signature works on both paths and one lane is consu
 | `mtxPay(UAMetaTransfer t, UASig auth, PayMeta meta)` ([CTR-MTX-0026](#CTR-MTX-0026)) | `t` as given, `t.entryRef == metaPayId(meta)` (else `PayMetaMismatch`), any lane | any valid mode (fee optional) | `PaymentMeta` before `UAPaymentSettled(…, entryRef)`; the separate `mtxPayMeta` is gone on the EVM |
 | `mtxBatch(UAMetaTransaction[] ms, UASig[] auths)` | each `ms[i]` as given | as `mtxExecute` per item | atomic; one outer tx for many items |
 | `mtxBatchTransfer(UAMetaTransfer[] ts, UASig[] auths)` | each `ts[i]` as given | as `mtxExecuteTransfer` per item | atomic ([CTR-MTX-0024](#CTR-MTX-0024)) |
-| `payLane(bytes32 payId) view returns (uint256)` | — | — | a client convention, not enforced (pay-meta-tax spec §2.2, O3): the lane a client signs on, at nonce 0, when it wants one payment per request |
+| `payLane(bytes32 payId) view returns (uint256)` | — | — | a client convention, not enforced (pay-meta-tax spec §2.2, O3): the lane a client signs on, at nonce 0, when it wants one payment per request; also the outer step of the optional salt convention for a further payment's lane ([lanes of a `pay-request` payment](#per-payment-lane)) |
 
 Exact equivalences (each is a test):
 
@@ -846,10 +846,30 @@ saving assumed a fast path with its own short typehash and does not apply.
 BUILT T37 `3740b85e`). In every pay entry `entryRef` is the payment reference (`metaPayId(meta)`,
 `UAPaymentSettled.entryRef`); the token derives no lane from it. 
 `payLane(p) = uint256(keccak256(abi.encodePacked("scaas.pay.lane", p)))` (short: `payLane(p) = uint256(keccak256("scaas.pay.lane" ‖ p))`) stays a pure view (an API is not
-dropped because nothing calls it): a client that wants one payment per request signs on that lane at nonce 0. The same
+dropped because nothing calls it): a client that wants one payment per request signs on that lane at nonce 0.
+The same
 `entryRef` can appear in several `UAPaymentSettled` (partial payments, a refund, `payWithFee`, the generic path):
 reconcilers match `(token, payer, payee, entryRef)` and add the amounts ([CTR-MTX-0031](#CTR-MTX-0031)). The node and the client
 store the lane with the job, so a pay job never changes lanes after it is signed. Tests: `test/metatx/PayLanes.t.sol`.
+
+<a id="per-payment-lane"></a>**Lanes of a `pay-request` payment** (owner 2026-12-16, owner: yes; SPECIFIED; re-review 8,
+O:PR-28, C:PR-28, C:PR-29). Nothing forces a lane: neither the contract nor a signer checks a lane derivation or requires
+a particular lane ([CLI-SGN-0005](../clients/signers-clientkeys.md#CLI-SGN-0005)). SCaaS's clients sign the first payment
+of a QR or chat `pay-request` ([QR §9](../superpowers/specs/2026-11-28-qr-payloads.md#9-safety-on-scan)) on
+`payLane(entryRef)` at nonce 0, the bytes every BUILT pay-meta entry accepts. A further payment (a top-up, or a payment
+in another allowed token) goes on another lane at nonce 0 where the token's pay-meta entry accepts another lane (the
+chain profile's `pay_meta_any_lane`, QR §9). A payment signed on a lane whose nonce is already used fails on chain; the
+client, if it wants another payment, switches to another lane. The client chooses the lane and nonce when it prepares
+the payment, shows them in the review and signs exactly them; a lane or nonce supplied by a server or relayer is never
+taken (controller call). For a `bls12381-multi` group the lane of a further payment is a named input of the prepared
+request that the coordinator gives every member, never a per-member draw (controller call;
+[`bls12381-multi` groups](../clients/scaas-sdk.md#sdk-bls-multi)). An optional client convention for a further
+payment's lane, which nothing checks: `payLane(keccak256(entryRef ‖ laneSalt))` (`abi.encodePacked` of the two
+`bytes32`), `laneSalt` 32 bytes from the payer's CSPRNG drawn at prepare and kept in the prepared value. A resend or retry
+of one confirmation reuses its signed bytes, the same lane and nonce, so at most one copy settles. The EVM contract is
+unchanged (any lane, [CTR-MTX-0031](#CTR-MTX-0031)); each family whose pay-meta entry fixes `payLane(pay_ref)` at nonce 0
+accepts a further payment on another lane at nonce 0 in its own round (PLANNED: NEAR, Algorand, Sui, Aptos, Soroban,
+Solana, TON and Cosmos, each in its pay-meta row). This replaces re-review 7's per-payment lane required by the signer.
 
 <a id="CTR-MTX-0031"></a>**CTR-MTX-0031** — **The pay entries are the ERP interface** (owner O1, O3, O12; pay-meta-tax PT-1; BUILT
 on the EVM, T37 `3740b85e`, UNAUDITED). A payment is found by the key `(token, payer, payee, entryRef)`; every pay through a
@@ -859,7 +879,8 @@ key add up (gross for an untaxed row; `net` and `tax` for a taxed row, [CTR-AS-0
 when a document is settled. A refund is a new payment payee → payer with the same `entryRef` and `PayMeta`: the key includes the
 direction, so it never adds to the original sum. A `payId` may be paid many times; pay lanes are free; `payNo` is compared byte
 for byte (no normalisation on chain). The nonce-lifetime safeguards of the pruning families stay ([CTR-MTX-0004](#CTR-MTX-0004)).
-The non-EVM families keep their pay-once lane until their own rounds. Tests: `test/metatx/PayLanes.t.sol` (`test_mtxPay_freeLane`,
+The non-EVM families keep their pay-once lane until their own rounds, which then accept a further payment on another lane at
+nonce 0 ([CTR-MTX-0010](#per-payment-lane); PLANNED, owner 2026-12-16). Tests: `test/metatx/PayLanes.t.sol` (`test_mtxPay_freeLane`,
 `test_mtxPay_payLaneConventionStillWorks`, `test_mtxPay_twoPartialsSameRef`, `test_genericPath_landsWithoutPaymentMeta`,
 `test_mtxPayMeta_selectorAbsent`), `PayRecords.t.sol`.
 
@@ -1426,7 +1447,7 @@ on a Hedera profile); an `msig` payer at its 12 M budget with any PQ payee does 
 |---|---|
 | A client prices its own payment (sends a small amount) | `value` is built from the business document server-side; the client only returns a signature |
 | A third party pays 1 unit with someone else's `entryRef` | not counted: the match requires `from == request.payer_address`; a stranger's payment is only money received. A request issued without a payer counts every payer's payment; the payee reconciles it ([CTR-MTX-0003](#CTR-MTX-0003)) |
-| Paying twice | one pay lane with nonce 0 per request ([CTR-MTX-0003](#CTR-MTX-0003)) |
+| Paying twice | one signature runs once (its lane nonce, [CTR-MTX-0004](#CTR-MTX-0004)). A deliberate second payment of one request is allowed ([CTR-MTX-0031](#CTR-MTX-0031), owner 2026-12-16). SCaaS's clients stop only accidental duplicates: one confirmation yields one signed payment, the first on `payLane(entryRef)` at nonce 0 and a further one on another lane, and a resend reuses the same bytes ([CTR-MTX-0010](#per-payment-lane)). A client that wants one payment per request signs on `payLane(entryRef)` at nonce 0 ([CTR-MTX-0003](#CTR-MTX-0003)) |
 | A relayer front-runs and changes the recipient | every field of both structs is in the digest (`MetaTransfer.to`/`value`/`entryRef`, `MetaTransaction.data`); `MODE_RESTRICT_RELAYER` |
 | Replay across chains or tokens | domain `chainId` + `salt = chain_uid` + `verifyingContract` ([CTR-GEN-0005](README.md#CTR-GEN-0005)) |
 | Sender spoofing (the ERC-2771 + multicall class) | signer in transient storage, never calldata; trusted only for `msg.sender == this` with a live ticket; the "stays `msg.sender`" set pinned by lint; `from ≠ this`; no transfers to `this` ([CTR-MTX-0018](#CTR-MTX-0018)) |

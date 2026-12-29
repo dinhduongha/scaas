@@ -1,0 +1,24 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-13)
+# workflow pqz-gate.yml (ARCH-POS-0026), run https://github.com/dinhduongha/scaas/actions/runs/49024203302
+# branch pqz-gate/pool-l1-final on pqz-anonymity-build 98632295c (pool L1 final: the re-review fixes X-1..X-6 and
+# Y-1..Y-5, the Y-4 figures, the mutant record 8/8 killed, the new library pins); two parts per set (a, b), one
+# runner each. The post-check of the final core tree before the L1 calibration (Task 30); nothing waits on it.
+# Per-step logs are in the run's artifacts; nothing local is committed.
+
+step | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+--- | --- | --- | --- | ---
+kat | ok | ok | ok | ok
+tbox | ok | ok | ok | ok
+sv | ok | ok | ok | ok
+ct | ok | ok | ok | ok
+cth | ok | ok | ok | skipped (no PQZH in the set)
+ub | ok | ok | ok | ok
+diff | ok | ok | ok | ok
+fnv | ok | ok | ok | ok
+vectors | ok | ok | ok | ok
+ffi | ok | ok | ok | ok
+rust | ok | ok | ok | ok
+cargo | ok | ok | ok | ok
+xcheck | ok | ok | ok | skipped (no PQZH in the set)
+fuzz | ok | ok | ok | ok
+gate | PASS | PASS | PASS | PASS

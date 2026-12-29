@@ -1,0 +1,7 @@
+# M4 mutants at commit e52b50998 (name | outcome | test)
+admitted-without-the-opening-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k held_handle_needs_its_record
+own-credit-under-an-unproven-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k no_value_under_unadmitted_version
+share-sealed-to-an-unchecked-kem-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k reseal_refuses_unauthenticated_rebuilder
+resealed-where-the-key-was-never-used | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k share_read_on_its_registry
+rebuilt-with-another-opening-key | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz3k rebuild_restores_the_key_of_its_record
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

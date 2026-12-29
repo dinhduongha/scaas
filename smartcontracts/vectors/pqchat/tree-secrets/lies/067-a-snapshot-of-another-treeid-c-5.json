@@ -1,0 +1,21 @@
+{
+  "name": "a snapshot of another treeId (C-5)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "treeOf()": {
+      "treeId": "0x817a7653b108c9c0457a04acef351e0cda27e0adfd6581d1e38114bd9f593df3",
+      "leaves": 4,
+      "used": 3,
+      "treeHash": "0x03a1097b53f8963cb7fce5a9b0a7861afd168767235704c1bf1b9a3e9ebf1fe4",
+      "genesisTreeHash": "0xe17e1df9553a508c8936d47dfd53f1921e9b4486d2a74f33c37686cbdaaea85b",
+      "sincePath": 0,
+      "owed": 0
+    }
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeHeadRoot",
+    "prepare": "TreeHeadRoot"
+  }
+}

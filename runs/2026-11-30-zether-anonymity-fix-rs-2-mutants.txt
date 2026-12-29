@@ -1,0 +1,7 @@
+# fix-rs-2 mutants at commit be015aada (name | outcome | test)
+circuit: no fee range check | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact fee_out_of_range_refused
+circuit: no amount range check | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact amount_out_of_range_refused
+circuit: the change note's owner free (in-pool transfer) | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact change_note_for_another_owner_refused
+circuit: the nullifier from rho, not the position (native and circuit) | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact nullifier_bound_to_position
+transcript: domain_size at the 32-bit width | survived | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact pool_transcript_pins_widths_and_equals_jellyfish
+5 mutants, 4 killed, 1 survived (0 killed elsewhere), 0 not loaded

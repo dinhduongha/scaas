@@ -1,0 +1,4 @@
+# rv-ci mutants at commit 64a28e355 (name | outcome | test)
+tgs-no-pool-selftest-copy | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'pool: a single-set --check'
+gs-ids-mismatch-silent | killed | python3 -I pqz-core/params/sets/gen_set.py n2304-kmax4096 --check
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

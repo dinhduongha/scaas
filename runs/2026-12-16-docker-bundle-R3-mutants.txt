@@ -1,0 +1,6 @@
+# R3 mutants at commit ba074643f (name | outcome | test)
+A-9: a deleted indexed file passes the path check (only directories refused) | killed | python3 -I docker/test_bundle.py static
+A-9: the archive's error ignored | killed | python3 -I docker/test_bundle.py static
+A-9: the extraction's error ignored | killed | python3 -I docker/test_bundle.py static
+A-9: --no-recursion dropped | killed | python3 -I docker/test_bundle.py static
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

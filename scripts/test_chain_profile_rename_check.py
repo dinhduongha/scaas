@@ -94,6 +94,10 @@ class Gate(unittest.TestCase):
         # a path exempt as a whole, and one not scanned at all (the node's mesh vectors keep `chain_profile`)
         self.assertEqual(G.hits({"TODO.md": "dev-profiles, the profile\n", "scaas-node/tests/x.rs": "profile\n"}), [])
         self.assertEqual(G.hits({"clients/scaas-sdk/src/user_profile/mod.rs": "the profile\n"}), [])
+        # a user profile's keychain item names (`scaas.profile.<id>.<part>`) pass; in a chain-only path they fail
+        kc = 'mine = [n for n in kc.items if n.startswith(f"scaas.profile.{work.id}.")]\n'
+        self.assertEqual(G.hits({"clients/scaas-sdk/bindings/python/test_smoke.py": kc}), [])
+        self.assertEqual(len(G.hits({"clients/scaas-rpc/src/x.rs": kc})), 1)
         # the CLI's profile commands (plan W6): its flags, group and handle pass; the bare word beside them fails
         cli = "clients/scaas-cli/src/main.rs"
         self.assertEqual(G.hits({cli: '"--profile-passphrase-fd", "profile", cx.profiles.list()\n'}), [])

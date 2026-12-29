@@ -1,0 +1,31 @@
+# public wraps Task A9 (plan 2026-12-04-public-wraps; PWR-0016, PWR-0014): deploy and the anvil e2e. UNAUDITED.
+
+## the change
+- smartcontracts/evm/script/DeployBase.sol: `_publicWrapsNone(f)`, PWR-0016's self-check, run by `_deployTokenFactory`
+  right after the factory's book rows: a fresh factory's `publicWraps(address(0))` answers six zeros, else the deploy
+  stops ("PWR-0016: a fresh factory's publicWraps answers six zeros"). No script creates a public wrap. Kinds 3 and 5
+  are enabled as today's deploy does (`setTokenKindEnabled` under DEPLOY_ZETHER / the PQZ deploy); nothing else changes:
+  `OpenFactoryLib` is deployed, linked and booked as `open_factory_lib` by the existing path (A1's larger library
+  passes it unchanged).
+- smartcontracts/evm/test/helpers/DeployHarness.sol: `publicWrapsNone(f)` exposes the check.
+- smartcontracts/evm/test/v2/PublicWrapsDeploy.t.sol (new): a full harness deploy leaves six zeros and passes the
+  check; the check refuses a stand-in factory answering a non-zero place, each of the six places in turn.
+- scaas-node/tests/e2e.rs `public_wraps_row_on_todays_release_is_refused_by_name` (ignored, anvil): the real
+  Deploy.s.sol (DEPLOY_ZETHER, today's kind 3 release without the hook) and its self-check; the node row with
+  relay_unsigned_public_wraps off: dead UNSIGNED_WRITE_NOT_PAID, nothing sent; on: the simulation reverts
+  PublicWrapUnsupported, the job dead by that name, nothing sent (the lane's nonce unchanged); six zeros after.
+  The lane runs with its own node store, as `main` gives every lane (start_with + a bootstrapped lane row): the A7
+  lane refuses a public-wraps job on a lane with no store ("no send row, no send"); a first run without one was dead by
+  that message, not by the contract's name.
+
+## red
+test/v2/PublicWrapsDeploy.t.sol with the check's `require` removed by hand:
+[FAIL: next call did not revert as expected] test_selfCheck_refusesAnyNonZeroPlace() (1 passed, 1 failed)
+
+## gates
+forge (default set, FOUNDRY_TEST=test/v2): PublicWrapsDeploy, ChainNeutral, LinkClosure | 0 | 11 passed, 0 failed
+script/test_deploybook.py | 0 | ok
+forge fmt --check (the three Solidity files) | 0
+forge build src (default out/, read by the ABI test) | 0
+e2e (anvil, CAPPED_MEM=6G): public_wraps_row_on_todays_release_is_refused_by_name, plain_rows_match_the_forge_abi | 0 |
+  2 passed, 0 failed

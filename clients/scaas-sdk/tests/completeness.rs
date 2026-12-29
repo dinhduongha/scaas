@@ -27,13 +27,18 @@ fn pairs() -> BTreeSet<(String, String)> {
     out
 }
 
-/// The Rust source of `module` (its file, or every file of its directory).
+/// The Rust source of `module` (its file, or every file under its directory).
 fn source(module: &str) -> String {
     let file = root(&format!("src/{module}.rs"));
     let mut s = std::fs::read_to_string(&file).unwrap_or_default();
-    if let Ok(dir) = std::fs::read_dir(root(&format!("src/{module}"))) {
-        for e in dir {
-            s.push_str(&std::fs::read_to_string(e.unwrap().path()).unwrap_or_default());
+    let mut dirs = vec![std::path::PathBuf::from(root(&format!("src/{module}")))];
+    while let Some(d) = dirs.pop() {
+        for e in std::fs::read_dir(d).into_iter().flatten() {
+            let p = e.unwrap().path();
+            match p.is_dir() {
+                true => dirs.push(p),
+                false => s.push_str(&std::fs::read_to_string(p).unwrap_or_default()),
+            }
         }
     }
     s
@@ -81,7 +86,15 @@ fn every_pair_has_one_entry_point() {
             e.function,
             e.module
         );
-        let features = ["evm", "account", "zether", "pqz", "dex", "admin"];
+        let features = [
+            "evm",
+            "account",
+            "zether",
+            "zether-anon",
+            "pqz",
+            "dex",
+            "admin",
+        ];
         assert!(
             features.contains(&e.feature),
             "{}: {}",
@@ -106,7 +119,46 @@ fn zether_and_pqz_pairs_are_apart() {
         }
         if e.module == "confidential" {
             assert_eq!(kinds.len(), 1, "{} mixes domain kinds", e.function);
-            assert_eq!(e.feature, *kinds.iter().next().unwrap(), "{}", e.function);
+            let of = e.feature.trim_end_matches("-anon");
+            assert_eq!(of, *kinds.iter().next().unwrap(), "{}", e.function);
         }
     }
+}
+
+/// A pair still [`PLANNED`] has no command: one whose call the CLI's table has belongs to `ENTRY_POINTS`.
+#[test]
+fn no_planned_pair_has_a_command() {
+    let calls = std::fs::read_to_string(root("../scaas-cli/src/calls.rs")).unwrap();
+    // the calls that would prepare or sign the pair, by the names the SDK gives them, of those the CLI's table has
+    let made = |s: &str, kind: &str| -> Vec<String> {
+        let mut name = String::new();
+        for (i, c) in s.trim_start_matches("UA").chars().enumerate() {
+            if c.is_ascii_uppercase() && i > 0 {
+                name.push('_');
+            }
+            name.push(c.to_ascii_lowercase());
+        }
+        let name = name.replace("auditor_u_a", "auditor_ua");
+        let mut all = vec![
+            format!("admin_ua_{name}"),
+            format!("sign_{kind}_{name}"),
+            format!("prepare_{name}"),
+        ];
+        all.retain(|f| calls.contains(&format!("::{f}\"")));
+        all
+    };
+    for (s, kind) in [
+        ("UASetAuditorUA", "gov_router"),
+        ("AuditorConsent", "zether"),
+        ("UABurn", "token"),
+    ] {
+        assert!(!made(s, kind).is_empty(), "control: {s} has a command");
+    }
+    // a call the table lists is its own pair's (`prepare_pqz_roll_over` signs `UAPqzRollOver`)
+    let listed = |f: &String| ENTRY_POINTS.iter().any(|e| e.function == f);
+    let built: Vec<_> = PLANNED
+        .iter()
+        .filter(|(s, k)| made(s, k).iter().any(|f| !listed(f)))
+        .collect();
+    assert!(built.is_empty(), "PLANNED pairs with a command: {built:?}");
 }

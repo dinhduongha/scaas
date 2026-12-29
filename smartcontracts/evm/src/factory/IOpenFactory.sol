@@ -119,8 +119,9 @@ interface IOpenFactory is IAdmin {
     error ChainAlreadyConfigured();
     /// @notice A creation by the chain's router (S3) whose `subject()` is 0: the router names no signer.
     error RouterSubjectZero();
-    /// @notice The chain can prove its genesis hash (`BLOCKHASH(0)`, EIP-2935) and `given` is not it.
-    error ChainUidNotGenesis(bytes32 given, bytes32 provable);
+    /// @notice The chain can prove its genesis hash (`BLOCKHASH(0)`, EIP-2935) and `given` is not `expected`, the derived
+    ///         word of that genesis hash and `block.chainid` (NET-ALL-0022).
+    error ChainUidNotGenesis(bytes32 given, bytes32 expected);
     /// @notice The reference block's hash on this chain is not `given` (`actual` 0: the chain cannot answer).
     error RefBlockMismatch(uint256 refBlock, bytes32 given, bytes32 actual);
     /// @notice The CREATE3 proxy's `CREATE` of the instance failed (it answers success there, Fable P2-5).
@@ -156,7 +157,7 @@ interface IOpenFactory is IAdmin {
     error EnvUnknown(uint32 domain, uint16 envVersion);
     error EnvAlreadyPublished(uint32 domain, uint16 envVersion);
     /// @notice `libs` and `libCodeHashes` of different lengths, a library code hash that pins nothing (`0` or
-    ///         `keccak256("")`), more than 4 `deps`, 2 `params` or 32 `libs` (`MAX_LIBS`, the node's decode bound).
+    ///         `keccak256("")`), more than 7 `deps`, 2 `params` or 32 `libs` (`MAX_LIBS`, the node's decode bound).
     error EnvInvalid();
     /// @notice A linked library of the env does not have its published code hash (checked at each release deployment).
     error LibraryCodeHashMismatch(address library_, bytes32 expected, bytes32 got);
@@ -271,8 +272,8 @@ interface IOpenFactory is IAdmin {
     function revokeApproval(bytes32 key, bytes32 chainUid_) external;
     function approvalOf(bytes32 key) external view returns (Approval memory);
 
-    /// @notice Admin only, direct only (before it the factory has no router), once (chain-neutral spec §3.1): this chain's `chain_uid` (≠ 0; its genesis hash whenever the
-    ///         EVM can prove it: `ChainUidNotGenesis`), the notice period (≤ `MAX_NOTICE_PERIOD`), the router (0 with
+    /// @notice Admin only, direct only (before it the factory has no router), once (chain-neutral spec §3.1): this chain's `chain_uid` (≠ 0; the derived word of its genesis
+    ///         hash and chain id whenever the EVM can prove the genesis, NET-ALL-0022: `ChainUidNotGenesis`), the notice period (≤ `MAX_NOTICE_PERIOD`), the router (0 with
     ///         `govRouterCodeHash` 0 = none; else its code hash must be `govRouterCodeHash`, `CodeHashMismatch`; its
     ///         `chainUid()` must be `chainUid_`; its `registry()` an account with code, `RouterRegistryInvalid`; its
     ///         `smartKeyCloneHash()` its registry's, `SmartKeyCloneHashMismatch`: spec §13.3, §13.4) and a reference block
@@ -424,6 +425,34 @@ interface IOpenFactory is IAdmin {
     function createTokenUnregistered(TokenKind kind, address implementation, bytes calldata initArgs, bytes32 salt)
         external
         returns (address token);
+
+    // ------------------------------------------------------------------ public wraps (CTR-TOK-0032, PWR-0003)
+
+    /// The public wrap kinds, an enum of its own: `TokenKind` 0 is `NORMAL`.
+    enum PublicWrapKind {
+        ZETHER, // 0, the default: kind 3 WRAPPED_ZETHER
+        PQZ // 1: kind 5 WRAPPED_PQZ
+    }
+
+    /// Anyone. Creates the public wraps of `underlying` of `kind` that do not exist yet, in the order d = 0, 2, 6, as
+    /// many as the call's gas allows, and returns the three addresses; address(0) where no public wrap of that d is
+    /// possible for this underlying, or where the call stopped for gas before it. A call that creates nothing reverts:
+    /// a caller repeats until a simulated call reverts PublicWrapsComplete, and does not send that one.
+    function createPublicWraps(address underlying, PublicWrapKind kind) external returns (address[3] memory wraps);
+
+    /// The public wraps of `underlying` that exist: [Zether d=0, d=2, d=6, PQZ d=0, d=2, d=6]; address(0) = not created,
+    /// or not possible on this chain. Never a predicted address.
+    function publicWraps(address underlying) external view returns (address[6] memory wraps);
+
+    /// The kind's latest release has no public-wrap hook (it predates PWR-0008: no `publicWrapGas()`).
+    error PublicWrapUnsupported(TokenKind kind, uint64 version);
+    /// The release's `publicWrapConfig(underlying, decimals)` failed with no data, or answered no ABI `bytes`.
+    error PublicWrapConfigFailed(TokenKind kind, uint64 version, uint8 decimals);
+    /// Something is missing and the gas left is under the release's reserve before the first creation: nothing created.
+    error PublicWrapGasLow(uint256 reserve);
+    /// Nothing can be created: every wrap of the kind exists for this underlying, or the remaining ones are impossible.
+    error PublicWrapsComplete();
+    // Existing, reused by the reserve read of PWR-0005 step 2: error ProbeGasLow(uint256 gasLeft);
 
     /// @notice CREATE3 (chain-neutral spec §4.2): one view for every path; the address says nothing about the version,
     ///         the code or the configuration on a chain (read `infoOf` and the instance per chain).

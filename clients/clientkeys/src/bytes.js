@@ -91,11 +91,30 @@ function tupleTypes(t) {
   return out;
 }
 
+/** `T[k]`: `[T, k]`, else null. */
+const fixedArray = (t) => {
+  const m = /^(.*)\[(\d+)\]$/.exec(t);
+  return m ? [m[1], Number(m[2])] : null;
+};
 const isDynamic = (t) =>
-  t === "bytes" || t === "string" || t.endsWith("[]") || (t.startsWith("(") && tupleTypes(t).some(isDynamic));
-const headSize = (t) => (t.startsWith("(") && !isDynamic(t) ? tupleTypes(t).reduce((n, m) => n + headSize(m), 0) : 32);
+  t === "bytes" ||
+  t === "string" ||
+  t.endsWith("[]") ||
+  (fixedArray(t) !== null && isDynamic(fixedArray(t)[0])) ||
+  (t.startsWith("(") && tupleTypes(t).some(isDynamic));
+const headSize = (t) => {
+  if (isDynamic(t)) return 32;
+  const f = fixedArray(t);
+  if (f) return f[1] * headSize(f[0]);
+  return t.startsWith("(") ? tupleTypes(t).reduce((n, m) => n + headSize(m), 0) : 32;
+};
 
 function encodeOne(t, v) {
+  const f = fixedArray(t);
+  if (f) {
+    if (!Array.isArray(v) || v.length !== f[1]) throw new Error(`${t}: not ${f[1]} items`);
+    return abiEncode(Array(f[1]).fill(f[0]), v);
+  }
   if (t.endsWith("[]")) {
     const inner = t.slice(0, -2);
     return concatBytes(
@@ -121,7 +140,7 @@ function encodeOne(t, v) {
   throw new Error(`unsupported ABI type ${t}`);
 }
 
-/** `abi.encode`: uintN, bool, address, bytesN, bytes, string (UTF-8), `T[]` and tuples written `(t1,t2,...)`, nested and dynamic ones too. */
+/** `abi.encode`: uintN, bool, address, bytesN, bytes, string (UTF-8), `T[]`, `T[k]` and tuples written `(t1,t2,...)`, nested and dynamic ones too. */
 export function abiEncode(types, values) {
   const heads = [];
   const tails = [];

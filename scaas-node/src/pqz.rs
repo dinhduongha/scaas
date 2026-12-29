@@ -96,6 +96,9 @@ fn debit_row(w: &Work) -> Option<&'static Row> {
     typed::verdict_slot(r).map(|_| r)
 }
 
+/// A payment's named inputs of its statement view (ABS-0010): the arguments, then the auditor it names.
+const PAYMENT: &[&str] = &["args", "auditorUA", "auditorKeyVersion", "auditorCheck"];
+
 /// The token's statement view of a PQZ debit row and its named inputs before `binding` (the forge artifact's ABI,
 /// `tests::views_are_the_contracts`).
 fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
@@ -103,17 +106,17 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
     Some(match row {
         "UAPqzTransferSingle" | "UAPqzTransferSingleCompact" => (
             format!(
-                "transferSingleStatement({},bytes32)",
+                "transferSingleStatement({},bytes32,uint64,uint8,bytes32)",
                 typed::abi_of("PqzTransferArgs")
             ),
-            &["args"],
+            PAYMENT,
         ),
         "UAPqzTransfer" | "UAPqzTransferCompact" => (
             format!(
-                "transferStatement({},bytes32)",
+                "transferStatement({},bytes32,uint64,uint8,bytes32)",
                 typed::abi_of("PqzMultiArgs")
             ),
-            &["args"],
+            PAYMENT,
         ),
         "UAPqzUnshield" => (
             format!("burnStatement({b},uint256,bytes32,bytes32)"),
@@ -122,6 +125,24 @@ fn view_of(row: &str) -> Option<(String, &'static [&'static str])> {
         "UAPqzUnshieldUnwrap" => (
             format!("unshieldUnwrapStatement({b},{u},bytes32)"),
             &["args", "unwrap"],
+        ),
+        // PTX-0033: the taxed payment's statement
+        "UAPqzPayWithTax" => (
+            format!(
+                "taxStatement({},bytes32,uint64,uint8,bytes32)",
+                typed::abi_of("PqzPayWithTaxArgs")
+            ),
+            PAYMENT,
+        ),
+        // PQP-0020, PQP-0061: step 1 of the pool's hidden deposit, the commitment and delivery beside op 1's `args`
+        "UAPqzPoolDepositHidden" => (
+            format!(
+                "poolDepositHiddenStatement({},{},{},bytes32)",
+                typed::abi_of("PqzTransferArgs"),
+                typed::abi_of("PqzPoolDigest"),
+                typed::abi_of("PqzPoolDelivery")
+            ),
+            &["args", "commitment", "delivery"],
         ),
         _ => return None,
     })
@@ -137,8 +158,10 @@ fn hex(b: &[u8]) -> String {
 }
 
 /// The statement the token's own view builds for debit `row`'s named arguments and its envelope's binding, and `op` as the
-/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient` or `unwrap`, `binding`; the sol types'
-/// serde form, small uints as numbers). `None`: the view refused the op (its own refusal; the entry's simulation names it).
+/// reference verifier reads it (scaas-pqz-verifier `Op`: `args`, `amount` / `recipient`, `unwrap` or a payment's named auditor, `binding`; the sol types'
+/// serde form, small uints as numbers). A pool row's `op` (`commitment` / `delivery`) is built the same way but never sent:
+/// the reference verifier has no pool entry and the node fetches none ([`Verifier::fill`], NODE-JOB-0034). `None`: the view
+/// refused the op (its own refusal; the entry's simulation names it).
 async fn statement_of(
     chain: &Chain,
     token: alloy::primitives::Address,
@@ -175,7 +198,13 @@ async fn statement_of(
             SimError::Transport(e) => Refusal::Transport(format!("envelopeBinding(): {e}")),
             SimError::Revert(e) => Refusal::Policy(format!("envelopeBinding(): {e}")),
         })?;
-    let (sig, names) = view_of(row.name).expect("a debit row has a statement view");
+    // `tests::views_are_the_contracts` holds every debit row to a view; a row without one is refused, never a panic on the lane
+    let (sig, names) = view_of(row.name).ok_or_else(|| {
+        Refusal::Policy(format!(
+            "PQZ_VIEW_UNKNOWN: {} has no statement view on this node",
+            row.name
+        ))
+    })?;
     let (mut params, mut op) = (Vec::new(), Map::new());
     op.insert("entry".into(), json!(row.entry));
     for n in names {
@@ -233,6 +262,15 @@ pub async fn fee_check(
     let md = e.saturating_sub(tx).saturating_sub(U256::from(vf));
     Err(Refusal::Transport(fee_mismatch(p, e, tx, vf, md)))
 }
+
+/// The end of a fill's refusal on a node with no verdict source (NODE-JOB-0022): back in the queue on the lane until the deadline,
+/// a 400 at the gateway's door (the fill's rule class, as before the wait).
+pub const NO_SOURCE: &str = "no [pqz_verifier] endpoints on this node";
+
+/// The start of a pool entry's refusal without a usable verdict of its own (NODE-JOB-0034, the Fable review's C-1): no
+/// source can serve it, so it waits on the lane as a sourceless job does and is a 400 at the gateway's door (the re-review's
+/// F1-1; job-api.md).
+pub const POOL_OWN_VERDICT: &str = "PQZ_VERDICT_MISSING: a pool entry's verdict is the job's own";
 
 /// The `PQZ_FEE_MISMATCH` reason (spec §10): what was proved, the token's word and its three terms.
 pub fn fee_mismatch(p: u64, e: U256, tx: U256, vf: u64, md: U256) -> String {
@@ -299,13 +337,18 @@ impl Verifier {
                 w.to, c.pqzVerifierEpoch
             )));
         }
-        let psid = chain
-            .call_view(w.to, IPqzToken::proofSystemIdCall {})
-            .await
-            .map_err(|e| match e {
-                SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
-                SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
-            })?;
+        // PTX-0021: a taxed payment's verdict carries the tax id, from the token's own view
+        let psid = if row.name == "UAPqzPayWithTax" {
+            chain
+                .call_view(w.to, IPqzToken::proofSystemIdTaxCall {})
+                .await
+        } else {
+            chain.call_view(w.to, IPqzToken::proofSystemIdCall {}).await
+        }
+        .map_err(|e| match e {
+            SimError::Transport(e) => Refusal::Transport(format!("proofSystemId(): {e}")),
+            SimError::Revert(e) => Refusal::Policy(format!("proofSystemId(): {e}")),
+        })?;
         // the op's own refusal (expired, malformed, a stale key version): the entry's simulation names it, never with a verdict
         let Some((statement, op)) = statement_of(chain, w.to, row, &vals).await? else {
             return Ok(());
@@ -325,6 +368,21 @@ impl Verifier {
         let usable = |v: &PqzVerdictArgs| {
             v.epoch == c.pqzVerifierEpoch && v.valid_until >= now() + self.cfg.valid_margin_secs
         };
+        // NODE-JOB-0034 (the Fable review's C-1): `POST /v1/pqz-verdict` serves the debits only, so a pool entry's
+        // verdict is the job's own: without a usable one, no request and no renewal; the job waits as NODE-JOB-0022's
+        // sourceless job does (zero sends, to its envelope's deadline)
+        if row.entry.starts_with("mtxPool") && !job.as_ref().is_some_and(usable) {
+            return Err(Refusal::Transport(format!(
+                "{POOL_OWN_VERDICT} until NODE-JOB-0034 (the job's: {}); nothing is asked of /v1/pqz-verdict",
+                match &job {
+                    Some(x) => format!(
+                        "epoch {} until {}, the token's epoch {}",
+                        x.epoch, x.valid_until, c.pqzVerifierEpoch
+                    ),
+                    None => "none".into(),
+                }
+            )));
+        }
         // a fetch, and one re-fetch on a mismatch (spec §11.1); a job's own verdict is the first answer
         let (mut v, mut fetches) = (job.clone(), if job.is_some() { 1 } else { 2 });
         while !v.as_ref().is_some_and(usable) {
@@ -335,10 +393,15 @@ impl Verifier {
                 ),
                 None => "the job names no pqz_verdict".into(),
             };
+            // NODE-JOB-0022 (owner 2026-12-03): no source, the job waits, zero sends, to its envelope's deadline (`dead` only past
+            // it, the lane's check before the fill); a job whose own verdict ran out waits as `PQZ_VERDICT_EXPIRED`. The gateway
+            // answers it 400 as before ([`NO_SOURCE`])
             if self.cfg.endpoints.is_empty() {
-                return Err(Refusal::Policy(format!(
-                    "PQZ_VERDICT_MISSING: {why}; no [pqz_verifier] endpoints on this node"
-                )));
+                let code = match &v {
+                    Some(x) if x.epoch == c.pqzVerifierEpoch => "PQZ_VERDICT_EXPIRED",
+                    _ => "PQZ_VERDICT_MISSING",
+                };
+                return Err(Refusal::Transport(format!("{code}: {why}; {NO_SOURCE}")));
             }
             if fetches == 0 {
                 return Err(Refusal::Transport(format!(
@@ -539,7 +602,8 @@ mod tests {
     /// The views the node rebuilds a verdict from are the contract's: the forge artifact's selectors (`out/`, T45's ABI; group 3h
     /// T59: the three args tuples with `ownTag`, the four statement views moved, 0x3a3bb45a -> 0x931415ee, 0xffdee909 -> 0x8a2161ba,
     /// 0x23a72649 -> 0xda8c9eed, 0xf4834cb9 -> 0x8e4ccf2e; the three-key model (CTR-PQZ-0040): `uFrom` and the two `PqzOpening` in
-    /// `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f).
+    /// `PqzTransferArgs`, 0x931415ee -> 0x50f9be2f; ABS-0010: the payments' views take the named auditor, 0x50f9be2f ->
+    /// 0x422d9eb6, 0x8a2161ba -> 0xd70229ff, `taxStatement` 0x44df76d2 -> 0x08a51b58).
     #[test]
     fn views_are_the_contracts() {
         assert_eq!(
@@ -551,20 +615,35 @@ mod tests {
             [0x1f, 0x3b, 0x28, 0xf2]
         );
         assert_eq!(
+            IPqzToken::proofSystemIdTaxCall::SELECTOR,
+            [0xd4, 0xfe, 0x0b, 0x9b]
+        );
+        assert_eq!(
             IPqzToken::envelopeBindingCall::SELECTOR,
             [0x35, 0xad, 0x08, 0xaa]
         );
-        for (row, sel) in [
-            ("UAPqzTransferSingle", [0x50, 0xf9, 0xbe, 0x2f]),
-            ("UAPqzTransferSingleCompact", [0x50, 0xf9, 0xbe, 0x2f]),
-            ("UAPqzTransfer", [0x8a, 0x21, 0x61, 0xba]),
-            ("UAPqzTransferCompact", [0x8a, 0x21, 0x61, 0xba]),
+        const VIEWS: [(&str, [u8; 4]); 8] = [
+            ("UAPqzTransferSingle", [0x42, 0x2d, 0x9e, 0xb6]),
+            ("UAPqzTransferSingleCompact", [0x42, 0x2d, 0x9e, 0xb6]),
+            ("UAPqzTransfer", [0xd7, 0x02, 0x29, 0xff]),
+            ("UAPqzTransferCompact", [0xd7, 0x02, 0x29, 0xff]),
             ("UAPqzUnshield", [0xda, 0x8c, 0x9e, 0xed]),
             ("UAPqzUnshieldUnwrap", [0x8e, 0x4c, 0xcf, 0x2e]),
-        ] {
+            // PQP-0020, PQP-0061 (pqz-pool L2 review C-1): the hidden deposit's step 1, the commitment and delivery beside op 1's
+            ("UAPqzPoolDepositHidden", [0xfe, 0x15, 0x70, 0x8b]),
+            // PTX-0033 (pqz-tax C8): the taxed payment's, `IPqzTaxedPayment.taxStatement`
+            ("UAPqzPayWithTax", [0x08, 0xa5, 0x1b, 0x58]),
+        ];
+        for (row, sel) in VIEWS {
             let v = statement_view(row).unwrap_or_else(|| panic!("{row}: no statement view"));
             assert_eq!(keccak256(v.as_bytes())[..4], sel, "{row}: {v}");
         }
+        // every row of the table that takes a verdict has its view here, and no other row does
+        let mut ours = VIEWS.map(|v| v.0).to_vec();
+        let mut debits = crate::typed::testkit::pqz_debits();
+        ours.sort();
+        debits.sort();
+        assert_eq!(debits, ours, "a debit row without a pinned statement view");
         assert_eq!(statement_view("UAShield"), None);
     }
 
@@ -649,7 +728,7 @@ mod tests {
             let sig = alloy::hex::decode(&r["signature"].as_str().unwrap()[2..]).unwrap();
             assert!(crate::typed::recovers(ua, &sig, verifier), "{}", r["form"]);
         }
-        assert_eq!(rows.len(), 22);
+        assert_eq!(rows.len(), 23); // T1c (0ccb2770c): + DISCLOSE-AUDITOR, M4-on leg 1 (F-PQP-7)
     }
 
     /// A verifier endpoint: `mode` 0 answers a verdict, 1 answers after a second (past the test's timeout), 2 answers 422; counting

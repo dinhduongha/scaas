@@ -109,10 +109,10 @@ fn entry(rows: &Value, k: &ZetherKey, e: &Value) -> Value {
     v
 }
 
-/// The words of an entry's auditor key (CTR-ZTH-0095): `modes`, the entry's `entryAuditorEpoch` word, the key words of its
+/// The words of an entry's auditor key (CTR-ZTH-0095): `modes`, the entry's two auditor words (ABS-0008), the key words of its
 /// epoch (the main token's only epoch, 0: the current key).
 fn aud_words(rows: &Value, e: &Value) -> Value {
-    json!({"modes": rows["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": rows["auditorKeyWords"]})
+    json!({"modes": rows["modes"], "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": rows["auditorKeyWords"]})
 }
 
 fn row<'a>(rows: &'a Value, name: &str) -> &'a Value {
@@ -283,6 +283,51 @@ fn openings_for_the_receiver_and_the_auditor_verify() {
     assert_eq!(opened, (3, 3), "bob's three legs, the three audited legs");
 }
 
+/// ABS-0016, ZTX-0032: the auditor's read of a whole entry over the forge rows, ordinary and taxed, to the shared auditor and to
+/// a listed one: the amounts paid, the recorded auditor and the tax record's public parts, with one use of the key and no
+/// opening beside them. A refused row leaves the key unused, and the row it differs from is accepted.
+#[test]
+fn auditor_read_answers_or_refuses_its_rows() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let by = |r: &Value| handle(&w, r["key"].as_str().unwrap());
+    let accepted = rows["auditorRead"].as_array().unwrap();
+    for r in accepted {
+        let before = key_uses();
+        let o = call(&by(r), "auditorRead", &r["request"]).unwrap();
+        assert_eq!(o, r["answer"], "{}", r["name"]);
+        if cfg!(feature = "vectors") {
+            assert_eq!(key_uses(), before + 1);
+        }
+    }
+    let taxed = |r: &&Value| !r["answer"]["tax"].is_null();
+    let listed = |r: &&Value| r["answer"]["auditor"]["epoch"].is_null();
+    assert_eq!(accepted.iter().filter(taxed).count(), 4);
+    assert_eq!(accepted.iter().filter(listed).count(), 4);
+    let refusals = rows["auditorReadRefused"].as_array().unwrap();
+    assert_eq!(refusals.len(), 8);
+    for r in refusals {
+        assert!(accepted.iter().any(|a| a["name"] == r["twin"]), "its twin");
+        assert_eq!(r["error"], "UAArgument");
+        let what = r["name"].as_str().unwrap();
+        refused(what, &by(r), "auditorRead", &r["request"]);
+    }
+}
+
+/// ABS-0016: a leg above the caller's bound is reported beside the ones that open, and has no amount.
+#[test]
+fn auditor_read_reports_a_leg_above_the_bound() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let r = rows["auditorRead"].as_array().unwrap();
+    let r = r.iter().find(|r| !r["answer"]["tax"].is_null()).unwrap();
+    let low = with(r["request"].clone(), json!({"boundBits": 9})); // the net is 1000
+    let o = call(&handle(&w, "auditor"), "auditorRead", &low).unwrap();
+    let mut want = r["answer"].clone();
+    want["legs"][0] = json!({"toUA": want["legs"][0]["toUA"], "aboveBound": true});
+    assert_eq!(o, want);
+}
+
 /// The holder's sealed balance-cache box (`seal_balance_cache`) of its one entry `<UA>:<token>` (T15l, Fable P3-1).
 fn cache_box(k: &ZetherKey, rows: &Value, balance: u64, acc_seq: u64) -> Value {
     let id = format!(
@@ -315,7 +360,8 @@ fn debits_over_the_words_verify() {
     let y_bob = hw(&bob.y());
     let v = with(
         acct(&rows, &alice, row(&rows, "alice")),
-        json!({"validUntilBlock": 1000, "yAud": rows["auditorY"]}),
+        json!({"validUntilBlock": 1000, "yAud": rows["auditorY"], "auditorUA": hw(&handle(&w, "auditor").ua()),
+            "auditorCheck": 0}),
     );
     let seq = row(&rows, "alice")["view"]["accSeq"].as_u64().unwrap();
     let bx = |b: u64| cache_box(&alice, &rows, b, seq);
@@ -378,11 +424,65 @@ fn debits_over_the_words_verify() {
         v,
         json!({"amount": 5, "recipient": "0x00000000000000000000000000000000000b0c00", "cacheBox": bx(843)}),
     );
-    b.as_object_mut().unwrap().remove("yAud");
+    for f in ["yAud", "auditorUA", "auditorCheck"] {
+        b.as_object_mut().unwrap().remove(f);
+    }
     assert!(verified(
         "verifyBurn",
         &call(&alice, "proveBurn", &b).unwrap()
     ));
+}
+
+/// Two debits of one request through the product's door: every form draws anew, so no point and no word of one proof is in the
+/// other. A burn has no salt: its statement is the same, and the nonces are all that differ.
+#[test]
+fn two_debits_of_one_request_share_no_nonce() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let (alice, bob) = (handle(&w, "alice"), handle(&w, "bob"));
+    let seq = row(&rows, "alice")["view"]["accSeq"].as_u64().unwrap();
+    let v = with(
+        acct(&rows, &alice, row(&rows, "alice")),
+        json!({"validUntilBlock": 1000, "cacheBox": cache_box(&alice, &rows, 843, seq)}),
+    );
+    let audited = with(
+        v.clone(),
+        json!({"yAud": rows["auditorY"], "auditorUA": hw(&handle(&w, "auditor").ua()), "auditorCheck": 0}),
+    );
+    let y_bob = hw(&bob.y());
+    for (cmd, verify, req) in [
+        (
+            "proveTransfer",
+            "verifyTransfer",
+            with(audited.clone(), json!({"yTo": y_bob, "amount": 10})),
+        ),
+        (
+            "proveTransferMulti",
+            "verifyTransferMulti",
+            with(
+                audited,
+                json!({"mode": "compact", "recipients": [{"yTo": y_bob, "amount": 4}]}),
+            ),
+        ),
+        (
+            "proveBurn",
+            "verifyBurn",
+            with(
+                v,
+                json!({"amount": 5, "recipient": "0x00000000000000000000000000000000000b0c00"}),
+            ),
+        ),
+    ] {
+        let [a, b] = [(); 2].map(|()| call(&alice, cmd, &req).unwrap());
+        assert!(verified(verify, &a) && verified(verify, &b), "{cmd}");
+        let same = a["statement"] == b["statement"];
+        assert_eq!(same, cmd == "proveBurn", "{cmd}: the salts of two debits");
+        let (x, y) = (h(&a["proof"]), h(&b["proof"]));
+        assert_eq!(x.len(), y.len());
+        for (i, (x, y)) in x.chunks(128).zip(y.chunks(128)).enumerate() {
+            assert_ne!(x, y, "{cmd}: part {i} of two proofs repeated");
+        }
+    }
 }
 
 #[test]
@@ -563,7 +663,8 @@ fn residual_control_consistent_fabricated_words_are_decrypted() {
     let alice = handle(&w, "alice");
     let y = decode_point::<Bls12381>(&alice.y()).unwrap();
     let ct =
-        zether_prover::elgamal::encrypt(&y, 5, &zether_prover::curve::Fr::<Bls12381>::from(9u64));
+        zether_prover::elgamal::encrypt(&y, 5, &zether_prover::curve::Fr::<Bls12381>::from(9u64))
+            .unwrap();
     let kk = zether_prover::curve::keccak256;
     let add = |a: &[u8; 32], i: u8| {
         let mut o = *a;
@@ -625,7 +726,7 @@ fn auditor_handles_read_their_own_epoch_only() {
                         entry(&rows, k, e),
                         json!({"token": ep["token"], "kind": "auditor", "index": j}),
                     ),
-                    json!({"modes": ep["modes"], "entryAuditorEpoch": e["entryAuditorEpoch"], "auditorKeyWords": keys(epoch)}),
+                    json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"], "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": keys(epoch)}),
                 )
             };
             let o = call(mine, "openDisclosure", &v(mine)).unwrap();
@@ -645,4 +746,149 @@ fn auditor_handles_read_their_own_epoch_only() {
         }
     }
     assert_eq!(opened, [1, 3]);
+    // ABS-0008: a listed auditor's entries, its key at its list entry, for its handle alone and not the shared one's
+    for e in ep["listed"].as_array().unwrap() {
+        let v = |k: &ZetherKey| {
+            with(
+                with(
+                    entry(&rows, k, e),
+                    json!({"token": ep["token"], "kind": "auditor", "index": 0}),
+                ),
+                json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"],
+                    "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": ep["auditorKeyWordsListed"]}),
+            )
+        };
+        let o = call(&old, "openDisclosure", &v(&old)).unwrap();
+        assert_eq!(o["amount"], e["amounts"][0].as_u64().unwrap().to_string());
+        refused("the shared auditor", &new, "openDisclosure", &v(&new));
+    }
+}
+
+/// ABS-0008 at the facade's door: a token created with an auditor list never has an entry read as "the shared auditor's" for
+/// want of a word. Each case one change of an entry the handle opens (the control), refused with the key unused: a word not
+/// supplied, both zero, the shared bit gone, a UA beside it; and on a token without a list, a UA or the bit. A UA whose key
+/// is not the one supplied is refused too, for a listed entry.
+#[test]
+fn an_entry_that_names_no_auditor_or_two_is_refused() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let ep = &rows["epochs"];
+    let (old, new) = (handle(&w, "auditor"), handle(&w, "dave"));
+    let zero = hw(&[0; 32]);
+    let of = |k: &ZetherKey, e: &Value, words: &str| {
+        with(
+            with(
+                entry(&rows, k, e),
+                json!({"token": ep["token"], "kind": "auditor", "index": 0}),
+            ),
+            json!({"modes": ep["modes"], "entryAuditorMeta": e["entryAuditorMeta"],
+                "entryAuditorUA": e["entryAuditorUA"], "auditorKeyWords": ep[words]}),
+        )
+    };
+    let bit = |w: &Value, byte: usize, to: u8| {
+        let mut b = h(w);
+        b[31 - byte] = to;
+        json!(hw(&b))
+    };
+    let one = |k: &ZetherKey, ok: &Value, what: &str, f: &str, to: Option<Value>| {
+        assert!(call(k, "openDisclosure", ok).is_ok(), "{what}: control");
+        let mut v = ok.clone();
+        match to {
+            Some(x) => v[f] = x,
+            None => drop(v.as_object_mut().unwrap().remove(f)),
+        }
+        refused(what, k, "openDisclosure", &v);
+    };
+    // a shared entry of the current epoch
+    let shared = of(&new, &ep["entries"][1], "auditorKeyWords");
+    let meta = &shared["entryAuditorMeta"];
+    let ua = json!(hw(&old.ua()));
+    one(&new, &shared, "no meta word", "entryAuditorMeta", None);
+    one(&new, &shared, "no UA word", "entryAuditorUA", None);
+    let cases = [
+        ("a zero answer", "entryAuditorMeta", json!(zero)),
+        ("no shared bit", "entryAuditorMeta", bit(meta, 5, 0)),
+        ("a UA beside it", "entryAuditorUA", ua),
+        ("a token without a list", "modes", bit(&ep["modes"], 26, 0)),
+    ];
+    for (what, f, to) in cases {
+        one(&new, &shared, what, f, Some(to));
+    }
+    // a listed entry
+    let listed = of(&old, &ep["listed"][0], "auditorKeyWordsListed");
+    let cases = [
+        ("no UA", "entryAuditorUA", json!(zero)),
+        (
+            "the shared bit",
+            "entryAuditorMeta",
+            bit(&json!(zero), 5, 1),
+        ),
+        ("another listed UA", "entryAuditorUA", json!(hw(&new.ua()))),
+        (
+            "another key",
+            "auditorKeyWords",
+            ep["auditorKeyWords"].clone(),
+        ),
+    ];
+    for (what, f, to) in cases {
+        one(&old, &listed, what, f, Some(to));
+    }
+}
+
+/// ABS-0011: a direct payment's statement carries the tagged word of its auditor and flag, a relayed one the envelope's; the
+/// words are not to be asked for. An auditor whose UA is not the key's, a flag above 2, or a field without the copy is refused.
+#[test]
+fn a_payment_binds_the_auditor_it_names() {
+    unlock();
+    let (rows, w) = (rows(), wallet());
+    let (alice, bob, aud) = (
+        handle(&w, "alice"),
+        handle(&w, "bob"),
+        handle(&w, "auditor"),
+    );
+    let seq = row(&rows, "alice")["view"]["accSeq"].as_u64().unwrap();
+    let v = with(
+        acct(&rows, &alice, row(&rows, "alice")),
+        json!({"validUntilBlock": 1000, "yAud": rows["auditorY"], "auditorUA": hw(&aud.ua()), "auditorCheck": 0,
+            "yTo": hw(&bob.y()), "amount": 10, "cacheBox": cache_box(&alice, &rows, 843, seq)}),
+    );
+    let word = |v: &Value| {
+        let t = call(&alice, "proveTransfer", v).unwrap();
+        assert!(verified("verifyTransfer", &t));
+        // the header after the version tag: word 6
+        h(&t["statement"])[6 * 32..7 * 32].to_vec()
+    };
+    let tagged = |check: u8| {
+        let mut flag = [0u8; 32];
+        flag[31] = check;
+        let tag = scaas_ua::keccak256(b"SCAAS-ZETHER-AUDITOR-V1");
+        scaas_ua::keccak256(&[tag, aud.ua(), flag].concat()).to_vec()
+    };
+    assert_eq!(word(&v), tagged(0));
+    assert_eq!(
+        word(&with(v.clone(), json!({"auditorCheck": 2}))),
+        tagged(2)
+    );
+    let relayed = with(v.clone(), json!({"envelopeBinding": hw(&[7; 32])}));
+    assert_eq!(word(&relayed), [7; 32], "relayed: the envelope's");
+    let mut bare = v.clone();
+    for f in ["yAud", "auditorUA", "auditorCheck"] {
+        bare.as_object_mut().unwrap().remove(f);
+    }
+    for (what, x) in [
+        (
+            "another UA",
+            with(v.clone(), json!({"auditorUA": hw(&bob.ua())})),
+        ),
+        ("no UA", with(v.clone(), json!({"auditorUA": hw(&[0; 32])}))),
+        ("a flag of 3", with(v.clone(), json!({"auditorCheck": 3}))),
+        (
+            "the word asked for",
+            with(v.clone(), json!({"unwrapBinding": hw(&tagged(0))})),
+        ),
+        ("no copy", with(bare, json!({"auditorUA": hw(&aud.ua())}))),
+    ] {
+        let got = call(&alice, "proveTransfer", &x).err();
+        assert_eq!(got, Some(Error::Argument), "{what}");
+    }
 }

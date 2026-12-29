@@ -59,6 +59,14 @@ pub trait Chain: Send + Sync {
         data: Bytes,
     ) -> Result<Bytes, ChainError>;
     async fn code(&self, node: usize, block: Block, at: Address) -> Result<Bytes, ChainError>;
+    /// The word at `slot` of `at`'s storage.
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError>;
 }
 
 /// The longest one RPC read may take; past it the node counts as not answering, so the request fails over (Fable R-1).
@@ -89,8 +97,9 @@ impl Rpc {
         Self::connect_within(urls, chain_id, RPC_TIMEOUT).await
     }
 
-    /// As [`Rpc::connect`], and every endpoint's block 0 is the pinned `chain_uid` (T13 S11, CLI-RPC-0003: the pool's identity
-    /// check, run at start; an endpoint without block 0 is refused, `ChainIdentityUnreadable`). The service starts with this.
+    /// As [`Rpc::connect`], and every endpoint's block 0 hash, with `chain_id`, derives the pinned `chain_uid` (NET-ALL-0022; T13
+    /// S11, CLI-RPC-0003: the pool's identity check, run at start; an endpoint without block 0 is refused,
+    /// `ChainIdentityUnreadable`). The service starts with this.
     pub async fn connect_pinned(
         urls: &[String],
         chain_id: u64,
@@ -100,10 +109,11 @@ impl Rpc {
         for i in 0..urls.len() {
             let pool = &rpc.pool;
             timed(RPC_TIMEOUT, async {
+                // the pool's text: a pin that is the raw block 0 hash is named, with the derived word (review B-2)
                 pool.pool()
                     .admit(pool, i, None)
                     .await
-                    .map_err(|e| ChainError::Rpc(e.to_string()))
+                    .map_err(|e| ChainError::Rpc(pool.failure_text(&e)))
             })
             .await
             .map_err(|e| anyhow::anyhow!("rpc_urls[{i}]: chain identity: {e:?}"))?;
@@ -238,6 +248,24 @@ impl Chain for Rpc {
                 .get_code_at(at)
                 .block_id(block.id())
                 .await
+                .map_err(|e| ChainError::Rpc(e.to_string()))
+        };
+        timed(self.timeout, f).await
+    }
+
+    async fn storage(
+        &self,
+        node: usize,
+        block: Block,
+        at: Address,
+        slot: B256,
+    ) -> Result<B256, ChainError> {
+        let f = async {
+            self.node(node)
+                .get_storage_at(at, slot.into())
+                .block_id(block.id())
+                .await
+                .map(B256::from)
                 .map_err(|e| ChainError::Rpc(e.to_string()))
         };
         timed(self.timeout, f).await

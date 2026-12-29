@@ -131,23 +131,25 @@ contract ZetherWrappedTest is ZetherFixture {
         for (uint256 i; i < legs.length; ++i) {
             c.legs[i] = IFactoryToken.Leg(legs[i], nums[i], dens[i]);
         }
-        c.conf = IFactoryToken.ConfidentialConfig(
-            auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
-            SCALE,
-            uint256(1) << 40,
-            FEE,
-            dMode,
-            auditor ? aMode : 0,
-            0,
-            0,
-            bytes32(0),
-            false,
-            0,
-            0,
-            0,
-            false,
-            false
-        );
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: auditor ? ZetherKeys.pub(X_AUD, bls) : bytes(""),
+            shieldScale: SCALE,
+            maxShielded: uint256(1) << 40,
+            confidentialFee: FEE,
+            disclosureMode: dMode,
+            auditorMode: auditor ? aMode : 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         return
             WrappedZetherToken(
                 payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), salt))
@@ -188,7 +190,7 @@ contract ZetherWrappedTest is ZetherFixture {
     }
 
     function _reserve(address leg) internal view returns (uint256 r) {
-        (,, r,,) = w.legOf(leg);
+        (,, r,,,) = w.legOf(leg);
     }
 
     // ------------------------------------------------------------------ wrap-shield
@@ -257,8 +259,25 @@ contract ZetherWrappedTest is ZetherFixture {
         c.rate = IFactoryToken.RateConfig(2 days, 1000);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf =
-            IFactoryToken.ConfidentialConfig("", SCALE, 100, FEE, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: 100,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         z = WrappedZetherToken(
             payable(factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "small"))
         );
@@ -313,6 +332,35 @@ contract ZetherWrappedTest is ZetherFixture {
         assertEq(w.balanceOf(SHIELD_POOL_), w.totalShielded() * SCALE, "pool == totalShielded x scale");
         assertEq(w.balanceOfUA(ZetherTypes.UA.unwrap(carol.ua)), FEE * SCALE, "fee: public units to the beneficiary");
         assertGe(WrappedToken(payable(address(w))).collateralValue(), w.totalSupply());
+    }
+
+    /// CTR-ZTH-0005's Change of 2026-12-08 (Task 35): the unshield-unwrap's beneficiary is under an unshield's recipient
+    /// rule. `SHIELD_POOL` is refused with the error an unshield to it gives, no state moved; a native id is paid
+    /// `fee · shieldScale` on its public balance beside it.
+    function test_unshieldUnwrap_beneficiary_nativeIdPaid_shieldPoolRefused() public {
+        _shielded(60, 40 * SCALE); // 60 + 80 shielded
+        bytes32 sp = MetaTxLib.pad(MetaTxLib.SHIELD_POOL);
+        (bool ok, bytes memory unshieldErr) =
+            address(w).call(abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", _none()), 10, sp, "")));
+        assertFalse(ok);
+        assertEq(unshieldErr, abi.encodeWithSignature("ShieldPoolNotPayable()"), "the unshield's error");
+        IConfidentialWrappedToken.Unwrap memory x =
+            IConfidentialWrappedToken.Unwrap(address(usd), bytes32(uint256(uint160(address(0xD00D)))), 10, 0);
+        (bytes memory pl, bytes memory pr) =
+            _unwrapProofB(10, 140, address(0xD00D), address(usd), 0, 0, ZetherTypes.UA.wrap(sp));
+        uint256 ts = w.totalShielded();
+        bytes memory feeErr;
+        (ok, feeErr) = address(w)
+            .call(abi.encodeCall(IZetherWrappedToken.mtxUnshieldUnwrap, (_zBurn(pl, ZetherTypes.UA.wrap(sp)), x, pr)));
+        assertFalse(ok, "a fee to SHIELD_POOL is refused");
+        assertEq(feeErr, unshieldErr, "with the unshield's error");
+        assertEq(w.totalShielded(), ts, "no state moved");
+        ZetherTypes.UA nat = ZetherTypes.UA.wrap(bytes32(uint256(uint160(address(0xFEE0)))));
+        (pl, pr) = _unwrapProofB(10, 140, address(0xD00D), address(usd), 0, 0, nat);
+        w.mtxUnshieldUnwrap(_zBurn(pl, nat), x, pr);
+        assertEq(w.balanceOf(address(0xFEE0)), FEE * SCALE, "fee: public units to the native id");
+        assertEq(w.totalShielded(), ts - 10 - FEE);
+        assertEq(w.balanceOf(SHIELD_POOL_), w.totalShielded() * SCALE, "pool == totalShielded x scale");
     }
 
     function test_unshieldUnwrap_paysTheLeg_burnsFromThePool() public {
@@ -538,8 +586,25 @@ contract ZetherWrappedTest is ZetherFixture {
         (c.name, c.symbol, c.decimals, c.features) = ("F", "F", 6, 1 << GovernanceBits.FREEZE);
         c.legs = new IFactoryToken.Leg[](1);
         c.legs[0] = IFactoryToken.Leg(address(usd), 1, 1);
-        c.conf =
-            IFactoryToken.ConfidentialConfig("", SCALE, 100, FEE, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false);
+        c.conf = IFactoryToken.ConfidentialConfig({
+            auditorKey: "",
+            shieldScale: SCALE,
+            maxShielded: 100,
+            confidentialFee: FEE,
+            disclosureMode: 0,
+            auditorMode: 0,
+            minDecoyFee: 0,
+            pqzVerifyMode: 0,
+            pqzVerifierUA: bytes32(0),
+            pqzVerifierFixed: false,
+            proofStore: 0,
+            verifierFee: 0,
+            verifierFeeMax: 0,
+            pqzOwnKey: false,
+            pqzOpening: false,
+            pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+            zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+        });
         vm.expectRevert(abi.encodeWithSelector(IGovernance.FeatureInvalidForKind.selector, GovernanceBits.FREEZE));
         factory.createToken(IOpenFactory.TokenKind.WRAPPED_ZETHER, 1, abi.encode(c), "freeze");
         c.features = 1 << GovernanceBits.MINTABLE; // a hybrid's bit (spec §5.2, governance T9): only with `maxSupply`
@@ -654,7 +719,7 @@ contract ZetherWrappedTest is ZetherFixture {
         );
         assertEq(address(rc).balance, 2e16);
         assertEq(address(z).balance, 1e16);
-        (,, uint256 res,,) = z.legOf(address(0));
+        (,, uint256 res,,,) = z.legOf(address(0));
         assertEq(res, 1e16);
         assertEq(z.totalShielded(), 1);
     }

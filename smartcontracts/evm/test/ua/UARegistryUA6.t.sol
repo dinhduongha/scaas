@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Vm.sol";
 import {console} from "forge-std/console.sol";
-import {IUARegistry} from "../../src/ua/IUARegistry.sol";
+import {IUARegistry, IUARegistrationRead} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {ZetherSchnorrBls12381Verifier} from "../../src/ua/verifiers/PairingVerifiers.sol";
@@ -188,8 +188,8 @@ contract UARegistryUA6Test is UARegistryBase {
             assertEq(e.topics[0], IUARegistry.UARegistered.selector);
             assertEq(e.topics[1], ua);
             assertEq(uint256(e.topics[2]), ks[i]);
-            (bytes memory kd, IUARegistry.UAAttrs memory ea, bytes32 popHash,, uint8 cp, uint8 cq, uint8 ck) =
-                abi.decode(e.data, (bytes, IUARegistry.UAAttrs, bytes32, bytes, uint8, uint8, uint8));
+            (bytes memory kd, IUARegistrationRead.Attrs memory ea, bytes32 popHash,, uint8 cp, uint8 cq, uint8 ck) =
+                abi.decode(e.data, (bytes, IUARegistrationRead.Attrs, bytes32, bytes, uint8, uint8, uint8));
             assertEq(kd, pk);
             assertEq(popHash, keccak256(r.popOf(ua)), "CTR-UA-33: the event carries keccak256(pop), pop is in state");
             assertEq(ea.pqzKey, pqzKey, "the event carries the key");

@@ -43,7 +43,11 @@ fn chain_profile(urls: &[String]) -> ChainProfile {
         key: "local-testnet".into(),
         family: Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: format!("0x{}", "60".repeat(32)),
+        // the word the fake's block 0 (0x60...) derives (NET-ALL-0022)
+        chain_uid: format!(
+            "0x{}",
+            alloy::hex::encode(scaas_ua::chain_uid(&[0x60; 32], CHAIN_ID))
+        ),
         rpc: urls
             .iter()
             .map(|u| EndpointConfig {
@@ -64,12 +68,16 @@ fn chain_profile(urls: &[String]) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -127,6 +135,8 @@ struct Fake {
     calls: AtomicUsize,
     /// `eth_call` answers by `(to, calldata)` (lower-case `0x` hex), before the `isRegistered` rule
     views: Vec<(String, String, String)>,
+    /// the same at `pending` alone, read first: what a transaction not mined yet would change
+    waiting: Vec<(String, String, String)>,
 }
 
 fn block(number: u64) -> Value {
@@ -159,7 +169,10 @@ fn answer(f: &Fake, r: &Value) -> Value {
                 .as_str()
                 .unwrap_or_default()
                 .to_ascii_lowercase();
-            if let Some((_, _, out)) = f.views.iter().find(|(t, d, _)| *t == to && *d == data) {
+            let pending = r["params"][1] == "pending";
+            let waiting = f.waiting.iter().filter(|_| pending);
+            let mut views = waiting.chain(&f.views);
+            if let Some((_, _, out)) = views.find(|(t, d, _)| *t == to && *d == data) {
                 return json!({"jsonrpc": "2.0", "id": r["id"], "result": out});
             }
             let ua = format!("0x{}", &data[10..]);
@@ -243,6 +256,7 @@ fn fake(registered: &[String], code: &[(String, String)]) -> Arc<Fake> {
         calls: AtomicUsize::new(0),
         short: Default::default(),
         views: vec![],
+        waiting: vec![],
     })
 }
 
@@ -254,6 +268,7 @@ fn line_fake(views: Vec<(String, String, String)>, code: &[(String, String)]) ->
         calls: AtomicUsize::new(0),
         short: Default::default(),
         views,
+        waiting: vec![],
     })
 }
 
@@ -673,6 +688,33 @@ async fn restore_reads_a_whole_bool_word() {
     );
 }
 
+/// An account whose registration only waits in the pool is not restored: it may never be mined. A later restore finds it.
+#[tokio::test(flavor = "multi_thread")]
+async fn restore_reads_no_waiting_registration() {
+    let ua = ua_at(0x0101, 0, 0);
+    let asked = format!(
+        "{}{}",
+        &alloy::hex::encode_prefixed(scaas_ua::keccak256(b"isRegistered(bytes32)"))[..10],
+        &ua[2..]
+    );
+    let yes = format!("0x{:064x}", 1);
+    for (registered, n) in [(vec![], 0), (vec![ua.clone()], 1)] {
+        let mut f = Arc::into_inner(fake(&registered, &[])).unwrap();
+        f.waiting = vec![(REGISTRY.to_ascii_lowercase(), asked.clone(), yes.clone())];
+        let url = serve(Arc::new(f)).await;
+        let (s, _m, seed) = with_seed(&[url]).await;
+        let a = s.account();
+        let found = a.restore(Restore {
+            seed,
+            chain: "local-testnet".into(),
+            kinds: vec![0x0101],
+            account: 0,
+            gap: 3,
+        });
+        assert_eq!(found.await.unwrap().len(), n);
+    }
+}
+
 // --- the registry line (spec 2026-11-19-registry-verify-only-kinds §11, §12; CTR-UA-0065) ---
 
 const GEN1: &str = "0x5ca00000000000000000000000000000000000b1";
@@ -830,19 +872,14 @@ async fn gen1_holder_read_through_gen2_registry() {
 }
 
 /// Owner P19 over a chain: the `0x0142` lists of the bound registry (generation 2) and its predecessor (generation 1), both
-/// enabling it, read oldest first and concatenated; a key held by two UAs (one in each list) counts once.
+/// enabling it, read oldest first and concatenated; a key held by two UAs (one in each list) counts once. One more registration
+/// waits in the pool: the bound registry's `pending` state lists its UA, whose key no block holds. The list is that of the
+/// latest block.
 #[tokio::test(flavor = "multi_thread")]
 async fn decoys_over_the_line() {
     let (u1, u2, u3, u4) = (ua_of(0x41), ua_of(0x42), ua_of(0x43), ua_of(0x44));
     let ptr = |i: u8| format!("0x{}", format!("{i:02x}").repeat(20));
-    let mut views = vec![
-        (
-            REGISTRY.into(),
-            sel("predecessor()"),
-            format!("0x{}", word(GEN1)),
-        ),
-        (GEN1.into(), sel("predecessor()"), format!("0x{}", n(0))),
-    ];
+    let mut views = line_views(&[REGISTRY, GEN1]);
     for (g, list) in [(GEN1, [&u1, &u2]), (REGISTRY, [&u3, &u4])] {
         views.push((
             g.into(),
@@ -877,11 +914,45 @@ async fn decoys_over_the_line() {
     let code: Vec<_> = (1u8..=3)
         .map(|i| (ptr(i), format!("0x00{}", format!("{i:02x}").repeat(64))))
         .collect();
-    let s = open(MemoryStore::new(), &[serve(line_fake(views, &code)).await]).await;
-    let c = s
-        .account()
-        .pqz_decoy_candidates("local-testnet".into())
-        .await
-        .unwrap();
-    assert_eq!(c, vec![u1, u2, u3]);
+    let late = ua_of(0x45);
+    let page = sel("uaPage(uint16,uint256,uint256)");
+    let waiting = vec![
+        (
+            REGISTRY.into(),
+            format!("{}{}", sel("uaCount(uint16)"), n(0x0142)),
+            format!("0x{}", n(3)),
+        ),
+        (
+            REGISTRY.into(),
+            format!("{page}{}{}{}", n(0x0142), n(0), n(3)),
+            format!(
+                "0x{}{}{}{}{}",
+                n(32),
+                n(3),
+                word(&u3),
+                word(&u4),
+                word(&late)
+            ),
+        ),
+        (
+            REGISTRY.into(),
+            format!("{}{}", sel("pqzKeyOf(bytes32)"), word(&late)),
+            format!("0x{}{}{}{}", n(1), word(&ptr(9)), n(0), n(1)),
+        ),
+    ];
+    for waiting in [vec![], waiting] {
+        let mut f = Arc::into_inner(line_fake(views.clone(), &code)).unwrap();
+        let what = format!("{} answers of the pool", waiting.len());
+        f.waiting = waiting;
+        let s = open(MemoryStore::new(), &[serve(Arc::new(f)).await]).await;
+        let c = s
+            .account()
+            .pqz_decoy_candidates("local-testnet".into())
+            .await;
+        assert_eq!(
+            c.expect(&what),
+            [u1.clone(), u2.clone(), u3.clone()],
+            "{what}"
+        );
+    }
 }

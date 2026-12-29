@@ -16,6 +16,7 @@ public enum FfiConverterTypeUaCreateToken implements FfiConverterRustBuffer<UaCr
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf),
       FfiConverterTypeEnvelope.INSTANCE.read(buf)
     );
   }
@@ -31,6 +32,7 @@ public enum FfiConverterTypeUaCreateToken implements FfiConverterRustBuffer<UaCr
             FfiConverterString.INSTANCE.allocationSize(value.version()) +
             FfiConverterString.INSTANCE.allocationSize(value.salt()) +
             FfiConverterString.INSTANCE.allocationSize(value.config()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.pool()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.chainUid()) +
             FfiConverterTypeEnvelope.INSTANCE.allocationSize(value.envelope())
       );
@@ -46,6 +48,7 @@ public enum FfiConverterTypeUaCreateToken implements FfiConverterRustBuffer<UaCr
       FfiConverterString.INSTANCE.write(value.version(), buf);
       FfiConverterString.INSTANCE.write(value.salt(), buf);
       FfiConverterString.INSTANCE.write(value.config(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.pool(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.chainUid(), buf);
       FfiConverterTypeEnvelope.INSTANCE.write(value.envelope(), buf);
   }

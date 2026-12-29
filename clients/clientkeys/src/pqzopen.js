@@ -13,7 +13,7 @@ import { x25519 } from "@noble/curves/ed25519.js";
 import { equalBytes } from "@noble/curves/utils.js";
 import { concatBytes, utf8ToBytes, fromHex, intOf } from "./bytes.js";
 import { encaps, combine, checkKemPk, kemKey } from "./pqchat.js";
-import { pqzOwnTag } from "./evm.js";
+import { pqzOriginOf, pqzOwnTag } from "./evm.js";
 import { uaMessage, portableDomainSeparator, PQZ_SCOPED_KEY_TAG } from "./ua.js";
 import { isPqzWallet, pqzUnpack } from "./pqzopenWasm.js";
 
@@ -77,6 +77,20 @@ export function pqzTokenKeySeedWithoutOpening(seed, { account, index, chainUid, 
 export function openKemSeed(seed, { ua, chainUid, token, version }) {
   asBytes(seed, 64, "seed");
   const label = token === undefined ? "scaas.kem.pqz-opening.1" : "scaas.kem.pqz-opening-token.1";
+  return kemSeed(seed, label, { ua, chainUid, token, version });
+}
+
+/** The opening KEM seed of a key held for an `msig` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): the same derivation
+ *  from the group's `seed32` under the two held labels, which nothing else uses; `ua` is the group's UA, `version` the
+ *  record's. The key pair and `kemPk` follow K3-0006b (`openKemKey`). UNAUDITED. */
+export function heldOpenKemSeed(seed32, { ua, chainUid, token, version }) {
+  asBytes(seed32, 32, "seed32");
+  const label = token === undefined ? "scaas.kem.pqz-opening-held.1" : "scaas.kem.pqz-opening-held-token.1";
+  return kemSeed(seed32, label, { ua, chainUid, token, version });
+}
+
+/** `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64(version), L = 96)` */
+function kemSeed(seed, label, { ua, chainUid, token, version }) {
   const info = concatBytes(
     utf8ToBytes(label),
     asBytes(ua, 32, "ua"),
@@ -129,24 +143,29 @@ export function openingCoins(seedLeg, role, kemPk) {
   );
 }
 
-const kek = (ss) => hkdf(sha256, ss, new Uint8Array(0), utf8ToBytes("PQZ/opening/kek/v1"), 32);
+const KEK_INFO = utf8ToBytes("PQZ/opening/kek/v1");
+const kek = (ss, info) => hkdf(sha256, ss, new Uint8Array(0), info, 32);
 const NONCE = new Uint8Array(12);
 
 /** K3-0006: the sealed opening of `seed_leg` to a reader's `kemPk`, deterministic: `(mlkemCt, E, ss) = encaps(kemPk, m = coins[0..32),
  *  e = coins[32..64))`, `sealedSeed = AES-256-GCM(HKDF(ss, ∅, "PQZ/opening/kek/v1"), 0^96, seed_leg, aad)`. `aad` is the caller's:
  *  `chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(…)` of the reader's leg as CTR-PQZ-0040 states it. Returns the
  *  `PqzOpening` fields and its stored form `mlkemCt ‖ x25519Eph ‖ sealedSeed` (1,648 B). */
-export function sealOpening({ seedLeg, role, kemPk, aad }) {
-  const c = openingCoins(seedLeg, role, kemPk);
+export const sealOpening = ({ seedLeg, role, kemPk, aad }) =>
+  sealSeed(seedLeg, openingCoins(seedLeg, role, kemPk), kemPk, aad, KEK_INFO);
+
+function sealSeed(seed, c, kemPk, aad, info) {
   const enc = encaps(kemPk, c.subarray(0, 32), c.subarray(32));
-  const sealedSeed = gcm(kek(enc.ss), NONCE, asBytes(aad, undefined, "aad")).encrypt(asBytes(seedLeg, 32, "seed_leg"));
+  const sealedSeed = gcm(kek(enc.ss, info), NONCE, asBytes(aad, undefined, "aad")).encrypt(asBytes(seed, 32, "seed"));
   return { mlkemCt: enc.ctM, x25519Eph: enc.E, sealedSeed, bytes: concatBytes(enc.ctM, enc.E, sealedSeed) };
 }
 
 /** The reader's side: decapsulates with its opening KEM secret and opens `seed_leg`; `null` for every failure (a wrong length,
  *  a low-order X25519 point, a tag that fails), one outcome, no detail (CLI-SGN-0051). ML-KEM's implicit rejection gives a wrong
  *  `ss`, hence the same `null`. */
-export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
+export const openOpening = (r) => openSeed(r, KEK_INFO);
+
+function openSeed({ opening, kemPk, dk, x25519Secret, aad }, info) {
   try {
     const o = asBytes(opening, 1648, "opening");
     const { pkX } = checkKemPk(kemPk);
@@ -154,11 +173,57 @@ export function openOpening({ opening, kemPk, dk, x25519Secret, aad }) {
     const E = o.subarray(1568, 1600);
     const ssX = x25519.getSharedSecret(asBytes(x25519Secret, 32, "x25519Secret"), E);
     if (ssX.every((b) => b === 0)) return null;
-    return gcm(kek(combine(ssM, ssX, E, pkX)), NONCE, asBytes(aad, undefined, "aad")).decrypt(o.subarray(1600));
+    return gcm(kek(combine(ssM, ssX, E, pkX), info), NONCE, asBytes(aad, undefined, "aad")).decrypt(o.subarray(1600));
   } catch {
     return null;
   }
 }
+
+// ------------------------------------------------------------------ a taxed payment's openings (spec 2026-12-22-pqz-taxed-payment PTX-0022)
+
+/** `seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" ‖ seed_enc ‖ be4(g) ‖ (UA_j ‖ keccak256(pk_j)) of the group's legs)[0..32)`, g 1
+ *  the payment (the payee, the tax account; a pool payout's fee payee too where its groups are one), 2 the hidden fee (the fee
+ *  payee). `legs`: `[{ua, pkHash}]` in leg order. A pool payout's `seedEnc` is its payment seed (`poolTaxPaySeed`). */
+export function taxGroupSeed(seedEnc, g, legs) {
+  if (!{ 1: [2, 3], 2: [1] }[g]?.includes(legs.length))
+    throw new Error("group 1: the payee, the tax account[, a pool payout's fee payee]; group 2: the fee payee");
+  const named = legs.flatMap((l) => [asBytes(l.ua, 32, "ua"), asBytes(l.pkHash, 32, "keccak256(pk)")]);
+  return shake256(
+    concatBytes(utf8ToBytes("SCAAS-PQZ-ENC-TAXGRP-V1"), asBytes(seedEnc, 32, "seed_enc"), u32(g, "group"), ...named),
+    { dkLen: 32 },
+  );
+}
+
+/** Who reads a taxed opening: `role` 0 a recipient, `leg` its index (0 the payee, 1 the tax account, 2 the fee payee); role 1 the
+ *  auditor, `leg` the group's number (1 the payment, 2 the fee). */
+function taxReader(role, leg) {
+  if (!(role === 0 ? [0, 1, 2] : role === 1 ? [1, 2] : []).includes(leg))
+    throw new Error("role 0 with a leg 0 to 2, or role 1 with a group 1 or 2");
+  return Uint8Array.of(role, leg);
+}
+
+/** `SHAKE256("SCAAS-PQZ-OPEN-TAX-COINS-V1" ‖ seed_grp ‖ u8(role) ‖ u8(leg) ‖ keccak256(kemPk))[0..64)`. */
+export const taxOpeningCoins = (seedGrp, role, leg, kemPk) =>
+  shake256(
+    concatBytes(
+      utf8ToBytes("SCAAS-PQZ-OPEN-TAX-COINS-V1"),
+      asBytes(seedGrp, 32, "seed_grp"),
+      taxReader(role, leg),
+      keccak_256(asBytes(kemPk, 1601, "kemPk")),
+    ),
+    { dkLen: 64 },
+  );
+
+/** The `info` of a taxed opening's `kek`: `"SCAAS-PQZ-OPEN-TAX-KEK-V1" ‖ u8(role) ‖ u8(leg)`. */
+export const taxKekInfo = (role, leg) => concatBytes(utf8ToBytes("SCAAS-PQZ-OPEN-TAX-KEK-V1"), taxReader(role, leg));
+
+/** `sealOpening` of a taxed payment: the group's seed under the taxed coins and `kek`; the `aad` as there, its ciphertext hash over
+ *  `P(u_g)` and the reader's `P(v)` (the auditor's: its copies of the group in leg order). */
+export const sealTaxOpening = ({ seedGrp, role, leg, kemPk, aad }) =>
+  sealSeed(seedGrp, taxOpeningCoins(seedGrp, role, leg, kemPk), kemPk, aad, taxKekInfo(role, leg));
+
+/** `openOpening` of a taxed payment, by the reader's role and index; `null` for every failure. */
+export const openTaxOpening = ({ role, leg, ...r }) => openSeed(r, taxKekInfo(role, leg));
 
 /** CTR-PQZ-0040 / CTR-PQZ-0034's Change: an opening token's op 1 `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))`,
  *  `O` the stored form of each opening (recipient first). */
@@ -173,6 +238,7 @@ export function pqzOpeningMemoHash(memo, ownTag, openings) {
 
 /** CTR-PQZ-0041: the skip mark, bit 63 of a pending slot's `block` field. */
 export const SKIP = 1n << 63n;
+const M64 = (1n << 64n) - 1n;
 /** One stored opening `mlkemCt(1568) ‖ x25519Eph(32) ‖ sealedSeed(48)`. */
 export const OPENING = 1648;
 const slotOf = (slot) => (typeof slot === "bigint" ? slot : BigInt(hexOf(asBytes(slot, 32, "slot"))));
@@ -193,6 +259,13 @@ const w256 = (v, what = "a uint256 word", bits = 256) => {
 export const pqzSlotMarked = (slot) => (slotOf(slot) & SKIP) !== 0n;
 /** … is a TRIVIAL entry (length 0, no blob). */
 export const pqzSlotTrivial = (slot) => ((slotOf(slot) >> 64n) & 0xffffn) === 0n;
+/** … read (PFS-0009): `{ amount, block, payers }`, `payers` the number of shields merged into it, whose payers the contract keeps
+ *  (`pqzShieldPayers`): one more than its offset field. Null for a slot of another kind, and for an empty one. */
+export function pqzSlotShield(slot) {
+  const e = slotOf(slot);
+  if (e === 0n || !pqzSlotTrivial(e)) return null;
+  return { amount: (e >> 96n) & M64, block: e & (SKIP - 1n), payers: Number((e >> 80n) & 0xffffn) + 1 };
+}
 
 /** CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
  *  blob's code (`STOP ‖ data`) as the wallet read and checked it: the wallet hashes the bytes itself, never a node's code-hash
@@ -210,14 +283,16 @@ export const pqzLayout = (n, packBits, kMax) =>
   Object.freeze({ pkp: (n * packBits) / 8, vp: (16 * packBits) / 8, ...(kMax === undefined ? {} : { kMax }) });
 
 /** CTR-PQZ-0040: an opening token's op 1 blob `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
- *  be64 kv[0..n) ‖ u8(n)` from its code (`STOP ‖ data`); `n` 1 or 2, `kv[0]` the recipient's key version, `kv[1]` the auditor's.
- *  Fields are subarrays; `at` their offsets in the data. Anything else is refused. */
+ *  be64 kv[0..n) ‖ origin ‖ u8(n)` from its code (`STOP ‖ data`); `n` 1 or 2, `kv[0]` the recipient's key version, `kv[1]` the auditor's;
+ *  `origin` as `pqzOriginOf` reads it. Fields are subarrays; `at` their offsets in the data. Anything else is refused. */
 export function pqzOpeningBlobOf(code, { pkp, vp }) {
   const c = asBytes(code, undefined, "code");
   if (c[0] !== 0) refuse("the blob code starts with STOP");
   const d = c.subarray(1);
   const n = d.length ? d[d.length - 1] : 0;
-  if ((n !== 1 && n !== 2) || d.length !== 16 + 2 * pkp + (n + 1) * vp + 32 + n * OPENING + 33 + 8 * n) {
+  const fixed = 16 + 2 * pkp + (n + 1) * vp + 32 + n * OPENING + 33 + 8 * n;
+  const origin = (n === 1 || n === 2) && d.length > fixed ? pqzOriginOf(d) : null;
+  if (!origin || d.length !== fixed + origin.length) {
     refuse("not an opening op 1 blob of this set");
   }
   let p = 0;
@@ -235,7 +310,8 @@ export function pqzOpeningBlobOf(code, { pkp, vp }) {
   f.ownTag = take(32, "ownTag");
   const kvAt = take(8 * n, "kv");
   f.kv = Array.from({ length: n }, (_, i) => new DataView(kvAt.buffer, kvAt.byteOffset + 8 * i, 8).getBigUint64(0));
-  return { ...f, n, at };
+  at.origin = p;
+  return { ...f, origin, n, at };
 }
 
 /** CTR-PQZ-0040: the sealed seed's `aad = chainUid ‖ token(20) ‖ ua ‖ be8(keyVersion) ‖ keccak256(P(u) ‖ P(v))`. */
@@ -339,9 +415,13 @@ const ACCEPTED = new WeakMap(); // acceptance object -> { handle, token, index, 
  *  for the PQZ arithmetic of steps 5-7 and `v_a` (pqz-ffi `check_recipient`); `{ accepted, value }` (`accepted = { token, index, entryHash }`, the token named:
  *  T21 L47) or `{ skip }`, one outcome.
  *  `verify` may be a wallet of `loadPqzWallet` (src/pqzopenWasm.js; TODO 3zf): the handle then hands its opening KEM seed and
- *  the credit read from the blob (`u`, `v` unpacked, `credit.pk` the holder's own PQZ key of this version) to the module's
- *  `check_recipient`, which runs K3-0007 steps 3-9 again; `value` = `{ digits, amount }`. The seed goes to no other `verify`.
- *  `credit = { token, index, slot, code, pk?, auditor?: { ua, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
+ *  the credit read from the blob (`u`, `v` unpacked, the holder's PQZ key of this version) to the module's `check_recipient`,
+ *  which runs K3-0007 steps 3-9 again; `value` = `{ digits, amount }`. The holder's key is the module's `publicKey` of this handle's
+ *  own PQZ seed, once per wallet (owner ruling 2026-12-03, core-l0 F-CPZ-1: never the caller's). The seeds go to no other
+ *  `verify`. A `verify` that throws (the wallet's check did not run, PQH-1) makes `check` throw: no outcome, never a skip.
+ *  On an audited leg the auditor's `kemPk` must be 1,601 bytes with scheme byte 1, else a read error (`Input`), never a skip
+ *  (core-l0 CPZ-2); a key of that shape that fails later is a skip.
+ *  `credit = { token, index, slot, code, auditor?: { ua, pk, kemPk }, reads: { block, finalized, strictMajority } }`.
  *  UNAUDITED. */
 export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua, version, layout }) {
   const kind = token === undefined ? "offchain-shared" : "offchain-token";
@@ -391,10 +471,22 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
   const kem = { dk: k.dk, x25519Secret: k.x25519Secret };
   let loads = 0;
   let keygens = 0;
+  const pkOf = new WeakMap(); // wallet -> the holder's PQZ key of this handle (F-CPZ-1), derived in that wallet's module
   const tokenOk = (t) => kind === "offchain-shared" || eq(asBytes(t, 20, "token"), scope);
   const live = () => {
     if (pqzSeed === null) refuse("KeyRevoked: this handle was wiped");
     return pqzSeed;
+  };
+
+  // the holder's PQZ key of this handle in `wallet`'s module, from the handle's own seed (F-CPZ-1), once per wallet
+  const ownPk = (wallet) => {
+    // core-l0 cx G-8 (Fable D-3, F-5): a derivation from the PQZ seed, counted as `withSecretKeygen` counts it
+    if (!pkOf.has(wallet)) {
+      const s = live();
+      keygens += 1;
+      pkOf.set(wallet, wallet.publicKey(s));
+    }
+    return pkOf.get(wallet);
   };
 
   function check(credit, verify) {
@@ -412,12 +504,35 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       refuse(`NotThisHandle: the credit is not this ${kind} handle's (token, recipient or key version)`);
     if (b.n === 2 && !credit.auditor)
       refuse("Input: an audited leg without the auditor's keys (a read error, not a skip)");
-    const wallet = isPqzWallet(verify);
     const lanes = (p) => pqzUnpack(p, layout.vp / 2);
+    if (b.n === 2) {
+      // CPZ-2: a missing or malformed auditor kemPk is a read error, never a skip a single read could mark
+      let ak = null;
+      try {
+        ak = asBytes(credit.auditor.kemPk, 1601, "auditor.kemPk");
+      } catch {
+        ak = null;
+      }
+      if (ak === null || ak[0] !== 1)
+        refuse(
+          "Input: the auditor's kemPk of an audited leg is not 1,601 bytes of scheme 1 (a read error, not a skip)",
+        );
+      // core-l0 F-1: the auditor's pk is the set's PK bytes (P(u) unpacked; ua-rs "the auditor's PQZ key length"), else
+      // Input before any opening: an absent, `0x`, short or long key is a read error, never a skip pqzMarks could mark
+      let ap = null;
+      try {
+        ap = asBytes(credit.auditor.pk, lanes(b.pu).length, "auditor.pk");
+      } catch {
+        ap = null;
+      }
+      if (ap === null)
+        refuse(
+          "Input: the PQZ keys of the leg (auditor.pk) are needed, of the set's PK length (a read error, not a skip)",
+        );
+    }
+    const wallet = isPqzWallet(verify);
     if (wallet && lanes(b.pu).length !== verify.pkBytes)
       refuse("the wallet module is of another parameter set than the layout");
-    if (wallet && (!credit.pk || (b.n === 2 && !credit.auditor.pk)))
-      refuse("the PQZ keys of the leg (credit.pk, auditor.pk) are needed");
     const aadT = pqzOpeningAad({ chainUid: cu, token: tok, ua: uaB, keyVersion: v, pu: b.pu, pv: b.pvt });
     const aadA =
       b.n === 2
@@ -444,7 +559,7 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
           chainUid: cu,
           token: tok,
           u: lanes(b.pu),
-          to: { ua: uaB, keyVersion: v, pk: credit.pk, kemPk, v: lanes(b.pvt), opening: b.oT },
+          to: { ua: uaB, keyVersion: v, pk: ownPk(verify), kemPk, v: lanes(b.pvt), opening: b.oT },
           auditor:
             b.n === 2
               ? {
@@ -472,7 +587,10 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
     kind,
     scope: hexOf(scope),
     version: v,
-    openKem: kemPk,
+    /** The opening KEM key, a copy each read (core-l0 cx F-2 / G-7: `check` seals and opens to this handle's own bytes). */
+    get openKem() {
+      return kemPk.slice();
+    },
     check,
     /** How many times the PQZ seed reached `withSecretDebit`; `withSecretKeygen` apart. */
     get secretLoads() {
@@ -488,8 +606,8 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
      *  every field named and required but `own`. Refused, in this order (ua-rs `PqzKeyHandle::gate`; the error names are its
      *  `Refused` names): wiped (KeyRevoked); another token than the handle's (NotThisHandle); `lastDebit > 0` without `own`
      *  (OwnRequired: no empty-window bypass); `own` at `lastDebit = 0` (Input); no `own`, no window entry and `shieldIn = 0`
-     *  (EmptyDebit; owner 2026-11-16: a first debit of `Trivial(shieldIn)` alone passes); the own part's counter `lastDebit − 1`
-     *  at or above 2^32 or its parts not of the layout's lengths (Input); more than `kMax − 2` entries, an entry of another token,
+     *  (EmptyDebit; owner 2026-11-16: a first debit of `Trivial(shieldIn)` alone passes); the own part's parts not of the
+     *  layout's lengths (Input; the counter `lastDebit − 1` has no bound, owner 2026-12-02); more than `kMax − 2` entries, an entry of another token,
      *  indexes not strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle for that token, index
      *  and bytes (Window); the own part's `ownTag` (OwnTag, constant time). Then `f(seed32)`, counted. clientkeys has no PQZ
      *  arithmetic: `f` is the binding's (ua-rs builds and decrypts `T` inside its handle). `f` must not wipe this handle. */
@@ -507,7 +625,6 @@ export function pqzKeyHandle(seed, { account = 0, index = 0, chainUid, token, ua
       if (last === 0n && own) refuse("Input: an own part on an account that never debited (lastDebit 0)");
       if (last === 0n && window.length === 0 && shield === 0n)
         refuse("EmptyDebit: no own part, no window entry and no shieldIn");
-      if (own && last - 1n >= 1n << 32n) refuse("Input: lastDebit − 1 at or above 2^32");
       if (
         own &&
         (asBytes(own.pu, undefined, "own.pu").length !== layout.pkp ||

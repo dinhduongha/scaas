@@ -1,0 +1,11 @@
+# m2 mutants at commit 1882a730f (name | outcome | test)
+payout-of-an-offchain-token-read-by-its-mode | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact offchain_payout_never_reaches_the_registry_key
+payout-of-an-offchain-token-read-by-its-slot0 | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_link -- --exact offchain_payout_never_reaches_the_registry_key
+pending-deposit-told-by-its-leaf-index | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact two_pending_deposits_kept_apart
+locked-scan-answers-nothing-found | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_scan -- --exact scan_of_a_locked_wallet_is_key_revoked
+unknown-value-creator-line-returns-no-entry | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test pqz_pool_recover -- --exact lines::unknown_value_line_under_creator
+dart-digest-lane-of-q-hashed | killed | ../../scripts/capped dart test test/pqz_pool_test.dart --reporter expanded --plain-name 'pqz_digest_lane_of_q_refused'
+dart-custody-over-a-family-1-record | killed | ../../scripts/capped dart test test/pqz_pool_test.dart --reporter expanded --plain-name 'pqz_custody_rows'
+dart-custody-over-another-uas-record | killed | ../../scripts/capped dart test test/pqz_pool_test.dart --reporter expanded --plain-name 'pqz_custody_rows'
+dart-custody-record-not-compared | killed | ../../scripts/capped dart test test/pqz_pool_test.dart --reporter expanded --plain-name 'pqz_display_rows'
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

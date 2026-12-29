@@ -49,8 +49,12 @@ pub struct Envelope {
     pub fee_recipient: Option<String>,
 }
 
+// CLI-SDK-0002: a log line never holds the salt nor the `pay_no`, which open a payment's `entryRef`. Not for [`PayBody`]:
+// `derived_salt` hashes its `Debug` text
+crate::text::name_only!(PayMeta);
+
 /// A pay's `PayMeta` v3 (CTR-MTX-0026): committed to by the signed `entryRef` (`metaPayId`).
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PayMeta {
@@ -269,7 +273,10 @@ pub(crate) async fn kind_of(
     let tx = alloy::rpc::types::TransactionRequest::default()
         .with_to(Address::from(contract))
         .with_input(Bytes::from(super::tokens::selector("eip712Domain()")));
-    let b = pool.call_tx(tx).await.map_err(sim)?;
+    let b = pool
+        .call_tx(tx, alloy::eips::BlockNumberOrTag::Pending)
+        .await
+        .map_err(sim)?;
     let domain = abi_string(&b, 1)?;
     let id = U256::from_be_slice(word(&b, 3)?);
     if id != U256::from(chain_id)
@@ -360,7 +367,8 @@ pub(crate) fn put_envelope(m: &mut Map<String, Value>, batch: &str, e: &Envelope
     m.insert("feeRecipient".into(), json!(address(&e.fee_recipient)));
 }
 
-/// `keccak256("scaas.sdk.pay.salt.v1" ‖ (len ‖ part)…)` over `context` and the meta's fields (its `Debug` form names every one).
+/// `keccak256("scaas.sdk.pay.salt.v1" ‖ (len ‖ part)…)` over `context` and the meta's fields: the `Debug` text of `pay_no` and
+/// `body` is hashed, so neither may change.
 fn derived_salt(m: &PayMeta, context: &[&str]) -> [u8; 32] {
     let fields = format!("{:?} {} {:?}", m.pay_no, m.save, m.body);
     let mut b = b"scaas.sdk.pay.salt.v1".to_vec();
@@ -522,11 +530,11 @@ pub(crate) fn draft(
 
 impl Wallet {
     /// A plain row: `from`, the struct's fields, the envelope; checked under `Expect::Op`; the fields `token` and `underlying`
-    /// listed as tokens touched.
+    /// listed as tokens touched. `of`: the one domain kind its caller takes, another is `Argument`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn plain(
         &self,
-        name: &'static str,
+        (name, of): (&'static str, Option<&'static str>),
         signer: KeyRef,
         chain: String,
         contract: String,
@@ -540,7 +548,7 @@ impl Wallet {
                 let contract = addr20(&contract.to_ascii_lowercase())?;
                 let kind = kind_of(&sdk, &chain, name, contract).await?;
                 // the router's rows are `admin`'s (its `UACancelNonce` too): one entry point per pair
-                if kind == "gov_router" {
+                if kind == "gov_router" || of.is_some_and(|k| k != kind) {
                     return Err(SdkError::Argument);
                 }
                 let mut m = Map::new();
@@ -561,7 +569,7 @@ impl Wallet {
 
 /// The plain rows (spec §21): one request struct and one `prepare_<op>` each, the struct's fields by name.
 macro_rules! plain_ops {
-    ($( $(#[$m:meta])* $req:ident, $f:ident, $name:literal { $( $field:ident : $ty:ty => $json:literal ),* } )*) => {
+    ($( $(#[$m:meta])* $req:ident, $f:ident, $name:literal $([$dep:ident])? { $( $field:ident : $ty:ty => $json:literal ),* } )*) => {
         $(
             $(#[$m])*
             #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -575,6 +583,11 @@ macro_rules! plain_ops {
                 /// the lane, decimal
                 pub batch: String,
                 $( pub $field: $ty, )*
+                $(
+                    /// the client's record that the underlying charges the sender a fee on top of the amount (PWR-0015):
+                    /// set, the request is refused `UnderlyingFeeOnTop` before anything is read, built or signed
+                    pub $dep: bool,
+                )?
                 pub envelope: Envelope,
             }
         )*
@@ -582,10 +595,13 @@ macro_rules! plain_ops {
             $(
                 #[doc = concat!("Prepares `", $name, "` (spec §21): `ChainProfileMismatch`, `Argument`, `WalletLocked`.")]
                 pub async fn $f(&self, req: $req) -> Result<Arc<Prepared>, SdkError> {
+                    $( if req.$dep {
+                        return Err(SdkError::UnderlyingFeeOnTop);
+                    } )?
                     #[allow(unused_mut)]
                     let mut fields = Map::new();
                     $( fields.insert($json.into(), json!(req.$field)); )*
-                    self.plain($name, req.signer, req.chain, req.contract, req.batch, fields, req.envelope).await
+                    self.plain(($name, None), req.signer, req.chain, req.contract, req.batch, fields, req.envelope).await
                 }
             )*
         }
@@ -596,13 +612,13 @@ plain_ops! {
     /// The ordered cancel of a lane's nonce on ids (a token kind or a mandate wallet).
     CancelNonce, prepare_cancel_nonce, "UACancelNonce" { lane: String => "lane" }
     Burn, prepare_burn, "UABurn" { amount: String => "amount" }
-    Wrap, prepare_wrap, "Wrap" { amount: String => "amount" }
-    WrapLeg, prepare_wrap_leg, "WrapLeg" { underlying: String => "underlying", amount: String => "amount" }
+    Wrap, prepare_wrap, "Wrap" [underlying_fee_on_top] { amount: String => "amount" }
+    WrapLeg, prepare_wrap_leg, "WrapLeg" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount" }
     Unwrap, prepare_unwrap, "UAUnwrap" { wrapped: String => "wrapped", recipient: String => "recipient", min_out: String => "minOut" }
     UnwrapLeg, prepare_unwrap_leg, "UAUnwrapLeg" { underlying: String => "underlying", wrapped: String => "wrapped",
         recipient: String => "recipient", min_out: String => "minOut" }
-    AddReserve, prepare_add_reserve, "AddReserve" { underlying: String => "underlying", amount: String => "amount" }
-    WrapToUa, prepare_wrap_to_ua, "WrapToUA" { underlying: String => "underlying", amount: String => "amount", to: String => "to" }
+    AddReserve, prepare_add_reserve, "AddReserve" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount" }
+    WrapToUa, prepare_wrap_to_ua, "WrapToUA" [underlying_fee_on_top] { underlying: String => "underlying", amount: String => "amount", to: String => "to" }
     UnwrapToUa, prepare_unwrap_to_ua, "UAUnwrapToUA" { underlying: String => "underlying", wrapped: String => "wrapped",
         to: String => "to", min_out: String => "minOut" }
     SetMandate, prepare_set_mandate, "UASetMandate" { token: String => "token", delegate: String => "delegate",
@@ -719,8 +735,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAMetaTransfer", token).await?;
                 let mut m = Map::new();
                 m.insert(
@@ -754,8 +768,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the registry does not hold: refused before anything is prepared (spec §7.1, R16)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAMetaTransfer", token).await?;
                 let from = from_of(&sdk, &req.signer, "UAMetaTransfer").await?;
                 let (mj, entry_ref, ua, review) = meta(
@@ -803,8 +815,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let token = addr20(&req.token.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.to)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAPayWithTax", token).await?;
                 let from = from_of(&sdk, &req.signer, "UAMetaTransfer").await?;
                 let tax_mode = req.tax_mode.to_string();
@@ -913,8 +923,6 @@ impl Wallet {
         self.sdk
             .spawn(async move {
                 let wallet = addr20(&req.wallet.to_ascii_lowercase())?;
-                // a derived UA the line does not hold: refused before anything is prepared (spec §7.1, R16; T26 B2-9)
-                crate::line::receiver_registered(&sdk, &req.chain, &id32(&req.payee)?).await?;
                 let kind = kind_of(&sdk, &req.chain, "UAPayUnderMandate", wallet).await?;
                 let token = addr20(&req.token.to_ascii_lowercase())?;
                 let from = from_of(&sdk, &req.signer, "UAPayUnderMandate").await?;
@@ -945,7 +953,9 @@ impl Wallet {
     }
 
     /// `UARelayFee`: a fee bound to the relayed call by its hash; the review lists the call's target and length. A call that
-    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1).
+    /// is an `imported` operation not yet followed ([`crate::op::Op::follow_imported`]) is `Argument` (review B-1). The payee is under
+    /// the receiver rule of every payment in public units (`mtxRelayFee` runs it, spec §7.1), read now: a payee that only the relayed
+    /// call itself would register is refused here, though the router, which runs the call first, would pay it.
     pub async fn prepare_relay_fee(&self, req: RelayFee) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
@@ -1092,5 +1102,28 @@ impl Wallet {
                 Op::prepare(&sdk, d).await
             })
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A derived salt hashes the `Debug` text of `pay_no` and of `body` ([`derived_salt`]): the value is pinned, since another text is another
+    /// pay lane for a retry. It is `keccak256` of the parts written out by hand, not this code's own answer.
+    #[test]
+    fn a_derived_salt_is_pinned() {
+        let m = PayMeta {
+            salt: None,
+            pay_no: Some("0190-7".into()),
+            save: true,
+            body: PayBody::Note {
+                note: "rent \"May\"".into(),
+            },
+        };
+        assert_eq!(
+            hex(&derived_salt(&m, &["c", "1000"])),
+            "0xdad6d7dc77bb205c86bba598da9a4faa7ac3c106f677244f157683c7ec561f40"
+        );
     }
 }

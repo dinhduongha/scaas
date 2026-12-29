@@ -7,6 +7,8 @@ package ua
 import (
 	"encoding/hex"
 	"fmt"
+	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,8 @@ var Kinds = []Kind{
 	{0x0016, "ton-wallet", true, []int{32}, ""},
 	{0x0017, "near-account", true, []int{32}, ""},
 	{0x0018, "algorand-address", true, []int{32}, ""},
+	// NET-ICP-0005: a principal of 1 to 29 bytes
+	{0x0019, "icp-principal", true, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29}, ""},
 	{0x0100, "webauthn-p256", false, []int{96}, "p256"},
 	{0x0101, "p256", false, []int{64}, "p256"},
 	{0x0102, "ed25519", false, []int{32}, "ed25519"},
@@ -84,7 +88,7 @@ var Groups = []string{"p256", "ed25519", "secp256k1", "bn254-g1", "bls12381-g1",
 
 var Purposes = []string{"pop", "metatx", "metatx-cancel", "member", "zether-auth", "zether-owner", "keyop",
 	"payee-fee", "vp", "vc-anchor", "trade", "kem", "pqz-key", "membership", "msig-update", "pqz-verdict",
-	"auditor-consent"}
+	"auditor-consent", "zether-pool"}
 
 const (
 	DomainType   = "EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
@@ -103,8 +107,8 @@ func Keccak256(parts ...[]byte) (out [32]byte) {
 
 var MsgTag = Keccak256([]byte("scaas.ua.msg.v1"))
 
-// GovernanceBit is a row of the governance bits 0-32 (spec 2026-11-02-governance §1.2). The disclosure sentences are read by the app from
-// smartcontracts/vectors/governance/governance_bits.json; bits 33-127 are free, 128-255 the application's bitLabel(bit).
+// GovernanceBit is a row of the governance bits 0-34 (spec 2026-11-02-governance §1.2). The disclosure sentences are read by the app from
+// smartcontracts/vectors/governance/governance_bits.json; bits 35-127 are free, 128-255 the application's bitLabel(bit).
 type GovernanceBit struct{ Name, Type string }
 
 // GovernanceBits is indexed by bit.
@@ -124,6 +128,8 @@ var GovernanceBits = []GovernanceBit{
 	{"BURNER", "power"}, {"SUPPLY_CAP_ADJUSTABLE", "capability"},
 	// the setAuditor round (CTR-GOV-0031): the confidential kinds' auditor replacement
 	{"AUDITOR", "power"},
+	// CTR-GOV-0035, CTR-GOV-0036 (owner 2026-12-22): a hidden relayer fee's minimums, the per-seller tax account
+	{"RELAY_FEE_MIN", "power"}, {"TAX_ACCOUNT", "power"},
 }
 
 func KindInfo(kind uint16) (*Kind, error) {
@@ -303,6 +309,12 @@ func NativeID(kind uint16, raw []byte) (id [32]byte, err error) {
 	for _, n := range k.Lengths {
 		if n == len(raw) {
 			copy(id[32-n:], raw)
+			if kind == 0x0019 { // icp-principal (NET-ICP-0005): u8 n ‖ 0x00 × (31 − n) ‖ principal
+				if n == 1 && raw[0] == 0x04 {
+					return [32]byte{}, keyDataErr("anonymous principal")
+				}
+				id[0] = byte(n)
+			}
 			return id, nil
 		}
 	}
@@ -437,9 +449,54 @@ func typed(structHash [32]byte) [32]byte {
 
 func w32(v uint64) (o [32]byte) { copy(o[:], word(v)); return }
 
+var (
+	p25519 = new(big.Int).Sub(new(big.Int).Lsh(big.NewInt(1), 255), big.NewInt(19))
+	// the canonical X25519 values of small order: 0, 1, the two of order 8, p - 1
+	x25519SmallOrder = []string{
+		"0",
+		"1",
+		"325606250916557431795983626356110631294008115727848805560023387167927233504",
+		"39382357235489614581723060781553021112529911719440698176882885853963445705823",
+		new(big.Int).Sub(p25519, big.NewInt(1)).String(),
+	}
+)
+
+// KemAdmission is the public admission check of a scheme-1 kemPk (CTR-UA-0079), as the contracts, clientkeys and ua-rs: scheme
+// byte 1, 1,601 B, every 12-bit coefficient of ek below 3,329 (FIPS 203 §7.2), pk_X canonical (bit 255 clear, below p) and of
+// none of the five small orders. "" when admitted, else the reason. A rule on bytes only.
+func KemAdmission(kemPk []byte) string {
+	if len(kemPk) == 0 || kemPk[0] != KemSchemeMlkem1024X25519 {
+		return "wrong scheme byte"
+	}
+	if len(kemPk) != KemPkLength {
+		return "wrong length"
+	}
+	for i := 1; i < 1537; i += 3 {
+		b0, b1, b2 := int(kemPk[i]), int(kemPk[i+1]), int(kemPk[i+2])
+		if b0|(b1&15)<<8 >= 3329 || b1>>4|b2<<4 >= 3329 {
+			return "modulus check"
+		}
+	}
+	be := make([]byte, 32)
+	for i, b := range kemPk[1569:] {
+		be[31-i] = b
+	}
+	if be[0]&0x80 != 0 {
+		return "pkX bit 255"
+	}
+	x := new(big.Int).SetBytes(be)
+	if x.Cmp(p25519) >= 0 {
+		return "pkX not below p"
+	}
+	if slices.Contains(x25519SmallOrder, x.String()) {
+		return "pkX small order"
+	}
+	return ""
+}
+
 // KemRecordHash is hashStruct(UAKemRecord{ua, version, scheme = kemPk[0], kemPkHash = keccak256(kemPk)}): version 0 … 2^64 − 1
 // (version 0 = the key given at register, owner 2026-10-31), kemPk = scheme byte ‖ key (empty: UAKemKeyLength; scheme not
-// enabled, 0 included: UAKemScheme; another length: UAKemKeyLength). No key (version 0, no key) is the zero record
+// enabled, 0 included: UAKemScheme; another length: UAKemKeyLength; a key KemAdmission refuses: UAKemCheck). No key (version 0, no key) is the zero record
 // UAKemRecord{ua, 0, 0, 0} (TS-D2: a present record has scheme ≠ 0): the kem word of a UAPortableRecord.
 func KemRecordHash(ua [32]byte, version uint64, kemPk []byte) ([32]byte, error) {
 	if version == 0 && len(kemPk) == 0 {
@@ -450,6 +507,9 @@ func KemRecordHash(ua [32]byte, version uint64, kemPk []byte) ([32]byte, error) 
 	}
 	if len(kemPk) != KemPkLength {
 		return [32]byte{}, fail("UAKemKeyLength", strconv.Itoa(len(kemPk)))
+	}
+	if why := KemAdmission(kemPk); why != "" {
+		return [32]byte{}, fail("UAKemCheck", why)
 	}
 	return HashStruct("UAKemRecord", ua, w32(version), w32(uint64(kemPk[0])), Keccak256(kemPk)), nil
 }
@@ -801,9 +861,11 @@ func PqzKeyRecordMessageWith(kind uint16, ua [32]byte, keyData, pqzKey, pqzPop, 
 	return r, nil
 }
 
-// IsPortablePurpose: POP_V2, KEM, PQZ_KEY, MEMBERSHIP are the only purposes where a code-less native msig member signs the record's typed
+// IsPortablePurpose: POP_V2, KEM, PQZ_KEY, MEMBERSHIP. Under these, and under the portable record purposes this predicate
+// does not list (ua-rs portable_record_purposes, clientkeys PORTABLE_RECORD_TAGS: pqz-scoped-key and payment-kem, ZAP-0054's
+// payment KEM record and payment request) and under msig-update, a code-less native msig member signs the record's typed
 // digest itself (eth_signTypedData_v4, 65-byte r ‖ s ‖ v; a contract member answers ERC-1271 over it; TS-D4); every other
-// purpose stays UAAuth (CTR-MTX-0014).
+// purpose stays UAAuth (CTR-MTX-0014). False here alone does not mean UAAuth.
 func IsPortablePurpose(tag [32]byte) bool {
 	return tag == PopV2Tag || tag == kemPurpose || tag == pqzKeyPurpose || tag == membershipPurpose
 }
@@ -822,8 +884,8 @@ func UAAuthDomainSeparator(d Domain) [32]byte {
 }
 
 // UAAuthDigest is the EIP-712 digest of UAAuth(ua, purpose, digest): what native signers behind the registry sign, except
-// that under the portable purposes (IsPortablePurpose) a code-less native msig member signs the record's typed digest
-// instead (CTR-MTX-0014, TS-D4).
+// that under the portable purposes (IsPortablePurpose, and the portable record purposes it does not list: pqz-scoped-key,
+// payment-kem, and msig-update) a code-less native msig member signs the record's typed digest instead (CTR-MTX-0014, TS-D4).
 func UAAuthDigest(d Domain, ua, purpose, digest [32]byte) [32]byte {
 	t := Keccak256([]byte(UAAuthType))
 	s := Keccak256(t[:], ua[:], purpose[:], digest[:])

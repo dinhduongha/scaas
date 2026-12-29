@@ -1,0 +1,12 @@
+{
+  "exclusion2": {
+    "allowance": 0,
+    "bound": 428852,
+    "measured": 428852,
+    "state": 0,
+    "worst": "p2 frontier-exclusion-h31.0"
+  },
+  "meterCost": 7,
+  "set": "n2304-kmax4096",
+  "stateInInterval": true
+}

@@ -124,10 +124,11 @@ interface IWrappedToken {
     error RateChangeUndercollateralized(uint256 collateral, uint256 supply);
     error RateDecreaseWithDisabledLeg();
     error WrapPausedForRateChange(address u);
-    /// @notice `msg.value` must equal `amount` on the native leg and be 0 on any other leg (CTR-TOK-0026).
+    /// @notice `msg.value` must equal `used` (`previewWrap(amount)`, CTR-TOK-0004 Change) on the native leg and be 0 on any
+    ///         other leg (CTR-TOK-0026).
     error NativeValueMismatch(uint256 value, uint256 expected);
     /// @notice `mtxWrapOrder` (CTR-TOK-0020): a signature cannot carry coin; the order must buy this token; the underlying
-    ///         must deliver exactly `o.amount`.
+    ///         must deliver exactly `used` (`previewWrap(o.amount)`, CTR-TOK-0004 Change).
     error NativeNotGasless();
     error WrapOrderInvalid(address receiveToken);
     error WrapReceivedMismatch(uint256 expected, uint256 received);
@@ -254,10 +255,11 @@ interface IWrappedToken {
 
     function underlying() external view returns (address);
     function underlyings() external view returns (address[] memory);
+    /// @notice `disableReason` (PFS-0023): the `reason` of the leg's `disableWrap`; 0: the leg is enabled, or none was given.
     function legOf(address u)
         external
         view
-        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled);
+        returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason);
     function collateralValue() external view returns (uint256);
     /// @notice The hybrid's cap on `totalSupply()`, wraps included; 0 = not a hybrid, fully backed (spec §5.5).
     function maxSupply() external view returns (uint256);

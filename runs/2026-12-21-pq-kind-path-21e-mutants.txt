@@ -1,0 +1,11 @@
+# 21e mutants at commit cf90cfbcf (name | outcome | test)
+r4-1-busy-send-not-retried | killed | python3 -I script/test_fork_live_gate.py send_retried_with_reidentification
+r4-1-retry-not-reidentified | killed | python3 -I script/test_fork_live_gate.py send_retried_with_reidentification
+r4-1-unidentified-retried | killed | python3 -I script/test_fork_live_gate.py send_retried_with_reidentification
+r4-1-retry-after-ignored | killed | python3 -I script/test_fork_live_gate.py send_retried_with_reidentification
+r4-1-retries-unbounded | killed | python3 -I script/test_fork_live_gate.py send_retried_with_reidentification
+r4-1-busy-unmarked | killed | python3 -I script/test_forkcheck.py rate_limit_retried
+r4-2-read-failure-named-chain | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_batch_switch
+r4-3-onpair-dropped | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_batch_switch
+r4-3-chain-uid-not-exported | killed | FORK_GATE_ANVIL=1 ../../scripts/capped python3 -I script/test_fork_live_gate.py deploy_sh_batch_switch
+9 mutants, 9 killed, 0 survived (0 killed elsewhere), 0 not loaded

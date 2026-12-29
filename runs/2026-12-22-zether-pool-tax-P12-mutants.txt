@@ -1,0 +1,8 @@
+# P12 mutants at commit 012060931 (name | outcome | test)
+a-recipient-asked-once | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_recovery_pages_only
+no-key-asked-of-the-tax-account | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_recovery_trace_equal
+a-replay-from-the-checkpoint | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_late_note_below_checkpoint
+any-release-read | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_old_release_refused
+landed-without-the-tax-record | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_landed_predicate
+the-first-leg-alone-audited | killed | ../../scripts/capped cargo test --locked --features zether,zether-anon,admin,app-core --lib -- --exact confidential::pool_tax::tests::zpool_tax_audit_every_leg
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

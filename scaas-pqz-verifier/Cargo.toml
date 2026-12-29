@@ -7,11 +7,12 @@ publish = false
 license-file = "../LICENSE"
 description = "The reference PQZ verifier (off-chain): verifies public PQZ proofs and signs PqzVerdict (UNAUDITED)"
 
-# Its own crate and binary (3f spec §11.2, C7): never linked into scaas-node, never depending on it. pqz-ffi with its
-# default features: the Rust PQZL backend at n2304-kmax4096; `pqz_ffi::precompile` is byte for byte the precompile's verdict;
-# pqz-offchain adds the split id of opening tokens (K3-0004) over the same verifiers (`offchain`).
+# Its own crate and binary (3f spec §11.2, C7): never linked into scaas-node, never depending on it. pqz-ffi and pqz-offchain
+# without their defaults (core-l0 CPZ-7): the Rust PQZL backend at the set of this crate's `set-<set>` feature (below);
+# `pqz_ffi::precompile` is byte for byte the precompile's verdict; pqz-offchain adds the split id of opening tokens (K3-0004) over
+# the same verifiers (`offchain`).
 [dependencies]
-alloy = { version = "~2.6", default-features = false, features = [
+alloy = { version = "~2.8", default-features = false, features = [
   "std",
   "provider-http",
   "rpc-types",
@@ -25,25 +26,61 @@ anyhow = "1"
 # every PqzVerdict, its secret read raw from the keystore by eth-keystore (alloy's own keystore reader) and held in
 # Zeroizing; alloy's PrivateKeySigner (k256 0.13) signs nothing here. All three were already in Cargo.lock.
 eth-keystore = "=0.5.0"
+# review CX-1 / CX-2: the keystore read once, its decoded `EthKeystore` decrypted here by the same v3 scheme (eth-keystore's
+# `decrypt_key` reads the path a second time); the versions ua-rs already takes, no new lock entry
+aes = { version = "0.9.4", default-features = false }
+ctr = { version = "0.10.1", default-features = false }
+pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"] }
+scrypt = { version = "0.12.0", default-features = false }
+sha2 = { version = "0.11", default-features = false }
+# review CX-7: O_NONBLOCK for the secret file's open (in the lock already)
+libc = "0.2"
 k256 = { version = "=0.14.0", default-features = false, features = ["ecdsa", "arithmetic"] }
 zeroize = "1"
 async-trait = "0.1"
 axum = "0.8"
-pqz-ffi = { path = "../pqz-core/ffi" }
-# the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10)
-scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = ["evm", "node-internal"] }
-pqz-offchain = { path = "../pqz-core/ffi/offchain" }
+# `fndsa-multi` (owner 2026-12-17, the docker bundle's review A-1 / F-2): pqz-ffi with the features of the Nethermind
+# image's library (pqz-core/nethermind/Dockerfile's ffi line, `pqzl-rust,set-<set>,fndsa-multi`). The verifier image's
+# library check (docker/scaas-pqz-verifier/Dockerfile) is on a sibling build of the same sources under pqz-ffi's own
+# lock; this crate links them resolved under its own Cargo.lock, which is exempt from the pinned Aerie lock until the
+# binary's own hash is pinned (owner ruling 9, ARCH-POS-0030 Change 2026-12-17; D5, PLANNED)
+pqz-ffi = { path = "../pqz-core/ffi", default-features = false, features = ["pqzl-rust", "fndsa-multi"] }
+# the network crate (CLI-RPC-0012): the endpoint list and the bounded transport; per-index providers (node-internal, F10); the
+# verifier exchange's encodings and store interface (node-client: `verify`, VS-0036) with its directory adapter (verify-dir)
+scaas-rpc = { path = "../clients/scaas-rpc", default-features = false, features = [
+  "evm",
+  "node-internal",
+  "node-client",
+  "verify-dir",
+] }
+pqz-offchain = { path = "../pqz-core/ffi/offchain", default-features = false }
+# the post-quantum verdict key (VS-0014, verifier-pq-sign Task 1): ua-rs signs it (its per-key ML-DSA signer, no signing
+# code here); `wallet` for the signer and the BIP-39 derivation, `mlock` for its arena, never `vectors`. `wallet` brings
+# 34 lock entries (FROST, ML-KEM, AES-GCM, slh-dsa) for one signer (review B-6): a narrower ua-rs feature for the
+# per-key signer when ua-rs next changes its features; the source names only the signer (tests/pq_key.rs, F-3)
+scaas-ua = { path = "../clients/ua-rs", default-features = false, features = ["wallet", "mlock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# the record store (VS-0011, VS-0023): SQLite only, the bundled library, as scaas-node pins it; no migrations, no macros
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite-bundled"] }
 tokio = { version = "1", features = ["full"] }
 toml = "1.2.3"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 
+# One parameter set per build (core-l0 CPZ-7): the default n2304-kmax4096; another with
+# `--no-default-features --features set-<set>` (pqz-ffi's build refuses none or two)
+[features]
+default = ["set-n2304-kmax4096"]
+set-n2048-kmax1024 = ["pqz-ffi/set-n2048-kmax1024"]
+set-n2304-kmax4096 = ["pqz-ffi/set-n2304-kmax4096"]
+set-n2560-kmax16384 = ["pqz-ffi/set-n2560-kmax16384"]
+set-n2816-kmax65536 = ["pqz-ffi/set-n2816-kmax65536"]
+
 [dev-dependencies]
 # the alloy signer as the reference the verdict key is checked against (tests/verdict_key.rs) and the anvil tests' wallets;
 # the binary signs with VerdictKey only
-alloy = { version = "~2.6", default-features = false, features = ["signer-local"] }
+alloy = { version = "~2.8", default-features = false, features = ["signer-local"] }
 # tests/keystore.rs: a deterministic rng for eth-keystore's writer (its rand_core generation). Held at 0.6 (0.10.1 out):
 # eth-keystore 0.5.0, its newest, takes rand ^0.8 / rand_core 0.6; ends with an eth-keystore release on rand_core >= 0.9;
 # review by 2027-02-28

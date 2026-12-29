@@ -35,6 +35,16 @@ use scaas_pqz_verifier::{
     chain::Rpc, check_pins, http, pqz_key_hash, Config, Pqz, Service, PROBE_STATEMENT, VALID,
 };
 
+#[path = "../../scaas-node/tests/fork_gate/mod.rs"]
+mod fork_gate;
+
+#[path = "common/anvil_lean.rs"]
+mod lean_routes;
+#[path = "common/anvil_pool.rs"]
+mod pool;
+#[path = "common/anvil_stage.rs"]
+mod stage;
+
 const CHAIN_ID: u64 = 31961;
 /// anvil's first test account (its well-known key): the deployer, owner and the transfer's sender.
 const DEPLOYER: &str = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80";
@@ -54,7 +64,14 @@ mod t {
         struct ConfidentialConfig { bytes auditorKey; uint256 shieldScale; uint256 maxShielded; uint256 confidentialFee;
             uint8 disclosureMode; uint8 auditorMode; uint256 minDecoyFee; uint8 pqzVerifyMode; bytes32 pqzVerifierUA;
             bool pqzVerifierFixed; uint8 proofStore; uint64 verifierFee; uint64 verifierFeeMax;
-            bool pqzOwnKey; bool pqzOpening; } // the three-key model (CTR-PQZ-0037)
+            bool pqzOwnKey; bool pqzOpening; // the three-key model (CTR-PQZ-0037)
+            PqzPoolConfig pqzPool; ZetherPoolConfig zetherPool; } // PQP-0001, ZAP-0001: both pools off (all zero)
+        #[derive(Default)]
+        struct PqzPoolConfig { uint8 mode; uint8 hashMatrix; uint8 hashKind; uint8 ragequitMode; uint8 associationMode;
+            bytes32 aspUA; bool auditorLink; uint64[] denominations; uint64 maxFee; }
+        #[derive(Default)]
+        struct ZetherPoolConfig { uint8 mode; uint64[] denominations; uint8 ragequitMode; bool auditorLink; uint8 associationMode;
+            bytes32 aspUA; uint8 depositProofSystem; }
         #[derive(Default)]
         struct RegulatedParams { address complianceRegistry; uint64 requiredFlags; uint64 deniedFlags; bytes32 termsHash;
             bytes32 taxRecipient; }
@@ -76,8 +93,10 @@ mod t {
 
         struct KemKeyT { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
         function register(uint16 kind, bytes keyData, UAAttrsT attrs, bytes pop, bytes pqzPop) external returns (bytes32 ua);
-        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttrT { uint8 family; uint64 version; KemKeyT kem; UASig sig; }
+        struct UAAttrsT { bytes pqzKey; bytes32 pqzPopHash; KemKeyT kem; bytes32 kemPkHash; UAPaymentKemAttrT[] paymentKems; }
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32 ua);
         function keyHashOf(uint16 kind, bytes keyData) external pure returns (bytes32);
         function registrationDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash, bytes32 pqzPopHash)
             external pure returns (bytes32);
@@ -100,14 +119,23 @@ mod t {
         struct PqzVerdict { address token; uint256 chainId; bytes32 proofSystemId; bytes32 statementHash; bytes32 proofHash;
             uint32 pqzVerifierEpoch; uint64 validUntil; }
         struct PqzSignedVerdict { PqzVerdict pqzVerdict; UASig sig; }
-        function mtxConfidentialTransferSingle(PqzTransferArgs t, bytes proof, UASig pqzAuth, bytes accHint,
-            PqzSignedVerdict pqzVerdict) external returns (bytes32 entryRef);
+        function mtxConfidentialTransferSingle(PqzTransferArgs t, bytes32 auditorUA, uint64 auditorKeyVersion, uint8 auditorCheck,
+            bytes proof, UASig pqzAuth, bytes accHint, PqzSignedVerdict pqzVerdict) external returns (bytes32 entryRef);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
         error PqzVerdictMismatch(uint8 field);
+        error PqzVerdictRejected();
     }
 }
 
-struct Anvil(Child);
+/// An anvil process, killed at drop; the one on `CHAIN_ID`'s port holds [`ON_CHAIN_ID`] until then.
+struct Anvil(
+    Child,
+    #[allow(dead_code)] Option<tokio::sync::MutexGuard<'static, ()>>,
+);
+
+/// One test at a time on `CHAIN_ID`'s port and deploy book (the tests run in parallel; two anvils on one port, or two
+/// deploy scripts on one broadcast record, break each other).
+static ON_CHAIN_ID: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 impl Drop for Anvil {
     fn drop(&mut self) {
@@ -142,13 +170,24 @@ fn now() -> u64 {
         .as_secs()
 }
 
+/// The anvil on `CHAIN_ID`'s port, at [`fork_gate::hardfork`]; then the live fork gate, before any broadcast.
 async fn start_anvil() -> (Anvil, String) {
+    start_anvil_on(&fork_gate::hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`start_anvil`] at `fork`: the live fork gate (spec 2026-12-21-pq-kind-path KP-23, review V-8; the node's shared
+/// helper) once the anvil answers and before the harness's first broadcast; a refusal is Err(its line and the deploy
+/// key's nonce), the anvil stopped.
+async fn start_anvil_on(fork: &str) -> Result<(Anvil, String), String> {
+    let guard = ON_CHAIN_ID.lock().await;
     let child = Command::new("anvil")
         .args([
             "--chain-id",
             &CHAIN_ID.to_string(),
             "--hardfork",
-            "amsterdam",
+            fork,
             "--gas-limit",
             "200000000",
             "--code-size-limit",
@@ -173,7 +212,28 @@ async fn start_anvil() -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    let a = Anvil(child, Some(guard));
+    fork_gate::gate(&rpc, DEPLOYER_ADDRESS)?;
+    Ok((a, rpc))
+}
+
+/// KP-23 (spec 2026-12-21-pq-kind-path, review V-8): the harness refuses an anvil at osaka by the live fork gate's name,
+/// before any broadcast (the deploy key's nonce 0, read before the anvil stops); at amsterdam it passes.
+#[tokio::test]
+#[ignore]
+async fn fork_gate_refuses_osaka() {
+    let e = match start_anvil_on("osaka").await {
+        Err(e) => e,
+        Ok(_) => panic!("an anvil at osaka passed the gate"),
+    };
+    assert!(
+        e.contains("[fork-gate] FAIL FORK_NO_EIP8037") && e.ends_with("nonce: 0"),
+        "{e}"
+    );
+    // the positive control: the same harness at amsterdam passes the gate
+    start_anvil_on("amsterdam")
+        .await
+        .unwrap_or_else(|e| panic!("amsterdam refused: {e}"));
 }
 
 async fn view<C: SolCall>(rpc: &str, to: Address, c: C) -> C::Return {
@@ -238,6 +298,11 @@ async fn deploy_code(rpc: &str, code: Vec<u8>) -> Address {
 
 /// The repo's deploy script on the anvil (the node e2e's way): its book `deployments/local-<id>-testnet.json`.
 fn deploy(rpc: &str) -> Value {
+    deploy_with(rpc, &[])
+}
+
+/// The same with `env` set for the script.
+fn deploy_with(rpc: &str, env: &[(&str, &str)]) -> Value {
     let name = format!("local-{CHAIN_ID}-testnet");
     let status = Command::new("forge")
         .current_dir(sc())
@@ -260,6 +325,7 @@ fn deploy(rpc: &str) -> Value {
         // owner X1: the registry's txGasCap, the deploy book's value; a local anvil applies EIP-7825's 2^24
         .env("TX_GAS_CAP", "16777216")
         .env("DEPLOY_NAME", &name)
+        .envs(env.iter().copied())
         .status()
         .expect("forge in PATH");
     assert!(status.success(), "forge script failed");
@@ -415,6 +481,7 @@ impl Holder {
                     pqzPopHash: ph,
                     kem: no_kem,
                     kemPkHash: B256::ZERO,
+                    paymentKems: vec![],
                 },
                 pop: sig.into(),
                 pqzPop: pop.into(),
@@ -499,6 +566,12 @@ impl Holder {
 
     /// The Falcon signature over the registry's `uaMessage(fndsa512, purpose, digest)`.
     async fn sign(&self, rpc: &str, registry: Address, purpose: &[u8], digest: B256) -> Vec<u8> {
+        self.sign_tag(rpc, registry, keccak256(purpose), digest)
+            .await
+    }
+
+    /// The same under the purpose's tag.
+    async fn sign_tag(&self, rpc: &str, registry: Address, tag: B256, digest: B256) -> Vec<u8> {
         use pqcrypto_falcon::falconpadded512 as falcon;
         use pqcrypto_traits::sign::DetachedSignature as _;
         let m = view(
@@ -506,7 +579,7 @@ impl Holder {
             registry,
             IUARegistry::uaMessageCall {
                 kind: UA_FNDSA512,
-                purposeTag: keccak256(purpose),
+                purposeTag: tag,
                 digest,
             },
         )
@@ -517,11 +590,161 @@ impl Holder {
     }
 }
 
-/// The typed `PqzAuth` digest of a debit statement (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
-fn pqz_auth_digest(op: u8, stmt: &[u8]) -> B256 {
+/// verifier-pq-sign Task 4 (Q11): the verifier's start check on anvil (no ML-DSA precompile: the cached key). An
+/// `mldsa65` verdict key not registered is refused with its UA id and kind; once its expanded key is cached
+/// (`cacheExpandedKey`, both parts) and it is registered with its PoP, it starts; the same seed named `mldsa44` is
+/// another id with no record, the same refusal; a native `secp256k1` control reads no record and starts.
+/// Q11, Q9: a post-quantum verifier UA as its operator makes it, by `pop` (a `ua-rs` signer of the key, built for the PoP
+/// purpose): every part of its expanded key cached, then `register` with its PoP (no PQZ key, no KEM key). Its id.
+async fn register_pq(rpc: &str, registry: Address, pop: &scaas_ua::wallet::MlDsaSigner) -> B256 {
+    let (kind, pk) = (pop.kind(), pop.key_data());
+    let ua = view(
+        rpc,
+        registry,
+        t::uaOfCall {
+            kind,
+            keyData: pk.clone().into(),
+        },
+    )
+    .await;
+    let parts = if kind == scaas_pqz_verifier::MLDSA44 {
+        1
+    } else {
+        2
+    };
+    for part in 0..parts {
+        send(
+            rpc,
+            registry,
+            t::cacheExpandedKeyCall {
+                kind,
+                pk: pk.clone().into(),
+                part: U256::from(part),
+            }
+            .abi_encode(),
+        )
+        .await;
+    }
+    let no_kem = KemKey {
+        scheme: 0,
+        mlkemEk: Bytes::new(),
+        x25519: B256::ZERO,
+    };
+    let krh = view(
+        rpc,
+        registry,
+        IUARegistry::kemRecordHashCall {
+            ua,
+            version: 0,
+            kem: no_kem,
+        },
+    )
+    .await;
+    let rd = view(
+        rpc,
+        registry,
+        t::registrationDigestCall {
+            ua,
+            kind,
+            pqzKeyHash: B256::ZERO,
+            kemRecordHash: krh,
+            pqzPopHash: B256::ZERO,
+        },
+    )
+    .await;
+    let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+    let sig = pop.sign_ua(&pop_tag.0, &rd.0).unwrap();
+    send(
+        rpc,
+        registry,
+        t::registerCall {
+            kind,
+            keyData: pk.into(),
+            attrs: t::UAAttrsT {
+                pqzKey: Bytes::new(),
+                pqzPopHash: B256::ZERO,
+                kem: t::KemKeyT {
+                    scheme: 0,
+                    mlkemEk: Bytes::new(),
+                    x25519: B256::ZERO,
+                },
+                kemPkHash: B256::ZERO,
+                paymentKems: vec![],
+            },
+            pop: sig.into(),
+            pqzPop: Bytes::new(),
+        }
+        .abi_encode(),
+    )
+    .await;
+    ua
+}
+
+#[tokio::test]
+#[ignore]
+async fn verifier_ua_usable_before_it_serves() {
+    use scaas_pqz_verifier::{
+        check_verifier_ua, PqVerdictKey, RpcPolicy, VerdictSigner, MLDSA44, MLDSA65,
+    };
+    let (_anvil, rpc) = start_anvil().await;
+    let dep = deploy(&rpc);
+    let registry: Address = dep["ua_registry"].as_str().unwrap().parse().unwrap();
+    let nodes = Rpc::connect(&[rpc.parse().unwrap()], CHAIN_ID)
+        .await
+        .unwrap();
+    let xi = [0x5du8; 32];
+    let k = PqVerdictKey::from_secret(MLDSA65, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
+    let refused = |e: anyhow::Error, key: &dyn VerdictSigner| {
+        let t = format!("{e:#}");
+        assert!(
+            t.contains("not registered"),
+            "want `not registered`, got: {t}"
+        );
+        assert!(
+            t.contains(&key.ua().to_string()) && t.contains(&format!("{:#06x}", key.kind())),
+            "{t}"
+        );
+    };
+    refused(
+        check_verifier_ua(&nodes, &k, registry, RpcPolicy::Failover)
+            .await
+            .expect_err("not registered: refused"),
+        &k,
+    );
+    // register it: the cache (both parts), then `register` with its PoP (no PQZ key, no KEM key)
+    let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+    let pop = scaas_ua::wallet::MlDsaSigner::from_seed(MLDSA65, &xi, &[pop_tag.0]).unwrap();
+    let ua = register_pq(&rpc, registry, &pop).await;
+    assert_eq!(ua, k.ua(), "the service's UA is the registry's uaOf");
+    check_verifier_ua(&nodes, &k, registry, RpcPolicy::Failover)
+        .await
+        .expect("registered and cached: starts");
+    // the same seed named mldsa44: another id, no record
+    let k44 = PqVerdictKey::from_secret(MLDSA44, zeroize::Zeroizing::new(xi.to_vec())).unwrap();
+    assert_ne!(k44.ua(), k.ua());
+    refused(
+        check_verifier_ua(&nodes, &k44, registry, RpcPolicy::Failover)
+            .await
+            .expect_err("mldsa44: refused"),
+        &k44,
+    );
+    // the native control
+    check_verifier_ua(
+        &nodes,
+        &verdict_key(&deployer()),
+        registry,
+        RpcPolicy::Failover,
+    )
+    .await
+    .expect("secp256k1: no record read");
+}
+
+/// The typed `PqzAuth` digest of a debit statement and its proof (`PqzCore.authDigest`; the node e2e's `pqz_auth_digest`).
+fn pqz_auth_digest(op: u8, stmt: &[u8], proof: &[u8]) -> B256 {
     const T: &[u8] = b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,\
 bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,\
-bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)";
+bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,\
+bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)";
     let d = keccak256(b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)");
     let domain = keccak256(
         [
@@ -542,6 +765,8 @@ bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,by
             &o[..],
             &stmt[..640],
             &keccak256(&stmt[640..])[..],
+            &keccak256(proof)[..],
+            &[0; 96], // no auditor is named (ABS-0001)
         ]
         .concat(),
     );
@@ -581,6 +806,15 @@ fn selectors_in_built_abi() {
     }
 }
 
+/// The proof bytes a registration stores, unchecked.
+fn stored_pop() -> Vec<u8> {
+    let p = read_json(&format!("{}/../vectors/ua/portable.json", sc()));
+    let name = format!("mldsa65/{}", pqz_ffi::stmt::SET);
+    let mut rows = p["registrations"].as_array().unwrap().iter();
+    let row = rows.find(|r| r["name"] == *name).unwrap();
+    alloy::hex::decode(row["pqzPop"].as_str().unwrap()).unwrap()
+}
+
 async fn post(app: &axum::Router, path: &str, body: String) -> (u16, Value) {
     let req = Request::post(path)
         .header("content-type", "application/json")
@@ -595,9 +829,28 @@ async fn post(app: &axum::Router, path: &str, body: String) -> (u16, Value) {
     (status, serde_json::from_slice(&b).unwrap_or(Value::Null))
 }
 
+/// Q9's verifier seed (a public test value), the operator's 24 words.
+const VERIFIER_SEED: &str = "zebra walnut tobacco squirrel quantum pyramid oyster nephew mosquito lobster kangaroo jaguar \
+                             hamster giraffe eagle dolphin cactus buffalo avocado vintage ugly lizard pelican laundry";
+
 #[tokio::test]
 #[ignore]
 async fn verdict_lands_on_anvil() {
+    verdict_lands(false).await;
+}
+
+/// Q9: an `OFFCHAIN` token naming an `mldsa65` verifier UA (its expanded key cached, then registered, by a `ua-rs` signer
+/// from the operator's seed, not by the service) accepts the verdict the service signs in normal mode from that seed's
+/// file; the same verdict with one signature byte changed is refused `PqzVerdictRejected()`.
+#[tokio::test]
+#[ignore]
+async fn mldsa65_verdict_lands_on_anvil() {
+    verdict_lands(true).await;
+}
+
+/// The service's verdict on an `OFFCHAIN` token's debit lands: under its native `secp256k1` key (`pq` false, beside the
+/// strict-majority case) or its `mldsa65` key in normal mode (`pq`, Q9).
+async fn verdict_lands(pq: bool) {
     let (_anvil, rpc) = start_anvil().await;
     let dep = deploy(&rpc);
     selectors_in_built_abi();
@@ -648,20 +901,15 @@ async fn verdict_lands_on_anvil() {
     .await;
     (env.deps, env.libs, env.libCodeHashes) = (vec![Address::ZERO], libs, hashes);
     let ev = view(&rpc, factory, t::latestTokenEnvVersionCall { kind: 4 }).await + 1;
-    let genesis = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash; // the factory's chainUid
+    // the factory's chainUid: the chain's word (NET-ALL-0022), the deploy's, which the registry holds too
+    let uid0 = view(&rpc, registry, IUARegistry::chainUidCall {}).await;
     send(
         &rpc,
         factory,
         t::publishTokenEnvCall {
             kind: 4,
             envVersion: ev,
-            chainUid: genesis,
+            chainUid: uid0,
             env,
         }
         .abi_encode(),
@@ -677,7 +925,7 @@ async fn verdict_lands_on_anvil() {
             envVersion: ev,
             initcode: code.into(),
             implArgs: t::ImplArgs { modules }.abi_encode().into(),
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -688,7 +936,7 @@ async fn verdict_lands_on_anvil() {
         t::setTokenKindEnabledCall {
             kind: 4,
             on: true,
-            chainUid: genesis,
+            chainUid: uid0,
         }
         .abi_encode(),
     )
@@ -696,13 +944,7 @@ async fn verdict_lands_on_anvil() {
 
     // the service: its own key, the chain pinned (an operator reads chainUid and the registry's generation once)
     let signer = PrivateKeySigner::random();
-    let uid = pr
-        .get_block_by_number(0.into())
-        .await
-        .unwrap()
-        .unwrap()
-        .header
-        .hash;
+    let uid = view(&rpc, registry, IUARegistry::chainUidCall {}).await; // the derived word (NET-ALL-0022)
     let generation = view(&rpc, registry, t::generationCall {}).await;
     let release = view(
         &rpc,
@@ -713,6 +955,9 @@ async fn verdict_lands_on_anvil() {
         },
     )
     .await;
+    let dir = std::env::temp_dir().join(format!("scaas-ver-anvil-{pq}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = dir.join("records.sqlite");
     let cfg = Config::parse(&format!(
         r#"
 bind = "127.0.0.1:0"
@@ -721,18 +966,62 @@ chain_id = {CHAIN_ID}
 chain_uid = "{uid}"
 registry = "{registry}"
 registry_generation = {generation}
-keystore = "unused-in-this-test.json"
-keystore_password_env = "UNUSED_IN_THIS_TEST"
+{key}
 valid_minutes = 5
 concurrency = 2
 queue = 8
 rate_per_minute = 1000
+entries = ["mtxConfidentialTransferSingle"]
+valid_max_secs = 1200
+sig_max = 7856
+record_store = {store:?}
+key_claims_max = 1000
+list_max = 100
 [releases]
 "{release}" = "{set}"
 "#,
-        set = pqz_ffi::stmt::SET
+        set = pqz_ffi::stmt::SET,
+        key = if pq {
+            // normal mode: a post-quantum kind, no setting; the seed from its file
+            "key_kind = \"mldsa65\"\nmnemonic_env = \"VPS_Q9_SEED\""
+        } else {
+            "keystore = \"unused-in-this-test.json\"\nkey_kind = \"secp256k1\"\nallow_non_post_quantum_key = true\n\
+             keystore_password_env = \"UNUSED_IN_THIS_TEST\""
+        }
     ))
     .unwrap();
+    let key: Box<dyn scaas_pqz_verifier::VerdictSigner> = if pq {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("scaas-ver-anvil-q9-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("seed");
+        std::fs::write(&f, VERIFIER_SEED).unwrap();
+        std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();
+        std::env::set_var("VPS_Q9_SEED_FILE", &f);
+        let k = cfg.verdict_key();
+        std::env::remove_var("VPS_Q9_SEED_FILE");
+        std::fs::remove_dir_all(&d).unwrap();
+        let k = k.expect("normal mode: the mldsa65 key from the seed file");
+        // the operator's steps before a token names it, by a ua-rs signer from the same seed
+        let pop_tag = keccak256(b"scaas.ua.purpose.pop.v2");
+        let pop = scaas_ua::wallet::MlDsaSigner::from_mnemonic(
+            VERIFIER_SEED,
+            "",
+            scaas_pqz_verifier::MLDSA65,
+            0,
+            0,
+            &[pop_tag.0],
+        )
+        .unwrap();
+        assert_eq!(
+            register_pq(&rpc, registry, &pop).await,
+            k.ua(),
+            "the service's UA"
+        );
+        k
+    } else {
+        Box::new(verdict_key(&signer))
+    };
     // no prover and no R_REG proof of these keys here: pqz-ffi answers …01 (tests/service.rs runs it real)
     // T-14 (Fable u3-5): the fake still answers `…01`, but only for an input the real decoder accepts: every statement the token
     // built and the service framed reaches `pqz_ffi::decode` (op byte, lengths, the id), so a framing drift fails here
@@ -749,12 +1038,10 @@ rate_per_minute = 1000
     check_pins(&rpc_nodes, &cfg)
         .await
         .expect("the registry's generation() and chainUid() are the pinned ones (Fable R-4)");
-    let svc = Arc::new(Service::new(
-        Arc::new(rpc_nodes),
-        pqz,
-        verdict_key(&signer),
-        &cfg,
-    ));
+    scaas_pqz_verifier::check_verifier_ua(&rpc_nodes, &*key, cfg.registry, cfg.rpc_policy)
+        .await
+        .expect("the verifier UA is usable (Q11)");
+    let svc = Arc::new(Service::new(Arc::new(rpc_nodes), pqz, key, &cfg).unwrap());
     let app = http::router(svc.clone(), &cfg);
 
     // the OFFCHAIN token naming the service's UA
@@ -887,6 +1174,9 @@ rate_per_minute = 1000
         token,
         IPqzToken::transferSingleStatementCall {
             t: ours,
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
             binding: B256::ZERO,
         },
     )
@@ -898,7 +1188,7 @@ rate_per_minute = 1000
     let proof = vec![0x9f; 96];
     let req = json!({"token": token, "chainId": CHAIN_ID, "pqzVerifierEpoch": epoch,
         "statement": format!("0x{}", alloy::hex::encode(&stmt)), "proof": format!("0x{}", alloy::hex::encode(&proof)),
-        "op": {"entry": "mtxConfidentialTransferSingle", "args": {"p": 0, "validUntilBlock": args.validUntilBlock, "shieldIn": "0",
+        "op": {"entry": "mtxConfidentialTransferSingle", "auditorUA": B256::ZERO, "auditorKeyVersion": 0, "auditorCheck": 0, "args": {"p": 0, "validUntilBlock": args.validUntilBlock, "shieldIn": "0",
             "fromUA": from.ua, "keyVersion": 0, "toUA": to.ua, "beneficiaryUA": B256::ZERO, "salt": args.salt, "ownTag": TAG,
             "u": args.u, "vTo": args.vTo, "vFrom": args.vFrom, "vAuditor": "0x", "uFrom": "0x", "sealedMemo": "0x",
             "openingTo": {"mlkemCt": "0x", "x25519Eph": B256::ZERO, "sealedSeed": "0x"},
@@ -906,7 +1196,9 @@ rate_per_minute = 1000
     let (status, signed) = post(&app, "/v1/pqz-verdict", req.to_string()).await;
     assert_eq!(status, 200, "verdict: {signed}");
     // plan T9 (CLI-RPC-0012): the same request under rpc_policy = "strict_majority" over three anvils of this one state
-    strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
+    if !pq {
+        strict_majority_on_three_anvils(&rpc, &cfg, &signer, registry, token, to.ua, &req).await;
+    }
     let pv = &signed["pqzVerdict"];
     let verdict = t::PqzSignedVerdict {
         pqzVerdict: t::PqzVerdict {
@@ -935,7 +1227,7 @@ rate_per_minute = 1000
                 &rpc,
                 registry,
                 b"scaas.ua.purpose.zether-auth.v1",
-                pqz_auth_digest(1, &stmt),
+                pqz_auth_digest(1, &stmt, &proof),
             )
             .await
             .into(),
@@ -959,6 +1251,9 @@ rate_per_minute = 1000
     };
     let with_probe = t::mtxConfidentialTransferSingleCall {
         t: args.clone(),
+        auditorUA: B256::ZERO,
+        auditorKeyVersion: 0,
+        auditorCheck: 0,
         proof: proof.clone().into(),
         pqzAuth: auth.clone(),
         accHint: Bytes::new(),
@@ -979,11 +1274,46 @@ rate_per_minute = 1000
         Some(t::PqzVerdictMismatch { field: 3 }.abi_encode().into()),
         "the probe verdict refused at statementHash: {e}"
     );
+    if pq {
+        // Q9's negative, one change: one byte of the signature
+        let mut bad = verdict.clone();
+        let mut sig = bad.sig.signature.to_vec();
+        sig[100] ^= 1;
+        bad.sig.signature = sig.into();
+        let call = t::mtxConfidentialTransferSingleCall {
+            t: args.clone(),
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
+            proof: proof.clone().into(),
+            pqzAuth: auth.clone(),
+            accHint: Bytes::new(),
+            pqzVerdict: bad,
+        }
+        .abi_encode();
+        let e = pr
+            .call(
+                TransactionRequest::default()
+                    .from(deployer().address())
+                    .to(token)
+                    .input(call.into()),
+            )
+            .await
+            .expect_err("Q9: one signature byte changed");
+        assert_eq!(
+            e.as_error_resp().and_then(|p| p.as_revert_data()),
+            Some(t::PqzVerdictRejected {}.abi_encode().into()),
+            "Q9: refused PqzVerdictRejected(): {e}"
+        );
+    }
     let rc = send(
         &rpc,
         token,
         t::mtxConfidentialTransferSingleCall {
             t: args,
+            auditorUA: B256::ZERO,
+            auditorKeyVersion: 0,
+            auditorCheck: 0,
             proof: proof.clone().into(),
             pqzAuth: auth,
             accHint: Bytes::new(),
@@ -1008,6 +1338,8 @@ rate_per_minute = 1000
         (keccak256(&stmt), keccak256(&proof), svc.ua(), epoch),
         "the verdict landed on chain"
     );
+    svc.settled().await;
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 alloy::sol! {
@@ -1063,13 +1395,47 @@ async fn another_anvil(state: &std::path::Path) -> (Anvil, String) {
             break;
         }
     }
-    (Anvil(child), rpc)
+    (Anvil(child, None), rpc)
 }
 
 /// CLI-RPC-0012 on real chains: A's state loaded into B and C (the positive control: the three heads' hashes are equal). The reads
 /// of an agreed request are at `Depth(1)`, so each step mines two blocks on every node at the same timestamps (equal states give
 /// equal block hashes). One node's key record altered (the receiver's scoped key pointer's code; its blocks then differ) is
 /// outvoted and the verdict signed; two altered differently is `RPC_NO_MAJORITY`, nothing signed.
+/// Two more nodes of the state of `a`, one head hash on the three.
+async fn copies_of(a: &str) -> [(Anvil, String); 2] {
+    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
+    let dump =
+        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
+    let mut state = Vec::new();
+    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
+    let file =
+        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
+    std::fs::write(&file, state).unwrap();
+    let two = [another_anvil(&file).await, another_anvil(&file).await];
+    let _ = std::fs::remove_file(&file);
+    let head = |u: String| async move {
+        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
+    };
+    let h = head(a.to_string()).await;
+    assert_eq!(
+        (head(two[0].1.clone()).await, head(two[1].1.clone()).await),
+        (h.clone(), h),
+        "the positive control: one state, one head hash"
+    );
+    two
+}
+
+/// Two blocks at `ts` on every node of `all`.
+async fn mine_on(all: &[String], ts: u64) {
+    for _ in 0..2 {
+        for u in all {
+            raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
+            raw(u, "evm_mine", json!([])).await;
+        }
+    }
+}
+
 async fn strict_majority_on_three_anvils(
     a: &str,
     cfg: &Config,
@@ -1079,37 +1445,9 @@ async fn strict_majority_on_three_anvils(
     to: B256,
     req: &Value,
 ) {
-    // anvil_dumpState answers gzipped JSON; --load-state reads the JSON (the RPC anvil_loadState refuses a body this large)
-    let dump =
-        alloy::hex::decode(raw(a, "anvil_dumpState", json!([])).await.as_str().unwrap()).unwrap();
-    let mut state = Vec::new();
-    std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&dump[..]), &mut state).unwrap();
-    let file =
-        std::env::temp_dir().join(format!("scaas-ver-anvil-state-{}.json", std::process::id()));
-    std::fs::write(&file, state).unwrap();
-    let ((_b, b), (_c, c)) = (another_anvil(&file).await, another_anvil(&file).await);
-    let _ = std::fs::remove_file(&file);
-    let head = |u: String| async move {
-        raw(&u, "eth_getBlockByNumber", json!(["latest", false])).await["hash"].clone()
-    };
-    let h = head(a.to_string()).await;
-    assert_eq!(
-        (head(b.clone()).await, head(c.clone()).await),
-        (h.clone(), h),
-        "the positive control: one state, one head hash"
-    );
+    let [(_b, b), (_c, c)] = copies_of(a).await;
     let all = [a.to_string(), b.clone(), c.clone()];
-    let mine = |ts: u64| {
-        let all = all.clone();
-        async move {
-            for _ in 0..2 {
-                for u in &all {
-                    raw(u, "evm_setNextBlockTimestamp", json!([ts])).await;
-                    raw(u, "evm_mine", json!([])).await;
-                }
-            }
-        }
-    };
+    let mine = |ts: u64| mine_on(&all, ts);
     let ts = u64::from_str_radix(head_ts(a).await.trim_start_matches("0x"), 16).unwrap();
     let urls = [a.to_string(), b.clone(), c.clone()];
     let strict = Config {
@@ -1121,7 +1459,7 @@ async fn strict_majority_on_three_anvils(
         let nodes = Rpc::connect(&cfg.rpc_urls, CHAIN_ID).await.unwrap();
         let pqz: Pqz = Arc::new(|_: &[u8]| Ok(VALID));
         http::router(
-            Arc::new(Service::new(Arc::new(nodes), pqz, verdict_key(signer), cfg)),
+            Arc::new(Service::new(Arc::new(nodes), pqz, verdict_key(signer), cfg).unwrap()),
             cfg,
         )
     }
@@ -1185,11 +1523,19 @@ chain_uid = "{}"
 registry = "{}"
 registry_generation = {}
 keystore = "unused-in-this-test.json"
+key_kind = "secp256k1"
+allow_non_post_quantum_key = true
 keystore_password_env = "UNUSED_IN_THIS_TEST"
 valid_minutes = {}
 concurrency = {}
 queue = {}
 rate_per_minute = {}
+entries = ["mtxConfidentialTransferSingle"]
+valid_max_secs = 1200
+sig_max = 7856
+record_store = {:?}
+key_claims_max = 1000
+list_max = 100
 [releases]
 {releases}"#,
         c.bind,
@@ -1201,7 +1547,8 @@ rate_per_minute = {}
         c.valid_minutes,
         c.concurrency,
         c.queue,
-        c.rate_per_minute
+        c.rate_per_minute,
+        c.record_store
     ))
     .unwrap()
 }

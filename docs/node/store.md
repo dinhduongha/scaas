@@ -99,9 +99,10 @@ flowchart TD
 | nonces, heights, seq, uid, timestamps (ms) | `INTEGER` | `BIGINT` | `BIGINT` |
 | uint256 amounts | decimal `TEXT`, never ordered or aggregated | same | same |
 | `seq`/`uid` | `seq_counter` row incremented in the same transaction (no `AUTOINCREMENT`/`SERIAL`/`AUTO_INCREMENT`), so cursor semantics are identical everywhere | same | same |
-| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_digest BINARY(32) AS (IF(state IN ('leased','signed','broadcast') OR (state = 'queued' AND digest_at_lease = 0), digest, NULL)) STORED` + `UNIQUE (chain_key, live_digest)` |
+| `job_live_pqz_digest` | partial UNIQUE index | partial UNIQUE index | generated column `live_pqz_digest BINARY(32) AS (IF(digest_at_lease = 1 AND state IN ('queued','leased','signed','broadcast'), digest, NULL)) STORED` + `UNIQUE (namespace, chain_key, live_pqz_digest)` |
 | `CHECK` | enforced | enforced | enforced (8.0.16+); minimum version 8.0.16 |
-| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread | `constraint_name` of the error | index name in error 1062 |
+| unique-violation classification | the column list of `UNIQUE constraint failed: job.chain_key, job.digest` (SQLite reports columns, never the constraint or index name), mapped back to the DDL name by the backend; a classifier test pins the mapping, since a future unique index ending in the same columns would be misread. SQLite: the column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test | `constraint_name` of the error | index name in error 1062 |
 
 Every query compares bytes; the contract suite asserts `'0xAB' != '0xab'` and base58 case on every backend.
 Migrations: `sqlx::migrate!` with `migrations/{sqlite,postgres,mysql}/`; a DDL-equivalence test introspects the three
@@ -132,7 +133,7 @@ manual wallet send also trips it — the right default ([submit-lanes.md#lane-ke
 ## <a id="schema"></a>4. Schema
 
 <a id="schema"></a>Logical schema in SQLite dialect; the per-backend rules above apply. Migrations: `sqlx::migrate!`,
-one directory per backend, `meta.schema_version = '3'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`, BUILT); every implementing change ships one numbered migration per
+one directory per backend, `meta.schema_version = '4'` (`meta.schema_version = '2'` until `auditor_hold`, SQLite `0002_auditor_hold.sql`; `'3'` until the auditor index, SQLite `0003_auditor_index.sql`; both BUILT); every implementing change ships one numbered migration per
 backend directory (`schema_version` + 1). Every key/hash/address column compares **byte-exact** on every backend.
 Nonces are `BIGINT` (i64); adapters refuse values > `i64::MAX` (every family fits: EVM nonce, Cosmos/Aptos sequence,
 Stellar `ledger << 32`, GRAM u32).
@@ -144,6 +145,7 @@ CREATE TABLE namespace (
   state         TEXT NOT NULL CHECK (state IN ('active', 'suspended')),
   allow_call    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0009
   max_live_jobs INTEGER NOT NULL DEFAULT 10000,
+  pool_work_per_minute INTEGER NOT NULL DEFAULT 6,                -- proof-work budget, ~gateway's row too (NODE-JOB-0030; the column BUILT)
   all_tokens    INTEGER NOT NULL DEFAULT 0,                       -- NODE-JOB-0012; 1 only by admin, audited
   max_tombstones INTEGER NOT NULL DEFAULT 1000,                   -- NODE-JOB-0011
   created_at    INTEGER NOT NULL, updated_at INTEGER NOT NULL);   -- updated_at bumped by every authority change (NODE-JOB-0014)
@@ -173,9 +175,15 @@ CREATE TABLE chain (
   dex TEXT, updated_at INTEGER NOT NULL,
   max_valid_for_secs INTEGER NOT NULL DEFAULT 3600,               -- job accept step 5, /v1/gateway, mesh accept
   max_inflight INTEGER NOT NULL DEFAULT 16,                       -- per-lane in-flight depth (NODE-LANE-0024, PLANNED)
+  pool_max_valid_for_secs INTEGER NOT NULL DEFAULT 2592000,       -- a pool job's deadline bound (NODE-JOB-0030; the column BUILT)
+  pool_release_margin_blocks INTEGER,                             -- PQZ pool groups (NODE-JOB-0032); no default: required on a
+                                                                  --   chain that serves a PQZ pool token (SPECIFIED, pool round)
   ua_registry TEXT, ua_registry_gen INTEGER,                      -- NULL = no UA routes
-  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; EVM/Hedera genesis block hash, else the family's network id or a
-                           -- profile constant; required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
+  chain_uid TEXT,          -- '0x' + 64 hex, ≠ 0; NET-ALL-0022's word. EVM/Hedera: derived from block 0 and the chain id and
+                           -- checked against the RPC (BUILT 2026-12-02). Other families:
+                           -- NET-ALL-0022's non-EVM word when the profile sets one; the node neither derives nor checks it
+                           -- (its adapter compares `network`; the derivation is PLANNED with GET /v1/gateway).
+                           -- Required when ua_registry is set, and (SPECIFIED) on every EVM/Hedera
                            -- chain: the salt of every SCaaS EIP-712 domain (NODE-GW-0007, NET-ALL-0024)
   max_attempts INTEGER NOT NULL DEFAULT 5,                        -- NODE-LANE-0014: attempt_count > it ⇒ dead ATTEMPTS_EXHAUSTED
   max_value_out TEXT NOT NULL DEFAULT '0',                        -- NODE-LANE-0017, smallest native unit; GRAM profile 50000000
@@ -212,12 +220,14 @@ CREATE TABLE job (
   kind            TEXT NOT NULL CHECK (kind IN ('metatx', 'call', 'signed_op', 'tombstone', 'ua_metatx',
                                                 'pqz_call')),
   digest          BLOB,                                           -- node-computed; NULL for call/pqz_call/tombstone
+  digest_at_lease SMALLINT NOT NULL DEFAULT 0,                    -- NODE-JOB-0022: 1 for a signed proof-carrying PQZ entry's job: it holds job_live_digest from its lease, not while queued
   payload         BLOB,                                           -- NULL only for kind = 'tombstone'
   payload_hash    BLOB,                                           -- JCS SHA-256; NULL only for tombstone
   -- CHECK ((digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))): job_live_digest skips NULL, so a
   -- digest-bearing kind without its digest would bypass durable G2. CHECK ((payload_hash IS NULL) = (kind = 'tombstone')).
   -- ua_metatx is digest-bearing: digest = the UA digest (mtxDigest / mtxTransferDigest). pqz_call is a direct call like call: digest NULL, call_hash set.
   valid_until     BIGINT NOT NULL,
+  valid_until_block BLOB,                                         -- pool jobs only: the block bound, 32 B big-endian (NODE-STO-0011)
   lane_hint       TEXT,                                           -- NODE-JOB-0008
   bus_scope       TEXT NOT NULL DEFAULT 'restricted' CHECK (bus_scope IN ('restricted', 'open', 'public')),
                   -- open "exposes … to admitted peers" (partners); public: also the open mesh
@@ -238,13 +248,16 @@ CREATE TABLE job (
   gas_used        BIGINT, gas_price TEXT,                         -- effective price, smallest native unit per gas
   cost_native     TEXT,                                           -- every job at mined/reverted, smallest native unit
   created_at      BIGINT NOT NULL, updated_at BIGINT NOT NULL,
+  -- updated_at: unix ms, set at insert and at every state transition of the row, by nothing else; the lease order's key among the copies of one digest (NODE-JOB-0022)
   CONSTRAINT job_origin UNIQUE (namespace, origin_scope, origin_producer, origin_key, generation));
 CREATE INDEX job_sched   ON job (chain_key, state, uid);
 CREATE INDEX job_journal ON job (chain_key, lane_label, outer_nonce);
 CREATE UNIQUE INDEX job_live_digest ON job (chain_key, digest)
-  WHERE digest IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- durable G2 (MySQL: emulation)
+  WHERE digest IS NOT NULL AND (state IN ('leased', 'signed', 'broadcast') OR (state = 'queued' AND digest_at_lease = 0));   -- durable G2 (MySQL: emulation)
 CREATE UNIQUE INDEX job_live_call ON job (namespace, chain_key, call_hash)              -- per namespace (NODE-JOB-0013)
   WHERE call_hash IS NOT NULL AND state IN ('queued', 'leased', 'signed', 'broadcast');   -- ⇒ 409 DUPLICATE_CALL {uid}
+CREATE UNIQUE INDEX job_live_pqz_digest ON job (namespace, chain_key, digest)             -- one live copy per namespace
+  WHERE digest_at_lease = 1 AND state IN ('queued', 'leased', 'signed', 'broadcast');     -- ⇒ 409 DUPLICATE_DIGEST {uid}
 
 CREATE TABLE job_event (                                          -- the jobs feed (NODE-IDX-0004)
   seq BIGINT PRIMARY KEY, job_uid BIGINT NOT NULL, namespace TEXT NOT NULL,
@@ -253,7 +266,8 @@ CREATE INDEX job_event_ns ON job_event (namespace, seq);
 
 -- the outer transaction (NODE-LANE-0012) and adapter journals (NODE-LANE-0019)
 CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
-  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event)
+  tx_hash TEXT NOT NULL,                                 -- latest sent; replacements update it (each logged in job_event;
+                                                         -- a pool job's every hash also kept in pool_nonce_tx, NODE-STO-0011)
   state TEXT NOT NULL CHECK (state IN ('signed', 'broadcast', 'mined', 'reverted', 'dropped')),  -- dropped: nonce
                                                          -- gap-filled or never landed, items requeued by plan()
   items INTEGER NOT NULL,                                -- 1, or the batch size; items = job rows journaled with this triple
@@ -269,6 +283,27 @@ CREATE TABLE outer_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_
 -- startup one too), deleted only at the job's final verdict (dead, consumed, mined, reverted)
 CREATE TABLE auditor_hold (chain_key TEXT NOT NULL, job_id BIGINT NOT NULL, token BLOB NOT NULL, pending BLOB NOT NULL,
   proposer BLOB NOT NULL, held_at BIGINT NOT NULL, PRIMARY KEY (chain_key, job_id));
+-- the auditor index (NODE-IDX-0010, ABS-0012; BUILT on SQLite, 0003_auditor_index.sql, schema_version 4). The token's
+-- state is the authority; a row is an aid. No retention: a row on the line is never purged.
+-- auditor_line: the blocks this store has read of a contract without a gap; an answer covers these alone
+CREATE TABLE auditor_line (chain_key TEXT NOT NULL, contract BLOB NOT NULL, from_block INTEGER NOT NULL,
+  to_block INTEGER NOT NULL, PRIMARY KEY (chain_key, contract));
+-- auditor_event: every change of the list and the assignments at its log's position; the current value of a
+-- (kind, subject) is its latest row. kind 0: the list (subject an auditor's UA; value 1 enabled / 0 disabled; eta);
+-- 1: a UA's group (value uint32 big-endian, 0 none); 2: a UA's own auditor; 3: a group's auditor (subject the group,
+-- uint32 big-endian; value 32 bytes, 0 none)
+CREATE TABLE auditor_event (chain_key TEXT NOT NULL, contract BLOB NOT NULL, kind INTEGER NOT NULL, subject BLOB NOT NULL,
+  block INTEGER NOT NULL, log_index INTEGER NOT NULL, value BLOB NOT NULL, eta INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, kind, subject, block, log_index));
+CREATE INDEX auditor_event_value ON auditor_event (chain_key, contract, kind, value, subject);
+CREATE INDEX auditor_event_block ON auditor_event (chain_key, contract, block);
+-- auditor_entry: an entry's auditor and flag as the token recorded them (ABS-0008). recorded 0: both record words are 0
+-- on a token without the list; the auditor is the shared one of epoch 0 and the entry may carry no auditor copy
+CREATE TABLE auditor_entry (chain_key TEXT NOT NULL, contract BLOB NOT NULL, auditor BLOB NOT NULL, block INTEGER NOT NULL,
+  log_index INTEGER NOT NULL, entry_ref BLOB NOT NULL, shared INTEGER NOT NULL, auditor_check INTEGER NOT NULL,
+  epoch INTEGER NOT NULL, recorded INTEGER NOT NULL,
+  PRIMARY KEY (chain_key, contract, auditor, block, log_index));
+CREATE INDEX auditor_entry_block ON auditor_entry (chain_key, contract, block);
 CREATE TABLE subject_grief (chain_key TEXT NOT NULL, subject TEXT NOT NULL, day TEXT NOT NULL,  -- NODE-LANE-0015, 'YYYY-MM-DD'
   billed_failures INTEGER NOT NULL DEFAULT 0, cost TEXT NOT NULL DEFAULT '0', last_at BIGINT NOT NULL,
   PRIMARY KEY (chain_key, subject, day));                                         -- rows kept 30 d
@@ -322,6 +357,7 @@ CREATE TABLE breaker_latch (chain_key TEXT NOT NULL, breaker TEXT NOT NULL, open
   reason TEXT NOT NULL, PRIMARY KEY (chain_key, breaker));                      -- re-read at start; cleared only by breaker/reset
 CREATE TABLE lane_adopted (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, nonce BIGINT NOT NULL,
   tx_hash TEXT, adopted_at BIGINT NOT NULL, PRIMARY KEY (chain_key, lane_label, nonce));   -- deleted once latest passes
+                                                                  -- (a journaled pool nonce's at its settlement)
 CREATE TABLE usage_day (
   day            TEXT NOT NULL,                  -- 'YYYY-MM-DD', UTC
   chain_key      TEXT NOT NULL,
@@ -365,12 +401,43 @@ CREATE TABLE sponsor_usage (                          -- buckets: day (cost), ho
   PRIMARY KEY (policy_id, bucket));                   -- hour/payer buckets pruned after 48 h, day buckets after 400 d
 ```
 
+<a id="door-store"></a>**The durable doors' rows** (schema version 5; the migration **BUILT** on SQLite, `0004_pool.sql`, on
+branch `node-pool-store`, UNAUDITED; what the doors do with it **BUILT** on
+branch `node-evm-door`, UNAUDITED;
+[NODE-GW-0011](gateway.md#NODE-GW-0011)). The `job` table of versions 2 to 4 checked
+`kind IN ('metatx', 'call', 'signed_op', 'tombstone')` and `(digest IS NULL) = (kind IN ('call', 'tombstone'))`; the
+migration brings both to the SQL above: `kind` also admits `ua_metatx` (digest-bearing) and
+`pqz_call` (no digest), and the digest check reads `(digest IS NULL) = (kind IN ('call', 'pqz_call', 'tombstone'))`.
+SQLite cannot alter a check: the migration builds the new `job`, copies every row, drops the old table, renames, and
+creates `job`'s indexes again, in the migration's transaction; no table references `job` by a foreign key. A store that
+holds jobs reads every row back unchanged, and a `ua_metatx` row without a digest is still refused. PostgreSQL and MySQL
+carry the same two checks in their own migration when those backends are built. Three properties of the same build, each
+with its test in SH-1: the queue query filters by `lane_hint`, hold and `valid_until` and orders by the row's last entry
+into `queued`, then `uid`, served by an index the migration creates with the rebuilt `job`. That time is
+`job.updated_at`: the only writes to a `queued` `~gateway` row are its insert and its put-back (`publish` and a
+cancel's hold move `updated_at` too, and neither reaches a `~gateway` row, which is never published and has no cancel);
+a build that brings another write to such a row gives the order a column of its own. A second query gives a lane the
+expired `queued` rows of its chain that it may lease, oldest first, bounded, going on after the last row of the round
+before; such a row ends through a lease, so no transition is added to the store's table or to
+`tests/api/transitions.json`. `pool_nonce_tx` ([NODE-STO-0011](#NODE-STO-0011)), made by the same migration, holds
+every hash at the outer nonce of every journaled EVM door row, a pool job's or not (the first, each replacement, the
+gap-filler; each row committed before its hash is sent, kept until a receipt at the nonce); `job.tx_hash` stays the
+latest hash, and the table keeps its name. And for
+`~gateway` the count behind `max_live_jobs` is the chain's live rows, not the namespace's over all chains, so the
+store's live `~gateway` rows are at most `max_live_jobs` times the configured chains; the built `/v1/ops` door, which
+writes the same namespace, changes with it.
+
+<a id="auditor-index-tables"></a>**The auditor index's tables** (`auditor_line`, `auditor_event`, `auditor_entry`; BUILT on
+SQLite, UNAUDITED): what is written, the range read again and the three bounded reads (at most 500 rows a page) are
+[NODE-IDX-0010](indexer-feeds.md#NODE-IDX-0010)'s. A range is written in one transaction with the fencing check. These
+tables hold public chain data only: no key, no ciphertext, no job field.
+
 Per-backend notes: new address/name/bucket columns are byte-exact keys (MySQL lengths: addresses, `contract`,
 `receiver`, `token` 128; `name`, `sponsor_policy` 64; `bucket` 160; `day` 10; `breaker` 40; `order_ref`, `lift_ref`
 256); `call_hash`, `document_hash` = `BLOB`/`bytea`/`BINARY(32)`; amounts are decimal text, never ordered or
 aggregated in SQL; MySQL emulates `job_live_call` as `job_live_digest` (generated `live_call_hash` + `UNIQUE
 (namespace, chain_key, live_call_hash)`); SQLite's column list `job.namespace, job.chain_key, job.call_hash` maps to
-`DUPLICATE_CALL` (classifier test). Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
+`DUPLICATE_CALL` (classifier test). SQLite's column list `job.namespace, job.chain_key, job.digest` maps to `job_live_pqz_digest`, matched whole, never by its ending (it ends in `job_live_digest`'s list); classifier test. Upserts of `usage_day`/`sponsor_usage` lock their rows (`INSERT … ON CONFLICT DO
 NOTHING`, `SELECT … FOR UPDATE`; SQLite: the single writer); restart recomputes `sponsor_usage.cost_reserved` from
 live jobs; `tx_count` is transactional and is not recomputed.
 
@@ -388,6 +455,82 @@ The job state machine is in [job-api.md#states](job-api.md#states); DEX tables i
 <a id="NODE-STO-0009"></a>**NODE-STO-0009** (open; default applied) — Names chosen where the design sources gave none
 stand as written here: `chain.max_valid_for_secs`, `token.features` value `ua`, `token.reg_cache`, the `/readyz`
 body ([ops.md#health](ops.md#health)), the client-side event-cursor reset action of the integration guide.
+
+<a id="NODE-STO-0011"></a>**NODE-STO-0011** — **A pool job's bounds, claim and pair, its attached request authorizations, their
+delivery and retrieval material and its held verdicts live in the store while they can be used.** Status: `job.valid_until_block`, `pool_spend_claim` and
+`pool_nonce_tx` **BUILT** on SQLite (`0004_pool.sql`, branch `node-pool-store`, UNAUDITED: the tables, nothing writes a
+claim yet); the rest **SPECIFIED** (each pool's own migration, in the node's pool round). A waiting pool job is a `job` row (`queued`, `last_error` its reason,
+[NODE-JOB-0031](job-api.md#NODE-JOB-0031)) whose payload keeps its statement inputs and proof, with one more column,
+`valid_until_block BLOB` (its block bound, NULL for the exclusion and every other job; `valid_until` stays its time
+bound, [NODE-JOB-0030](job-api.md#NODE-JOB-0030)). The bound is a `uint64` or step 1's `uint256`, so it is stored lossless
+as 32 bytes big-endian, which compare bytewise as numbers; a signed `BIGINT` would not hold `2^63`. Pin: `2^63` and a
+step-1 bound above `2^64` stored, read back equal and compared with the head correctly. Beside it:
+
+```sql
+-- one live claim per pool operation (NODE-JOB-0030): a first spend's inserted in the job's insert transaction, after the
+-- idempotency lookup; a link's, step B's or step 2's in its journal transaction (leased -> signed); deleted in the
+-- transaction that makes the job terminal, a continuation's also in the one that returns it to queued; for a
+-- journaled job that transaction is its nonce's settlement (NODE-JOB-0030 "Settlement")
+CREATE TABLE pool_spend_claim (chain_key TEXT NOT NULL, token TEXT NOT NULL,
+  class TEXT NOT NULL CHECK (class IN ('first_spend', 'link', 'step_b', 'step_2')),
+  claim_key BLOB NOT NULL,               -- the nullifier; for step_2 the depositNo, 32 B big-endian
+  job_uid BIGINT NOT NULL, PRIMARY KEY (chain_key, token, class, claim_key));
+-- every hash a journaled pool job's nonce can settle by (NODE-JOB-0030 "Settlement" (3)): the original, each replacement,
+-- each gap-filler; written before that hash is sent (no row, no send), in the journal transaction for the original;
+-- a gap-filler's row is also the decision that only gap-fillers follow at that nonce, written when it is made, even
+-- while the fee cap keeps it unsent; deleted in the settlement transaction, never by feed retention; a nonce whose
+-- rows carry an earlier restore_epoch than meta's takes only gap-fillers (a backup may predate that decision)
+CREATE TABLE pool_nonce_tx (chain_key TEXT NOT NULL, lane_label TEXT NOT NULL, outer_nonce BIGINT NOT NULL,
+  tx_hash TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('operation', 'gap_filler')), job_uid BIGINT NOT NULL,
+  restore_epoch BIGINT NOT NULL,         -- meta restore_epoch when the row was written
+  PRIMARY KEY (chain_key, lane_label, outer_nonce, tx_hash));
+-- dependent pool jobs (NODE-JOB-0032): one parent per child; written in the insert transaction of the group, deleted
+-- with the child's final state, never with the parent's row
+CREATE TABLE pool_job_dep (chain_key TEXT NOT NULL, child_uid BIGINT NOT NULL, parent_uid BIGINT NOT NULL,
+  parent_journaled INTEGER NOT NULL DEFAULT 0,  -- 1 from the parent's leased -> signed: a fee-deferred parent's link
+                                                -- is then not cancellable and not ended by its valid_until
+  PRIMARY KEY (chain_key, child_uid));
+-- request authorizations of a pool job's verdict requests, by class (NODE-JOB-0034): a step 2's attached depositor
+-- requestSig (NODE-JOB-0035, NODE-JOB-0036), a poolNoteOut's lane-key requestSig, step 1's and a ragequit's retained
+-- pqzAuth / poolAuth (request_sig NULL): seq 0 the first, + 1 per replacement or renewal
+CREATE TABLE pool_request_auth (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL,
+  payload_hash BLOB NOT NULL,            -- NODE-JOB-0004's hash of the attached fields; kept for the job's retention
+  verifier BLOB NOT NULL, pqz_verifier_epoch BIGINT NOT NULL, verdict_valid_until BIGINT NOT NULL, expires_at BIGINT NOT NULL,
+  request_sig BLOB,                      -- the UASig as attached (ABI); cleared with the retrieval material
+  request_id BLOB NOT NULL,              -- VS-0002
+  sealed INTEGER NOT NULL,               -- 1 = sent sealed (VS-0030), on either transport (VS-0020)
+  reply_master BLOB,                     -- VS-0012; set for every sealed dispatch, NULL iff sealed = 0 or cleared
+  signers TEXT,                          -- the asked signers, the endpoints and stores each was sent to and each one's
+                                         -- delivery state, pending or delivered, back to pending on its 404 or
+                                         -- retryable refusal (NODE-JOB-0036) (JSON); cleared with reply_master
+  state TEXT NOT NULL CHECK (state IN ('usable', 'expired', 'discarded')),
+  created_at BIGINT NOT NULL, PRIMARY KEY (job_uid, seq));
+-- verified outcomes (NODE-JOB-0036): a member's part, or a single verifier's complete verdict
+CREATE TABLE pool_verdict_part (job_uid BIGINT NOT NULL, seq INTEGER NOT NULL, writer BLOB NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('part', 'verdict')),
+  verdict_digest BLOB NOT NULL, valid_until BIGINT NOT NULL, pqz_verifier_epoch BIGINT NOT NULL,
+  sig BLOB NOT NULL, verified_at BIGINT NOT NULL,  -- the MemberSig or the UASig, checked as VS-0052 / VS-0010 check it
+  PRIMARY KEY (job_uid, seq, writer));
+```
+
+A `pool_request_auth` row is written before its request's first dispatch, under the job row's lock, for every pool
+verdict request: a step 2's attachment and the node's own request of every other class (a renewal of a journaled job
+included; `payload_hash` over its fields), its authorization the class's ([NODE-JOB-0034](job-api.md#NODE-JOB-0034)): the
+depositor's attached `requestSig` for a step 2, the lane key's `requestSig` for a `poolNoteOut`, the job's retained
+`pqzAuth` / `poolAuth` for step 1 and a ragequit (exactly one, `request_sig` NULL, no lane signature). Its retrieval
+material (`request_sig`, `reply_master`, `signers`) and its `pool_verdict_part` rows are kept while a verdict over it can
+still be used (its digest's `validUntil` and epoch current), not only until `expiresAt`, across a restart and across a
+replacement attachment, and cleared when that stops; the row itself, with `payload_hash`, stays until the job row is
+purged, so a repeated attachment is still recognised. A restarted node resumes from these rows: it sends each undelivered
+dispatch of a usable row before its `expiresAt`, fetches each kept request's results by `requestId` and
+`verdictValidUntil` (direct) or by `resultId(w)` from `reply_master` (sealed), evaluates every retained verdict and part
+and uses the first usable verdict. `reply_master` opens only that request's results, which are self-authenticating; it is
+no key of anyone ([NODE-GEN-0001](README.md#NODE-GEN-0001)). Pin: a mailbox-only path, a node restart between the request's
+expiry at 12:02 and the second part's arrival at 12:03, the depositor offline: the verdict assembled and the job
+completed; a journaled step B's sealed renewal answered `202`, the node restarted, the verifier offline with the
+result in its mailbox: the result fetched by `resultId(w)` from the kept `reply_master`, then a fresh round's reads and
+one operation bump; a step 1 and a ragequit restarted before their renewal's first dispatch: sent with their retained
+`pqzAuth` / `poolAuth`, zero lane signatures.
 
 ### <a id="mesh-tables"></a>4.1 Mesh tables
 
@@ -513,7 +656,7 @@ CREATE TABLE dex_replica (order_hash BLOB PRIMARY KEY, chain_key TEXT NOT NULL, 
   side TEXT NOT NULL CHECK (side IN ('ask', 'bid')), sell_amount TEXT NOT NULL, buy_amount TEXT NOT NULL,
   home_seq BIGINT NOT NULL, home_filled TEXT NOT NULL, home_closed INTEGER NOT NULL DEFAULT 0,
   chain_filled TEXT NOT NULL DEFAULT '0', chain_closed INTEGER NOT NULL DEFAULT 0, expiry BIGINT NOT NULL,
-  checked_ok INTEGER NOT NULL DEFAULT 0,                            -- unbound: our checkOrder passed
+  checked_ok INTEGER NOT NULL DEFAULT 0,                            -- unbound: our intake reads passed
   body TEXT NOT NULL, updated_at BIGINT NOT NULL);
 CREATE INDEX dex_replica_book ON dex_replica (chain_key, dex, base, quote, home_closed, chain_closed, side);
 ```
@@ -549,7 +692,8 @@ an RPC, provider URLs often embed keys, and two places holding one list would be
 
 **Hot (≤ 2 s)**: chain
 state, tokens (incl. `active`, `features`), `fee_recipient`, breaker, `max_valid_for_secs`, `max_attempts`,
-`max_value_out`, `max_deposit_per_job`, `grief_cost_cap`, policy, peers, namespaces, keys, watch lists, namespace
+`max_value_out`, `max_deposit_per_job`, `grief_cost_cap`, `pool_max_valid_for_secs`, `pool_release_margin_blocks`,
+`pool_work_per_minute` (the pool settings, [below](#pool-settings)), policy, peers, namespaces, keys, watch lists, namespace
 token subsets, DEX markets, deny list, sponsor policies, chain contracts, per-chain/per-policy/per-market `gossip`
 switches, `exclusive_ms`, `gossip_trusted`, bans. **Restart**: lane index list, finality, family params,
 `ua_registry`, `chain_uid`. **Token subsets per namespace are client state** (`PUT /v1/tokens/{chain}`), intersected
@@ -585,6 +729,23 @@ must have `max_valid_for_secs ≤ LANE_HORIZON` — `max_valid_for_secs ≤ H` w
 holds ([NET-ALL-0001](../networks/README.md#NET-ALL-0001)). The constants are pinned equal in tests (GRAM `LANE_TTL`,
 Aptos/Solana `PRUNE_DELAY_S`, Sui `LANE_HORIZON_S`, node `LANE_TTL_S`, the issuer's `LANE_HORIZON_S`).
 
+<a id="pool-settings"></a>**The pool's settings** (Change 2026-12-25; the pool node specs' PQP-0135 and ZAP-0093;
+**SPECIFIED**, the node's pool round; BUILT: the store's columns of the first two, their defaults and the import from
+`node.toml`, where `~gateway`, a reserved name, has no entry and keeps the default). Three settings of the store, each read by the rule named:
+
+| Setting | Where | Default | Rule that reads it |
+|---|---|---|---|
+| `pool_max_valid_for_secs` | the chain's row; one value for both pools of a chain | 2,592,000 | [NODE-JOB-0030](job-api.md#NODE-JOB-0030) |
+| `pool_work_per_minute` | the namespace's row, `~gateway`'s included; one budget for every chain and both pools the namespace uses | 6 | NODE-JOB-0030 |
+| `pool_release_margin_blocks` | the chain's row; the PQZ pool's, not read by the Zether pool | none | [NODE-JOB-0032](job-api.md#NODE-JOB-0032) |
+
+A chain that serves a PQZ pool token without `pool_release_margin_blocks` is refused at start, never defaulted. The rates
+behind a pool entry's minimum fee are the fee file's `functions` entries of the token
+([NODE-JOB-0037](job-api.md#NODE-JOB-0037), [the pool's table](job-api.md#pool-fee-rule)); the verifier's paths and
+caps stay in `node.toml` `[pqz_verifier]`. In the pool round the three settings are set by `node.toml`'s import and
+the store's rows; their edit and validation through the admin API come with the admin API, a round of its own (owner
+2026-12-25). Pin: a chain with a PQZ pool token and no `pool_release_margin_blocks`: the node refuses to start, by name.
+
 <a id="NODE-STO-0010"></a>**NODE-STO-0010** — `max_gas_per_tx` keeps its default of 3 000 000; registering a confidential
 token (classical Zether or post-quantum Zether) on a chain whose `max_gas_per_tx` is below that token kind's per-chain
 minimum (≥ 4 500 000 on classical Zether chains, relayed single-transfer gas limit 3 750 000 bn254 / 4 460 000 BLS12-381, [contracts/zether.md#gas-measured](../contracts/zether.md#gas-measured)
@@ -598,8 +759,10 @@ Also refused: an upgradeable program on a chain being activated ([NODE-STO-0007]
 two families ([NODE-LANE-0020](submit-lanes.md#NODE-LANE-0020)); `gateway_cors_origins` with gateway auth `bearer` or
 `hmac` ([NODE-GW-0004](gateway.md#NODE-GW-0004)); a private profile with `gossip = 1` or a policy `pool_visibility =
 open`; `submit` on `contract = "*"`; a mesh peer of class `private` without chains; `ua_registry` without `chain_uid`;
-(SPECIFIED) an EVM or Hedera chain without `chain_uid`, a `chain_uid` already used by another chain row, and a
-`chain_contract` row of kind `dex` whose `chainUid()` differs ([NODE-GW-0007](gateway.md#NODE-GW-0007)).
+a `chain_uid` already used by another EVM or Hedera chain row (`CHAIN_PAIR_TAKEN`, [NET-ALL-0025](../networks/README.md#NET-ALL-0025);
+BUILT 2026-12-02); (SPECIFIED, the store-backed target: until the store is built an unset one is derived from the RPC,
+[NODE-GW-0007](gateway.md#NODE-GW-0007) "Built") an EVM or Hedera chain without `chain_uid`, and a `chain_contract` row of kind `dex` whose
+`chainUid()` differs ([NODE-GW-0007](gateway.md#NODE-GW-0007)).
 
 ## 8. Immutable programs
 

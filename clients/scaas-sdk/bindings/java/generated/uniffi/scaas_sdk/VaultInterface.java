@@ -30,6 +30,8 @@ public interface VaultInterface {
     /**
      * Locks every seed (a failed call is its error, as `lock`).
      */public java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> lockAll() ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> lockKey(java.lang.String seed, ImportedKey key) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> lockKeySeparately(java.lang.String seed, ImportedKey key, SecretBytes keyPassphrase) ;
     
     /**
      * The memory protection of an unlocked seed's arena.
@@ -44,6 +46,7 @@ public interface VaultInterface {
      * A 65-byte signature from its compact form (a secret in, a secret out).
      */public SecretBytes signatureFromCompact(SecretBytes sig) throws SdkException;
     public java.util.concurrent.CompletableFuture<java.lang.Void> unlock(java.lang.String seed, Unlock unlock) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> unlockKey(java.lang.String seed, ImportedKey key, Unlock unlock) ;
     
     /**
      * Whether a word (a secret) is on the BIP-39 list.

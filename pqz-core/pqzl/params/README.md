@@ -8,7 +8,7 @@
 > Rust params moved unchanged to `sets/n2048-kmax1024/` (2026-10-21); since the R0 review fix (2026-10-25) that set is no
 > longer frozen and its reg, dr and audited txm headers were regenerated (audited `R_TXM` legs in groups of `s_aud` =
 > 2, not 4). **Everything below is therefore the history of the first specs** (the shapes and numbers before the
-> parameter sets and before the R0 fix), kept as the record: this folder keeps those specs (`*.sage`), their estimator
+> parameter sets and before the R0 fix), kept as the record: this folder keeps those specs (`*.sage`; the relation specs in `legacy/`), their estimator
 > logs, `codegen/` (used by every set), `to_rust.py`, and the research records `n-study/` (the ring-dimension study),
 > `p16k/` (the `n2560-kmax16384` study), `aprime/` (the `n2816-kmax65536` candidates), `anon/` (the op 7 sizing and hint
 > studies, with the `s_aud` hint study `hints-s.txt`) and `pa-pack/` (the coefficient-packing spike). The `pqz_*_params.h`
@@ -49,12 +49,13 @@ them with the estimator.
 |---|---|
 | `e_s0.py` → `estimator.txt` | E-S0 (see below); rerun with `run.sh` |
 | `codegen/` (`codegen.sage`, `lnp-tbox-codegen.sage`, `run.sh`) | LaZer's code generator in the pinned Sage image |
+| `legacy/` | the specs `{reg,tx,tx0,burn,ds,dr,txm*}_params.sage` of `n2048-kmax1024` named below and `regen.sh` (core L0 review A-7, 2026-12-02): the record; the specs of every set are generated per set (`params/sets/<set>/`, `gen_set.py`); `run_e_s1.sh` and `aprime/run_proof.sh` copy them from `legacy/` |
 | `reg_params.sage`, `tx_params.sage` → `pqz_{reg,tx}_params.h` | E-S1 specs for `R_REG` and `R_TX` (rerun `codegen/run.sh`) |
 | `e_s1_proof.sage` → `estimator-e-s1.txt` | E-S1 rank sizing (rerun `run_e_s1.sh`) |
 | `burn_params.sage`, `ds_params.sage`, `dr_params.sage` → `pqz_{burn,ds,dr}_params.h` | the `R_BURN` / `R_DS` / `R_DR` specs, sized in `estimator-e-s1-rel3.txt` |
 | `tx0_params.sage` → `pqz_tx0_params.h` | `R_TX0`, the transfer without the auditor, sized in `estimator-e-s1-tx0.txt` |
 | `txm{2,4,8,16}[0]_params.sage` → `pqz_txm*_params.h` | `R_TXM`, sized in `estimator-e-s1-txm.txt` |
-| `regen.sh`, `codegen-*.txt` | history (P6e D1): reran the codegen and compared with the headers then checked in here; the recorded runs. The headers left this folder (2026-10-21), so today it only reports "new"; per set: `make.sh <set> codegen` |
+| `legacy/regen.sh`, `codegen-*.txt` | history (P6e D1): reran the codegen and compared with the headers then checked in here; the recorded runs. The headers left this folder (2026-10-21), so it compared nothing since and moved to `legacy/` (core L0 review A-7, 2026-12-02; not run); per set: `make.sh <set> codegen` |
 | `z21_msis.sage` → `estimator-z21.txt` | the z21 norm check (P6-Z21, `SCRIPT=z21_msis.sage ./run_e_s1.sh <LaZer> <estimator> reg tx burn ds dr`) |
 | `anon/` | the P6-ANON sizing and hint scripts (`hints.sage` → `hints-anon.txt`, run by `run_hints.sh`) |
 
@@ -89,7 +90,7 @@ standard output, so redirect it into the `estimator-*.txt` file named above.
 
 ## Codegen reproducibility (P6e D1, 2026-10-14)
 
-`regen.sh <LaZer 3330e48> <out dir> tx0 reg tx burn ds dr` reruns LaZer's codegen (`codegen/run.sh`, pinned Sage image,
+`regen.sh <LaZer 3330e48> <out dir> tx0 reg tx burn ds dr` (now `legacy/`) reran LaZer's codegen (`codegen/run.sh`, pinned Sage image,
 no network) on every spec and compares each output with the checked-in header. The run (under `scripts/capped`, output
 `codegen-tx0.txt`) found:
 
@@ -104,7 +105,7 @@ Rust (plan D8, the pure-Rust port `pqzl/rust`): `to_rust.py` (stdlib Python) con
 `pqz-core/params/sets/<set>/pqz_*_params.h` into `pqz-core/params/sets/<set>/rust/<rel>.rs` (typed constants, the C
 names lower-cased, lazer-in2.h's structs field for field; the structs are in `pqzl/rust/src/params/mod.rs`). After a
 codegen run `python3 -I pqz-core/pqzl/params/to_rust.py [set ...]` (or `make.sh <set> rust`); `--check` (no Sage
-needed) compares the committed `.rs` files with the regenerated text, and `regen.sh` and `pqzl/rust/run.sh` run it.
+needed) compares the committed `.rs` files with the regenerated text, and `pqzl/rust/run.sh` runs it (as `legacy/regen.sh` did).
 
 | Relation | kmsis | kmlwe | m1 + m2 | MSIS β (classical / quantum) | MLWE uSVP β (dual_hybrid β) | knowledge error | codegen proof estimate |
 |---|---|---|---|---|---|---|---|
@@ -128,7 +129,7 @@ try, as the other relations did.
   `R_TX` / `R_TX0`.
 - Sized by `run_e_s1.sh <LaZer> <estimator> txm2 txm4 txm8 txm20 txm40 txm80 txm16 txm160` (`estimator-e-s1-txm.txt`,
   which also lists each header's knowledge-error line).
-- Headers by `regen.sh … txm2 … txm160 tx tx0 burn` (`codegen-txm-x1.txt`: `tx`, `tx0`, `burn` came out
+- Headers by `legacy/regen.sh … txm2 … txm160 tx tx0 burn` (`codegen-txm-x1.txt`: `tx`, `tx0`, `burn` came out
   byte-identical).
 - Every e2 vector (the noise of one recipient's ciphertext) is its own exact-ℓ2 block with `‖e2‖² ≤ 4,096` (owner
   decision 2026-10-15, X-1). The first L1 specs at `eded6fb` instead used one `64·√M` block per kind of leg noise.

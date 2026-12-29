@@ -136,7 +136,7 @@ allow-list, a record or a check crosses into another layer.
 **Scope (paths under `T/`):**
 - the vectors, the authority for bytes: `smartcontracts/vectors/` (every directory: `typed/`, `ua/`, `metatx/`, `pqz/`,
   `pqchat/`, `pqvault/`, `zether/`, `governance/`, `keys/`, `keystore/`, `native/`, `families/`, `factory/`, `appcore/`,
-  `arweave/`, `wraplimits/`) and `smartcontracts/evm/test/vectors/` (`selector_audit.json`, `erc7739_kat.json`,
+  `arweave/`, `wraplimits/`) and `smartcontracts/evm/test/vectors/` (`selector_audit/`, `erc7739_kat.json`,
   `metatx_kat.json`, `dex_order_kat.json`, `mandate_kat.json`, `smart_key_account_kat.json`, `webauthn_soft.json`), with
   their generators (clientkeys `scripts/*-vectors.mjs`, `pqz-core/ffi/src/bin/pqz-vectors.rs`, `vectors/*/gen_*.py`,
   `clients/zether-prover/src/vectors.rs`)
@@ -167,8 +167,8 @@ a. **One byte format per object, from the vectors.** For every EIP-712 typehash,
    canonical inputs (an unbound `relayer` / `feeRecipient` always zero; reproduce `MetaTxLib.canon` with a **non-zero**
    unbound value), and a hand-kept constant beside a generated one are findings.
 b. **Allow-lists equal to the contracts' in both directions.** `scaas-node` `typed.rs` `TYPED` / `PLAIN` rows and `guard.rs`
-   per-kind rules against each kind's `mtxSelectors()`, `_uaAllowed` and `selector_audit.json` (its `SIGNED`, unsigned-write
-   and `GUARDIAN` classes; the six PqChat tree rows once merged); `selector_audit.json` generated from the contracts, not hand
+   per-kind rules against each kind's `mtxSelectors()`, `_uaAllowed` and `selector_audit/` (its `SIGNED`, unsigned-write
+   and `GUARDIAN` classes; the six PqChat tree rows once merged); `selector_audit/` generated from the contracts, not hand
    kept; the non-EVM adapters' accepted functions against each family contract (NET-ALL-0027). Check that the tests claiming
    this compare both directions and can fail.
 c. **A record the contract accepts can be followed by clients, and the reverse; no fork.** For each record kind (UA
@@ -259,7 +259,7 @@ number (section 9).
 | 6 | Robustness and denial of service | A bound one layer enforces and another does not (sizes, counts, depth): a client that builds a record the contract refuses at the end of a multi-transaction flow, after the user paid for the first pieces. |
 | 7 | Failure handling | Errors that change meaning across a layer (invariant f); a partial flow the contract accepts and the client cannot recover from state alone. |
 | 8 | Consistency across languages and layers | **Leads this dimension, end to end.** Invariants a to e: the same bytes everywhere from the vectors, the allow-lists both ways, records followed both ways, sibling checks, the registry line. |
-| 9 | Contract specifics | Typehash pins (`*TypehashIsPinned`) equal to the vectors; `selector_audit.json` generated from the contracts; the layout pins of every contract a client reads by slot (if any). |
+| 9 | Contract specifics | Typehash pins (`*TypehashIsPinned`) equal to the vectors; `selector_audit/` generated from the contracts; the layout pins of every contract a client reads by slot (if any). |
 | 10 | Performance and cost | N/A except where a layer mismatch costs gas (a client sizing a batch by a bound the contract does not use). |
 | 11 | Interfaces and misuse | The SDK and the CLI show every field the contract binds (prepare -> review -> sign); a binding that drops or renames a field. |
 | 12 | Tests | Vectors checked by every reader (name the readers that skip rows); a test that compares a layer with itself; the both-directions tests can fail. |

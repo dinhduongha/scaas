@@ -85,7 +85,9 @@ async fn setup(gateways: usize) -> T {
             c.domains.insert(at.into(), (name.into(), salt.clone()));
         }
         c.gw_info["chains"][0]["chain_uid"] = json!(salt);
-        c.genesis = salt.clone();
+        // vector-pinned (chain-uid-derived T6): chain_uid is the vectors' salt, which no genesis derives: no block 0, the
+        // endpoint names its checkpoint (Sdk::open_with_checkpoints)
+        c.no_block_0 = true;
         // the registry holds every receiver here (a pay to a derived UA needs a registry: owner 2026-11-19, R3)
         let sel = fake_chain::keccak_hex(b"isRegistered(bytes32)")[..10].to_string();
         c.answers
@@ -118,25 +120,32 @@ async fn setup(gateways: usize) -> T {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     };
     let store = MemoryStore::new();
-    let sdk = Sdk::open(SdkConfig {
-        chain_profiles: vec![chain_profile],
-        store: store.clone(),
-        authenticator: None,
-        rp_id: None,
-        runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
-        limits: Limits::default(),
-        clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
-        gas_tables: vec![],
-    })
+    let sdk = Sdk::open_with_checkpoints(
+        SdkConfig {
+            chain_profiles: vec![chain_profile],
+            store: store.clone(),
+            authenticator: None,
+            rp_id: None,
+            runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
+            limits: Limits::default(),
+            clock: Some(std::sync::Arc::new(|| 1_800_000_000)),
+            gas_tables: vec![],
+        },
+        fake_chain::checkpoints(&[&url]),
+    )
     .await
     .unwrap();
     let seed = sdk
@@ -157,6 +166,7 @@ async fn setup(gateways: usize) -> T {
             network: "evm".into(),
             secret: sec(&private),
             vault_passphrase: sec(PASS.as_bytes()),
+            key_passphrase: None,
         })
         .await
         .unwrap();
@@ -257,6 +267,18 @@ async fn prepare_row(
     m: &Value,
     opaque: bool,
 ) -> Result<Arc<Prepared>, SdkError> {
+    prepare_row_with(t, name, d, m, opaque, false).await
+}
+
+/// [`prepare_row`], a deposit row with the client's fee-on-top record `record` (PWR-0015).
+async fn prepare_row_with(
+    t: &T,
+    name: &str,
+    d: &Value,
+    m: &Value,
+    opaque: bool,
+    record: bool,
+) -> Result<Arc<Prepared>, SdkError> {
     let w = t.sdk.wallet();
     let (signer, chain, contract) = (
         t.signer.clone(),
@@ -295,6 +317,7 @@ async fn prepare_row(
                 contract,
                 batch,
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -307,6 +330,7 @@ async fn prepare_row(
                 batch,
                 underlying: f("underlying"),
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -346,6 +370,7 @@ async fn prepare_row(
                 batch,
                 underlying: f("underlying"),
                 amount: f("amount"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -359,6 +384,7 @@ async fn prepare_row(
                 underlying: f("underlying"),
                 amount: f("amount"),
                 to: f("to"),
+                underlying_fee_on_top: record,
                 envelope: env,
             })
             .await
@@ -562,6 +588,8 @@ fn gas_rows() -> GasRows {
         .into_iter()
         .flat_map(|(entry, kind)| {
             [true, false].map(|fresh| GasBase {
+                variant: None,
+                per_item_also: None,
                 entry: entry.clone(),
                 kind: kind.clone(),
                 fresh,
@@ -640,6 +668,60 @@ const WALLET_ROWS: [&str; 18] = [
     "UAExecute",
 ];
 
+/// PWR-0015 (public-wraps spec §10 test 22): each deposit row with the client's fee-on-top record is refused
+/// `UnderlyingFeeOnTop` with no request made and nothing prepared or signed; its controls: the same row without the record
+/// is prepared, and after the refusal an unwrap of the same wrap is prepared (its request takes no record).
+#[tokio::test(flavor = "multi_thread")]
+async fn deposit_rows_refuse_a_fee_on_top_underlying() {
+    let t = setup(0).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let mut walked = 0;
+    for name in ["Wrap", "WrapLeg", "AddReserve", "WrapToUA"] {
+        for (kind, _) in KINDS {
+            let Some(d) = v["ops"][name]["domains"].get(kind) else {
+                continue;
+            };
+            let m = &v["ops"][name]["message"];
+            let before = t.chain.lock().unwrap().requests.len();
+            assert_eq!(
+                code(prepare_row_with(&t, name, d, m, true, true).await),
+                "UnderlyingFeeOnTop",
+                "{name} on {kind}"
+            );
+            assert_eq!(
+                t.chain.lock().unwrap().requests.len(),
+                before,
+                "{name} on {kind}: no request made"
+            );
+            prepare_row_with(&t, name, d, m, true, false)
+                .await
+                .unwrap_or_else(|e| panic!("{name} on {kind} without the record: {e:?}"));
+            let u = &v["ops"]["UAUnwrap"];
+            let ud = u["domains"]
+                .get(kind)
+                .expect("the unwrap on every kind a deposit has");
+            prepare_row(&t, "UAUnwrap", ud, &u["message"], true)
+                .await
+                .unwrap_or_else(|e| panic!("unwrap after {name} on {kind}: {e:?}"));
+            walked += 1;
+        }
+    }
+    assert_eq!(walked, 12, "every deposit row of the wallet on each kind");
+}
+
+/// Waits (5 s at most) until the store's one operation is written `sent`: no write of it is left.
+async fn row_sent(t: &T) {
+    use scaas_sdk::vault::SecureStore;
+    for _ in 0..100 {
+        let st = t.store.get("sdk.state".into(), "test".into()).await;
+        if String::from_utf8_lossy(&st.unwrap().unwrap().bytes).contains("\"state\":\"sent\"") {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("never sent");
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn every_wallet_pair_is_its_vector() {
     let t = setup(0).await;
@@ -716,6 +798,10 @@ async fn every_wallet_pair_is_its_vector() {
                 carried_soon(&t, &d["calldata"].as_str().unwrap()[2..]).await,
                 "{name} on {kind}: the row's calldata"
             );
+            // every vector is on one lane and nonce, which a confidential operation in flight holds (OPL-0005): forgotten
+            use scaas_sdk::vault::SecureStore;
+            row_sent(&t).await;
+            t.store.delete("sdk.state".into()).await.unwrap();
         }
     }
     assert_eq!(walked, 43, "the wallet pairs of spec §21");
@@ -1111,6 +1197,38 @@ async fn relay_fee_job_carries_its_call() {
     );
 }
 
+/// Spec §7.1: a relay fee's payee is under the receiver rule `mtxRelayFee` runs; the control is a signing kind.
+#[tokio::test(flavor = "multi_thread")]
+async fn relay_fee_to_a_derived_payee() {
+    let t = setup(1).await;
+    let v = load("smartcontracts/vectors/typed/typed_ops.json");
+    let d = &v["ops"]["UARelayFee"]["domains"]["token"];
+    let m = &v["ops"]["UARelayFee"]["message"];
+    let call = plant_row(&t, &s(&m["target"]), &s(&d["relayedCall"])).await;
+    let payee = format!("0x{}", "5a".repeat(32));
+    for (kind, want) in [
+        (None, "ReceiverUnregistered"),
+        (Some(0x0142), "ReceiverKindNotAccepted"),
+        (Some(0x0102), "Ok"),
+    ] {
+        fake_chain::holds(&t.chain, REGISTRY, &payee, kind);
+        let w = t.sdk.wallet();
+        let r = w.prepare_relay_fee(RelayFee {
+            signer: t.signer.clone(),
+            chain: "local".into(),
+            token: s(&d["domain"]["verifyingContract"]),
+            call: call.clone(),
+            payee: payee.clone(),
+            value: s(&m["value"]),
+            batch: s(&m["batch"]),
+            valid_until: s(&m["validUntil"]).parse().unwrap(),
+            relayer: s(&m["relayer"]),
+        });
+        assert_eq!(code(r.await), want, "{kind:?}");
+    }
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+}
+
 /// Review B-1 (CLI-UPR-0018, owner 2026-11-28 (4)): a relay fee's paid call that is an `imported` operation is `Argument`
 /// before `follow_imported` (its job would ride to the gateways inside the fee's); after the word it is prepared.
 #[tokio::test(flavor = "multi_thread")]
@@ -1379,7 +1497,11 @@ async fn smart_execute_decoded_only() {
         .to_ascii_lowercase();
     {
         let mut c = t.chain.lock().unwrap();
-        let salt = c.genesis.clone();
+        // the chain's word: the vectors' salt (vector-pinned), as the gateway announces it
+        let salt = c.gw_info["chains"][0]["chain_uid"]
+            .as_str()
+            .unwrap()
+            .to_string();
         c.domains
             .insert(account.clone(), ("SCaaS SmartKeyAccount".into(), salt));
     }
@@ -1554,6 +1676,8 @@ async fn smart_execute_decoded_only() {
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
     rows.base.push(scaas_sdk::GasBase {
+        variant: None,
+        per_item_also: None,
         entry: "transaction".into(),
         kind: "evm".into(),
         fresh: false,

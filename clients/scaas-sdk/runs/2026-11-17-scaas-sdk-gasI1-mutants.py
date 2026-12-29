@@ -20,13 +20,13 @@ PARSE = U + "gas_table_per_item_parse"
 QUOTE = U + "a_counted_row_quotes_its_count_or_refuses"
 MUTANTS = [
     # the quote: gas + per_item × count
-    ("base per_item not added", [(G, "        g = g.saturating_add(items(&b.per_item, reg, op.count)?);\n", "")], ADD),
-    ("verify per_item not added", [(G, "                .saturating_add(items(&v.per_item)?),\n", ",\n")], ADD),
-    ("the signer's verify row reads no count", [(G, "signer, op.registry, true, &own);", "signer, op.registry, true, &attached);")], ADD),
+    ("base per_item not added", [(G, "            (&b.per_item, &count as &dyn Fn(&str) -> Option<u64>),\n            (&b.per_item_also, op.count),\n", "            (&b.per_item_also, op.count),\n")], ADD),
+    ("verify per_item not added", [(G, "Some((gas.saturating_add(items(&v.per_item)?), v.sig_bytes))", "Some((gas, v.sig_bytes))")], ADD),
+    ("the signer's verify row reads no count", [(G, "        op.precompiled,\n        &own,\n", "        op.precompiled,\n        &attached,\n")], ADD),
     ("an attached signature's count read as the operation's",
-     [(G, "    let attached = |p: &Option<GasPerItem>| items(p, false, &|_| None);", "    let attached = |p: &Option<GasPerItem>| items(p, false, op.count);")],
+     [(G, "items(p, false, &|_| None).map(|x| x.0);", "items(p, false, op.count).map(|x| x.0);")],
      ADD),
-    ("not saturating", [(G, "        Some(per.saturating_mul(n?))", "        Some(per.wrapping_mul(n?))")], ADD),
+    ("not saturating", [(G, "Some((p.gas.saturating_mul(n), regular.saturating_mul(n)))", "Some((p.gas.wrapping_mul(n), regular.wrapping_mul(n)))")], ADD),
     # fail closed: a count unknown or above the bound
     ("an unknown count falls through (no refusal)", [(G, "    if uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let execute", "    if false && uncounted.get() {\n        return Err(SdkError::GasCountUnknown);\n    }\n    let execute")], ADD),
     ("an unknown count read as 0",

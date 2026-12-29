@@ -6,21 +6,14 @@ pragma solidity ^0.8.24;
 
 import "../common/FeePolicy.sol";
 import "../common/MetaTxLib.sol";
-import "../confidential/IConfidentialToken.sol";
 import "../factory/IFactoryToken.sol";
 import "../factory/IOpenFactory.sol";
 import "../governance/IGovernance.sol";
 import "./ITokenModule.sol";
 import "./MtxPipelineLib.sol";
 import "./NormalTokenCore.sol";
-import "../pqz/IPqzToken.sol";
-import "../regulated/IRegulatedToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
-import "../zether/ITransferDisclosure.sol";
-import "../zether/IZetherToken.sol";
-import "../zether/IZetherVerifier.sol";
-import "../zether/ZetherTypes.sol";
 
 /// @title NormalTokenP: the body module P of NormalToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
@@ -506,10 +499,6 @@ contract NormalTokenA is NormalTokenCore {
         return _grantDelayBody();
     }
 
-    function grantOf(uint8 bit, bytes32 holder) external view onlyDelegated returns (IGovernance.Grant memory _p0) {
-        return _grantOfBody(bit, holder);
-    }
-
     function grantRole(uint8 bit, bytes32 account, bytes32 chainUid_) external onlyDelegated {
         _grantRoleBody(bit, account, chainUid_);
     }
@@ -571,15 +560,6 @@ contract NormalTokenA is NormalTokenCore {
         return _pendingAdminBody();
     }
 
-    function pendingGrant(uint8 bit, bytes32 account)
-        external
-        view
-        onlyDelegated
-        returns (uint64 _p0, bytes32 _p1, bytes32 _p2, bool _p3)
-    {
-        return _pendingGrantBody(bit, account);
-    }
-
     function renounceAdmin(bytes32 chainUid_) external onlyDelegated {
         _renounceAdminBody(chainUid_);
     }
@@ -605,6 +585,10 @@ contract NormalTokenA is NormalTokenCore {
         onlyDelegated
     {
         _setGrantBody(bit, holder, terms, chainUid_);
+    }
+
+    function setRoleHolderLevel(uint8 level, bytes32 chainUid_) external onlyDelegated {
+        _setRoleHolderLevelBody(level, chainUid_);
     }
 
     function supportsInterface(bytes4 id) external view onlyDelegated returns (bool _p0) {

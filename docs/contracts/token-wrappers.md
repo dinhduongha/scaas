@@ -156,7 +156,7 @@ Checks (all revert at init, so a bad token is never born):
 | `1 ≤ num, den < 2^96` | `RateInvalid(num, den)` |
 | rates fixed ⇒ no rate role | `RoleWithoutFeature(3)` (from `GovernanceLib.init`) |
 | rates fixed ⇒ `rateDelay == 0 && maxRateStepBps == 0`; adjustable ⇒ `2 days ≤ rateDelay ≤ 30 days`, `1 ≤ maxRateStepBps ≤ 1000` | `RateConfigInvalid()` |
-| rates adjustable ⇒ the rate role is a contract (the `_isContract` of the allowance lockdown) | `RoleNotContract(3, a)` |
+| rates adjustable ⇒ the rate role is a contract (the `_isContract` of the allowance lockdown) (SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): only at holder level 2; level 1 accepts an `msig` too; level 0, the default, any holder) | `RoleNotContract(3, a)` |
 
 Client defaults (UI and ERP wizard): `decimals = d_u`, `num = den = 1` (a plain 1:1 wrapper), rates fixed; when the
 issuer makes them adjustable: `rateDelay = 7 days`, `maxRateStepBps = 100`. Role and its lifecycle:
@@ -168,9 +168,10 @@ issuer makes them adjustable: `rateDelay = 7 days`, `maxRateStepBps = 100`. Role
 wrap(uint256 amount) returns (uint256 minted)                  // sender = _msgSender() (the signer under mtxExecute)
     require leg.wrapEnabled                                    // always true for one leg
     require leg.adjustable ⇒ no pending rate change            // WrapPausedForRateChange (leg slot a)
+    used = ⌈⌊amount·num/den⌋·den/num⌉; require used > 0       // WrapTooSmall; only the multiple (CTR-TOK-0004 Change)
     before = U.balanceOf(this)
     require before ≥ reserve                                   // ReserveShortfall (one balanceOf serves both)
-    U.safeTransferFrom(sender, this, amount); received = U.balanceOf(this) − before
+    U.safeTransferFrom(sender, this, used); received = U.balanceOf(this) − before
     minted = mulDiv(received, num, den)                        // floor
     require minted > 0                                         // WrapTooSmall
     reserve += received; _mint(sender, minted); emit Wrapped(sender, U, received, minted)
@@ -216,7 +217,8 @@ The plain `underlying.balanceOf(this)` is **not** used for pricing anything; don
 outside `reserve` and stay locked (no sweep: no owner).
 
 Views: `underlying()` (a one-leg token: the single underlying), `underlyings() returns (address[])`, `legOf(address u) returns
-(uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled)`, `collateralValue()` (saturates at
+(uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason)` (the last: `disableWrap`'s
+reason, 0 for none, [PFS-0023](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0023)), `collateralValue()` (saturates at
 `type(uint256).max` instead of overflowing), `previewWrap(u, amount) returns (minted, used)`,
 `previewUnwrap(u, wrapped) returns (out, burned)`, `rateAdjustable()`, `rateDelay()`,
 `maxRateStepBps()`, `pendingRate() returns (address u, uint96 num, uint96 den, uint64 eta)` (all zero when nothing is
@@ -226,7 +228,8 @@ pending or the pending change has expired). Previews ignore fee-on-transfer (the
 no standard wrapped native token. `underlying = address(0)` in a `Leg` is the native coin; the per-leg rules above and
 [CTR-TOK-0005](#CTR-TOK-0005) hold, with these differences:
 
-- **Wrap** for the native leg is `payable` and takes `msg.value`, which must equal `amount`; a non-native leg refuses
+- **Wrap** for the native leg is `payable` and takes `msg.value`, which must equal `previewWrap(amount)`'s `used`
+  ([CTR-TOK-0004](#CTR-TOK-0004)'s Change: `used`, not `amount`, unless `amount` is already `used`); a non-native leg refuses
   `msg.value != 0`. A native wrap cannot be gasless (the caller sends the value); gasless unwrap and every other path
   are unchanged.
 - **Unwrap** pays the native coin with checks-effects-interactions (burn and `reserve -= out` before the send) under
@@ -275,7 +278,7 @@ matters in a depeg; role and lifecycle: [CTR-TOK-0022](#CTR-TOK-0022). The leg o
 | gasless unwrap (`mtxExecute`) | with the leg chosen by the signer; works on disabled legs |
 
 **Transitional (BUILT, P1d).** One `WrappedToken` takes 1–8 legs with the encoding of §2.2; the guardian is optional at init.
-`renounceRole(bit)` replaces `renounceGuardian()`/`renounceRateAdmin()` (`RoleNotContract(3, a)` for a non-contract rate role); `rateAdmin()` and `guardian()` are gone (several holders: `hasRole`, `RoleGranted`/`RoleRevoked`).
+`renounceRole(bit)` replaces `renounceGuardian()`/`renounceRateAdmin()` (`RoleNotContract(3, a)` for a non-contract rate role; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): only at holder level 2; level 1 accepts an `msig` too; level 0, the default, any holder); `rateAdmin()` and `guardian()` are gone (several holders: `hasRole`, `RoleGranted`/`RoleRevoked`).
 
 Invariant and solvency: `C = Σ_i ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply()` is the aggregate invariant; the one-leg
 per-operation argument holds leg by leg. There is **no** per-leg invariant: the backing is pooled and redemption is
@@ -376,6 +379,27 @@ Zero output reverts (`WrapTooSmall`, `UnwrapTooSmall`). Wrap dust (the part of `
 unit, i.e. less than `⌈den/num⌉` raw underlying) stays in the reserve; `previewWrap` returns `(minted, used =
 ⌈minted·den/num⌉)` and clients round `in` down to `used`. Dust is lost to the reserve instead of to the holder, never
 to a third party.
+
+**Change (owner 2026-12-04; BUILT on branch `core-l0-t2`, UNAUDITED):** a wrap pulls only the multiple. Every wrap
+through `WrappedLib` (`wrap`, `wrapToUA`, `mtxWrap`, the wrap-shield entries of `WRAPPED_ZETHER` and `WRAPPED_PQZ`, and
+the signature wrap of [CTR-TOK-0020](#CTR-TOK-0020)) computes `used = ⌈⌊amount·num/den⌋·den/num⌉` (the `used` of
+`previewWrap`: the least amount that mints `⌊amount·num/den⌋`; a multiple of `den` when `num = 1`, so with `num = 1`,
+`den = 10^(D − d)`: `amount − amount mod 10^(D − d)`; for `num > 1` not a multiple of anything in general, e.g. rate
+3/7, `amount = 1000`: `minted = 428`, `used = 999`) before any transfer and pulls `used`, never `amount`; the rest stays
+with the sender. `used = 0` reverts `WrapTooSmall`
+before any transfer. On the native leg `msg.value` must equal `used` (`NativeValueMismatch(value, used)`): a native wrap
+of a non-multiple is refused, nothing is kept. The signature wrap fills the order for `used` (the order stays open for
+the rest, which is below one wrap unit; a fill-or-kill order of a non-multiple is refused by the underlying,
+`BelowMinFill`). Minted is unchanged, `⌊received·num/den⌋` of the measured delta. A fee-on-transfer underlying can still
+leave less than one wrap unit in the reserve (the measured delta need not be a multiple): that remainder stays locked,
+as before. When `num` does not divide `minted·den`, unwrapping all `minted` pays `⌊minted·den/num⌋ < used`: less than
+one raw unit per such wrap stays in the reserve (rate 3/7: `used` 999, the full unwrap pays 998). Replaces "wrap dust
+stays in the reserve" above, up to that sub-unit part, for every underlying that delivers what it is asked
+(corrected 2026-12-05, Fable C-3: the earlier text said `used` is a multiple of `den/gcd(num, den)`, false for `num > 1`).
+**Bound** (cx C-7, a stated limit, no code change): `used` is computed before the transfer from the nominal mint
+`⌊amount·num/den⌋`, so an `amount` whose nominal mint does not fit 256 bits is refused before any transfer (`mulDiv`'s
+overflow) even where a fee-on-transfer underlying would deliver little enough to fit; only at `num > den` with `amount`
+near `2^256·den/num`.
 
 `q = num/den` = wrapped raw units per underlying raw unit. Raising `q` means each wrapped unit redeems for **less**
 underlying; lowering `q` means each wrapped unit redeems for **more**.
@@ -513,7 +537,8 @@ Examples (wrapper `D = 18`):
 With integer rates (`den = 1`) wrap has no rounding; unwrap pays `⌊w/10^12⌋` and burns a multiple of `10^12`, the
 holder keeps the rest. The wizard computes `num/den` from the human rate and the two decimals and shows the result
 back; it refuses a rate whose `num` or `den` reaches 2^96. For wraps it rounds the amount down to `used` from
-`previewWrap` (a multiple of `den/gcd(num, den)`), so no wrap leaves dust in the reserve: in the loyalty row,
+`previewWrap` (the least amount that mints the same; since CTR-TOK-0004's Change the contract pulls only `used`), so
+no wrap leaves a whole wrap unit of dust in the reserve: in the loyalty row,
 wrapping 15 000 raw would mint 1 point and leave 5 000 raw behind. Minimum amounts: only the zero-output rule;
 anything else (minimum ticket sizes) is the issuer's front-end policy — on chain it would only block small exits.
 
@@ -526,8 +551,8 @@ underlying at creation; an unsupported underlying can lock or socialise a loss.
 | Underlying behaviour | Effect | Handling |
 |---|---|---|
 | Fee on transfer, charged from the amount | wrap credits what arrived; unwrap recipient gets `out − fee` | supported; UI discloses |
-| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses; Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
-| Positive rebase / donation | `balance > reserve` | excess locked; harmless |
+| Fee charged to the sender on top (incl. HTS fractional fee with `netOfTransfers`) | unwrap reverts `UnderlyingTransferMismatch` ⇒ that reserve is stuck | **unsupported**; UI refuses (the SDK's refusal of every deposit under the client's record: [PWR-0015](../superpowers/specs/2026-12-04-public-wraps.md#public-wraps-fee-on-top), SPECIFIED); Hedera init refuses ([NET-HED-0014](../networks/hedera.md#NET-HED-0014)) |
+| Positive rebase / donation | `balance > reserve` | excess locked; harmless. On a token with bit 17 `RESCUABLE` it is not locked: `rescue` pays it to `rescueTo` (on a public wrap anyone calls it and it goes to the `RescueVault`, so a rebasing underlying's yield leaves the holders; [PWR-0010](../superpowers/specs/2026-12-04-public-wraps.md#PWR-0010)) |
 | Negative rebase, confiscation, blacklist burn | `balance < reserve` | wrap and `addReserve` refuse (`ReserveShortfall`); unwrap stays first-come until the balance runs out |
 | Underlying blacklists the wrapper | unwrap of that leg reverts in the underlying | multi: holders exit through other legs; single: stuck until lifted — disclosure |
 | Upgradeable underlying (USDC, USDT) | behaviour can change after creation | disclosure; node alert on an implementation `EXTCODEHASH` change |
@@ -553,10 +578,11 @@ function uaWrapOrder(address underlying, UAWrapOrder calldata o, UASig calldata 
 2. require `o.wrappedToken == address(this)` (`WrapOrderInvalid`); the relayer binding is the underlying's (`submitter` = `msg.sender`, `WrongRelayer`; controller ruling, pending the owner: the wrapper does not repeat it); `o.receiveAmount` is gross, the holder receives `minted − wrapFee`;
 3. quote `minted = ⌊o.amount · num / den⌋` and `wrapFee = ⌈minted · o.fee / 10⁶⌉`
    ([CTR-DEX-0011](dex.md#CTR-DEX-0011) rounding; `fee = 0` ⇒ 0);
-4. call `underlying.mtxTrade(o, sig, TradeFill(o.amount, minted, wrapFee, msg.sender))` — the underlying checks the
+4. call `underlying.mtxTrade(o, sig, TradeFill(used, minted, wrapFee, msg.sender))` with `used = ⌈minted·den/num⌉ ≤
+   o.amount` ([CTR-TOK-0004](#CTR-TOK-0004)'s Change: the order is filled for `used`, and stays open for the rest) — the underlying checks the
    signature, that the wrapper is `o.dex`, the price `amount·receiveAmount ≤ minted·amount` and the fee bound, and moves
    the funds **only into the wrapper** ([CTR-DEX-0015](dex.md#CTR-DEX-0015));
-5. require `received == o.amount` (balance delta, as the direct wrap; else `WrapReceivedMismatch(expected, received)`), record the reserve, mint `minted − wrapFee` to `destination` (or `from`) and `wrapFee` to `msg.sender`,
+5. require `received == used` (balance delta, as the direct wrap; else `WrapReceivedMismatch(expected, received)`), record the reserve, mint `minted − wrapFee` to `destination` (or `from`) and `wrapFee` to `msg.sender`,
    the submitting relayer — the order's `fee` is how a gasless wrap pays its relayer; emit
    `Wrapped(destination or from, u, received, minted − wrapFee)`: the credited party and what it got (review W-Q,
    2026-10-19; before, `from` and the gross `minted`).
@@ -597,7 +623,7 @@ immutable: see the administration bullet below.
 | 0 | `PAYABLE` | — | all | `IERC20Payment` works (`mtxPay`, `payWithFee`, `payLane`, `PaymentSettled`); **default off**; immutable (no role). `MetaTransfer` is never gated (`PaymentSettled` is also emitted by any `MetaTransfer` with `entryRef ≠ 0`, whatever the flag; the flag gates `mtxPay`, `payWithFee`, `mtxPayWithPayeeFee` and `supportsInterface(IERC20Payment)`) |
 | 1 | `MINTABLE` | `minter` | `NORMAL*`, `WRAPPED*` as a hybrid (under `maxSupply`, [CTR-GOV-0012](../decisions/CTR-GOV-0012.md)) | `mint` to a public balance (a minter never mints into a shielded balance) |
 | 2 | `BURNABLE` | — (holder) | `NORMAL*` | holder `burn` of its public balance; exclusive with bit 30 |
-| 3 | `RATE_ADJUSTABLE` | `rateAdmin` (contract) | `WRAPPED*` | rate change with timelock; off ⇒ rates fixed at creation |
+| 3 | `RATE_ADJUSTABLE` | `rateAdmin` (contract; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): any holder, narrowed by the contract's holder level) | `WRAPPED*` | rate change with timelock; off ⇒ rates fixed at creation |
 | 4 | `WRAP_DISABLEABLE` | `guardian` | `WRAPPED*` | disable wrap per leg, one-way |
 | 5 | `FREEZE` | contract | regulated implementations ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)) | as [CTR-AS-0005](asset-suite.md#CTR-AS-0005) |
 | 6 | `FORCE` | contract | regulated implementations | forced transfer on a recorded order ([CTR-AS-0004](asset-suite.md#CTR-AS-0004)); public balances only |
@@ -606,7 +632,7 @@ immutable: see the administration bullet below.
 | 9 | `DENYLIST` | none, parameters | regulated implementations | a receiver must hold none of `deniedFlags` in that registry ([CTR-AS-0007](asset-suite.md#CTR-AS-0007)) |
 | 17 | `RESCUABLE` | none, `rescueTo` | all token kinds | anyone's `rescue(asset)` moves what the token does not owe to the immutable `rescueTo` ([CTR-GOV-0006](../decisions/CTR-GOV-0006.md)); set at creation, always locked; `rescueTo` only with it, 0 there the constant dev address, a `RescueVault` ([CTR-GOV-0025](../decisions/CTR-GOV-0025.md)) |
 | 21 | `MODERATE` | contract | regulated implementations; re-scoped by the owner 2026-11-05 to other hierarchical moderation, TBD, no body | — |
-| 22 | `OPERATOR_TRANSFER` | any (an EOA, a single-key UA, an `msig`, a contract); each holder's grant `WHOLE` or `LIMITED` | regulated kinds 8–13 only; a plain kind refuses it (`FeatureInvalidForKind`); SPECIFIED, entry in plan T32 | `operatorTransfer(from, to, amount, ref, chainUid_)`: moves public units with no record, the CTR-GOV-0008 refusals ([CTR-GOV-0020](../decisions/CTR-GOV-0020.md), [CTR-GOV-0013](../decisions/CTR-GOV-0013.md)) |
+| 22 | `OPERATOR_TRANSFER` | any (an EOA, a single-key UA, an `msig`, a contract); each holder's grant `WHOLE` or `LIMITED` | regulated kinds 8–13 only; a plain kind refuses it (`FeatureInvalidForKind`); BUILT: `RegulatedLib.operatorTransfer`, `test/as/OperatorTransfer.t.sol`, `test/as/confidential/{Pqz,Zether}Operator.t.sol` | `operatorTransfer(from, to, amount, ref, chainUid_)`: moves public units with no record, the CTR-GOV-0008 refusals ([CTR-GOV-0020](../decisions/CTR-GOV-0020.md), [CTR-GOV-0013](../decisions/CTR-GOV-0013.md)) |
 | 24 | `PQZ_PROOF` | any holder (`roles.issuer` on a plain PQZ kind takes this bit alone) | the PQZ kinds 4, 5, 12, 13 | `setProofStore(uint8 next, bytes32 chainUid_)`: the token's proof storage mode NONE / LOG, from the next debit; disabling the bit freezes the mode ([CTR-PQZ-0035](pq-zero-knowledge.md#CTR-PQZ-0035), [CTR-GOV-0022](../decisions/CTR-GOV-0022.md); BUILT, group 3h T61; the chain word: BUILT, build 3zb + 3zc) |
 | 30 | `BURNER` | any (an EOA, a single-key UA, an `msig`, a contract); `roles.burner` the seat at creation; each grant `WHOLE` or `LIMITED`, scalar = the amount burnt | the Normal kinds 0, 2, 4, 8, 10, 12; a wrapped kind refuses it (`FeatureInvalidForKind`, `roles.burner` `NoSuchRole(30)`) | only a holder `burn`s, its own balance, within its grant; exclusive with bit 2 at creation (`FeatureConflict(30, 2)`), never enabled later, disableable one-way (every burn stops). BUILT, build 3zb + 3zc ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)) |
 | 31 | `SUPPLY_CAP_ADJUSTABLE` | none (a capability) | the wrapped kinds 1, 3, 5, 9, 11, 13 | the admin may change `maxSupply` (a hybrid) and `maxWrapSupply` after `grantDelay` ([supply caps](#supply-caps)); unset or disabled (one-way): both caps fixed for good; never enabled later. BUILT, build 3zb + 3zc ([CTR-GOV-0030](../decisions/CTR-GOV-0030.md)) |
@@ -617,21 +643,21 @@ The bits are the one table of [CTR-GOV-0010](../decisions/CTR-GOV-0010.md): bits
 - **Validation in the token**, in `initialize` through `GovernanceLib` (the factory only forwards; `createTokenUnregistered`
   lets anyone bring an implementation, so the token is the one authority): each flag valid for the kind
   (`FeatureInvalidForKind(bit)`); `lockedFeatures ⊆ features` (`LockedNotSubset()`); a role holder in `roles` only for a
-  set flag (`RoleWithoutFeature(bit)`); contract-only roles are native ids with code (`RoleNotContract`); `UA_POOL`, `SHIELD_POOL` and 0 refused as admin and holder (`AdminAccountPool`, `RoleAccountPool`, `RoleAccountZero`); `grantDelay ≤ 30 days` (`GrantDelayTooLong`); `RESCUABLE` iff `rescueTo ≠ 0`, never the token or a pool (`RescueConfigInvalid`); on `WRAPPED*` `MINTABLE` iff `maxSupply ≠ 0`; `BURNABLE` and `BURNER` not both (`FeatureConflict(30, 2)`, BUILT, build 3zb + 3zc); `roles.burner` only with bit 30; `roles.issuer` and `roles.compliance` refused (`RoleWithoutFeature(5)`, `RoleWithoutFeature(10)`). Roles may also be granted later by the owner.
+  set flag (`RoleWithoutFeature(bit)`); contract-only roles are native ids with code (`RoleNotContract`; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): no role is contract-only, any holder, narrowed by the contract's holder level); `UA_POOL`, `SHIELD_POOL` and 0 refused as admin and holder (`AdminAccountPool`, `RoleAccountPool`, `RoleAccountZero`); `grantDelay ≤ 30 days` (`GrantDelayTooLong`); `RESCUABLE` iff `rescueTo ≠ 0`, never the token or a pool (`RescueConfigInvalid`); on `WRAPPED*` `MINTABLE` iff `maxSupply ≠ 0`; `BURNABLE` and `BURNER` not both (`FeatureConflict(30, 2)`, BUILT, build 3zb + 3zc); `roles.burner` only with bit 30; `roles.issuer` and `roles.compliance` refused (`RoleWithoutFeature(5)`, `RoleWithoutFeature(10)`). Roles may also be granted later by the owner.
 - **Views:** `features()`, `lockedFeatures()`, `validBits()`, `admin()`, `pendingAdmin()` (each a `bytes32`), `hasRole(bit, account)`, `holderCount(bit)`, `grantOf(bit, holder)`, `grantDelay()`, `pendingGrant(bit, account)`, `lastProposedAt()`, `bitLabel(bit)`, `rescueTo()`, `maxSupply()` (`WRAPPED*`), and on `WRAPPED*` `maxWrapSupply()`, `totalWrapped()`, `reserveValue()`, `pendingSupplyCaps()` ([supply caps](#supply-caps), SPECIFIED), `kind()`, `version()`.
   `supportsInterface(IERC20Payment)` is true iff `PAYABLE` is set. `rateAdjustable()` and the role holders stay public so
   wallets and indexers flag them. (The wrap pause during a pending rate change is a consequence of that change, not a
   separate power.)
 - **The regulated controls are flags 5–9** ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)); their rules (caps, cooldowns, orders, the receiver check, the shape-step plus `_update` check) are
   unchanged and will live in `GovernanceLib` and the regulated release's libraries. A token with none of the flags is fully permissionless. No kind of this release takes one: `NORMAL` and `WRAPPED` refuse
-  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-0003](../decisions/CTR-GOV-0003.md), [CTR-GOV-0017](../decisions/CTR-GOV-0017.md)). The regulated implementations are SPECIFIED, not built.
+  flags 5–9 with `FeatureNotBuilt`, the confidential kinds with `FeatureInvalidForKind`; that is the built state, not a permanent rule ([CTR-GOV-0003](../decisions/CTR-GOV-0003.md), [CTR-GOV-0017](../decisions/CTR-GOV-0017.md)). The regulated implementations are BUILT (kinds 8–13, `src/regulated/`; `test/as/`, `test/as/confidential/`).
 - Flags valid on confidential kinds: `PAYABLE`, `RESCUABLE`; `MINTABLE`/`BURNABLE` or `BURNER` (`NORMAL_ZETHER`, `NORMAL_PQZ`); `MINTABLE` as a hybrid, `RATE_ADJUSTABLE`/
   `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`, `WRAPPED_PQZ`) (each kind's `_validBits()`; bits 30, 31 BUILT, build 3zb + 3zc).
   On these kinds the `R_BURN` / `ZetherBurn` unshield is not a burn and is not gated by `BURNER` ([CTR-GOV-0029](../decisions/CTR-GOV-0029.md)).
 
 <a id="permissionless-vs-controlled"></a>
 
-| | No regulated flag | Any of flags 5–9 (a regulated implementation, not built) |
+| | No regulated flag | Any of flags 5–9 (a regulated implementation, kinds 8–13, BUILT) |
 |---|---|---|
 | Admin powers | None beyond the creation-time flags 1, 3, 4 (and `RESCUABLE`, which moves only what the token does not owe): no pause, blacklist, freeze, confiscation | The flags chosen at creation; a flag can only be disabled later (where not locked), never set; no regulated flag mints, changes a rate or touches the reserve |
 | Use | Loyalty, internal units, B2B settlement tokens, wrapped stablecoins | Central-bank digital currency, licensed stablecoins, digital securities and bonds, real-world-asset claims |
@@ -639,7 +665,7 @@ The bits are the one table of [CTR-GOV-0010](../decisions/CTR-GOV-0010.md): bits
 
 **Transitional (BUILT, P1c; `GovernanceBase` on branch `governance`).** Every token kind has the flags, the owner and the roles in `GovernanceBase` (`GovernanceLib`, namespace `scaas.governance`; functions, events and errors in `IGovernance`, which replaced `ITokenAdmin` with every name kept, including `RoleAccountZero(uint8)`); flags 5–9 are refused
 as above until the regulated implementations are built. `WRAPPED*` uses the same roles for `MINTABLE` (a hybrid's minter),
-`RATE_ADJUSTABLE` (rate role, contract only) and `WRAP_DISABLEABLE` (guardian); `disableFeature(RATE_ADJUSTABLE)` also cancels a pending change. Every governed contract's non-view selector is classified in `test/vectors/selector_audit.json` (T13, `d8f2e492`). The `AdminLib` / `ITokenAdmin` from before the governance build are in `smartcontracts/evm/legacy/governance/`.
+`RATE_ADJUSTABLE` (rate role, contract only; SPECIFIED, [CTR-GOV-0038](../decisions/CTR-GOV-0038.md): the holder by the contract's holder level) and `WRAP_DISABLEABLE` (guardian); `disableFeature(RATE_ADJUSTABLE)` also cancels a pending change. Every governed contract's non-view selector is classified in `test/vectors/selector_audit/` (T13, `d8f2e492`). The `AdminLib` / `ITokenAdmin` from before the governance build are in `smartcontracts/evm/legacy/governance/`.
 
 ## 5. Allowance lockdown
 
@@ -744,6 +770,15 @@ the first), while a function answering "which is *the* xDAI wrapper" would lie. 
 "which wrappers of xDAI exist, by whom" is `deployCountFor(underlying)` / `deployedFor(underlying, i)`. There is no
 uniqueness on the underlying alone, no name or symbol vetting. The ranking signal needs no new function:
 `IERC20(xDAI).balanceOf(wrapper)` is the real asset locked behind each wrapper, readable on chain for free.
+Change (factory half BUILT on branch `public-wraps-build`, public wraps plan Task A3 (commit 899cef518), UNAUDITED: `createPublicWraps`,
+`publicWraps` and the public notice; a release without the hook answers `PublicWrapUnsupported`; the token half (the
+hook, the public default config) BUILT on the same branch for kind 3 (Task B3) and kind 5 (Task B4), UNAUDITED; commits,
+tests, chain records and what stays PLANNED in [CTR-TOK-0032](../decisions/CTR-TOK-0032.md)'s status; owner 2026-12-02 and
+2026-12-04, [CTR-TOK-0032](../decisions/CTR-TOK-0032.md),
+[spec](../superpowers/specs/2026-12-04-public-wraps.md)): one more lookup, `publicWraps(underlying)`, answers "the
+wraps the public creator made" of an underlying (six addresses in a fixed order, created by anyone through
+`createPublicWraps`). It is provenance with the creator fixed to the factory's public creator id, not an "official"
+wrapper: everything above stands.
 
 <a id="CTR-TOK-0017"></a>**CTR-TOK-0017** — **Provenance instead of gatekeeping.** Every token answers, immutably,
 `factory()`, `creator()`, `underlying()`, `verifier()`, `implementation()`, `version()`, and the factory keeps
@@ -828,7 +863,7 @@ struct TokenConfig {
     string name; string symbol; uint8 decimals;
     uint256 features; uint256 lockedFeatures;
     bytes32 owner;                             // a UA id (a native account: its address padded to 32 bytes; CTR-GOV-0001 Change, owner 2026-11-04); 0 = no administration ever
-    Roles roles;                               // initial holders, UA ids (optional, each only for a set flag): minter, rateAdmin (a native id with code), guardian, issuer, compliance, burner (bit 30, CTR-GOV-0029; BUILT, build 3zb + 3zc)
+    Roles roles;                               // initial holders, UA ids (optional, each only for a set flag): minter, rateAdmin (a native id with code; any holder once CTR-GOV-0038 is built), guardian, issuer, compliance, burner (bit 30, CTR-GOV-0029; BUILT, build 3zb + 3zc)
     uint256 initialSupply; address initialHolder;   // NORMAL* only; initialHolder is ignored when initialSupply == 0
     Leg[] legs;                                // underlying (address(0) = native coin, CTR-TOK-0026), num, den — WRAPPED* only, 1..8
     RateConfig rate;                           // with RATE_ADJUSTABLE
@@ -836,7 +871,7 @@ struct TokenConfig {
     address rescueTo;                          // with RESCUABLE only (CTR-GOV-0006; 0: SCAAS_DEV_RESCUE, CTR-GOV-0025), immutable; never the token or a pool
     uint256 maxSupply;                         // WRAPPED* only (ConfigFieldForOtherKind(5) elsewhere): the hybrid's cap, with MINTABLE only; 0 = no hybrid (CTR-GOV-0012); changeable under bit 31 (CTR-GOV-0030)
     uint256 maxWrapSupply;                     // WRAPPED* only (ConfigFieldForOtherKind(5) elsewhere): the wrap cap, 0 = none; <= a non-zero maxSupply (MaxWrapSupplyInvalid); CTR-GOV-0030, BUILT, build 3zb + 3zc
-    ConfidentialConfig conf;                   // auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL}, minDecoyFee (both confidential layers; the least per-leg `decoyFee`, renamed from `multiLegFee`, owner 2026-10-20) — confidential kinds only (modes: CTR-ZTH-0048/0049, built in P3b; the token refuses a key that does not match auditorMode); no verifier field since plan 5g-Z2: the verifiers are the release's env deps, CTR-ZTH-0020
+    ConfidentialConfig conf;                   // auditorKey (empty = none), shieldScale, maxShielded, confidentialFee, disclosureMode {BUNDLE, COMPACT}, auditorMode {NONE, FULL, OPTIONAL}, minDecoyFee (both confidential layers; the least per-leg `decoyFee`, renamed from `multiLegFee`, owner 2026-10-20) — confidential kinds only (modes: CTR-ZTH-0048/0049, built in P3b; the token refuses a key that does not match auditorMode); no verifier field since plan 5g-Z2: the verifiers are the release's env deps, CTR-ZTH-0020; the two anonymity pool fields `pqzPool` then `zetherPool` (PQP-0001, ZAP-0001; each read by its own design's kinds, the other's empty, `ConfigFieldForOtherKind(4)`): `zetherPool` (`ZetherPoolConfig {mode, denominations, ragequitMode, auditorLink, associationMode, aspUA, depositProofSystem}`) on kinds 2, 3, 10, 11, BUILT on branch `zether-pool-l2` (zether.md §23), UNAUDITED
     RegulatedParams reg;                       // *_REGULATED (8-13) only (ConfigFieldForOtherKind(6) elsewhere): complianceRegistry, requiredFlags, deniedFlags, termsHash ([asset-suite §2.2](asset-suite.md#22-configuration-and-init))
 }
 struct DexConfig { bytes32 owner; uint32 relayerSharePpm; address treasury; bool listedOnly; uint64 grantDelay; address rescueTo;
@@ -897,13 +932,25 @@ values in each clone's code** (owner 2026-11-07, option I; S3 the signing UA). *
 chains T74; `test/v2/ChainNeutral.t.sol`, `ChainNeutralFactory.t.sol`, `test/governance/GovRouterCreate.t.sol`).
 - `OpenFactory(bytes32 admin)`; `configureChain(chainUid, noticePeriod, govRouter, govRouterCodeHash, refBlock, refHash)` once
   (`ChainAlreadyConfigured`): `chainUid` the genesis hash whenever the EVM can prove it (`BLOCKHASH(0)`, EIP-2935;
-  `ChainUidNotGenesis`), a reference block's hash checked when given (`RefBlockMismatch`, against a sibling chain with the
+  `ChainUidNotGenesis`; from 2026-12-02, BUILT: the word derived from that hash and `block.chainid`,
+  [CTR-GEN-0005](README.md#CTR-GEN-0005), the error's second argument the expected word), a reference block's hash checked when given (`RefBlockMismatch`, against a sibling chain with the
   same chain id), the router's `chainUid()` equal; `noticePeriod` at most 30 days (`NoticePeriodTooLong`).
 - The published `Env` holds no factory, `chainUid` or router; the factory appends each instance's `ChainEnv {chainUid,
   registry, govRouter, smartKeyAccountImpl, hedera, deps, params}` to its clone's runtime code (`ChainEnvCode`), read by
   `EXTCODECOPY` (one copy of the 138-byte head per signed call, no cache), never an immutable and never an entry's
   parameter. `initialize` on code that is not such a clone reverts `EnvMissing`; the implementation reads an all-zero env
   and signs nothing (`ChainUidZero`).
+- **The bounds of an env:** at most `MAX_DEPS` dependencies and `MAX_PARAMS` = 2 parameters (`EnvInvalid` at
+  `publishTokenEnv`, `EnvMissing` at `initialize`). `MAX_DEPS` is 7 (was 5; owner: no, the controller's call of 2026-12-22, which
+  the owner may override), BUILT with the Zether taxed payment
+  ([ZTX-0025](../superpowers/specs/2026-12-22-zether-taxed-payment.md#ZTX-0025), UNAUDITED). The fifth dependency is the Zether pool's verifier set,
+  `deps[ENV_ZETHER_POOL]`, index 4, carried by a Zether release with the pool
+  ([ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009)). A release of kinds 10 and 11 names two
+  more at fixed positions: `ENV_ZETHER_TAX`, index 5, the taxed transfer's verifier, and `ENV_ZETHER_POOL_TAX`, index 6,
+  the pool's taxed verifier; it carries six (index 4 zero, no pool) or seven. Every other kind's env is unchanged.
+  The cap's copies move in the same commit as `ChainEnvCode`: `clients/ua-rs/src/factory.rs` (`MAX_DEPS`),
+  `clients/clientkeys/src/factory.js`, `scaas-node/src/typed.rs` (`ENV_MAX_DEPS`), and the ChainEnv KAT rows of
+  `smartcontracts/vectors/factory/create3_kat.json` gain a six- and a seven-dependency row (the existing rows keep their bytes).
 - Every creation is CREATE3 with `s = keccak256(abi.encode(creatorId, class, kind, salt))`; `predictAddress(creatorId,
   class, kind, salt)`; `InstanceNotCreated`, `SaltAlreadyUsed`; the clone's `chainUid()` checked after `initialize`.
 - Through the chain's `GovernanceRouter` the creator is the signing UA (S3): `mtxCreateToken`, `mtxCreateDex`,
@@ -1175,7 +1222,7 @@ function proposeRate(address underlying, uint96 num, uint96 den, bytes32 chainUi
 function cancelRate(bytes32 chainUid_) external;                             // rateAdmin
 function executeRate(bytes32 chainUid_) external;                            // rateAdmin only, eta ≤ now ≤ eta + 7 days
 function underlyings() external view returns (address[] memory);
-function legOf(address u) external view returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled);
+function legOf(address u) external view returns (uint96 num, uint96 den, uint256 reserve, uint8 decimals, bool wrapEnabled, bytes32 disableReason);
 function collateralValue() external view returns (uint256);                  // Σ⌊reserve_i·num_i/den_i⌋ ≥ totalSupply on a non-hybrid
 function reserveValue() external view returns (uint256);                     // the same sum (CTR-GOV-0030)
 function wrap(address underlying, uint256 amount) external payable returns (uint256 minted);
@@ -1226,13 +1273,13 @@ each library ≤ 24,576 B.
   the per-transfer administration check of a regulated implementation (a bit test plus a mapping read, cheaper than a `DELEGATECALL`); a plain implementation has none: a plain `transfer` and `mtxTransfer` add no storage read ([CTR-GOV-0011](../decisions/CTR-GOV-0011.md)).
 - **Signature check:** one internal `SigCheck` for every contract ([CTR-MTX-0025](metatx.md#CTR-MTX-0025)).
 - **Storage:** every module keeps its state in its own ERC-7201 namespace: `scaas.metatx`, `scaas.token` (identity:
-  creator, version, kind, decimals, name, symbol), `scaas.governance` (features, owner, roles, grants, the delay state, `rescueTo`), `scaas.trade`, `scaas.pay`, `scaas.regulated` (the regulated release, not built), `scaas.underlying` (with `maxSupply`), `scaas.zether`. A library gets
+  creator, version, kind, decimals, name, symbol), `scaas.governance` (features, owner, roles, grants, the delay state, `rescueTo`), `scaas.trade`, `scaas.pay`, `scaas.regulated` (the regulated release, BUILT: `src/regulated/RegulatedLib.sol`, checked in `test/v2/Layout.t.sol`), `scaas.underlying` (with `maxSupply`), `scaas.zether`. A library gets
   its storage pointer from the fixed slot, so libraries never overlap; a test proves that a write through one library
   never changes another namespace.
 - **Size budget:** each token implementation ≤ 20,480 B (≈ 4 KB left for later streams); CI fails the build when a
   contract exceeds its budget. **Transitional (BUILT, P1e):** `scripts/size_gate.py` runs in CI over
   `forge build src --sizes --json` as a ratchet (controller ruling, pending the owner): token implementations ≤ 20,480 B,
-  other contracts ≤ 24,576 B, init code ≤ 49,152 B, and a contract named in `smartcontracts/evm/size-baseline.json`
+  other contracts ≤ 24,576 B, init code ≤ 49,152 B, and a contract named in `smartcontracts/evm/size-baseline/`
   may exceed its limit but never its recorded size (UA-4, with the UA ledger: `NormalToken` 31,770 B, `WrappedToken` 39,189 B, `NormalZetherToken` 40,067 B, `WrappedZetherToken` 49,778 B, and its init code 51,473 B as the entry `WrappedZetherToken.init` over EIP-3860; owner decision 2026-10-11: optimise
   later, wait for the Glamsterdam fork, code size is not a concern; `UARegistry.init` 53,736 B, `typed-signing`: over EIP-3860, under Amsterdam's 131,072 B); the baseline does not tighten itself, so a smaller contract's entry is lowered by hand.
   Every token implementation now needs a chain with 64 KiB code (anvil `--code-size-limit 65536`, SCaaS testnet), and
@@ -1289,7 +1336,8 @@ own code limit above 65,536 B.
   check on `deployImplementation`); the check applies to the releases registered on a factory built from this code.
 - **Modules by function (owner 2026-11-10; BUILT on branch `ua-mtx-3p`, group 3p; UNAUDITED).** On every kind a module
   holds one function: A admin, P pipeline / pay, T trade, **W wrap only**, **R regulated only**, Z Zether, Q PQZ, **S** the PQZ
-  state (was Q2). Kinds 8, 10, 12 rename their W to R; kinds 9, 11, 13 split their W into W (wrap) and R (the regulated layer's
+  state (was Q2), **O** the anonymity pool (owner 2026-12-06, group id 13; on the Zether kinds 2, 3, 10, 11 BUILT on branch
+  `zether-pool-l2`, UNAUDITED; on the PQZ kinds SPECIFIED, the PQZ pool's L2 plan). Kinds 8, 10, 12 rename their W to R; kinds 9, 11, 13 split their W into W (wrap) and R (the regulated layer's
   entries: the same 14 on every regulated kind), one more module per release; kinds 5 and 13 rename Q2 to S. The compliance
   hooks that wrap and unwrap call are internal and stay compiled into W; only the regulated entries move. The token ABI, the
   storage (a module has its core's layout), the call count (one hop) and every rule are unchanged; the group ids keep their
@@ -1311,6 +1359,7 @@ own code limit above 65,536 B.
 | **Q** | 6 | PQZ (4, 5, 12, 13): the ops and their verdict entries | `PqzTransferLib`, `PqzBurnLib`, `PqzStateLib`, `PqzViewLib`, `PqzWrappedLib` |
 | **S** | 8 | on 5, 12 and 13: the PQZ state, setters and views (Q split by the rule below; named Q2 until 2026-11-10; on 12 since owner 2026-11-13) | the PQZ libraries |
 | **D** | 10 | the DEX's 22 governance entries (`SCaaSDexGovernanceModule`); from build 3zb + 3zc (SPECIFIED, owner O8, [CTR-TOK-0030](../decisions/CTR-TOK-0030.md)'s Change) 26: also the four powers `setMarket`, `setExchangeTarget`, `setListedOnly`, `setFeeSplit` ([dex.md](dex.md#dex-governance-module)) | `GovernanceLib` |
+| **O** | 13 | the anonymity pool's entries and views on the Zether kinds 2, 3, 10, 11 ([ZAP-0066](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0066), [zether.md §23](zether.md#23-anonymity-pool-zetherpool)); last in `modules()`, after R; BUILT on branch `zether-pool-l2`, UNAUDITED. On the PQZ kinds 4, 5, 12, 13: the PQZ anonymity pool's entries and views ([PQP-0004](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0004), [pq-zero-knowledge.md, the pool](pq-zero-knowledge.md#pqz-pool)); last in `modules()`; BUILT on branch `pqz-pool-l2`, UNAUDITED (release pin `test/v2/LinkClosure.t.sol` `test_closure_poolRelease_kinds_4_5_12_13`) | Zether: `ZetherPoolLib`, `ZetherPoolSpendLib`, `PoseidonBls`; PQZ: `PqzPoolInitLib`, `PqzPoolDepositLib`, `PqzPoolStmtLib`, `PqzPoolWithdrawLib`, `PqzPoolExitLib`, `PqzPoolViewLib` and the set's two hash libraries `PqzPoolHashMds`, `PqzPoolHashP2` (one deployment per set, shared by the four kinds) |
 | **L** | 11 | the DEX's liquidity entries `mtxLiquidity` and `liquidityOrderDigest` (`SCaaSDexLiquidityModule`, [CTR-DEX-0030](dex.md#CTR-DEX-0030)); `mtxLiquidity`'s stub is an S1 variant (the DEX's `nonReentrant` around a DELEGATECALL with a normal return) | — |
 
 Ids 7 (P2, pay) and 9 (G, governance) are reserved for the splits below. **Modules per kind and runtime (B)**, release
@@ -1340,13 +1389,14 @@ generator's input; a kind has the subset it declares):
 | Group | Entries |
 |---|---|
 | kept in the token | `allowance`, `approve`, `balanceOf`, `balanceOfUA`, `chainUid`, `decimals`, `FACTORY`, `factory`, `implementation`, `IS_HEDERA`, `kind`, `modules`, `name`, `RATE_WINDOW`, `registry`, `REGISTRY_CODEHASH`, `SMART_KEY_ACCOUNT_IMPL`, `symbol`, `totalSupply`, `transfer`, `transferFrom`, `transferToUA` |
-| P | `cancelNonce`, `executeMetaTransaction`, `metaPayId`, `mtxBatch`, `mtxBatchTransfer`, `mtxCancelNonce`, `mtxDigest`, `mtxExecute`, `mtxExecuteTransfer`, `mtxNonce`, `mtxPay`, `mtxPayWithPayeeFee`, `mtxPayWithTax`, `mtxRelayFee`, `mtxTransfer`, `mtxTransferDigest`, `mtxTransferWithFee`, `payLane`, `payWithFee`, `payWithFeeToUA`, `payWithTax`, `payeeFeeDigest`, `setTaxRate`, `setTaxRecipient`, `supportedModes`, `taxConfig` |
+| P | `cancelNonce`, `executeMetaTransaction`, `metaPayId`, `mtxBatch`, `mtxBatchTransfer`, `mtxCancelNonce`, `mtxDigest`, `mtxExecute`, `mtxExecuteTransfer`, `mtxNonce`, `mtxPay`, `mtxPayWithPayeeFee`, `mtxPayWithTax`, `mtxRelayFee`, `mtxTransfer`, `mtxTransferDigest`, `mtxTransferWithFee`, `payLane`, `payWithFee`, `payWithFeeToUA`, `payWithTax`, `payeeFeeDigest`, `setTaxRate`, `setTaxRecipient`, `supportedModes`, `taxConfig`, `taxRateAt` |
 | T | `cancelOrderDigest`, `invalidateNoncesDigest`, `minNonce`, `mtxCancelOrder`, `mtxInvalidateNonces`, `mtxTrade`, `mtxWrapOrder`, `pulled`, `restorePulled`, `tradeOrderDigest` |
 | A | `acceptAdmin`, `bitLabel`, `burn`, `cancelGrant`, `chainEnv`, `creator`, `disableFeature`, `eip712Domain`, `features`, `GOV_ROUTER`, `grantDelay`, `grantOf`, `grantRole`, `hasRole`, `holderCount`, `initialize`, `lastProposedAt`, `lockedFeatures`, `mint`, `mintToUA`, `mtxBurn`, `mtxSelectors`, `admin`, `paymentCount`, `paymentsOf`, `pendingGrant`, `pendingAdmin`, `renounceAdmin`, `renounceRole`, `rescue`, `rescueTo`, `revokeRole`, `setGrant`, `supportsInterface`, `transferAdmin`, `underlyings`, `validateEnv`, `validBits`, `version` |
 | W | `addReserve`, `cancelRate`, `collateralValue`, `disableFeature`, `disableWrap`, `executeRate`, `legOf`, `maxRateStepBps`, `maxSupply`, `mint`, `mintToUA`, `mtxAddReserve`, `mtxUnwrap`, `mtxUnwrapLeg`, `mtxUnwrapToUA`, `mtxWrap`, `mtxWrapLeg`, `mtxWrapToUA`, `pendingRate`, `previewUnwrap`, `previewWrap`, `proposeRate`, `rateAdjustable`, `rateDelay`, `rescue`, `setWrapLimits`, `setWrapMember`, `underlying`, `underlyings`, `unwrap`, `unwrapToUA`, `wrap`, `wrapLimits`, `wrapQuotaOf`, `wrapQuotaTotal`, `wrapToUA`; build 3zb + 3zc (SPECIFIED): `maxWrapSupply`, `pendingSupplyCaps`, `reserveValue`, `setMaxSupply`, `setMaxWrapSupply`, `totalWrapped` |
 | R (8–13) | `canReceive`, `disableFeature`, `forceTransfer`, `freeze`, `freezeOf`, `isFrozen`, `operatorTransfer`, `order`, `pause`, `recordOrder`, `regulatedConfig`, `revokeOrder`, `unfreeze`, `unpause` |
 | Z | `accountState`, `auditorKey`, `auditorMode`, `burnVerifier`, `confidentialFee`, `curve`, `disableFeature`, `disclosure`, `disclosureMode`, `envelopeBinding`, `executeRate`, `maxDecryptableShielded`, `minDecoyFee`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialTransferSingle`, `mtxRollOver`, `mtxRollOverBatch`, `mtxRollOverSigned`, `mtxSetRollOverMode`, `mtxShield`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxWrapShield`, `registered`, `rescue`, `sendCounter`, `shieldScale`, `totalShielded`, `transferEntry`, `transferMemo`, `underlyings`, `verifier` |
 | Q | `auditorMode`, `auditorUA`, `burnStatement`, `confidentialFee`, `disableFeature`, `disclosureMode`, `disclosureStatement`, `envelopeBinding`, `executeRate`, `maxShielded`, `minDecoyFee`, `mtxConfidentialTransfer`, `mtxConfidentialTransferCompact`, `mtxConfidentialTransferSingle`, `mtxConfidentialTransferSingleCompact`, `mtxPrepareAcc`, `mtxRollOver`, `mtxShield`, `mtxUnshield`, `mtxUnshieldUnwrap`, `mtxWrapShield`, `pqzAcc`, `pqzAccount`, `pqzCancelVerifier`, `pqzDebitRecord`, `pqzEntryBlob`, `pqzPending`, `pqzPendingCt`, `pqzRevokeVerifier`, `pqzSetVerifier`, `pqzVerifyConfig`, `precompile`, `proofStore`, `proofSystemId`, `rescue`, `setProofStore`, `setVerifierFee`, `shieldScale`, `totalShielded`, `transferCiphertextHash`, `transferEntry`, `transferSingleStatement`, `transferStatement`, `verifier`, `verifyTransferAmount` |
+| O (2, 3, 10, 11; BUILT on branch `zether-pool-l2`) | `mtxPoolDepositHidden`, `mtxPoolDepositPublic`, `mtxPoolRagequit`, `mtxPoolSetAspRoot`, `mtxPoolWithdraw`, `mtxPoolWithdrawHidden`, `poolAspRoots`, `poolAuditorLink`, `poolConfig`, `poolCredit`, `poolDeliveries`, `poolDeliveryCount`, `poolDeposit`, `poolDepositCount`, `poolDeposits`, `poolId`, `poolLeaves`, `poolNextIndex`, `poolNonce`, `poolNullifier`, `poolOn`, `poolRoots`, `poolSink`, `poolSpends`; on 10 and 11 also `poolAssocRoots`, `poolExclude` |
 | S (5, 12, 13) | `auditorMode`, `auditorUA`, `burnStatement`, `confidentialFee`, `disclosureMode`, `disclosureStatement`, `envelopeBinding`, `maxShielded`, `minDecoyFee`, `pqzAcc`, `pqzAccount`, `pqzCancelVerifier`, `pqzDebitRecord`, `pqzEntryBlob`, `pqzPending`, `pqzPendingCt`, `pqzRevokeVerifier`, `pqzSetVerifier`, `pqzVerifyConfig`, `precompile`, `proofStore`, `proofSystemId`, `setProofStore`, `setVerifierFee`, `shieldScale`, `totalShielded`, `transferCiphertextHash`, `transferEntry`, `transferSingleStatement`, `transferStatement`, `underlyings`, `unshieldUnwrapStatement`, `unwrapBinding`, `verifier` |
 
 An entry in two rows runs in the module of the kind's own override: `setVerifierFee` (group 3t, [CTR-PQZ-0036](pq-zero-knowledge.md#CTR-PQZ-0036)) in Q on 4, in S on 5, 12, 13; `disableFeature` in A on 0, 2, 4, in W on 1, in R on
@@ -1506,7 +1556,7 @@ Unit (forge, `test/v2/`):
 | Rates | fixed ⇒ `RateFixed`; propose/cancel/execute; only the admin executes (`NotRateAdmin` for anyone else); delay and window bounds; an expired change counts as none for `proposeRate`, `pendingRate()` and the pause; step bound both directions at the exact edge; decrease refused without collateral, accepted after `addReserve`; execute refused with `ReserveShortfall` when any leg's balance is below its reserve (shock, then decrease); `collateralValue` saturates and `executeRate` exits early on a huge leg; revoking or renouncing the rate role leaves the rate, `disableFeature(RATE_ADJUSTABLE)` cancels a pending change; EOA admin refused at init; wrap paused on **every** leg while anything is pending, reopens on execute/cancel/expiry, unwrap and `addReserve` open |
 | `WRAPPED`, several legs | 2–8 legs, duplicates, zero; per-leg reserves; unwrap bounded by `reserve_i`; guardian disable one-way and idempotence error; unwrap open on a disabled leg; `addReserve` refused on it; `RateDecreaseWithDisabledLeg`; the cross-leg scenario (pending decrease on leg `i`, flash-wrap of leg `j`) reverts `WrapPausedForRateChange` and a third-party `executeRate` reverts `NotRateAdmin`; single-asset ABI reverts `UnderlyingRequired` with more than one leg |
 | Factory (`Factory.t.sol`) | zero `chain_uid` refused; envs (registrar, versioned, never changed, the factory's own; a release names a published one, an older env stays usable); library code hashes; deployment checks `kind()`, `factory()` and `chainUid()`, bubbles a constructor's revert, refuses reserved kinds, emits the release hashes; notice period; kind gate; `deprecateToken` refuses new tokens of that version; one `TokenCreated` with provenance; every leg indexed, native included; leg count by kind (`NORMAL` 0, `WRAPPED` 1–8); unknown version; salt scoped by creator and not reusable; `createTokenUnregistered` checked and recorded as version 0; the factory only forwards, the token validates flags and fields (`ConfigFieldForOtherKind`); only the factory initialises, once; `kind()` constant; sizes |
-| Features | every invalid combination of [CTR-TOK-0022](#CTR-TOK-0022) reverts with its error (`FeatureInvalidForKind`, `LockedNotSubset`, `RoleWithoutFeature`); owner grant/revoke (two calls under `grantDelay`, `termsHash`, `cancelGrant`), `setGrant` and its refusals, leaves and their parent, holder `renounceRole`, `renounceAdmin` (refused while an unlocked bit has a live root; locked holders keep roles), `disableFeature` on a locked, a disableable and an already-clear bit; `PAYABLE` off ⇒ `supportsInterface(IERC20Payment)` false and pay reverts; rate fixed vs adjustable; guardian; the hybrid's cap on every path; rescue; flags 5–9 refused (`FeatureNotBuilt` on `NORMAL`, `WRAPPED`, `FeatureInvalidForKind` on the confidential kinds); a plain `transfer` and `mtxTransfer` add no storage read on every kind (CTR-GOV-0011, `test/vectors/plus_zero_slots.json`); every non-view selector classified (`test/vectors/selector_audit.json`). Suites: `test/governance/` (BUILT on branch `governance`) |
+| Features | every invalid combination of [CTR-TOK-0022](#CTR-TOK-0022) reverts with its error (`FeatureInvalidForKind`, `LockedNotSubset`, `RoleWithoutFeature`); owner grant/revoke (two calls under `grantDelay`, `termsHash`, `cancelGrant`), `setGrant` and its refusals, leaves and their parent, holder `renounceRole`, `renounceAdmin` (refused while an unlocked bit has a live root; locked holders keep roles), `disableFeature` on a locked, a disableable and an already-clear bit; `PAYABLE` off ⇒ `supportsInterface(IERC20Payment)` false and pay reverts; rate fixed vs adjustable; guardian; the hybrid's cap on every path; rescue; flags 5–9 refused (`FeatureNotBuilt` on `NORMAL`, `WRAPPED`, `FeatureInvalidForKind` on the confidential kinds); a plain `transfer` and `mtxTransfer` add no storage read on every kind (CTR-GOV-0011, `test/vectors/plus_zero_slots.json`); every non-view selector classified (`test/vectors/selector_audit/`). Suites: `test/governance/` (BUILT on branch `governance`) |
 | `BURNER` (BUILT, build 3zb + 3zc; [CTR-GOV-0029](../decisions/CTR-GOV-0029.md)) | `test/governance/GovBurner.t.sol`, `GovBurnerKinds.t.sol`, over the six Normal kinds: init refusals (`FeatureConflict(30, 2)`, bits 30 / 31 on the wrong kinds, `roles.burner` without the bit or on a wrapped kind, the seat with `admin == 0` and bit 30 unlocked); never enabled after creation; `maxWrapSupply ≠ 0` refused at both Normal refusal sites; the seat burns by `burn`, `mtxBurn` (native and derived UA) and generic `mtxExecute` (the positive control); a non-holder `MissingRole(30, id)` on each path; a `LIMITED` holder past each grant word; a leaf debits its parent; nobody burns after `revokeRole` or `disableFeature(30)`; own balance only; the confidential kinds' unshield not gated; a frozen or denied burner refused; mutants |
 | Supply caps (BUILT, build 3zb + 3zc; [supply caps](#supply-caps)) | `test/wrap/SupplyCaps.t.sol`, `SupplyCapsKinds.t.sol`, over the six wrapped kinds, pure and hybrid: the counter's exact delta on every wrap and unwrap path (a leg with `num ≠ den`), no move on `mint`, `mtxShield`, `mtxUnshield`, `addReserve`; saturation at 0; `totalWrapped ≤ totalSupply` always and `==` on a pure wrap; the cap exactly reached and one unit over (`MaxWrapSupplyExceeded`) on each wrap path, `mtxWrapShield` included; the cap and the wrap-limit windows each refuse alone; the minter ignores `maxWrapSupply`; the setters' order (`NotAdmin`, `ChainUidMismatch`), `FeatureNotSet(31)`, propose / `GrantNotReady` / apply / dead after the window or an admin change / replaced; each floor at the apply with the state moved during the delay; `reserveValue() == collateralValue()`; `pendingSupplyCaps()` flags; the router ops; mutants |
 | The chain word on holder entries (BUILT, build 3zb + 3zc; [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change) | `test/governance/HolderChainWord.t.sol`: per entry a stranger's refusal of today (right and wrong word), a holder's sibling word `ChainUidMismatch` with nothing written and a `LIMITED` grant not debited, the right word acts; each router op over a sibling's word refused; typehash and selector pins |

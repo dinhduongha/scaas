@@ -11,7 +11,9 @@ device id; nothing shared between profiles; one `scaas-matrix` client per open p
 ([CLI-PQC-0009](../clients/pqchat-core.md#CLI-PQC-0009)); its device anchor stays in the platform's non-backed-up secret storage.
 scaas-app's contract §11.4, which put the store key in the OS secret storage, is corrected to match (scaas-app's item).
 **Status.** BUILT: the store key as a sealed item, `matrix_store()` (plan UP6; commits aa921c1f7, 7fea4c179); the profile
-layer's close at lock and switch, `UserProfile::on_lock` (plan W2); SPECIFIED: each client registering its one `scaas-matrix`
+layer's close at lock and switch, `UserProfile::on_lock` (plan W2); the per-profile Matrix e2e over Synapse (two profiles, two
+logins, two device ids, two stores under two keys, the switch closing the first client: `scaas-matrix`
+`matrix_per_profile_against_synapse`, plan W8, local); SPECIFIED: each client registering its one `scaas-matrix`
 client's `close` there (the TUI's T15, the apps). UNAUDITED.
 **Why.** A profile holds its own chat state (CLI-UPR-0003), and every secret of it opens only with the profile; a store key in
 the OS secret storage would open one profile's Matrix store without that profile's passphrase.

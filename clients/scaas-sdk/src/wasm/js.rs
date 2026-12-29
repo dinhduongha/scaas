@@ -1,19 +1,37 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The wasm-bindgen exports of feature `wasm` (spec §16.4): see the parent module.
 #![allow(clippy::too_many_arguments)]
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+use super::custody::{self, Family};
 #[cfg(feature = "account")]
 #[allow(unused_imports)]
 use crate::account::{msig::*, smart::*, *};
+#[cfg(all(feature = "admin", any(feature = "zether-anon", feature = "pqz")))]
+#[allow(unused_imports)]
+use crate::admin::exclusion::*;
+#[cfg(all(feature = "admin", feature = "pqz"))]
+use crate::admin::pqz_anon::*;
+#[cfg(all(feature = "admin", feature = "zether-anon"))]
+use crate::admin::zether_anon::*;
 #[cfg(feature = "admin")]
 #[allow(unused_imports)]
-use crate::admin::{delay::*, *};
+use crate::admin::{delay::*, records::*, *};
 #[cfg(any(feature = "zether", feature = "pqz"))]
 use crate::confidential::*;
+#[cfg(feature = "zether-anon")]
+use crate::confidential::{
+    pool_audit::*, pool_custody::*, pool_deposit::*, pool_ragequit::*, pool_receive::*,
+    pool_tax::*, pool_view::*, pool_withdraw::*,
+};
 #[cfg(feature = "dex")]
 use crate::dex::*;
 #[cfg(feature = "evm")]
 use crate::op::*;
 use crate::platform::*;
+#[cfg(any(feature = "pqz", feature = "zether"))]
+use crate::tax::invoice::*;
+#[cfg(feature = "pqz")]
+use crate::tax::seller::*;
 use crate::vault::*;
 #[cfg(feature = "wallet")]
 use crate::wallet::*;
@@ -27,6 +45,8 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 #[allow(unused_imports)]
 use serde_json::Value;
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+use std::any::TypeId;
 use std::future::Future;
 use std::marker::PhantomData;
 use std::pin::Pin;
@@ -123,6 +143,21 @@ fn from_js<T: DeserializeOwned>(v: JsValue) -> Result<T, SdkError> {
 /// ones `&&W<T>`, so a handle type never reaches serde.
 pub struct W<T>(PhantomData<T>);
 
+/// The pool whose imported view key `T` is; `None`: another object.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+fn view_family<T: 'static>() -> Option<Family> {
+    let t = TypeId::of::<T>();
+    #[cfg(feature = "zether-anon")]
+    if t == TypeId::of::<ZetherAnonViewKey>() {
+        return Some(Family::Zether);
+    }
+    #[cfg(feature = "pqz")]
+    if t == TypeId::of::<PqzAnonViewKey>() {
+        return Some(Family::Pqz);
+    }
+    None
+}
+
 pub trait LiftHandle {
     type Out;
     fn lift(&self, v: JsValue) -> Result<Self::Out, SdkError>;
@@ -130,7 +165,25 @@ pub trait LiftHandle {
 impl<T: 'static> LiftHandle for W<Arc<T>> {
     type Out = Arc<T>;
     fn lift(&self, v: JsValue) -> Result<Arc<T>, SdkError> {
+        // an imported view key is a pool handle (custody.rs), every other object a number of the table the copy calls read
+        #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+        if view_family::<T>().is_some() {
+            return custody::view(&from_js::<String>(v)?);
+        }
         super::get(from_js::<u32>(v)?).ok_or(SdkError::Argument)
+    }
+}
+pub trait LiftHandleOpt {
+    type Out;
+    fn lift(&self, v: JsValue) -> Result<Self::Out, SdkError>;
+}
+impl<T: 'static> LiftHandleOpt for W<Option<Arc<T>>> {
+    type Out = Option<Arc<T>>;
+    fn lift(&self, v: JsValue) -> Result<Option<Arc<T>>, SdkError> {
+        if v.is_null() || v.is_undefined() {
+            return Ok(None);
+        }
+        LiftHandle::lift(&W::<Arc<T>>(PhantomData), v).map(Some)
     }
 }
 pub trait LiftSerde {
@@ -151,6 +204,10 @@ pub trait LowerHandle {
 impl<T: 'static> LowerHandle for W<Arc<T>> {
     type In = Arc<T>;
     fn lower(&self, v: Arc<T>) -> Result<JsValue, JsValue> {
+        #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+        if let Some(family) = view_family::<T>() {
+            return Ok(custody::put_view(family, v).map_err(err)?.into());
+        }
         Ok(super::put(v).into())
     }
 }
@@ -185,6 +242,45 @@ impl<T: Serialize> LowerSerde for &W<T> {
     }
 }
 
+/// The list's names of a view key's bytes, one per pool: here a pool handle of that family (custody.rs), never the number of an
+/// ordinary secret, so no copy call takes it (CLI-SDK-0002), and never the other pool's.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub trait PoolKey {
+    const FAMILY: Family;
+}
+#[cfg(feature = "zether-anon")]
+pub enum PoolKeyBytes {}
+#[cfg(feature = "zether-anon")]
+impl PoolKey for PoolKeyBytes {
+    const FAMILY: Family = Family::Zether;
+}
+#[cfg(feature = "pqz")]
+pub enum PqzPoolKeyBytes {}
+#[cfg(feature = "pqz")]
+impl PoolKey for PqzPoolKeyBytes {
+    const FAMILY: Family = Family::Pqz;
+}
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub trait LiftPoolKey {
+    fn lift(&self, v: JsValue) -> Result<Arc<SecretBytes>, SdkError>;
+}
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+impl<K: PoolKey> LiftPoolKey for W<K> {
+    fn lift(&self, v: JsValue) -> Result<Arc<SecretBytes>, SdkError> {
+        custody::key_bytes(K::FAMILY, &from_js::<String>(v)?)
+    }
+}
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+pub trait LowerPoolKey {
+    fn lower(&self, v: Arc<SecretBytes>) -> Result<JsValue, JsValue>;
+}
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+impl<K: PoolKey> LowerPoolKey for W<K> {
+    fn lower(&self, v: Arc<SecretBytes>) -> Result<JsValue, JsValue> {
+        Ok(custody::put_export(K::FAMILY, v).map_err(err)?.into())
+    }
+}
+
 /// The module objects and their calls from the one list: each call a method returning a `Promise` (the page's event loop runs
 /// the SDK, spec §14), one `impl` block per call so that its `cfg` applies before wasm-bindgen reads it.
 macro_rules! wasm_surface {
@@ -212,8 +308,8 @@ macro_rules! wasm_surface {
                     pub fn $f(&self, $($a: JsValue),*) -> Promise {
                         let m = self.m.clone();
                         future_to_promise(async move {
-                            $( let $a: $t = (&W::<$t>(PhantomData)).lift($a).map_err(err)?; )*
-                            let r: $r = m.$f($($a),*).await.map_err(err)?;
+                            $( let $a = (&W::<$t>(PhantomData)).lift($a).map_err(err)?; )*
+                            let r = m.$f($($a),*).await.map_err(err)?;
                             (&W::<$r>(PhantomData)).lower(r)
                         })
                     }
@@ -309,6 +405,14 @@ free! {
     #[cfg(feature = "dex")]
     fn prepared_order_signer(p: Arc<PreparedOrder>) -> KeyRef = Ok(p.signer());
     #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_chain(r: Arc<UnsignedRegistration>) -> String = Ok(r.chain());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_ua(r: Arc<UnsignedRegistration>) -> String = Ok(r.ua());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_writes(r: Arc<UnsignedRegistration>) -> Vec<UnsignedWrite> = Ok(r.writes());
+    #[cfg(all(feature = "account", feature = "evm"))]
+    fn unsigned_registration_families_left_out(r: Arc<UnsignedRegistration>) -> Vec<u8> = Ok(r.families_left_out());
+    #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_id(w: Arc<RegistryWrite>) -> String = Ok(w.id());
     #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_chain(w: Arc<RegistryWrite>) -> String = Ok(w.chain());
@@ -324,22 +428,129 @@ free! {
     fn registry_write_payer(w: Arc<RegistryWrite>) -> KeyRef = Ok(w.payer());
     #[cfg(all(feature = "account", feature = "evm"))]
     fn registry_write_registration_gas(w: Arc<RegistryWrite>) -> Option<RegistrationGas> = Ok(w.registration_gas());
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    fn anon_receive_group(p: Arc<AnonReceive>) -> String = Ok(p.group());
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    fn anon_receive_call(p: Arc<AnonReceive>) -> AnonReceiveCall = Ok(p.call());
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    fn anon_receive_steps(p: Arc<AnonReceive>) -> Vec<AnonReceiveStep> = Ok(p.steps());
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    fn anon_receive_terms(p: Arc<AnonReceive>) -> Vec<AnonReceiveTerm> = Ok(p.terms());
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    fn anon_receive_review(p: Arc<AnonReceive>) -> Vec<ReviewField> = Ok(p.review());
+    #[cfg(feature = "zether-anon")]
+    fn zether_anon_view_key_scope(v: Arc<ZetherAnonViewKey>) -> ZetherAnonViewScope = Ok(v.scope());
+    #[cfg(feature = "zether-anon")]
+    fn zether_anon_view_key_shown(v: Arc<ZetherAnonViewKey>) -> ZetherAnonViewImport = Ok(v.shown());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_view_key_scope(v: Arc<PqzAnonViewKey>) -> PqzAnonViewScope = Ok(v.scope());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_view_key_shown(v: Arc<PqzAnonViewKey>) -> PqzAnonViewImport = Ok(v.shown());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_tax_review_fields(r: Arc<PqzAnonTaxReview>) -> Vec<ReviewField> = Ok(r.fields());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_tax_review_one_deposit(r: Arc<PqzAnonTaxReview>) -> bool = Ok(r.one_deposit());
+    #[cfg(feature = "pqz")]
+    fn pqz_anon_link_review_fields(r: Arc<PqzAnonLinkReview>) -> Vec<ReviewField> = Ok(r.fields());
     fn seed_backup_reveal(b: Arc<SeedBackup>) -> Arc<SecretBytes> = b.reveal();
     fn seed_backup_challenge(b: Arc<SeedBackup>) -> Vec<u32> = b.challenge();
     fn seed_backup_verify(b: Arc<SeedBackup>, answers: Arc<SecretBytes>) -> bool = b.verify(answers);
 }
 
-/// The SDK's wasm linear memory (a page's script can read it anyway): for a check that a secret leaves no copy there, as the
-/// smoke does after `secret_read` (spec §16.4, review B3).
+/// The new proof of the link under the review `r`, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+#[cfg(feature = "pqz")]
 #[wasm_bindgen]
-pub fn wasm_memory() -> JsValue {
-    wasm_bindgen::memory()
+pub fn pqz_anon_link_review_prove(r: JsValue) -> Promise {
+    future_to_promise(async move {
+        let r = (&W::<Arc<PqzAnonLinkReview>>(PhantomData))
+            .lift(r)
+            .map_err(err)?;
+        (&W::<Vec<u8>>(PhantomData)).lower(r.prove().await.map_err(err)?)
+    })
 }
 
-/// Drops the binding's reference of a handle (a secret's last one zeroes it); whether it was held.
+/// Drops the binding's reference of a handle, a pool's among them (a secret's last one zeroes it); whether it was held.
 #[wasm_bindgen]
-pub fn release(handle: u32) -> bool {
-    super::release_handle(handle)
+pub fn release(handle: JsValue) -> bool {
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    if let Some(id) = handle.as_string() {
+        return custody::release(&id);
+    }
+    from_js::<u32>(handle).is_ok_and(super::release_handle)
+}
+
+/// A JS object of `fields`; bytes are a `Uint8Array` of its own, never a view of the wasm memory.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+fn record<const N: usize>(fields: [(&str, JsValue); N]) -> Result<JsValue, JsValue> {
+    let o = js_sys::Object::new();
+    for (k, v) in fields {
+        Reflect::set(&o, &JsValue::from_str(k), &v)?;
+    }
+    Ok(o.into())
+}
+
+/// Starts a single-use receive session for the view key of the pool `family` (`zether` or `pqz`): `{ session, kemPk }`, the public
+/// key for the exporting device to take from this device's screen (CLI-SDK-0002).
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_receive_start(family: &str) -> Result<JsValue, JsValue> {
+    let (session, kem_pk) = custody::receive(family).map_err(err)?;
+    let kem_pk = Uint8Array::from(kem_pk.as_slice());
+    record([("session", session.into()), ("kemPk", kem_pk.into())])
+}
+
+/// The user confirmed (`confirmed`) that the export `key` goes to the recipient `kem_pk` shown: the approval of one
+/// [`pool_seal`] of this pair. Declined: `Argument`.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_export_approve(key: &str, kem_pk: &[u8], confirmed: bool) -> Result<String, JsValue> {
+    custody::approve(key, kem_pk, confirmed).map_err(err)
+}
+
+/// The export `key` sealed to `kem_pk` under `approval`, spent by this call: `{ version, scheme, mlkemCt, x25519Eph,
+/// ciphertext }`, all that is delivered. `Argument`: another export or recipient than the approval's, or a spent one.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_seal(approval: &str, key: &str, kem_pk: &[u8]) -> Result<JsValue, JsValue> {
+    let s = custody::seal_export(approval, key, kem_pk).map_err(err)?;
+    let bytes = |b: &[u8]| JsValue::from(Uint8Array::from(b));
+    record([
+        ("version", s.version.into()),
+        ("scheme", s.scheme.into()),
+        ("mlkemCt", bytes(&s.mlkem_ct)),
+        ("x25519Eph", bytes(&s.x25519_eph)),
+        ("ciphertext", bytes(&s.ciphertext)),
+    ])
+}
+
+/// The most bytes of ciphertext the live receive session `session` opens, its pool's longest sealed view key; 0: not live.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_ciphertext_max(session: &str) -> u32 {
+    u32::try_from(custody::ciphertext_max(session)).unwrap_or(0)
+}
+
+/// Opens a seal on `session`, spent by this call: the handle the view-key import takes. The package's entry
+/// (bindings/js/web/index.js) puts its own call of this name, which checks every length before the glue copies a field, in
+/// front of this one.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_receive_open(
+    session: &str,
+    version: u8,
+    scheme: u8,
+    mlkem_ct: &[u8],
+    x25519_eph: &[u8],
+    ciphertext: &[u8],
+) -> Result<String, JsValue> {
+    custody::open(session, version, scheme, mlkem_ct, x25519_eph, ciphertext).map_err(err)
+}
+
+/// Ends a receive session without an attempt; whether it was live.
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[wasm_bindgen]
+pub fn pool_receive_end(session: &str) -> bool {
+    custody::end(session)
 }
 
 /// The copy call in (spec §5, §16.4): `bytes` into secret `handle` (its length exactly), then `bytes` zeroed; `Argument`
@@ -419,6 +630,15 @@ impl Sdk {
     /// The limits in force.
     pub fn limits(&self) -> Result<JsValue, JsValue> {
         to_js(self.m.limits())
+    }
+}
+
+#[cfg(feature = "evm")]
+#[wasm_bindgen]
+impl Op {
+    /// Ends a preview that is not submitted, a refused one too: the watch reads again (`Op::end_preview`).
+    pub fn end_preview(&self) {
+        self.m.end_preview();
     }
 }
 
@@ -508,6 +728,39 @@ impl Op {
         Ok(self
             .m
             .bls_multi_pop_part_ok(&key_data, &from_js(part).map_err(err)?))
+    }
+}
+
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+impl Confidential {
+    pub fn zether_anon_ready(&self) -> bool {
+        self.m.zether_anon_ready()
+    }
+}
+
+#[cfg(feature = "pqz")]
+#[wasm_bindgen]
+impl Confidential {
+    /// What the nodes learn from the import of `scope`'s key, for the user to be told first.
+    pub fn pqz_anon_view_key_import_notice(&self, scope: JsValue) -> Result<String, JsValue> {
+        let scope = from_js::<PqzAnonViewScope>(scope).map_err(err)?;
+        self.m.pqz_anon_view_key_import_notice(scope).map_err(err)
+    }
+}
+
+/// The user's word that both devices show the same `check`; `view` is the view key's handle.
+#[cfg(feature = "zether-anon")]
+#[wasm_bindgen]
+impl Confidential {
+    pub fn zether_anon_view_key_check_confirm(
+        &self,
+        view: JsValue,
+        check: String,
+    ) -> Result<(), JsValue> {
+        let v = (&W::<Arc<ZetherAnonViewKey>>(PhantomData)).lift(view);
+        v.and_then(|v| self.m.zether_anon_view_key_check_confirm(v, check))
+            .map_err(err)
     }
 }
 

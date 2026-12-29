@@ -158,8 +158,15 @@ fn typed_ops_json_rows() {
     // the seventh sync (ua-mtx-merge 44cd27d2e): + 27 ops (the three-key `PqzRollOver`, the admin ops for UA*Ownership, the
     // verifier fee, wrap limits, supply caps, lists, catalogue and chain entries ops of the router); 3h T61: + UASetProofStore;
     // set-auditor: + UASetAuditorKey, UASetAuditorUA (router) and AuditorConsent (Zether and PQZ domains); CTR-GOV-0033's Change:
-    // (114, 149) -> (115, 150), the router's UACancelNonceFor
-    assert_eq!((ops, rows), (115, 150));
+    // (114, 149) -> (115, 150), the router's UACancelNonceFor; CTR-GOV-0034: -> (117, 152), the router's two pool exclusions;
+    // zether-pool L2 Task 17 (ZAP-0084): -> (118, 153), `ZetherPoolDepositPublic`; Task 18: -> (119, 154), `ZetherPoolDepositHidden`;
+    // Task 20: -> (120, 155), `ZetherPoolRagequit`; Task 23: -> (121, 156), `ZetherPoolAspRoot`; pqz-pool L2 Task 10 (PQP-0020):
+    // -> (122, 157), `UAPqzPoolDepositHidden`; pqz-tax C7: -> (128, 163), the router's six ops of the confidential tax configuration;
+    // zether-pool-tax P3 (ZPX-0003): -> (129, 164), `ZetherPoolPayWithTaxCtx`; zether-tax Z13: -> (130, 165), `UAZetherPayWithTax`;
+    // pqz-tax C9, C10: -> (132, 167), `PqzTaxAuth`, `UAPqzPayWithTax`
+    // CTR-GOV-0038: -> (133, 168), `UASetRoleHolderLevel`
+    // ABS-0003 to ABS-0006: -> (141, 177), the router's seven ops of the auditor list and `AuditorListConsent` (both domains)
+    assert_eq!((ops, rows), (141, 177));
 }
 
 /// `ua/portable.json` and `ua/nested.json`: the typed data of every registration, KEM record, PQZ key record and acceptance hashes
@@ -321,7 +328,7 @@ fn negative_int_two_complement() {
     assert_eq!(one("int8", json!("")).err(), Some(Error::Argument));
 }
 
-/// The caps of spec §9.3 (typed data): 64 KiB, JSON depth 8, 32 struct types, 64 fields, type references 8 deep, arrays of
+/// The caps of spec §9.3 (typed data): 1.25 MiB, JSON depth 8, 32 struct types, 64 fields, type references 8 deep, arrays of
 /// 1,024; each at its cap passes, one past it is `Argument`.
 #[test]
 fn typed_data_bounds() {
@@ -342,8 +349,8 @@ fn typed_data_bounds() {
         assert_eq!(b.len(), n);
         TypedData::from_json(&b).map(|_| ())
     };
-    assert!(sized(64 * 1024).is_ok());
-    assert_eq!(sized(64 * 1024 + 1).err(), Some(Error::Argument));
+    assert!(sized(1_310_720).is_ok());
+    assert_eq!(sized(1_310_721).err(), Some(Error::Argument));
     // JSON depth: a value nested in arrays of the message ([[..]] inside {"message": {"v": ...}})
     let deep = |n: usize| {
         let ty = format!("uint8{}", "[]".repeat(n));
@@ -449,6 +456,76 @@ fn typed_data_bounds() {
     assert!(huge.len() < 200);
     let t = TypedData::from_json(huge).unwrap();
     assert_eq!(t.digest().err(), Some(Error::Argument));
+}
+
+/// Typed data at the cap made of the smallest members, under a struct whose type text is half of it: read and hashed (each type
+/// looked up and hashed once per digest: work of the length, not of the length times the members); one character more refused.
+#[test]
+fn typed_data_of_small_members_at_the_cap() {
+    let cap = 1_310_720;
+    // {td {message {v [ [ { [ : 7 deep; 1,024 items at most in each array
+    let long = "x".repeat(cap / 2);
+    let text = |items: usize| {
+        let row = |n: usize| format!("[{}]", vec![r#"{"a":[]}"#; n].join(","));
+        let mut rows = vec![row(1024); items / 1024];
+        rows.push(row(items % 1024));
+        format!(
+            r#"{{"types":{{"S":[{{"name":"v","type":"T[][]"}}],"T":[{{"name":"a","type":"U[]"}}],"U":[{{"name":"{long}","type":"uint8"}}]}},"primaryType":"S","domain":{{}},"message":{{"v":[{}]}}}}"#,
+            rows.join(",")
+        )
+    };
+    let items = (cap - text(0).len()) / 9 - 128;
+    let mut b = text(items).into_bytes();
+    assert!(
+        items > 70_000 && b.len() <= cap,
+        "{items} items, {} B",
+        b.len()
+    );
+    b.resize(cap, b' ');
+    let t = TypedData::from_json(&b).unwrap();
+    let hash = |types: &str, words: &[[u8; 32]]| {
+        keccak256(&[&keccak256(types.as_bytes())[..], &words.concat()].concat())
+    };
+    let u = format!("U(uint8 {long})");
+    let one = hash(&format!("T(U[] a){u}"), &[keccak256(b"")]);
+    let row = |n: usize| keccak256(&vec![one; n].concat());
+    let mut rows = vec![row(1024); items / 1024];
+    rows.push(row(items % 1024));
+    let want = hash(
+        &format!("S(T[][] v)T(U[] a){u}"),
+        &[keccak256(&rows.concat())],
+    );
+    assert_eq!(t.struct_hash().unwrap(), want);
+    b.push(b' ');
+    assert_eq!(TypedData::from_json(&b).err(), Some(Error::Argument));
+}
+
+/// A PQZ debit with a proof of the PQZH bound (327,680 B, 655,362 characters) is read from its JSON to the digest of the builder.
+#[test]
+fn typed_data_takes_a_pqzh_proof() {
+    let t = load("typed/typed_ops.json");
+    let op = &t["ops"]["UAPqzTransferSingle"];
+    let d = &op["domains"].as_object().unwrap().values().next().unwrap()["domain"];
+    let build = |message: &Value| {
+        scaas_typed_data(
+            "UAPqzTransferSingle",
+            d["name"].as_str(),
+            &b20(&d["verifyingContract"]),
+            chain_id(&d["chainId"]),
+            &b32(&d["salt"]),
+            message,
+        )
+        .unwrap()
+    };
+    let mut m = op["message"].clone();
+    m["proof"] = format!("0x{}", "5a".repeat(327_680)).into();
+    let built = build(&m);
+    let text = built.to_value().to_string();
+    assert!(text.len() > 655_362);
+    let read = TypedData::from_json(text.as_bytes()).expect("a proof of 327,680 B");
+    assert_eq!(read.digest().unwrap(), built.digest().unwrap());
+    let other = build(&op["message"]).digest().unwrap();
+    assert_ne!(read.digest().unwrap(), other, "the proof is in the digest");
 }
 
 /// The `EIP712Domain` type is the fields present in `domain`, in EIP-712 order: a supplied `EIP712Domain` in another order, or
@@ -1742,7 +1819,7 @@ fn liquidity_expect(v: &Value, r: &Value, f: impl FnOnce(&mut Value)) -> Result<
 /// `checkLiquidityOrder`): every row accepted but the structural `eight_inputs`, and each refusal of clientkeys' test.
 #[test]
 fn liquidity_kat_and_check() {
-    use scaas_ua::wallet::liquidity_order_typed_data;
+    use scaas_ua::wallet::{liquidity_order_typed_data, scaas_purpose};
     let v = load("ua/liquidity_kat.json");
     let (dex, cid, cu) = (
         b20(&v["dex"]),
@@ -1751,7 +1828,7 @@ fn liquidity_kat_and_check() {
     );
     let w = wallet();
     let key = w.native_key(Network::Evm, 0, None).unwrap();
-    let mut accepted = 0;
+    let (mut accepted, mut derived) = (0, 0);
     for r in arr(&v, "rows") {
         let name = r["name"].as_str().unwrap();
         assert_eq!(digest(&r["typedData"]).unwrap(), b32(&r["h"]), "{name}");
@@ -1767,6 +1844,17 @@ fn liquidity_kat_and_check() {
                 ),
                 "{name}"
             );
+        } else {
+            // a derived signer's, as each SCaaS input verifies it (`mtxLiquidityPull`): under `trade`
+            let purpose = scaas_purpose(&td(&r["typedData"]).unwrap()).unwrap();
+            assert_eq!(purpose, purpose_tag("trade").unwrap(), "{name}");
+            let m = scaas_ua::ua_message(0x0101, &purpose, &b32(&r["h"])).unwrap();
+            let (kd, sig) = (bytes(&r["auth"]["keyData"]), bytes(&r["auth"]["signature"]));
+            assert!(
+                scaas_ua::verify::verify(0x0101, &kd, &m, &sig, false, false),
+                "{name}"
+            );
+            derived += 1;
         }
         if name == "eight_inputs" {
             continue; // its tokens are not on the profile: a structural row only
@@ -1779,7 +1867,7 @@ fn liquidity_kat_and_check() {
         );
         accepted += 1;
     }
-    assert_eq!(accepted, 6);
+    assert_eq!((accepted, derived), (6, 1));
     // an int24 tick out of range: refused, never zero-extended
     let neg = arr(&v, "rows")
         .iter()

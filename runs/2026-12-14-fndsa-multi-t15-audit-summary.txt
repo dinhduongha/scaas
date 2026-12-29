@@ -1,0 +1,15 @@
+# fndsa512-multi L0/L1 Task 15 (re-review R1-3): cargo audit on the four locks that build pqz-core/fndsa-multi
+# cargo audit -q -f <lock> --json, in a 1 GB systemd scope; advisory database 1645 advisories, commit 65a1036c9
+# (2026-12-14). Run on the tree 6de65db7b (the locks unchanged since item 4, 9f9833def).
+lock | commit | rc | dependencies | vulnerabilities | warnings
+pqz-core/fndsa-multi/Cargo.lock | 6de65db7b | 0 | 119 | 0 | 2 (allowed)
+pqz-core/fndsa-multi/wasm32/Cargo.lock | 6de65db7b | 0 | 120 | 0 | 2 (allowed)
+pqz-core/fuzz/Cargo.lock | 6de65db7b | 0 | 123 | 0 | 2 (allowed)
+pqz-core/ffi/Cargo.lock | 6de65db7b | 1 | 138 | 1: RUSTSEC-2026-0620 curve25519-dalek 4.1.3 | 2 (allowed)
+The two allowed warnings (owner ruling B-5, 2026-12-14), the same on each lock, both brought with Aerie:
+  paste 1.0.15 unmaintained (RUSTSEC-2024-0436); pin-project-lite 0.2.17 yanked.
+15-A (controller call, 2026-12-14): B-5's condition (1) covers the packages the Aerie downgrade or the Aerie and Akita
+dependencies brought. RUSTSEC-2026-0620 is out of that scope: pqz-ffi's lock held curve25519-dalek 4.1.3 at the
+integration merge base ad65fa3cf (a direct dependency of pqz-ffi, the sealed opening's X25519), so it is the
+curve25519-dalek row of scripts/deps_exceptions.toml (ends at a schnorrkel release on curve25519-dalek 5).
+A one-time run: no scheduled cargo audit reads pqz-core/ffi/Cargo.lock yet (re-review R1-3).

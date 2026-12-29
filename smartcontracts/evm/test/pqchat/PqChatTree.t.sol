@@ -34,15 +34,11 @@ contract VectorKems {
     }
 }
 
-/// `PqGroupTree` under PqChat's hooks, outside a clone: the tree hash and the admission check against the vectors, and the
+/// `PqGroupTree` under PqChat's hooks, outside a clone: the tree hash against the vectors, and the
 /// namespace written field by field for the layout pin.
 contract TreeHarness is PqChatCore {
-    function admissible(bytes memory kemPk) external pure returns (bool) {
-        return _admissible(kemPk);
-    }
-
     function open(bytes32 gid, uint256 used, bytes32[] calldata admins) external {
-        _treeOpen(gid, keccak256(abi.encode(gid)), used, admins, 0);
+        _treeOpen(gid, keccak256(abi.encode(gid)), used, admins, TreeOpts(512, 0, false));
     }
 
     function setLeaf(IUARegistry reg, bytes32 gid, uint256 i, bytes32 ua, uint64 keyId) external returns (bool) {
@@ -65,18 +61,19 @@ contract TreeHarness is PqChatCore {
     function poke(bytes32 gid, bytes32 ua, bytes32 kemHash) external {
         Tree storage t = _tree(gid);
         (t.genesisTreeHash, t.head, t.owed) = (bytes32(uint256(0x61)), bytes32(uint256(0x62)), 5);
-        (t.sincePath, t.pathBound) = (9, 11); // the path-less delta's C44, slot 3
+        (t.sincePath, t.pathBound, t.pathlessAdds) = (9, 11, true); // the path-less delta's C44, ARCH-POS-0033: slot 3
         t.nodeAt[3] = Node(bytes32(uint256(0x63)), 0x64);
         t.gone[ua] = Gone(2, 7);
         t.goneOwnKey[ua][kemHash] = GoneKey(3, 7, true);
         t.goneKey[kemHash] = GoneKey(4, 8, true);
     }
 
-    /// A staged commit's four fields (A-9): `targetsHash`, `list`, `keys`, `ctAt[2]`.
+    /// A staged commit's fields (A-9; ARCH-POS-0033: `list` -> `pages` and `pageAt`): `targetsHash`, `keys | pages`,
+    /// `ctAt[2]`, `pageAt[1]`.
     function stage(bytes32 eid) external {
         Staged storage g = _staged(eid);
-        (g.targetsHash, g.list, g.keys) = (bytes32(uint256(0x65)), address(0x66), address(0x67));
-        g.ctAt[2] = 0x68;
+        (g.targetsHash, g.keys, g.pages) = (bytes32(uint256(0x65)), address(0x67), 9);
+        (g.ctAt[2], g.pageAt[1]) = (0x68, address(0x66));
     }
 }
 
@@ -171,7 +168,7 @@ contract PqChatTreeTest is PqChatBase {
         w = _wraps(members, PqChatTypes.sessionId(s.creator, nonce));
         s.wrapHashes = _hashes(w);
         s.sealedInfo = new bytes(284);
-        s.groupMode = 1;
+        (s.groupMode, s.treeLeaves) = (1, 512);
     }
 
     function _mk(bytes32[] memory uas) internal pure returns (IPqChat.MemberKey[] memory m) {
@@ -258,23 +255,6 @@ contract PqChatTreeTest is PqChatBase {
         }
     }
 
-    /// Spec §8 (C19, C32): every `admission` row, accepted and refused, as clientkeys' `admitKemKey`.
-    function test_admissionRowsMatchVectors() public view {
-        string memory tj = _tj();
-        for (uint256 i; i < 3; ++i) {
-            string memory row = string.concat(".admission.accepted[", vm.toString(i), "]");
-            assertTrue(
-                th.admissible(tj.readBytes(string.concat(row, ".kemPk"))), tj.readString(string.concat(row, ".name"))
-            );
-        }
-        for (uint256 i; i < 13; ++i) {
-            string memory row = string.concat(".admission.refused[", vm.toString(i), "]");
-            assertFalse(
-                th.admissible(tj.readBytes(string.concat(row, ".kemPk"))), tj.readString(string.concat(row, ".name"))
-            );
-        }
-    }
-
     /// Spec §4: `th(parent)` is 0 for a blank parent over two empty subtrees (padding and growth cost no slot), else the
     /// typed hash; a blank parent over one member is hashed.
     function test_blankParentOverEmptySubtreesHashesToZero() public view {
@@ -286,26 +266,6 @@ contract PqChatTreeTest is PqChatBase {
         assertEq(
             th.thParent(x, 0, 0), keccak256(abi.encode(PqChatTypes.TREE_PARENT_TYPEHASH, x, bytes32(0), bytes32(0)))
         );
-    }
-
-    /// FIPS 203 §7.2 on both 12-bit coefficients of a 3-byte group (the vector's refused row sets a first one): the base key
-    /// with coefficient `k` set to 3,329 is refused and to 3,328 admitted, for the first and second of a group, first and last.
-    function test_admissionEveryCoefficientOfAGroup() public view {
-        bytes memory base = _tj().readBytes(".admission.accepted[0].kemPk");
-        uint256[4] memory ks = [uint256(0), 1, 1022, 1023];
-        for (uint256 j; j < 4; ++j) {
-            for (uint256 v = 3328; v <= 3329; ++v) {
-                bytes memory pk = bytes.concat(base);
-                uint256 o = 1 + 3 * (ks[j] / 2);
-                if (ks[j] % 2 == 0) {
-                    (pk[o], pk[o + 1]) = (bytes1(uint8(v & 0xff)), bytes1((uint8(pk[o + 1]) & 0xf0) | uint8(v >> 8)));
-                } else {
-                    (pk[o + 1], pk[o + 2]) =
-                    (bytes1((uint8(pk[o + 1]) & 0x0f) | uint8((v & 15) << 4)), bytes1(uint8(v >> 4)));
-                }
-                assertEq(th.admissible(pk), v == 3328, string.concat("coefficient ", vm.toString(ks[j])));
-            }
-        }
     }
 
     // ----- the cold tree, written with the wraps (C15, C34) -----
@@ -320,8 +280,8 @@ contract PqChatTreeTest is PqChatBase {
             string memory row = string.concat(".treeHash.cold[", vm.toString(r), "]");
             IPqChat.MemberKey[] memory m = _vectorMembers(tj, tj.readStringArray(string.concat(row, ".members")));
             bytes32 want = tj.readBytes32(string.concat(row, ".tree.treeHash"));
-            uint256 shape =
-                tj.readUint(string.concat(row, ".tree.used")) | tj.readUint(string.concat(row, ".tree.leaves")) << 32;
+            uint256 shape = tj.readUint(string.concat(row, ".tree.used"))
+                | tj.readUint(string.concat(row, ".tree.leaves")) << 32 | 512 << 168; // ARCH-POS-0033: the session's size
             for (uint64 order; order < 3; ++order) {
                 (IPqChat.PqChatSession memory s, IPqChat.Wrap[] memory w) =
                     _tsession(m, uint64(100 + 3 * r + order), address(chat));
@@ -336,7 +296,7 @@ contract PqChatTreeTest is PqChatBase {
                 assertEq(bytes32(_at(address(chat), _t(sid) + 2)), sid, "the head is epoch 0");
                 (bytes32 hs,) = h.structHashes(s, _anyMessage());
                 assertEq(bytes32(_at(address(chat), _t(sid))), hs, "treeId = hashStruct(PqChatSession)");
-                assertEq(_at(address(chat), _t(sid) + 3), shape, "used, leaves, owed 0");
+                assertEq(_at(address(chat), _t(sid) + 3), shape, "used, leaves, owed 0, size");
             }
         }
     }
@@ -442,10 +402,12 @@ contract PqChatTreeTest is PqChatBase {
         revert("no holder");
     }
 
-    /// C19, C32: a member whose registry key fails the admission check: its wrap is `PqChatKemKey(ua, keyId)`.
+    /// C19, C32: a member whose registry key fails the admission check: its wrap is `PqChatKemKey(ua, keyId)`. This registry
+    /// refuses such a key at every write (CTR-UA-0079), so the read answers it here: the tree does not lean on the registry.
     function test_keyFailingTheCheckRefusedAtItsWrap() public {
         bytes memory bad = _tj().readBytes(".admission.refused[0].kemPk"); // a coefficient at 3,329
-        bytes32 x = _tmember(61, _kemOf(bad));
+        bytes32 x = _tmember(61, _kem(61));
+        vm.mockCall(address(p), abi.encodeCall(IUARegistry.kemKeyAt, (x, 0)), abi.encode(_kemOf(bad), bytes("")));
         bytes32 a = _holderOf("A");
         bytes32[] memory u = new bytes32[](2);
         (u[0], u[1]) = x < a ? (x, a) : (a, x);
@@ -456,7 +418,7 @@ contract PqChatTreeTest is PqChatBase {
         vm.expectRevert(abi.encodeWithSelector(IPqChat.PqChatKemKey.selector, x, uint64(0)));
         chat.addWraps(sid, uint32(bi), _one(w[bi]));
         // mode 0 takes the same key (its check is scheme and length, P3)
-        s.groupMode = 0;
+        (s.groupMode, s.treeLeaves) = (0, 0);
         s.nonce = 2;
         w = _wraps(s.members, PqChatTypes.sessionId(s.creator, 2));
         s.wrapHashes = _hashes(w);
@@ -520,29 +482,36 @@ contract PqChatTreeTest is PqChatBase {
         }
     }
 
-    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25): at most 512 leaf positions: 513 member keys refused, 512 accepted (no wrap sent; the registry's
-    /// key answer stubbed for the made-up ids, 8 keys each).
+    /// C10 (owner, R8; 256 -> 512 owner 2026-11-25; ARCH-POS-0033, owner 2026-11-30: the size per session, 512 or 1,024): at
+    /// most `treeLeaves` leaf positions: one member key more refused, `treeLeaves` accepted, its size in the tree's slot 3
+    /// (no wrap sent; the registry's key answer stubbed for the made-up ids, 8 keys each).
     function test_leafCap() public {
         bytes32 c = tm[tm.length - 1]; // the creator, above the made-up ids
         IUARegistry.KemKey memory k = _kemOf(_keyPk("A"));
         vm.mockCall(address(p), abi.encodeWithSelector(IUARegistry.kemKeyAt.selector), abi.encode(k, bytes("")));
-        for (uint256 n = 513; n >= 512; --n) {
-            IPqChat.MemberKey[] memory m = new IPqChat.MemberKey[](n);
-            for (uint256 i; i < n - 1; ++i) {
-                m[i] = IPqChat.MemberKey(bytes32(i / 8 + 1), uint64(i % 8), 0);
+        uint16[2] memory sizes = [uint16(512), 1024];
+        for (uint256 z; z < 2; ++z) {
+            uint256 size = sizes[z];
+            for (uint256 n = size + 1; n >= size; --n) {
+                IPqChat.MemberKey[] memory m = new IPqChat.MemberKey[](n);
+                for (uint256 i; i < n - 1; ++i) {
+                    m[i] = IPqChat.MemberKey(bytes32(i / 8 + 1), uint64(i % 8), 0);
+                }
+                m[n - 1] = IPqChat.MemberKey(c, 0, 0);
+                IPqChat.PqChatSession memory s;
+                (s.creator, s.nonce, s.homeChain, s.homeChatContract, s.groupMode, s.treeLeaves) =
+                (c, uint64(n), chainUidA, address(chat), 1, uint16(size));
+                s.admins = _list(c);
+                s.members = m;
+                s.wrapHashes = new bytes32[](n);
+                s.sealedInfo = new bytes(284);
+                IUARegistry.UASig memory sig = _sig(c, h.session(s));
+                if (n > size) vm.expectRevert(IPqChat.PqChatShape.selector);
+                bytes32 sid = chat.createSession(s, new IPqChat.Wrap[](0), sig);
+                if (n == size) {
+                    assertEq(_at(address(chat), _t(sid) + 3), size | size << 32 | size << 168, "used, leaves, size");
+                }
             }
-            m[n - 1] = IPqChat.MemberKey(c, 0, 0);
-            IPqChat.PqChatSession memory s;
-            (s.creator, s.nonce, s.homeChain, s.homeChatContract, s.groupMode) =
-            (c, uint64(n), chainUidA, address(chat), 1);
-            s.admins = _list(c);
-            s.members = m;
-            s.wrapHashes = new bytes32[](n);
-            s.sealedInfo = new bytes(284);
-            IUARegistry.UASig memory sig = _sig(c, h.session(s));
-            if (n == 513) vm.expectRevert(IPqChat.PqChatShape.selector);
-            bytes32 sid = chat.createSession(s, new IPqChat.Wrap[](0), sig);
-            if (n == 512) assertEq(_at(address(chat), _t(sid) + 3), 512 | 512 << 32, "used 512, leaves 512");
         }
     }
 
@@ -606,7 +575,7 @@ contract PqChatTreeTest is PqChatBase {
         _checkStaged(pin, uint256(root));
     }
 
-    /// A-9: the rows of `staged[E]` (`stagedSlot`, after `trees`): the four fields of `Staged`, `ctAt` by index.
+    /// A-9: the rows of `staged[E]` (`stagedSlot`, after `trees`): the fields of `Staged`, `ctAt` and `pageAt` by index.
     function _checkStaged(string memory pin, uint256 root) internal view {
         string[] memory labels = pin.readStringArray(".pqchatTree.labels");
         uint256[] memory slots = pin.readUintArray(".pqchatTree.slots");
@@ -614,10 +583,11 @@ contract PqChatTreeTest is PqChatBase {
         assertEq(labels.length, 18, "rows");
         assertEq(pin.readUint(".pqchatTree.stagedSlot"), 1, "staged after trees");
         uint256 base = uint256(keccak256(abi.encode(keccak256("epoch E"), root + 1)));
-        uint256[4] memory want = [uint256(0x65), 0x66, 0x67, 0x68];
+        uint256[4] memory want = [uint256(0x65), 0x67 | 9 << 160, 0x68, 0x66];
         for (uint256 i; i < 4; ++i) {
             uint256 slot = base + slots[14 + i];
-            if (i == 3) slot = _m(bytes32(uint256(2)), slot); // ctAt[2]
+            if (i == 2) slot = _m(bytes32(uint256(2)), slot); // ctAt[2]
+            if (i == 3) slot = _m(bytes32(uint256(1)), slot); // pageAt[1]
             assertEq(_at(address(th), slot + inner[14 + i]), want[i], labels[14 + i]);
         }
     }
@@ -634,7 +604,8 @@ contract PqChatTreeTest is PqChatBase {
             uint256(hs), // treeId (the clone)
             0x61, // genesisTreeHash
             0x62, // head
-            2 | 2 << 32 | 5 << 64 | 9 << 96 | 11 << 128, // used | leaves | owed | sincePath | pathBound
+            // used | leaves | owed | sincePath | pathBound | pathlessAdds | size (ARCH-POS-0033: the last two appended)
+            2 | 2 << 32 | 5 << 64 | 9 << 96 | 11 << 128 | 1 << 160 | 512 << 168,
             uint256(ua), // leafAt[0].ua
             1 << 160, // leafAt[0]: keyId 0, joinEpoch 0, wrapIndex 0, live
             0x63, // nodeAt[3].hash

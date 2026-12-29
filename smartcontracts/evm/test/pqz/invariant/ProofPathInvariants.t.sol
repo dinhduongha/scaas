@@ -210,7 +210,28 @@ contract ProofPathInvariantsTest is PqzFixture {
     /// reached sooner) 139,522 / 139,535 -> 139,436 / 139,449; set-auditor A2 (CTR-ZTH-0095: three entries more in each Zether
     /// face's dispatch) mtxTransfer normal 83,781 -> 83,759, transferToUA normal 69,240 -> 69,239, transfer wrapped 46,484 ->
     /// 46,506, uaExecuteTransfer wrapped 139,449 -> 139,471; multi-gen-verify (the registry's kind word flags, the holderOf walk on
-    /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873.
+    /// the signer path) transferToUA 69,273 / 69,273 -> 69,321 / 69,321, uaExecuteTransfer 139,486 / 139,521 -> 139,838 / 139,873; icp T1 (one more comparison,
+    /// 0x0019, in `UAKinds.name()`'s if chain before the derived kinds, run by every derived `tag()`: +29 a registry call;
+    /// each later native kind adds 29 again) uaExecuteTransfer 139,838 / 139,873 -> 139,867 / 139,902; ZAP-0054 Task 25b (the
+    /// registry face's four payment-request selectors, -22 a registry call; CI run 47633975563) 139,867 / 139,902 -> 139,845 /
+    /// 139,880; ZAP-0054 Task 25c (the six registration selectors, +22 a registry call) 139,845 / 139,880 -> 139,867 / 139,902;
+    /// zether-pool L2 Task 17 (the public deposit and its six views in each Zether face's dispatch) mtxTransfer 83,759 /
+    /// 83,824 -> 83,737 / 83,802, transfer 46,417 / 46,528 -> 46,484 / 46,506; Task 18 (`mtxPoolDepositHidden` in each
+    /// Zether face's dispatch) mtxTransfer 83,737 / 83,802 -> 83,759 / 83,824, uaExecuteTransfer 139,867 / 139,902 -> 139,889 /
+    /// 139,924; PQZ L2 Task 25d (`setPaymentRequest`'s new selector in the registry face's dispatch, -22 a registry call)
+    /// uaExecuteTransfer 139,889 / 139,924 -> 139,867 / 139,902.
+    /// ABS-0003 (`ERC20MetaTx`'s ledger bodies in `FaceLedgerLib` for the Zether faces' size rows: a direct `transfer` and
+    /// `transferToUA` make one DELEGATECALL more; the faces' dispatch with the list's entries) mtxTransfer 83,759 / 83,846 ->
+    /// 83,759 / 83,802, transferToUA 69,410 / 69,410 -> 73,239 / 73,262, transfer 46,462 / 46,462 -> 50,570 / 50,615,
+    /// uaExecuteTransfer 139,845 / 139,880 -> 139,890 / 139,836; CTR-GOV-0038 (the level's two entries in the normal face's
+    /// dispatch) normal only: mtxTransfer 83,759 -> 83,737, transferToUA 73,239 -> 73,217, transfer 50,570 -> 50,548.
+    /// CTR-UA-0079's round (`UAKinds.name()` compares the derived kinds first): uaExecuteTransfer 139,890 / 139,836 -> 139,513 /
+    /// 139,459.
+    /// CTR-MTX-0023 (the token refused as the outer fee's recipient in every fee mode, on the typed path): mtxTransfer 83,737 /
+    /// 83,802 -> 83,811 / 83,876, uaExecuteTransfer 139,513 / 139,459 -> 139,587 / 139,533.
+    /// The payment-from-state round (its new entries in the faces' and the registry's dispatch, as c45adcec5 moved
+    /// plus_zero_gas.json), normal / wrapped: mtxTransfer 83,811 / 83,876 -> 83,811 / 83,854, transferToUA 73,217 / 73,262 ->
+    /// 73,305 / 73,218, transfer 50,548 / 50,615 -> 50,526 / 50,571, uaExecuteTransfer 139,587 / 139,533 -> 139,565 / 139,511.
     /// The test keeps P7's claim as: these rows are the pins.
     function test_P7_zetherPinsUnchanged() public view {
         string memory j = vm.readFile(string.concat(vm.projectRoot(), "/test/vectors/plus_zero_gas.json"));
@@ -224,7 +245,7 @@ contract ProofPathInvariantsTest is PqzFixture {
             "uaExecuteTransfer_normalZether",
             "uaExecuteTransfer_wrappedZether"
         ];
-        uint256[8] memory at7558 = [uint256(83759), 83846, 69321, 69321, 46484, 46506, 139838, 139873]; // + B P3-1, CTR-GOV-0026, -0027, -0028, CTR-MTX-0086, K3-0003, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify
+        uint256[8] memory at7558 = [uint256(83811), 83854, 73305, 73218, 50526, 50571, 139565, 139511]; // + B P3-1, CTR-GOV-0026, -0027, -0028, CTR-MTX-0086, K3-0003, 3zb + 3zc, 3zh, pqvault R1, set-auditor A2, bls-multi (the fourth library word), multi-gen-verify, icp T1, ZAP-0054 25b, 25c, zether-pool L2 T14 + T15 (module O), T17, T18, T19-T26 + the split (7755e65ba, as plus_zero_gas.json: mtxTransfer_wrapped 83,824 -> 83,846, transferToUA_normal 69,343 -> 69,410, transferToUA_wrapped 69,321 -> 69,432, transfer_normal 46,484 -> 46,462, transfer_wrapped 46,506 -> 46,484), PQZ L2 Task 25d, public wraps B3 (2454ee7fb, the kind 3 hook's two face rows: transferToUA_wrapped 69,432 -> 69,410, transfer_wrapped 46,484 -> 46,462), key-refresh Task 1 (990f8f1b9, the registry's dispatch: 139,867 -> 139,845, 139,902 -> 139,880)
         for (uint256 i; i < 8; ++i) {
             assertEq(vm.parseJsonUint(j, string.concat(".", k[i])), at7558[i], k[i]);
         }

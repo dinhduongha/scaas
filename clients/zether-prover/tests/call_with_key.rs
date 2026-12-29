@@ -85,7 +85,11 @@ fn release_has_no_raw_decrypt() {
             "proveBurn",
             "openMemo",
             "recoverTransfer",
-            "openDisclosure"
+            "openDisclosure",
+            "proveTax",
+            "readTaxedCredit",
+            "openPayEnvelope",
+            "reopenPayEnvelope"
         ]
     );
     let (k, mut rng) = (key(0), ChaCha20Rng::seed_from_u64(3));
@@ -113,6 +117,21 @@ fn release_has_no_raw_decrypt() {
         "positive control"
     );
     assert!(call("encrypt", &json!({"curve": "bls12381", "Y": format!("0x{}", hex::encode(k.encoded_y())), "amount": 1}).to_string()).is_ok());
+}
+
+/// core-l0 CZT-6: `encrypt` and `shieldCalldata` refuse the identity as `Y` (an encryption to `O` is `C = [b]G`, the amount
+/// in the clear; no one holds the key); control: a real key passes both.
+#[test]
+fn encrypt_and_shield_refuse_the_identity_key() {
+    use zether_prover::api::call;
+    let o = format!("0x{}", "00".repeat(128));
+    let y = format!("0x{}", hex::encode(key(0).encoded_y()));
+    for cmd in ["encrypt", "shieldCalldata"] {
+        let r = |y: &str| json!({"curve": "bls12381", "Y": y, "amount": 5}).to_string();
+        assert!(call(cmd, &r(&y)).is_ok(), "{cmd} control");
+        let e = call(cmd, &r(&o)).err().unwrap_or_default();
+        assert!(e.contains("identity"), "{cmd}: {e:?}");
+    }
 }
 
 /// `hazmat` is never a default feature, not even through another feature (Codex C7, T15c2): the closure of `default` over
@@ -205,6 +224,8 @@ fn hazmat_helpers_are_not_pub() {
             "schnorr.rs",
             &["open_sender", "open_chaum_pedersen", "open_sender_cp"],
         ),
+        // the taxed reader decrypts a caller's leg (review OS-2)
+        ("tax_state.rs", &["read_taxed_credit"]),
     ] {
         let s = src(file);
         let lines: Vec<&str> = s.lines().map(str::trim).collect();

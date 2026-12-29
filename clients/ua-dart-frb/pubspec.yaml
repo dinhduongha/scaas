@@ -11,4 +11,7 @@ dependencies:
   meta: ^1.19.0
 
 dev_dependencies:
+  # zether-pool L3 Task 25b: pool_test.dart's signing path reads ua-dart's digests
+  scaas_ua:
+    path: ../ua-dart
   test: 1.33.0

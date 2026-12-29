@@ -76,6 +76,79 @@ const zMulti = (t) => [
   t.sealedMemo,
 ];
 const zBurn = (t) => [t.accSeq, t.sendCounter, t.validUntilBlock, t.beneficiaryUA, G(t.yFrom)];
+// `ZetherTaxPay` (ZTX-0020), every member in the struct's order
+const zLeg = (l) => [G(l.yTo), G(l.cOut), G(l.cAud), G(l.dAud)];
+const zTaxPay = (t) => [
+  t.accSeq,
+  t.sendCounter,
+  t.validUntilBlock,
+  t.salt,
+  t.beneficiaryUA,
+  G(t.yFrom),
+  G(t.dOut),
+  G(t.cDeb),
+  t.sealedMemo,
+  zLeg(t.net),
+  zLeg(t.tax),
+  zLeg(t.relayFee),
+  t.taxClass,
+  t.taxRateLo,
+  t.taxFloor,
+  t.taxRateHi,
+  t.taxCap,
+  t.minAmt,
+  t.feeRateLo,
+  t.feeFloor,
+  t.payId,
+  t.envelopePayee,
+  t.kemVersionPayee,
+  t.envelopeTax,
+  t.kemVersionTax,
+];
+// PTX-0031, `PqzPayWithTaxArgs` in the struct's order; the five openings last
+const pqzArgsTax = (a) => [
+  a.p,
+  a.validUntilBlock,
+  a.shieldIn,
+  a.fromUA,
+  a.keyVersion,
+  a.beneficiaryUA,
+  a.salt,
+  a.ownTag,
+  a.vFrom,
+  a.uFrom,
+  a.sealedMemo,
+  a.payee,
+  a.taxAccount,
+  a.feePayee,
+  a.taxClass,
+  a.taxRateLo,
+  a.taxFloor,
+  a.taxRateHi,
+  a.taxCap,
+  a.minAmt,
+  a.feeRateLo,
+  a.feeFloor,
+  a.payId,
+  a.envelopePayee,
+  a.kemVersionPayee,
+  a.envelopeTax,
+  a.kemVersionTax,
+  a.sealedRef,
+  a.uPay,
+  a.vNet,
+  a.vTax,
+  a.vNetAuditor,
+  a.vTaxAuditor,
+  a.uFee,
+  a.vFee,
+  a.vFeeAuditor,
+  ...[a.openingPayee, a.openingTax, a.openingAuditor, a.openingFeePayee, a.openingFeeAuditor].map((o) => [
+    o.mlkemCt,
+    o.x25519Eph,
+    o.sealedSeed,
+  ]),
+];
 const envTuple = (e) => [e.registry, e.smartKeyAccountImpl, e.hedera, e.deps, e.params, e.libs, e.libCodeHashes];
 const uw = (u) => [u.underlying, u.recipient, u.amount, u.minOut];
 const uaTuple = (s) => [
@@ -92,26 +165,50 @@ const VERDICT = new Set([
   "PqzTransferCompact",
   "PqzUnshield",
   "PqzUnshieldUnwrap",
+  "PqzPoolDepositHidden",
+  "PqzPayWithTax",
 ]);
 const verdictTuple = ({ pqzVerdict: v, sig }) => [
   [v.token, v.chainId, v.proofSystemId, v.statementHash, v.proofHash, v.pqzVerifierEpoch, v.validUntil],
   uaTuple(sig),
 ];
+// ABS-0010: the payment's named auditor, its key version and the check flag after the arguments
+const pqzPay = (args, m, x) => [
+  args,
+  m.auditorUA,
+  m.auditorKeyVersion,
+  m.auditorCheck,
+  m.proof,
+  uaTuple(x.pqzAuth),
+  m.accHint,
+];
 const CONF = {
   // set-auditor (CTR-GOV-0031): the new auditor's consent rides unsigned between the epoch and the chain word
   SetAuditorKey: (m, x) => [m.target, m.newKey, m.epoch, x.pop, m.chainUid],
+  EnrolAuditorKey: (m, x) => [m.target, m.key, x.pop, m.chainUid],
   SetAuditorUA: (m, x) => [m.target, m.newAuditor, m.epoch, uaTuple(x.consent), m.chainUid],
-  PqzTransferSingle: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
-  PqzTransferSingleCompact: (m, x) => [pqzArgsSingle(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
-  PqzTransfer: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
-  PqzTransferCompact: (m, x) => [pqzArgsMulti(m.args), m.proof, uaTuple(x.pqzAuth), m.accHint],
+  EnrolAuditorUA: (m, x) => [m.target, m.auditor, uaTuple(x.consent), m.chainUid],
+  PqzTransferSingle: (m, x) => pqzPay(pqzArgsSingle(m.args), m, x),
+  PqzTransferSingleCompact: (m, x) => pqzPay(pqzArgsSingle(m.args), m, x),
+  PqzPoolDepositHidden: (m, x) => [
+    pqzArgsSingle(m.args),
+    [m.commitment.w0, m.commitment.w1],
+    [m.delivery.kemScheme, m.delivery.kemCt, m.delivery.sealedNote, m.delivery.creatorMemo],
+    m.proof,
+    uaTuple(x.pqzAuth),
+    m.accHint,
+  ],
+  PqzPayWithTax: (m, x) => pqzPay(pqzArgsTax(m.args), m, x),
+  PqzTransfer: (m, x) => pqzPay(pqzArgsMulti(m.args), m, x),
+  PqzTransferCompact: (m, x) => pqzPay(pqzArgsMulti(m.args), m, x),
   PqzUnshield: (m, x) => [pqzBurn(m.args), [m.amount, m.recipient], m.proof, uaTuple(x.pqzAuth), m.accHint],
   PqzUnshieldUnwrap: (m, x) => [pqzBurn(m.args), uw(m.unwrap), m.proof, uaTuple(x.pqzAuth), m.accHint],
-  ZetherTransferSingle: (m) => [zSingle(m.args), m.proof],
-  ZetherTransfer: (m) => [zMulti(m.args), m.proof],
-  ZetherTransferCompact: (m) => [zMulti(m.args), m.proof],
+  ZetherTransferSingle: (m) => [zSingle(m.args), m.auditorUA, m.auditorCheck, m.proof],
+  ZetherTransfer: (m) => [zMulti(m.args), m.auditorUA, m.auditorCheck, m.proof],
+  ZetherTransferCompact: (m) => [zMulti(m.args), m.auditorUA, m.auditorCheck, m.proof],
   ZetherUnshield: (m) => [zBurn(m.args), m.amount, m.recipient, m.proof],
   ZetherUnshieldUnwrap: (m) => [zBurn(m.args), uw(m.unwrap), m.proof],
+  ZetherPayWithTax: (m) => [zTaxPay(m.args), m.auditorUA, m.auditorCheck, m.proof],
   RollOverSigned: (m, x) => [m.ua, m.expectedPendingSeq, m.validUntilBlock, uaTuple(x.ownerSig)],
   SetRollOverMode: (m, x) => [m.ua, m.rollOverMode, m.validUntilBlock, uaTuple(x.ownerSig)],
   // the router's `setGrant`: the nested terms are the call's tuple (governance spec §3.2)
@@ -138,6 +235,8 @@ const CONF = {
     m.unwrapList,
     m.chainUid,
   ],
+  // CTR-GOV-0034: `path` the call's array of `(w0, w1)` tuples; `siblings` its 32 words in place
+  PqzPoolExclude: (m) => [m.target, m.depositNo, m.ref, m.path.map((x) => [x.w0, x.w1]), m.chainUid],
   // the factory's creations (ua-mtx-merge T76): the struct signs `initHash`, the call takes the bytes (`extra`)
   // round 3r: the three publishes take the `Env` tuple; the class approval its words as one static struct (`ReleaseApproval`)
   // CTR-GOV-0027: the factory's chain word after the static fields, before `env`; `setChainEntries` takes one named struct
@@ -256,6 +355,60 @@ const OTHER = {
   // CTR-PQZ-0041: the call takes the signed n and skip; `rollSeq`, `rolled`, `entriesHash` and `chainUid` the contract reads
   PqzRollOver: (m, s) => [m.ua, m.keyVersion, m.n, m.skip, m.validUntilBlock, ["0x", s, []]],
   ZetherSetRollOverMode: (m, s) => [m.ua, m.mode, m.validUntilBlock, ["0x", s, []]],
+  // ZAP-0017: the call takes the delivery (`extra.delivery`), never `chainUid` or `deliveryHash`
+  ZetherPoolDepositPublic: (m, s, d) => {
+    const x = d.extra.delivery;
+    return [
+      m.depositor,
+      m.denomination,
+      m.rightPair,
+      m.salt,
+      m.nonce,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
+  // ZAP-0015: the call takes `statement.transfer`, `statement.leaf`, `statement.validUntilBlock` and, unsigned, the two proofs,
+  // the Σ link and the delivery (`extra`); never `chainUid`, `depositor`, `label` or the four signed hashes
+  ZetherPoolDepositHidden: (m, s, d) => {
+    const t = m.statement.transfer;
+    const { transferProof, sigma: g, depositProof, delivery: x } = d.extra;
+    return [
+      [
+        t.accSeq,
+        t.sendCounter,
+        t.validUntilBlock,
+        t.salt,
+        t.beneficiaryUA,
+        t.decoyFee,
+        G(t.yFrom),
+        G(t.dOut),
+        G(t.cDeb),
+        t.legs.map((l) => [G(l.yTo), G(l.cOut), G(l.cAud), G(l.dAud)]),
+        t.sealedMemo,
+      ],
+      transferProof,
+      m.statement.leaf,
+      [G(g.cCp), G(g.a1), G(g.a2), g.zV, g.zS, g.zR0, g.zR1, [G(g.pok.a), g.pok.zV, g.pok.zR0, g.pok.zR1]],
+      depositProof,
+      [x.kemScheme, x.kemCt, x.sealedNote, x.creatorMemo],
+      m.statement.validUntilBlock,
+      ["0x", s, []],
+    ];
+  },
+  // ZAP-0022: the call takes five members of `statement` and, unsigned, the proof (`extra`); never `chainUid` or `proofHash`
+  ZetherPoolRagequit: (m, s, d) => [
+    m.statement.label,
+    m.statement.leafIndex,
+    m.statement.amount,
+    m.statement.nullifier,
+    m.statement.validUntilBlock,
+    d.extra.proof,
+    ["0x", s, []],
+  ],
+  // ZAP-0026: the call takes `root`, `seq`, `validUntilBlock`; never `chainUid`
+  ZetherPoolAspRoot: (m, s) => [m.root, m.seq, m.validUntilBlock, ["0x", s, []]],
 };
 const ACCOUNT = new Set(["AddKey", "RemoveKey", "RotateKey", "SetGuardian", "CancelRecovery"]);
 

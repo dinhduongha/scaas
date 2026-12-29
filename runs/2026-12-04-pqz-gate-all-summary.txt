@@ -1,0 +1,26 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-04)
+# workflow pqz-gate.yml (ARCH-POS-26), run https://github.com/dinhduongha/scaas/actions/runs/47242183954
+# branch pqz-gate on core-l0-spec 8422d168f (core-l0 T1 + the CI llvm-18 fix); two parts per set (a: kat..diff,
+# b: fnv..fuzz), one runner each. The earlier run 47207491826 was cancelled (stuck).
+# Later core-l0-spec commits change one pqz-core path: n2304-kmax4096 set.toml debit_min_gas 6,087,000 -> 6,088,000
+# and its generated PqzSet.sol (an EVM gas pin; owner 2026-12-04: no full gate, gen_set --check and the forge tests
+# that read it).
+# Per-step logs are in the run's artifacts; nothing local is committed.
+
+step | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+--- | --- | --- | --- | ---
+kat | ok | ok | ok | ok
+tbox | ok | ok | ok | ok
+sv | ok | ok | ok | ok
+ct | ok | ok | ok | ok
+cth | ok | ok | ok | skipped (no PQZH in the set)
+ub | ok | ok | ok | ok
+diff | ok | ok | ok | ok
+fnv | ok | ok | ok | ok
+vectors | ok | ok | ok | ok
+ffi | ok | ok | ok | ok
+rust | ok | ok | ok | ok
+cargo | ok | ok | ok | ok
+xcheck | ok | ok | ok | skipped (no PQZH in the set)
+fuzz | ok | ok | ok | ok
+gate | PASS | PASS | PASS | PASS

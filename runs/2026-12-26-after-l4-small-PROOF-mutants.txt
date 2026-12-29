@@ -1,0 +1,4 @@
+# PROOF mutants at commit db5e34481 (name | outcome | test)
+a-proof-of-64-KiB-at-most | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test entries -- --exact entries_proof_has_its_own_bound
+every-bytes-as-long-as-a-proof | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test entries -- --exact entries_proof_has_its_own_bound
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

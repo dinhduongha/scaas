@@ -4,6 +4,7 @@ pragma solidity ^0.8.24;
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UARegistry as UARegistryPreApp} from "../../legacy/ua-pre-app/ua/UARegistry.preapp.sol";
+import {IUARegistry as IUARegistryPreApp} from "../../legacy/ua-pre-app/ua/IUARegistry.preapp.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {UACall} from "./UACall.sol";
 import {UARegistryPortableTest} from "./UARegistryPortable.t.sol";
@@ -186,7 +187,9 @@ contract UARegistryPortableAppTest is UARegistryPortableTest {
     function test_requirePortableApp_gen2PreChangeGen1() public {
         UARegistry g1 = _preApp(_cfgs(address(mock)));
         bytes memory key = _key(0x0101);
-        bytes32 ua = _register(g1, 0x0101, key);
+        // its own `register` (the four-field `UAAttrs`; this tree's selector carries `paymentKems`, ZAP-0054)
+        IUARegistryPreApp.UAAttrs memory none;
+        bytes32 ua = UARegistryPreApp(address(g1)).register(0x0101, key, none, _pop(g1, 0x0101, key), "");
         IUARegistry.UASig memory chat = _single(0x0101, key, UAKinds.PURPOSE_PQCHAT);
         _portable(g1, ua, UAKinds.PURPOSE_PQCHAT, chat);
         IUARegistry.UASig memory a = _single(0x0101, key, UAKinds.appPurpose(APP_A));

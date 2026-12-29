@@ -1,0 +1,20 @@
+# t20-plugin-old mutants at commit 109f9b502 (name | outcome | test)
+the plugin's cap left at 512 | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_vectors_and_negatives_through_plugin scripts/capped pqz-core/nethermind/run-tests.sh
+the plugin's largest k left at 9 | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_schedule_parsed_strictly scripts/capped pqz-core/nethermind/run-tests.sh
+the plugin accepting a seven-row schedule (k 3 .. 9, no k = 10) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_schedule_parsed_strictly scripts/capped pqz-core/nethermind/run-tests.sh
+k computed so that 513 to 1,024 fall on row[9] | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_gas_formula_at_each_k scripts/capped pqz-core/nethermind/run-tests.sh
+the miss rule applied before the limit (at hi(1,024) + 1) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+hi computed from 512 | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_lengths_that_were_the_failed_call scripts/capped pqz-core/nethermind/run-tests.sh
+Calibrate accepting a corpus without k = 10 | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_corpus_refused_unless_33_inputs_at_each_k scripts/capped pqz-core/nethermind/run-tests.sh
+CheckKeys: no rise skipped for k = 10 | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_raised_refused scripts/capped pqz-core/nethermind/run-tests.sh
+the count check dropped and nothing else (the 1,028,154 B input with count 1,025) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_count_1025_within_the_limit_is_a_miss scripts/capped pqz-core/nethermind/run-tests.sh
+the count check dropped, against the vector rows only: SURVIVES by design (neg-count-1025 is 67,734 B, below lo(1,025), a miss on its length; plan Task 20) | survived | PQZ_TEST_FILTER=Name=FnDsaMulti_vectors_and_negatives_through_plugin scripts/capped pqz-core/nethermind/run-tests.sh
+the limit left at 548,244 for the miss rule | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_lengths_that_were_the_failed_call scripts/capped pqz-core/nethermind/run-tests.sh
+the op read dropped from the row | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_lengths_that_were_the_failed_call scripts/capped pqz-core/nethermind/run-tests.sh
+the placeholder refusal dropped at start-up (CheckKeys) | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_placeholder_row_refused_at_start scripts/capped pqz-core/nethermind/run-tests.sh
+the start-up refusal reading the last schedule only | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_placeholder_row_refused_at_start scripts/capped pqz-core/nethermind/run-tests.sh
+the installed file holding a fndsaMulti key (the self-test price in schedule 1) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi scripts/capped pqz-core/nethermind/run-tests.sh
+Calibrate's stop at 'above' where the rule says 'at or above' | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_row_10_at_the_placeholder_writes_no_schedule scripts/capped pqz-core/nethermind/run-tests.sh
+t13 at hi(1,024): the upper length bound without the keys | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+t13 at hi(1,024): the miss reaching the library | killed | PQZ_TEST_FILTER=Name=FnDsaMulti_length_bounds_and_the_limit scripts/capped pqz-core/nethermind/run-tests.sh
+18 mutants, 17 killed, 1 survived (0 killed elsewhere), 0 not loaded

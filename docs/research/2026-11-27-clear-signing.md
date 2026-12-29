@@ -161,7 +161,7 @@ ML-DSA rows measured on precompile stand-ins):
 | `0x0135` `fndsa1024` | 1,280 | 4,824,000 |
 
 The calldata adds 64 gas a byte. The quote already holds the regular gas to the per-transaction cap of 2^24 (EIP-7825) and a
-registration step to half the block (`GasAboveTxCap`, `GasAboveBlockShare`). A PQ registration with its PQZ proof goes in two
+registration step to 66 % of the block (was half until 2026-12-02) (`GasAboveTxCap`, `GasAboveBlockShare`). A PQ registration with its PQZ proof goes in two
 steps when one does not fit (owner 2026-11-20). The review must say **before anything is signed** that this is 2
 transactions, what each costs, and that the second can resume after a restart. Today `RegistrationGas` carries the facts
 but no front-end contract says how they are shown. The same "N steps" line serves TreeKEM's split commits

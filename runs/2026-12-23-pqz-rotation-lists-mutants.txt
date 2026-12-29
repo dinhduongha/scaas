@@ -1,0 +1,7 @@
+# lists mutants at commit 302d52bfe (name | outcome | test)
+registry-key-append-on-a-strict-rise-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/ua/PqzRotationLists.t.sol' --match-test 'test_register_counts'
+scoped-version-0-store-without-the-append | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/ua/PqzRotationLists.t.sol' --match-test 'test_stores_and_proofs_counts'
+scoped-append-above-the-return | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/ua/PqzRotationLists.t.sol' --match-test 'test_stores_and_proofs_counts'
+append-for-a-listed-ua-only | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/ua/PqzRotationLists.t.sol' --match-test 'test_notListed_v1Proof_appends'
+scoped-length-left-out-of-the-probe | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/ua/UARegistryLine.t.sol' --match-test 'test_probe_missingView_UAConfig0'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

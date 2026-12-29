@@ -21,8 +21,11 @@ import pq as P  # noqa: E402  (imports e2e.py as P.E, with pq.py's recording pat
 
 E = P.E
 EVM, VEC = P.EVM, os.path.abspath(os.path.join(P.EVM, "../vectors"))
-SETS = {"mldsa-off": "off", "mldsa-on": "on"}  # label -> the deploy's MLDSA_PRECOMPILE (reset 5, deploybook.py SETS)
-GROUPS = ("mldsa", "tokens", "pqchat", "pqzkeys", "pqzwallet")
+SETS = {
+    "mldsa-off": "off",
+    "mldsa-on": "on",
+}  # label -> the deploy's MLDSA_PRECOMPILE and FNDSA_PRECOMPILE (deploybook.py SETS)
+GROUPS = ("mldsa", "tokens", "pqchat", "pqzkeys", "pqzwallet", "pqzspend")
 CAP_7825 = 1 << 24  # EIP-7825: the chain caps a transaction's regular gas here
 REC, SENDERS, NEGS = [], [], [0, 0]
 DEP = {}  # the set's book entries
@@ -47,11 +50,14 @@ def set_entries(book, label):
         d = dict(book["sets"][label])
     else:
         d = dict(book)
-    mode = d.get("mldsa_precompile")
-    if mode != SETS[label]:
-        raise Stop(
-            f"DEPLOY_SET_MISMATCH: set {label} is MLDSA_PRECOMPILE={SETS[label]}, the book's entry says {mode!r}"
-        )
+    # FP-11: the label fixes both flags. pq-kind-path KP-20: each field `on` or `off`; `profile` (a deploy on its profile's
+    # pqPaths has no deploy set), another value or a missing field refused PQ_FLAG_FIELD, never read as `on`
+    for name, field in (("MLDSA_PRECOMPILE", "mldsa_precompile"), ("FNDSA_PRECOMPILE", "fndsa_precompile")):
+        mode = d.get(field)
+        if mode not in ("on", "off"):
+            raise Stop(f"PQ_FLAG_FIELD: set {label}'s {field} is {mode!r}: on or off only (KP-20)")
+        if mode != SETS[label]:
+            raise Stop(f"DEPLOY_SET_MISMATCH: set {label} is {name}={SETS[label]}, the book's entry says {mode!r}")
     return d
 
 
@@ -127,7 +133,7 @@ def neg(frm, to, data, want, what):
         got = "ran"
     except RuntimeError as e:
         got = str(e)
-    ok = want.lower() in got.lower()
+    ok = E.refused_with(got, want)
     NEGS[0] += 1
     NEGS[1] += ok
     E.check(ok, f"negative {what}: refused {want[:10]}" + ("" if ok else f" (got {got[:160]})"))
@@ -254,7 +260,7 @@ def g_mldsa(pq, sd, sr, s3):
                         E.cd("cacheExpandedKey(uint16,bytes,uint256)", ["w", "b", "w"], kind, pk, p),
                         f"cacheExpandedKey {name} part {p}",
                     )
-            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32]
+            attrs = [b"", E.ZERO32, [0, b"", E.ZERO32], E.ZERO32, []]
             sd.send(
                 reg,
                 E.cd(E.REGISTER, E.REGISTER_T, kind, pk, attrs, E.hb(row["pop"]["sig"]), b""),
@@ -461,7 +467,7 @@ def g_pqchat(pq, sd, sr, s3):
         pk = pq.ml_pk(65, seed)
         ua = E.words(E.call(reg, E.cd("uaOf(uint16,bytes)", ["w", "b"], E.MLDSA65, pk)))[0]
         ek = b"".join(E.kc(seed, b"kem", bytes([j])) for j in range(49))
-        kem = b"\x01" + ek + E.kc(seed, b"x25519")
+        kem = E.admitted(b"\x01" + ek + E.kc(seed, b"x25519"))
         pop = pq.ml_sign(65, seed, E.kc(E.TAG[E.MLDSA65], E.portable("pop", kind=E.MLDSA65, ua=ua, kemPk=kem)))
         if cache_path(E.MLDSA65):
             for p in range(2):
@@ -718,7 +724,7 @@ def g_pqchat(pq, sd, sr, s3):
 
 def group_fn(name):
     """A group's rows: here, or the PQZ groups' in mldsa_on_pqz.py (which reads this module's helpers as `M`)."""
-    if name in ("pqzkeys", "pqzwallet"):
+    if name in ("pqzkeys", "pqzwallet", "pqzspend"):
         import mldsa_on_pqz as Q
 
         Q.M = sys.modules[__name__]
@@ -767,8 +773,11 @@ def main():
     if bad:
         raise Stop(f"GROUP_UNKNOWN: {', '.join(bad)} (groups: {', '.join(GROUPS)})")
     E.RPC = a.rpc
+    if not os.environ.get("ONCHAIN_K1"):
+        raise Stop("KEY_MISSING: ONCHAIN_K1 (the environment, as matrix.sh)")
+    E.fork_gate(E.address(int(os.environ["ONCHAIN_K1"], 16)))  # KP-23: before the book's read and the first send
     chain = int(E.rpc("eth_chainId"), 16)
-    E.CTX[:] = [chain, E.hb(E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])]
+    E.set_ctx(chain, E.rpc("eth_getBlockByNumber", ["0x0", False])["hash"])
     DEP = load_book(a.set, a.book)
     E.REG[0] = DEP["ua_registry"]
     keys = []

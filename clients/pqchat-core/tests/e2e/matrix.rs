@@ -62,6 +62,40 @@ fn id_of() -> (String, String) {
     (id("-u"), id("-g"))
 }
 
+/// A plain HTTP client. reqwest 0.13 is built `rustls-no-provider`: ring is installed as the process's provider first, so the
+/// tests' own clients, built after [`Synapse::start`], work too.
+fn http() -> reqwest::Client {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    reqwest::Client::new()
+}
+
+/// `user` logged in once on the homeserver at `base`: its client (for a process that does not own the container: the
+/// user-profiles plan W8's instance B).
+pub async fn login_at(base: &str, user: &str) -> Http {
+    let c = http();
+    let v: Value = c
+        .post(format!("{base}/_matrix/client/v3/login"))
+        .json(
+            &json!({"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
+            "password": PASSWORD}),
+        )
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    Http {
+        base: reqwest::Url::parse(base).unwrap(),
+        token: v["access_token"].as_str().expect("a token").into(),
+        user: v["user_id"].as_str().unwrap().into(),
+        c,
+        txn: AtomicU64::new(0),
+        calls: Mutex::new(vec![]),
+        last: Mutex::new(None),
+    }
+}
+
 impl Synapse {
     /// The container started (no rate limits, so a test's sends are not throttled) and answering.
     pub async fn start() -> Synapse {
@@ -124,7 +158,7 @@ impl Synapse {
             dir,
             base: format!("http://127.0.0.1:{port}"),
         };
-        let c = reqwest::Client::new();
+        let c = http();
         for _ in 0..600 {
             if let Ok(r) = c.get(format!("{}/health", s.base)).send().await {
                 if r.status().is_success() {
@@ -157,26 +191,7 @@ impl Synapse {
 
     /// `user` logged in once: its client.
     pub async fn login(&self, user: &str) -> Http {
-        let c = reqwest::Client::new();
-        let v: Value = c
-            .post(format!("{}/_matrix/client/v3/login", self.base))
-            .json(&json!({"type": "m.login.password", "identifier": {"type": "m.id.user", "user": user},
-                "password": PASSWORD}))
-            .send()
-            .await
-            .unwrap()
-            .json()
-            .await
-            .unwrap();
-        Http {
-            base: reqwest::Url::parse(&self.base).unwrap(),
-            token: v["access_token"].as_str().expect("a token").into(),
-            user: v["user_id"].as_str().unwrap().into(),
-            c,
-            txn: AtomicU64::new(0),
-            calls: Mutex::new(vec![]),
-            last: Mutex::new(None),
-        }
+        login_at(&self.base, user).await
     }
 
     /// One count from the server's database (`q` a `select count(*)` with `?` parameters).
@@ -309,10 +324,11 @@ impl Http {
     /// its newest event (what the transport under test never sends).
     pub async fn signals(&self, room: &str) {
         let h = self
-            .go(self
-                .c
-                .get(self.url(&["rooms", room, "messages"]))
-                .query(&[("dir", "b"), ("limit", "1")]))
+            .go(self.c.get({
+                let mut u = self.url(&["rooms", room, "messages"]);
+                u.set_query(Some("dir=b&limit=1"));
+                u
+            }))
             .await
             .unwrap();
         let ev = h["chunk"][0]["event_id"].as_str().unwrap().to_string();

@@ -1,0 +1,85 @@
+CTR-PQZ-0028 R5: the verifiers REST 9,637,000 -> 9,699,000 turns away at n2304-kmax4096 (accepted -> PqzVerifierGas)
+script/pqz/verifier_admission.py n2304-kmax4096 9637000; cap 16,777,216, REST_FLOOR 14,897,000; single keys and n-of-n quorums to
+8 members at the deployed caps; line 1 = W + W/63 + 5,000 + REST + 16 A with the new REST. UNAUDITED.
+
+== ML-DSA checked in Solidity
+single classical: line 1 headroom 6,647,411, accepted -> accepted
+single fndsa1024: line 1 headroom 1,716,331, accepted -> accepted
+single fndsa512: line 1 headroom 4,519,710, accepted -> accepted
+single mldsa44: line 1 headroom 2,713,772, accepted -> accepted
+single mldsa65: line 1 headroom 972,452, accepted -> accepted
+single mldsa87: line 1 headroom -1,994,572, refused -> refused
+single secp256k1: line 1 headroom 7,002,967, accepted -> accepted
+single slhdsa128s: line 1 headroom 5,521,970, accepted -> accepted
+quorums accepted: 314 -> 308; turned away: 6
+  16,785,321 | 1 fndsa1024 + 1 slhdsa128s
+  16,830,758 | 2 classical + 1 mldsa44 + 1 secp256k1 + 1 slhdsa128s
+  16,825,937 | 4 classical + 2 fndsa512
+  16,834,847 | 3 classical + 1 fndsa1024 + 2 secp256k1
+  16,823,094 | 1 classical + 1 mldsa44 + 5 secp256k1 + 1 slhdsa128s
+  16,825,490 | 2 classical + 1 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+
+== ML-DSA on its precompile
+single classical: line 1 headroom 6,647,411, accepted -> accepted
+single fndsa1024: line 1 headroom 1,716,331, accepted -> accepted
+single fndsa512: line 1 headroom 4,519,710, accepted -> accepted
+single mldsa44: line 1 headroom 6,828,058, accepted -> accepted
+single mldsa65: line 1 headroom 6,813,722, accepted -> accepted
+single mldsa87: line 1 headroom 6,741,936, accepted -> accepted
+single secp256k1: line 1 headroom 7,002,967, accepted -> accepted
+single slhdsa128s: line 1 headroom 5,521,970, accepted -> accepted
+quorums accepted: 4,067 -> 4,013; turned away: 54
+  16,785,321 | 1 fndsa1024 + 1 slhdsa128s
+  16,827,692 | 2 fndsa512 + 1 mldsa44 + 1 slhdsa128s
+  16,790,864 | 1 classical + 1 fndsa1024 + 3 mldsa87
+  16,799,267 | 2 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87
+  16,813,603 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87
+  16,782,807 | 2 classical + 1 fndsa512 + 1 mldsa65 + 2 slhdsa128s
+  16,786,191 | 1 fndsa1024 + 4 mldsa65 + 1 mldsa87
+  16,812,303 | 1 fndsa1024 + 4 mldsa87 + 1 secp256k1
+  16,814,968 | 1 fndsa1024 + 3 mldsa44 + 2 mldsa87
+  16,820,706 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa87 + 1 secp256k1
+  16,823,372 | 1 classical + 1 fndsa1024 + 4 mldsa44
+  16,825,937 | 4 classical + 2 fndsa512
+  16,829,109 | 2 classical + 1 fndsa1024 + 2 mldsa44 + 1 secp256k1
+  16,829,304 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 mldsa87
+  16,834,847 | 3 classical + 1 fndsa1024 + 2 secp256k1
+  16,835,042 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 2 mldsa87 + 1 secp256k1
+  16,837,708 | 1 classical + 1 fndsa1024 + 3 mldsa44 + 1 mldsa65
+  16,778,763 | 1 classical + 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 2 secp256k1
+  16,784,188 | 2 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65
+  16,784,500 | 2 classical + 1 fndsa1024 + 1 mldsa65 + 3 secp256k1
+  16,784,695 | 1 fndsa1024 + 2 mldsa65 + 2 mldsa87 + 2 secp256k1
+  16,787,361 | 1 fndsa1024 + 3 mldsa44 + 2 mldsa65 + 1 secp256k1
+  16,789,910 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  16,793,099 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 2 secp256k1
+  16,798,524 | 2 classical + 2 fndsa512 + 3 mldsa65
+  16,801,697 | 1 fndsa1024 + 2 mldsa44 + 3 mldsa65 + 1 secp256k1
+  16,804,246 | 1 classical + 1 fndsa512 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1 + 2 slhdsa128s
+  16,807,435 | 1 classical + 1 fndsa1024 + 3 mldsa65 + 2 secp256k1
+  16,816,033 | 1 fndsa1024 + 1 mldsa44 + 4 mldsa65 + 1 secp256k1
+  16,824,832 | 2 fndsa512 + 5 mldsa87
+  16,830,369 | 1 fndsa1024 + 5 mldsa65 + 1 secp256k1
+  16,833,235 | 1 classical + 2 fndsa512 + 1 mldsa44 + 3 mldsa87
+  16,782,693 | 2 classical + 2 fndsa512 + 1 mldsa44 + 1 mldsa87 + 2 secp256k1
+  16,782,888 | 2 fndsa512 + 1 mldsa44 + 1 mldsa65 + 3 mldsa87 + 1 secp256k1
+  16,783,200 | 1 fndsa1024 + 3 mldsa87 + 4 secp256k1
+  16,785,554 | 2 fndsa512 + 4 mldsa44 + 1 mldsa65 + 1 mldsa87
+  16,785,866 | 1 fndsa1024 + 3 mldsa44 + 1 mldsa87 + 3 secp256k1
+  16,791,291 | 1 classical + 2 fndsa512 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,791,603 | 1 classical + 1 fndsa1024 + 1 mldsa44 + 1 mldsa87 + 4 secp256k1
+  16,797,029 | 2 classical + 2 fndsa512 + 1 mldsa65 + 1 mldsa87 + 2 secp256k1
+  16,797,224 | 2 fndsa512 + 2 mldsa65 + 3 mldsa87 + 1 secp256k1
+  16,799,890 | 2 fndsa512 + 3 mldsa44 + 2 mldsa65 + 1 mldsa87
+  16,800,202 | 1 fndsa1024 + 2 mldsa44 + 1 mldsa65 + 1 mldsa87 + 3 secp256k1
+  16,805,627 | 1 classical + 2 fndsa512 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,805,939 | 1 classical + 1 fndsa1024 + 1 mldsa65 + 1 mldsa87 + 4 secp256k1
+  16,814,014 | 1 fndsa512 + 4 mldsa44 + 1 secp256k1 + 2 slhdsa128s
+  16,814,226 | 2 fndsa512 + 2 mldsa44 + 3 mldsa65 + 1 mldsa87
+  16,814,538 | 1 fndsa1024 + 1 mldsa44 + 2 mldsa65 + 1 mldsa87 + 3 secp256k1
+  16,819,752 | 1 classical + 1 fndsa512 + 2 mldsa44 + 2 secp256k1 + 2 slhdsa128s
+  16,819,963 | 1 classical + 2 fndsa512 + 3 mldsa65 + 1 mldsa87 + 1 secp256k1
+  16,825,490 | 2 classical + 1 fndsa512 + 3 secp256k1 + 2 slhdsa128s
+  16,828,562 | 2 fndsa512 + 1 mldsa44 + 4 mldsa65 + 1 mldsa87
+  16,828,874 | 1 fndsa1024 + 3 mldsa65 + 1 mldsa87 + 3 secp256k1
+  16,834,088 | 1 classical + 1 fndsa512 + 1 mldsa44 + 1 mldsa65 + 2 secp256k1 + 2 slhdsa128s

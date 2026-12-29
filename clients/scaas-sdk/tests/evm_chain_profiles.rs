@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Plan T40: the EVM chain profiles of `smartcontracts/evm/chain-uids.json` (Ethereum, OP Mainnet, Arbitrum One, Linea; mainnet and
-//! testnet each; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032; and the chains-arweave plan's T2 and
+//! testnet each; Hoodi, Ethereum's second testnet, owner 2026-12-16, NET-EVM-0020; Ethereum Classic dropped by the owner 2026-11-22, decisions CLI-SDK-0032; and the chains-arweave plan's T2 and
 //! T11: Avalanche C-Chain and Fuji, the two Polkadot Hub chain profiles (Westend dropped by the owner 2026-11-22), Moonbeam and Moonbase Alpha) as release data: the row's chain id
 //! and `chain_uid`, the `chain-profile.json` finality, per-transaction cap, transaction type, L1 fee model and disabled kinds. Each
 //! chain profile loads; a native send's type follows the chain's base fee; a kind the chain profile disables is `KindDisabled` before
@@ -17,22 +17,32 @@
 mod fake_chain;
 
 use fake_chain::{fake, serve};
-use scaas_sdk::account::{Register, RegisterAttrs};
-use scaas_sdk::op::KeyRef;
+use scaas_sdk::account::{msig_structure, MsigMemberArgs, MsigRegister, Register, RegisterAttrs};
+use scaas_sdk::op::{KeyRef, MsigSlot};
 use scaas_sdk::vault::{ImportWords, MemoryStore};
 use scaas_sdk::wallet::NativeSend;
 use scaas_sdk::{
-    ChainProfile, EndpointConfig, Family, Finality, L1Fee, Limits, RuntimeChoice, Sdk, SdkConfig,
-    SdkError,
+    ChainProfile, EndpointConfig, Family, Finality, GasBase, GasLine, GasPerByte, GasRows,
+    GasTable, GasVerify, L1Fee, Limits, RuntimeChoice, Sdk, SdkConfig, SdkError,
 };
-use scaas_ua::wallet::SecretBytes;
+use scaas_ua::wallet::{SecretBytes, Wallet};
 use serde_json::Value;
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
-const KEYS: [&str; 14] = [
+#[allow(dead_code)]
+/// `req` reviewed, then signed (ZAP-0077).
+async fn reviewed_and_signed(
+    acc: &scaas_sdk::account::Account,
+    req: scaas_sdk::account::Register,
+) -> Result<Vec<std::sync::Arc<scaas_sdk::account::RegistryWrite>>, scaas_sdk::SdkError> {
+    acc.prepare_register(acc.review_register(req).await?).await
+}
+
+const KEYS: [&str; 15] = [
     "ethereum-mainnet",
     "ethereum-testnet",
+    "ethereum-hoodi",
     "op-mainnet",
     "op-testnet",
     "arbitrum-mainnet",
@@ -57,10 +67,33 @@ fn json(path: &str) -> Value {
         .unwrap()
 }
 
+/// The `genesisHash` (block 0) of `key`'s chain-uids.json row: what its fake node serves; the chain profile pins the derived
+/// `chainUid` (NET-ALL-0022).
+fn genesis(key: &str) -> String {
+    json(&format!("{EVM}/chain-uids.json"))["chains"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["key"] == key)
+        .unwrap()["genesisHash"]
+        .as_str()
+        .unwrap()
+        .into()
+}
+
 /// The chain profile of `key` on endpoint `rpc`, with the finality its chain-profile.json states (`None` when it states none), its
 /// transaction type and its chain id.
 fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
-    let rows = json(&format!("{EVM}/chain-uids.json"));
+    chain_profile_of(
+        key,
+        rpc,
+        json(&format!("{EVM}/src/chains/{key}/chain-profile.json")),
+        &json(&format!("{EVM}/chain-uids.json")),
+    )
+}
+
+/// [`chain_profile`] over the chain-profile.json `p` and the chain-uids.json table `rows`.
+fn chain_profile_of(key: &str, rpc: &str, p: Value, rows: &Value) -> (ChainProfile, Finality, u8) {
     let row = rows["chains"]
         .as_array()
         .unwrap()
@@ -68,7 +101,6 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         .find(|r| r["key"] == key)
         .unwrap()
         .clone();
-    let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
     // a chain profile states its finality: the tag or a depth; none is no chain profile (fail closed)
     let finality = match &p["finality"] {
         Value::String(t) if t == "tag" => Finality::Finalized,
@@ -100,6 +132,8 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         dexes: vec![],
         wrappers: vec![],
         l1_fee: match p["l1Fee"].as_str() {
@@ -110,6 +144,8 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
             Some(m) => panic!("an L1 fee model the SDK does not carry: {m}"),
         },
         pinned_reads: p["pinnedReads"].as_bool().unwrap_or(true),
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: p["disabledKinds"]
             .as_array()
             .map(|a| a.iter().map(|k| k.as_str().unwrap().to_string()).collect())
@@ -120,6 +156,11 @@ fn chain_profile(key: &str, rpc: &str) -> (ChainProfile, Finality, u8) {
 }
 
 async fn open(p: ChainProfile) -> (Arc<Sdk>, String) {
+    open_with(p, vec![]).await
+}
+
+/// [`open`] with the gas tables `gas_tables`.
+async fn open_with(p: ChainProfile, gas_tables: Vec<GasTable>) -> (Arc<Sdk>, String) {
     let s = Sdk::open(SdkConfig {
         chain_profiles: vec![p],
         store: MemoryStore::new(),
@@ -128,7 +169,7 @@ async fn open(p: ChainProfile) -> (Arc<Sdk>, String) {
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         limits: Limits::default(),
         clock: None,
-        gas_tables: vec![],
+        gas_tables,
     })
     .await
     .unwrap();
@@ -174,7 +215,7 @@ async fn each_profile_loads() {
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
-            f.genesis = p.chain_uid.clone();
+            f.genesis = genesis(key);
             f.native_balance = 10u64.pow(18);
             // GasPriceOracle.getL1Fee on an OP Stack chain profile (plan T38)
             f.answers
@@ -220,7 +261,7 @@ async fn a_native_send_type_follows_the_base_fee() {
             {
                 let mut f = c.lock().unwrap();
                 f.chain_id = p.chain_id.unwrap();
-                f.genesis = p.chain_uid.clone();
+                f.genesis = genesis(key);
                 f.native_balance = 10u64.pow(18);
                 f.answers
                     .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
@@ -274,7 +315,7 @@ async fn pinned_reads_follow_the_profile() {
             {
                 let mut f = c.lock().unwrap();
                 f.chain_id = p.chain_id.unwrap();
-                f.genesis = p.chain_uid.clone();
+                f.genesis = genesis(key);
                 f.native_balance = 10u64.pow(18);
                 f.answers
                     .push((ORACLE.into(), "0x49948e0e".into(), format!("0x{:064x}", 7)));
@@ -351,6 +392,7 @@ async fn a_disabled_kind_is_refused_before_signing() {
         attrs: RegisterAttrs {
             pqz_key: false,
             kem: false,
+            payment_kem: scaas_sdk::account::PaymentKemAttrs::NONE,
         },
         payer: KeyRef::Native {
             seed: seed.into(),
@@ -392,14 +434,11 @@ async fn a_disabled_kind_is_refused_before_signing() {
         {
             let mut f = c.lock().unwrap();
             f.chain_id = p.chain_id.unwrap();
-            f.genesis = p.chain_uid.clone();
+            f.genesis = genesis(key);
         }
         let url = serve(c.clone()).await;
         let (s, seed) = open(chain_profile(key, &url).0).await;
-        let r = s
-            .account()
-            .prepare_register(register(&seed, key, kind))
-            .await;
+        let r = reviewed_and_signed(&s.account(), register(&seed, key, kind)).await;
         match (disabled, r) {
             (true, Err(SdkError::KindDisabled)) | (false, Err(SdkError::Argument)) => {}
             (_, r) => panic!("{key} {kind:#06x}: {:?}", r.map(|w| w.len())),
@@ -445,4 +484,211 @@ fn the_op_stack_profiles_are_base_celo_and_op() {
     ] {
         assert_eq!(chain_profile(k, "http://127.0.0.1:9").0.l1_fee, m, "{k}");
     }
+}
+
+/// Spec 2026-12-21-pq-kind-path KP-12: the SDK takes no path from a chain profile. A KP-2-valid declaration of every PQ
+/// verify kind's path (`pqPaths`, five kinds, a `source` on each `precompile`, distinct addresses) in a fixture copy of
+/// chain-uids.json, the field's own place (evm.md `pq-paths`; review S-2 = D-8, as scaas-node's reader test does), gives
+/// the same chain profile as the table without it, and no declared address reaches it: `ChainProfile` carries no path,
+/// and the SDK reads each kind's path from the deployed registry alone (`op::tests` `pq_verify_path_is_read_per_kind`).
+/// Review R1-S-6: the SDK's own quote too. On one fake chain whose registry says mldsa65's verifier names no precompile (the
+/// opposite of the declaration), an `msig` registration signed by an mldsa65 slot (`registry_gas` reads the slot's verify
+/// row on the path `line::precompiled` reads) is quoted the same on the table's and on the declared chain profile, at the
+/// registry's `cache` row; control: the registry naming a precompile moves both quotes to the row of no path.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_declared_path_is_not_read_from_the_profile() {
+    let table = json(&format!("{EVM}/chain-uids.json"));
+    let mut fixtures = vec![];
+    let at = |n: u8| format!("0x00000000000000000000000000000000005caa{n:02x}");
+    let src = "a pointer for the reviewer (test fixture)";
+    for key in KEYS {
+        let p = json(&format!("{EVM}/src/chains/{key}/chain-profile.json"));
+        let mut declared = table.clone();
+        let row = declared["chains"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|r| r["key"] == key)
+            .unwrap();
+        let row = row.as_object_mut().unwrap();
+        row.remove("keepsOwnPrecompiles");
+        row.remove("ownPrecompiles");
+        row.insert(
+            "pqPaths".into(),
+            serde_json::json!({
+                "mldsa44": {"path": "cache"},
+                "mldsa65": {"path": "precompile", "address": at(0xe1), "source": src},
+                "mldsa87": {"path": "cache"},
+                "fndsa512": {"path": "solidity"},
+                "fndsa1024": {"path": "precompile", "address": at(0xe2), "source": src},
+            }),
+        );
+        let (a, b) = (
+            chain_profile_of(key, "http://127.0.0.1:9", p.clone(), &table).0,
+            chain_profile_of(key, "http://127.0.0.1:9", p.clone(), &declared).0,
+        );
+        let (a, b) = (format!("{a:?}"), format!("{b:?}"));
+        assert_eq!(a, b, "{key}");
+        assert!(
+            !b.contains("5caae1") && !b.contains("5caae2"),
+            "{key}: a declared address reached the chain profile"
+        );
+        fixtures.push((key, p, declared));
+    }
+    // R1-S-6: the quotes, over one registry stub
+    const REG: &str = "0x00000000000000000000000000000000005ca0e9";
+    const V65: &str = "0x00000000000000000000000000000000005ca0c1";
+    const MLDSA65: u16 = 0x0131;
+    const PRE: u64 = 100_000;
+    const CACHE: u64 = 2_000_000;
+    let base = |entry: &str, kind: &str, fresh: bool, gas: u64, per_byte| GasBase {
+        variant: None,
+        entry: entry.into(),
+        kind: kind.into(),
+        fresh,
+        gas,
+        per_byte,
+        save: None,
+        fee_extra: None,
+        ua_extra: None,
+        per_item: None,
+        per_item_also: None,
+        regular: None,
+    };
+    let verify = |gas: u64, path: Option<&str>| GasVerify {
+        signer: MLDSA65,
+        gas,
+        sig_bytes: 0,
+        margin: 0,
+        per_item: None,
+        line: GasLine {
+            path: path.map(Into::into),
+            ..Default::default()
+        },
+    };
+    // a module table: a chain profile's own ML-DSA rows are read as they are, whatever the path (review X-1)
+    let tables = vec![GasTable {
+        name: "kp12".into(),
+        family: "evm".into(),
+        rows: GasRows {
+            base: vec![
+                base(
+                    "transaction",
+                    "evm",
+                    false,
+                    21_000,
+                    Some(GasPerByte {
+                        input: "calldata".into(),
+                        gas: 64,
+                    }),
+                ),
+                base("registerMsig", "msig", true, 200_000, None),
+            ],
+            verify: vec![verify(PRE, None), verify(CACHE, Some("cache"))],
+        },
+    }];
+    let member = Wallet::from_mnemonic(REPO, "")
+        .unwrap()
+        .ua_key(MLDSA65, 0, 0)
+        .unwrap()
+        .ua()
+        .unwrap();
+    let structure = msig_structure(
+        vec![MsigMemberArgs {
+            kind: MLDSA65,
+            id: format!("0x{}", alloy::hex::encode(member)),
+            weight: 1,
+        }],
+        1,
+    )
+    .unwrap();
+    let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_string();
+    let mut quoted = 0;
+    for (key, p, declared) in fixtures {
+        // mldsa65 is disabled where it does not fit (CLI-SDK-0032), and a registration's pinned reads are refused where
+        // `pinnedReads` is false (`pinned_reads_follow_the_profile`): nothing to quote
+        let id = chain_profile(key, "http://127.0.0.1:9").0;
+        if id.disabled_kinds.iter().any(|k| k == "mldsa65") || !id.pinned_reads {
+            continue;
+        }
+        let c = fake();
+        {
+            let mut f = c.lock().unwrap();
+            f.chain_id = id.chain_id.unwrap();
+            f.genesis = genesis(key);
+            f.native_balance = 10u64.pow(18);
+            f.answers.push((
+                REG.into(),
+                sel("isRegistered(bytes32)"),
+                format!("0x{:064x}", 0),
+            ));
+            f.answers.push((
+                REG.into(),
+                format!("{}{MLDSA65:064x}", sel("verifierOf(uint16)")),
+                format!("0x{:0>64}", &V65[2..]),
+            ));
+        }
+        let url = serve(c.clone()).await;
+        let mut gas = vec![];
+        // (the table's, the declared) with the registry naming no precompile, then naming one (the control)
+        for (rows, pre) in [
+            (&table, 0u64),
+            (&declared, 0),
+            (&table, 0x13),
+            (&declared, 0x13),
+        ] {
+            {
+                let mut f = c.lock().unwrap();
+                let at = sel("PRECOMPILE()");
+                f.answers.retain(|(t, d, _)| !(t == V65 && *d == at));
+                f.answers.push((V65.into(), at, format!("0x{pre:064x}")));
+            }
+            let mut cp = chain_profile_of(key, &url, p.clone(), rows).0;
+            cp.registry = Some(REG.into());
+            cp.gas_opt_in = vec!["kp12".into()];
+            let (s, seed) = open_with(cp, tables.clone()).await;
+            let ws = s
+                .account()
+                .prepare_msig_register(MsigRegister {
+                    chain: key.into(),
+                    structure: structure.clone(),
+                    slots: vec![MsigSlot::Member {
+                        index: 0,
+                        key: KeyRef::Ua {
+                            seed: seed.clone(),
+                            kind: MLDSA65,
+                            account: 0,
+                            index: 0,
+                        },
+                    }],
+                    payer: KeyRef::Native {
+                        seed,
+                        network: "evm".into(),
+                        index: 0,
+                    },
+                })
+                .await
+                .unwrap_or_else(|e| panic!("{key}: {e:?}"));
+            let q = s
+                .account()
+                .quote_registry_write(ws.last().unwrap().clone())
+                .await
+                .unwrap_or_else(|e| panic!("{key}: {e:?}"));
+            let q = q.expect("not stored yet");
+            gas.push((q.gas_limit, q.regular_gas));
+        }
+        assert_eq!(gas[0], gas[1], "{key}: the declared path moved the quote");
+        assert_eq!(
+            gas[2], gas[3],
+            "{key}: control: the same quote on a precompile"
+        );
+        assert_eq!(
+            gas[1].0.checked_sub(gas[3].0),
+            Some(CACHE - PRE),
+            "{key}: the registry's cache row, not the declared precompile's"
+        );
+        quoted += 1;
+    }
+    // control: Ethereum's three, Linea's two, Avalanche C-Chain and Polkadot Hub's two were quoted
+    assert_eq!(quoted, 8);
 }

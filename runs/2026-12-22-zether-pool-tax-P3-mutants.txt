@@ -1,0 +1,7 @@
+# P3 mutants at commit 389427771 (name | outcome | test)
+the-info-ends-at-changeLeaf | killed | cargo test --locked --release --features test-hooks --test tax_memo -- tax_mask_per_record
+seedPay-from-nsec | killed | cargo test --locked --release --features test-hooks --test tax_memo -- tax_envelope_seed_not_from_nsec
+kemVersionTax-left-out | killed | cargo test --locked --release --features test-hooks --test tax_memo -- tax_mask_per_record
+the-latest-KEM-version-at-recovery | killed | cargo test --locked --release --features test-hooks --test tax_memo -- tax_recover_from_pages
+the-sum-not-compared | killed | cargo test --locked --release --features test-hooks --test tax_memo -- tax_split_memo_checked_against_wmemo
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

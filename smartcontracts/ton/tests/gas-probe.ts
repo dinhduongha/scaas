@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Gas measurement harness (round ton-tolk step 4): with TON_GAS_MEASURE=<file>, every sandbox transaction of the suite
 // is recorded as (contract by code hash, incoming opcode, bounced?) -> the largest compute gas seen, appended to <file>
-// as JSON lines. Off (a no-op) without the variable. Run:
+// as JSON lines (the spec by its path under smartcontracts/ton). Off (a no-op) without the variable. Run:
 //   TON_GAS_MEASURE=<file> npx jest --setupFilesAfterEnv ./tests/gas-probe.ts
+// The committed measurement is vectors/ton-gas-probe.jsonl, its lines sorted (review T-3); each gas constant of
+// relay-shared.tolk / common.tolk is about twice the largest value there, and the release case of relayfee.spec.ts
+// holds each step under its constant.
 import { Blockchain } from "@ton/sandbox";
 import { Cell } from "@ton/core";
 import { appendFileSync, readdirSync, readFileSync } from "fs";
-import { join } from "path";
+import { join, relative } from "path";
 
 const OUT = process.env.TON_GAS_MEASURE;
 if (OUT) {
@@ -42,6 +45,8 @@ if (OUT) {
   };
   afterAll(async () => {
     await Promise.all(pending);
-    appendFileSync(OUT, JSON.stringify({ spec: expect.getState().testPath, max }) + "\n");
+    const spec = relative(join(__dirname, ".."), expect.getState().testPath!);
+    const sorted = Object.fromEntries(Object.entries(max).sort(([a], [b]) => (a < b ? -1 : 1)));
+    appendFileSync(OUT, JSON.stringify({ spec, max: sorted }) + "\n");
   });
 }

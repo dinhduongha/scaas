@@ -47,20 +47,23 @@ import {
     NormalZetherTokenP,
     NormalZetherTokenT,
     NormalZetherTokenA,
-    NormalZetherTokenZ
+    NormalZetherTokenZ,
+    NormalZetherTokenO
 } from "../../src/zether/NormalZetherTokenModules.sol";
 import {
     WrappedZetherTokenP,
     WrappedZetherTokenT,
     WrappedZetherTokenA,
     WrappedZetherTokenW,
-    WrappedZetherTokenZ
+    WrappedZetherTokenZ,
+    WrappedZetherTokenO
 } from "../../src/zether/WrappedZetherTokenModules.sol";
 import {
     NormalPqzTokenP,
     NormalPqzTokenT,
     NormalPqzTokenA,
-    NormalPqzTokenQ
+    NormalPqzTokenQ,
+    NormalPqzTokenO
 } from "../../src/pqz/NormalPqzTokenModules.sol";
 import {
     WrappedPqzTokenP,
@@ -68,9 +71,14 @@ import {
     WrappedPqzTokenA,
     WrappedPqzTokenW,
     WrappedPqzTokenQ,
-    WrappedPqzTokenS
+    WrappedPqzTokenS,
+    WrappedPqzTokenO
 } from "../../src/pqz/WrappedPqzTokenModules.sol";
 import {probeArgs, probeRelease} from "../helpers/ProbeModules.sol";
+import {PqzNamed} from "../pqz/helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// @notice "+0" (CTR-GOV-0011, spec §10.2, B-33): on every kind, `transfer`, `mtxTransfer`, `transferToUA`
 ///         (native → UA) and `mtxExecuteTransfer` (UA → UA, the `_uaMove` branch that skips `ERC20._update`) read and
@@ -974,6 +982,43 @@ contract NormalZetherProbeZ is NormalZetherTokenZ {
     }
 }
 
+/// `NormalZetherProbe`'s overrides in its kind's module O (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
+contract NormalZetherProbeO is NormalZetherTokenO {
+    constructor(address f_, bytes memory a) NormalZetherTokenO(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+
+    function _regZetherSender(IZetherToken.G1 calldata y) internal view override {
+        _seat(H_ZSENDER, y.x0, y.y1, 0);
+    }
+}
+
 contract WrappedZetherProbe is WrappedZetherToken, Armed {
     constructor(address f_, bytes memory a) WrappedZetherToken(f_, a) {}
 
@@ -1195,6 +1240,43 @@ contract WrappedZetherProbeZ is WrappedZetherTokenZ {
     }
 }
 
+/// `WrappedZetherProbe`'s overrides in its kind's module O (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
+contract WrappedZetherProbeO is WrappedZetherTokenO {
+    constructor(address f_, bytes memory a) WrappedZetherTokenO(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+
+    function _regZetherSender(IZetherToken.G1 calldata y) internal view override {
+        _seat(H_ZSENDER, y.x0, y.y1, 0);
+    }
+}
+
 contract NormalPqzProbe is NormalPqzToken, Armed {
     constructor(address f_, bytes memory a) NormalPqzToken(f_, a) {}
 
@@ -1329,6 +1411,39 @@ contract NormalPqzProbeA is NormalPqzTokenA {
 /// `NormalPqzProbe`'s overrides in its kind's module Q (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
 contract NormalPqzProbeQ is NormalPqzTokenQ {
     constructor(address f_, bytes memory a) NormalPqzTokenQ(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+}
+
+/// `NormalPqzProbe`'s overrides in its kind's module O (the pool's views, pqz-pool L2 Task 6: every module has its twin).
+contract NormalPqzProbeO is NormalPqzTokenO {
+    constructor(address f_, bytes memory a) NormalPqzTokenO(f_, a) {}
 
     function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
         _seat(H_PRE, f, bytes32(s), m);
@@ -1526,6 +1641,39 @@ contract WrappedPqzProbeW is WrappedPqzTokenW {
 /// `WrappedPqzProbe`'s overrides in its kind's module Q (T66b: the bodies run there; `probeArgs`, test/helpers/ProbeModules.sol).
 contract WrappedPqzProbeQ is WrappedPqzTokenQ {
     constructor(address f_, bytes memory a) WrappedPqzTokenQ(f_, a) {}
+
+    function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
+        _seat(H_PRE, f, bytes32(s), m);
+    }
+
+    function _regFeeTo(bytes32 t, uint256 f) internal view override {
+        _seat(H_FEE, t, 0, f);
+    }
+
+    function _regMove(bytes32 f, bytes32 t, uint256 v) internal view override {
+        _seat(H_MOVE, f, t, v);
+    }
+
+    function _regPayer() internal view override {
+        _seat(H_PAYER, _subject(), 0, 0);
+    }
+
+    function _regSender(bytes32 a) internal view override {
+        _seat(H_SENDER, a, 0, 0);
+    }
+
+    function _regName(bytes32 a) internal view override {
+        _seat(H_NAME, a, 0, 0);
+    }
+
+    function _regReceiver(bytes32 a) internal view override {
+        _seat(H_RECEIVER, a, 0, 0);
+    }
+}
+
+/// `WrappedPqzProbe`'s overrides in its kind's module O (the pool's views, pqz-pool L2 Task 6: every module has its twin).
+contract WrappedPqzProbeO is WrappedPqzTokenO {
+    constructor(address f_, bytes memory a) WrappedPqzTokenO(f_, a) {}
 
     function _regPre(bytes32 f, bytes4 s, uint32 m) internal view override {
         _seat(H_PRE, f, bytes32(s), m);
@@ -1900,17 +2048,17 @@ contract HookSeatsZetherTest is ZetherFixture, SeatExpect {
         IZetherToken.ZetherSingle memory u;
         (u.yFrom, u.beneficiaryUA) = (_y(21), ben);
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransfer(t, "");
+        nz.mtxConfidentialTransfer(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(11)), bytes32(uint256(12)), 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferCompact(t, "");
+        nz.mtxConfidentialTransferCompact(t, _namedAud(t), 0, "");
         _expect(address(nz), H_ZSENDER, bytes32(uint256(21)), bytes32(uint256(22)), 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         _expect(address(nz), H_NAME, ben, 0, 0);
-        nz.mtxConfidentialTransferSingle(u, "");
+        nz.mtxConfidentialTransferSingle(u, _namedAud(u), 0, "");
         // unshield: sender, beneficiary, the recipient when the amount is not 0
         IZetherToken.ZetherBurn memory b;
         (b.yFrom, b.beneficiaryUA) = (_y(31), ben);
@@ -1996,24 +2144,24 @@ contract HookSeatsPqzTest is PqzFixture, SeatExpect {
         IPqzToken.PqzTransferArgs memory u;
         (u.fromUA, u.beneficiaryUA) = (alice, ben);
         _expect(address(np), H_SENDER, alice, 0, 0);
-        np.mtxConfidentialTransfer(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransfer(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_NAME, ben, 0, 0);
-        np.mtxConfidentialTransferCompact(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransferCompact(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_SENDER, alice, 0, 0);
-        np.mtxConfidentialTransferSingle(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingle(u, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_NAME, ben, 0, 0);
-        np.mtxConfidentialTransferSingleCompact(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingleCompact(u, 0, 0, 0, "", none, "", noVerdict());
         _notSeat(
             address(np),
             H_PAYER,
             address(this),
-            abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (u, "", none, "", noVerdict()))
+            abi.encodeCall(IPqzToken.mtxConfidentialTransferSingle, (u, bytes32(0), 0, 0, "", none, "", noVerdict()))
         );
         (t.shieldIn, u.shieldIn) = (1, 1);
         _expect(address(np), H_PAYER, me, 0, 0);
-        np.mtxConfidentialTransfer(t, "", none, "", noVerdict());
+        np.mtxConfidentialTransfer(t, 0, 0, 0, "", none, "", noVerdict());
         _expect(address(np), H_PAYER, me, 0, 0);
-        np.mtxConfidentialTransferSingleCompact(u, "", none, "", noVerdict());
+        np.mtxConfidentialTransferSingleCompact(u, 0, 0, 0, "", none, "", noVerdict());
         // unshield: the recipient in the entry, sender, payer, beneficiary in `_burn`; a refresh names no sender
         IPqzToken.PqzBurnArgs memory b;
         (b.fromUA, b.beneficiaryUA, b.shieldIn) = (alice, ben, 1);

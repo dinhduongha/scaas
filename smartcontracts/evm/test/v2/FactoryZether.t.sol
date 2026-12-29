@@ -75,9 +75,7 @@ contract MockNormalZetherA is NormalTokenA {
             cfg.rescueTo,
             cfg.roles,
             _validBits(),
-            _roleBits(),
-            _contractOnlyBits(),
-            address(0)
+            _roleBits()
         );
     }
 }
@@ -96,15 +94,7 @@ contract MockWrappedZetherA is WrappedTokenA {
 
     function _init(IFactoryToken.TokenConfig memory cfg) internal override {
         _requireUnused(cfg, true, false, false, false);
-        WrappedLib.initToken(
-            cfg,
-            _hedera(),
-            TokenStore.KIND_WRAPPED_ZETHER,
-            GovernanceBits.WRAPPED_BITS,
-            _roleBits(),
-            _contractOnlyBits(),
-            address(0)
-        );
+        WrappedLib.initToken(cfg, _hedera(), TokenStore.KIND_WRAPPED_ZETHER, GovernanceBits.WRAPPED_BITS, _roleBits());
     }
 }
 

@@ -75,6 +75,7 @@ impl Net for Recorder {
         _: &str,
         _: Value,
         _: KeyRef,
+        _: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
         self.0.lock().unwrap().push("call".into());
         Err(SdkError::Argument)
@@ -307,6 +308,30 @@ async fn pending_and_unverified_never_unlock() {
     assert!(rec.0.lock().unwrap().is_empty());
 }
 
+/// Crates the library may not depend on directly (CLI-PQV-0001): `ua-rs` and `scaas-rpc`; the crates of the anonymity pools, which an
+/// app core reaches through the SDK only, Zether's (`zether-*`; ZAP-0096, ZAP-0099) and PQZ's (the packages of `pqz-core`; PQP-0138,
+/// PQP-0141).
+const FORBIDDEN: &[&str] = &[
+    "scaas-ua",
+    "scaas-rpc",
+    "zether-pool",
+    "zether-prover",
+    "pqz-ffi",
+    "pqz-stmt",
+    "pqzl",
+    "pqzh-ligero",
+    "pqz-offchain",
+];
+
+/// The forbidden crates among the direct normal dependencies of a `cargo tree -e normal --depth 1 --prefix depth` output.
+fn forbidden_direct(t: &str) -> Vec<&str> {
+    t.lines()
+        .filter_map(|l| l.strip_prefix('1'))
+        .filter_map(|l| l.split_whitespace().next())
+        .filter(|n| FORBIDDEN.contains(n))
+        .collect()
+}
+
 /// CLI-PQV-0001: `scaas-sdk` is the only SCaaS crate the library depends on (`cargo tree -e normal --depth 1`).
 #[test]
 fn depends_on_the_sdk_only() {
@@ -321,7 +346,7 @@ fn depends_on_the_sdk_only() {
             "--depth",
             "1",
             "--prefix",
-            "none",
+            "depth",
         ])
         .output()
         .unwrap();
@@ -331,14 +356,28 @@ fn depends_on_the_sdk_only() {
         String::from_utf8_lossy(&out.stderr)
     );
     let t = String::from_utf8(out.stdout).unwrap();
-    let names: Vec<&str> = t
-        .lines()
-        .filter_map(|l| l.split_whitespace().next())
-        .collect();
-    assert!(names.contains(&"scaas-sdk"), "{t}");
-    for no in ["scaas-ua", "scaas-rpc"] {
-        assert!(!names.contains(&no), "{no} is a direct dependency:\n{t}");
+    assert!(t.lines().any(|l| l.starts_with("1scaas-sdk ")), "{t}");
+    assert_eq!(forbidden_direct(&t), Vec::<&str>::new());
+    // a positive control per name: the same output on a branch that adds it. The names again, not `FORBIDDEN`: one dropped there
+    // is not seen here
+    let mut unseen = Vec::new();
+    for f in [
+        "scaas-ua",
+        "scaas-rpc",
+        "zether-pool",
+        "zether-prover",
+        "pqz-ffi",
+        "pqz-stmt",
+        "pqzl",
+        "pqzh-ligero",
+        "pqz-offchain",
+    ] {
+        let added = format!("{t}1{f} v0.1.0\n");
+        if forbidden_direct(&added) != [f] {
+            unseen.push(f);
+        }
     }
+    assert!(unseen.is_empty(), "not seen: {unseen:?}");
 }
 
 /// C1 (CLI-PQV-0012): the library never calls the SDK's test entries that take or give key bytes, and no public item of it

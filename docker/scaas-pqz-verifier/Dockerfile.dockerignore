@@ -1,0 +1,49 @@
+# context = the repository root; only what docker/scaas-pqz-verifier/Dockerfile copies (P3)
+*
+!LICENSE
+!rust-toolchain.toml
+!scripts/vendor.sh
+!vendor/falcon-rs-0.3.1
+!vendor/falcon-rs-0.4.0
+!vendor/openzeppelin-contracts-5.7.0
+!vendor/forge-std-1.17.0
+!vendor/aerie-49b6c21
+!vendor/akita-e023b6a
+!smartcontracts/evm/lib
+!pqz-core/NOTICE
+!pqz-core/pqzl/check_symbols.sh
+!pqz-core/pqzl/src
+!pqz-core/pqzl/lazer
+!pqz-core/pqzl/params
+!pqz-core/params/sets
+!pqz-core/pqzl/rust
+!pqz-core/stmt
+!pqz-core/pqzh/ligero
+!pqz-core/ffi
+!pqz-core/fndsa-multi
+!smartcontracts/vectors/fndsa-multi/vectors.json
+# the vectors pqz-ffi's build reads (pqz-core/nethermind/Dockerfile.dockerignore's rows) and the service includes
+!smartcontracts/vectors/pqz/proof_pqzl.json
+!smartcontracts/vectors/pqz/proof_pqzh.json
+!smartcontracts/vectors/pqz/*/proof_pqzl.json
+!smartcontracts/vectors/pqz/*/proof_pqzh.json
+!smartcontracts/vectors/pqz/statement_register.json
+!smartcontracts/vectors/pqz/*/statement_register.json
+!smartcontracts/vectors/pqz/selftest.json
+!smartcontracts/vectors/pqz/*/selftest.json
+!smartcontracts/vectors/pqz-pool/*/selftest.json
+!smartcontracts/vectors/pqz-pool/*/proofs/RAGEQUIT-PUB-A0C0L0U0-*.bin.json
+# the one pin the lib stage compares FFI_SHA256 with (review A-5)
+!pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs
+!clients/scaas-ct
+!clients/scaas-rpc
+!clients/ua-rs
+!smartcontracts/vectors/governance/governance_bits.json
+!scaas-pqz-verifier
+# never in a context, even under an admitted directory
+**/target
+**/runs
+**/.env
+**/.env.*
+**/*.secret
+**/node_modules

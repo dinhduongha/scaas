@@ -435,6 +435,12 @@
       "error": "UAKindNotDerived"
     },
     {
+      "name": "refused: a derived id under native icp-principal",
+      "id": "0x62743c5211ce3ee6487bf754a8e8d89c988ced805bb072156fb72ca66a3ae53a",
+      "kind": 25,
+      "error": "UAKindNotDerived"
+    },
+    {
       "name": "refused: the pqz-mlwe scheme is not an id kind",
       "id": "0x62743c5211ce3ee6487bf754a8e8d89c988ced805bb072156fb72ca66a3ae53a",
       "kind": 322,

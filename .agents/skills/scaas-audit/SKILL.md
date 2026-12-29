@@ -26,7 +26,13 @@ rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any d
    - Its header holds the tag, the SHA, and each tool's **model and effort as read from its config at run time**. Never write a
      model from memory: the owner changes them.
    - It has one `queued` row per unit per tool.
-4. **Run everything.**
+4. **Layer coverage** (ARCH-POS-0022, owner 2026-12-01).
+   - Before any run, map `docs/audit/INDEX.md`'s units to the layers of the code at the tag: core math (`pqz-core`,
+     `zether-prover`), verification (`pqz-core/nethermind`), contract (EVM and each other family),
+     `ua-rs` and the other signers, SDK, app cores, node, the verifier service, CLI and bindings, vectors with `clientkeys`, and operations (deploy,
+     catalogue release, gas rows).
+   - A layer of shipped code that no unit covers is raised to the owner before the round starts, with the files it holds.
+5. **Run everything.**
    - **Fable, agy and Claude:** all units in parallel.
    - **Codex:** **all units too**, never a subset to save credits, one after another in the README's tier order (Running order).
      Before the first Codex run, do the free `codex sandbox` check.
@@ -60,7 +66,9 @@ rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any d
 
 ## Close a round
 
-1. **Adjudicate.** A fresh Fable agent checks every P0–P2 against the frozen tree; it did not write the reports it judges.
+1. **Adjudicate** (ARCH-POS-0037). One fresh agent, any model, that wrote neither the code nor the reports, writes one row
+   per P0–P2 (ruling, evidence `file:line`, fix) against the frozen tree; P3, wording-only and test-tooling findings go
+   straight to the fix list unverified. Reports are at most about one page.
 2. **Rule.** The owner rules on each finding.
 3. **Fix and re-audit.**
    - Fixes go on `main` through PRs; every check is red first, then its mutant.
@@ -80,4 +88,5 @@ rules are ARCH-POS-0014 and ARCH-POS-0022. This skill is the procedure; on any d
 | A fixed model name from an old doc | the model is read from each tool's config and recorded in the ledger |
 | Results under `docs/audit/results/` or a system temp directory | `scratchpad/ai-audit/results/` |
 | Re-auditing everything after the fixes | only units whose scope changed, by diff |
+| Units chosen without checking every layer of the tagged code | the layer map of step 4 first; an uncovered layer goes to the owner |
 | Using `ps` to find stuck runs | the rtk hook truncates `ps`; use `rtk proxy ps -eo pid,etime,args`, then kill by PID |

@@ -1,0 +1,10 @@
+# A2 mutants at commit 36c899f48 (name | outcome | test)
+split-label-for-the-unsplit-id | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the two labels of a set (control)'
+tax-header-in-the-built-digest | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: a tax header edited'
+split-id-in-PqzSetIds | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the two labels of a set (control)'
+F-dropped-from-the-length | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the op tag'
+A-dropped-from-the-length | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the op tag'
+two-forms-one-code | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the op tag'
+a-built-code | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'tax: the op tag'
+label-version-unchecked | killed | python3 -I pqz-core/params/sets/test_gen_set.py 'a label without its version'
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

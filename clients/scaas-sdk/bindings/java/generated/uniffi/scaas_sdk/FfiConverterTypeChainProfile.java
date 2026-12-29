@@ -30,7 +30,9 @@ public enum FfiConverterTypeChainProfile implements FfiConverterRustBuffer<Chain
       FfiConverterOptionalTypeFamilyParams.INSTANCE.read(buf),
       FfiConverterOptionalTypeL1Fee.INSTANCE.read(buf),
       FfiConverterSequenceString.INSTANCE.read(buf),
-      FfiConverterBoolean.INSTANCE.read(buf)
+      FfiConverterBoolean.INSTANCE.read(buf),
+      FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.read(buf),
+      FfiConverterSequenceTypePqzSignerConfig.INSTANCE.read(buf)
     );
   }
 
@@ -60,7 +62,9 @@ public enum FfiConverterTypeChainProfile implements FfiConverterRustBuffer<Chain
             FfiConverterOptionalTypeFamilyParams.INSTANCE.allocationSize(value.familyParams()) +
             FfiConverterOptionalTypeL1Fee.INSTANCE.allocationSize(value.l1Fee()) +
             FfiConverterSequenceString.INSTANCE.allocationSize(value.disabledKinds()) +
-            FfiConverterBoolean.INSTANCE.allocationSize(value.pinnedReads())
+            FfiConverterBoolean.INSTANCE.allocationSize(value.pinnedReads()) +
+            FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.allocationSize(value.zetherPool()) +
+            FfiConverterSequenceTypePqzSignerConfig.INSTANCE.allocationSize(value.pqzSigners())
       );
   }
 
@@ -90,6 +94,8 @@ public enum FfiConverterTypeChainProfile implements FfiConverterRustBuffer<Chain
       FfiConverterOptionalTypeL1Fee.INSTANCE.write(value.l1Fee(), buf);
       FfiConverterSequenceString.INSTANCE.write(value.disabledKinds(), buf);
       FfiConverterBoolean.INSTANCE.write(value.pinnedReads(), buf);
+      FfiConverterOptionalTypeZetherPoolRelease.INSTANCE.write(value.zetherPool(), buf);
+      FfiConverterSequenceTypePqzSignerConfig.INSTANCE.write(value.pqzSigners(), buf);
   }
 }
 

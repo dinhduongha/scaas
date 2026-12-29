@@ -8,6 +8,7 @@ import {IUAPopVerifier} from "../../src/ua/IUAVerifier.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
+import {PqzSafety} from "../../src/pqz/PqzSafety.sol";
 import {UACall} from "./UACall.sol";
 
 /// Stand-in verifier: the "signature" over (keyData, message) is `keccak256(abi.encode(keyData, message))`, so the
@@ -158,6 +159,10 @@ contract MockPredecessor {
 
     /// And CTR-UA-0074's structure by version.
     function msigAt(bytes32, uint64) external pure returns (IUARegistry.MsigStructure memory s, uint256) {}
+
+    /// And CTR-UA-0078's two list lengths.
+    function pqzRotationCount() external pure returns (uint256) {}
+    function pqzScopedRotationCount(address) external pure returns (uint256) {}
 }
 
 abstract contract UARegistryBase is Test {
@@ -243,7 +248,16 @@ abstract contract UARegistryBase is Test {
         }
         vm.chainId(31337);
         mock = new MockVerifier(0, 0);
+        _pqzIdOf(address(mock));
         reg = _deploy(REG_A, chainUidA, address(0), false, BUDGET, address(0), true, _cfgs(address(mock)));
+    }
+
+    /// CTR-UA-0043 (core-l0 CPZ-5): a `0x0142` stand-in answers `PROOF_SYSTEM_ID()` with the build's PQZL id, as the registry's
+    /// constructor requires (a mocked call: the stand-in's code, and so its gas, is unchanged). Read through `PqzSafety`: the
+    /// answer equals the id the registry compares at every set, so a test is not made set-sensitive by this alone.
+    function _pqzIdOf(address v) internal returns (address) {
+        vm.mockCall(v, abi.encodeWithSignature("PROOF_SYSTEM_ID()"), abi.encode(PqzSafety.PQZL_ID));
+        return v;
     }
 
     // ----- vectors -----

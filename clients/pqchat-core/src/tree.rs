@@ -83,6 +83,11 @@ pub struct CreateTree {
     pub payer: KeyRef,
     /// the session's `pathRefreshBound` (the path-less delta §3.1, R18): `None` the client default 20, 0 never forced
     pub path_refresh_bound: Option<u32>,
+    /// ARCH-POS-0033 (owner 2026-11-30), fixed at creation: `groupMode` 2 (Adds may go without refreshing the group's keys)
+    /// when true, else 1 (every commit carries its path); the tree's size, `None` 512, else 512 or 1,024 (a session of
+    /// 1,024 takes no ML-DSA-87 signer: `TreeSigner`)
+    pub pathless_adds: bool,
+    pub tree_leaves: Option<u32>,
 }
 
 /// A tree session built for the review, unsigned (CLI-SDK-0036): [`PqChat::confirm`] signs it into a [`TreeCreated`].
@@ -97,6 +102,9 @@ pub struct TreeCreate {
     pub(crate) args: Value,
     pub(crate) at: At,
     pub(crate) payer: KeyRef,
+    /// the creation's figure from the chain's tree rows (`pt::creation_gas`), the payer's call quoted from it (owner
+    /// 2026-12-01, the tree-creation ruling); `None` without rows or for a kind they do not name (the estimate, whole)
+    pub(crate) gas: Option<pt::PqGas>,
 }
 
 #[cfg_attr(target_arch = "wasm32", async_trait(?Send))]
@@ -118,22 +126,21 @@ impl Then for TreeCreate {
         crate::store::Items(&*chat.store)
             .update::<Value, _>(&kept, |_| Ok(args.clone()))
             .await?;
+        // the figure kept beside the record, for a resume (`tree_resume_create`)
+        crate::store::Items(&*chat.store)
+            .update::<Value, _>(&create_gas_key(&self.session_id), |_| Ok(json!(self.gas)))
+            .await?;
         let call = match chat
-            .net
-            .prepare(
-                &self.at.chain,
-                &self.at.instance,
-                "IPqChat.createSession",
-                args,
-                &self.payer,
-            )
+            .prepare_creation(&self.at, args, &self.payer, self.gas)
             .await
         {
             Ok(c) => c,
             Err(e) => {
-                crate::store::Items(&*chat.store)
-                    .update::<Value, _>(&kept, |_| Ok(Value::Null))
-                    .await?;
+                for k in [&kept, &create_gas_key(&self.session_id)] {
+                    crate::store::Items(&*chat.store)
+                        .update::<Value, _>(k, |_| Ok(Value::Null))
+                        .await?;
+                }
                 return Err(match e.code() {
                     "GasAboveTxCap" => PqChatError::TreeTooLarge,
                     _ => e,
@@ -373,8 +380,15 @@ fn create_key(session_id: &str) -> String {
     format!("tree/create/{}", session_id.to_ascii_lowercase())
 }
 
+/// Where a creation's tree-rows figure is kept beside its record ([`create_key`]).
+fn create_gas_key(session_id: &str) -> String {
+    format!("tree/create-gas/{}", session_id.to_ascii_lowercase())
+}
+
 /// C10: Adds plus Removes per commit, and the leaves a head may owe (`scaas-ua`'s `TREE_CHANGES_MAX`).
 const TREE_CHANGES_MAX: usize = 20;
+/// ARCH-POS-0033: in a session of 1,024 (`scaas-ua`'s `changes_max`).
+const TREE_CHANGES_MAX_1024: usize = 8;
 
 /// C3: the tree mode is proposed from this many member keys where several members commit; a hint, never enforced.
 pub const TREE_HINT_KEYS: usize = 7;
@@ -867,18 +881,30 @@ impl PqChat {
         }
         let c = self.conf(&r.chain)?.clone();
         let kind = self.signer_kind(&r.me)?;
+        let mut gas = None;
+        let size = r.tree_leaves.unwrap_or(512);
+        if size != 512 && size != 1024 {
+            // the size bounds the member list (ARCH-POS-0033): any other is a list the contract refuses
+            return Err(PqChatError::MembersInvalid);
+        }
+        if size > 512 && kind == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
         if let Some(g) = c.tree_gas.as_deref() {
             let g: PqTreeGas = serde_json::from_str(g).map_err(|_| PqChatError::Internal)?;
             // C-7: a kind the rows do not name is held to the quote alone, as without rows
             if g.kinds.contains_key(&kind) {
                 let l = self.app.pqchat_tree_limits(&r.chain).await.map_err(sdk)?;
-                if members.len() as u64 > pt::create_cap(&g, l, &kind, admins.len() as u64) {
+                let (keys, n_admins) = (members.len() as u64, admins.len() as u64);
+                if keys > pt::create_cap(&g, l, &kind, n_admins) {
                     return Err(PqChatError::TreeTooLarge);
                 }
+                gas = pt::creation_gas(&g, &kind, keys, n_admins).ok();
             }
         }
         let mut session = json!({"creator": me, "nonce": r.nonce, "homeChain": c.chain_uid,
-            "homeChatContract": r.home.to_ascii_lowercase(), "admins": admins, "members": members, "groupMode": 1});
+            "homeChatContract": r.home.to_ascii_lowercase(), "admins": admins, "members": members,
+            "groupMode": if r.pathless_adds { 2 } else { 1 }, "treeLeaves": size});
         if let (Some(b), Some(o)) = (r.path_refresh_bound, session.as_object_mut()) {
             o.insert("pathRefreshBound".into(), json!(b));
         }
@@ -906,14 +932,12 @@ impl PqChat {
             chain: r.chain.clone(),
             instance: sref.home.clone(),
         };
+        // the review and the contract checks of the creation's call; its quote none (wave-2 review B-3): the gas rows of
+        // `createSession` describe a flat session (`groupMode` 0), not a tree's creation, so they are not read (review
+        // B-3-open: their figure refused a creation that fits); once signed, the payer's call is quoted from the chain's tree
+        // rows (`prepare_creation`, owner 2026-12-01), else by its estimate
         let quote = self
-            .quote_unsigned(
-                &at,
-                "IPqChat.createSession",
-                args.clone(),
-                &r.payer,
-                &r.me.key,
-            )
+            .review_unsigned(&at, "IPqChat.createSession", args.clone(), &r.payer)
             .await?;
         Ok(Prepared {
             review: prepared.review.clone(),
@@ -926,8 +950,34 @@ impl PqChat {
                 args,
                 at,
                 payer: r.payer,
+                gas,
             },
         })
+    }
+
+    /// The creation's call `createSession` with `args` paid by `payer`: quoted from the tree rows' figure `gas` where there
+    /// is one (owner 2026-12-01, the tree-creation ruling: the regular bound the rows', not the estimate held whole), else
+    /// from the estimate.
+    async fn prepare_creation(
+        &self,
+        at: &At,
+        args: Value,
+        payer: &KeyRef,
+        gas: Option<pt::PqGas>,
+    ) -> Result<AppCall, PqChatError> {
+        let item = "IPqChat.createSession";
+        match gas {
+            Some(g) => {
+                self.net
+                    .prepare_measured(&at.chain, &at.instance, item, args, payer, g)
+                    .await
+            }
+            None => {
+                self.net
+                    .prepare(&at.chain, &at.instance, item, args, payer, None)
+                    .await
+            }
+        }
     }
 
     /// A tree creation after a restart (codex-r3-5): complete at home, its kept record dropped and `None`; else the kept
@@ -943,21 +993,27 @@ impl PqChat {
             .home_read(s, "IPqChat.epochComplete", json!({ "epochId": sid }))
             .await?;
         let key = create_key(&sid);
+        let gas_key = create_gas_key(&sid);
         if at(&done, "0") == true {
-            crate::store::Items(&*self.store)
-                .update::<Value, _>(&key, |_| Ok(Value::Null))
-                .await?;
+            for k in [&key, &gas_key] {
+                crate::store::Items(&*self.store)
+                    .update::<Value, _>(k, |_| Ok(Value::Null))
+                    .await?;
+            }
             return Ok(None);
         }
         let kept: Option<Value> = crate::store::Items(&*self.store).get(&key).await?;
         let args = kept
             .filter(|v| !v.is_null())
             .ok_or(PqChatError::TreeCreationIncomplete)?;
-        Ok(Some(
-            self.net
-                .prepare(&s.chain, &s.home, "IPqChat.createSession", args, payer)
-                .await?,
-        ))
+        // the figure kept with it (a creation kept before the figure was: none, the estimate)
+        let gas: Option<Value> = crate::store::Items(&*self.store).get(&gas_key).await?;
+        let gas = gas.and_then(|v| serde_json::from_value::<pt::PqGas>(v).ok());
+        let at = At {
+            chain: s.chain.clone(),
+            instance: s.home.clone(),
+        };
+        Ok(Some(self.prepare_creation(&at, args, payer, gas).await?))
     }
 
     /// The signer kind's name in the gas rows (`scaas-ua`'s kind names, [`pt::signer_name`]: `mldsa65` for 0x0131, `mldsa87`
@@ -1307,7 +1363,7 @@ impl PqChat {
         let (mut prepared, mut head_confirmed, _) =
             self.tree_built(s, st, &c, &c.adds, leaf, false).await?;
         let mut split = self
-            .tree_split(s, &c.me, &shape_of(&prepared.record))
+            .tree_split(s, &c.me, &shape_of(&prepared.record, st.replay.tree_leaves))
             .await?;
         let first = split.batches.first().copied().unwrap_or(0) as usize;
         let (head, left) = c.adds.split_at(first.min(c.adds.len()));
@@ -1321,7 +1377,7 @@ impl PqChat {
             (prepared, head_confirmed, _) =
                 self.tree_built(s, st, &quoted, head, leaf, false).await?;
             split = self
-                .tree_split(s, &c.me, &shape_of(&prepared.record))
+                .tree_split(s, &c.me, &shape_of(&prepared.record, st.replay.tree_leaves))
                 .await?;
         }
         let plan = split.plans.first().cloned().unwrap_or_else(one_tx);
@@ -1368,7 +1424,7 @@ impl PqChat {
         leaf: u32,
     ) -> Result<TreeSplit, PqChatError> {
         let (prepared, _, form) = self.tree_built(s, st, c, &c.adds, leaf, true).await?;
-        let shape = shape_of(&prepared.record);
+        let shape = shape_of(&prepared.record, st.replay.tree_leaves);
         let mut split = self.tree_split(s, &c.me, &shape).await?;
         if prepared.record.get("pathless") == Some(&json!(true)) {
             // the path-less delta §6.5, §9: the quote names both prices, this one and "add and refresh"'s
@@ -1380,7 +1436,7 @@ impl PqChat {
             // path-less Add that fits
             split.refresh = match self.tree_built(s, st, &refresh, &c.adds, leaf, true).await {
                 Ok((path, _, _)) => self
-                    .tree_split(s, &c.me, &shape_of(&path.record))
+                    .tree_split(s, &c.me, &shape_of(&path.record, st.replay.tree_leaves))
                     .await
                     .ok()
                     .map(|x| x.plans),
@@ -1496,6 +1552,10 @@ impl PqChat {
         leaf: u32,
         preview: bool,
     ) -> Result<(pt::PqTreeCommit, bool, Result<(), &'static str>), PqChatError> {
+        // ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 author
+        if st.replay.tree_leaves > 512 && self.signer_kind(&c.me)? == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
         // C33: the device seals the info in force when it holds it, else the marker; a new info after a gap (the device
         // holds none in force) is the admin's reviewed action only (codex-r3-7), never sealed by itself
         let info = match (&c.info, st.replay.info_to_seal.as_ref()) {
@@ -1651,6 +1711,7 @@ impl PqChat {
             .await?;
         let head = st.ids.last().map(|x| x.to_ascii_lowercase());
         let check = pt::PqPathlessCheck {
+            pathless_adds: r.pathless_adds,
             holds_head: r.holds_head,
             // the SDK's named JSON: a number as a decimal string; anything else counts as owed (the path form)
             owed: at(seen, "owed")
@@ -1691,7 +1752,7 @@ impl PqChat {
         plan: &pt::PqTreePlan,
         payer: &KeyRef,
     ) -> Result<Option<AppCall>, PqChatError> {
-        let shape = shape_of(&c.record);
+        let shape = shape_of(&c.record, 0);
         let fin = self.tree_landed(s, c, false).await?;
         let landed = if fin.complete {
             fin.clone()
@@ -1711,7 +1772,18 @@ impl PqChat {
         };
         let whole = plan.txs.len() == 1 && !landed.record;
         let (item, args) = piece_args(c, &tx, whole)?;
-        match self.net.prepare(&s.chain, &s.home, item, args, payer).await {
+        // the piece's figure from the plan (the chain's tree rows; owner 2026-12-01, the tree-creation ruling); a plan made
+        // without rows has none (the estimate, whole)
+        let prepared = if tx.gas == pt::PqGas::default() {
+            self.net
+                .prepare(&s.chain, &s.home, item, args, payer, None)
+                .await
+        } else {
+            self.net
+                .prepare_measured(&s.chain, &s.home, item, args, payer, tx.gas)
+                .await
+        };
+        match prepared {
             Ok(call) => Ok(Some(call)),
             Err(e) if lost_slot(&e) => Err(PqChatError::TreeStale),
             Err(e) => Err(e),
@@ -1729,7 +1801,7 @@ impl PqChat {
         latest: bool,
     ) -> Result<PqTreeLanded, PqChatError> {
         let eid = &c.epoch_id;
-        let shape = shape_of(&c.record);
+        let shape = shape_of(&c.record, 0);
         let read = |item: &'static str, args: Value| async move {
             if latest {
                 self.net.read_latest(&s.chain, &s.home, item, args).await
@@ -1753,9 +1825,10 @@ impl PqChat {
             return Ok(l);
         }
         let list = read("IPqChatTreeViews.pathListOf", json!({ "epochId": eid })).await?;
-        l.list = at(&list, "ctTargets")
+        // ARCH-POS-0033: the landed pages, in order (`pathListOf` concatenates them)
+        l.list_pages = at(&list, "ctTargets")
             .as_array()
-            .is_some_and(|v| !v.is_empty());
+            .map_or(0, |v| v.len().div_ceil(pt::PATH_PAGE) as u64);
         let keys = read("IPqChatTreeViews.pathKeys", json!({ "epochId": eid })).await?;
         l.keys = at(&keys, "0").as_array().is_some_and(|v| !v.is_empty());
         for (i, x) in l.cts.iter_mut().enumerate() {
@@ -1822,6 +1895,7 @@ impl PqChat {
         payer: &KeyRef,
     ) -> Result<TreeExitWrite, PqChatError> {
         self.exit_epoch(s, epoch_id).await?;
+        self.tree_signer_fits(s, me).await?;
         let tree_id = self.tree_id(s).await?;
         let p = self
             .app
@@ -1889,6 +1963,10 @@ impl PqChat {
         if members.is_empty() || members.len() > TREE_CHANGES_MAX {
             return Err(PqChatError::MembersInvalid);
         }
+        let st = self.tree_signer_fits(s, me).await?;
+        if st > 512 && members.len() > TREE_CHANGES_MAX_1024 {
+            return Err(PqChatError::MembersInvalid);
+        }
         let named = self.exit_epoch(s, epoch_id).await?;
         let tree_id = self.tree_id(s).await?;
         let p = self
@@ -1907,6 +1985,28 @@ impl PqChat {
             .map_err(sdk)?;
         self.tree_exit(s, me, "IPqChat.treeRemove", "r", p, payer)
             .await
+    }
+
+    /// ARCH-POS-0033 (owner 2026-11-30): the session's `treeLeaves`; a tree record of a session of 1,024 by an ML-DSA-87
+    /// signer is `TreeSigner` (the contract's `PqChatTreeSigner`), nothing signed.
+    async fn tree_signer_fits(&self, s: &SessionRef, me: &Me) -> Result<u32, PqChatError> {
+        let v = self
+            .home_read(
+                s,
+                "IPqChat.sessionOf",
+                json!({ "sessionId": s.session_id.to_ascii_lowercase() }),
+            )
+            .await?;
+        let z = at(at(&v, "s"), "treeLeaves");
+        let size = z
+            .as_str()
+            .and_then(|x| x.parse::<u32>().ok())
+            .or_else(|| z.as_u64().and_then(|x| u32::try_from(x).ok()))
+            .ok_or(PqChatError::Internal)?;
+        if size > 512 && self.signer_kind(me)? == "mldsa87" {
+            return Err(PqChatError::TreeSigner);
+        }
+        Ok(size)
     }
 
     async fn tree_id(&self, s: &SessionRef) -> Result<String, PqChatError> {
@@ -2104,8 +2204,9 @@ fn strings(v: &Value) -> Value {
     }
 }
 
-/// The planner's shape of a commit record.
-fn shape_of(rec: &Value) -> PqCommitShape {
+/// The planner's shape of a commit record in a session of `leaves` (its `treeLeaves`, which caps the Adds per commit,
+/// ARCH-POS-0033; 0 where only the pieces are planned, which the size does not change).
+fn shape_of(rec: &Value, leaves: u32) -> PqCommitShape {
     let n = |k: &str| {
         rec.get(k)
             .and_then(Value::as_array)
@@ -2121,6 +2222,7 @@ fn shape_of(rec: &Value) -> PqCommitShape {
         cts: rec.get("ctCount").and_then(Value::as_u64).unwrap_or(0),
         keys: n("nodeKeyHashes"),
         adds: n("adds"),
+        leaves,
     }
 }
 
@@ -2138,6 +2240,10 @@ fn piece_args(
         v.get(a..b).map(|s| s.to_vec()).ok_or(PqChatError::Internal)
     };
     Ok(match t.entry {
+        // ARCH-POS-0033: `commit` refuses a list longer than a page inline; such a list goes by `addPathList` pages
+        "commit" if whole && c.ct_targets.len() > pt::PATH_PAGE => {
+            return Err(PqChatError::Internal)
+        }
         "commit" if whole => (
             "IPqChat.commit",
             json!({"c": strings(&c.record), "ctTargets": strings(&json!(c.ct_targets)), "ctHashes": c.ct_hashes,
@@ -2147,10 +2253,7 @@ fn piece_args(
             "IPqChat.commit",
             json!({"c": strings(&c.record), "ctTargets": [], "ctHashes": [], "nodeKeys": [], "cts": [], "wraps": [], "sig": sig}),
         ),
-        "addPathList" => (
-            "IPqChat.addPathList",
-            json!({"epochId": c.epoch_id, "ctTargets": strings(&json!(c.ct_targets)), "ctHashes": c.ct_hashes}),
-        ),
+        "addPathList" => ("IPqChat.addPathList", list_page(c, t.first)?),
         "addPathKeys" => (
             "IPqChat.addPathKeys",
             json!({"epochId": c.epoch_id, "nodeKeys": keys}),
@@ -2164,6 +2267,27 @@ fn piece_args(
             json!({"epochId": c.epoch_id, "first": t.first.to_string(), "wraps": strings(&json!(range(&c.wraps)?))}),
         ),
     })
+}
+
+/// Page `page` of the signed commit's list (ARCH-POS-0033): its entries `page * PATH_PAGE..`, the last page fewer, with every
+/// page's hash; a page past the list is `Internal`.
+fn list_page(c: &PqTreeCommitSigned, page: u64) -> Result<Value, PqChatError> {
+    let n = c.ct_targets.len();
+    let a = usize::try_from(page)
+        .ok()
+        .and_then(|p| p.checked_mul(pt::PATH_PAGE))
+        .filter(|a| *a < n)
+        .ok_or(PqChatError::Internal)?;
+    let b = n.min(a + pt::PATH_PAGE);
+    let (targets, hashes) = (
+        c.ct_targets.get(a..b).ok_or(PqChatError::Internal)?,
+        c.ct_hashes.get(a..b).ok_or(PqChatError::Internal)?,
+    );
+    let pages = c.page_hashes().map_err(sdk)?;
+    Ok(
+        json!({"epochId": c.epoch_id, "page": page.to_string(), "pageHashes": pages,
+        "ctTargets": strings(&json!(targets)), "ctHashes": hashes}),
+    )
 }
 
 #[cfg(test)]

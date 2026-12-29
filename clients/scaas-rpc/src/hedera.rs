@@ -8,14 +8,23 @@ use alloy::primitives::B256;
 use alloy::providers::Provider;
 use serde_json::Value;
 
+/// The Relay's code ("Transaction rejected") for a transaction it has a record of, but no receipt.
+const NO_RECEIPT: i64 = -32003;
+
 impl EvmPool {
-    /// The Relay's receipt of `hash` as sent (`null`: none yet), from endpoint 0.
+    /// The Relay's receipt of `hash` as sent (`null`: none yet), from endpoint 0. The Relay answers -32003 for a transaction whose
+    /// record names no block: rejected by consensus before it ran, not in the mirror node's block yet, or timed out. Its nonce is
+    /// unused or its receipt still to come, so that is none yet, never a failed read.
     pub async fn first_relay_receipt(&self, hash: B256) -> Result<Value, RpcError> {
-        self.first_provider()
+        let read = self
+            .first_provider()
             .await?
             .raw_request("eth_getTransactionReceipt".into(), (hash,))
-            .await
-            .map_err(|e| first_err(&e))
+            .await;
+        match read {
+            Err(e) if e.as_error_resp().is_some_and(|r| r.code == NO_RECEIPT) => Ok(Value::Null),
+            r => r.map_err(|e| first_err(&e)),
+        }
     }
 
     /// Whether endpoint 0 knows transaction `hash`.

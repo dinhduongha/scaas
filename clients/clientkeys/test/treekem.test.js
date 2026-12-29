@@ -2,19 +2,23 @@
 // PqChat TreeKEM, T1b (src/treekem.js; spec docs/superpowers/specs/2026-11-23-pqchat-treekem.md §5, §8, §10): the path secrets,
 // node keys, ps[0] over its context, the path ciphertext, the schedule without init, K, the tree wrap, the info and the marker,
 // creation in order, replay, the joiner, healing, the compromise warning, the checkpoint, the info in force, and the refusals
-// each with its positive twin; the rows of smartcontracts/vectors/pqchat/tree-secrets.json. UNAUDITED.
+// each with its positive twin; the rows of smartcontracts/vectors/pqchat/tree-secrets/. UNAUDITED.
 import { test, before } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcmsiv } from "@noble/ciphers/aes.js";
 import * as f from "../scripts/treekem-fixture.mjs";
+import * as ts from "../scripts/tree-secrets-files.mjs";
 import * as tk from "../src/treekem.js";
 import * as tr from "../src/pqchat-tree.js";
 import * as pc from "../src/pqchat.js";
 import { kemKeyFromSeed } from "../src/kem.js";
-import { hex, keccak_256, utf8ToBytes, concatBytes, abiEncode, fromHex, jsonParse } from "../src/bytes.js";
+import { hex, keccak_256, utf8ToBytes, concatBytes, abiEncode, fromHex, jsonStringify } from "../src/bytes.js";
 
 const sc = tk.PQCHAT_TREE;
 const Z32 = f.Z32;
@@ -1113,9 +1117,79 @@ test("receipts (R11): a tree session sends none automatically, whatever the stor
 
 // ------------------------------------------------------------------ the frozen rows
 
-const V = jsonParse(readFileSync(new URL("../../../smartcontracts/vectors/pqchat/tree-secrets.json", import.meta.url)));
+const TS = fileURLToPath(new URL("../../../smartcontracts/vectors/pqchat/tree-secrets", import.meta.url));
+const V = ts.read(TS);
 
-test("tree-secrets.json: secrets, pathCt and schedule rows recomputed from their inputs", () => {
+test("tree-secrets/: every file read once, each the table's row as written (ARCH-POS-41)", () => {
+  const files = ts.split(V);
+  const onDisk = ["fixtures.json", ...ts.PARTS.flatMap(([p]) => readdirSync(join(TS, p)).map((f) => `${p}/${f}`))];
+  assert.deepEqual(files.map(([f]) => f).sort(), onDisk.sort());
+  for (const [f, doc] of files) assert.equal(jsonStringify(doc, null, 2) + "\n", readFileSync(join(TS, f), "utf8"), f);
+});
+
+test("tree-secrets/: the writer refuses a bad table before the old files go (review X-8)", () => {
+  const tmp = mkdtempSync(join(tmpdir(), "tree-secrets-w-"));
+  try {
+    writeFileSync(join(tmp, "fixtures.json"), "old");
+    const put = (f, doc) => {
+      mkdirSync(join(tmp, f, ".."), { recursive: true });
+      writeFileSync(join(tmp, f), JSON.stringify(doc));
+    };
+    const twice = { x: 1, scenarios: [{ name: "a" }, { name: "A" }], lies: [] };
+    assert.throws(() => ts.replace(tmp, twice, put), /slug "a" empty or twice/);
+    assert.equal(readFileSync(join(tmp, "fixtures.json"), "utf8"), "old");
+    ts.replace(tmp, { x: 1, scenarios: [{ name: "a" }], lies: [] }, put); // the control
+    assert.deepEqual(readdirSync(tmp, { recursive: true }).sort(), [
+      "fixtures.json",
+      "lies",
+      "scenarios",
+      "scenarios/00-a.json",
+    ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("tree-secrets/: a gap, a duplicate number, a renamed row and a twice-used slug are refused", () => {
+  assert.equal(ts.slug("A (§14) b--C"), "a-14-b-c");
+  const tmp = mkdtempSync(join(tmpdir(), "tree-secrets-"));
+  const lay = (scenarios) => {
+    rmSync(tmp, { recursive: true, force: true });
+    for (const d of ["scenarios", "lies"]) mkdirSync(join(tmp, d), { recursive: true });
+    writeFileSync(join(tmp, "fixtures.json"), '{"pathless": {}}');
+    for (const [f, name] of scenarios) writeFileSync(join(tmp, "scenarios", f), JSON.stringify({ name }));
+  };
+  try {
+    lay([
+      ["00-a.json", "a"],
+      ["01-b.json", "b"],
+    ]);
+    assert.deepEqual(
+      ts.read(tmp).scenarios.map((r) => r.name),
+      ["a", "b"],
+    ); // the control
+    lay([
+      ["00-a.json", "a"],
+      ["02-b.json", "b"],
+    ]);
+    assert.throws(() => ts.read(tmp), /02-b\.json is not 01-b\.json/);
+    lay([
+      ["00-a.json", "a"],
+      ["00-b.json", "b"],
+    ]);
+    assert.throws(() => ts.read(tmp), /00-b\.json is not 01-b\.json/);
+    lay([
+      ["00-a.json", "a"],
+      ["01-b.json", "c"],
+    ]);
+    assert.throws(() => ts.read(tmp), /01-b\.json is not 01-c\.json/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  assert.throws(() => ts.split({ scenarios: [{ name: "x y" }, { name: "X-Y" }], lies: [] }), /twice/);
+});
+
+test("tree-secrets/: secrets, pathCt and schedule rows recomputed from their inputs", () => {
   for (const r of V.secrets) {
     const ps = tk.pathSecrets(sc, r.ps0, r.ps.length - 1);
     assert.deepEqual(ps.map(hex), r.ps);
@@ -1147,7 +1221,7 @@ test("tree-secrets.json: secrets, pathCt and schedule rows recomputed from their
   }
 });
 
-test("tree-secrets.json pathless rows: addNonce (try 0, 1) and the add-joiner by hand, the twins, the exit's next, W(N)", () => {
+test("tree-secrets/ pathless rows: addNonce (try 0, 1) and the add-joiner by hand, the twins, the exit's next, W(N)", () => {
   const P = V.pathless;
   for (const r of P.addNonce) {
     const want = [0, 1].map((t) => {
@@ -1282,7 +1356,7 @@ test("path-less Adds: the head handle is the record's parent (claude-19); the bo
   tr.judgeCommit(t0, after, ok.record, prep.admins);
 });
 
-test("tree-secrets.json scenario rows: every step's record, pieces and tree hash land on a home rebuilt from the file, and every member's replay gives the K of the row", () => {
+test("tree-secrets/ scenario rows: every step's record, pieces and tree hash land on a home rebuilt from the file, and every member's replay gives the K of the row", () => {
   for (const sRow of V.scenarios) {
     const h = tk.newHome({
       genesis: {
@@ -1425,6 +1499,7 @@ test("F-3 of the path-less delta (the path-less review's C-2 = G-1): a resume pa
     tag: "t/resume-review",
     creator: "A",
     nonce: 72,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,
@@ -1509,6 +1584,10 @@ test("C-1: a key no signed tree hash covers is authenticated by its registry rec
   // another key under D's signature (the record does not authenticate it), D's signature of another version
   refused("TreeKemRecord", () => build({ kemPk: f.deviceOf("H").kemPk, sig: f.kemRecOf("D").sig }));
   refused("TreeKemRecord", () => build({ kemPk: D.kemPk, sig: f.kemRecOf("D2").sig }));
+  // CTR-UA-0079: a key the public check refuses (bit 255 of pk_X) by that refusal's name, not as a record that is not authentic
+  const high = fromHex(D.kemPk);
+  high[1600] |= 0x80;
+  refused("KemCheck", () => build({ kemPk: hex(high), sig: f.kemRecOf("D").sig }));
   // creation: a member's key authenticated the same way
   const session = { ...w.genesis.record };
   delete session.wrapHashes;
@@ -1539,10 +1618,10 @@ test("C-1: a key no signed tree hash covers is authenticated by its registry rec
   assert.ok(bounded(510).sessionId);
 });
 
-test("C-6: an exit count above EXITS_MAX is refused before any record is read (ua-rs's bound, 544)", () => {
+test("C-6: an exit count above the exits' bound is refused before any record is read (ua-rs's bound, 544 at 512)", () => {
   const w = f.smallScenario("small");
   for (const [n, want] of [
-    [tk.EXITS_MAX + 1, "TreeReadCorrupted"],
+    [tk.exitsMax(512) + 1, "TreeReadCorrupted"],
     [0, null],
   ]) {
     const rd = f.lyingReader(w, { "leaveCount(1)": n });
@@ -1584,6 +1663,11 @@ test("a version-0 KEM key by the registration's proof of possession (fix check C
     refused("TreeKemRecord", () => tk.recordKey(other.ua, 0, rec, uaRecordOf));
     refused("TreeKemRecord", () => tk.recordKey(g.ua, 1, rec, uaRecordOf));
   }
+  // CTR-UA-0079: a registration in full over a key the public check refuses answers that check
+  const high = fromHex(key);
+  high[1600] |= 0x80;
+  const kemPk = hex(high);
+  refused("KemCheck", () => tk.recordKey(g.ua, 0, { kemPk, attrs: { ...g.attrs, kemPk }, pop: g.pop }, uaRecordOf));
   // a reader with no registration for the UA (`registrationOf` null): refused
   refused("TreeKemRecord", () => tk.recordKey(g.ua, 0, { kemPk: key }, uaRecordOf));
 });
@@ -1593,6 +1677,7 @@ test("fable-C-10 of the path-less review: a device with a random key reads its o
     tag: "t/random-own",
     creator: "A",
     nonce: 73,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,
@@ -1616,6 +1701,7 @@ test("the path-less re-check's R-1: a resume keeps the compromise warnings, as a
     tag: "t/resume-warning",
     creator: "A",
     nonce: 74,
+    groupMode: 2,
     admins: ["A"],
     members: ["A", "B", "C"],
     info: f.INFO.I1,

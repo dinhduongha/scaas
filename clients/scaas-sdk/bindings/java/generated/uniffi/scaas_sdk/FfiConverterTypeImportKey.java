@@ -10,7 +10,8 @@ public enum FfiConverterTypeImportKey implements FfiConverterRustBuffer<ImportKe
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterTypeSecretBytes.INSTANCE.read(buf),
-      FfiConverterTypeSecretBytes.INSTANCE.read(buf)
+      FfiConverterTypeSecretBytes.INSTANCE.read(buf),
+      FfiConverterOptionalTypeSecretBytes.INSTANCE.read(buf)
     );
   }
 
@@ -20,7 +21,8 @@ public enum FfiConverterTypeImportKey implements FfiConverterRustBuffer<ImportKe
             FfiConverterString.INSTANCE.allocationSize(value.seed()) +
             FfiConverterString.INSTANCE.allocationSize(value.network()) +
             FfiConverterTypeSecretBytes.INSTANCE.allocationSize(value.secret()) +
-            FfiConverterTypeSecretBytes.INSTANCE.allocationSize(value.vaultPassphrase())
+            FfiConverterTypeSecretBytes.INSTANCE.allocationSize(value.vaultPassphrase()) +
+            FfiConverterOptionalTypeSecretBytes.INSTANCE.allocationSize(value.keyPassphrase())
       );
   }
 
@@ -30,6 +32,7 @@ public enum FfiConverterTypeImportKey implements FfiConverterRustBuffer<ImportKe
       FfiConverterString.INSTANCE.write(value.network(), buf);
       FfiConverterTypeSecretBytes.INSTANCE.write(value.secret(), buf);
       FfiConverterTypeSecretBytes.INSTANCE.write(value.vaultPassphrase(), buf);
+      FfiConverterOptionalTypeSecretBytes.INSTANCE.write(value.keyPassphrase(), buf);
   }
 }
 

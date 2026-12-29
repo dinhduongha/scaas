@@ -146,7 +146,7 @@ The regulated public kinds (Normal and Wrapped regulated tokens), their shared b
 **Gate evidence at the tag (read for what was run; a green gate proves nothing by itself):**
 - the tag's closing gate summary under `T/smartcontracts/evm/runs/` (every forge directory at the default set, the set-sensitive tests at the other three sets)
 - `T/smartcontracts/evm/runs/2026-11-15-3zh-core-g2.txt`, `2026-11-15-burner-wrap-caps.txt`, `2026-11-15-pqz-three-keys-round/summary.txt`, `2026-11-13-fix3-chainuid/summary.txt`, `2026-11-14-msig-members/mutants.txt`, `2026-11-15-3zh-mldsa.txt`
-- `T/smartcontracts/evm/size-baseline.json` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
+- `T/smartcontracts/evm/size-baseline/` with `T/scripts/size_gate.py` (the size ratchet, ceiling 64 KiB)
 
 **Dimension table** (ARCH-POS-0022, `T/docs/review.md` §1; added 2026-11-24). Apply every dimension within this unit's
 scope; each row says what to hunt here. A row marked `N/A` gives its reason and stays. Every finding names its dimension
@@ -156,7 +156,7 @@ number (section 9).
 |---|---|---|
 | 1 | Conformance | CTR-AS-0007, -0017, CTR-GOV-0003, -0016, -0017, -0020, -0028 to -0030 and the F-01 Change against `src/regulated/` (the public kinds); spec `2026-11-05-regulated-kinds.md`, `2026-11-05-pay-meta-tax.md`; `asset-suite.md` §2 BUILT rows with tests. |
 | 2 | Cryptography | Typehash and domain of every regulated typed op (compliance setters, KYC provider, tax, operator transfer) and their binding to `chainUid`; the router ops signing the word; no other cryptography in this unit. |
-| 3 | Security | Leads within the unit: flags 5-9 (FREEZE, FORCE, PAUSE, ALLOWLIST, DENYLIST) on every path that moves value, `mtx*` and UA paths, modules, wrap / unwrap; role rights per bit, contract-only bits held only by contracts or `msig`; `BURNER` only on the holder's own balance; grants and `grantDelay`; front-running a compliance change. |
+| 3 | Security | Leads within the unit: flags 5-9 (FREEZE, FORCE, PAUSE, ALLOWLIST, DENYLIST) on every path that moves value, `mtx*` and UA paths, modules, wrap / unwrap; role rights per bit, contract-only bits held only by contracts or `msig` (the built rule this unit is checked against; [CTR-GOV-0038](../../decisions/CTR-GOV-0038.md), SPECIFIED, replaces it); `BURNER` only on the holder's own balance; grants and `grantDelay`; front-running a compliance change. |
 | 4 | Rules that do not bend | Relayable `mtx*` with fee 0; explicit parameters; no 7702 path in role checks; one rule on every chain; nothing upgradable (one implementation per kind, CTR-GOV-0003). |
 | 5 | Secrets and privacy | Compliance keyed by `bytes32` (CTR-AS-0007): what the registry reveals about holders; business identifiers in clear in tax and pay records (ARCH-POS-0017). |
 | 6 | Robustness and denial of service | Allow / deny lists without bound, a compliance hook that reverts for everyone, tax rounding that blocks small transfers. |

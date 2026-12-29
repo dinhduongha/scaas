@@ -1,0 +1,7 @@
+# t17 mutants at commit 14d8ebf72 (name | outcome | test)
+add-schedule.py --fndsa-multi alone replacing the default op 7 rows | killed | python3 -I pqz-core/nethermind/chain/add-schedule.py --check
+a row not the run's (k 6 one step lower) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi scripts/capped pqz-core/nethermind/run-tests.sh
+a self-test price not the run's | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi scripts/capped pqz-core/nethermind/run-tests.sh
+another key moved with the rows (fndsa1024Gas lowered) | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi scripts/capped pqz-core/nethermind/run-tests.sh
+the schedule at the pool schedule's timestamp | killed | PQZ_TEST_FILTER=Name=Installed_schedule_activates_fndsa_multi scripts/capped pqz-core/nethermind/run-tests.sh
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

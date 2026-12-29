@@ -24,7 +24,7 @@ for j in "${JARS[@]}"; do
         tools="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/scratchpad/tools/jars"
         local_copy=$(find "$tools" "$HOME/.m2/repository/${path%/*}" "$HOME/.gradle/caches/modules-2/files-2.1" -name "${path##*/}" \
             2>/dev/null | head -1 || true)
-        if [ -n "$local_copy" ]; then cp "$local_copy" "$f"; else curl -fsSL -o "$f" "https://repo1.maven.org/maven2/$path"; fi
+        if [ -n "$local_copy" ]; then cp "$local_copy" "$f"; else curl -fsSL --retry 8 --retry-all-errors --retry-delay 5 -o "$f" "https://repo1.maven.org/maven2/$path"; fi
     fi
     echo "$sum  $f" | sha256sum -c --quiet - || { echo "[kotlin] FAIL $f is not the pinned jar" >&2 && rm -f "$f" && exit 1; }
     cp+=("$f")

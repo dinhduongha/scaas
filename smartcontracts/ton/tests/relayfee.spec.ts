@@ -3,7 +3,7 @@
 import { Address, beginCell, Cell, Dictionary, toNano } from "@ton/core";
 import { internal } from "@ton/sandbox";
 import "@ton/test-utils";
-import { ScaasJettonWallet, storeSignedOp } from "./wrappers";
+import { routerCodes, ScaasJettonWallet, storeSignedOp } from "./wrappers";
 import { ScaasDex } from "./wrappers";
 import { RelayExecutor } from "./wrappers";
 import {
@@ -20,6 +20,9 @@ import {
 } from "./wrappers";
 import { ActFail } from "./wrappers";
 import { Mandate } from "./wrappers";
+import { execFileSync } from "child_process";
+import { readdirSync, readFileSync } from "fs";
+import { join } from "path";
 import { DOMAIN, setup, signedPay, Subject } from "./fixture";
 import { metaOpCell, MetaOpFields, OP, randomU256, stateInitCell, subject, tonConnectAuth } from "./helpers";
 
@@ -77,6 +80,7 @@ async function ctx() {
       to?: Address;
       extra?: bigint;
       forwardTon?: bigint;
+      params?: Cell | null;
     } = {},
   ) {
     const op = metaOpCell({
@@ -100,7 +104,7 @@ async function ctx() {
           $$type: "SignedOp",
           op,
           auth,
-          params: null,
+          params: o.params ?? null,
           stateInit: s.stateInit,
           responseDestination: response,
           forwardTon: o.forwardTon ?? 0n,
@@ -227,6 +231,53 @@ function escrowKey(from: Address, ref: bigint) {
   return BigInt("0x" + beginCell().storeAddress(from).storeUint(ref, 256).endCell().hash().toString("hex"));
 }
 
+/// The gas constants of the contracts' sources (relay-shared.tolk, common.tolk) and the step each one prices, by the
+/// receiving contract (its build name) and the incoming opcode; a bounced message is the executor's bounce handler.
+const GAS = Object.fromEntries(
+  ["relay-shared", "common"].flatMap((f) =>
+    [
+      ...readFileSync(join(__dirname, "..", "contracts", `${f}.tolk`), "utf8").matchAll(/^const (\w+_GAS) = (\d+)/gm),
+    ].map((m) => [m[1], Number(m[2])]),
+  ),
+);
+const STEP: Record<string, string> = {
+  "relayfee 5b0a1d30": "ROUTER_CALL_GAS",
+  "relayfee 7362d09c": "ROUTER_NOTE_GAS",
+  "relayfee 5b0a1d34": "ROUTER_SETTLE_GAS",
+  "jetton-wallet f8a7ea5": "WALLET_GAS",
+  "jetton-wallet 178d4519": "WALLET_GAS",
+  "relay-executor 5b0a1d33": "EXEC_GAS",
+  "relay-executor bounced 5b0a1d32": "EXEC_BOUNCE_GAS",
+  "relay-executor 5b0a1d35": "ACK_GAS",
+  "jetton-wallet 5b0a1d32": "PROBE_GAS",
+};
+
+/// Every transaction of `txs` whose step has a constant uses at most that constant, and every step above ran.
+async function gasUnderConstants(bc: any, txs: any[]) {
+  const names: Record<string, string> = {};
+  const dir = join(__dirname, "..", "build");
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".json"))) {
+    const j = JSON.parse(readFileSync(join(dir, f), "utf8"));
+    names[Cell.fromBase64(j.codeBoc64).hash().toString("hex")] = j.name;
+  }
+  const seen = new Set<string>();
+  for (const t of txs) {
+    const d = t.description;
+    if (d?.type !== "generic" || d.computePhase?.type !== "vm" || t.inMessage?.info?.type !== "internal") continue;
+    const a = (await bc.getContract(t.inMessage.info.dest)).accountState;
+    const who = a?.type === "active" ? names[a.state.code!.hash().toString("hex")] : undefined;
+    const s = t.inMessage.body.beginParse();
+    const bounced = t.inMessage.info.bounced;
+    if (bounced) s.skip(32);
+    const key = `${who} ${bounced ? "bounced " : ""}${s.remainingBits >= 32 ? s.loadUint(32).toString(16) : "empty"}`;
+    const k = STEP[key];
+    if (!k) continue;
+    seen.add(key);
+    expect({ step: key, gas: Number(d.computePhase.gasUsed) <= GAS[k] }).toEqual({ step: key, gas: true });
+  }
+  expect([...seen].sort()).toEqual(Object.keys(STEP).sort());
+}
+
 describe("relay-fee escrow router (CTR-MTX-27, TON)", () => {
   it("release on the served entry's acknowledgment, before the probe's bounce", async () => {
     const c = await ctx();
@@ -257,6 +308,8 @@ describe("relay-fee escrow router (CTR-MTX-27, TON)", () => {
     ).toBe(true);
     expect(ev.amount).toBe(FEE);
     expect(c.refunded(r.transactions)).toHaveLength(0);
+    // review T-3: every step's compute gas is under the constant the router prices it with (the source's own values)
+    await gasUnderConstants(c.bc, r.transactions);
     // the router keeps this escrow's rent, never less than it had (minor 3)
     console.log("router TON", (ton1 - ton0).toString());
     expect(ton1 >= ton0 && ton1 - ton0 < toNano("0.01")).toBe(true);
@@ -645,6 +698,25 @@ describe("relay-fee escrow router (CTR-MTX-27, TON)", () => {
     expect(await c.relayerBalance()).toBe(FEE);
     expect(await c.routerBalance()).toBe(0n);
     expect(await c.state(c.alice.address, ref)).toBe(0n);
+    // the restore is read from our wallet's bounce only: the bounce of this second settlement transfer, sent by a
+    // stranger, restores nothing (review T-6)
+    const transfer = again.transactions
+      .flatMap((t: any) => [...t.outMessages.values()])
+      .find(
+        (m: any) => m.info.type === "internal" && m.info.src.equals(c.router.address) && opOf(m.body) === 0x0f8a7ea5,
+      )!.body;
+    const forged = beginCell().storeUint(0xffffffff, 32).storeSlice(transfer.beginParse()).endCell();
+    await c.bc.sendMessage(
+      internal({
+        from: c.mallory.address,
+        to: c.router.address,
+        value: toNano("0.05"),
+        bounce: false,
+        bounced: true,
+        body: forged,
+      }),
+    );
+    expect(await c.state(c.alice.address, ref)).toBe(0n);
   });
 
   it("second RelayCall for a pending (payer, ref) refused; another payer on the same target is not blocked", async () => {
@@ -894,6 +966,97 @@ describe("relay-fee escrow router (CTR-MTX-27, TON)", () => {
     const codes = await c.router.getGetCodes();
     expect(BigInt("0x" + init.code.hash().toString("hex"))).toBe(codes.wallet);
     expect(codes.mandate).not.toBe(codes.wallet);
+  });
+
+  it("every contract's code set fixed at deploy reads back equal to the deployer's builder (scripts/codes.js, review T-4)", async () => {
+    const c = await ctx();
+    const want = JSON.parse(
+      execFileSync(process.execPath, [join(__dirname, "..", "scripts", "codes.js")], { encoding: "utf8" }),
+    );
+    const n = (x: string | number) => BigInt(x);
+    expect(await c.router.getGetCodeSet()).toEqual({
+      walletHash: n(want.wallet.hash),
+      walletDepth: n(want.wallet.depth),
+      walletCells: n(want.wallet.cells),
+      walletBits: n(want.wallet.bits),
+      mandateHash: n(want.mandate),
+      executorHash: n(want.executor),
+    });
+    const dex = c.bc.openContract(
+      await ScaasDex.fromInit(
+        c.admin.address,
+        0n,
+        Dictionary.empty(),
+        Dictionary.empty(),
+        Dictionary.empty(),
+        Dictionary.empty(),
+      ),
+    );
+    await dex.send(c.admin.getSender(), { value: toNano("0.1") }, null);
+    const mandate = c.bc.openContract(
+      await Mandate.fromInit(
+        c.carol.address,
+        c.token.address,
+        {
+          $$type: "MandateState",
+          revoked: false,
+          periodStart: 0n,
+          spent: 0n,
+          balance: 0n,
+          terms: { $$type: "MandateTerms", perPayment: 1n, perPeriod: 1n, periodSeconds: 1n, expiresAt: 1n },
+          ownerPubkey: 1n,
+          delegatePubkey: 1n,
+        },
+        Dictionary.empty(),
+        Dictionary.empty(),
+        Dictionary.empty(),
+        0n,
+        Dictionary.empty(),
+      ),
+    );
+    await mandate.send(c.admin.getSender(), { value: toNano("0.1") }, null);
+    for (const x of [dex, mandate])
+      expect(await x.getGetCodeSet()).toEqual({ hash: n(want.wallet.hash), depth: n(want.wallet.depth) });
+    expect(Cell.fromBoc(Buffer.from(want.routerCodes, "hex"))[0].equals(routerCodes())).toBe(true);
+  });
+
+  it("a served call of at most MAX_CALL_CELLS distinct cells is released; one cell more is refused before escrow (review T-1)", async () => {
+    // A set_key clear ignores `params`, so unused cells there only cost the router and the executor gas per cell: the
+    // router refuses the call above the bound, where the measured gas constants still hold.
+    const MAX_CALL_CELLS = 64;
+    const c = await ctx();
+    const cells = (x: Cell, seen = new Set<string>()): number => {
+      const h = x.hash().toString("hex");
+      if (seen.has(h)) return 0;
+      seen.add(h);
+      return 1 + x.refs.reduce((n, r) => n + cells(r, seen), 0);
+    };
+    const chain = (k: number) => {
+      let p: Cell | null = null;
+      for (let i = 0; i < k; i++) {
+        const b = beginCell().storeUint(0x7a11 + i, 32);
+        if (p) b.storeRef(p);
+        p = b.endCell();
+      }
+      return p;
+    };
+    const init = await c.walletInit(c.carol.address);
+    const run = async (n: number) => {
+      const salt = randomU256();
+      const exec = await c.router.getGetExecutor(c.alice.address, salt);
+      const base = cells(c.signedCall(c.carol, c.cw.address, exec));
+      const call = c.signedCall(c.carol, c.cw.address, exec, { params: chain(n - base) });
+      expect(cells(call)).toBe(n);
+      const { ref, body } = await c.relayCall(c.alice, init, call, salt);
+      return { ref, r: await c.send(body) };
+    };
+    const at = await run(MAX_CALL_CELLS);
+    expect(c.paid(at.r.transactions)).toHaveLength(1);
+    const over = await run(MAX_CALL_CELLS + 1);
+    expect(over.r.transactions).toHaveTransaction({ to: c.router.address, success: false, exitCode: E.shape });
+    expect(over.r.transactions).not.toHaveTransaction({ from: c.router.address, to: c.aw.address });
+    expect(await c.state(c.alice.address, over.ref)).toBe(0n);
+    expect(await c.relayerBalance()).toBe(FEE); // the call at the bound only
   });
 
   it("relay ref vectors: every ref of the call is hashed, and the salt and target", async () => {

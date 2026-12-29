@@ -1,0 +1,9 @@
+# zether-prover-audit mutants at commit a9fc4edf5 (name | outcome | test)
+CZT-1: auditor_pop_with_k pub outside hazmat | killed | ../../scripts/capped cargo test --doc api::HAZMAT
+CZT-2: the salt is the raw RNG output again | killed | ../../scripts/capped cargo test --test zether_proofs salt_hedged_against_a_stuck_rng
+CZT-4: the signer gas added with wrapping_add | killed | ../../scripts/capped cargo test --test zether_proofs ua_execute_adds_the_signer_kinds_verify_cap
+CZT-5 (nonces): Nonces::new with fill_bytes | killed | ../../scripts/capped cargo test --test zether_proofs rng_failure_is_an_error
+CZT-5 (salt): draw_salt with fill_bytes | killed | ../../scripts/capped cargo test --test zether_proofs rng_failure_is_an_error
+CZT-5 (encrypt): Fr::rand for r | killed | ../../scripts/capped cargo test --test zether_proofs rng_failure_is_an_error
+CZT-5 (BSGS table): from_bytes samples with fill_bytes | killed | ../../scripts/capped cargo test --lib table_save_load_verify
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

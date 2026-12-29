@@ -1,0 +1,24 @@
+# 5 mutants at commit 0580825cc (name | outcome | test)
+the verifier's keystore granted to the node | killed | python3 -I docker/test_bundle.py static
+the password file granted to the node | killed | python3 -I docker/test_bundle.py static
+the verifier given the password as a variable | killed | python3 -I docker/test_bundle.py static
+a volume shared by both | killed | python3 -I docker/test_bundle.py static
+a user override (root) on the node | killed | python3 -I docker/test_bundle.py static
+read_only removed | killed | python3 -I docker/test_bundle.py static
+a memory limit removed | killed | python3 -I docker/test_bundle.py static
+a health check removed | killed | python3 -I docker/test_bundle.py static
+a health check that always passes | killed | python3 -I docker/test_bundle.py static
+a restart policy without a bound | killed | python3 -I docker/test_bundle.py static
+a variable other than a secret file's path passed to the verifier | killed | python3 -I docker/test_bundle.py static
+a weakening setting's name in the env example | killed | python3 -I docker/test_bundle.py static
+a weakening setting's name in the README | killed | python3 -I docker/test_bundle.py static
+depends_on from the verifier to the node | killed | python3 -I docker/test_bundle.py static
+depends_on from the node to the verifier | killed | python3 -I docker/test_bundle.py static
+a service without a profile | killed | python3 -I docker/test_bundle.py static
+a port on all interfaces | killed | python3 -I docker/test_bundle.py static
+a single-URL variable added | killed | python3 -I docker/test_bundle.py static
+a third service added | killed | python3 -I docker/test_bundle.py static
+a consumer's name in a comment | killed | python3 -I docker/test_bundle.py static
+a literal secret in the compose file | killed | python3 -I docker/test_bundle.py static
+build: added to a service | killed | python3 -I docker/test_bundle.py static
+22 mutants, 22 killed, 0 survived (0 killed elsewhere), 0 not loaded

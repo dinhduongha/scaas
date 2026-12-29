@@ -1,0 +1,6 @@
+# t19 mutants at commit 82ae3b09e (name | outcome | test)
+kat-513's proof changed by a bit (its last byte, in the proof and the input alike) | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test vectors -- --exact known_answers_are_their_fields_and_verify'
+kat-513's expected word flipped | killed | CARGO_BUILD_JOBS=2 cargo test --locked --release --test vectors -- --exact known_answers_are_their_fields_and_verify'
+a k = 10 corpus input written again as another of the 32 | killed | FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact the_corpus_holds_valid_independent_inputs_and_a_long_one'
+the longest of the 32 written again as long.bin | killed | FNDSA_MULTI_CORPUS=$T CARGO_BUILD_JOBS=2 cargo test --locked --release --test corpus -- --ignored --exact the_corpus_holds_valid_independent_inputs_and_a_long_one'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

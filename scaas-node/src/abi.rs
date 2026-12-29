@@ -208,6 +208,8 @@ sol! {
     #[derive(Debug)]
     interface IToken {
         function mtxNonce(address from, uint256 batch) external view returns (uint256);
+        /// `TokenKind`, a constant of the implementation.
+        function kind() external view returns (uint8);
         /// The chain's own digests: a live oracle for the local ones (`tests/e2e.rs`); the node reads neither to run a job.
         function mtxDigest(MetaTransaction m) external view returns (bytes32);
         function mtxTransferDigest(MetaTransfer t) external view returns (bytes32);
@@ -361,7 +363,8 @@ sol! {
     #[derive(Debug)]
     interface IUARegistry {
         struct KemKey { uint8 scheme; bytes mlkemEk; bytes32 x25519; }
-        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; }
+        struct UAPaymentKemAttr { uint8 family; uint64 version; KemKey kem; UASig sig; }
+        struct UAAttrs { bytes pqzKey; bytes32 pqzPopHash; KemKey kem; bytes32 kemPkHash; UAPaymentKemAttr[] paymentKems; }
         struct MsigMember { uint16 kind; bytes32 id; uint16 weight; }
         struct MsigStructure { uint16 threshold; MsigMember[] members; }
         struct WebAuthnKey { bytes32 x; bytes32 y; bytes32 rpIdHash; }
@@ -381,6 +384,8 @@ sol! {
         function registerFrost(uint16 kind, FrostKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function registerBlsMulti(BlsMultiKey key, UAAttrs attrs, bytes pop, bytes pqzPop) external returns (bytes32);
         function setKemKey(bytes32 ua, uint64 version, KemKey kem, UASig sig) external;
+        function setPaymentKemKey(bytes32 ua, uint8 family, uint64 version, KemKey kem, UASig sig) external;
+        function setPaymentRequest(bytes32 ua, uint8 family, bytes32 chainUid, address token, uint32 seq, uint64 kemVersion, bytes32 kemPkHash, uint32 k, bytes aK, UASig sig) external;
         // group 3g (KV-1): the record of a key version; version 0 the key registered later, v >= 1 a rotation
         function storePqzPop(bytes32 ua, uint64 version, bytes pqzPop) external;
         function setPqzKey(bytes32 ua, uint64 version, bytes pqzKey, bytes32 pqzPopHash, UASig sig) external;
@@ -409,7 +414,24 @@ sol! {
         function cacheExpandedKey(uint16 kind, bytes pk, uint256 part) external returns (bytes32);
         function expandedKeyOf(bytes32 ua) external view returns (address[3] memory);
         function uaOf(uint16 kind, bytes keyData) external pure returns (bytes32);
+        /// ZAP-0054: the payment KEM families the registry lists, bit `f` for family `f` (NODE-JOB-0029's entry check).
+        function paymentKemFamilies() external pure returns (uint256);
         error UAKeyNotCached(bytes32 ua);
+        /// CTR-UA-0032: a KEM record's holder, version, and a version-0 fill against the committed hash; CTR-UA-0079: a key the
+        /// registry does not store (its scheme byte, its length, the public key check).
+        error UAKemHolder(bytes32 ua);
+        error UAKemVersion(bytes32 ua, uint64 version);
+        error UAKemKeyHash(bytes32 ua);
+        error UAKemScheme(uint8 scheme);
+        error UAKemKeyLength(uint256 length);
+        error UAKemCheck();
+        error UAPaymentRequestVersion(bytes32 ua, uint64 kemVersion);
+        error UAPaymentRequestSeq(uint32 seq);
+        error PaymentKemFamily(uint8 family);
+        error UAPaymentRequestChain(bytes32 chainUid);
+        error UAPaymentRequestToken();
+        error UAPaymentRequestKey(bytes32 kemPkHash);
+        error UAPaymentRequestLength(uint256 length);
         /// The holding generation refuses the cache of `kind` (not ML-DSA, disabled, a part past the last, or its verifier
         /// has a precompile): NODE-JOB-0029's `UA_KEY_NOT_CACHEABLE`.
         error UAKeyCache(uint16 kind);
@@ -441,6 +463,43 @@ sol! {
         error AuditorEpochMismatch(uint32 expected, uint32 got);
         error AuditorKeyInvalid();
         error AuditorConsentInvalid();
+        // ABS-0003 to ABS-0015: the list, the assignments and a payment's named auditor
+        error AuditorNotListed(bytes32 auditorUA); error AuditorNotAssigned(bytes32 auditorUA, bytes32 resolved);
+        error AuditorAlreadyListed(bytes32 auditorUA); error BadAuditorCheck(uint8 auditorCheck); error AuditorGroupZero();
+        error AuditorKeyMoved(bytes32 auditorUA, uint64 signedVersion, uint64 currentVersion);
+        error AuditorConsentRequired(bytes32 auditorUA); error AuditorAsParty(bytes32 ua); error AuditorKeyAsParty();
+        error AuditorRequired(); error AuditorForbidden(); error AuditorLegsMixed();
+    }
+
+    /// The auditor list's events and the record an entry leaves in state (ABS-0008, ABS-0012), on every confidential kind.
+    /// `auditorUAOf` is PQZ's, `auditorKeyOf` Zether's.
+    #[derive(Debug)]
+    interface IAuditorList {
+        event AuditorEnrolled(bytes32 auditor, uint64 eta);
+        event AuditorEnabled(bytes32 auditor, uint64 eta);
+        event AuditorDisabled(bytes32 auditor);
+        event UaAuditorSet(bytes32 indexed ua, bytes32 auditor);
+        event UaAuditorGroupSet(bytes32 indexed ua, uint32 group);
+        event GroupAuditorSet(uint32 indexed group, bytes32 auditor);
+        function entryAuditorUA(bytes32 entryRef) external view returns (bytes32 auditorUA);
+        function entryAuditorMeta(bytes32 entryRef) external view returns (bool shared, uint8 auditorCheck, uint32 epoch);
+        function auditorUAOf(bytes32 entryRef) external view returns (bytes32);
+        function auditorKeyOf(bytes32 entryRef) external view returns (bytes memory);
+    }
+
+    /// PQZ's taxed payment event (PTX-0035).
+    #[derive(Debug)]
+    interface IPqzTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass, address blob,
+            address feeBlob);
+    }
+
+    /// Zether's taxed payment event (`IZetherTaxToken`).
+    #[derive(Debug)]
+    interface IZetherTaxEvents {
+        event ConfidentialPaymentTaxed(bytes32 indexed entryRef, bytes32 indexed fromUA, bytes32 indexed payee, bytes32 taxAccount,
+            bytes32 feePayee, bytes32 beneficiary, uint256 fee, uint64 sendCounter, bytes32 payId, uint8 taxClass);
     }
 
     /// `MetaTxLib.UAEnvelope`: a named op's envelope, its eight words inline.
@@ -448,6 +507,17 @@ sol! {
     struct UAEnvelope {
         bytes32 from; uint256 batch; uint256 nonce; uint256 validUntil; uint32 mode; address relayer; uint256 fee;
         address feeRecipient;
+    }
+
+    /// The refusals of a taxed payment and of its setters on every confidential kind with bits 33 and 34 (`IRegulatedToken.sol`'s
+    /// file-level errors; PTX-0009, PTX-0035): each is the job's own terms, `dead` by name.
+    #[derive(Debug)]
+    interface IConfidentialTax {
+        error ConfTaxClassUnknown(uint8 taxClass); error ConfTaxClassRetired(uint8 taxClass);
+        error ConfTaxNotConfigured(); error ConfTaxTermsInvalid(); error FeeFloorInvalid(); error FeeFloorMismatch();
+        error TaxAccountInvalid(bytes32 ua); error TaxAccountMismatch(bytes32 expected, bytes32 got);
+        error TaxTermsMismatch(); error PayEnvelopeLength(uint8 role, uint256 length);
+        error PayEnvelopeNoKey(bytes32 ua, uint64 version); error PayEnvelopeWithoutPayId();
     }
 
     /// The router's bit-32 ops (CTR-GOV-0031), decoded to read a held confirm's subject, target and value (closing review C2).
@@ -489,6 +559,8 @@ sol! {
             bool pqzOwnKey; bool pqzOpening; }
         function pqzVerifyConfig() external view returns (PqzVerifyConfig memory);
         function proofSystemId() external view returns (bytes32);
+        /// PTX-0021: the id of a taxed payment's statement (kinds 12 and 13), by the token's opening flag
+        function proofSystemIdTax() external view returns (bytes32);
         /// The relayed op's binding (`TAG_UA_ENVELOPE`, every envelope field but `data`): the `binding` of the statement views.
         function envelopeBinding(UAMetaTransaction m) external view returns (bytes32);
         event PqzVerified(bytes32 statementHash, bytes32 proofHash, bytes32 verifier, uint32 pqzVerifierEpoch);
@@ -503,6 +575,8 @@ sol! {
         error PqzVerifyConfigInvalid();
         error PqzVerifierUnregistered(bytes32 ua);
         error PqzVerifierKind(uint16 kind);
+        // Task 24c (CTR-PQZ-0028's Change of 2026-12-16): a verifier whose check cannot fit a transaction with the costliest entry
+        error PqzVerifierGas();
         error PqzVerifierFixed();
         error PqzVerifierSame();
         error PqzVerifierChanged();
@@ -521,6 +595,8 @@ sol! {
         // ---- round 3t (CTR-PQZ-0036, verifier fee spec §7, §10): the admin's setter, its events and refusals
         function setVerifierFee(uint64 next, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function confidentialFee() external view returns (uint256);
+        /// Token base units per shielded unit, the token's creation word (PTX-0040)
+        function shieldScale() external view returns (uint256);
         event VerifierFeeProposed(uint64 current, uint64 next, uint64 eta);
         event VerifierFeeSet(uint64 previous, uint64 next);
         error VerifierFeeAboveMax(uint64 fee, uint64 max);
@@ -568,12 +644,17 @@ sol! {
     #[derive(Debug)]
     interface IRegulatedToken {
         struct RegulatedConfig { address complianceRegistry; uint8 controls; uint64 requiredFlags; uint64 deniedFlags;
-            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; }
-        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId; }
-        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed; }
+            bytes32 termsHash; uint64 pausedUntil; uint64 pauseCooldownUntil; bytes32 pauseRef; uint8 pauseAct; }
+        /// PFS-0023: the latest act's reference and which it was (here 1 a freeze, 2 an unfreeze, 3 ended by a revoked order; of the
+        /// pause 1 a pause, 2 an unpause).
+        struct FreezeState { uint64 until; uint64 episodeStart; uint64 issuerCooldownUntil; bool recordBacked; bytes32 recordId;
+            bytes32 ref; uint8 refAct; }
+        /// PFS-0020: `documentHash` 0 is none given; `reasonRef` 0 until the revocation.
+        struct OrderRecord { bytes32 subject; bytes32 beneficiary; uint64 freezeUntil; bool revoked; uint256 maxAmount; uint256 executed;
+            bytes32 orderId; bytes32 documentHash; bytes32 reasonRef; }
         /// pay-meta-tax spec §6.2: `taxConfig()`, what the node reads to check a PERCENT tax before simulating.
         struct TaxConfig { bytes32 taxRecipient; bool enabled; uint32 ratePpm; uint32 pendingPpm; uint64 eta; uint32 effectivePpm;
-            uint64 noticePeriod; }
+            uint64 noticePeriod; uint16 rateVersion; }
         event AccountFrozen(bytes32 indexed account, bytes32 indexed ref, bytes32 recordId, uint64 until);
         event AccountUnfrozen(bytes32 indexed account, bytes32 indexed ref);
         event ForcedTransfer(bytes32 indexed recordId, bytes32 indexed from, bytes32 indexed to, uint256 amount);
@@ -642,6 +723,7 @@ sol! {
         function setTaxRate(uint32 ratePpm, bytes32 chainUid_) external;
         function setTaxRecipient(bytes32 taxRecipient, bytes32 chainUid_) external;
         function taxConfig() external view returns (TaxConfig);
+        function taxRateAt(uint16 version) external view returns (uint32 ratePpm, uint64 inForceFrom);
         function mtxPayWithTax(UAMetaTransfer t, uint8 taxMode, uint256 tax, UASig auth, PayMeta meta) external returns (bool);
         function payWithTax(bytes32 to, uint256 amount, uint8 taxMode, uint256 tax, bytes32 entryRef, PayMeta meta)
             external returns (bool);
@@ -651,6 +733,7 @@ sol! {
         function enableFeature(uint8 bit, bytes32 chainUid_) external; // CTR-GOV-0028: + the chain word
         function regulatedConfig() external view returns (RegulatedConfig);
         function freezeOf(bytes32 account) external view returns (FreezeState);
+        function operatorRefOf(bytes32 account) external view returns (bytes32);
         function isFrozen(bytes32 account) external view returns (bool);
         function canReceive(bytes32 account) external view returns (bool ok, uint8 reason);
         function order(bytes32 recordId) external view returns (OrderRecord);
@@ -744,6 +827,35 @@ sol! {
             bytes4 interfaceId;
         }
         function classReleaseOf(ReleaseId calldata id) external view returns (ClassRelease memory);
+        /// PWR-0007: the public wraps of `underlying` that exist (Zether d = 0, 2, 6, then PQZ); decoded by `scaas_ua::factory`.
+        function publicWraps(address underlying) external view returns (address[6] memory wraps);
+    }
+
+    /// `OpenFactory.createPublicWraps`'s refusals the lane reads by name (PWR-0005, PWR-0014 step 2; `TokenKind` is a `uint8`).
+    #[derive(Debug)]
+    interface IOpenFactoryPublicWraps {
+        error PublicWrapUnsupported(uint8 kind, uint64 version);
+        error PublicWrapConfigFailed(uint8 kind, uint64 version, uint8 decimals);
+        error PublicWrapGasLow(uint256 reserve);
+        error PublicWrapsComplete();
+        error ProbeGasLow(uint256 gasLeft);
+        error VersionUnknown(uint8 kind, uint64 version);
+        error VersionDeprecated(uint8 kind, uint64 version);
+        error VersionNotYetUsable(uint8 kind, uint64 version, uint64 usableFrom);
+        error KindDisabled(uint8 kind);
+        // review B-1 / E-3: the release's refusals `_config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid, PQP-0005) and `_addLeg`'s (review G-2)
+        error PublicWrapNeedsPool();
+        error PublicWrapNeedsKeyKind(uint16 kind);
+        error PublicWrapNeedsPqzl();
+        error UnderlyingConfidential(address underlying);
+        error UnderlyingInvalid(address u);
+        error DecimalsUnreadable(address u);
+        error SelfTestFailed(address pqz);
+        error NotPqz(address pqz, bytes32 psid);
+        error PqzhValueUnsupported();
+        error ChainNotConfigured();
+        error PoolSinkKeyMismatch();
     }
 
     /// The chain's `GovernanceRouter` under G1 (CTR-GOV-0033): a derived subject's nonce for an op on `target` is keyed by the
@@ -762,6 +874,7 @@ sol! {
         event RelaxProposed(uint8 indexed bit, bytes32 indexed account, uint8 action, bytes32 proposer, uint64 eta);
         error MissingRole(uint8 bit, bytes32 account);
         error RoleNotContract(uint8 bit, bytes32 account);
+        error RoleHolderLevelInvalid(uint8 level);
         error RoleConflict(uint8 bit, bytes32 account);
         error GrantTermsMismatch(uint8 bit, bytes32 account);
         error GrantNotReady(uint8 bit, bytes32 account, uint64 eta);
@@ -862,9 +975,9 @@ pub fn supply_cap_refusal(reason: &str) -> Option<(&'static str, bool)> {
         .or_else(|| FINAL.into_iter().find(|n| *n == name).map(|n| (n, false)))
 }
 
-/// A governance error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
+/// A governance (or auditor) error's word `key` (`bit`, `field`) in a `decode_revert` string `Name(Name { key: N, … })` of the error `name`,
 /// parsed whole (`bit: 31` is not bit 3).
-pub fn gov_word(reason: &str, name: &str, key: &str) -> Option<u8> {
+pub fn gov_word<T: std::str::FromStr>(reason: &str, name: &str, key: &str) -> Option<T> {
     let rest = reason
         .strip_prefix(name)?
         .strip_prefix('(')?
@@ -914,10 +1027,11 @@ pub fn pqz_verdict_refusal(reason: &str) -> Option<(&'static str, bool)> {
         "VerifierFeeNotReady",
         "VerifierFeePending",
     ];
-    const FINAL: [&str; 8] = [
+    const FINAL: [&str; 9] = [
         "PqzVerifierFixed",
         "PqzVerifierSame",
         "PqzVerifierKind",
+        "PqzVerifierGas",
         "PqzVerdictRequired",
         "PqzVerifyModeInvalid",
         "PqzVerifyConfigInvalid",
@@ -969,6 +1083,22 @@ sol! {
         function pathKeys(bytes32 epochId) external view returns (bytes[] memory);
         function pathCtAt(bytes32 epochId, uint256 i) external view returns (PathCt memory);
         function wrapAt(bytes32 epochId, uint256 i) external view returns (Wrap memory);
+    }
+
+    /// `IPqzPool`'s errors and `PqzPoolTypes.sol`'s two free ones (copied from `smartcontracts/evm/src/pqz/pool/`), so a pool
+    /// entry's refusal reads by name (the Fable review's C-2). None is in [`regulated_refusal`]'s liftable class:
+    /// `PoolNotAdmitted(ua)` stays `dead` by name, as no NODE-JOB rule names it liftable (controller call, C-2).
+    #[derive(Debug, PartialEq, Eq)]
+    interface IPqzPool {
+        error PoolUnsupportedOnThisChain(); error PoolSinkKeyMismatch(); error PoolDisabled(); error PoolTokenMismatch();
+        error PoolExpired(); error PoolSinkRequired(); error PoolSinkReserved(); error TreeFull(); error PoolDepositsFull();
+        error DeliveryMalformed(); error PoolNotAdmitted(bytes32 ua); error PoolCreditUnknown(uint64 depositNo);
+        error PoolCreditConsumed(uint64 depositNo); error PoolDenomination(uint64 denomination); error PoolFieldForMode();
+        error PoolNotRelayer(); error PoolFeeTooHigh(); error PoolFeeRecipient(); error PoolAmountRange(); error UnknownRoot();
+        error UnknownAspRoot(); error NullifierSpent(); error PoolWithdrawForm(uint8 form); error PoolStepAUnknown();
+        error PoolStepAConsumed(); error PoolRecipientRefused(bytes32 ua); error PoolLinkUnknown(); error PoolLinkDone();
+        error PoolLinkPending(); error PoolPayoutKind(); error PoolNotDepositor(); error PoolLeafUnknown();
+        error PoolAlreadyExcluded(); error PoolPathMismatch(); error PoolNotCanonical(); error PoolUnsupportedSet();
     }
 
     /// `IPqChat`'s and `IPqVault`'s errors (copied), so a refusal reads by name (D2-5: an exit that may clear later waits).
@@ -1034,6 +1164,9 @@ pub fn decode_revert(data: &[u8]) -> String {
     if let Ok(e) = IPqzToken::IPqzTokenErrors::abi_decode(data) {
         return format!("{e:?}");
     }
+    if let Ok(e) = IConfidentialTax::IConfidentialTaxErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
     if let Ok(e) = IAuditorSetter::IAuditorSetterErrors::abi_decode(data) {
         return format!("{e:?}");
     }
@@ -1043,6 +1176,12 @@ pub fn decode_revert(data: &[u8]) -> String {
     if let Ok(e) = IPqChatErrors::IPqChatErrorsErrors::abi_decode(data) {
         return format!("{e:?}");
     }
+    if let Ok(e) = IOpenFactoryPublicWraps::IOpenFactoryPublicWrapsErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
+    if let Ok(e) = IPqzPool::IPqzPoolErrors::abi_decode(data) {
+        return format!("{e:?}");
+    }
     format!("revert 0x{}", alloy::hex::encode(data))
 }
 
@@ -1050,7 +1189,166 @@ pub fn decode_revert(data: &[u8]) -> String {
 mod tests {
     use super::*;
     use alloy::primitives::U256;
-    use alloy::sol_types::SolError;
+    use alloy::sol_types::{SolCall, SolError};
+
+    /// The refusals the node decodes by name for a taxed payment, the auditor list and the role-holder level are the contracts' own: each
+    /// error's selector is one declared in the interfaces' sources (an error of another shape would reach a job undecoded).
+    #[test]
+    fn error_signatures_are_the_contracts() {
+        use alloy::sol_types::SolInterface;
+        let mut declared = std::collections::HashSet::new();
+        for f in [
+            "confidential/IConfidentialToken",
+            "pqz/IPqzToken",
+            "pqz/IPqzTaxedPayment",
+            "zether/IZetherToken",
+            "regulated/IRegulatedToken",
+            "governance/IGovernance",
+        ] {
+            let p = format!(
+                "{}/../smartcontracts/evm/src/{f}.sol",
+                env!("CARGO_MANIFEST_DIR")
+            );
+            let src = std::fs::read_to_string(&p).unwrap();
+            for l in src
+                .split(';')
+                .filter_map(|x| x.rsplit_once("\n").map_or(Some(x), |l| Some(l.1)))
+            {
+                let Some((name, args)) = l
+                    .trim()
+                    .strip_prefix("error ")
+                    .and_then(|e| e.split_once('('))
+                else {
+                    continue;
+                };
+                let types: Vec<&str> = args
+                    .trim_end_matches(')')
+                    .split(',')
+                    .filter_map(|a| a.split_whitespace().next())
+                    .collect();
+                let sig = format!("{name}({})", types.join(","));
+                declared.insert(alloy::primitives::keccak256(sig)[..4].to_vec());
+            }
+        }
+        assert!(declared.len() > 60, "{}", declared.len());
+        fn undeclared<I: SolInterface>(
+            of: &str,
+            name: fn([u8; 4]) -> Option<&'static str>,
+            declared: &std::collections::HashSet<Vec<u8>>,
+        ) -> Vec<String> {
+            I::selectors()
+                .filter(|s| !declared.contains(&s[..]))
+                .map(|s| format!("{of}::{}", name(s).unwrap_or("?")))
+                .collect()
+        }
+        use IAuditorSetter::IAuditorSetterErrors as A;
+        use IConfidentialTax::IConfidentialTaxErrors as T;
+        use IGovernance::IGovernanceErrors as G;
+        let bad = [
+            undeclared::<A>("IAuditorSetter", A::name_by_selector, &declared),
+            undeclared::<T>("IConfidentialTax", T::name_by_selector, &declared),
+            undeclared::<G>("IGovernance", G::name_by_selector, &declared),
+        ]
+        .concat();
+        assert!(bad.is_empty(), "{bad:?}");
+    }
+
+    /// Review E-10: the registry's four payment refusals outside the ordering pair decode by name with their arguments
+    /// (encoded from their signatures here, as the registry reverts them), never as `revert 0x…`.
+    #[test]
+    fn public_wraps_release_refusals_decode_by_name() {
+        // review B-1 / E-3: the refusals `OpenFactory._config` and `initialize` bubble (PWR-0010, PWR-0011, the self-test, the
+        // chain uid) and `_addLeg`'s `UnderlyingInvalid` (review G-2), by name, never `revert 0x…`
+        for sig in [
+            "PublicWrapNeedsPool()",
+            "PublicWrapNeedsKeyKind(uint16)",
+            "PublicWrapNeedsPqzl()",
+            "UnderlyingConfidential(address)",
+            "UnderlyingInvalid(address)",
+            "DecimalsUnreadable(address)",
+            "SelfTestFailed(address)",
+            "NotPqz(address,bytes32)",
+            "PqzhValueUnsupported()",
+            "ChainNotConfigured()",
+            "PoolSinkKeyMismatch()",
+        ] {
+            let args = sig.split(['(', ')']).nth(1).unwrap_or_default();
+            let n = args.split(',').filter(|a| !a.is_empty()).count();
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            data.extend(std::iter::repeat_n(0u8, 32 * n));
+            let name = sig.split('(').next().unwrap_or_default();
+            let got = decode_revert(&data);
+            assert!(got.starts_with(name), "{sig}: {got}");
+        }
+    }
+
+    #[test]
+    fn registry_payment_refusals_decode_by_name() {
+        use alloy::primitives::{keccak256, B256, U256};
+        let enc = |sig: &str, args: &[B256]| {
+            let mut v = keccak256(sig)[..4].to_vec();
+            for a in args {
+                v.extend_from_slice(a.as_slice());
+            }
+            v
+        };
+        for (sig, args, name, arg) in [
+            (
+                "PaymentKemFamily(uint8)",
+                vec![B256::from(U256::from(3))],
+                "PaymentKemFamily(",
+                "family: 3",
+            ),
+            (
+                "UAPaymentRequestLength(uint256)",
+                vec![B256::from(U256::from(33))],
+                "UAPaymentRequestLength(",
+                "length: 33",
+            ),
+            (
+                "UAPaymentRequestChain(bytes32)",
+                vec![B256::repeat_byte(0x22)],
+                "UAPaymentRequestChain(",
+                "0x2222",
+            ),
+            (
+                "UAPaymentRequestToken()",
+                vec![],
+                "UAPaymentRequestToken",
+                "",
+            ),
+            (
+                "UAPaymentRequestKey(bytes32)",
+                vec![B256::repeat_byte(0x33)],
+                "UAPaymentRequestKey(",
+                "0x3333",
+            ),
+        ] {
+            let got = decode_revert(&enc(sig, &args));
+            assert!(got.starts_with(name) && got.contains(arg), "{sig}: {got}");
+        }
+    }
+
+    /// The registry's refusals of a KEM record decode by name (CTR-UA-0032, CTR-UA-0079; their selectors from the signatures here).
+    #[test]
+    fn registry_kem_key_refusals_decode_by_name() {
+        let n = |v: u64| U256::from(v).to_be_bytes::<32>();
+        let ua = [0x22; 32];
+        for (sig, args, want) in [
+            ("UAKemCheck()", vec![], "UAKemCheck"),
+            ("UAKemScheme(uint8)", vec![n(2)], "scheme: 2"),
+            ("UAKemKeyLength(uint256)", vec![n(1600)], "length: 1600"),
+            ("UAKemHolder(bytes32)", vec![ua], "ua: 0x2222"),
+            ("UAKemVersion(bytes32,uint64)", vec![ua, n(7)], "version: 7"),
+            ("UAKemKeyHash(bytes32)", vec![ua], "ua: 0x2222"),
+        ] {
+            let mut data = alloy::primitives::keccak256(sig)[..4].to_vec();
+            data.extend(args.concat());
+            let got = decode_revert(&data);
+            let name = sig.split('(').next().unwrap_or_default();
+            assert!(got.starts_with(name) && got.contains(want), "{sig}: {got}");
+        }
+    }
 
     #[test]
     fn known_errors_are_named() {
@@ -1143,8 +1441,18 @@ mod tests {
     fn regulated_interface_id_is_the_xor_of_its_functions() {
         // CTR-GOV-0028: `enableFeature(uint8)` -> `enableFeature(uint8,bytes32)`: 0x789ed7c4 -> 0xbf2cb59a; its Change in round
         // 3zb + 3zc (the twelve regulated entries take the holder's chain word): 0xbf2cb59a -> 0xc28996b2, the forge artifact's
-        // methodIdentifiers XORed
-        assert_eq!(regulated_interface_id(), [0xc2, 0x89, 0x96, 0xb2]);
+        // methodIdentifiers XORed; PFS-0014, + taxRateAt(uint16) (0xeba931ff): 0xc28996b2 -> 0x2920a74d; PFS-0023, +
+        // operatorRefOf(bytes32) (0xf727d32f): 0x2920a74d -> 0xde077462
+        // The id a real token answers `supportsInterface` for, as forge wrote it: never the node's own constant.
+        let p = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../smartcontracts/vectors/governance/regulated_kat.json"
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
+        let id = alloy::hex::encode_prefixed(regulated_interface_id());
+        assert_eq!(v["constants"]["interfaceId"], id);
+        assert_eq!(id, "0xde077462");
     }
 
     /// Group 3g (spec §7.3): the PQZ key-version reverts decode by name and classify; another revert is none of them.
@@ -1245,8 +1553,13 @@ mod tests {
                 false,
             ),
             (
-                IPqzToken::PqzVerifierKind { kind: 0x0132 }.abi_encode(),
+                IPqzToken::PqzVerifierKind { kind: 0x0121 }.abi_encode(),
                 "PqzVerifierKind",
+                false,
+            ),
+            (
+                IPqzToken::PqzVerifierGas {}.abi_encode(),
+                "PqzVerifierGas",
                 false,
             ),
             (
@@ -1343,6 +1656,36 @@ mod tests {
             assert_eq!(wrap_limit_refusal(&r), None, "{name}: named, not liftable");
         }
         assert_eq!(wrap_limit_refusal("WrapLimitExceededX(..)"), None);
+    }
+
+    /// The Fable review's C-2: step 1's simulation refusals decode by name, each from its signature as the token reverts it;
+    /// `PoolNotAdmitted(ua)` names its UA and is not liftable (controller call: no NODE-JOB rule names it so).
+    #[test]
+    fn pool_refusals_decode_by_name() {
+        use alloy::primitives::{keccak256, B256};
+        let ua = B256::repeat_byte(0xa7);
+        for (sig, arg, name) in [
+            ("PoolDisabled()", None, "PoolDisabled"),
+            ("PoolSinkRequired()", None, "PoolSinkRequired"),
+            ("PoolNotCanonical()", None, "PoolNotCanonical"),
+            ("PoolDepositsFull()", None, "PoolDepositsFull"),
+            ("TreeFull()", None, "TreeFull"),
+            ("DeliveryMalformed()", None, "DeliveryMalformed"),
+            ("PoolNotAdmitted(bytes32)", Some(ua), "PoolNotAdmitted"),
+            ("PoolPathMismatch()", None, "PoolPathMismatch"),
+            ("PoolUnsupportedSet()", None, "PoolUnsupportedSet"),
+        ] {
+            let mut d = keccak256(sig)[..4].to_vec();
+            if let Some(a) = arg {
+                d.extend_from_slice(a.as_slice());
+            }
+            let r = decode_revert(&d);
+            assert!(r.starts_with(name), "{sig}: {r}");
+            assert_eq!(regulated_refusal(&r), None, "{sig}: named, not liftable");
+            if arg.is_some() {
+                assert!(r.contains(&format!("{ua:#x}")), "{sig}: its UA, {r}");
+            }
+        }
     }
 
     /// Regulated-kinds spec §7: every §3.1 error and `NotProposer` decoded by name; the six a later block may lift are the
@@ -1513,5 +1856,50 @@ mod tests {
                 r["name"]
             );
         }
+        // PFS-0020, PFS-0021: a stored order by the node's copy of its struct, the last fields 0 where none was given
+        let bytes = |s: &serde_json::Value| alloy::hex::decode(s.as_str().unwrap()).unwrap();
+        let word = |s: &serde_json::Value| if s.is_null() { [0; 32] } else { w(s) };
+        let orders = v["orders"].as_array().unwrap();
+        for r in orders {
+            let o = IRegulatedToken::orderCall::abi_decode_returns(&bytes(&r["abi"])).unwrap();
+            assert_eq!(o.subject.0, w(&r["subject"]), "{}", r["name"]);
+            assert_eq!(o.freezeUntil, n(&r["freezeUntil"]));
+            assert_eq!(o.orderId.0, w(&r["orderId"]));
+            assert_eq!(o.documentHash.0, word(&r["documentHash"]), "{}", r["name"]);
+            assert_eq!(o.reasonRef.0, word(&r["reasonRef"]), "{}", r["name"]);
+        }
+        assert_eq!(orders.len(), 3);
+        // PFS-0023, PFS-0024: the latest act's reference and its byte, the last fields of each record
+        let act = |s: &serde_json::Value| s.as_u64().unwrap() as u8;
+        let records = v["records"].as_array().unwrap();
+        for r in records {
+            let (abi, name) = (bytes(&r["abi"]), &r["name"]);
+            match r["view"].as_str().unwrap() {
+                "freezeOf" => {
+                    let f = IRegulatedToken::freezeOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(f.until, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (f.r#ref.0, f.refAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "regulatedConfig" => {
+                    let c = IRegulatedToken::regulatedConfigCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(c.pausedUntil, n(&r["until"]), "{name}");
+                    assert_eq!(
+                        (c.pauseRef.0, c.pauseAct),
+                        (word(&r["ref"]), act(&r["act"])),
+                        "{name}"
+                    );
+                }
+                "operatorRefOf" => {
+                    let x = IRegulatedToken::operatorRefOfCall::abi_decode_returns(&abi).unwrap();
+                    assert_eq!(x.0, word(&r["ref"]), "{name}");
+                }
+                other => panic!("{other}"),
+            }
+        }
+        assert_eq!(records.len(), 9);
     }
 }

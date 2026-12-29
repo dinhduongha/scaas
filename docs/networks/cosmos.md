@@ -248,6 +248,10 @@ longer in the message enum; settle/cancel tests unchanged.
 - `tx_status`: REST `GetTx` (the tx indexer may be disabled or late) — found is certain; not found ⇒ scan `block` +
   `block_results` from the head at submission for `sha256(tx bytes)`. End-to-end tests run a devnet with
   `indexer = "null"`.
+  **For operators:** the first CometBFT endpoint of `rpc_urls` must keep its block results: `discard_abci_responses = false`
+  (CometBFT's `[storage]`), and no pruning of the blocks and results of the last hours. With none, the status of a
+  transaction that the index does not show cannot be read once a block of the range holds any transaction: its job stays
+  `broadcast` and holds its lane until the endpoint answers again.
 - **Head-of-line**: one transaction in flight per lane; sequence read from the chain before each job; the subject
   sends no transaction; nonces are `(contract, from, lane)`, so an op stuck on contract 1 never blocks contract 2
   (anti-lock tests in the contract suite and end to end). An expired transaction is refused by the contract, so the
@@ -271,31 +275,35 @@ longer in the message enum; settle/cancel tests unchanged.
 <a id="NET-COS-0008"></a>**NET-COS-0008** — **`contract` and `valid_until` come from the signed payload**
 ([NODE-LANE-0016](../node/submit-lanes.md#NODE-LANE-0016)): `relay_msg` parses the payload; a job whose JSON differs ⇒
 `422 BAD_PAYLOAD` at the door and `Revert` at `build`; `op_consumed` uses `payload.contract`. SPECIFIED (as built
-`relay_msg` reads them from the job JSON, `cosmos.rs:177-198`; `op_consumed` asks `op["contract"]`,
+`relay_msg` reads them from the job JSON, `cosmos.rs:177-198`, and `build` signs for the payload's `valid_until`, refusing nothing; `op_consumed` asks `op["contract"]`,
 `cosmos.rs:414-426`). Tests: a job whose JSON `valid_until` exceeds the signed one ⇒ refused; a different JSON
 `contract` ⇒ refused and never a false `consumed`.
 
 <a id="NET-COS-0010"></a>**NET-COS-0010** — **A transaction dropped from the mempool is resent**: `Unknown` for longer
-than `params.resubmit_after_blocks` (default 5) while the send succeeded ⇒ resend the identical bytes (code 19 makes
-it idempotent); never new bytes, never a new sequence. SPECIFIED (as built `follow` resends only when the send
-failed, `adapter.rs:313`, so a transaction CometBFT evicted on recheck leaves the lane waiting until
-`valid_until + grace`). Test: a transaction vanishes from a fake mempool ⇒ resent, included, `mined`.
+than a minute while the send succeeded ⇒ resend the identical bytes (code 19 makes
+it idempotent); never new bytes, never a new sequence. BUILT on branch `node-sui-epoch`, UNAUDITED;
+before it `follow` resent only when the send had failed (`adapter.rs:313`), so a transaction CometBFT evicted on recheck
+left the lane waiting until `valid_until + grace`.
+Test: `adapter::tests::an_accepted_transaction_that_vanishes_is_sent_again`. The rule is
+every family's, with one figure ([submit-lanes.md](../node/submit-lanes.md#resend-unseen)): the wait was
+`params.resubmit_after_blocks` (default 5) here, a parameter that was never built.
 
-<a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered and throttled, not
-excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
+<a id="NET-COS-0006"></a>**NET-COS-0006** — **Subject-caused grief after simulation is metered, and throttled where the
+nonce did not move, not excluded; the DEX re-reads both legs' nonces before settling.** A subject is an x/auth account and can send its own
 transactions: between `simulate` and inclusion it can `Transfer` its whole balance (`token/src/lib.rs:126-130`), or
 `Relay` the same payload itself, or send a `revoke` on the same `(from, lane)` (an empty `relayer` lets anyone send,
 `token/src/lib.rs:191`) — the lane's transaction then fails in DeliverTx and pays the full fee; a new lane per request
 makes it repeatable at no cost to the subject (no relayer fee off EVM).
 
-Node: the failed DeliverTx fee feeds the
-breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)) and every billed failure counts against the payload's
-`from` ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015); a `consumed` of an unpublished job counts too — that is
-exactly the "send it first" pattern). DEX: right before signing `Settle`, re-read `Nonce{owner, lane}` of **both** legs
-on both tokens; a consumed nonce ⇒ drop the pair, do not send. Residual, stated: each new `from` can cost a lane up to
-3 failed transactions per 24 h before throttling. Tests: a subject empties its balance after simulation ⇒ the failed
+Node: the failed DeliverTx fee feeds the breaker ([NODE-LANE-0013](../node/submit-lanes.md#NODE-LANE-0013)) and a billed
+failure whose nonce did not move counts
+against the payload's `from` ([NODE-LANE-0015](../node/submit-lanes.md#NODE-LANE-0015)); a `Relay` of the same payload
+by someone else, or a `revoke` on the same
+`(from, lane)`, spends the nonce: that outcome is `consumed` and counts nothing, the lane bears it. DEX: right before signing `Settle`, re-read `Nonce{owner, lane}` of **both** legs
+on both tokens; a consumed nonce ⇒ drop the pair, do not send. Residual, stated: by a balance drain each new `from` can cost a lane up to 3 failed transactions per 24 h before
+throttling; by a spent nonce, no count: only the operator's gas budget, where one is set, bounds it (NODE-LANE-0015). Tests: a subject empties its balance after simulation ⇒ the failed
 transaction counts in `subject_grief`; the third time in 24 h ⇒ only one live job; a maker revokes before settle ⇒
-nothing sent. SPECIFIED (as built the runner only reports a revert, `adapter.rs:280-291`; the breaker meters only
+nothing sent; the same payload relayed first by another sender ⇒ `consumed`, 0 in `subject_grief`. SPECIFIED (as built the runner only reports a revert, `adapter.rs:280-291`; the breaker meters only
 mined fees, `adapter.rs:270-276`; `Settle` is open, `dex/src/lib.rs:145`).
 
 Node-wide rules apply as written: billed failures metered, CheckTx/DeliverTx classes, grief per `from`, local
@@ -370,6 +378,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** Token `ExecuteMsg::RelayPayMeta { payload, auth, salt, meta }`: verify, `op == "pay"`, `pay_ref == metaPayId`,
   `lane == payLane(pay_ref)`, `nonce == 0`, then `relay`'s pay arm; event `payment_meta` before `payment_settled`. Lanes are
   per payer already (`NONCES[(from, lane)]`).
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-cosmos`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). `RelayPayMeta` accepts, beside `lane == payLane(pay_ref)`, a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0, as built, and the round sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain. The change covers the contract, the node's Cosmos adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 - **Relay fee.** Contracts `relayfee` (router) and `relayexec` (executor). `Relay { target, msg, token, payload, auth }`:
   `ref = keccak256("scaas.relayfee" ‖ chain id ‖ target ‖ keccak256(msg))`, no salt (the signature and nonce of a SCaaS
   fee-less entry live inside `msg`). Messages in order: executor `Exec`, token `Relay`, in open mode token `Transfer` to the
@@ -380,7 +389,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   `--no-admin`; a client checks `ContractInfo.admin == None` of the router before signing `relayer = router`.
 - Event `relay_fee_paid` (`ref, target, token, payer, payee, amount`) is the router's own and exists only on success.
 - **Owed.** Gas of `Relay` and of the executor on a wasmd localnet (cw-multi-test has no gas): measure in the e2e run
-  (TODO.md). Node config `params.relay_fee = { router, min_amount }`.
+  (TODO.md). Node config `params.relay_fee = { router }`; the fee settings in the fee file ([NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037); no conversion on Cosmos).
 - Commits: T12 `9dfcc559`, fix 1 `47c926d6`.
 
 <a id="bls12381-multi"></a>**`bls12381-multi` (`0x0121`) — PLANNED** in the `ua-cosmos` round: the family must support it

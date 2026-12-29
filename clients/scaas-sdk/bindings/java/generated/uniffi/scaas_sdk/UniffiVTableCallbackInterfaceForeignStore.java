@@ -86,4 +86,3 @@ public final class UniffiVTableCallbackInterfaceForeignStore {
         return seg;
     }
 }
-

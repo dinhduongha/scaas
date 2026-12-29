@@ -24,7 +24,7 @@ flowchart LR
   D --> L["PQZL: Rust core (pqzl)"]
   D --> H["PQZH: Ligero (Rust)"]
   O --> G["sampled: generic PQZL verifier"]
-  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 512 MiB<br/>verdict and test_mutate = Rust"]
+  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 1 GiB<br/>verdict and test_mutate = Rust"]
   O --> C["codecs: parse ⇒ encode = input"]
 ```
 
@@ -61,7 +61,7 @@ PQZL proof (multi-recipient statements, inputs and proofs included).
 - Extra check (D15, canonical encoding): whatever a decoder accepts must re-encode to exactly the input:
   - `pqz_stmt::parse` ⇒ `encode`, with the form's op and length (multi-recipient: `multi_len(M, auditorOn)`);
   - `decode_input` ⇒ `input(op, stmt, proof)`, and it agrees with `parse`;
-  - `parse_bundle` ⇒ `encode`; `parse_opening` ⇒ `opening`;
+  - `legacy_parse_bundle` ⇒ `encode`; `legacy_parse_opening` ⇒ `legacy_opening` (the legacy codecs, early audit PQH-2);
   - the PQZL proof decoder `pqz_decproof` ⇒ `encproof` gives the same bytes;
   - each decoder runs twice, with equal results.
 
@@ -77,10 +77,10 @@ The common oracle is in `src/lib.rs`. A violation aborts, which libFuzzer report
 - **Verdict.** `…01` exactly for the unmodified honest inputs, the set's self-test hash for `06 00000000` (e.g.
   `d6c01fbc…` at `n2304-kmax4096`; every set: `../ffi/README.md`, "Self-test"), and `…00` for everything else. A modified input that verifies is a wrong accept or a malleable encoding.
 - **Arena bound (mode `pqzl-diff`; the Rust core has no arena).** The C core runs on the verify-only arena, as in a
-  long-running node: `ARENA_SMALL` = 512 MiB since P6-ANON S3 (144 MiB in the P6e campaigns below). A warm-up pass
+  long-running node: `ARENA_SMALL` = 1 GiB since op 16 (512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
   first builds the keys and tables of every form and every multi-recipient shape. The arena's high-water mark must
-  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 341 MiB = 357,913,940 B now, 96 MiB in the
-  P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
+  then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 682 MiB = 715,827,882 B now, 341 MiB from P6-ANON S3,
+  96 MiB in the P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
 
 ## Mode `pqzl-diff`
 
@@ -111,14 +111,71 @@ start of every run. It is light: it uses `pqz_kat.py`'s helpers, and the fuzz pr
     is never built;
   - the op 7 disclosures of both ids (R0 review fix: `statement_transfer_multi.json` `disclosures`);
   - at `n2048-kmax1024` only, the files of `regress/valid/`.
-- **The `precompile` seeds:** those inputs, plus `06 00000000` and every row of the set's `negative.json` `rows`. No
-  split transfer (`PQZL_SPLIT_ID`, which the precompile never serves).
+- **The `precompile` seeds:** those inputs, plus `06 00000000`, `0f 00000000`, every row of the set's `negative.json`
+  `rows` and one valid op 13 input whole (`merkle-000`, below). No split transfer (`PQZL_SPLIT_ID`, which the
+  precompile never serves). The target's 32-byte buffers are prefilled with a non-zero sentinel: a valid op 13 input
+  (its result is 64, 128 or 2,048 bytes) must answer `PQZ_FFI_CAPACITY` with nothing written, a malformed one the zero
+  word.
 - **Target `offchain`** (three-key spec K3-0004; UNAUDITED): raw bytes into `pqz_offchain::verify_offchain` (the off-chain
   verifier's entry, `ffi/offchain`) twice; oracle: no panic, no node fault, the same result twice, `true` exactly for
   the honest inputs above or an honest split input. Its honest split inputs: `<build>/honest_split.bin`, the set's
   own `proof_pqzl_split.json` rows (2 at every set; the init checks each is valid off-chain and refused by the
-  precompile); its seeds: the honest inputs, the honest split inputs and `negative.json`'s `split_rows`.
+  precompile); its seeds: the honest inputs, the honest split inputs, `negative.json`'s `split_rows` and one decodable statement per form
+  of op 16 (`form-*`: the only fuzzed way into the split id's four, `PQZL_TAX_SPLIT_ID`).
   `run.sh offchain <seconds>`.
+- **Targets `pool_op8` … `pool_op12`, `pool_op14`, `pool_op15` and `pool_op17`** (pqz-pool L1 Task 25, PQP-0050 / PQP-0051;
+  UNAUDITED; op 15 the pool self-test, op 13 until the owner's numbering of 2026-12-08): one per pool op,
+  `targets/pool_op<op>.c` (shared body `targets/pool_op.h`) fixes the op byte and feeds `u8(op) ‖ data` into the
+  precompile entry twice; the `precompile` oracle checks it. The pool's honest inputs (`<build>/pool_honest.bin`): every
+  stored positive of `smartcontracts/vectors/pqz-pool/<set>/stmts.json` (38 at `n2304-kmax4096`; none at a set without
+  a pool, which the init checks against `HAS_POOL`), each checked valid through the precompile and off-chain at init;
+  op 15 answers `pqz_ffi::selftest::pool_digest()` for exactly `0f 00000000` and `…00` for every other input (the
+  oracle's `expect`, test `op15_expectation_exact`). Seeds (without the op byte): the op's positives, its `forced.json`
+  rows and the `negatives.json` rows whose rebuilt input (its `inputBytes` / `inputSha3` checked) has that op byte;
+  `pool_op15`: `00000000` and two neighbours; `pool_op17` (the taxed payout, spec 2026-12-22-pqz-pool-taxed-payment): also one
+  decodable statement per form and matrix. `run.sh pool_op<op> <seconds>`. `run.sh pool_op15` first replays the
+  four-zero-byte seed once at a set with a pool (`pool_op15_seed_digest`): the callback reports what it saw through
+  `PQZ_FUZZ_OBSERVE`, and the runner requires the input `0f00000000`, both statuses `PQZ_FFI_OK` and both words equal
+  to `selftest.json`'s non-zero digest; no observation fails.
+- **Target `tax_op16`** (the taxed confidential payment `R_TX_TAX`, spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the body of
+  the pool targets with the op byte 16. The precompile serves the forms of `PQZL_TAX_ID` only; those of the split id are the
+  target `offchain`'s. Honest inputs: the four of `<build>/tax_honest.bin` (`proof_pqzl_tax.json`), checked valid at init; seeds: one
+  decodable statement per form, the eight honest inputs and `negative.json`'s `tax_rows`. `run.sh tax_op16 <seconds>`.
+- **Target `pool_merkle`** (the Merkle hash plan's Task 7, PQP-0054 / PQP-0111; UNAUDITED): op 13
+  `OP_POOL_MERKLE_HASH`. `targets/pool_merkle.c` feeds `u8(13) ‖ data` into the counted entry `pqz_precompile_bytes`
+  twice, each time with a 2,048-byte buffer prefilled with a sentinel. Oracle (`pqz_fuzz_merkle`, `merkle_ref`): both
+  calls give the same status, count and bytes, and nothing is written past the count. Within `MAX_INPUT` the answer is
+  `PQZ_FFI_OK` with either the result `merkle_ref` computes from the **reference** compression
+  (`pqzh_ligero::pool::hash::compress`, the empty subtrees `zeros`) and the tree rules, or the 32-byte zero word for a
+  refusal; above `MAX_INPUT` it is the revert. Feature `pool` (`build.sh` sets it at every set with `pqzh = true`;
+  without it every op 13 input is a refusal); test `merkle_ref_reproduces_the_rows` (every row of `merkle-op.json`).
+  The summary line counts `APPEND` (128 B), `APPEND` (64 B) and `PATH` results and refusals. Seeds: every row of
+  `smartcontracts/vectors/pqz-pool/<set>/merkle-op.json` without its op byte (2,202 at `n2304-kmax4096`); at a set
+  without the file (`n2816-kmax65536`), the fixed input `0x0d` then 95 zero bytes (here its 95-byte suffix), answered
+  `PQZ_FFI_OK` with the zero word. `seeds.py` then reads both targets' op 13 seeds back from disk and fails the run if
+  they differ from the file (a multiset, each row as often as the file holds it; the generic seed must be a non-refusal
+  row). `run.sh pool_merkle <seconds>`.
+- **Target `fndsa`** (fndsa-precompile spec FP-8, the Merkle hash plan's Task 7c; UNAUDITED): the Falcon export
+  `pqz_fndsa_verify`, beside the precompile. `targets/fndsa.c` takes the first input byte's low bit as the degree (0:
+  `fndsa512`, logn 9; 1: `fndsa1024`, logn 10) and the rest as the raw frame `pk ‖ sig ‖ msg`, and calls the export
+  twice. Oracle (`pqz_fuzz_fndsa`): both calls a verdict, 0 or 1 (the fault status 2 or any other value is a finding),
+  the same one; a verdict 1 only on a frame of at least `PK + SIG` bytes whose two headers are right (the lengths are
+  the oracle's own). The summary line counts per kind the verdicts 1 and the refusals after the length and header
+  checks (frames that passed both and answered 0). Seeds: every `wire` row of
+  `smartcontracts/vectors/fndsa/verify.json` behind its selector byte (106, at every set); `seeds.py` reads them back
+  and compares them with the file as a multiset. `-max_len=68610` (the selector and the longest full frame, 1,280 +
+  1,793 + 65,536 bytes, the long timed row of FP-7 revision 10), not the 512 of the edit-script targets; `run.sh`
+  refuses, before the campaign, an input longer than that in any directory the campaign reads (the seeds, the work
+  corpus, `corpus/fndsa/`, `regress/fndsa/`). `run.sh fndsa <seconds>`.
+- **Target `fndsa_multi`** (spec CTR-PQZ-0055, plan 2026-12-13-fndsa-multi-l01 Task 10; UNAUDITED): the fndsa512-multi
+  precompile input (CTR-PQZ-0052) through `fndsa_multi::verify` (the crate `pqz-core/fndsa-multi`, not `pqz-ffi`), over
+  edited valid inputs. Oracle (`pqz_fuzz_fndsa_multi`): the same result twice; never `Fault`; `Ok` only on an unmodified
+  `kat` input and every `kat` input `Ok` (an edited input that verifies is a wrong accept or a malleable encoding). The
+  summary line counts the results per refusal name. Seeds: every `kat` and `negative` input of
+  `smartcontracts/vectors/fndsa-multi/vectors.json`; `fndsa_multi_honest.bin` the `kat` inputs; `seeds.py` reads both
+  back and compares them with the file. `-max_len=1032250` (`MAX_INPUT` 1,028,154 and 4,096 more, so `ProofTooLong` is
+  reachable); `run.sh` refuses a longer input as for `fndsa`. Its inputs are above 512 bytes, so `corpus/fndsa_multi/`
+  stays empty: the seeds come from the vectors at each run. `run.sh fndsa_multi <seconds>`.
 
 `regress/valid/` holds valid inputs from outside the vectors, which the oracle must know as honest. Today it holds one
 file, `fixture-disclose-receiver-rnd33`:
@@ -230,7 +287,7 @@ sets and the R0 review fix; the gates run the 60 s smoke runs per set (`pqz-core
 **P6-ANON S5 (the multi-recipient transfer, 2 h per target, 2026-10-16/17).** No finding.
 
 - Arena high-water mark: **268,240,256 B (255.81 MiB)** in every S5 run. This is the warm-up peak of the honest
-  inputs; the bound is 341 MiB (`ARENA_SMALL` 512 MiB since S3).
+  inputs; the bound was 341 MiB (`ARENA_SMALL` 512 MiB from S3 to op 16).
 - Peak RSS 901 / 1,055 / 679 MB (precompile / mutate / codec).
 - Slowest `mutate` unit: 15 s, caused by the differential's generic re-initialisation (`-timeout=120`). The
   `crash-mutate-slow-unit-*` files libFuzzer writes for it are not findings.

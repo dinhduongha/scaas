@@ -100,11 +100,33 @@
      "inputs": [
       {
        "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
        "name": "ua",
        "type": "bytes32"
       }
      ],
      "name": "AuditorAsParty",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorConsentRequired",
      "type": "error"
     },
     {
@@ -126,6 +148,59 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint64",
+       "name": "signedVersion",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "currentVersion",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorKeyMoved",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -157,6 +232,17 @@
     {
      "inputs": [],
      "name": "AuthRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -320,6 +406,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
@@ -1068,6 +1159,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -1153,6 +1249,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {
@@ -1268,6 +1375,213 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAlreadyExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAmountRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeRecipient",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeTooHigh",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPathMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -1296,6 +1610,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {
@@ -1401,6 +1720,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
      "type": "error"
@@ -1414,6 +1744,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -1725,6 +2070,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -1761,6 +2111,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -1769,6 +2124,11 @@
       }
      ],
      "name": "UnknownEntry",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -1907,6 +2267,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -2375,6 +2786,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -2765,6 +3195,420 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "from",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "to",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolFeeRedirected",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
@@ -3451,6 +4295,44 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "ref",
        "type": "bytes32"
       }
@@ -3573,11 +4455,33 @@
      "inputs": [
       {
        "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
        "name": "ua",
        "type": "bytes32"
       }
      ],
      "name": "AuditorAsParty",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorConsentRequired",
      "type": "error"
     },
     {
@@ -3599,6 +4503,59 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint64",
+       "name": "signedVersion",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "currentVersion",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorKeyMoved",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -3630,6 +4587,17 @@
     {
      "inputs": [],
      "name": "AuthRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -3777,6 +4745,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
@@ -4454,6 +5427,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -4484,6 +5462,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {
@@ -4577,6 +5566,203 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAmountRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeRecipient",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeTooHigh",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -4605,6 +5791,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {
@@ -4710,6 +5901,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
      "type": "error"
@@ -4723,6 +5925,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -4937,6 +6154,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -4973,6 +6195,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -4981,6 +6208,11 @@
       }
      ],
      "name": "UnknownEntry",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -5069,6 +6301,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -5506,6 +6789,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -5729,6 +7031,358 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
@@ -6375,6 +8029,44 @@
       }
      ],
      "name": "UATradeFilled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {
@@ -10759,6 +12451,32 @@
     },
     {
      "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -10785,6 +12503,11 @@
     },
     {
      "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorKeyAsParty",
      "type": "error"
     },
@@ -10796,6 +12519,43 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -10828,11 +12588,37 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "mode",
        "type": "uint8"
       }
      ],
      "name": "BadAuditorMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
      "type": "error"
     },
     {
@@ -10871,6 +12657,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -10966,6 +12757,26 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -11001,6 +12812,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -11126,6 +12948,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -11320,6 +13147,26 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -11576,6 +13423,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -11654,6 +13506,11 @@
       }
      ],
      "name": "NotProposer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NullifierSpent",
      "type": "error"
     },
     {
@@ -11852,6 +13709,63 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -11863,8 +13777,24 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -12198,6 +14128,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -12226,6 +14161,16 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -12375,6 +14320,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -12775,6 +14771,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -13165,6 +15180,198 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
@@ -13702,6 +15909,44 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "ref",
        "type": "bytes32"
       }
@@ -13811,6 +16056,32 @@
     },
     {
      "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorConsentInvalid",
      "type": "error"
     },
@@ -13837,6 +16108,11 @@
     },
     {
      "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorKeyAsParty",
      "type": "error"
     },
@@ -13848,6 +16124,43 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -13880,11 +16193,37 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "mode",
        "type": "uint8"
       }
      ],
      "name": "BadAuditorMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
      "type": "error"
     },
     {
@@ -13923,6 +16262,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -14002,6 +16346,26 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -14037,6 +16401,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -14151,6 +16526,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -14301,6 +16681,26 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -14557,6 +16957,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14619,6 +17024,11 @@
       }
      ],
      "name": "NotProposer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NullifierSpent",
      "type": "error"
     },
     {
@@ -14740,6 +17150,63 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -14751,8 +17218,24 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -14989,6 +17472,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -15017,6 +17505,16 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -15116,6 +17614,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -15485,6 +18034,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -15708,6 +18276,198 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
@@ -16218,6 +18978,44 @@
       },
       {
        "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
        "internalType": "uint256",
        "name": "amount",
        "type": "uint256"
@@ -16349,11 +19147,33 @@
      "inputs": [
       {
        "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
        "name": "ua",
        "type": "bytes32"
       }
      ],
      "name": "AuditorAsParty",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorConsentRequired",
      "type": "error"
     },
     {
@@ -16375,6 +19195,59 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint64",
+       "name": "signedVersion",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "currentVersion",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorKeyMoved",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -16406,6 +19279,17 @@
     {
      "inputs": [],
      "name": "AuthRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -16580,6 +19464,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
@@ -17454,6 +20343,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -17539,6 +20433,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {
@@ -17654,6 +20559,213 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAlreadyExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolAmountRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeRecipient",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeTooHigh",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPathMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -17682,6 +20794,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {
@@ -17787,6 +20904,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
      "type": "error"
@@ -17800,6 +20928,21 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -18222,6 +21365,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -18295,6 +21443,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -18303,6 +21456,11 @@
       }
      ],
      "name": "UnknownEntry",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -18538,6 +21696,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -19006,6 +22215,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -19396,6 +22624,420 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "from",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "to",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolFeeRedirected",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
@@ -20223,6 +23865,44 @@
       }
      ],
      "name": "UAWrapped",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {
@@ -20494,11 +24174,33 @@
      "inputs": [
       {
        "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
        "name": "ua",
        "type": "bytes32"
       }
      ],
      "name": "AuditorAsParty",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorConsentRequired",
      "type": "error"
     },
     {
@@ -20520,6 +24222,59 @@
     {
      "inputs": [],
      "name": "AuditorForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "uint64",
+       "name": "signedVersion",
+       "type": "uint64"
+      },
+      {
+       "internalType": "uint64",
+       "name": "currentVersion",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorKeyMoved",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -20551,6 +24306,17 @@
     {
      "inputs": [],
      "name": "AuthRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
      "type": "error"
     },
     {
@@ -20709,6 +24475,11 @@
       }
      ],
      "name": "DelegableRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
      "type": "error"
     },
     {
@@ -21512,6 +25283,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NullifierSpent",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -21542,6 +25318,17 @@
       }
      ],
      "name": "Overfill",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "n",
+       "type": "uint256"
+      }
+     ],
+     "name": "PageTooLarge",
      "type": "error"
     },
     {
@@ -21635,6 +25422,203 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAmountRange",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolCreditUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint64",
+       "name": "denomination",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolDenomination",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDepositsFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolExpired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeRecipient",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFeeTooHigh",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeafUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkDone",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkPending",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLinkUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolMerkleHashFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolNotAdmitted",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotCanonical",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotDepositor",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNotRelayer",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayoutKind",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolRecipientRefused",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkKeyMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolSinkReserved",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAConsumed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolStepAUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolTokenMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedOnThisChain",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolUnsupportedSet",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "form",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolWithdrawForm",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "uint8",
@@ -21663,6 +25647,11 @@
     {
      "inputs": [],
      "name": "PqzVerifierFixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PqzVerifierGas",
      "type": "error"
     },
     {
@@ -21768,6 +25757,17 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
      "type": "error"
@@ -21781,6 +25781,42 @@
       }
      ],
      "name": "ProofStoreInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint16",
+       "name": "kind",
+       "type": "uint16"
+      }
+     ],
+     "name": "PublicWrapNeedsKeyKind",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPool",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPqzl",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishEnvVerifierNoPrecompile",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPoolScheduleNotInForce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublishPrecompileUnread",
      "type": "error"
     },
     {
@@ -22106,6 +26142,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -22134,6 +26175,17 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "address",
+       "name": "underlying",
+       "type": "address"
+      }
+     ],
+     "name": "UnderlyingConfidential",
      "type": "error"
     },
     {
@@ -22179,6 +26231,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -22187,6 +26244,11 @@
       }
      ],
      "name": "UnknownEntry",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -22372,6 +26434,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -22809,6 +26922,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -23032,6 +27164,358 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "root",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "index",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolDelivery",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "n",
+       "type": "uint64"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDepositPending",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "leaf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      }
+     ],
+     "name": "PoolLinked",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "depositNo",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepA",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "feeB",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolStepB",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawHidden",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "components": [
+        {
+         "internalType": "uint256",
+         "name": "w0",
+         "type": "uint256"
+        },
+        {
+         "internalType": "uint256",
+         "name": "w1",
+         "type": "uint256"
+        }
+       ],
+       "indexed": false,
+       "internalType": "struct PqzPoolDigest",
+       "name": "nf",
+       "type": "tuple"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolWithdrawn",
      "type": "event"
     },
     {
@@ -23827,6 +28311,44 @@
       }
      ],
      "name": "UAWrapped",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {
@@ -29684,6 +34206,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "int64",
@@ -29692,6 +34224,22 @@
       }
      ],
      "name": "AssociateFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
      "type": "error"
     },
     {
@@ -29722,6 +34270,11 @@
     },
     {
      "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorKeyAsParty",
      "type": "error"
     },
@@ -29733,6 +34286,43 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -29765,11 +34355,37 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "mode",
        "type": "uint8"
       }
      ],
      "name": "BadAuditorMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
      "type": "error"
     },
     {
@@ -29808,6 +34424,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -29914,6 +34535,26 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -29960,6 +34601,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -30090,6 +34742,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -30337,6 +34994,26 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -30640,6 +35317,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -30728,6 +35410,11 @@
     {
      "inputs": [],
      "name": "NotRateAdmin",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NullifierSpent",
      "type": "error"
     },
     {
@@ -30926,6 +35613,63 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -30937,8 +35681,24 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
      "type": "error"
     },
     {
@@ -31383,6 +36143,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -31448,6 +36213,16 @@
       }
      ],
      "name": "UnderlyingTransferMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -31694,6 +36469,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -32094,6 +36920,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -32484,6 +37329,198 @@
       }
      ],
      "name": "PaymentTaxed",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
@@ -33170,6 +38207,44 @@
       {
        "indexed": true,
        "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
        "name": "ref",
        "type": "bytes32"
       }
@@ -33408,6 +38483,16 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "AspRootForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AspSeq",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "int64",
@@ -33416,6 +38501,22 @@
       }
      ],
      "name": "AssociateFailed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AssociationPathStale",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorAlreadyListed",
      "type": "error"
     },
     {
@@ -33446,6 +38547,11 @@
     },
     {
      "inputs": [],
+     "name": "AuditorGroupZero",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "AuditorKeyAsParty",
      "type": "error"
     },
@@ -33457,6 +38563,43 @@
     {
      "inputs": [],
      "name": "AuditorLegsMixed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "AuditorLinkRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      },
+      {
+       "internalType": "bytes32",
+       "name": "resolved",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotAssigned",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "bytes32",
+       "name": "auditorUA",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorNotListed",
      "type": "error"
     },
     {
@@ -33489,11 +38632,37 @@
      "inputs": [
       {
        "internalType": "uint8",
+       "name": "auditorCheck",
+       "type": "uint8"
+      }
+     ],
+     "name": "BadAuditorCheck",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadAuditorLink",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
        "name": "mode",
        "type": "uint8"
       }
      ],
      "name": "BadAuditorMode",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCredit",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadCreditSigma",
      "type": "error"
     },
     {
@@ -33532,6 +38701,11 @@
       }
      ],
      "name": "BadMinFill",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "BadOpeningPok",
      "type": "error"
     },
     {
@@ -33622,6 +38796,26 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "DeliveryForbidden",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DeliveryMalformed",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DenominationUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "DepositProofSystemNotBuilt",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "address",
@@ -33668,6 +38862,17 @@
       }
      ],
      "name": "EscrowFillShape",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "validUntilBlock",
+       "type": "uint256"
+      }
+     ],
+     "name": "Expired",
      "type": "error"
     },
     {
@@ -33787,6 +38992,11 @@
     {
      "inputs": [],
      "name": "FeeRecipientRequired",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "FeeWithoutRelayer",
      "type": "error"
     },
     {
@@ -33990,6 +39200,26 @@
     {
      "inputs": [],
      "name": "InvalidShortString",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelExcluded",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelTaken",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LabelUnknown",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "LeafUnknown",
      "type": "error"
     },
     {
@@ -34293,6 +39523,11 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "NotAField",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34365,6 +39600,11 @@
     {
      "inputs": [],
      "name": "NotRateAdmin",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "NullifierSpent",
      "type": "error"
     },
     {
@@ -34486,6 +39726,63 @@
      "type": "error"
     },
     {
+     "inputs": [],
+     "name": "PoolAuditorCopy",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "field",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolConfigInvalid",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDecoyFee",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolDisabled",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolFieldForMode",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint8",
+       "name": "circuitId",
+       "type": "uint8"
+      }
+     ],
+     "name": "PoolKeyDigest",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolLeg",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolNonce",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PoolPayee",
+     "type": "error"
+    },
+    {
      "inputs": [
       {
        "internalType": "bytes32",
@@ -34497,8 +39794,40 @@
      "type": "error"
     },
     {
+     "inputs": [
+      {
+       "internalType": "uint256",
+       "name": "gasLeft",
+       "type": "uint256"
+      }
+     ],
+     "name": "ProbeGasLow",
+     "type": "error"
+    },
+    {
      "inputs": [],
      "name": "ProofRejected",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicDepositsOff",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "uint16",
+       "name": "kind",
+       "type": "uint16"
+      }
+     ],
+     "name": "PublicWrapNeedsKeyKind",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "PublicWrapNeedsPool",
      "type": "error"
     },
     {
@@ -34846,6 +40175,11 @@
     },
     {
      "inputs": [],
+     "name": "TreeFull",
+     "type": "error"
+    },
+    {
+     "inputs": [],
      "name": "UACancelUsed",
      "type": "error"
     },
@@ -34874,6 +40208,17 @@
       }
      ],
      "name": "UARegistryChainUid",
+     "type": "error"
+    },
+    {
+     "inputs": [
+      {
+       "internalType": "address",
+       "name": "underlying",
+       "type": "address"
+      }
+     ],
+     "name": "UnderlyingConfidential",
      "type": "error"
     },
     {
@@ -34911,6 +40256,16 @@
       }
      ],
      "name": "UnderlyingTransferMismatch",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownAspRoot",
+     "type": "error"
+    },
+    {
+     "inputs": [],
+     "name": "UnknownRoot",
      "type": "error"
     },
     {
@@ -35107,6 +40462,57 @@
       }
      ],
      "name": "AdminTransferred",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "AuditorDisabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnabled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "eta",
+       "type": "uint64"
+      }
+     ],
+     "name": "AuditorEnrolled",
      "type": "event"
     },
     {
@@ -35476,6 +40882,25 @@
      "anonymous": false,
      "inputs": [
       {
+       "indexed": true,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "GroupAuditorSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
        "internalType": "bytes32",
        "name": "orderHash",
        "type": "bytes32",
@@ -35699,6 +41124,198 @@
       }
      ],
      "name": "PaymentSettled",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "root",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "seq",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolAspRoot",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "leafIndex",
+       "type": "uint32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "source",
+       "type": "uint8"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "entryRef",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolDeposited",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "ref",
+       "type": "bytes32"
+      }
+     ],
+     "name": "PoolLabelExcluded",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "label",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "depositor",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      }
+     ],
+     "name": "PoolRagequit",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint8",
+       "name": "leg",
+       "type": "uint8"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "amount",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawn",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "nullifier",
+       "type": "bytes32"
+      },
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "recipient",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "relayer",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint64",
+       "name": "fee",
+       "type": "uint64"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "changeIndex",
+       "type": "uint32"
+      }
+     ],
+     "name": "PoolWithdrawnHidden",
      "type": "event"
     },
     {
@@ -36345,6 +41962,44 @@
       }
      ],
      "name": "UAWrapped",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "uint32",
+       "name": "group",
+       "type": "uint32"
+      }
+     ],
+     "name": "UaAuditorGroupSet",
+     "type": "event"
+    },
+    {
+     "anonymous": false,
+     "inputs": [
+      {
+       "indexed": true,
+       "internalType": "bytes32",
+       "name": "ua",
+       "type": "bytes32"
+      },
+      {
+       "indexed": false,
+       "internalType": "bytes32",
+       "name": "auditor",
+       "type": "bytes32"
+      }
+     ],
+     "name": "UaAuditorSet",
      "type": "event"
     },
     {

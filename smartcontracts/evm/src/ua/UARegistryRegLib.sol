@@ -11,6 +11,7 @@ import {PqUA} from "./PqUA.sol";
 import {PqzSet} from "../pqz/PqzSet.sol";
 import {BlsMultiKeyData} from "./BlsMultiKeyData.sol";
 import {UARegistryCoreLib} from "./UARegistryCoreLib.sol";
+import {UAPayKem} from "./UAPayKem.sol";
 
 /// @title `UARegistry`'s registration library (owner 2026-11-19, candidate (2) of the registry library split, by domain): every
 ///        `register` form (accounts.md §1.8 steps 1–8) and the registration-bound helpers `UARegistryAuxLib` runs by a nested
@@ -65,9 +66,11 @@ library UARegistryRegLib {
     /// `TX_MAX_GAS_LIMIT`, the state gas (1,800,810 here) is the block's. Row 13's constants count both (unchanged, the safe side).
     uint256 internal constant MSIG_REGISTER_GAS = 350_000;
     /// The write mode's `setPqzKey` row, a PQ-eligible structure only: the largest PQZ key of the four sets (22,528 B) by two
-    /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, plus the key's calldata raised from 16 to the
-    /// EIP-7976 floor of 64 gas a byte (+1,081,344): 2,591,640, rounded up (state gas 36,111,060, the block's).
-    uint256 internal constant PQZ_KEY_WRITE_GAS = 2_600_000;
+    /// `mldsa65` members on a mock (`test_gas_pqzKeyWriteRowModel`): regular 1,510,296, already at the EIP-7976 floor of 64 gas a
+    /// byte; the key's calldata raised from 16 to 64 once more (+1,081,344) makes 2,591,640, an upper bound and no measurement (state
+    /// gas 36,306,900, the block's). At the floor the figure does not show what version 0's store appends to the rotation list (CTR-UA-0078): 22,439 regular
+    /// (`PqzRotationLists.t.sol` `test_gas_append`), added, and 2,048 for an `msig`'s version tag: rounded up.
+    uint256 internal constant PQZ_KEY_WRITE_GAS = 2_620_000;
     /// CTR-UA-0044 row 13 (TODO 3ze): what an `updateMsig` costs beyond its authorization (`_membersWorst`), so that a target whose
     /// next update would not fit the registry's `txGasCap` is refused: `MSIG_UPDATE_GAS` once (intrinsic, the fixed calldata, the nested
     /// DELEGATECALLs, the typed digest, the blob's CREATE and its 45 fixed bytes of EIP-8037 state gas), `MSIG_UPDATE_SLOT_GAS` per
@@ -277,7 +280,41 @@ library UARegistryRegLib {
             s.popSlots[ua] = bits; // CTR-UA-0033 Change 2026-11-08: the `pop`'s own slots, never moved by `acceptMembership`
         }
         (uint8 q, uint8 k) = (UAStore.checked(s.pqzKey[ua][0].proven), UAStore.checked(s.kem[ua][0].length != 0));
-        emit IUARegistry.UARegistered(ua, kind, d, attrs, keccak256(pop), pqzPop, UAKinds.CHECKED_CHAIN, q, k);
+        emit IUARegistry.UARegistered(ua, kind, d, _bare(attrs), keccak256(pop), pqzPop, UAKinds.CHECKED_CHAIN, q, k);
+        _entries(kind, d, ua, attrs.paymentKems);
+    }
+
+    /// `attrs` without its payment KEM entries, as `UARegistered` carries it and `registrationOf` returns it (ZAP-0054,
+    /// controller calls 88 and 101: the entries are the payment KEM store's, each with its own `UAPaymentKemSet`).
+    function _bare(IUARegistry.UAAttrs calldata a) private pure returns (IUARegistry.UAAttrs memory b) {
+        (b.pqzKey, b.pqzPopHash, b.kem, b.kemPkHash) = (a.pqzKey, a.pqzPopHash, a.kem, a.kemPkHash);
+    }
+
+    /// ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25c): after the record is stored (an `msig`'s `pop` slots accepted
+    /// first, CTR-UA-0037), each payment KEM entry in array order through `setPaymentKemKey`'s checks and effects (`UAPayKem`;
+    /// its signature by `portableOk` under `PURPOSE_PAYMENT_KEM`), at most one per family (`PaymentKemFamily`). Outside the
+    /// PoP (controller call 86); any refusal reverts the whole registration.
+    function _entries(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAPaymentKemAttr[] calldata es) private {
+        uint256 seen;
+        for (uint256 i; i < es.length; ++i) {
+            uint8 f = es[i].family;
+            if ((seen >> f) & 1 != 0) revert IUARegistry.PaymentKemFamily(f);
+            seen |= 1 << f;
+            _entry(kind, d, ua, es[i]);
+        }
+    }
+
+    function _entry(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAPaymentKemAttr calldata e) private {
+        (bytes memory kemPk, bytes32 rd) = UAPayKem.check(ua, e.family, e.version, e.kem);
+        // controller call 87: a classical-dominant `msig` has no slot that signs a portable record
+        if (kind == UAKinds.MSIG && e.sig.members.length == 0) revert IUARegistry.UAUnauthorized(ua);
+        bytes memory ok = _lib(
+            abi.encodeWithSelector(
+                UARegistryCoreLib.portableOk.selector, kind, d, ua, UAKinds.PURPOSE_PAYMENT_KEM, rd, e.sig
+            )
+        );
+        if (!abi.decode(ok, (bool))) revert IUARegistry.UAUnauthorized(ua);
+        UAPayKem.store(ua, e.family, e.version, kemPk, UAPayKem.sigBytes(e.sig));
     }
 
     /// Steps 5–7: the attributes, the PoP over the registration digest (`UAPoP`), the PQZ key (and its proof).
@@ -385,7 +422,8 @@ library UARegistryRegLib {
     /// the registry's `txGasCap`; `UAPqzPopHash` unless a PQZ key comes with a proof hash and only with it, and given proof bytes hash to it;
     /// `UAKeyData(0x0142)` for a PQZ key of no parameter set's length; the KEM key (version 0, owner 2026-10-31):
     /// `UAKemKeyLength` for an assembled key other than the scheme-1 length (1,601 B) — for the hash commit
-    /// (`kemPkHash` ≠ 0), any key bytes next to the scheme —, `UAKemScheme` for a scheme id not enabled;
+    /// (`kemPkHash` ≠ 0), any key bytes next to the scheme —, `UAKemScheme` for a scheme id not enabled, `UAKemCheck` for
+    /// a full key the public check refuses (CTR-UA-0079);
     /// `UAKindDisabled(0x0142)` for a PQZ key on a gen 2 whose gen 1 enables 0x0142 (ruling A5-I1). The PQZ key's owner
     /// (`UAKeyInUse`) is step 7, for a proven key.
     function _attrs(uint16 kind, bytes memory d, bytes32 ua, IUARegistry.UAAttrs calldata attrs, bytes calldata pqzPop)
@@ -467,9 +505,12 @@ library UARegistryRegLib {
         if (!_debitFits(w, a, _txGasCap())) revert IUARegistry.UAPqzHolder(ua);
     }
 
+    /// Line 1 adds `PQZ_DEBIT_RETENTION_GAS` (owner 2026-12-19, CTR-UA-0016's Change "debit-retention"): the measured gap
+    /// between the one 1/63 hold counted here and the holder's check nested in the relayed debit's frames on a chain.
     function _debitFits(uint256 w, uint256 a, uint256 cap) internal pure returns (bool) {
         uint256 debit = PqzSet.PQZ_DEBIT_MIN_GAS;
-        return w + w / 63 + SigCheck.GAS_MARGIN + debit + 16 * a <= cap && debit + 64 * a <= cap;
+        return w + w / 63 + SigCheck.GAS_MARGIN + debit + PqzSet.PQZ_DEBIT_RETENTION_GAS + 16 * a <= cap
+            && debit + 64 * a <= cap;
     }
 
     /// M10 (d) (owner P16): the registry constructor's check of a verify-only kind's single-key fallback against `_msigDebit`'s
@@ -506,6 +547,7 @@ library UARegistryRegLib {
         UAStore.Layout storage s = UAStore.layout();
         if (h == 0) return;
         s.pqzKey[ua][0].ptr = SSTORE2.write(attrs.pqzKey);
+        s.pqzRotations.push(ua); // CTR-UA-0078: version 0 stored
         s.pqzPopHash[ua][0] = attrs.pqzPopHash;
         s.pqzKeyUsed[ua][h] = true;
         if (pqzPop.length == 0) return;
@@ -565,6 +607,7 @@ library UARegistryRegLib {
         UAStore.PqzVersions storage vs = UAStore.layout().pqzVersions[ua];
         if (v < vs.current) return;
         vs.current = v;
+        UAStore.layout().pqzRotations.push(ua); // CTR-UA-0078: on equality too (version 0's proof), `listed` or not
         emit IUARegistry.UAPqzKeyCurrent(ua, v);
     }
 
@@ -634,11 +677,13 @@ library UARegistryRegLib {
         return UAKinds.uaOf(kind, keyData);
     }
 
-    /// Empty -> `UAKemKeyLength`; scheme id (first byte) not enabled -> `UAKemScheme`; other length -> `UAKemKeyLength`.
+    /// Empty -> `UAKemKeyLength`; scheme id (first byte) not enabled -> `UAKemScheme`; other length -> `UAKemKeyLength`; a key that
+    /// fails the public admission check -> `UAKemCheck` (CTR-UA-0079).
     function _checkKemPk(bytes memory pk) internal pure {
         if (pk.length == 0) revert IUARegistry.UAKemKeyLength(0);
         _checkKemScheme(uint8(pk[0]));
         if (pk.length != UAKinds.KEM_PK_LENGTH) revert IUARegistry.UAKemKeyLength(pk.length);
+        if (!UAKinds.kemAdmissible(pk)) revert IUARegistry.UAKemCheck();
     }
 
     function _checkKemScheme(uint8 scheme) internal pure {
@@ -761,8 +806,8 @@ library UARegistryRegLib {
     /// (`_signs`; an inner list's own `msig` slots never, MM-14). Not counted (R-6 of the Fable fix check, 2026-11-26): the
     /// signing `msig`'s own version tag in `UASig.signature` (CTR-UA-0074: one 32-byte word at version >= 1; `updateMsig` and a
     /// registration's `pop` carry none), at most 32 x 64 = 2,048 gas at the EIP-7976 floor, below each margin it meets: the
-    /// consumer reserve 350,000 against 310,144 measured (+39,856), the `setPqzKey` row 2,600,000 against 2,591,640 (+8,360,
-    /// its signatures' bytes counted again by `_calldata`), the debit bound one holder signature counted twice (`_pqzHolder`).
+    /// consumer reserve 350,000 against 310,144 measured (+39,856), the `setPqzKey` row 2,620,000 counts the
+    /// tag by name (its signatures' bytes counted again by `_calldata`), the debit bound one holder signature counted twice (`_pqzHolder`).
     function _authBytes(bytes memory d, uint256 head) internal view returns (uint256 n) {
         uint256 count = UAStore.u16(d, 2);
         uint256[] memory weights = new uint256[](count);

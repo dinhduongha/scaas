@@ -37,9 +37,27 @@ fn payee_of(m: &Value) -> Option<&str> {
         .and_then(Value::as_str)
 }
 
+/// The token entry row an imported blob of `name`, `kind`, `entry` (`ids`: the ids form) is (spec §27.5 (g) 9): a token's own
+/// rows, never a confidential one; `None`: the import refuses it (`ImportKindRefused`), so a hand-off of it is refused too.
+fn token_row(
+    name: &str,
+    kind: &str,
+    entry: &str,
+    ids: bool,
+) -> Option<scaas_ua::wallet::entries::EntryRow> {
+    let by_ids = ids && name == "UAMetaTransfer" && entry == "mtxExecuteTransfer";
+    scaas_ua::wallet::entries::entry_rows()
+        .into_iter()
+        .find(|r| {
+            r.name == name && r.kinds.contains(&"token") && (by_ids || (!ids && r.entry == entry))
+        })
+        .filter(|_| kind == "token")
+}
+
 impl Op {
     /// The signer's side (spec §27.5 (c)): signs `prepared` once under its check, writes its row ahead (state `handed_off`,
     /// path `handoff`, its id `prepared.id()` for `Op::state`), sends nothing, and returns the blob for its payee. `PreparedUnknown`, `PreparedStale`; `Argument` for an
+    /// operation the payee's import refuses by its kind (a confidential one: core-l0 cx D-10), an
     /// operation with a fee (a hand-off is fee 0, (b)), a relay fee's paid call, an order's other contract or a
     /// `bls12381-multi` group (its aggregate is `submit_bls_multi`'s). The row ends on chain facts only.
     pub async fn hand_off(&self, prepared: Arc<Prepared>) -> Result<SignedOpBlob, SdkError> {
@@ -52,6 +70,8 @@ impl Op {
                     || p.t.relay_call.is_some()
                     || p.t.target.is_some()
                     || matches!(p.signer(), KeyRef::BlsMulti { .. } | KeyRef::Signed { .. })
+                    // core-l0 cx D-10: only what the payee's import takes (a token's own rows), never a confidential kind
+                    || token_row(p.t.name, p.t.kind, &p.entry(), p.t.ids).is_none()
                 {
                     return Err(SdkError::Argument);
                 }
@@ -80,6 +100,8 @@ impl Op {
                 };
                 // the row's id is the operation's (`prepared.id()`, the typed digest): the signer follows it by `Op::state`
                 let row = Row {
+                    pqz_pool: None,
+                    refusal: None,
                     op: p.id(),
                     chain: p.chain(),
                     entry: p.entry(),
@@ -103,6 +125,12 @@ impl Op {
                     detail: "Signed".into(),
                     landed: None,
                     imported: false,
+                    attempt: None,
+                    payment: None,
+                    reference: None,
+                    read_at: None,
+                    tried: p.t.pool.get().map(|_| Default::default()),
+                    hidden: None,
                     relayer_bound: envelope(&p.t.message)
                         .and_then(|e| e.get("mode"))
                         .map(dec)
@@ -112,14 +140,22 @@ impl Op {
                     signer_kind: Some(kind),
                     unsigned_len: Some(unsigned_len as u64),
                     members: None,
+                    slots: vec![],
+                    sum: None,
+                    variants: vec![],
                     ended_at: None,
                     message: p.t.message.clone(),
                     extra: extra.clone(),
                     fact: None,
+                    verdict: None,
+                    door: None,
+                    posted: vec![],
+                    pool: p.t.pool.get().cloned(),
                     basis: None,
                 };
                 // the write ahead: the signature leaves the SDK only in the blob returned after it
-                state::put(&sdk, &row).await?;
+                // (a Pending row of its lane and nonce ends in the same write: OPL-0005 (a))
+                state::put_new(&sdk, &row, None, None).await?;
                 Ok(SignedOpBlob {
                     v: 1,
                     chain_uid: chain_profile.chain_uid.to_ascii_lowercase(),
@@ -144,7 +180,8 @@ impl Op {
     /// family (`ChainProfileMismatch`); the contract a listed token of the chain profile (`ChainProfileMismatch`); a confidential kind or a
     /// struct the token rows do not hold (`ImportKindRefused`); a pay or transfer to none of `expect.payee` (`ImportNotPayee`);
     /// a `relayer` bound to another address than the payer's (`ImportRelayerBound`); a fee (`ImportFeeRefused`); fewer than
-    /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent (`ImportConsumed`); then `scaas-ua` rebuilds
+    /// 120 s left on the chain's clock (`ImportExpired`); its lane nonce spent at the final block (`ImportConsumed`), or passed above it only (`PreparedStale`: import again once that
+    /// is final, this operation itself may be what waits); then `scaas-ua` rebuilds
     /// the typed data and the calldata from the named fields, and the calldata simulated from the payer must not revert
     /// (`ImportedOpRefused`); a signer kind the chain profile disables is `KindDisabled`. The review lists the signed fields, `handed_off` and the simulation's gas. `ChainUnknown`;
     /// `Argument` for a payer that is not an EVM native key.
@@ -179,16 +216,7 @@ impl Op {
                     return Err(SdkError::ChainProfileMismatch);
                 }
                 // 3. the kind: a token's own rows, never a confidential one (spec §27.5 (g) 9)
-                let ids =
-                    blob.ids && blob.name == "UAMetaTransfer" && blob.entry == "mtxExecuteTransfer";
-                let row = scaas_ua::wallet::entries::entry_rows()
-                    .into_iter()
-                    .find(|r| {
-                        r.name == blob.name
-                            && r.kinds.contains(&"token")
-                            && (ids || (!blob.ids && r.entry == blob.entry))
-                    })
-                    .filter(|_| blob.kind == "token")
+                let row = token_row(&blob.name, &blob.kind, &blob.entry, blob.ids)
                     .ok_or(SdkError::ImportKindRefused)?;
                 // 4. a payee's operation pays one of the importer's ids
                 if let Some(to) = payee_of(&blob.message) {
@@ -281,10 +309,22 @@ impl Op {
                 }
                 let batch = dec(env.get("batch").ok_or(SdkError::Argument)?)?;
                 let nonce = dec(env.get("nonce").ok_or(SdkError::Argument)?)?;
-                if lane_nonce(&pool, Address::from(contract), "token", &from, batch, None).await?
-                    > nonce
-                {
-                    return Err(SdkError::ImportConsumed);
+                let at = Address::from(contract);
+                if lane_nonce(&pool, at, "token", &from, batch, None).await? > nonce {
+                    // passed in the pool or above the final block: what passed it, this operation too, may still be undone
+                    let call = &super::nonce_call("token", &from, batch, None);
+                    let read = |b| {
+                        let pool = &pool;
+                        async move { pool.call_at(&b, at, call.clone()).await }
+                    };
+                    let block = super::final_block(&c.chain_profile);
+                    let plain = scaas_rpc::Purpose::Plain;
+                    let last = pool.read_at_block(block, plain, read).await?.value;
+                    let spent = last.len() == 32 && U256::from_be_slice(&last) > nonce;
+                    return Err(match spent {
+                        true => SdkError::ImportConsumed,
+                        false => SdkError::PreparedStale,
+                    });
                 }
                 // 9. scaas-ua rebuilds the typed data and the calldata from the named fields
                 let draft = Draft {

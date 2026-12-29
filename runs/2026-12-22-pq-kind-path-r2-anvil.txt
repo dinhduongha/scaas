@@ -1,0 +1,13 @@
+# pq-kind-path re-review R2: R1-1's run again at the R2 fix (2026-12-22, commit 634cf83e6): deploy.sh evm on a local
+# anvil through the chain step, whose one send site now identifies every node again right before each send (R2-E-8).
+# anvil 1.9.0 --hardfork amsterdam --chain-id 31337 --gas-limit 200000000 --code-size-limit 131072, a free port of its own,
+# stopped on exit. Env as CI's contract-evm-release step (anvil's public dev key 0, DEPLOY_NAME=local-31337-testnet,
+# TX_GAS_CAP=16777216, RELEASE_GAS_GATE=public, CHAIN_CODE_LIMIT=131072, DEPLOY_SALT a test value). The real forge for every
+# build; a stand-in `forge` first on PATH stops `forge script` (the simulation), so the run ends right after the chain step.
+run | nodes | gate pass lines | chain step | end | sender nonce
+failover | 1 (NET) | 1 ([fork-gate] ok EIP-2537 and EIP-8037 at block 0, E2 - E1 4,590,865) | ran on the gated pair: skip PqzKeyVerifier (no PQZ precompile), no kind listed, 0 sends | forge script stopped (rc 97), rc 1 | 0
+--rpc-agree | 3 (TX_CAP_NODES, RPC_AGREE=1) | 1 (3 node(s), E2 - E1 [4,590,865 x 3]) | ran on the gated pair, as above, 0 sends | forge script stopped (rc 97), rc 1 | 0
+# Opt-in anvil cases at the same commit (FORK_GATE_ANVIL=1, scripts/capped): test_fork_live_gate.py anvil_cases
+# deploy_sh_cases ok; test_entry_gates.py shell_entries_on_anvil e2e_sender_on_anvil ok. No anvil left after.
+# A plain anvil has no PQ or PQZ precompile, so the chain step has nothing to send: the pre-send re-identification is
+# covered offline (test_pq_verifiers.py reidentified_before_every_send, 28 cases; task 21c mutants). UNAUDITED.

@@ -41,7 +41,7 @@ contract MsgSenderLintTest is Test {
     // ZetherWrappedLib; `PqzLayer` and `SCaaSDex` read `this.` on purpose (pinned in `test_noExternalSelfCalls`)
     // ua-mtx-merge T3b (MD-6's way): + the mandate wallets, on `UAMetaTxBase` (Q6)
     // ua-mtx-merge T27: + the regulated layer and kinds (`src/regulated/`), none reading `msg.sender`; T28: + kind 8; T31: + kind 12
-    string[32] internal FILES = [
+    string[35] internal FILES = [
         "src/wallet/MandateWallet.sol",
         "src/hedera/HederaMandateWallet.sol",
         "src/metatx/MetaTxAddressBase.sol",
@@ -59,6 +59,9 @@ contract MsgSenderLintTest is Test {
         "src/metatx/WrappedTokenCore.sol",
         "src/metatx/WrappedLib.sol",
         "src/governance/GovernanceLib.sol",
+        "src/governance/GovernanceRouterLib.sol",
+        "src/governance/RoleHolderLevelLib.sol",
+        "src/metatx/FaceLedgerLib.sol",
         "src/hedera/HederaLib.sol",
         "src/trade/TradeLib.sol",
         "src/zether/ZetherLayer.sol",
@@ -183,8 +186,18 @@ contract MsgSenderLintTest is Test {
         assertEq(_count("src/pqz/PqzLayer.sol", "msg.sender", false), 0, "PqzLayer");
         assertEq(_count("src/pqz/NormalPqzTokenCore.sol", "msg.sender", false), 0, "NormalPqzToken");
         assertEq(_count("src/pqz/WrappedPqzTokenCore.sol", "msg.sender", false), 0, "WrappedPqzToken");
-        assertEq(_count("src/pqz/PqzWrappedLib.sol", "msg.sender", false), 0, "PqzWrappedLib");
-        assertEq(_count("src/zether/ZetherWrappedLib.sol", "msg.sender", false), 0, "ZetherWrappedLib");
+        // public wraps B4 (PWR-0011): kind 5's `init` compares the creator with `msg.sender`, the factory (`initialize`
+        // checked it; DELEGATECALL keeps it), in `PqzWrappedLib` (the pool rule) and `PqzStateLib` (the key kind and PQZL
+        // rules): 0 -> 1 each
+        assertEq(_count("src/pqz/PqzWrappedLib.sol", "msg.sender", false), 1, "PqzWrappedLib: the public creator check");
+        assertEq(_count("src/pqz/PqzStateLib.sol", "msg.sender", false), 1, "PqzStateLib: the public creator check");
+        // public wraps B3 (PWR-0011): `init` compares the creator with `msg.sender`, the factory (`initialize` checked it;
+        // DELEGATECALL keeps it): 0 -> 1
+        assertEq(
+            _count("src/zether/ZetherWrappedLib.sol", "msg.sender", false),
+            1,
+            "ZetherWrappedLib: the public creator check"
+        );
         // T66b §4.2: the DEX's `_caller` (its designator refusal and its return) moved to `SCaaSDexGovernance`, shared with D
         assertEq(
             _count("src/dex/SCaaSDex.sol", "msg.sender", false),
@@ -231,8 +244,28 @@ contract MsgSenderLintTest is Test {
         );
         assertEq(
             _count("src/governance/GovernanceRouterBase.sol", "msg.sender", false),
-            7,
-            "GovernanceRouterBase: subject()'s target compare, the event relayer (ua-mtx-merge T7: 3 -> 2, _mtxCall to legacy); G1 (CTR-GOV-33) 2 -> 6: _preAt's relayer binding (compare, error, designator refusal) and default fee recipient; the keyed cancel 6 -> 7: its event relayer"
+            3,
+            "GovernanceRouterBase: subject()'s target compare, the event relayer (ua-mtx-merge T7: 3 -> 2, _mtxCall to legacy); the keyed cancel 2 -> 3: its event relayer; CTR-GOV-0038: 7 -> 3, _preAt's four reads to GovernanceRouterLib"
+        );
+        assertEq(
+            _count("src/governance/GovernanceRouterLib.sol", "msg.sender", false),
+            4,
+            "GovernanceRouterLib: preAt's relayer binding (compare, error, designator refusal) and default fee recipient (G1, CTR-GOV-33)"
+        );
+        assertEq(_count("src/governance/RoleHolderLevelLib.sol", "msg.sender", false), 0, "RoleHolderLevelLib");
+        // CTR-GOV-0037: `GovernanceBaseCore`'s holder read, in the libraries of the auditor list's setters
+        assertEq(
+            _count("src/pqz/PqzAuditorLib.sol", "msg.sender", false),
+            4,
+            "PqzAuditorLib: _holder's router compare, the subject asked of it, the designator refusal and the padded caller"
+        );
+        assertEq(
+            _count("src/zether/ZetherAuditorLib.sol", "msg.sender", false),
+            4,
+            "ZetherAuditorLib: the setters' subject as GovernanceBase._govSubject (the router compare, the subject asked of it, the designator refusal, the native id)"
+        );
+        assertEq(
+            _count("src/metatx/FaceLedgerLib.sol", "msg.sender", false), 0, "FaceLedgerLib: the caller is a parameter"
         );
         assertEq(_count("src/governance/GovernanceRouter.sol", "msg.sender", false), 0, "GovernanceRouter");
         // ua-mtx-merge T3b (Q6): every authority check reads `_subject()` (CTR-ACC-0012), none `msg.sender`
@@ -241,6 +274,14 @@ contract MsgSenderLintTest is Test {
         // ua-mtx-merge T27: the subject is `_govSubject()`, passed to `RegulatedLib` as a word (F-05)
         assertEq(_count("src/regulated/RegulatedBase.sol", "msg.sender", false), 0, "RegulatedBase");
         assertEq(_count("src/regulated/RegulatedLib.sol", "msg.sender", false), 0, "RegulatedLib");
+        assertEq(_count("src/regulated/ConfTaxLib.sol", "msg.sender", false), 0, "ConfTaxLib");
+        assertEq(_count("src/pqz/PqzTaxLib.sol", "msg.sender", false), 0, "PqzTaxLib");
+        assertEq(_count("src/pqz/PqzTaxLayer.sol", "msg.sender", false), 0, "PqzTaxLayer");
+        assertEq(
+            _count("src/pqz/pool/PqzPoolTaxLib.sol", "msg.sender", false),
+            1,
+            "PqzPoolTaxLib: the relayer named by the open struct, as the untaxed step B's"
+        );
         assertEq(_count("src/regulated/WrappedRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedRegulatedToken");
         assertEq(
             _count("src/regulated/WrappedPqzRegulatedTokenCore.sol", "msg.sender", false), 0, "WrappedPqzRegulatedToken"
@@ -263,11 +304,22 @@ contract MsgSenderLintTest is Test {
             all += _count(FILES[i], "this.", false) + _selectorReads(FILES[i]);
         }
         assertGt(all, 0);
-        // ua-mtx-merge MD-6: two files read `this.` outside a selector on purpose, outside any allowlisted body
+        // ua-mtx-merge MD-6: three files read `this.` outside a selector on purpose, outside any allowlisted body
         assertEq(
             _count("src/pqz/PqzLayer.sol", "this.", true) + _count("src/pqz/PqzLayer.sol", "address(this)).", false),
             1,
             "PqzLayer: `try IPqzDisclosureStatement(address(this)).disclosureStatement` (a view; `try this.` before T66b)"
+        );
+        assertEq(
+            _count("src/pqz/PqzAuditorLib.sol", "address(this)).", false),
+            1,
+            "PqzAuditorLib: `IFactoryOf(address(this)).factory()`, the core's immutable read from its library (a view)"
+        );
+        assertEq(
+            _count("src/zether/ZetherAuditorLib.sol", "this.", true)
+                + _count("src/zether/ZetherAuditorLib.sol", "address(this)).", false),
+            1,
+            "ZetherAuditorLib: `IFactoryOf(address(this)).factory()` in _delay, a view of the token's own word"
         );
         assertEq(
             _count("src/dex/SCaaSDex.sol", "this.", true),

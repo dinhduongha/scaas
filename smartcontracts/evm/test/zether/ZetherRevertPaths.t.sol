@@ -30,6 +30,7 @@ import {ZetherKeys} from "./helpers/ZetherKeys.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {IUARegistry} from "../../src/ua/IUARegistry.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
+import {IUALedger} from "../../src/metatx/IUALedger.sol";
 import {UACall} from "../ua/UACall.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {nid} from "../helpers/Ids.sol";
@@ -169,7 +170,7 @@ contract ZetherRevertPathsTest is ZetherFixture {
 
     function _call(bytes memory payload, bytes memory proof, ZetherTypes.UA ben, bytes memory err) internal {
         vm.expectRevert(err);
-        tok.mtxConfidentialTransferSingle(_zSingle(payload, ben), proof);
+        tok.mtxConfidentialTransferSingle(_zSingle(payload, ben), _namedAud(_zSingle(payload, ben)), 0, proof);
     }
 
     function test_transferToSelfRejected() public {
@@ -194,11 +195,17 @@ contract ZetherRevertPathsTest is ZetherFixture {
         );
     }
 
-    /// The fee is no back door to register an account: the beneficiary must be registered.
+    /// An unregistered derived id is refused as the beneficiary under an unshield's recipient rule (CTR-ZTH-0005's
+    /// Change of 2026-12-08): the ledger's one receiver rule, `UANotRegistered` (no longer `AccountNotRegistered`).
     function test_unregisteredBeneficiaryRejected() public {
         Tx memory t = _aliceTx();
         ZetherTypes.UA ghost = ZetherTypes.toUA(ZetherKeys.pub(0x6057, true));
-        _call(t.payload, t.proof, ghost, abi.encodeWithSelector(IZetherToken.AccountNotRegistered.selector, ghost));
+        _call(
+            t.payload,
+            t.proof,
+            ghost,
+            abi.encodeWithSelector(IUALedger.UANotRegistered.selector, ZetherTypes.UA.unwrap(ghost))
+        );
     }
 
     /// The beneficiary is in the statement: a valid fee-bearing proof made for carol is refused with another registered
@@ -221,9 +228,13 @@ contract ZetherRevertPathsTest is ZetherFixture {
         ZetherTypes.UA n = _none();
         bytes[9] memory calls = [
             abi.encodeCall(IConfidentialToken.mtxShield, (ZetherTypes.UA.unwrap(alice.ua), 1)),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti("", n), "")),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferCompact, (_zMulti("", n), "")),
-            abi.encodeCall(IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", n), "")),
+            abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti("", n), _namedAud(_zMulti("", n)), 0, "")),
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferCompact, (_zMulti("", n), _namedAud(_zMulti("", n)), 0, "")
+            ),
+            abi.encodeCall(
+                IZetherToken.mtxConfidentialTransferSingle, (_zSingle("", n), _namedAud(_zSingle("", n)), 0, "")
+            ),
             abi.encodeCall(IZetherToken.mtxUnshield, (_zBurn("", n), 1, bytes32(uint256(uint160(address(0xD)))), "")),
             abi.encodeCall(IZetherToken.mtxRollOver, (ZetherTypes.UA.unwrap(alice.ua), 1)),
             abi.encodeCall(IZetherToken.mtxRollOverBatch, (new ZetherTypes.UA[](0))),

@@ -11,7 +11,7 @@ pub const GEN: Fq = Fq(crate::set::GEN);
 /// stage order, outermost first: the largest radix is the deepest stage (it sees the zero padding)
 pub const RADICES: &[usize] = &crate::set::RADICES;
 /// the largest domain: 4 * the product of the set's radices
-const NMAX: usize = {
+pub(crate) const NMAX: usize = {
     let (mut p, mut i) = (4, 0);
     while i < RADICES.len() {
         p *= RADICES[i];
@@ -21,7 +21,21 @@ const NMAX: usize = {
 };
 const _: () = assert!((Q - 1).is_multiple_of(NMAX as u64));
 
+/// omega_n = GEN^((q - 1) / n), the generator of H_n (`Domain`'s w[1]), for n | NMAX, without building H_n's table:
+/// (GEN^((q - 1) / NMAX))^(NMAX / n), the same exponent. Only a usize division at run time (no 64-bit div / rem on
+/// wasm32: gate.sh cth/wasm-div, early audit PQH-2); the first exponent is a constant.
+pub fn root(n: usize) -> Fq {
+    assert!(
+        smooth(n),
+        "domain size {n} not 2^a 19^b 43^c 431^d dividing q - 1"
+    );
+    GEN.pow((Q - 1) / NMAX as u64).pow((NMAX / n) as u64)
+}
+
 pub fn smooth(n: usize) -> bool {
+    if n == 0 {
+        return false; // every radix divides 0 for ever (final review A-5)
+    }
     let mut m = n;
     for &r in RADICES {
         while m % r == 0 {
@@ -243,6 +257,7 @@ mod tests {
                 assert_eq!(c[k], eval(&a, g * d.w[k]));
             }
         }
+        assert!(!smooth(0) && smooth(1));
         assert!(smooth(32756) && smooth(18533) && !smooth(431 * 431) && !smooth(16));
         // the domains exist in F_q^* (q - 1 = 2^3 * 19 * 43 * 431 * ... in every set) and GEN H_n misses H_k for THE
         // preset (the Lagrange denominators eta - omega_k^c of the verifier are nonzero): GEN^lcm(n, k) != 1

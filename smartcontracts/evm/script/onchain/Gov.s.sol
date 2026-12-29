@@ -113,6 +113,7 @@ contract Gov is OnchainBase {
         _dexAndCreations();
         _relayFee();
         _account();
+        _holderLevel();
         _negatives();
         _writeBook();
     }
@@ -435,6 +436,20 @@ contract Gov is OnchainBase {
         );
         vm.broadcast(k2);
         gr.mtxCancelNonce(e, 9, s);
+        // the keyed cancel (CTR-GOV-0033): lane 11 of key 1 in the map the router checks for an op on t0r (the router's own
+        // registry, so its own map: UANonceCancelled); a target with no code refused (TargetHasNoCode)
+        (e, s) = _auth(o, _ty("UACancelNonceFor", "uint256 lane"), t0r, abi.encode(uint256(11)));
+        vm.broadcast(k2);
+        gr.mtxCancelNonceFor(e, t0r, 11, s);
+        require(gr.mtxNonce(_pad(a1), 11) == 1, "keyed cancel");
+        (e, s) = _auth(o, _ty("UACancelNonceFor", "uint256 lane"), a3, abi.encode(uint256(11)));
+        _neg(
+            a2,
+            address(gr),
+            abi.encodeCall(gr.mtxCancelNonceFor, (e, a3, 11, s)),
+            bytes4(keccak256("TargetHasNoCode(address)")), // GovernanceRouterBase's error
+            "gov: mtxCancelNonceFor on a target with no code"
+        );
     }
 
     // ------------------------------------------------------------------ kind 1 through the router (rate admin `iss`)
@@ -686,9 +701,25 @@ contract Gov is OnchainBase {
     ) internal returns (address t) {
         IFactoryToken.TokenConfig memory c = _regCfg(sym, wrapped);
         if (zether) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 1, 1 << 40, 0, 0, 0, 0, 0, bytes32(0), false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 1,
+                maxShielded: 1 << 40,
+                confidentialFee: 0,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: bytes32(0),
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
         t = _create(kind, c, label);
         if (wrapped) {
@@ -1235,6 +1266,28 @@ contract Gov is OnchainBase {
         A.mtxExecute(m, sgx);
         vm.broadcast(k3);
         A.initiateRecovery(kr);
+    }
+
+    // ------------------------------------------------------------------ the role-holder level (CTR-GOV-0038)
+
+    /// Level 1 on the kind-8 token through the router (a holder is an `msig` or a contract from now on); `_regulatedDirect`
+    /// granted the same bit to the same account at level 0, the negative's control.
+    function _holderLevel() internal {
+        bytes32 w8 = IMetaTx(t8).chainUid();
+        (MetaTxLib.UAEnvelope memory e, IUARegistry.UASig memory s) =
+            _auth(_eoa(k1), _ty("UASetRoleHolderLevel", "uint8 level,bytes32 chainUid"), t8, abi.encode(uint8(1), w8));
+        vm.broadcast(k2);
+        gr.mtxSetRoleHolderLevel(e, t8, 1, w8, s);
+        (uint8 level,,) = IGovernance(t8).roleHolderLevel();
+        require(level == 1, "role-holder level 1 through the router");
+        _onChain(t8, abi.encodeCall(IGovernance.roleHolderLevel, ()), 0, "roleHolderLevel of the kind-8 token");
+        _negData(
+            a1,
+            t8,
+            abi.encodeCall(IGovernance.grantRole, (GovernanceBits.OPERATOR_TRANSFER, _pad(a1), w8)),
+            abi.encodeWithSelector(IGovernance.RoleNotContract.selector, GovernanceBits.OPERATOR_TRANSFER, _pad(a1)),
+            "grantRole to an account without code at level 1 (kind 8): RoleNotContract(22, id)"
+        );
     }
 
     // ------------------------------------------------------------------ negatives (eth_call on the final state)

@@ -1,0 +1,6 @@
+# 6 mutants at commit a06d8e782 (name | outcome | test)
+dlv-aad-without-token | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+dlv-anchor-not-leaf | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+dlv-family-byte-dropped | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+req-length-after-parse | killed | ../../scripts/capped node --test test/zether-pool-delivery.test.js
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

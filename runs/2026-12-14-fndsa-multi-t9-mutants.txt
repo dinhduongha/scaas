@@ -1,0 +1,5 @@
+# t9 mutants at commit b679956a7 (name | outcome | test)
+backend-override not forwarded to aerie-simd (the request ignored) | killed | CARGO_BUILD_JOBS=2 AERIE_SIMD_BACKEND=scalar cargo test --locked --release --features test-hooks,backend-override --test vectors -- --exact the_requested_back_end_runs'
+the wasm32 report's comparison with the row inverted | killed | scripts/capped pqz-core/fndsa-multi/backends.sh wasm32
+the kat-8 input written with its proof's last byte flipped | killed | scripts/capped pqz-core/fndsa-multi/backends.sh wasm32
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

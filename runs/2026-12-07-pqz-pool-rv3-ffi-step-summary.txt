@@ -1,0 +1,13 @@
+# pqz-ffi step (pqz-core/ffi/run.sh) after the rv3 fix d6071400b, at the three sets with a pool, one at a time
+# (scripts/capped, PQZ_SET=<set> PQZ_BUILD_TAG=<set>). Test-hooks-only change (pool_oom.rs, crate cfg line 8; owner
+# 2026-11-16): affected step only; gate run 47695781208 (2174db87f) stays the gate of record. Full output local only.
+step | commit | rc | counts
+ffi n2304-kmax4096 | 67f0582cf | 0 | tests 98 passed 0 failed; native = wasm32 30 lines; wallet-wasm 13/13, 103 cases wasm = native; bench rc 0
+ffi n2048-kmax1024 | 67f0582cf | 0 | tests 98 passed 0 failed; native = wasm32 30 lines; wallet-wasm 13/13, 103 cases wasm = native; bench rc 0
+ffi n2560-kmax16384 | 67f0582cf | 0 | tests 98 passed 0 failed; native = wasm32 30 lines; wallet-wasm 13/13, 103 cases wasm = native; bench rc 0
+# pool_comb_after_precheck_is_a_fault (WITHDRAW-HIDDEN C1U1 P2; bytes, not a timing): peak after the precheck before
+# the accumulator | accumulator | headroom armed
+n2304-kmax4096 | 11489696 B | 5690688 B | 14331524 B
+n2048-kmax1024 | 11047656 B | 5115200 B | 13601796 B
+n2560-kmax16384 | 11854472 B | 5951744 B | 14827072 B
+# mutants rv3 at d6071400b: 3/3 killed (runs/2026-12-02-pqz-pool-rv3-mutants.txt)

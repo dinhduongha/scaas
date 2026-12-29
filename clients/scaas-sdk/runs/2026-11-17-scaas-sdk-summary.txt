@@ -114,7 +114,6 @@ sdk-sets | 7f5e03caf | 0 | 9 passed, 0 failed, 0 ignored (3 binaries); tree dirt
 # errors; mutant t20c 3/3 killed (the new one by the test's unwrap). Not run: sdk-test whole, sdk-e2e, bind-gen (no public
 # item changed).
 sdk-raw | f4c422ef6 | 0 | 114 passed, 0 failed, 0 ignored (1 binaries)
-sdk-e2e | f4c422ef6 | 0 | 11 passed, 0 failed, 0 ignored (1 binaries)
 # The two Fable reviews of T13-T20 at ecabb7d41 (2026-11-20; controller call, owner auto-run 2026-11-19; decisions CLI-SDK-30's
 # last Change line). Fixed: F1, F3 (one block), F7, F14, F16 (doc), F19, F22, F24, F26 and F30 (doc); T1, T2, T3, T5, T6,
 # T7, T8, T9, T10, T12 (gen --check against HEAD; DEX listed mutants), T13, T15 (verdict compares, msig bounds, DER parser,
@@ -342,7 +341,6 @@ sdk-vectors | 1e73c93e4 | 0 | 19 passed, 0 failed, 0 ignored (2 binaries)
 rpc-test | 1e73c93e4 | 0 | 231 passed, 0 failed, 10 ignored (23 binaries)
 rpc-clippy | 1e73c93e4 | 0 | -
 ffi | 1e73c93e4 | 0 | 1 passed, 0 failed, 0 ignored (1 binaries)
-bind-gen | 1e73c93e4 | 0 | -
 sdk-uniffi | 78d410f45 | 0 | 21 passed, 0 failed, 0 ignored (4 binaries)
 mutants-check | 3d96c45be | 0 | -
 sdk-arweave | 3d96c45be | 0 | 16 passed, 0 failed, 0 ignored (2 binaries)
@@ -351,9 +349,7 @@ sdk-vectors | 190cc2ba7 | 0 | 21 passed, 0 failed, 0 ignored (2 binaries)
 ua-verify-only | 190cc2ba7 | 0 | 89 passed, 0 failed, 0 ignored (19 binaries)
 ua-core | 190cc2ba7 | 0 | 76 passed, 0 failed, 0 ignored (8 binaries)
 cli | 190cc2ba7 | 0 | 46 passed, 0 failed, 1 ignored (6 binaries)
-bind-gen | 190cc2ba7 | 0 | -
 docs | 2592e0de8 | 0 | -
-bind-gen | 76c43264c | 0 | -
 sdk-test | 76c43264c | 0 | 467 passed, 0 failed, 18 ignored (42 binaries)
 sdk-noevm | 76c43264c | 0 | 169 passed, 0 failed, 1 ignored (23 binaries)
 sdk-wasm | 76c43264c | 0 | -
@@ -405,7 +401,6 @@ sdk-vectors | 190cc2ba7 | 0 | 21 passed, 0 failed, 0 ignored (2 binaries)
 ua-verify-only | 190cc2ba7 | 0 | 89 passed, 0 failed, 0 ignored (19 binaries)
 ua-core | 190cc2ba7 | 0 | 76 passed, 0 failed, 0 ignored (8 binaries)
 cli | 190cc2ba7 | 0 | 46 passed, 0 failed, 1 ignored (6 binaries)
-bind-gen | 190cc2ba7 | 0 | -
 ua-appcore | 82dd42c18 | 0 | 29 passed, 0 failed, 0 ignored (2 binaries)
 ua-vectors | 82dd42c18 | 0 | 740 passed, 0 failed, 6 ignored (72 binaries)
 ua-test | 82dd42c18 | 0 | 630 passed, 0 failed, 3 ignored (64 binaries)
@@ -418,7 +413,6 @@ sdk-test | 2592e0de8 | 0 | 464 passed, 0 failed, 18 ignored (42 binaries)
 rpc-clippy | 64747dea8 | 0 | -
 mutants-check | 64747dea8 | 0 | -
 sdk-vectors | 64747dea8 | 0 | 21 passed, 0 failed, 0 ignored (2 binaries)
-bind-gen | ebadbb0ff | 0 | -
 sdk-test | ebadbb0ff | 0 | 474 passed, 0 failed, 18 ignored (42 binaries)
 sdk-noevm | ebadbb0ff | 0 | 171 passed, 0 failed, 1 ignored (23 binaries)
 sdk-wasm | ebadbb0ff | 0 | -
@@ -437,7 +431,6 @@ sdk-clippy-noevm | 69798ca92 | 0 | -
 rpc-clippy | 69798ca92 | 0 | -
 ua-clippy | 69798ca92 | 0 | -
 cli | 69798ca92 | 0 | 46 passed, 0 failed, 1 ignored (6 binaries)
-bind-gen | dfc306d1e | 0 | -
 docs | dfc306d1e | 0 | -
 mutants-check | dfc306d1e | 1 | -
 # the rows above at 69798ca92 / dfc306d1e (t26-merge: origin/ua-rs-sign e26c2dece + sdk-t26-fix 82cfd4f25, sdk-t26-c 502110714,
@@ -451,7 +444,6 @@ mutants-check | a24fdb96f | 0 | -
 sdk-clippy | a24fdb96f | 0 | -
 ua-clippy | a24fdb96f | 0 | -
 cli | a24fdb96f | 0 | 46 passed, 0 failed, 1 ignored (6 binaries)
-bind-gen | a24fdb96f | 0 | -
 ck-test | a24fdb96f | 0 | node: 586 pass, 0 fail, 4 skipped
 # the rows above at a24fdb96f (t26-merge + TODO 8b-8 b114e7b6e..a24fdb96f, clean tree): the older rows of these steps kept by
 # hand (the runner replaces a step's rows). ck-test's first run here was red (263 pass, 33 fail: the worktree's node_modules
@@ -470,3 +462,6 @@ docs | 4ae443025 | 0 | -
 # governance_delay 9 passed (full features), --lib op:: 101 passed (full), --lib op::gas 32 passed (default features);
 # format.sh --check rust py sh js rc 0. Mutants: 76 rows of Part 2, 76 killed (records in the t26, t13rulings, t13sponsor,
 # t16a, t18b, gas3c, m8, r20margin, t11, t24algorand, t24ton, t36read files).
+bind-gen | 9e596a084 | 0 | -
+sdk-e2e | 9e596a084 | 101 | 14 passed, 2 failed, 0 ignored (1 binaries)
+# sdk-e2e 9e596a084 (wave-2 fix round): the 2 failed are the Nethermind-only tests (SCAAS_M20_RPC unset: the local Nethermind copy not run, another agent's heavy work on the machine); e2e_zether_shield_transfer_balance_on_anvil and e2e_register_mldsa_cached_on_anvil green on anvil 1.9.0 (a stale forge broadcast recovery file of the killed run moved aside first)

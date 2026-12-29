@@ -1,0 +1,17 @@
+# fndsa512-multi Part C Task 19 (plan 2026-12-13-fndsa-multi-l01; owner 2026-12-15: at most 1,024 signers): the N = 513
+# known answer and the corpus at k = 10. Code 82ae3b09e. UNAUDITED. The vector file 3,615,038 -> 6,479,608 B (kat-513
+# added; the other rows byte-identical). tests/prove.rs's decoder count 82 -> 595 (controller call 19-B: a reader of the
+# new row). Corpus mutants regenerate k = 10 only beside k = 3 .. 9 generated before (controller call 19-A).
+step | commit | rc | counts
+red: tests/vectors.rs, pqz-ffi every_row, forge FnDsaMultiVectors.t.sol on b9108af1f's vector file | b9108af1f + readers | 101 / 101 / 1 | vectors.rs ids lack kat-513; ffi every_row 20 != 21; forge 4 != 5
+red: tests/prove.rs on the new file, the old count | 82ae3b09e tree, count 82 | 101 | 595 != 82
+red: tests/corpus.rs on the corpus before the change | 82ae3b09e tree | 101 | panics reading k10/00.bin
+corpus generator, k = 10 | 82ae3b09e tree | 0 | 32 inputs, bodies 63,238 to 63,322 B; long.bin 63,327 B; k3 .. k9 byte-identical to the generator before
+corpus test (k = 3 to 10, 33 inputs each) | 82ae3b09e tree | 0 | 1 passed
+backends.sh tests (default and test-hooks) | 82ae3b09e tree | 0 | 29 test binaries ok
+backends.sh native | 82ae3b09e tree | 0 | scalar, avx2: every row its word and refusal, every proof byte-identical
+backends.sh wasm32 | 82ae3b09e tree | 0 | simd128, scalar: 21 verify rows and 6 prove rows identical to native
+forge FnDsaMultiVectors.t.sol | 82ae3b09e tree | 0 | 2 passed
+pqz-ffi tests/fndsa_multi.rs | 82ae3b09e tree | 101 | 5 passed, 1 failed: over_the_limit_is_status_1_with_the_word_zeroed pins hi(512) 548,410 (Task 18's cap; Task 20's red)
+fuzz fndsa_multi, 120 s, -max_len 1,032,250 | 82ae3b09e tree | 0 | 4,227 inputs, no finding (Ok 6, BadFrame 2,035, BadKey 792, Rejected 701, BadLength 671, BadCount 21, BadOp 1)
+mutants t19 (runs/2026-12-14-fndsa-multi-t19-mutants.txt) | 82ae3b09e | 0 | 4 mutants, 4 killed, 0 survived, 0 not loaded

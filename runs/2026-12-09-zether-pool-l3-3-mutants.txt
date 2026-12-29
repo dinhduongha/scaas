@@ -1,0 +1,4 @@
+# 3 mutants at commit c1a4a44df (name | outcome | test)
+vrq-reference-verifier-direct | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vectors --test zether_pool_ragequit aliases_refused
+vrq-any-circuit | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --test zether_pool_ragequit withdraw_proof_refused
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

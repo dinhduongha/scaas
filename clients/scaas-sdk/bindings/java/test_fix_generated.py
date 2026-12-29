@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-"""fix_generated.py's three fixes, each on the generator's own text (plan T20e2). Run: python3 -I test_fix_generated.py."""
+"""fix_generated.py's four fixes, each on the generator's own text (plan T20e2). Run: python3 -I test_fix_generated.py."""
 
 import sys
 import unittest
@@ -10,6 +10,25 @@ from fix_generated import fix
 
 
 class Fix(unittest.TestCase):
+    def test_equals_local_named_as_a_field(self):
+        # user-profiles plan W7: `KdfParams.t` beside equals()'s local `t` (the generator's text)
+        src = (
+            "        if (other instanceof KdfParams) {\n"
+            "            KdfParams t = (KdfParams) other;\n"
+            "            return (\n"
+            "              mKib == t.mKib && \n"
+            "              t == t.t\n"
+            "            );\n"
+            "        };\n"
+        )
+        out = fix(src)
+        self.assertIn("KdfParams that = (KdfParams) other;", out)
+        self.assertIn("mKib == that.mKib &&", out)
+        self.assertIn("t == that.t", out)
+        # control: a record without a field `t` keeps the generator's text
+        plain = src.replace("t == t.t", "w == t.w").replace("KdfParams", "Caps")
+        self.assertEqual(fix(plain), plain)
+
     def test_tuple_variant_close(self):
         self.assertEqual(
             fix("AutoCloseableHelper.close(\n        this.);"), "AutoCloseableHelper.close(\n        this.v1);"

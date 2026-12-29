@@ -46,18 +46,57 @@ contract ExpectRevertLintTest is Test {
     }
 
     /// Every `vm.expectRevert…;` in `test/`: its next statement that is not another cheatcode holds no `vm.deployCode(`.
-    function test_noExplicitDeployCodeAfterExpectRevert() public view {
+    /// The byte scan costs about 900 gas a byte, so one call over the whole suite (9.6 MB) ran out of the 2^33 test gas
+    /// limit (CI 2026-11-30): the files are split over eight shards, each test its own transaction (`isolate = true`).
+    function test_noExplicitDeployCodeAfterExpectRevert_0() public view {
+        _shard(0);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_1() public view {
+        _shard(1);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_2() public view {
+        _shard(2);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_3() public view {
+        _shard(3);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_4() public view {
+        _shard(4);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_5() public view {
+        _shard(5);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_6() public view {
+        _shard(6);
+    }
+
+    function test_noExplicitDeployCodeAfterExpectRevert_7() public view {
+        _shard(7);
+    }
+
+    /// The `.sol` files of `test/` whose index is `k` modulo `SHARDS`, in `readDir`'s order.
+    function _shard(uint256 k) internal view {
         Vm.DirEntry[] memory es = vm.readDir("test", 8);
         uint256 sites;
+        uint256 files;
         for (uint256 i; i < es.length; ++i) {
             bytes memory p = bytes(es[i].path);
             if (es[i].isDir || p.length < 4 || bytes4(_word(p, p.length - 4)) != bytes4(".sol")) continue;
+            if (files++ % SHARDS != k) continue;
             (uint256 n, uint256 bad) = _scan(bytes(vm.readFile(es[i].path)));
             assertEq(bad, 0, es[i].path);
             sites += n;
         }
-        assertGt(sites, 1000, "the scan sees the suite's expectations");
+        assertGt(sites, 1000 / SHARDS, "the scan sees the suite's expectations");
     }
+
+    uint256 private constant SHARDS = 8;
 
     /// (expectRevert sites, sites whose next non-cheatcode statement holds `vm.deployCode(`), outside comments and strings.
     function _scan(bytes memory s) internal pure returns (uint256 n, uint256 bad) {

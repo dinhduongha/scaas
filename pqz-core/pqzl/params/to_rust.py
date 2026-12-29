@@ -381,7 +381,11 @@ def main():
         have = set()
         for d in [OUT] + [os.path.join(SETS_DIR, st, "rust") for st in sets()]:
             if os.path.isdir(d):
-                have |= {os.path.join(d, f) for f in os.listdir(d) if f.endswith(".rs") and f != "set.rs"}
+                have |= {
+                    os.path.join(d, f)
+                    for f in os.listdir(d)
+                    if f.endswith(".rs") and f != "set.rs" and not f.startswith("pool_hash_")  # gen_pool_hash.py's
+                }
         bad = sorted(os.path.relpath(p, HERE) for p in have ^ set(files))
         for p in sorted(set(files) & have):
             with open(p, encoding="ascii") as fh:

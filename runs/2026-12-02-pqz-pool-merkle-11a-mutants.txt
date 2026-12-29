@@ -1,0 +1,8 @@
+# merkle-11a mutants at commit d9f330154 (name | outcome | test)
+pc-base-one-pass | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-slope-skipped | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-single-length-fit | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+pc-success-not-word | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~PqVerify_wrong_word_is_wrong' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pc-allzero-continues | killed | CAPPED_MEM=3G PQZ_TEST_FILTER='Name~PqVerify_all_zero_backend_writes_no_schedule' ${CAPPED:-scripts/capped} pqz-core/nethermind/run-tests.sh
+pc-copy-over-engine | killed | python3 -I pqz-core/nethermind/test_pq_price.py
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded

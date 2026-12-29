@@ -8,6 +8,15 @@ canonical-encoding rules of the plan's D15 / R6), ctHash, authDigest, the bundle
 
   pqz_kat.py --check [vector.json ...]   self-test, then recompute every non-proof field of every vector file
                                          (default: every *.json next to this script); exit 1 on any drift
+  pqz_kat.py --check --pool <set> [--dir DIR]
+                                         the pool rows (pqz-pool L0 Task 20e; DIR: ../pqz-pool/<set>): stmts.json
+                                         decoded by gen_set.py's pool layout (header, ctx = typed.json's, words < q,
+                                         re-encoded byte for byte); pi, the label H_6(depositNo; pi) and notes.json's
+                                         fixture words (gen_pool_hash.py's permutation); step1.json rebuilt from the
+                                         op-1 rows with PQP-0020's fold; merkle-op.json, every op 13 row recomputed
+                                         (the Merkle hash plan, Task 4). Stated limit: roots, nf, cm, c, cw, linkCommit
+                                         and changeLeaf are compared with notes.json only, not recomputed (witness
+                                         preimages); pqz-pool-vectors --check and the proofs verifying cover them
   pqz_kat.py --c-keys run.jsonl          compare the C core's keys KAT (pqz-core test/pqz_keys_kat.c output:
                                          SHAKE256, KeyGen, Enc, Dec) with this implementation; exit 1 on any drift
 
@@ -20,6 +29,7 @@ since plan 5h Task 8d; n2048-kmax1024's files are next to this script, every oth
 MAX_PROOF_PQZH and MAX_INPUT from set.json too); a set without PQZH has PQZL files only.
 """
 
+import bisect
 import glob
 import hashlib
 import hmac
@@ -64,7 +74,7 @@ HEADER = [
     "p",
     "validUntilBlock",
     "auditorOn",
-    "plainUsed",
+    "shieldIn",
     "chainUid",
     "envelopeBinding",
     "salt",
@@ -150,6 +160,10 @@ PQZL_ID = keccak256(_S["pqzl_label"].encode())
 PQZH_ID = keccak256(_S["pqzh_label"].encode()) if HAS_PQZH else bytes(32)
 # PQZL_SPLIT_ID (three-key spec K3-0004): opening tokens' id, SPLIT_FORMS only (FORMS_OF)
 PQZL_SPLIT_ID = keccak256(_S["pqzl_split_label"].encode())
+# the taxed confidential payment's two ids (op 16, R_TX_TAX; spec 2026-12-22-pqz-taxed-payment PTX-0021): the forms with
+# S = 0 and those of an opening token (S = 1); neither serves any other op
+PQZL_TAX_ID = keccak256(_S["pqzl_tax_label"].encode())
+PQZL_TAX_SPLIT_ID = keccak256(_S["pqzl_tax_split_label"].encode())
 KNOWN_IDS = (PQZL_ID, PQZL_SPLIT_ID, PQZH_ID) if HAS_PQZH else (PQZL_ID, PQZL_SPLIT_ID)
 # the "other id" negative rows: the other proof system's id, at a set without PQZH another set's PQZL id (n2304-kmax4096's;
 # review 8d1b M2: not the zero word, which the "unknown proofSystemId" rows already carry)
@@ -161,16 +175,18 @@ RETIRED_IDS = {
     "PQZH v1": "0a47a7689250ba178a52ad5972cdd9153358c022cb694c08d2389e82de2fead4",
 }  # .../ligero-fq-r431-.../v1
 # this set's ids of plan 5h Task 8d (PQZL v4, PQZH v2), retired by the R0 review fix (2026-10-25), and of the R0 fix
-# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-0004b: T-35 / T-36): its labels with /v6 -> /v4, /v5,
-# /v4 -> /v2, /v3
-assert _S["pqzl_label"].endswith("/v6") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
-assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v1"
-for _v in ("4", "5"):
+# (PQZL v5, PQZH v3), retired by the three-key round (2026-11-13, K3-0004b: T-35 / T-36), and of the three-key round (PQZL
+# v6, split-v1), retired by the header regeneration (owner 2026-12-02): its labels with /v7 -> /v4, /v5, /v6, /split-v1,
+# /v4 -> /v2, /v3 (pqz-vectors retired_ids)
+assert _S["pqzl_label"].endswith("/v7") and (not HAS_PQZH or _S["pqzh_label"].endswith("/v4"))
+assert _S["pqzl_split_label"] == _S["pqzl_label"][:-3] + "/split-v2"
+for _v in ("4", "5", "6"):
     RETIRED_IDS["PQZL v" + _v] = keccak256(_S["pqzl_label"][:-3].encode() + b"/v" + _v.encode()).hex()
-    if HAS_PQZH:
+    if HAS_PQZH and _v != "6":
         RETIRED_IDS["PQZH v" + str(int(_v) - 2)] = keccak256(
             _S["pqzh_label"][:-3].encode() + b"/v" + str(int(_v) - 2).encode()
         ).hex()
+RETIRED_IDS["PQZL split-v1"] = keccak256(_S["pqzl_label"][:-3].encode() + b"/split-v1").hex()
 OP_NAMES = [
     "TRANSFER",
     "BURN",
@@ -248,20 +264,41 @@ def entry_ref(chain_id, chain_uid, token, from_ua, send_counter):
 PQZ_AUTH_TYPEHASH = keccak256(
     b"PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,"
     b"bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,"
-    b"bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)"
+    b"bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,"
+    b"bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)"
 )
 EIP712_DOMAIN_TYPEHASH = keccak256(
     b"EIP712Domain(string name,string version,uint256 chainId,address verifyingContract,bytes32 salt)"
 )
 
 
-def auth_digest(op, stmt):
+# the bytes a vector row's `auth_digest` binds as its proof (pqz-vectors' AUTH_PROOF): a fixed string, not a proof
+AUTH_PROOF = b"pqz-vectors: the proof bytes PqzAuth.proofHash binds (not a proof)"
+
+# the named auditor a row's `auth_digest` binds when its statement has the auditor copies (ABS-0010, pqz-vectors' AUTH_AUDITOR)
+AUTH_AUDITOR = b"pqz-vectors: PqzAuth.auditorUA"
+
+
+def row_auditor(stmt):
+    """The three auditor words of a vector row: AUTH_AUDITOR, version 7, flag 2 by the header's auditorOn, else zero."""
+    on = int.from_bytes(stmt[448:480], "big") == 1
+    return (kec(AUTH_AUDITOR), 7, 2) if on else NO_AUDITOR
+
+
+NO_AUDITOR = (bytes(32), 0, 0)
+
+
+def auth_digest(op, stmt, proof, auditor=NO_AUDITOR):
     """The typed `PqzAuth` (TS-D19): hashStruct = typehash, op, the 640 header bytes as words, bodyHash = keccak256(stmt[640:]),
-    under the token's domain: name, version 1, and the statement's own chainId, token and chainUid (the salt) words."""
+    proofHash = keccak256(proof) (ARCH-POS-0033, owner 2026-11-30), the named auditor's three words `(auditorUA,
+    auditorKeyVersion, auditorCheck)` (0 without the copies, on a burn and on a pool deposit), under the token's domain: name, version 1, and the statement's own chainId, token and chainUid (the salt) words."""
     domain = keccak256(
         EIP712_DOMAIN_TYPEHASH, keccak256(b"SCaaS PqzToken"), keccak256(b"1"), stmt[64:96], stmt[96:128], stmt[512:544]
     )
-    return keccak256(b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:])))
+    named = auditor[0] + word(auditor[1]) + word(auditor[2])
+    return keccak256(
+        b"\x19\x01", domain, keccak256(PQZ_AUTH_TYPEHASH, word(op), stmt[:640], kec(stmt[640:]), kec(proof), named)
+    )
 
 
 def ct_hash(ct):
@@ -728,6 +765,119 @@ def parse_multi(stmt, psid):
     return out
 
 
+# ---------------------------------------------------------------- op 16 R_TX_TAX (spec 2026-12-22-pqz-taxed-payment §3.1, §4)
+OP_TAX, TAX_TAG = 16, keccak256(b"SCAAS-PQZ-OP-TRANSFER-TAX-V1")
+assert TAX_TAG.hex() == _S["tax_op"][1] and _S["pqzl_tax_id"] == PQZL_TAX_ID.hex()
+assert _S["pqzl_tax_split_id"] == PQZL_TAX_SPLIT_ID.hex()
+TAX_BLOCK = [
+    "payee",
+    "taxAccount",
+    "feePayee",
+    "taxRateLo",
+    "taxFloor",
+    "taxRateHi",
+    "taxCap",
+    "minAmt",
+    "feeRateLo",
+    "feeFloor",
+    "payId",
+    "envHash",
+]  # PTX-0001, 32-byte words after the header
+TAX_NUM = {k: 10**6 if k.endswith(("RateLo", "RateHi")) else 2**64 - 1 for k in TAX_BLOCK[3:10]}
+TAX_IDS = {"pqzl_tax": PQZL_TAX_ID, "pqzl_tax_split": PQZL_TAX_SPLIT_ID}
+
+
+def tax_len(s, f, a):
+    """§4.3: 1,024 + PK (5 + 2F + A + S) + 128 (4 + F + A (2 + F))"""
+    return HEADER_BYTES + 384 + PK_BYTES * (5 + 2 * f + a + s) + V_BYTES * (4 + f + a * (2 + f))
+
+
+def parse_tax(stmt):
+    """An op 16 statement, in §4.3's decoder order: opTag, id, header present, auditorOn 0 / 1, F from feePayee, S from
+    the id, the length of (S, F, A), each block word's range (the fee words 0 without a fee payee), fee, amount, salt, the
+    header words that are 0, coefficients."""
+    if stmt[:32] != TAX_TAG:
+        raise ValueError("opTag does not belong to op")
+    if stmt[32:64] not in TAX_IDS.values():
+        raise ValueError("unknown proofSystemId")
+    s = int(stmt[32:64] == PQZL_TAX_SPLIT_ID)
+    if len(stmt) < HEADER_BYTES:
+        raise ValueError("length")
+    out = {k: stmt[32 * i : 32 * i + 32] for i, k in enumerate(HEADER)}
+    a = int.from_bytes(out["auditorOn"], "big")
+    if a > 1:
+        raise ValueError("auditorOn does not match the length")
+    if len(stmt) < HEADER_BYTES + 384:
+        raise ValueError("length")
+    b = {k: stmt[HEADER_BYTES + 32 * i : HEADER_BYTES + 32 * i + 32] for i, k in enumerate(TAX_BLOCK)}
+    f = int(any(b["feePayee"]))
+    if len(stmt) != tax_len(s, f, a):
+        raise ValueError("length")
+    for k, top in TAX_NUM.items():
+        if int.from_bytes(b[k], "big") > top:
+            raise NonCanonical(f"TaxWord({k})")
+    for k in ("feeRateLo", "feeFloor"):
+        if not f and any(b[k]):
+            raise NonCanonical(k + " must be 0")
+    _scalar(out["fee"], "fee")
+    _scalar(out["amount"], "amount")
+    if out["salt"][:16] != bytes(16):
+        raise NonCanonical("salt word not 16 zero bytes || salt")
+    for k in ("toUA", "amount", "recipient"):
+        if any(out[k]):
+            raise NonCanonical(k + " must be 0")
+    dec_coeffs(stmt[HEADER_BYTES + 384 :])
+    return dict(out, op="TRANSFER-TAX", form=(s, f, a), block=b)
+
+
+def tax_group_seed(seed_enc, g, legs):
+    """PTX-0022: seed_grp(g) = SHAKE256("SCAAS-PQZ-ENC-TAXGRP-V1" || seed_enc || be4(g) || (UA_j || keccak256(pk_j)) for the
+    group's legs)[0..32); legs: [(UA, pk)]"""
+    named = b"".join(ua + kec(pk) for ua, pk in legs)
+    return shake256(b"SCAAS-PQZ-ENC-TAXGRP-V1" + seed_enc + g.to_bytes(4, "big") + named, 32)
+
+
+def enc_tax(s, pk_f, d_f, legs, pk_a, seed_enc):
+    """R_TX_TAX's encryption (PTX-0022). legs: [(UA, pk, digits)], the payee, the tax account[, the fee payee]. S = 0: the
+    payment group from seed_enc with the new balance after its legs, the fee group from seed_enc_1; S = 1: seed_grp(1),
+    seed_grp(2), and the sender's own group, the last, from seed_enc. The auditor's copy of a group's i-th leg at window i."""
+    o = {k: [] for k in ("us", "vs", "v_as", "rs", "e1s", "e2", "e2_a", "seeds")}
+    for g, grp in ((1, legs[:2]), (2, legs[2:])):
+        if not grp:
+            continue
+        n, own = len(grp), g == 1 and not s
+        aud = grp if pk_a is not None else []
+        pks = [x[1] for x in grp] + [pk_f] * own + [pk_a] * len(aud)
+        msgs = [x[2] for x in grp] + [d_f] * own + [x[2] for x in aud]
+        win = [0] * (n + own) + list(range(len(aud)))
+        seed = tax_group_seed(seed_enc, g, [x[:2] for x in grp]) if s else enc_group_seed(seed_enc, g - 1)
+        r, e1, e2, _ = enc_sample(seed, len(pks))
+        u, vs = encrypt(pks, msgs, r, e1, e2, win)
+        o["us"].append(u), o["rs"].append(r), o["e1s"].append(e1), o["seeds"].append(seed)
+        o["vs"] += vs[:n]
+        o["e2"] += e2[:n]
+        if own:
+            o["v_f"], o["e2_f"] = vs[n], e2[n]
+        o["v_as"] += vs[n + own :]
+        o["e2_a"] += e2[n + own :]
+    if s:
+        r, e1, e2, _ = enc_sample(seed_enc, 1)
+        u, vs = encrypt([pk_f], [d_f], r, e1, e2)
+        o["us"].append(u), o["rs"].append(r), o["e1s"].append(e1)
+        o["v_f"], o["e2_f"] = vs[0], e2[0]
+    return o
+
+
+def tax_rule_ok(b, n, t, f):
+    """PTX-0002 by its right-hand (floor) forms: T between the floor and the cap, N at least minAmt, F at least its floor"""
+    x = {k: int.from_bytes(b[k], "big") for k in TAX_NUM}
+    return (
+        x["taxRateLo"] * n // 10**6 + x["taxFloor"] <= t <= (x["taxRateHi"] * n + 10**6 * x["taxCap"]) // 10**6
+        and n >= x["minAmt"]
+        and f >= x["feeRateLo"] * n // 10**6 + x["feeFloor"]
+    )
+
+
 def enc_group_seed(seed_enc, g):
     """seed_enc_g of R_TXM group g (P6-ANON D13): seed_enc for g = 0, else SHAKE256("SCAAS-PQZ-ENC-GROUP-V1" ||
     seed_enc || be4(g))[0..32)."""
@@ -771,14 +921,11 @@ def hkdf_expand(prk, info, n):
 
 def memo_stream(key_seed, hw, salt, n):
     """the op 7 memo keystream (P6-ANON §5.4, CTR-PQZ-0023): key = HKDF-SHA256(IKM key_seed, no salt, info "PQZ/memo/v1"
-    || chainUid || token (20 bytes) || fromUA || be4(sendCounter) || salt) (32 B); ks = HKDF-Expand-SHA256(key,
-    "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name. None if sendCounter >= 2^32."""
-    ctr = int.from_bytes(hw["sendCounter"], "big")
-    if ctr >= 2**32:
-        return None
+    || chainUid || token (20 bytes) || fromUA || sendCounter || salt) (32 B), sendCounter the 32-byte header word as it
+    stands (owner 2026-12-02); ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", n). hw: header words by MULTI_HEADER name."""
     prk = hmac.new(bytes(32), key_seed, hashlib.sha256).digest()
     key = hkdf_expand(
-        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + ctr.to_bytes(4, "big") + salt, 32
+        prk, b"PQZ/memo/v1" + hw["chainUid"] + hw["token"][12:] + hw["fromUA"] + hw["sendCounter"] + salt, 32
     )
     return hkdf_expand(key, b"PQZ/memo/ks/v1", n)
 
@@ -797,8 +944,6 @@ def memo_open(key_seed, hw, memo):
     if len(memo) < 58 or (len(memo) - 18) % 40:
         return None
     ks = memo_stream(key_seed, hw, memo[:16], len(memo) - 16)
-    if ks is None:
-        return None
     plain = bytes(x ^ y for x, y in zip(memo[16:], ks))
     if plain[0] > 1 or 18 + 40 * plain[1] != len(memo):
         return None
@@ -808,13 +953,21 @@ def memo_open(key_seed, hw, memo):
 
 
 def bundle(salt16, u, v_t, v_a, to_ua):
-    """R = salt(16) || u || v_t || v_a || toUA(32): 16,688 B, 16,560 B without v_a (CTR-PQZ-0023)."""
+    """R = salt(16) || P(u) || P(v_t) || [P(v_a)] || toUA(32), every part in the stored form (CTR-PQZ-0023; P46: 13,480 B,
+    13,388 B without v_a at n2304-kmax4096): the preimage of transferCiphertextHash (early audit 2026-12-02 PQH-2)."""
+    assert len(salt16) == 16
+    return salt16 + pack_stored(u) + pack_stored(v_t) + (pack_stored(v_a) if v_a else b"") + word(to_ua)
+
+
+def legacy_bundle(salt16, u, v_t, v_a, to_ua):
+    """The legacy unpacked bundle salt(16) || u || v_t || v_a || toUA(32) (pqz-stmt legacy_parse_bundle): only the base
+    of the legacy opening codec rows of negative.json."""
     assert len(salt16) == 16
     return salt16 + u + v_t + (v_a or b"") + word(to_ua)
 
 
-def opening(bundle_bytes, proof):
-    """abi.encode(bytes bundle, bytes proof)."""
+def legacy_opening(bundle_bytes, proof):
+    """abi.encode(bytes bundle, bytes proof): the legacy opening (CTR-PQZ-0014: the opening is the proof alone)."""
 
     def tail(b):
         return word(len(b)) + b + bytes(-len(b) % 32)
@@ -851,7 +1004,7 @@ def selftest(log):
     else:
         ok("pqzh_id" not in _S and _S["max_proof_pqzh"] == 0, "no PQZH id at this set (set.json)")
     ok(
-        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v1"),
+        PQZL_SPLIT_ID.hex() == _S["pqzl_split_id"] and _S["pqzl_split_label"].endswith("/split-v2"),
         f"PQZL_SPLIT_ID {_S['pqzl_split_label']} = {PQZL_SPLIT_ID.hex()[:8]}... (set.json)",
     )
     ok(
@@ -859,7 +1012,10 @@ def selftest(log):
         and len({PQZL_ID, PQZH_ID, PQZL_SPLIT_ID}) == 3,
         "ids not retired, distinct",
     )
-    ok(len(RETIRED_IDS) == 5 + 2 * HAS_PQZH, f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v5, PQZH v1 to v3)")
+    ok(
+        len(RETIRED_IDS) == 7 + 2 * HAS_PQZH,
+        f"{len(RETIRED_IDS)} retired ids (PQZL v2 to v6 and split-v1, PQZH v1 to v3)",
+    )
     plan = {
         "TRANSFER": "ef22f3d1",
         "BURN": "7383374d",
@@ -1140,12 +1296,14 @@ def selftest(log):
         except ValueError as x:
             ok("counter 64" in str(x), f"{what}: counter 64 error")
     # bundle / opening sizes, entryRef / ctHash / authDigest shapes
+    # the expected lengths from the set's constants (CTR-PQZ-0023: 16 + PKP + 2 VP + 32), not from bundle() itself
     bl = (len(bundle(bytes(16), u, vs[0], vs[2], 1)), len(bundle(bytes(16), u, vs[0], None, 1)))
     ok(
-        bl == (_S["lengths"]["bundle"], _S["lengths"]["bundle0"]) and (SET != V3 or bl == (16688, 16560)),
+        bl == (16 + PKP + 2 * VP + 32, 16 + PKP + VP + 32) == (_S["lengths"]["bundle"], _S["lengths"]["bundle0"])
+        and (SET != "n2304-kmax4096" or bl == (13480, 13388)),
         f"bundle {bl[0]:,} / {bl[1]:,} B",
     )
-    o = opening(b"\1" * 33, b"\2" * 5)
+    o = legacy_opening(b"\1" * 33, b"\2" * 5)
     ok(len(o) == 64 + 32 + 64 + 32 + 32 and o[:64] == word(64) + word(160), "opening = abi.encode(bytes, bytes)")
     log(f"     entryRef(22779, 1, token, 2, 0) = {entry_ref(22779, 1, bytes(range(20)), 2, 0).hex()}")
     # u5-2: check_proofs refuses a file whose id is not one of the set's (before any row is read); positive control:
@@ -1266,8 +1424,10 @@ MAX_INPUT = _S["max_input"]  # 524,288 at every set (n2048-kmax1024: 393,216 unt
 MAX_PROOF = {
     PQZL_ID: 98304,
     PQZL_SPLIT_ID: 98304,
+    PQZL_TAX_ID: 98304,
+    PQZL_TAX_SPLIT_ID: 98304,
     PQZH_ID: _S["max_proof_pqzh"],
-}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID: PQZL's (K3-0004)
+}  # PQZH: 327,680 at every PQZH set (owner 2026-10-23 / 25); PQZL_SPLIT_ID and the tax ids: PQZL's (K3-0004, PTX-0021)
 REASON = {
     "length": "Length",
     "opTag does not belong to op": "OpTag",
@@ -1302,10 +1462,10 @@ def decode_input(b):
         if proof:
             raise Rejected("ProofLength")
         return op, None, stmt, proof
-    if not (1 <= op <= 5 or op == 7):
+    if not (1 <= op <= 5 or op in (7, OP_TAX)):
         raise Rejected("Op")
     try:
-        f = parse(op, stmt)
+        f = parse_tax(stmt) if op == OP_TAX else parse(op, stmt)
     except ValueError as x:
         m = str(x)
         raise Rejected(REASON.get(m) or (f"MustBeZero({m[: -len(' must be 0')]})" if m.endswith(" must be 0") else m))
@@ -1569,6 +1729,76 @@ def check_opening(j, d):
             cmp(bad, f"row {i} aad_{role}", r.get(f"aad_{role}"), (head + kec(pack_stored(u) + pack_stored(v))).hex())
             if r.get(f"aad_{role}") == (head + kec(u + v)).hex():
                 bad.append(f"row {i} aad_{role}: keccak256 over the unpacked lanes, not P(u) || P(v)")
+    return bad + check_held_kem(j) + check_tax_opening(j["tax"])
+
+
+def check_tax_opening(t):
+    """opening.json `tax` (PTX-0022): the group seeds, the groups' ciphertexts, and of each opening the coins, the kek's info
+    and the aad, rebuilt here; the KEM and the AES-256-GCM are pqz-vectors --check's and the clients'."""
+    bad, seen, pool = [], set(), t.get("pool_rows", [])
+    for r in t["rows"] + pool:  # a pool payout (PPX-0012): the same groups from its seed_pay, no sender's group
+        n, uas = r["case"], [bytes.fromhex(x) for x in r["uas"]]
+        own = "pk_f" in r
+        fee, aud = len(r["leg_keys"]) == 3, "auditorUA" in r
+        pks = [key(x)[0] for x in r["leg_keys"]]
+        pk_a = key(r["pk_a"])[0] if aud else None
+        cmp(bad, f"{n} pk_keccak", r["pk_keccak"], [kec(x).hex() for x in pks])
+        legs = [(x, y, digits(z)) for x, y, z in zip(uas, pks, r["amounts"])]
+        pk_f, d_f = (key(r["pk_f"])[0], digits(r["new_balance"])) if own else (pks[0], digits(0))
+        e = enc_tax(1, pk_f, d_f, legs, pk_a, bytes.fromhex(r["seed_enc" if own else "seed_pay"]))
+        e["us"] = e["us"] if own else e["us"][:-1]
+        cmp(bad, f"{n} seed_grp", r["seed_grp"], [x.hex() for x in e["seeds"]])
+        cmp(bad, f"{n} u", r["u_keccak"], [kec(x).hex() for x in e["us"]])
+        cmp(bad, f"{n} v", (r["v"], r["v_a"]), ([x.hex() for x in e["vs"]], [x.hex() for x in e["v_as"]]))
+        want = [(0, 0), (0, 1)] + [(1, 1)] * aud + [(0, 2)] * fee + [(1, 2)] * (aud and fee)
+        cmp(bad, f"{n} readers", [(x["role"], x["leg"]) for x in r["openings"]], want)
+        keks = set()
+        for x in r["openings"]:
+            role, leg = x["role"], x["leg"]
+            g = leg - 1 if role else leg // 2
+            js = ([0, 1] if g == 0 else [2]) if role else [leg]
+            vs = [(e["v_as"] if role else e["vs"])[i] for i in js]
+            ua = bytes.fromhex(r["auditorUA"]) if role else uas[leg]
+            at, w = f"{n} role {role} leg {leg}", bytes([role, leg])
+            cn = shake256(b"SCAAS-PQZ-OPEN-TAX-COINS-V1" + e["seeds"][g] + w + bytes.fromhex(x["kemPk_keccak"]), 64)
+            cmp(bad, f"{at} coins", x["coins"], cn.hex())
+            cmp(bad, f"{at} kek_info", x["kek_info"], (b"SCAAS-PQZ-OPEN-TAX-KEK-V1" + w).hex())
+            h = kec(pack_stored(e["us"][g]) + b"".join(pack_stored(v) for v in vs))
+            aad = bytes.fromhex(r["chainUid"] + r["token"]) + ua + x["keyVersion"].to_bytes(8, "big") + h
+            cmp(bad, f"{at} aad", x["aad"], aad.hex())
+            cmp(bad, f"{at} opening length", len(x["opening"]), 2 * 1648)
+            keks.add((x["kemPk_keccak"], x["kek_info"], x["coins"]))
+        cmp(bad, f"{n} coins and kek info apart", len(keks), len(want))
+        seen.add((own, fee, aud, len({x["kemPk_keccak"] for x in r["openings"]}) == 1))
+    want = [(True, True, True, False), (True, True, True, True), (True, False, False, False)]
+    want += [(False, True, True, False), (False, False, False, False)] * pool_mods()[0].has_pool(SET)
+    for w in want:
+        if w not in seen:
+            bad.append(f"tax openings: no row with (a balance's, fee, auditor, one KEM key) = {w}")
+    return bad
+
+
+def check_held_kem(j):
+    """opening.json `heldKemSeeds` (spec 2026-12-23-pqz-msig-opening-keys MOK-0002): HKDF-SHA256(held_seed32,
+    scaas.ua.kem.v1, label || ua || chainUid || [token] || be64(v), 96), the two held labels; pairwise distinct and
+    distinct from the single-key labels over the same ikm. The kemPk is pqz-vectors --check's (no ML-KEM here)."""
+    bad, seen = [], set()
+    ikm = bytes.fromhex(j["held_seed32"])
+    prk = hmac.new(b"scaas.ua.kem.v1", ikm, hashlib.sha256).digest()
+    rows = j["heldKemSeeds"]
+    for r in rows:
+        tok = bytes.fromhex(r["token"])
+        tail = bytes.fromhex(r["ua"]) + bytes.fromhex(r["chainUid"]) + tok + r["version"].to_bytes(8, "big")
+        held = b"scaas.kem.pqz-opening-held-token.1" if tok else b"scaas.kem.pqz-opening-held.1"
+        single = b"scaas.kem.pqz-opening-token.1" if tok else b"scaas.kem.pqz-opening.1"
+        at = f"held {r['chainUid'][:4]} {r['token'][:4]} v{r['version']}"
+        got = hkdf_expand(prk, held + tail, 96)
+        cmp(bad, f"{at} openKemSeed", r["openKemSeed"], got.hex())
+        if hkdf_expand(prk, single + tail, 96) == got:
+            bad.append(f"{at}: equal to the single-key derivation")
+        seen.add(r["openKemSeed"])
+    cmp(bad, "held rows", (len(rows), len(seen)), (12, 12))
+    cmp(bad, "held rows of each label", sorted({bool(r["token"]) for r in rows}), [False, True])
     return bad
 
 
@@ -1590,6 +1820,7 @@ def check_statement(j, d):
             )
         debit = OP_BYTE[form.rstrip("0")] <= 2  # only a debit is authorised: a register or disclosure row has no digest
         cmp(bad, f"{form} auth_digest present", "auth_digest" in r, debit)
+        cmp(bad, f"{form} auth_proof", r.get("auth_proof"), AUTH_PROOF.hex() if debit else None)
         for n, idb in IDS.items():
             s = with_id(st, idb)
             parse(OP_BYTE[form.rstrip("0")], s)
@@ -1599,7 +1830,7 @@ def check_statement(j, d):
                     bad,
                     f"{form} {n} auth_digest",
                     r["auth_digest"].get(n),
-                    auth_digest(OP_BYTE[form.rstrip("0")], s).hex(),
+                    auth_digest(OP_BYTE[form.rstrip("0")], s, AUTH_PROOF, row_auditor(s)).hex(),
                 )
         if form.startswith("TRANSFER"):
             h = {k: fval(v) for k, v in r["header"].items()}
@@ -1611,7 +1842,8 @@ def check_statement(j, d):
             )
             f = parse(1, st)
             b = bundle(h["salt"], f["u"], f["v_t"], f.get("v_a"), h["toUA"])
-            cmp(bad, f"{form} bundle", (r["bundle_bytes"], r["bundle_keccak"]), (len(b), kec(b).hex()))
+            n = 16 + PKP + VP * (2 if f.get("v_a") else 1) + 32
+            cmp(bad, f"{form} bundle", (r["bundle_bytes"], r["bundle_keccak"]), (n, kec(b).hex()))
     return bad
 
 
@@ -1674,8 +1906,10 @@ def check_mdisc(j, d):
             parse(5, s)
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
         cmp(bad, f"{case} auth_digest absent", "auth_digest" in r, False)
-    if not any(r["objects"]["window"] for r in j.get("disclosures", [])):
-        bad.append("disclosures: no nonzero window")
+    # core-l0 F-PQP-7: the auditor rows cover every window w < S_AUD (a nonzero one alone left windows untested)
+    wins = sorted({r["objects"]["window"] for r in j.get("disclosures", []) if r["form"] == "DISCLOSE-AUDITOR"})
+    if wins != list(range(S_AUD)):
+        bad.append(f"disclosures: the auditor rows' windows {wins}, not every w < S_AUD = {S_AUD}")
     return bad
 
 
@@ -1685,7 +1919,7 @@ def multi_ids(m):
 
 def multi_build(r):
     """(stmt (PQZL id), witness, memo, header words, enc) of a statement_transfer_multi.json row from its seeds: keys,
-    T, the multi-group Enc, recipientsHash of objects.uas, the memo under memo.key_seed and its memoHash."""
+    T, the multi-group Enc, recipientsHash of objects.uas, the memo under memo.key_seed and its memoHash (with memo.own_tag)."""
 
     def f():
         ob, out = r["objects"], r["objects"]["out"]
@@ -1707,7 +1941,8 @@ def multi_build(r):
         h["recipientsHash"] = recipients_hash(uas)
         hw = {k: word(h.get(k, 0)) for k in MULTI_HEADER}
         mm = memo_seal(bytes.fromhex(r["memo"]["key_seed"]), hw, pk_a is not None, list(zip(amounts, uas)))
-        h["memoHash"] = keccak256(mm)
+        # the contract's _memoHash: keccak256(memo || ownTag) (CTR-PQZ-0034; early audit 2026-12-02, Codex PQH-4)
+        h["memoHash"] = keccak256(mm + bytes.fromhex(r["memo"]["own_tag"]))
         st = build_multi(
             h, pk_f, pks, T, e["us"], e["vs"], e["v_f"], pk_a=pk_a, v_as=e["v_as"] if pk_a is not None else None
         )
@@ -1781,10 +2016,13 @@ def check_multi(j, d):
             cmp(bad, f"{case} {n} parse", got, (m, a) if n in r["ids"] else "Legs")
         cmp(bad, f"{case} stmt_keccak ids", sorted(r["stmt_keccak"]), sorted(r["ids"]))
         cmp(bad, f"{case} auth_digest ids", sorted(r["auth_digest"]), sorted(r["ids"]))
+        cmp(bad, f"{case} auth_proof", r.get("auth_proof"), AUTH_PROOF.hex())
         for n in r["ids"]:
             s = with_id(st, IDS[n])
             cmp(bad, f"{case} {n} stmt_keccak", r["stmt_keccak"][n], kec(s).hex())
-            cmp(bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s).hex())
+            cmp(
+                bad, f"{case} {n} auth_digest", r["auth_digest"][n], auth_digest(7, s, AUTH_PROOF, row_auditor(s)).hex()
+            )
         cmp(
             bad,
             f"{case} entry_ref",
@@ -1921,6 +2159,151 @@ def check_split(j, d):
     return bad
 
 
+TAX_FILE = "proof_pqzl_tax.json"
+
+
+def check_tax(j, d):
+    """proof_pqzl_tax.json (spec 2026-12-22-pqz-taxed-payment; UNAUDITED): the eight forms (S, F, A) of R_TX_TAX, each statement
+    and witness rebuilt from the row's seeds, words and amounts; the rule over the amounts and the sum; the memo; the
+    decoder's acceptance. Proof validity is pqz-vectors' (both verifiers)."""
+    bad = []
+    cmp(bad, "ids", j["proof_system_ids"], {k: v.hex() for k, v in TAX_IDS.items()})
+    cmp(bad, "params", j["params"], {"max_proof": MAX_PROOF[PQZL_TAX_ID]})
+    for r in j["rows"]:
+        s, f, a = form = (r["split"], r["feeLeg"], r["auditorOn"])
+        name = "S%dF%dA%d" % form
+        cmp(bad, "case", (r["case"], r["op"], r["id"]), (name, OP_TAX, "pqzl_tax_split" if s else "pqzl_tax"))
+        cmp(bad, f"{name} words", (list(r["header"]), list(r["block"])), (HEADER, TAX_BLOCK))
+        cmp(bad, f"{name} keys", len(r["leg_keys"]), 2 + f)
+        hw = {k: bytes.fromhex(v) for k, v in r["header"].items()}
+        bw = {k: bytes.fromhex(v) for k, v in r["block"].items()}
+        cmp(bad, f"{name} F", any(bw["feePayee"]), bool(f))
+        pk_f, pks = key(r["pk_f"])[0], [key(x)[0] for x in r["leg_keys"]]
+        pk_a = key(r["pk_a"])[0] if a else None
+        cmp(bad, f"{name} pk_a", "pk_a" in r, bool(a))
+        am, bal = r["amounts"], r["balance"]
+        rest = bal - int.from_bytes(hw["fee"], "big") - sum(am)
+        cmp(bad, f"{name} rule", tax_rule_ok(bw, am[0], am[1], am[2] if f else 0) and rest >= 0, True)
+        uas = [bw["payee"], bw["taxAccount"], bw["feePayee"]]
+        e = enc_tax(
+            s,
+            pk_f,
+            digits(rest),
+            [(x, y, digits(z)) for x, y, z in zip(uas, pks, am)],
+            pk_a,
+            bytes.fromhex(r["seed_enc"]),
+        )
+        uT, vT, _ = enc_of({"seed_enc": r["sigma_seed_enc"], "recipients": [r["pk_f"]], "values": [bal]})
+        memo_ = memo_seal(bytes.fromhex(r["memo_key_seed"]), hw, a, list(zip(am, uas)))
+        cmp(bad, f"{name} memo", (r["memo"], hw["memoHash"]), (memo_.hex(), keccak256(memo_)))
+        st = (
+            b"".join(hw[k] for k in HEADER)
+            + b"".join(bw[k] for k in TAX_BLOCK)
+            + pk_f
+            + b"".join(pks)
+            + (pk_a or b"")
+            + uT
+            + vT[0]
+            + b"".join(e["us"])
+            + b"".join(e["vs"])
+            + e["v_f"]
+            + b"".join(e["v_as"])
+        )
+        cmp(bad, f"{name} stmt", (r["stmt"], r["stmt_keccak"]), (st.hex(), kec(st).hex()))
+        w = (
+            key_wit(r["pk_f"])
+            + b"".join(i8(x) + i16(y) for x, y in zip(e["rs"], e["e1s"]))
+            + b"".join(i16(x) for x in e["e2"] + [e["e2_f"]] + e["e2_a"])
+            + b"".join(bytes(digits(x)) for x in am + [rest])
+        )
+        cmp(bad, f"{name} wit", (r["wit"], r["wit_keccak"]), (w.hex(), keccak256(w).hex()))
+        proof = bytes.fromhex(r["proof"])
+        got = (r["proof_bytes"], r["proof_keccak"], r["proof_fnv"])
+        cmp(bad, f"{name} proof", got, (len(proof), kec(proof).hex(), fnv(proof)))
+        if proof[-1] == 0:
+            bad.append(f"{name}: PQZL proof ends in a zero byte")
+        try:
+            cmp(bad, f"{name} form", decode_input(precompile_input(OP_TAX, st, proof))[1]["form"], form)
+        except Rejected as x:
+            bad.append(f"{name}: the honest input is rejected: {x}")
+        cmp(bad, f"{name} length", (len(st), len(st)), (tax_len(*form), _S["lengths"]["tax"][name]))
+        cmp(bad, f"{name} expect", (r["expect"], r["precompile"]), (True, not s))
+    cmp(bad, "forms", [r["case"] for r in j["rows"]], ["S%dF%dA%d" % (i >> 2, i >> 1 & 1, i & 1) for i in range(8)])
+    return bad
+
+
+def check_tax_negative(j, d):
+    """negative.json tax_rows (PTX-0021, §4.3, §4.4; UNAUDITED): edits on a row of proof_pqzl_tax.json; the precompile and the
+    off-chain entry give 0; the reason is this decoder's. Required per form: every decoder rule and every relation row."""
+    bad, names = [], set()
+    base = {
+        r["case"]: (OP_TAX, bytes.fromhex(r["stmt"]), bytes.fromhex(r["proof"]), r["id"])
+        for r in load(d, TAX_FILE)["rows"]
+    }
+    honest = {precompile_input(*x[:3]) for x in base.values()}
+    for r in j.get("tax_rows", []):
+        if r["name"] in names:
+            bad.append("duplicate tax row " + r["name"])
+        names.add(r["name"])
+        cmp(bad, r["name"] + " id", (r["form"], r["id"]), ("TRANSFER-TAX", base[r["case"]][3]))
+        b = apply_edits(r, {}, {c: x[2] for c, x in base.items()}, base[r["case"]][:3])
+        cmp(bad, r["name"] + " input", (r["input_bytes"], r["input_sha3"]), (len(b), hashlib.sha3_256(b).hexdigest()))
+        if b in honest:
+            bad.append(r["name"] + ": the edits give an honest input")
+        try:
+            decode_input(b)
+            why = "verify"
+        except Rejected as x:
+            why = x.args[0]
+        cmp(bad, r["name"] + " reason", r["reason"], why)
+        cmp(bad, r["name"] + " answers", (r["expect"], r["offchain"]), ("0", "0"))
+    want = {
+        "opTag of op 1": "OpTag",
+        "under op 7": "OpTag",
+        "unknown proofSystemId (zero word)": "ProofSystemId",
+        "PQZL proofSystemId": "ProofSystemId",
+        "PQZL split proofSystemId": "ProofSystemId",
+        "the other tax proofSystemId": "Length",
+        "auditorOn 2": "AuditorOn",
+        "auditorOn flipped": "Length",
+        "feePayee flipped": "Length",
+        "statement length - 1": "Length",
+        "statement length + 1": "Length",
+        "header cut": "Length",
+        "fee 2^64": "Fee",
+        "amount 2^64": "Amount",
+        "salt high half": "Salt",
+        "toUA 1": "MustBeZero(toUA)",
+        "amount 1": "MustBeZero(amount)",
+        "recipient 1": "MustBeZero(recipient)",
+        "last coefficient = q": "Coefficient",
+        "empty proof": "ProofLength",
+        "MAX_PROOF + 1": "ProofLength",
+        "row L: taxFloor + 1": "verify",
+        "row U: taxRateHi - 1": "verify",
+        "row M: minAmt over N": "verify",
+        "row 7: fee + 1": "verify",
+        "payId changed": "verify",
+        "memoHash changed": "verify",
+        "v_f low bit flipped": "verify",
+        "proof middle byte bit 3 flipped": "verify",
+        "another form's proof": "verify",
+    } | {f"{k} over its range": f"TaxWord({k})" for k in TAX_NUM if not k.startswith("fee")}
+    got = {r["name"]: r["reason"] for r in j.get("tax_rows", [])}
+    for c, x in base.items():
+        fee = c[2:4] == "F1"
+        w = dict(want)
+        if fee:
+            w |= {f"{k} over its range": f"TaxWord({k})" for k in ("feeRateLo", "feeFloor")}
+            w["row F: feeFloor + 1"] = "verify"
+        else:
+            w |= {f"{k} 1 without a fee payee": f"MustBeZero({k})" for k in ("feeRateLo", "feeFloor")}
+        for n, why in w.items():
+            cmp(bad, f"tax row {c}: {n}", got.pop(f"{c}: {n}", None), why)
+    cmp(bad, "tax rows nobody asked for", sorted(got), [])
+    return bad
+
+
 def check_proofs(j, d):
     if j.get("proof_system_id") == PQZL_SPLIT_ID.hex():
         return check_split(j, d)
@@ -1933,11 +2316,6 @@ def check_proofs(j, d):
     cmp(bad, "file name", j["file"], f"proof_{idn}.json")
     if idn == "pqzl":
         cmp(bad, "params", j["params"], {"max_proof": MAX_PROOF[PQZL_ID]})
-    srows = statement_rows(d)
-    tx = bytes.fromhex(srows["TRANSFER"]["stmt"])
-    f = parse(1, tx)
-    h = srows["TRANSFER"]["header"]
-    bnd = bundle(bytes.fromhex(h["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(h["toUA"]))
     seen, seen_m = [], []
     for r in j["rows"]:
         form = r["form"]
@@ -1997,9 +2375,8 @@ def check_proofs(j, d):
         except Rejected as x:
             bad.append(f"{form}: the honest input is rejected: {x}")
         bad += proof_framing(idn, form, proof, j["params"], r.get("max_proof_len"))
-        if form.startswith("DISCLOSE") and "case" not in r:
-            o = opening(bnd, proof)
-            cmp(bad, f"{form} opening", (r["opening_bytes"], r["opening_keccak"]), (len(o), kec(o).hex()))
+        if "opening_bytes" in r or "opening_keccak" in r:
+            bad.append(f"{form}: an opening row (CTR-PQZ-14: the opening is the proof alone; early audit PQH-2)")
         cmp(bad, f"{form} expect", r["expect"], True)
         if "case" not in r:
             seen.append(form)
@@ -2034,6 +2411,8 @@ def apply_edits(r, stmts, proofs, base=None):
             op = v
         elif k == "proof_from":
             p = bytearray(proofs[v, r["id"]])
+        elif k == "tax_proof_from":  # op 16: proofs by the case of proof_pqzl_tax.json
+            p = bytearray(proofs[v])
         elif k == "proof_set":
             b = bytes.fromhex(v[1])
             p[v[0] : v[0] + len(b)] = b
@@ -2066,8 +2445,8 @@ def apply_edits(r, stmts, proofs, base=None):
     return b
 
 
-def parse_opening(b):
-    """pqz-stmt parse_opening: the one canonical abi.encode(bytes, bytes) -> (bundle, proof), else Rejected(Opening)."""
+def legacy_parse_opening(b):
+    """pqz-stmt legacy_parse_opening: the one canonical abi.encode(bytes, bytes) -> (bundle, proof), else Rejected(Opening)."""
 
     def w(i):
         if i + 32 > len(b) or int.from_bytes(b[i : i + 32], "big") >= 2**64:
@@ -2186,11 +2565,13 @@ def check_negative(j, d):
             have = {r["name"] for r in j["rows"] if r["id"] == n and r["form"] == "TRANSFER-MULTI" and r["case"] == c}
             if set(want) - have:
                 bad.append(f"{c} {n}: missing rows {sorted(set(want) - have)}")
-    # the disclosure opening codec (pqz-stmt parse_opening)
+    # the legacy disclosure opening codec (pqz-stmt legacy_parse_opening)
     tx = statement_rows(d)["TRANSFER"]
     f = parse(1, bytes.fromhex(tx["stmt"]))
-    bnd = bundle(bytes.fromhex(tx["header"]["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(tx["header"]["toUA"]))
-    base = opening(bnd, proofs["DISCLOSE-SENDER", "pqzl"])
+    bnd = legacy_bundle(
+        bytes.fromhex(tx["header"]["salt"]), f["u"], f["v_t"], f["v_a"], bytes.fromhex(tx["header"]["toUA"])
+    )
+    base = legacy_opening(bnd, proofs["DISCLOSE-SENDER", "pqzl"])
     for r in j["openings"]:
         b = bytearray(base)
         for e in r["edits"]:
@@ -2202,13 +2583,14 @@ def check_negative(j, d):
                 del b[v:]
                 b += bytes(v - len(b))
         try:
-            got = "ok" if parse_opening(bytes(b)) == (bnd, proofs["DISCLOSE-SENDER", "pqzl"]) else "different"
+            got = "ok" if legacy_parse_opening(bytes(b)) == (bnd, proofs["DISCLOSE-SENDER", "pqzl"]) else "different"
         except Rejected as x:
             got = x.args[0]
         cmp(bad, "opening " + r["name"], r["reason"], got)
     if sorted({r["reason"] for r in j["openings"]}) != ["Opening", "ok"]:
         bad.append("openings: need the canonical one and Opening rejections")
     bad += check_split_negative(j, d, stmts, proofs, honest)
+    bad += check_tax_negative(j, d)
     return bad
 
 
@@ -2457,7 +2839,7 @@ def check_bound(bad, j, b):
         proofs_ok(bad, f"bound sender {x['credit']}", x, 1, st)
     nc = j["credits_n"]
     T = ct_add(
-        b"".join(x.to_bytes(8, "big") for x in [(nc * c) % Q for c in dec_coeffs(ct)]), trivial(digits(b["plain_used"]))
+        b"".join(x.to_bytes(8, "big") for x in [(nc * c) % Q for c in dec_coeffs(ct)]), trivial(digits(b["shield_in"]))
     )
     M, tn, val = dec(s, T)
     mx = max(map(abs, tn))
@@ -2512,7 +2894,7 @@ def check_illustrative(bad, j, b):
         keccak256(b"".join(bytes.fromhex(h) for h in b["credits_ct_keccak"])).hex(),
     )
     uT = [(nc * x + y) % Q for x, y in zip(ur, se1)]
-    vT = [(nc * x + DELTA * m) % Q for x, m in zip(v1, digits(b["plain_used"]))]
+    vT = [(nc * x + DELTA * m) % Q for x, m in zip(v1, digits(b["shield_in"]))]
     T = enc_vec(polys(uT)) + enc_poly(vT, 16)
     M, noise, val = dec(s, T)
     mx = max(map(abs, noise))
@@ -2643,6 +3025,7 @@ CHECKERS = {
     "enc.json": check_enc,
     "opening.json": check_opening,
     "statement_*": check_statement,
+    TAX_FILE: check_tax,
     "proof_*": check_proofs,
     "negative.json": check_negative,
     "selftest.json": check_selftest,
@@ -2670,6 +3053,15 @@ OTHER_WRITERS = {
         "n2304-kmax4096",
         "gen_wallet_state.sh (ua-rs tests/pqz_wallet_rows.rs write_wallet_rows); every binding's wallet rows",
     ),
+    # of no set: they stand in pqz/, which is n2048-kmax1024's directory
+    "verify_request.json": (
+        "n2048-kmax1024",
+        "clientkeys scripts/pqz-pool-vectors.mjs payments; scaas-pqz-verifier auth.rs, tests/lean_ids.rs",
+    ),
+    "verdict_wire.json": (
+        "n2048-kmax1024",
+        "scaas-pqz-verifier src/wire.rs, its tests; scaas-rpc and scaas-sdk read it",
+    ),
 }
 REQUIRED = ["state.json"] + [n for n, (s, _) in OTHER_WRITERS.items() if s == SET]
 
@@ -2677,7 +3069,8 @@ REQUIRED = ["state.json"] + [n for n, (s, _) in OTHER_WRITERS.items() if s == SE
 # changed state.json leaves were not caught); the file's writer and its other readers bind the rest. tamper.py counts
 # them but requires only that some change is caught.
 PARTIAL_CHECKERS = {
-    "opening.json": "check_opening rebuilds seed_leg and the split Enc; the KEM rows (coins, openings, "
+    "opening.json": "check_opening rebuilds seed_leg and the split Enc, and the taxed groups with their coins, kek info "
+    "and aad; the KEM rows (openings, "
     "openKemSeeds) are pqz-vectors --check's (a second generation, byte for byte) and the "
     "clients' (clientkeys, ua-rs)",
     "state.json": "check_state rebuilds T, accHash, entryRef and the leg ciphertexts from the raw words; "
@@ -2709,10 +3102,606 @@ def check_files(paths, log):
     return bad
 
 
+# ---------------------------------------------------------------- the pool's rows (pqz-pool L0 Task 20e, PQP-0119)
+# Scope (controller call 20e-1): (a) the statements of stmts.json against gen_set.py's pool layout, the header and
+# typed.json's ctx; (b) the hash words a public check recomputes (gen_pool_hash.py's permutation): pi, the label, and
+# every named word of notes.json's fixture row equal to the statement's; (c) step1.json rebuilt from the op-1 rows.
+# Stated limit: the witness-derived words (roots, nf, cm, c, cw, linkCommit, changeLeaf) are compared with notes.json's
+# fixture rows only, not recomputed: pqz-pool-vectors --check (Rust) and the proofs verifying cover them.
+POOL_FIX = {"chainId": bytes([1]) * 32, "chainUid": bytes([7]) * 32, "token": bytes(12) + bytes([0x11]) * 20}
+POOL_SINK = keccak256(b"scaas.pqz.pool.sink.v1")
+POOL_DEPOSIT_TAG = keccak256(b"SCAAS-PQZ-POOL-DEPOSIT-V1")
+# the statement fields holding field elements (8-byte big-endian words, each < q)
+POOL_FIELD_WORDS = {
+    "pi",
+    "label",
+    "c",
+    "cm",
+    "root",
+    "aspRoot",
+    "nf",
+    "changeLeaf",
+    "cw",
+    "linkCommit",
+    "vMemo",
+    "salt",
+}
+POOL_KEYS = ("pk_", "u", "v_")
+# the Merkle hash plan's Task 6: sha256 of the LINK fixture's u_l and v_l in the stored form (pack_stored; the same
+# fields pqz-core's opening::pack and clientkeys' poolPack give), per pool set
+POOL_LINK_PACKED = {
+    "n2048-kmax1024": (
+        "5e5da1529777f67a9353c09f1b6da83fc55ec72afd3104cda60a3de84c990fe4",
+        "3ed84deff9e8c0cdb5423258408b58b6502fe0e631d91922692fa78edca186d7",
+    ),
+    "n2304-kmax4096": (
+        "27e213b7194b05871f2fdfc90e745960ba2d8c6ef0e9a577fc2b21bab5bd9fd1",
+        "04a0cdf9f3fa225448d87e0d06af452c56f9f8f96894cf0fa790ad4ea55b4fa9",
+    ),
+    "n2560-kmax16384": (
+        "d769505993575b25a7947a71cd713e25da876db10b7cda854137244d490f3a8d",
+        "3dc175d1dfd41e03b8ce1a13a7c2620a6c74372d2ce0febe46f35c5d22a7c5f1",
+    ),
+}
+# notes.json fixture name -> statement field
+POOL_FIX_FIELD = {
+    "leaf": "cm",
+    "commitment": "c",
+    "nullifier": "nf",
+    "leafIndex": "idx",
+    "linkU": "u_l",
+    "linkV": "v_l",
+}
+
+
+def pool_mods():
+    """gen_set.py (the pool layout and ids) and gen_pool_hash.py (the permutation) of pqz-core/params/sets"""
+    d = os.path.join(_HERE, "..", "..", "..", "pqz-core", "params", "sets")
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import gen_pool_hash
+    import gen_set
+
+    return gen_set, gen_pool_hash
+
+
+def pool_hash(m):
+    gs, _ = pool_mods()
+    return memo(("pool_hash", m), lambda: gs.pool_hash_outputs(SET, m))
+
+
+def pool_pqz_dir(pool_dir):
+    """the set's pqz vectors beside the pool directory (n2048-kmax1024's at pqz/ itself)"""
+    d = os.path.join(pool_dir, "..", "..", "pqz")
+    return d if SET == V3 else os.path.join(d, SET)
+
+
+def be64s(b):
+    return [int.from_bytes(b[i : i + 8], "big") for i in range(0, len(b), 8)]
+
+
+def pool_digest(x):
+    """notes.json's PqzPoolDigest {w0, w1}: the statement's 64 bytes"""
+    return bytes.fromhex(x["w0"][2:]) + bytes.fromhex(x["w1"][2:])
+
+
+def pool_fix_bytes(k, v, w):
+    """a notes.json fixture value as the statement field's bytes (width w)"""
+    if isinstance(v, dict):
+        return pool_digest(v)[:w]  # vMemo: lanes 0 and 1 of its digest
+    if k == "salt":  # the struct's bytes16: each be64 half mod q (PQP-0008; L0 review Fable X-1)
+        return b"".join((x % Q).to_bytes(8, "big") for x in be64s(bytes.fromhex(v[2:])))
+    if isinstance(v, str) and v.startswith("0x"):
+        return bytes.fromhex(v[2:])
+    return int(v).to_bytes(w, "big")
+
+
+def pool_coverage(gs, rows):
+    """L0 review V-12 (PQP-0111, PQP-0119): the rows' (relation, flags, matrix) keys are PQP-0041's 31 variants and the set's
+    taxed payouts (PPX-0011) under both matrices, each exactly once"""
+    tags = [(name, fl) for name, _, fl in gs.pool_tags()] + [t[:2] for t in gs.pool_tax_tags(SET)]
+    want = {(name, fl, m) for name, fl in tags for m in gs.POOL_MATRICES}
+    got = [(r["relation"], r["flags"], r["matrix"]) for r in rows]
+    return (
+        [f"no row of {' '.join(k)}" for k in sorted(want - set(got))]
+        + [f"{' '.join(k)}: not a pool variant" for k in sorted(set(got) - want)]
+        + [f"{' '.join(k)}: a duplicate row" for k in sorted({k for k in got if got.count(k) > 1})]
+    )
+
+
+def check_pool_stmts(j, d):
+    """(a) and (b) over stmts.json"""
+    gs, gph = pool_mods()
+    bad = pool_coverage(gs, j["rows"])
+    lay = {pre: fs for pre, fs in gs.pool_layouts(N) + gs.pool_tax_layouts(SET)}
+    ids = {m: x for m, (_, x) in gs.pool_ids(SET).items()}
+    tax_ids = {m: x for m, (_, x) in gs.pool_tax_ids(SET).items()}
+    op_of = {name: op for name, op, _ in gs.POOL_OPS} | {t[0]: gs.POOL_TAX_OP for t in gs.POOL_TAX_NAMES}
+    typed = load(d, "typed.json")
+    ctx = {(r["relation"], r["flags"], r["matrix"]): r for r in typed["ctx"]}
+    fixtures = {(r["relation"], r["flags"], r["matrix"]): r for r in load(d, "notes.json")["fixtures"]}
+    derive_pi = [
+        [int(x) for x in r["pi"]]
+        for r in load(d, "derive.json")["pi"]
+        if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex() and r["token"] == "0x" + POOL_FIX["token"][12:].hex()
+    ]
+    for r in j["rows"]:
+        rel, fl, m = r["relation"], r["flags"], r["matrix"]
+        tag = f"{rel} {fl} {m}"
+        pre = f"SCAAS-PQZ-OP-POOL-{rel}-{fl}-V1"
+        st = bytes.fromhex(r["stmt"][2:])
+        fs = lay.get(pre)
+        if fs is None:
+            bad.append(f"{tag}: no layout {pre}")
+            continue
+        # (a) the layout, the header, ctx, canonical words, the re-encoding
+        cmp(bad, f"{tag} length", (len(st), r["stmtLen"]), (fs[-1][2] + fs[-1][1],) * 2)
+        fv = {nm: st[off : off + w] for nm, w, off in fs}
+        cmp(bad, f"{tag} op", r["op"], op_of[rel])
+        cmp(bad, f"{tag} opTag", (fv["opTag"].hex(), r["opTag"][2:]), (keccak256(pre.encode()).hex(),) * 2)
+        cmp(
+            bad,
+            f"{tag} proofSystemId",
+            (fv["proofSystemId"].hex(), r["psid"][2:]),
+            ((tax_ids if r["op"] == gs.POOL_TAX_OP else ids)[m].hex(),) * 2,
+        )
+        for k, v in POOL_FIX.items():
+            cmp(bad, f"{tag} {k}", fv[k].hex(), v.hex())
+        c = ctx.get((rel, fl, m))
+        if c is None:
+            bad.append(f"{tag}: no ctx row in typed.json")
+        else:
+            cmp(bad, f"{tag} ctx = typed.json's", (fv["ctx"].hex(), r["ctx"][2:]), (c["ctx"][2:],) * 2)
+            cmp(bad, f"{tag} chainUid = typed.json's", fv["chainUid"].hex(), c["value"]["chainUid"][2:])
+            cmp(bad, f"{tag} token = typed.json's", fv["token"][12:].hex(), c["value"]["token"][2:])
+            # the block's words the struct names too (PPX-0041; the payee and envHash are not in it)
+            for k in gs.TAX_BLOCK:
+                if k in fv and k in c["value"]:
+                    v = c["value"][k]
+                    want = v[2:] if str(v).startswith("0x") else word(int(v)).hex()
+                    cmp(bad, f"{tag} {k} = typed.json's", fv[k].hex(), want)
+            if "salt" in fv:  # PQP-0008 (L0 review Fable X-1): the struct's bytes16 salt, each be64 half mod q
+                cmp(
+                    bad,
+                    f"{tag} salt = typed.json's mod q",
+                    be64s(fv["salt"]),
+                    [x % Q for x in be64s(bytes.fromhex(c["value"]["salt"][2:]))],
+                )
+            # PQP-0029: linkHash = keccak256(abi.encode(PqzPoolLink { bytes u; bytes v; })) (L0+L1 review cx V-1), each
+            # field in its stored form (PQP-0027; the Merkle hash plan's Task 6), packed here by pack_stored from op 14's
+            # statement fields, its lengths and sha256 compared with the per-set pins before the hash
+            if rel == "LINK":
+                pu, pv = pack_stored(fv["u_l"]), pack_stored(fv["v_l"])
+                pin = POOL_LINK_PACKED.get(SET)
+                if pin is None:
+                    bad.append(f"{tag}: no pinned packed link fields for {SET}")
+                else:
+                    cmp(
+                        bad,
+                        f"{tag} packed u_l (length, sha256)",
+                        (len(pu), hashlib.sha256(pu).hexdigest()),
+                        (PKP, pin[0]),
+                    )
+                    cmp(
+                        bad,
+                        f"{tag} packed v_l (length, sha256)",
+                        (len(pv), hashlib.sha256(pv).hexdigest()),
+                        (VP, pin[1]),
+                    )
+                lh = keccak256(word(32) + word(64) + word(64 + len(abi_bytes(pu))) + abi_bytes(pu) + abi_bytes(pv))
+                cmp(bad, f"{tag} linkHash = typed.json's", lh.hex(), c["value"]["linkHash"][2:])
+        words = {nm: be64s(fv[nm]) for nm, _, _ in fs if nm in POOL_FIELD_WORDS or nm.startswith(POOL_KEYS)}
+        for nm, ws in words.items():
+            if any(x >= Q for x in ws):
+                bad.append(f"{tag} {nm}: a word >= q")
+        enc = b"".join(b"".join(x.to_bytes(8, "big") for x in words[nm]) if nm in words else fv[nm] for nm, _, _ in fs)
+        cmp(bad, f"{tag} re-encoded", enc == st, True)
+        # (b) pi, the label, the fixture row's words
+        h = pool_hash(m)
+        pi = gph.expand(b"SCAAS-POOL-DOM-V0" + POOL_FIX["chainUid"] + POOL_FIX["token"][12:], 6, h)
+        cmp(bad, f"{tag} pi", (words["pi"], derive_pi), (pi, [pi]))
+        fx = fixtures.get((rel, fl, m))
+        if fx is None:
+            bad.append(f"{tag}: no fixture row in notes.json")
+            continue
+        if "label" in fv:
+            lab = gph.sponge(6, pi, [int(fx["depositNo"])], h)
+            cmp(bad, f"{tag} label = H_6(depositNo; pi)", (words["label"], be64s(pool_digest(fx["label"]))), (lab, lab))
+        for k, v in fx.items():
+            if k in ("relation", "flags", "matrix", "op", "depositNo", "payout"):
+                continue
+            f = POOL_FIX_FIELD.get(k, k)
+            if f not in fv:
+                if not (k == "amount" and fx.get("payout") == 2 and v == "0"):
+                    bad.append(f"{tag}: notes.json's {k} has no statement field")
+                continue
+            cmp(bad, f"{tag} {f} = notes.json's {k}", fv[f].hex(), pool_fix_bytes(k, v, len(fv[f])).hex())
+    return bad
+
+
+def abi_bytes(b):
+    return word(len(b)) + b + bytes(-len(b) % 32)
+
+
+def fold_memo(row):
+    """PQP-0020's fold: keccak256(abi.encode(m1, POOL_DEPOSIT_TAG, commitment, keccak256(abi.encode(delivery))))"""
+    dl = row["delivery"]
+    parts = [abi_bytes(bytes.fromhex(dl[k][2:])) for k in ("kemCt", "sealedNote", "creatorMemo")]
+    offs = [128, 128 + len(parts[0]), 128 + len(parts[0]) + len(parts[1])]
+    dd = keccak256(word(32) + word(dl["kemScheme"]) + b"".join(word(o) for o in offs) + b"".join(parts))
+    cm = row["commitment"]
+    return keccak256(
+        bytes.fromhex(row["m1"][2:]) + POOL_DEPOSIT_TAG + bytes.fromhex(cm["w0"][2:]) + bytes.fromhex(cm["w1"][2:]) + dd
+    )
+
+
+def check_pool_step1(j, d):
+    """(c): step1.json rebuilt from the set's op-1 rows (statement_transfer.json, proof_pqzl_split.json)"""
+    _, gph = pool_mods()
+    bad = []
+    typed = load(d, "typed.json")
+    for i, f in enumerate(typed["fold"]):
+        cmp(bad, f"fold row {i} memoHash", f["memoHash"][2:], fold_memo(f).hex())
+    folded = fold_memo(typed["fold"][0])
+    # pk_pool (PQP-0005): expand(sinkSeed(chainUid, set)), sinkSeed = keccak256(abi.encode(<label>, chainUid, keccak(set)))
+    lab = b"SCAAS-PQZ-POOL-SINK-V1"
+    seed = keccak256(word(96) + POOL_FIX["chainUid"] + keccak256(SET.encode()) + abi_bytes(lab))
+    pk_pool = b"".join(x.to_bytes(8, "big") for x in gph.expand(seed, N, pool_hash("mds")))
+    sink = [r for r in load(d, "derive.json")["sink"] if r["chainUid"] == "0x" + POOL_FIX["chainUid"].hex()]
+    cmp(bad, "pk_pool = derive.json's sink row", ("0x" + kec(pk_pool).hex(),), tuple(r["keyKeccak"] for r in sink))
+    pd = pool_pqz_dir(d)
+    srows = statement_rows(pd)
+    hw = {k: HEADER.index(k) for k in ("toUA", "chainUid", "memoHash")}
+    put = {"toUA": POOL_SINK, "chainUid": POOL_FIX["chainUid"], "memoHash": folded}
+    built = {}
+    for form in ("TRANSFER", "TRANSFER0"):
+        r, aud = srows[form], form == "TRANSFER"
+        base, ob = build_stmt(r), r["objects"]
+        # PQP-0020 (L0 review V-5): the fold's m1 is the base row's own memoHash word
+        mw = 32 * hw["memoHash"]
+        cmp(bad, f"{form} fold m1 = its memoHash", typed["fold"][0]["m1"], "0x" + base[mw : mw + 32].hex())
+        st = bytearray(base)
+        for k, i in hw.items():
+            st[32 * i : 32 * i + 32] = put[k]
+        st[HEADER_BYTES + PK_BYTES : HEADER_BYTES + 2 * PK_BYTES] = pk_pool
+        pks = [pk_pool, key(ob["pk_f"]["keygen"])[0]] + ([key(ob["pk_a"]["keygen"])[0]] if aud else [])
+        u, vs, _ = enc_seed(pks, [digits(v) for v in ob["out"]["values"]], bytes.fromhex(ob["out"]["seed_enc"]))
+        pre = HEADER_BYTES + (4 if aud else 3) * PK_BYTES + V_BYTES
+        built[form] = bytes(st[:pre]) + u + b"".join(vs)
+        cmp(bad, f"{form} length", len(built[form]), len(base))
+    tx = built["TRANSFER"]
+    sp = next(x for x in load(pd, "proof_pqzl_split.json")["rows"] if x["form"] == "TRANSFER-SPLIT")["objects"]
+    own = bytes.fromhex(sp["own"]["seed_enc"])
+    sl = shake256(b"SCAAS-PQZ-ENC-LEG-V1" + own + bytes(4) + POOL_SINK + kec(pk_pool), 32)
+    pk_f, pk_a = key(sp["pk_f"]["keygen"])[0], key(sp["pk_a"]["keygen"])[0]
+    u, vs, _ = enc_seed([pk_pool, pk_a], [digits(v) for v in sp["leg"]["values"]], sl)
+    uf, vf, _ = enc_seed([pk_f], [digits(v) for v in sp["own"]["values"]], own)
+    pre = HEADER_BYTES + 4 * PK_BYTES + V_BYTES
+    txs = with_id(tx[:pre], PQZL_SPLIT_ID) + u + vs[0] + vf[0] + vs[1] + uf
+    want = [
+        ("R_TX", "TRANSFER", tx),
+        ("R_TX0", "TRANSFER0", built["TRANSFER0"]),
+        ("R_TXS", "TRANSFER-SPLIT", txs),
+        ("PQZH op 1", "TRANSFER", with_id(tx, PQZH_ID)),
+    ]
+    cmp(bad, "classes", [(r["class"], r["form"]) for r in j["rows"]], [(c, f) for c, f, _ in want])
+    for r, (c, _, st) in zip(j["rows"], want):
+        parse(1, st)
+        cmp(
+            bad,
+            f"{c} stmt",
+            (r["stmt"], r["stmtKeccak"], r["stmtBytes"]),
+            ("0x" + st.hex(), "0x" + kec(st).hex(), len(st)),
+        )
+        cmp(bad, f"{c} words", (r["toUA"], r["chainUid"], r["memoHash"]), tuple("0x" + put[k].hex() for k in hw))
+        cmp(bad, f"{c} fold", (r["fold"]["m1"], r["fold"]["memoHash"]), (typed["fold"][0]["m1"], "0x" + folded.hex()))
+    return bad
+
+
+def check_pool(pool_set, pool_dir, log):
+    """pqz_kat.py --check --pool <set> [--dir DIR]: stmts.json, step1.json and merkle-op.json"""
+    if not gs_has_pool(pool_set):
+        return [f"{pool_set}: the set has no pool"]
+    # the coverage rule's controls (V-12): stmts.json's checker refuses an empty corpus and its first row twice
+    try:
+        r0 = load(pool_dir, "stmts.json")["rows"][:1]
+        n = 2 * (31 + len(pool_mods()[0].pool_tax_tags(SET)))
+        ok = len(check_pool_stmts({"rows": []}, pool_dir)) == n and any(
+            x.endswith(": a duplicate row") for x in check_pool_stmts({"rows": 2 * r0}, pool_dir)
+        )
+    except Exception:  # noqa: BLE001 (a missing or malformed file fails below with its name)
+        ok = True
+    bad = [] if ok else ["stmts.json: an empty or a duplicated corpus not refused (V-12)"]
+    for name, fn in (("stmts.json", check_pool_stmts), ("step1.json", check_pool_step1)):
+        try:
+            b = [f"{name}: {x}" for x in fn(load(pool_dir, name), pool_dir)]
+        except Exception as x:  # a malformed or tampered file must fail, not crash the run
+            b = [f"{name}: checker raised {type(x).__name__}: {x}"]
+        bad += b
+        log(("ok   " if not b else "FAIL ") + f"pool {pool_set} {name}")
+    # op 13's rows (the Merkle hash plan, Task 4): the count recomputed per class and mode in the result line
+    try:
+        b, done = check_pool_merkle(load(pool_dir, "merkle-op.json"), pool_dir)
+    except Exception as x:  # a missing, malformed or tampered file must fail, not crash the run
+        b, done = [f"merkle-op.json: checker raised {type(x).__name__}: {x}"], {}
+    bad += b
+    n = ", ".join(f"{c}/{('append', 'path')[md] if md < 2 else md} {k}" for (c, md), k in sorted(done.items()))
+    log(("ok   " if not b else "FAIL ") + f"pool {pool_set} merkle-op.json: recomputed {n or 'nothing'}")
+    return bad
+
+
+# ---------------------------------------------------------------- op 13's rows (the Merkle hash plan, Task 4)
+# merkle-op.json (PQP-0054 "Homes and gate", PQP-0119 source 1): every row recomputed here from gen_pool_hash.py's
+# reference permutation and the tree rules of PQP-0007 and PQP-0054, sharing no code with the Rust op: the op's answer
+# from the input alone (the refusals, then APPEND or PATH), each APPEND sequence's nodes against the frontier its own
+# answers left, the PATH sample's siblings against the 1,000-leaf tree, the terminal rows against the sparse tree, and
+# each scenario's calls re-derived from its kind over a tree rebuilt from its chosen leaves. The count of rows recomputed
+# per class and mode must equal the file's.
+MERKLE_MATRICES = ("mds", "p2")
+
+
+def merkle_hashes():
+    gs, gph = pool_mods()
+    hs = [pool_hash(m) for m in MERKLE_MATRICES]
+    return gph, hs, [memo(("pool_zeros", m), lambda h=h: gph.zeros(h)) for m, h in zip(MERKLE_MATRICES, hs)]
+
+
+def merkle_words(d):
+    return b"".join(w.to_bytes(8, "big") for w in d)
+
+
+def merkle_op(inp):
+    """op 13's answer to `inp` (PQP-0054): the result bytes, or None for a refusal"""
+    gph, hs, zs = merkle_hashes()
+    if len(inp) < 32 or inp[0] != 13 or any(inp[3:28]) or inp[1] > 1 or inp[2] > 1:
+        return None
+    h, z, mode = hs[inp[1]], zs[inp[1]], inp[2]
+    idx = int.from_bytes(inp[28:32], "big")
+    n = bin(idx).count("1") if mode == 0 else 32
+    if len(inp) != 96 + 64 * n:
+        return None
+    ws = be64s(inp[32:])
+    if any(w >= h["Q"] for w in ws):
+        return None
+    ds = [ws[i : i + 8] for i in range(0, len(ws), 8)]
+    cur, out = ds[0], []
+    if mode == 0:
+        nxt, node = 1, None
+        for i in range(32):
+            if idx >> i & 1:
+                cur = gph.compress(ds[nxt], cur, h)
+                nxt += 1
+            else:
+                node = cur if node is None else node
+                cur = gph.compress(cur, z[i], h)
+        return merkle_words(cur) + (merkle_words(node) if node is not None else b"")
+    for i in range(32):
+        s = ds[1 + i]
+        cur = gph.compress(s, cur, h) if idx >> i & 1 else gph.compress(cur, s, h)
+        out.append(merkle_words(cur))
+    return b"".join(out)
+
+
+class MerkleSparse:
+    """a depth-32 tree by its chosen leaves, every other leaf 0^8"""
+
+    def __init__(self, m, leaves):
+        gph, hs, zs = merkle_hashes()
+        k = MERKLE_MATRICES.index(m)
+        self.c, self.h, self.z, self.leaves = gph.compress, hs[k], zs[k], dict(leaves)
+        self.keys, self.cache = sorted(self.leaves), {}
+
+    def set(self, j, leaf):
+        self.leaves[j] = leaf
+        self.keys, self.cache = sorted(self.leaves), {}
+
+    def node(self, lv, i):
+        if (lv, i) not in self.cache:
+            lo = i << lv
+            at = bisect.bisect_left(self.keys, lo)
+            if at == len(self.keys) or self.keys[at] >= (i + 1) << lv:
+                v = self.z[lv]
+            elif lv == 0:
+                v = self.leaves[i]
+            else:
+                v = self.c(self.node(lv - 1, 2 * i), self.node(lv - 1, 2 * i + 1), self.h)
+            self.cache[(lv, i)] = v
+        return self.cache[(lv, i)]
+
+    def sib(self, j):
+        return [self.node(i, (j >> i) ^ 1) for i in range(32)]
+
+
+def merkle_in(mx, mode, idx, leaf, nodes):
+    return (
+        bytes([13, mx, mode])
+        + bytes(25)
+        + idx.to_bytes(4, "big")
+        + merkle_words(leaf)
+        + b"".join(map(merkle_words, nodes))
+    )
+
+
+def merkle_sample(seed):
+    s = [0, 999] + [x for k in range(1, 10) for x in ((1 << k) - 1, 1 << k)]
+    ctr = 0
+    while len(s) < 32:
+        i = int.from_bytes(keccak256(seed + ctr.to_bytes(4, "big"))[:4], "big") % 1000
+        if i not in s:
+            s.append(i)
+        ctr += 1
+    return sorted(s)
+
+
+def check_pool_merkle(j, d):
+    """merkle-op.json: (bad, counts recomputed per (class, mode), the file's counts)"""
+    bad, done = [], {}
+    gph, hs, zs = merkle_hashes()
+    rows = j["rows"]
+    have = {}
+    for r in rows:
+        k = (r["class"], bytes.fromhex(r["input"][2:])[2])
+        have[k] = have.get(k, 0) + 1
+    by = {(r["matrix"], r["name"]): r for r in rows}
+    dig = lambda b: be64s(b)  # noqa: E731
+    idx_of = lambda b: int.from_bytes(b[28:32], "big")  # noqa: E731
+
+    def recompute(r):
+        """one row: the op's answer from its input alone; returns the input and the answer"""
+        inp, out = bytes.fromhex(r["input"][2:]), bytes.fromhex(r["output"][2:])
+        want = merkle_op(inp)
+        want = bytes(32) if want is None else want
+        if (r["status"], r["len"], out) != (0, len(want), want):
+            bad.append(f"merkle-op.json: {r['matrix']} {r['name']}: not op 13's answer")
+        k = (r["class"], inp[2])
+        done[k] = done.get(k, 0) + 1
+        return inp, out
+
+    for mx, m in enumerate(MERKLE_MATRICES):
+        h, z = hs[mx], zs[mx]
+        of = [r for r in rows if r["matrix"] == m]
+        # each APPEND sequence: consecutive indices, every node read the frontier its own answers left (the lazy
+        # rule, PQP-0007); the first row of a carried sequence supplies its start
+        for cls in ("append-seq", "append-carry", "append-terminal"):
+            seq, front, prev, leaves = [r for r in of if r["class"] == cls], {}, None, []
+            for n, r in enumerate(seq):
+                inp, out = recompute(r)
+                idx, nodes = idx_of(inp), dig(inp[96:])
+                leaves.append(dig(inp[32:96]))
+                bits = [i for i in range(32) if idx >> i & 1]
+                if prev is not None and idx != prev + 1:
+                    bad.append(f"merkle-op.json: {m} {r['name']}: not the next index")
+                if cls == "append-seq" and idx != n:
+                    bad.append(f"merkle-op.json: {m} {r['name']}: index {idx}, not {n}")
+                for k, i in enumerate(bits):
+                    got = nodes[8 * k : 8 * k + 8]
+                    if i in front:
+                        cmp(bad, f"merkle-op.json: {m} {r['name']} node {i}", got, front[i])
+                    elif cls == "append-seq" or n > 0:
+                        bad.append(f"merkle-op.json: {m} {r['name']}: node {i} was never written")
+                    elif cls == "append-terminal":
+                        cmp(bad, f"merkle-op.json: {m} {r['name']} node {i} (sparse tree)", got, z[i])
+                    front[i] = got
+                t = next((i for i in range(32) if not idx >> i & 1), None)
+                if t is not None:
+                    front[t] = dig(out[64:128])
+                prev = idx
+            if cls == "append-seq":
+                final = dig(out[:64])
+                cmp(bad, f"merkle-op.json: {m} the 1,000-leaf root", final, gph.tree_root(leaves, h, z))
+                tree = MerkleSparse(m, enumerate(leaves))
+            if cls == "append-terminal":
+                tl, troot = leaves, dig(out[:64])
+        # the PATH sample of the 1,000-leaf tree (PQP-0054): the ruled indices, the tree's siblings, its root
+        ps = [r for r in of if r["class"] == "path-sample"]
+        got = []
+        for r in ps:
+            inp, out = recompute(r)
+            i = idx_of(inp)
+            got.append(i)
+            cmp(bad, f"merkle-op.json: {m} {r['name']} siblings", dig(inp[96:]), sum(tree.sib(i), []))
+            cmp(bad, f"merkle-op.json: {m} {r['name']} leaf", dig(inp[32:96]), tree.leaves[i])
+            cmp(bad, f"merkle-op.json: {m} {r['name']} root", dig(out[-64:]), final)
+        cmp(bad, f"merkle-op.json: {m} the PATH sample", got, merkle_sample(bytes.fromhex(j["sample"]["seed"][2:])))
+        # PATH at 2^32 - 1 on the sparse tree of the last three indices
+        (pt,) = [r for r in of if r["class"] == "path-terminal"]
+        inp, out = recompute(pt)
+        sp = MerkleSparse(m, zip(range((1 << 32) - 3, 1 << 32), tl))
+        cmp(
+            bad,
+            f"merkle-op.json: {m} path-terminal",
+            (idx_of(inp), dig(inp[96:])),
+            ((1 << 32) - 1, sum(sp.sib((1 << 32) - 1), [])),
+        )
+        cmp(bad, f"merkle-op.json: {m} path-terminal root", dig(out[-64:]), troot)
+        # the other rows: the answer from the input alone; the bound rows' lanes (PQP-0054)
+        top = [h["Q"] - 1] * 8
+        for r in of:
+            if r["class"] in ("append-31", "bound", "control", "refusal"):
+                inp, _ = recompute(r)
+        bnd = {r["name"]: bytes.fromhex(r["input"][2:]) for r in of if r["class"] == "bound"}
+        cmp(bad, f"merkle-op.json: {m} bound-append", bnd.get("bound-append"), merkle_in(mx, 0, 1, top, [top]))
+        cmp(
+            bad,
+            f"merkle-op.json: {m} bound-path",
+            bnd.get("bound-path"),
+            merkle_in(mx, 1, 1, top, [top] + [[0] * 8] * 31),
+        )
+        # the scenarios (PQP-0007, PQP-0037): each call re-derived from the kind over the tree of its chosen leaves
+        for s in (x for x in j["scenarios"] if x["matrix"] == m):
+            name, nxt = s["name"], s["next"]
+            t = MerkleSparse(m, zip(s["leafIndex"], (dig(bytes.fromhex(x[2:])) for x in s["leafValue"])))
+            calls, k = [by[(m, c)] for c in s["calls"]], 0
+            leaf = lambda j_: t.leaves.get(j_, [0] * 8)  # noqa: E731
+
+            def step(inp):
+                nonlocal k
+                if k >= len(calls) or bytes.fromhex(calls[k]["input"][2:]) != inp:
+                    bad.append(f"merkle-op.json: {m} {name}: call {k} is not the one its kind derives")
+                    return bytes(2048)
+                _, out = recompute(calls[k])
+                k += 1
+                return out
+
+            if s["kind"] in ("stored-deposits", "stored-exclusion"):
+                if "repairH" in s or "append" in s:
+                    bad.append(f"merkle-op.json: {m} {name}: a stored-node scenario with a frontier repair or APPEND")
+                js = s.get("deposits") or s["exclude"]
+                lv = [dig(bytes.fromhex(x[2:])) for x in s["depositLeaves"]] if "deposits" in s else [[0] * 8] * len(js)
+                for j_, lf in zip(js, lv):
+                    step(merkle_in(mx, 1, j_, lf, t.sib(j_)))
+                    t.set(j_, lf)
+            elif s["kind"] == "frontier-exclusion":
+                for e, j_ in enumerate(s["exclude"]):
+                    sib = t.sib(j_)
+                    o1 = step(merkle_in(mx, 1, j_, leaf(j_), sib))
+                    cmp(bad, f"merkle-op.json: {m} {name}: the old root", dig(o1[-64:]), t.node(32, 0))
+                    o2 = step(merkle_in(mx, 1, j_, [0] * 8, sib))
+                    t.set(j_, [0] * 8)
+                    hh = (nxt ^ j_).bit_length() - 1
+                    node = [0] * 8 if hh == 0 else dig(o2[64 * (hh - 1) : 64 * hh]) if hh < 32 else None
+                    cmp(
+                        bad,
+                        f"merkle-op.json: {m} {name}: repair {e}",
+                        (s["repairH"][e], s["repairNode"][e]),
+                        (hh, "none" if node is None else "0x" + merkle_words(node).hex()),
+                    )
+                    if node is not None:
+                        cmp(bad, f"merkle-op.json: {m} {name}: the repaired entry", node, t.node(hh, j_ >> hh))
+                if nxt < 1 << 32:
+                    lf = dig(bytes.fromhex(s["append"][2:]))
+                    o = step(merkle_in(mx, 0, nxt, lf, [t.node(i, (nxt >> i) - 1) for i in range(32) if nxt >> i & 1]))
+                    t.set(nxt, lf)
+                    cmp(bad, f"merkle-op.json: {m} {name}: the APPEND's root", dig(o[:64]), t.node(32, 0))
+                elif s["append"] != "none":
+                    bad.append(f"merkle-op.json: {m} {name}: an APPEND at capacity")
+            else:
+                bad.append(f"merkle-op.json: {m} {name}: unknown kind {s['kind']}")
+            if k != len(calls):
+                bad.append(f"merkle-op.json: {m} {name}: {len(calls)} calls, {k} derived")
+            cmp(bad, f"merkle-op.json: {m} {name}: the root", s["root"], "0x" + merkle_words(t.node(32, 0)).hex())
+    for k in sorted(set(have) | set(done)):
+        if done.get(k, 0) != have.get(k, 0):
+            bad.append(f"merkle-op.json: recomputed {done.get(k, 0)} of {have.get(k, 0)} {k[0]} rows of mode {k[1]}")
+    return bad, done
+
+
+def gs_has_pool(name):
+    gs, _ = pool_mods()
+    return gs.has_pool(name)
+
+
 def main(argv):
     log = print
     if len(argv) >= 2 and argv[0] == "--c-keys":
         bad = check_c_keys(argv[1], log)
+    elif argv[:2] == ["--check", "--pool"] and len(argv) >= 3:
+        if argv[2] != SET:  # the module's constants are the set's (PQZ_SET): run again under it
+            env = dict(os.environ, PQZ_SET=argv[2])
+            os.execve(sys.executable, [sys.executable, "-I", os.path.abspath(__file__)] + argv, env)
+        d = argv[argv.index("--dir") + 1] if "--dir" in argv else os.path.join(_HERE, "..", "pqz-pool", SET)
+        log(f"     pool rows of {SET} in {os.path.basename(os.path.abspath(d))}")
+        bad = check_pool(SET, d, log)
     elif argv and argv[0] == "--check":
         bad = selftest(log)
         files = argv[1:] or sorted(glob.glob(os.path.join(VEC_DIR, "*.json")))

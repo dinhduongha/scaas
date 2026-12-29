@@ -494,6 +494,7 @@ library UARegistryCoreLib {
         if (
             purpose != UAKinds.PURPOSE_POP_V2 && purpose != UAKinds.PURPOSE_KEM && purpose != UAKinds.PURPOSE_PQZ_KEY
                 && purpose != UAKinds.PURPOSE_PQCHAT && purpose != UAKinds.PURPOSE_PQZ_SCOPED_KEY
+                && purpose != UAKinds.PURPOSE_PAYMENT_KEM
         ) revert IUARegistry.UAUnauthorized(ua);
     }
 

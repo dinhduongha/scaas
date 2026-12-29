@@ -1,0 +1,30 @@
+# fndsa512-multi Part C Task 20 (plan 2026-12-13-fndsa-multi-l01; owner 2026-12-15: at most 1,024 signers): the export,
+# the plugin, the schedule and the tools at k = 10; the placeholder fndsaMulti[k=10] = 8,000,000 refused by every
+# chainspec writer and at start-up (spec §9 items 16, 20, 21). End of group A. Code 1c545708b, pins 3f689accd. UNAUDITED.
+# Pins old -> new: the plugin's MaxCount 512 -> 1,024 and MaxK 9 -> 10; the export's limit as its readers pin it
+# 548,244 -> 1,028,154 (pqz-ffi tests/fndsa_multi.rs and tests/c_abi.c, the plugin's tests); chain/engine-pqz.json sha256
+# e8a6d708df9abe34712bb6db9cfa0d33bb85041cfec37e69565a41b0645b23bc -> 5509ab16422ec6a1daabf0229edffeb35fff56a9c838d59991780a7504d2c387
+# (the parent of 14d8ebf72: two schedules, no fndsaMulti key until Task 23); the four ExpectedLibrarySha256 of
+# Nethermind.Pqz/SelfTest.cs (ffi-hashes.sh on 1c545708b, rustc 1.100.1 at each set):
+#   n2048-kmax1024  db9952b56a3ffe42f00dbbce9d391b5db3302205c12a72ee09904e50c37eee49 -> 999ad01fa95ab1912f9bc639989638512e07159ca79ece453cf14fe8dfebe39c
+#   n2304-kmax4096  e53edaed0dbae230e23f2eef4558fee0bf2253b7a1aeb92dcf74e02f8c23b5bd -> 02e56b283da7c7ac7c16ffb75e51b99f2c4e943a3a9714c71a4eda19d97c7c58
+#   n2560-kmax16384 e136530fea647dff86b49d11e24d5d6aa84c71a12b3fee5c29b9e78dd1b054ba -> 014717a232a40d2bf9ab1605432c6157189ff9e0f3858c790654675facff78e6
+#   n2816-kmax65536 0af702544a8f166523225bf09024ea2e0fa51d2500e18cf53fc0bbf6e1b25704 -> 3585c48b90e17589572bc677825fe8f375d07a23e3dbb12886b01c91b173eb76
+# No installed schedule holds FNDSA_MULTI until Task 23 (chain/RUNBOOK.md, the README). Not timing runs.
+# Controller calls: 20-A..20-E (20-D: tests/c_abi.c moves with the limit; 20-E: docker's bridge network had no DNS, so
+# the docker builds and the red copy's restore ran with --network host from untracked copies, inputs unchanged).
+step | commit | rc | counts
+red: the plugin's new tests on a copy of 82ae3b09e (Task 19 plugin, new tests, the library built) | 82ae3b09e + tests | 1 | 82 run, 20 failed: every eight-row schedule refused (fndsaMulti row k 10 ... (k 3 .. 9 each once)); installed file 3 schedules, not 2; Calibrate wrote a file at row[10] 8,000,000
+red: probe on that copy, a seven-row schedule it accepts | 82ae3b09e + probe | 1 | op 1 count 512: 548,411 B gas 1,057,414 (row[9] + words), library called; 1,028,154 B gas 1,102,390, called (a miss expected); count 1,024 at 1,028,154 B: the smallest row 1,096,390, no call (row[10] expected)
+red: the chain tools' new --check, the new rule reverted in a sibling copy | 1c545708b tree | 1 each | add-schedule (a) seven-row rule refuses the 7,999,999 control; (b) eight rows, no refusal: placeholder written (an append to a 22779 chainspec holding the mark); patch-chainspec: placeholder accepted (a first activation on chain id 1337); copygen and copy-genesis: placeholder written
+red: ci_changes.py without the Task 20 paths / without the combined file in RUNS_READ | 1c545708b tree | 1 each | copygen does not select pqz; the combined file selects docs only
+red: ffi/run.sh's c_abi on the old pin | 1c545708b tree before 20-D | 1 | fndsa-multi limit 1028154 != 548244
+run-tests.sh, default set n2304-kmax4096 | 1c545708b tree | 0 | 165/165
+ffi/run.sh 2026-12-15-fndsa-multi-t20 (CARGO_BUILD_JOBS=2; a first run killed by the 3 GB cgroup while compiling) | 1c545708b tree before 20-D | 1 | every test binary ok (fndsa_multi.rs over_the_limit, every_row, bad_arguments); C ABI exports 7; native = wasm32 30 lines; wallet-wasm 13 pass; c_abi FAIL (the old pin)
+c_abi alone after 20-D (run.sh's clang and run) | 1c545708b | 0 | ok, fndsa-multi limit 1028154
+chain tools --check: add-schedule, patch-chainspec, provisional-rows, check-provisional-ids, copy-genesis; copygen --check; check-provisional-ids.py | 1c545708b | 0 | ok
+.github/ci_changes.py (the selector's tests) | 1c545708b | 0 | ok
+docs_check.py check; format.sh --check py cs c sh yaml lint rust | 1c545708b | 0 | 0 errors; ok
+ffi-hashes.sh at the four sets on 1c545708b (the docker build with --network host, 20-E; a first run with the bridge network: BUILD-FAILED x4, cargo could not resolve github.com) | 1c545708b | 0 | the four hashes above; SelfTest.cs at that commit NO (moved in 3f689accd)
+build-image.sh fndsa-multi-20 at n2304-kmax4096 (the work tree at 3f689accd, --network host, 20-E) | 3f689accd | 0 | libpqz_ffi.so = the new pin 02e56b28...; image check ok (notices incl. LICENSE-{aerie,akita}-{MIT,APACHE}.txt); PQZ-START with FnDsaKat a03849fe..., fndsa_multi_selftest=1cf845ca2dffe15900ab1b2e5c5a2eeb18efffc6304766a40278b1cb15af4306 (unchanged: the OP_SELFTEST word), fndsa_multi_max_input=1028154; build-image: ok
+mutants t20 (runs/2026-12-14-fndsa-multi-t20-mutants.txt) | 1c545708b | 0 | 35 mutants, 34 killed, 1 survived (by design: the count check dropped, against the vector rows only; neg-count-1025 is 67,734 B, below lo(1,025), so the plugin's length check still misses it; the 1,028,154 B count-1,025 input kills the same mutant), 0 not loaded; Task 19's "the corpus generator stopping at k = 9" closed here (killed by the corpus test on a whole generated corpus)

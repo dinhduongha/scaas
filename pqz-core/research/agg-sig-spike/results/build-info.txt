@@ -1,0 +1,7 @@
+lazer 3330e487228f633eceb322807b13a596b516770f
+labrador 18b6814bc81ebcdf1c6b7e033fe648d35005937d
+simde 71fd833d9666141edcd1d3c109a80e228303d8d7
+gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+Python 3.12.3
+cpu: AMD Ryzen 5 7235HS
+avx512f: no

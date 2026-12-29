@@ -7,7 +7,7 @@ import {kindModuleNames, kindImplArgs} from "../../script/KindModules.sol";
 import {OpenFactory} from "../../src/factory/OpenFactory.sol";
 import {IOpenFactory} from "../../src/factory/IOpenFactory.sol";
 import {IFactoryToken} from "../../src/factory/IFactoryToken.sol";
-import {Catalogue, pinned, withModules} from "./Catalogue.sol";
+import {Catalogue, pinned, withModules, envCopy} from "./Catalogue.sol";
 import {ITokenModules} from "../../src/metatx/ITokenModule.sol";
 
 /// @notice T66b (spec 2026-11-09-t66b-library-organisation.md §4.4): a test's subclass `probe` of a token face whose internal
@@ -46,6 +46,7 @@ function probeRelease(
     bytes memory coreArgs
 ) returns (address) {
     (address[] memory ms, bytes memory implArgs) = probeModules(probe, uint8(kind), address(f), coreArgs);
+    e = envCopy(e); // as `Catalogue.release`: the caller's env is not written
     return _probeRelease(f, kind, version, withModules(e.libs.length == 0 ? pinned(e, kind) : e, ms), code, implArgs);
 }
 
@@ -59,8 +60,14 @@ function _probeRelease(
 ) returns (address) {
     uint16 v = Catalogue.env(f, kind, e);
     bytes32 u = EnvKit.uidOf(address(f));
+    // PWR-0016 (pqz-pool L2 Task 24b): a kind 4 / 5 release deploys under the complete schedule, as `Catalogue.release`
+    bool pool = kind == IOpenFactory.TokenKind.NORMAL_PQZ || kind == IOpenFactory.TokenKind.WRAPPED_PQZ;
+    Catalogue.PoolSchedule memory was;
+    if (pool) was = Catalogue.poolScheduleOn();
     Vm(address(uint160(uint256(keccak256("hevm cheat code"))))).prank(address(uint160(uint256(f.admin()))));
-    return f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+    address at = f.deployTokenImplementation(kind, version, v, code, implArgs, u);
+    if (pool) Catalogue.poolScheduleOff(was);
+    return at;
 }
 
 /// @dev The group suffix of a module artifact name ("…:WrappedPqzTokenS" -> "S", "…:NormalTokenP" -> "P"; a two-character group such as P2 ends in a digit).

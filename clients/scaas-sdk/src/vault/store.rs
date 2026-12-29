@@ -105,7 +105,8 @@ impl StoreLock {
     }
 }
 
-/// The platform's store of the SDK's items.
+/// The platform's store of the SDK's items. It takes an item of 16 MiB, the bound of `sdk.state`: a store that refuses less would
+/// refuse the row of an operation before the SDK can say `StateFull`.
 #[async_trait]
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 pub trait SecureStore: Send + Sync {
@@ -122,6 +123,12 @@ pub trait SecureStore: Send + Sync {
     async fn delete(&self, name: String) -> Result<(), StoreError>;
     /// An exclusive lock for a read-modify-write of `name`, across processes; released when the returned lock drops.
     async fn lock(&self, name: String) -> Result<Arc<StoreLock>, StoreError>;
+    /// Before a retry after a failed write (ARCH-POS-0031 "Storage failure"): the store's own rule for a revision
+    /// that may have been published, applied in the live session; a profile's anchor rule (CLI-UPR-0028). Nothing
+    /// for a store without one.
+    async fn settle(&self) -> Result<(), StoreError> {
+        Ok(())
+    }
 }
 
 /// A sealed item's bound (user-profiles spec §7.2 "Size"): the base64 of the 16 MiB plain bound plus 1 KiB.
@@ -157,6 +164,9 @@ pub fn rev_of(bytes: &[u8]) -> u64 {
 pub struct MemoryStore {
     items: std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>,
     lock: Arc<tokio::sync::Mutex<()>>,
+    /// every name written so far, a deleted item's too
+    #[cfg(test)]
+    pub(crate) named: std::sync::Mutex<std::collections::BTreeSet<String>>,
 }
 
 #[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
@@ -164,7 +174,9 @@ impl MemoryStore {
     pub fn new() -> Arc<MemoryStore> {
         Arc::new(MemoryStore::default())
     }
-    fn items(&self) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Vec<u8>>> {
+    pub(crate) fn items(
+        &self,
+    ) -> std::sync::MutexGuard<'_, std::collections::HashMap<String, Vec<u8>>> {
         self.items
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -190,6 +202,11 @@ impl SecureStore for MemoryStore {
         if items.get(&name).map(|b| rev_of(b)) != prev {
             return Err(StoreError::Conflict);
         }
+        #[cfg(test)]
+        self.named
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(name.clone());
         items.insert(name, bytes);
         Ok(())
     }
@@ -224,6 +241,9 @@ mod file {
         dir: PathBuf,
         #[cfg(test)]
         pub(crate) crash_before_rename: std::sync::atomic::AtomicBool,
+        /// the directory sync after the rename of this item's next write fails (the item replaced, the error returned)
+        #[cfg(test)]
+        pub(crate) sync_fails_after: std::sync::Mutex<Option<String>>,
     }
 
     fn item(name: &str) -> Result<&str, StoreError> {
@@ -269,6 +289,8 @@ mod file {
                 dir,
                 #[cfg(test)]
                 crash_before_rename: Default::default(),
+                #[cfg(test)]
+                sync_fails_after: Default::default(),
             }))
         }
 
@@ -287,7 +309,13 @@ mod file {
             }
         }
 
-        fn write(dir: &Path, p: &Path, bytes: &[u8], crash: bool) -> Result<(), StoreError> {
+        fn write(
+            dir: &Path,
+            p: &Path,
+            bytes: &[u8],
+            crash: bool,
+            sync_fails: bool,
+        ) -> Result<(), StoreError> {
             static N: AtomicU64 = AtomicU64::new(0);
             let tmp = p.with_extension(format!(
                 "tmp.{}.{}",
@@ -302,6 +330,9 @@ mod file {
                     return Err(StoreError::Io);
                 }
                 io(std::fs::rename(&tmp, p))?;
+                if sync_fails {
+                    return Err(StoreError::Io);
+                }
                 io(File::open(dir).and_then(|d| d.sync_all()))
             })();
             if r.is_err() {
@@ -334,12 +365,26 @@ mod file {
             let crash = self.crash_before_rename.load(Ordering::SeqCst);
             #[cfg(not(test))]
             let crash = false;
+            #[cfg(test)]
+            let sync_fails = {
+                let mut f = self
+                    .sync_fails_after
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let hit = f.as_deref() == Some(name.as_str());
+                if hit {
+                    *f = None;
+                }
+                hit
+            };
+            #[cfg(not(test))]
+            let sync_fails = false;
             blocking(move || {
                 let now = FileStore::read(&p)?.map(|i| i.rev);
                 if now != prev_rev {
                     return Err(StoreError::Conflict);
                 }
-                FileStore::write(&dir, &p, &bytes, crash)
+                FileStore::write(&dir, &p, &bytes, crash, sync_fails)
             })
             .await
         }

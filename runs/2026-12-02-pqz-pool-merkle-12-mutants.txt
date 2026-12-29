@@ -1,0 +1,6 @@
+# merkle-12 mutants at commit ca53c87cc (name | outcome | test)
+eb-merkle-codec-no-canonical | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_codec_roundtrip
+eb-merkle-append-skips-leaf | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_append_storage_equals_reference
+eb-merkle-append-skips-counter | killed | PATH=$HOME/.foundry/bin:$PATH BOUNDS_SET=n2304-kmax4096 CAPPED_MEM=3G ${CAPPED:-../../../scripts/capped} forge test --match-test test_append_storage_equals_reference
+eb-merkle-bound-twice | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_evm_bounds_are_inputs
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

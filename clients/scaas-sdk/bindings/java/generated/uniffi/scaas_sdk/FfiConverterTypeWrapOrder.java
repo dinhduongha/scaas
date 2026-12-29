@@ -20,7 +20,8 @@ public enum FfiConverterTypeWrapOrder implements FfiConverterRustBuffer<WrapOrde
       FfiConverterByte.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterOptionalString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf)
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf)
     );
   }
 
@@ -40,7 +41,8 @@ public enum FfiConverterTypeWrapOrder implements FfiConverterRustBuffer<WrapOrde
             FfiConverterByte.INSTANCE.allocationSize(value.flags()) +
             FfiConverterString.INSTANCE.allocationSize(value.batch()) +
             FfiConverterOptionalString.INSTANCE.allocationSize(value.nonce()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.validUntil())
+            FfiConverterLong.INSTANCE.allocationSize(value.validUntil()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.underlyingFeeOnTop())
       );
   }
 
@@ -60,6 +62,7 @@ public enum FfiConverterTypeWrapOrder implements FfiConverterRustBuffer<WrapOrde
       FfiConverterString.INSTANCE.write(value.batch(), buf);
       FfiConverterOptionalString.INSTANCE.write(value.nonce(), buf);
       FfiConverterLong.INSTANCE.write(value.validUntil(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.underlyingFeeOnTop(), buf);
   }
 }
 

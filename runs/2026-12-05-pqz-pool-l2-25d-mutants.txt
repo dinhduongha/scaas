@@ -1,0 +1,22 @@
+# 25d mutants at commit c19a26499 (name | outcome | test)
+pr-keyhash-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_kemPkHash_ofAnotherVersion_refused
+pr-keyhash-zero-refused | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_kemPkHash_zero_accepted_everyKind
+pr-digest-omits-keyhash | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_kemPkHash_signed
+pr-digest-omits-keyhash-rows | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_requestDigest_rows
+pr-keyhash-not-stored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_views_returnKemPkHash
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# review X-1: six earlier mutants moved to the text Task 25d rewrote (25b.py, review1.py), rerun at afacdc139
+pr-seq-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_requestChecks_inOrder
+pr-chain-unchecked | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_requestChecks_inOrder
+pr-length-any | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_aK_32BytesFamily1_64BytesFamily2
+pr-digest-field-swapped | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_requestDigest_rows
+pr-digest-omits-family | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentRequest.t.sol --match-test test_requestDigest_rows
+25b subset: 5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded
+d5-node-setPaymentRequest-k-u64 | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::ua_portable_registry_writes_are_call_jobs --exact
+review1 subset: 1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# review B-1 / B-2: the two new mutants at 6ae152926
+uars-request-length-unchecked | killed | "$CAPPED" cargo test -j 2 --test ua_portable -- payment_request_record_refusals --exact
+ck-kempkhash-absent-unnamed | killed | node --test test/payment-request.test.js
+B-1 and B-2: 2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded

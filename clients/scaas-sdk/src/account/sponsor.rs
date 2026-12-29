@@ -156,12 +156,16 @@ fn attrs_of(a: &AttrsArgs) -> Result<UAAttrs, SdkError> {
             x25519: b32(&a.kem.x25519)?,
         },
         kem_pk_hash: b32(&a.kem_pk_hash)?,
+        // the blob (v: 1) has no `paymentKems`: its attrs encode with the list empty (ZAP-0054)
+        payment_kems: vec![],
     })
 }
 
 impl Account {
     /// The receiver's blob (spec §7.1): the registration of `key` (a seed's UA key) as `prepare_register` builds it, named,
-    /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`.
+    /// with no secret. `WalletLocked`; `Argument` and `FeatureMissing` as `prepare_register`. Made offline: nothing is read, so with a
+    /// PQZ key its proof is made here before anyone knows whether another UA holds the key; `prepare_submit_registration`, which
+    /// reads the registry, refuses such a blob before its first write (`RegistrationPqzKeyInUse`).
     pub async fn registration_blob(
         &self,
         key: KeyRef,
@@ -171,9 +175,18 @@ impl Account {
         self.sdk
             .spawn(async move {
                 let (ua, r) = build_key(&sdk, &key, attrs).await?;
+                // the blob (v: 1) omits `paymentKems`: only an empty list drops (ZAP-0054)
+                let mut a = r.get("args").cloned().ok_or(SdkError::Internal)?;
+                match a
+                    .get_mut("attrs")
+                    .and_then(|t| t.as_object_mut())
+                    .and_then(|o| o.remove("paymentKems"))
+                {
+                    Some(serde_json::Value::Array(l)) if l.is_empty() => {}
+                    _ => return Err(SdkError::Internal),
+                }
                 let args: RegisterArgs =
-                    serde_json::from_value(r.get("args").cloned().ok_or(SdkError::Internal)?)
-                        .map_err(|_| SdkError::Internal)?;
+                    serde_json::from_value(a).map_err(|_| SdkError::Internal)?;
                 let kem = match r.get("kemFill").filter(|f| !f.is_null()) {
                     Some(_) => {
                         let crate::op::Key::Ua(_, k) = crate::op::key(&sdk, &key)? else {
@@ -239,7 +252,7 @@ impl Account {
                 let tx = TransactionRequest::default()
                     .with_to(registry)
                     .with_input(Bytes::from(d));
-                let out = pool.call_tx(tx).await.map_err(sim)?;
+                let out = pool.call_tx(tx, alloy::eips::BlockNumberOrTag::Pending).await.map_err(sim)?;
                 if out.len() != 32 || U256::from_be_slice(&out) != U256::from(1) {
                     return Err(SdkError::RegistrationKindDisabled);
                 }
@@ -247,7 +260,12 @@ impl Account {
                 let attrs = attrs_of(&b.args.attrs)?;
                 let pop = unhex(&b.args.pop)?;
                 let pqz_pop = unhex(&b.args.pqz_pop)?;
-                let args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
+                let mut args = serde_json::to_value(&b.args).map_err(|_| SdkError::Internal)?;
+                // the registry's `UAAttrs`: a blob's list is empty (ZAP-0054)
+                args.get_mut("attrs")
+                    .and_then(|t| t.as_object_mut())
+                    .ok_or(SdkError::Internal)?
+                    .insert("paymentKems".into(), json!([]));
                 scaas_ua::wallet::entries::registry_call(&b.args.entry, &args)?;
                 check_registration(kind, &key_data, &attrs, &pop, &pqz_pop, &|_| None)
                     .map_err(|_| SdkError::RegistrationPopInvalid)?;

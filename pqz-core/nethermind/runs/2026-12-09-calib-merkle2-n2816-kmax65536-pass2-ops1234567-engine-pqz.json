@@ -1,0 +1,113 @@
+{
+  "schedules": [
+    {
+      "timestamp": "0x0",
+      "pqz": [
+        {
+          "op": 1,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 113792,
+          "gas": 4686000
+        },
+        {
+          "op": 1,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 91136,
+          "gas": 4558000
+        },
+        {
+          "op": 2,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 68480,
+          "gas": 4492000
+        },
+        {
+          "op": 3,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 22624,
+          "gas": 2873000
+        },
+        {
+          "op": 4,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 45472,
+          "gas": 2683000
+        },
+        {
+          "op": 5,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 45472,
+          "gas": 2689000
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 295808,
+          "gas": 9392000,
+          "legs": 8,
+          "auditorOn": 1
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 272256,
+          "gas": 6864000,
+          "legs": 8,
+          "auditorOn": 0
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 182144,
+          "gas": 4987000,
+          "legs": 4,
+          "auditorOn": 1
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 159104,
+          "gas": 4803000,
+          "legs": 4,
+          "auditorOn": 0
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 136576,
+          "gas": 4458000,
+          "legs": 2,
+          "auditorOn": 1
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 113792,
+          "gas": 4324000,
+          "legs": 1,
+          "auditorOn": 1
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 113792,
+          "gas": 4389000,
+          "legs": 2,
+          "auditorOn": 0
+        },
+        {
+          "op": 7,
+          "id": "0x5950f4e3f09adb8fa7fcec43632c8c834d34f58aec35c245520a20b1d9a23526",
+          "stmtLen": 91136,
+          "gas": 4481000,
+          "legs": 1,
+          "auditorOn": 0
+        }
+      ],
+      "selftestGas": 2683000,
+      "mldsa44Gas": 90000,
+      "mldsa65Gas": 119000,
+      "mldsa87Gas": 153000
+    }
+  ]
+}

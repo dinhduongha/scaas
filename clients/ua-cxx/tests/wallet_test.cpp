@@ -140,8 +140,8 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK((features() & kRequiredFeatures) == kRequiredFeatures, "required features");
     auto abi = detail::reportedAbiVersion;
     auto feat = detail::reportedFeatures;
-    detail::reportedAbiVersion = [] { return 6u; }; // an older core
-    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 6");
+    detail::reportedAbiVersion = [] { return kAbiVersion - 1; }; // an older core: ABI - 1
+    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi - 1");
     CHECK(code_of([] {
               Secret w(MN.at("pq_kat")["words"].get<std::string>()), p;
               Wallet::fromMnemonic(w, p);
@@ -150,8 +150,8 @@ static void load_refuses_wrong_abi_or_features() {
     CHECK(code_of([] { KemKey::ephemeral(); }) == "UAAbiMismatch", "kem ephemeral");
     CHECK(code_of([] { LinkSession::create(); }) == "UAAbiMismatch", "link session");
     CHECK(code_of([] { seal(Bytes(1601, 1), "scaas/backup/v1", {}, {}); }) == "UAAbiMismatch", "seal");
-    detail::reportedAbiVersion = [] { return 8u; };
-    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi 8");
+    detail::reportedAbiVersion = [] { return kAbiVersion + 1; };
+    CHECK(code_of([] { load(); }) == "UAAbiMismatch", "abi + 1");
     detail::reportedAbiVersion = abi;
     detail::reportedFeatures = [] { return kRequiredFeatures & ~feature::kPqz; };
     CHECK(code_of([] { load(); }) == "UAAbiMismatch", "features without pqz");
@@ -989,6 +989,16 @@ static void zether_words() {
     CHECK(code_of([&] { bob.call("balance", words("alice")); }) == "UAArgument", "another holder's words");
     for (auto &c : raw)
         CHECK(code_of([&] { alice.call(c, "{}"); }) == "UAArgument", c);
+    // ABS-0016: the auditor's read of an entry, its known answers and its refusals
+    ZetherKey aud = w.zetherKey(60, 0, 8), dave = w.zetherKey(60, 1, 8);
+    CHECK(!st["auditorRead"].empty() && !st["auditorReadRefused"].empty(), "the auditorRead rows");
+    for (auto &r : st["auditorRead"])
+        CHECK(json::parse((r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump())) == r["answer"],
+              r["name"].get<std::string>());
+    for (auto &r : st["auditorReadRefused"])
+        CHECK(code_of([&] { (r["key"] == "dave" ? dave : aud).call("auditorRead", r["request"].dump()); }) ==
+                  r["error"].get<std::string>(),
+              r["name"].get<std::string>());
 }
 
 // T15g (ARCH-POS-0013): `balance` on a forge row (smartcontracts/vectors/pqz/n2304-kmax4096/state.json): in COMMANDS; the forge
@@ -1014,7 +1024,7 @@ static void pqz_words() {
     Wallet w = wallet_of("pq_kat");
     PqzKey k = w.pqzKey(0, 0);
     CHECK(code_of([&] { k.call("balance", words.dump()); }) == "UAArgument", "a forge row: no wallet key");
-    words["psid"] = "0xa626d57bc790f063db680c5a8263922da2ad9922b8798edce10b4879afd222ee"; // n2048-kmax1024
+    words["psid"] = "0xef784a3afe1facd2ade10fd9ca7ee529eda93185cc8f42f6cc642711f5d7a68e"; // n2048-kmax1024
     CHECK(code_of([&] { k.call("balance", words.dump()); }) == "UAPqzSetMismatch", "the other set's psid");
     for (auto &c : raw)
         CHECK(code_of([&] { k.call(c, "{}"); }) == "UAArgument", c);

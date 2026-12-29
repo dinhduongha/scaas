@@ -1,0 +1,5 @@
+# 6 mutants at commit cfe2246f1 (name | outcome | test)
+dec-word-le-q | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --test pool_decode
+dec-skip-token-pad | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --test pool_decode
+dec-idx-64 | killed | CARGO_INCREMENTAL=0 CAPPED_MEM=3G scripts/capped cargo test --manifest-path pqz-core/stmt/Cargo.toml --release --offline -j2 --features set-n2304-kmax4096 --test pool_decode
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded

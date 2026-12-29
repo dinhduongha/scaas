@@ -10,10 +10,19 @@
 )]
 use std::process::Command;
 
-/// Crates the crate may not depend on directly (CLI-PQC-0001).
+/// Crates the crate may not depend on directly (CLI-PQC-0001): `ua-rs` and `scaas-rpc`; the crates of the anonymity pools, which an
+/// app core reaches through the SDK only, Zether's (`zether-*`; ZAP-0096, ZAP-0099) and PQZ's (the packages of `pqz-core`; PQP-0138,
+/// PQP-0141); Matrix and alloy.
 const FORBIDDEN: &[&str] = &[
     "scaas-ua",
     "scaas-rpc",
+    "zether-pool",
+    "zether-prover",
+    "pqz-ffi",
+    "pqz-stmt",
+    "pqzl",
+    "pqzh-ligero",
+    "pqz-offchain",
     "matrix-sdk",
     "matrix-sdk-base",
     "ruma",
@@ -58,11 +67,30 @@ fn no_key_node_or_matrix_crate_of_its_own() {
     let t = tree(&["-e", "normal", "--depth", "1"]);
     assert!(t.lines().any(|l| l.starts_with("1scaas-sdk ")), "{t}");
     assert_eq!(forbidden_direct(&t), Vec::<String>::new());
-    // positive control: the same output on a branch that adds one
-    for f in ["scaas-ua", "scaas-rpc", "matrix-sdk"] {
+    // a positive control per name: the same output on a branch that adds it. The names again, not `FORBIDDEN`: one dropped there
+    // is not seen here
+    let mut unseen = Vec::new();
+    for f in [
+        "scaas-ua",
+        "scaas-rpc",
+        "zether-pool",
+        "zether-prover",
+        "pqz-ffi",
+        "pqz-stmt",
+        "pqzl",
+        "pqzh-ligero",
+        "pqz-offchain",
+        "matrix-sdk",
+        "matrix-sdk-base",
+        "ruma",
+        "alloy",
+    ] {
         let added = format!("{t}1{f} v0.1.0\n");
-        assert_eq!(forbidden_direct(&added), vec![f.to_string()]);
+        if forbidden_direct(&added) != [f] {
+            unseen.push(f);
+        }
     }
+    assert!(unseen.is_empty(), "not seen: {unseen:?}");
 }
 
 #[test]

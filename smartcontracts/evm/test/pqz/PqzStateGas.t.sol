@@ -23,6 +23,10 @@ import {WrappedPqzToken} from "../../src/pqz/WrappedPqzToken.sol";
 import {MockERC20} from "../helpers/Mocks.sol";
 import {TYPED_OPS, domainOf} from "../metatx/NamedEntry.t.sol";
 import {EnvKit} from "../helpers/EnvKit.sol";
+import {PqzNamed} from "./helpers/PqzNamed.sol";
+
+using PqzNamed for NormalPqzToken;
+using PqzNamed for IPqzToken;
 
 /// Task 7b: a stand-in for a precompile with a known price: burns `B` gas, answers 1 (`_precompiles`).
 contract GasBurner {
@@ -37,6 +41,51 @@ contract GasBurner {
         while (g0 - gasleft() < B) {}
         return abi.encode(uint256(1));
     }
+}
+
+/// pqz-pool L2 Task 26 (controller call T24c-3): etched over the registry, a signer's check at a verifier kind's cost.
+/// `requireAuthorized` for `UA1` / `UA2` burns `W1` / `W2` and accepts (any signature bytes: the kind's length in the
+/// calldata); every other call runs the registry's own code (`IMPL`, a copy, by `DELEGATECALL`: its storage is the
+/// registry's). A row with it is an upper bound measured by forge: `W` the kind's deployed cap plus the registry's native
+/// lookup the caller adds to it, never the kind's real verification.
+contract RegistryKindBurner {
+    address internal immutable IMPL;
+    bytes32 internal immutable UA1;
+    uint256 internal immutable W1;
+    bytes32 internal immutable UA2;
+    uint256 internal immutable W2;
+
+    constructor(address impl, bytes32 ua1, uint256 w1, bytes32 ua2, uint256 w2) {
+        (IMPL, UA1, W1, UA2, W2) = (impl, ua1, w1, ua2, w2);
+    }
+
+    fallback() external payable {
+        if (msg.sig == IUARegistry.requireAuthorized.selector) {
+            bytes32 ua = bytes32(msg.data[4:36]);
+            uint256 w = ua == UA1 ? W1 : ua == UA2 ? W2 : 0;
+            if (w != 0) {
+                uint256 g0 = gasleft();
+                while (g0 - gasleft() < w) {}
+                return;
+            }
+        }
+        address i = IMPL;
+        assembly ("memory-safe") {
+            calldatacopy(0, 0, calldatasize())
+            let ok := delegatecall(gas(), i, 0, calldatasize(), 0, 0)
+            returndatacopy(0, 0, returndatasize())
+            if iszero(ok) { revert(0, returndatasize()) }
+            return(0, returndatasize())
+        }
+    }
+}
+
+/// The verifier kinds of controller call T24c-3's rows: name, the deployed cap (`script/DeployBase.sol`'s `CAP_*`), the
+/// largest signature in bytes.
+function kindRows() pure returns (string[6] memory n, uint256[6] memory w, uint256[6] memory a) {
+    n = ["fndsa512", "fndsa1024", "slhdsa128s", "mldsa44 cache", "mldsa65 cache", "mldsa87 cache"];
+    w = [uint256(2_500_000), 5_250_000, 1_400_000, 4_250_000, 5_950_000, 8_850_000];
+    a = [uint256(666), 1_280, 7_856, 2_420, 3_309, 4_627];
 }
 
 /// Plan 5h Task 8d part 2b: the `PQZ` precompile at a schedule row's price, `row + 3 · ⌈len / 32⌉` (CTR-PQZ-0011), less
@@ -185,12 +234,7 @@ contract PqzStatePinGasTest is PqzSlots {
         k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(pqv), 12_000_000, false, 0);
         regL = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
         verL = pqv;
-        if (PqzSet.HAS_PQZH) {
-            verH = _newPqzVerifier(PqzSet.PQZH_ID);
-            k[1] = UARegistry.KindConfig(UAKinds.PQZ_MLWE, address(verH), 12_000_000, false, 0);
-            regH = new UARegistry(PQZ_UID, address(0), false, 12_000_000, 1 << 24, address(0), true, k);
-            vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
-        }
+        if (PqzSet.HAS_PQZH) vm.mockCall(PQZ, abi.encodePacked(uint8(3)), abi.encode(uint256(1)));
     }
 
     /// `STOP ‖ salt(16) ‖ P(u ‖ v_t) ‖ toUA ‖ P(v_f)` (P46), every coefficient `q − 1` (the lane-overflow worst case).
@@ -293,12 +337,12 @@ contract PqzStatePinGasTest is PqzSlots {
     }
 
     /// Plan 5h Task 8d part 2b fix round (review I1): `_fullTx` on either relay path, `ua` = `uaExecute` (`_envelopeVia`),
-    /// with ML-DSA-65 at 100,006 [estimate] (`GasBurner`, as the gas table): its mocks are cleared, so the precompile is
+    /// with ML-DSA-65 at 151,718 [estimate] (`GasBurner`, as the gas table): its mocks are cleared, so the precompile is
     /// not available in the call (a rollover or a prepare does not use it).
     function _fullTxVia(bool ua, bytes memory data, uint256 fee) internal returns (uint256 reg, uint256 st) {
         if (ua) {
             vm.clearMockedCalls();
-            vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+            vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         }
         bytes memory call = _envelopeVia(ua, data, fee);
         uint256 zeros;
@@ -510,7 +554,16 @@ contract PqzStatePinGasTest is PqzSlots {
     {
         return abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")), proof, _pqAuth(), hint, noVerdict())
+            (
+                _ts(_payload(p, 0, from, bob, carol, _out(77, aud), "")),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
+                proof,
+                _pqAuth(),
+                hint,
+                noVerdict()
+            )
         );
     }
 
@@ -531,10 +584,10 @@ contract PqzStatePinGasTest is PqzSlots {
     /// chain, and the EIP-7976 floor is compared with the whole of it. Loop granularity ≈ ±40 gas.
     function _precompiles(uint256 pqzGas) internal {
         if (vm.envOr("PQZ_PRECOMPILE", uint256(1)) == 0) return;
-        console2.log("  [estimate] precompile gas PQZ / ML65 (burnt by stand-ins)", pqzGas, uint256(100_006));
+        console2.log("  [estimate] precompile gas PQZ / ML65 (burnt by stand-ins)", pqzGas, uint256(151_718));
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new GasBurner(pqzGas - 2_900)).code);
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
     }
 
     function test_gas_op1_relayedFullTx_freshRef() public {
@@ -592,7 +645,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_compact() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingleCompact,
-            (_ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 0, carol, bob, alice, _out(78, true), _memo())),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 COMPACT (HASH), auditor, fee, fresh ref", _gas(d));
     }
@@ -600,7 +662,16 @@ contract PqzStatePinGasTest is PqzSlots {
     function test_gas_op1_shieldIn() public {
         bytes memory d = abi.encodeCall(
             IPqzToken.mtxConfidentialTransferSingle,
-            (_ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")), hex"c0de", _pqAuth(), "", noVerdict())
+            (
+                _ts(_payload(0, 100, carol, bob, alice, _out(80, true), "")),
+                PqzNamed.shared(address(tok), true),
+                0,
+                0,
+                hex"c0de",
+                _pqAuth(),
+                "",
+                noVerdict()
+            )
         );
         _log("op 1 BUNDLE, auditor, fee, shieldIn 100, fresh ref", _gas(d));
     }
@@ -630,6 +701,9 @@ contract PqzStatePinGasTest is PqzSlots {
                         out
                     )
                 ),
+                PqzNamed.shared(address(tok), aud),
+                0,
+                0,
                 proof,
                 _pqAuth(),
                 "",
@@ -731,10 +805,8 @@ contract PqzStatePinGasTest is PqzSlots {
     bytes32 internal discRef7; // _tableSetUp's op 7 M = 8 (gus, auditor): the op 7 disclosure rows
     bytes32 internal gus;
     bytes32[8] internal ys;
-    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL / PQZH verifier
-    UARegistry internal regH;
+    UARegistry internal regL; // the register rows: PQZ verify cap 12 M, the PQZL verifier
     PqzKeyVerifier internal verL;
-    PqzKeyVerifier internal verH;
     string internal gj; // test/vectors/pqz-gas/<set>.json (script/pqz/gas-inputs.py)
 
     /// One row per relation and form at the build's set and proof system, each its own transaction after `setUp` under
@@ -742,7 +814,7 @@ contract PqzStatePinGasTest is PqzSlots {
     /// outer fee 7) for every `mtx*` write, a direct call for `UARegistry.register`, the verifier's `verifyPop` and the
     /// disclosure view (an `eth_call`, priced as a transaction). The proof is pseudo-random bytes of the set's length
     /// (`test/vectors/pqz-gas/<set>.json`: PQZL the vector proof, PQZH its bound); the `PQZ` precompile burns its
-    /// provisional row + 3 · ⌈input / 32⌉ (`RowBurner`, `chain/engine-pqz-provisional-<n>.json`), ML-DSA-65 100,006
+    /// provisional row + 3 · ⌈input / 32⌉ (`RowBurner`, `chain/engine-pqz-provisional-<n>.json`), ML-DSA-65 151,718
     /// ([estimate], `GasBurner`). Columns: calldata bytes (zero bytes), standard calldata gas (4 / 16), the EIP-7976 floor
     /// (15,000 + 64 per byte), the precompile, execution (`GasMeter`: the call less the precompile and the state gas, the
     /// callee warm as a transaction's `to`; ML-DSA included), the transaction's regular gas (forge: max(15,000 + calldata + execution +
@@ -909,9 +981,16 @@ contract PqzStatePinGasTest is PqzSlots {
         // verdict pair last on every proof entry (its empty encoding: 480 B of calldata, +30,720 at the EIP-7976 floor of 64
         // per byte), op 7 COMPACT with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, needs 16,786,328 >
         // 2^24 (16,755,608 before 3f: the same floor less 480 x 64): published as M <= 3 for that combination at this set;
-        // every other row fits.
-        if (viaUA && keccak256(bytes(what)) == keccak256("PqzTransferCompact M = 4, no auditor")) {
-            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit (owner 2026-11-08) no longer holds"));
+        // every other row fits. The named auditor's three words (96 B, +6,144; CTR-GOV-0037) put the plain form of the same
+        // combination over too, 16,776,088 -> 16,782,232 (recorded 2026-12-25): M <= 3 for both forms, so M = 2 at most
+        // (PQZH's op 7 takes M = 1, 2, 4), whose rows fit.
+        bytes32 w = keccak256(bytes(what));
+        if (
+            viaUA
+                && (w == keccak256("PqzTransferCompact M = 4, no auditor")
+                    || w == keccak256("PqzTransfer M = 4, no auditor"))
+        ) {
+            assertGe(g, TX_CAP, string.concat(what, ": the recorded limit no longer holds"));
             return;
         }
         assertLt(g, TX_CAP, what);
@@ -921,17 +1000,29 @@ contract PqzStatePinGasTest is PqzSlots {
     function _nOp1(bool aud, bool compact, string memory key) internal freed {
         IPqzToken.PqzTransferArgs memory t = _ts(_payload(0, 0, carol, bob, alice, _out(77, aud), ""));
         if (compact) t.sealedMemo = _slice(_blob(1, 64), 0, PqzCore.SEALED);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferSingleCompact" : "PqzTransferSingle";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashT(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp1Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// The entry's calldata, the named auditor (ABS-0001) after the args: the shared one with the auditor copies, else none.
+    function _nOp1Data(string memory op, IPqzToken.PqzTransferArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashT(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nOp7(uint256 m, bool aud, bool compact, string memory key) internal freed {
@@ -948,17 +1039,29 @@ contract PqzStatePinGasTest is PqzSlots {
             )
         );
         if (compact) t.sealedMemo = _slice(_blob(2, 352), 0, 2 + 40 * m);
-        bytes memory proof = _pf("pqzh", key);
         string memory op = compact ? "PqzTransferCompact" : "PqzTransfer";
-        IUARegistry.UASig memory sig = _signN(op, address(tok), abi.encode(_hashM(t), keccak256(proof), keccak256("")));
-        bytes memory d = viaUA
-            ? abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _uaEnvN(), t, proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
-            )
-            : abi.encodeWithSignature(
-                _abiOf(string.concat("UA", op)), _envN(), t, proof, _pqAuth(), bytes(""), sig, noVerdict()
-            );
+        bytes memory d = _nOp7Data(op, t, _pf("pqzh", key));
         _fits(key, string.concat(op, " M = ", vm.toString(m), aud ? ", auditor" : ", no auditor"), address(tok), d);
+    }
+
+    /// As `_nOp1Data`, for op 7.
+    function _nOp7Data(string memory op, IPqzToken.PqzMultiArgs memory t, bytes memory proof)
+        internal
+        view
+        returns (bytes memory)
+    {
+        bytes32 a = PqzNamed.aud(address(tok), t);
+        string memory abi_ = _abiOf(string.concat("UA", op));
+        if (viaUA) {
+            return abi.encodeWithSignature(
+                abi_, _uaEnvN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), _feeAuth(), noVerdict()
+            );
+        }
+        bytes memory words = abi.encode(_hashM(t), a, uint64(0), uint8(0), keccak256(proof), keccak256(""));
+        IUARegistry.UASig memory sig = _signN(op, address(tok), words);
+        return abi.encodeWithSignature(
+            abi_, _envN(), t, a, uint64(0), uint8(0), proof, _pqAuth(), bytes(""), sig, noVerdict()
+        );
     }
 
     function _nBurnArgs() internal view returns (IPqzToken.PqzBurnArgs memory) {
@@ -1028,6 +1131,7 @@ contract PqzStatePinGasTest is PqzSlots {
             _nOp7(2, true, false, "M2-on");
             _nOp7(2, false, false, "M2-off");
             _nOp7(2, true, true, "M2-on");
+            _nOp7(2, false, true, "M2-off"); // with the plain M = 2 above: the largest M that fits where M = 4 does not
             _nOp7(4, false, false, "M4-off");
             _nOp7(4, false, true, "M4-off");
             _nBurn(1, MetaTxLib.pad(address(0xD00D)), "BURN");
@@ -1187,13 +1291,15 @@ contract PqzStatePinGasTest is PqzSlots {
         _row(sys, key, string.concat("disclosure ", kn, ", ", entry, " (verifyTransferAmount)"), address(tok), d, false);
     }
 
+    /// PQZH has no register row: the registry's `0x0142` verifier is the build's PQZL one only (CTR-UA-0043, core-l0 CPZ-5).
     function _registerRows(string memory sys, bool h) internal {
+        if (h) return;
         bytes memory proof = _pf(sys, "REGISTER");
-        UARegistry r = h ? regH : regL;
+        UARegistry r = regL;
         IUARegistry.UAAttrs memory a = UACall.attrs(_pk(60), keccak256(proof), "");
         bytes memory d = abi.encodeCall(r.register, (UAKinds.MLDSA65, _mlPk(60), a, new bytes(ML65_SIG), proof));
         _row(sys, "REGISTER", "register (UARegistry.register: mldsa65 UA with a PQZ key)", address(r), d, false);
-        PqzKeyVerifier v = h ? verH : verL;
+        PqzKeyVerifier v = verL;
         d = abi.encodeCall(v.verifyPop, (_pk(60), bytes32(uint256(1)), proof));
         _row(
             sys,
@@ -1214,7 +1320,7 @@ contract PqzStatePinGasTest is PqzSlots {
         uint256 pqzGas = row + 3 * ((vm.parseJsonUint(gj, string.concat(k, ".input")) + 31) / 32);
         vm.clearMockedCalls();
         vm.etch(PQZ, address(new RowBurner(row)).code);
-        vm.etch(ML65, address(new GasBurner(100_006 - 2_900)).code);
+        vm.etch(ML65, address(new GasBurner(151_718 - 2_900)).code);
         if (relay) data = _envelopeVia(viaUA, data, 7);
         uint256 snap = vm.snapshotState();
         vm.prank(RELAYER);

@@ -185,9 +185,19 @@ Hedera HashPack (also a seam) and the TON Connect HTTP bridge.
 <a id="signing-review"></a><a id="rendering"></a>
 
 <a id="CLI-SGN-0005"></a>**CLI-SGN-0005** — **A client never signs server-built typed data as is; it rebuilds the operation
-first.** The server supplies only the nonce, a `validUntil` inside the window and a fee within the user's `maxFee`.
-`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's, on lane
-`payLane(entryRef)` with nonce 0), `expectedToken` and `amount` (× 10^`tokenDecimals`): `from` = the account, the right
+first.** The server supplies only the nonce (none for a QR or chat `pay-request` payment,
+whose lane and nonce are the client's own), a `validUntil` inside the window and a fee within the user's `maxFee`.
+`checkPayment` rebuilds the payment `MetaTransfer` from the required `payee`, `entryRef` (the request's; for a QR or chat
+`pay-request` the lane and nonce the client chose when it prepared the payment, by default `payLane(entryRef)` at nonce 0
+for the first payment and another lane at nonce 0 for a further one
+([lanes of a `pay-request` payment](../contracts/metatx.md#per-payment-lane)), never a server's; `checkPayment` checks
+no lane derivation and requires no particular lane, and a payment on a used lane fails on chain; one request may be
+paid several times, one confirmation and one signed payment each, a resend reusing its bytes; owner 2026-12-16,
+SPECIFIED: the built `checkPayment`, the `ua-rs` policy and the SDK's `prepare_pay` still require `payLane(entryRef)` at
+nonce 0, a later code task), `expectedToken` and `amount` (× 10^`tokenDecimals`), bound as
+the request's [token policy](../superpowers/specs/2026-11-28-qr-payloads.md#token-policy) says (`exact` and `listed`: the token
+and amount, under `listed` those of the row the payer picked in the review, never another listed row; `free`: payee and `entryRef` only, the token the payer's choice, still pinned
+as CLI-SGN-0008 says, and the amount its confirmed choice): `from` = the account, the right
 chain, fee ≤ `maxFee` (default 0), expiry ≤ 1 day, the right type; `checkPayeeFee` likewise for a payee's fee co-signature (both paths):
 `paymentDigest` = the expected payment's digest, fee ≤ the payee's `maxFee`, to its `feeRecipient` ([CTR-MTX-0006](../contracts/metatx.md#CTR-MTX-0006)); `checkOwnerCall` accepts only a `SmartKeyAccount` `MetaTransaction` (`from` = the account itself,
 [CTR-ACC-0010](../contracts/accounts.md#CTR-ACC-0010)) whose `data` is `addKey(the key just created)` on the right
@@ -321,7 +331,7 @@ payNo, bool save, uint16 schema, bytes body)))`), `encodeMetaBody` / `decodeMeta
 invoiceNo, dueDate}`, 3 `{chainId, target, callHash}`, 4 encrypted (its length only; not decrypted here); any other schema
 refused), `payMetaWarning` (a clear `payNo` or a schema 1 or 2 body is public forever, once per payee per session),
 `buildPay` / `buildPayWithPayeeFee` / `buildPayWithTax` (the `UAMetaTransfer` of `mtxPay` / `mtxPayWithPayeeFee` /
-`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` nonce 0, `PayMeta` last in the
+`mtxPayWithTax` with `entryRef = metaPayId(meta)`, by default the lane `payLane(payId)` at nonce 0 (BUILT; for a further payment of a QR or chat `pay-request` another lane at nonce 0 the caller chose, CLI-SGN-0005, SPECIFIED), `PayMeta` last in the
 calldata) and `checkPayMeta(td, {meta, entryRef, …})` (the server's `UAMetaTransfer` must carry that `payId`, then every
 [CLI-SGN-0005](#CLI-SGN-0005) `checkPayment` check). A request whose `entryRef` differs from `metaPayId(meta)` is refused before
 anything is signed. Vectors `smartcontracts/vectors/metatx/paymeta.json`, written by forge; also read by `scaas-ua`
@@ -331,7 +341,8 @@ own `MetaOp`): `metaop.js` `checkPayMeta(op, salt, meta)` over `metaPayIdV1`, th
 `meta_pay_id` and QML `UaKinds.metaPayId(salt, meta)`, vectors `smartcontracts/vectors/metatx/legacy/ua-mtx-merge/paymeta.json`.
 A body sent on chain is public forever ([CTR-MTX-0003](../contracts/metatx.md#CTR-MTX-0003)); private metadata uses schema 4.
 **TON**: a pay-meta whose payee bounces still uses up that `(payer, payId)` (its lane is spent), so a retry picks a new
-`salt` (a new `payId`).
+`salt` (a new `payId`) (BUILT; once the `ua-ton` round accepts another lane, a bounced `pay-request` payment is paid
+again on its own `payId` on another lane at nonce 0, keeping the request's commitment, PLANNED, [ton.md](../networks/ton.md)).
 
 <a id="CLI-SGN-0039"></a>**CLI-SGN-0039** — **A relay-fee payment is built for exactly one signed call, shown together with
 it, and never pays or approves the router's executor or marker.** Status: clientkeys (EVM) **BUILT** (metatx split T18;
@@ -738,7 +749,7 @@ offered; an app end-to-end test.
 | `bls12381-minsig`, `schnorr-bls12381` | EIP-2333 `m/12381/0/<account>/<kindNo>`, index 0 only | BLS12-381 |
 | `bls12381-multi` member keys | EIP-2333 `m/12381/0/<account>/289` (kind 0x0121), index 0 only; `0x0106`-format, never a `bls12381-minsig` key ([CTR-UA-0055](../contracts/accounts.md#CTR-UA-0055); BUILT in ua-rs and clientkeys) | BLS12-381 |
 | Zether conf key / viewing key | `m/254|12381/<coin>/<account>/7`, `…/8` ([CLI-SGN-0010](#CLI-SGN-0010)) | bn254 / BLS12-381 |
-| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` (32 B) / Falcon-512 keygen from a 48-byte seed (implementation-specific: pinned to `@noble/post-quantum` 0.7.1 by the vectors; PQClean's seeded keygen, vendored in `ua-rs`, equals it byte for byte, 102 comparisons); `mldsa87` (0x0134, [CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039)) as `mldsa65` (32 B seed, `ml_dsa87`); `fndsa1024` (0x0135, [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)) as `fndsa512` (48 B seed, `falcon1024padded`, 1,280 B signatures); `slhdsa128s`: output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA(kind, sk, purposeTag, digest)` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context (Falcon: `ua_msg`) ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)); BUILT (P6a): `src/pq.js` with the EIP-8051 expanded key `mldsaExpandedKey`, not in the portal bundle; registry vectors `pq_signatures.json` from `scripts/ua-sig-vectors.mjs` (P6c) | ML-DSA, FN-DSA, SLH-DSA |
+| PQ seeds | `ξ = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info = kind_tag ‖ u32 account ‖ u32 i)` → FIPS 204 `KeyGen_internal(ξ)` (32 B) / Falcon-512 keygen from a 48-byte seed (implementation-specific: pinned by the vectors, which `@noble/post-quantum` 0.7.1 made and 0.8.0 reproduces; PQClean's seeded keygen, vendored in `ua-rs`, equals it byte for byte, 102 comparisons); `mldsa87` (0x0134, [CTR-UA-0039](../contracts/accounts.md#CTR-UA-0039)) as `mldsa65` (32 B seed, `ml_dsa87`); `fndsa1024` (0x0135, [CTR-UA-0040](../contracts/accounts.md#CTR-UA-0040)) as `fndsa512` (48 B seed, `falcon1024padded`, 1,280 B signatures); `slhdsa128s`: output length 48 → `SK.seed ‖ SK.prf ‖ PK.seed` (16 B each) → FIPS 205 `slh_keygen_internal`. `signUA(kind, sk, purposeTag, digest)` signs `pq_msg = keccak256(TAG(kind) ‖ ua_msg)` with the empty FIPS 204/205 context (Falcon: `ua_msg`) ([CTR-UA-0023](../contracts/accounts.md#CTR-UA-0023)); BUILT (P6a): `src/pq.js` with the EIP-8051 expanded key `mldsaExpandedKey`, not in the portal bundle; registry vectors `pq_signatures.json` from `scripts/ua-sig-vectors.mjs` (P6c) | ML-DSA, FN-DSA, SLH-DSA |
 | Passkeys | one credential per `rpId`; the same credential on several chains is the same kind (`webauthn-p256` or a family's native passkey) — allowed, the challenges are domain-separated digests | P-256 |
 
 **Status: BUILT** in clientkeys (`deriveUAKey`, `src/uakey.js`, `ua-rs-sign` T1a): the UA tree for every derived kind, the EIP-2333 UA paths, `solana`, the UA signers for `0x0101` and `0x0108`, the transaction rows; vectors
@@ -878,6 +889,7 @@ implicit rejection, never a distinct error. `decaps` returns the 32-byte `ss`, z
 KEK; `dk` and `sk_X` never leave. So a handle is a decapsulation oracle, and a binding never exposes it to page scripts. A random KEM key is
 possible (vault label `kem:<ua>:<version>`) for an owner who wants deleting a version to bound something; nothing produces one in this
 round. The call shape: [CLI-UAL-0014](ua-libraries.md#CLI-UAL-0014). BUILT.
+The pool's payment KEM key (Change of 2026-12-02, [ZAP-0054](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0054)): the same scheme-1 key pair from ZAP-0054's own seed path (its root and per-version seed, family 1 `zether-pool` or 2 `pqz-pool`), never in this key's record space; the `KemHolder` restriction is lifted for that key only, so any kind that signs `uaMessage` holds one, a Zether UA included; the chat KEM key keeps it. BUILT in `ua-rs` (`Wallet::payment_kem_key`, `wallet/kem.rs`; zether-pool L3 Task 9, `d71740420`) and clientkeys (`src/zether-pool.js`, Task 5), rows `zether-pool/derivations.json`; family 2: pqz-pool L3 Task 4 (`e6f6d2d56`), rows `pqz-pool/<set>/seeds.json`. UNAUDITED.
 
 <a id="CLI-SGN-0044"></a>**CLI-SGN-0044** — **Seal is HPKE-like with a single-use key; a container adds the sender's signature under an off-chain
 purpose.** `seal(kemPk, purpose, aad, pt)`: `kem_encaps`, `key = HKDF-SHA256(ikm = ss, salt = empty, info = "scaas/seal/v1" ‖ u8 scheme ‖ be16
@@ -913,9 +925,9 @@ by `sk` or `k`: [CLI-UAL-0008](ua-libraries.md#CLI-UAL-0008). BUILT.
 <a id="CLI-SGN-0047"></a>**CLI-SGN-0047** — **An `msig` PQZ holder's operator key has a k-of-n seed backup, and its absence is a warning, not a refusal.** For an `msig` holder the PQZ key is one key
 held by an operator; if the operator loses it or leaves, the balance under that key's version is stuck. A rotation (group 3g's client rule, plan task T57) adds a version: the members register version v+1 under the `msig`'s m-of-n and new credits go to it, while the old versions stay readable and are never deleted; the balance under v moves to v+1 only by a migration proof under v, which needs v's `seed32`, so the backup is what lets the members rebuild it and migrate (spec 3g O4, O5). `PqzKey::seal_seed_backup`: Shamir over GF(2^8) of the PQZ
 `seed32` only, never wallet entropy; one share to each direct, distinct member's own single-key UA KEM key, a container of purpose `scaas/pqz-share/v1` signed by the operator, payload `{v, msigUa, version, pqzKeyHash, k, n, index, share}`, `k` the `msig`'s threshold by default. **Direct members only:** a member that
-is itself an `msig` gets no share ([CLI-SGN-0045](#CLI-SGN-0045)) and its members are not reached. `KemKeyPair::reseal_pqz_share` hands a share on with the plaintext inside. `Wallet::reconstruct_pqz_seed` refuses fewer than `k`, mixed or unexpected headers and repeated indices before combining, and installs only a key
+is itself an `msig` gets no share ([CLI-SGN-0045](#CLI-SGN-0045)) and its members are not reached. `Wallet::keep_pqz_share` keeps a share and `Wallet::reseal_pqz_share` hands it on, the plaintext inside, both on the caller's agreed read of the group ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)); the rebuild takes the key's record from such a read. `Wallet::reconstruct_pqz_seed` refuses fewer than `k`, mixed or unexpected headers and repeated indices before combining, and installs only a key
 that hashes to the registered `pqzKeyHash`; the rebuilder is the new operator. **The rebuilt key persists** in the rebuilder's encrypted vault and backup under `pqz-held:<ua>:<version>:<pqzKeyHash>` (vault v1 unchanged), listed in the manifest's public `pqzHeld`, hash-checked on every reopen, reachable by `Wallet::pqz_held_key`. The new operator should rotate to a new key version soon: the old operator and every member
-who held `k` shares can read under the rebuilt version. `seed_backup_warning` is what a client calls before `register` / `setPqzKey`; it warns and the client still builds them. Every refusal is `Argument`; the format is `ua-rs`'s own, pinned by known answers. BUILT in `ua-rs` and the C ABI; no other binding wraps it yet.
+who held `k` shares can read under the rebuilt version. `seed_backup_warning` is what a client calls before `register` / `setPqzKey`; it warns and the client still builds them. Every refusal is `Argument`; the format is `ua-rs`'s own, pinned by known answers. BUILT in `ua-rs`; the C ABI deals the shares and checks a backup, and refuses the reseal and the rebuild by name (`PQZ_BACKUP_NEEDS_READS`: they take no read of the registry); no other binding wraps it yet. **On a token with the sealed opening** (owner 2026-12-23; BUILT in `ua-rs`, UNAUDITED) the format, the purpose and the rebuild are unchanged and four things are added around them ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005), [MOK-0012](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0012)): the backup is made from the held handle, for the members in force by an agreed read; the operator's wallet keeps a bounded record of each backup and warns from it, never refusing; a share is kept, resealed and rebuilt under the registry it came with, a reseal only where that registry shows the key's record; a reseal and a rebuild take the kept shares the person chose, so one false share does not stop a rebuild; the rebuilt seed is installed only if its derived opening key hashes to the record's `openKemHash`.
 
 <a id="CLI-SGN-0048"></a>**CLI-SGN-0048** — **A service pull signs one `UAMetaTransfer` bound to the service, with `entryRef` the digest of the operation the
 signer rebuilt and showed.** ([service-pull spec](../superpowers/specs/2026-11-09-service-pull.md) §3, §4 A, §10; owner-approved 2026-11-09.)
@@ -1072,8 +1084,10 @@ tours (Sui and Solana with fake Wallet Standard wallets end to end to a queued `
 
 <a id="CLI-SGN-0010"></a>**CLI-SGN-0010** — **Zether confidential keys come from the same seed on their own paths.** Owner
 decision ("seed words generate a separate Zether key on another path"). `auth_custody` and `conf_custody` are separate: a
-leaked signing key reveals no balances; a leaked `x` authorises no transfer — so `x` has its **own path** and never equals
-any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
+leaked signing key reveals no balances. `x` is not a viewing-only key: in Zether, transfer, unshield and burn authenticate by
+the proof alone (knowledge of `x`), and `x` signs the account's UA-ledger writes (`uaSig` in `clients/zether-prover/src/api.rs`),
+so a leaked `x` loses the funds and the privacy together (accepted, CTR-UA-0030; [ZTH "The key is the
+authority"](../contracts/zether.md#registry)). `x` has its **own path** and never equals any signing scalar. BIP-32/SLIP-10 have no bn254 or BLS12-381, so derivation is **hardened-only EIP-2333-style** (HKDF-SHA256,
 `r` = the group order, domain-separated):
 
 - **BLS12-381:** exactly EIP-2333 (`derive_master_SK`, `derive_child_SK`, salt `"BLS-SIG-KEYGEN-SALT-"`), EIP-2334-style
@@ -1164,7 +1178,8 @@ each version fresh, vault and backup keys name `(ua, version, pqzKeyHash)`, and 
 - A vault or backup entry is keyed by `(ua, version, pqzKeyHash)`, so two keys at one number stay apart.
 - Decoys: never a UA whose latest version is pending (stored, its proof not yet stored), `pqzDecoyCandidates`.
 - `checkPqzDebit(td, {current})`: at the current version every debit; a stale version only migrates (op 1 to the UA itself)
-  or refreshes (a burn of 0); above current none.
+  or refreshes (a burn of 0); above current none. The pool's hidden deposit (`UAPqzPoolDepositHidden`, PQP-0020) is its own
+  kind `poolDeposit`: to `POOL_SINK` only (`PoolSinkRequired`), at the current version only, never a migration.
 - The version builders refuse a replacement of version 0, a gap (`v ≠ latest + 1`), a version without version 0, and a key
   the UA already holds at another version. This replaces "one PQZ key per UA, ever" above for versions ≥ 1; version 0 stays
   write-once.
@@ -1175,7 +1190,9 @@ each version fresh, vault and backup keys name `(ua, version, pqzKeyHash)`, and 
 key per scoped record, each domain-separated and derived from the wallet seed** (owner 2026-11-13; spec
 [`2026-11-13-pqz-three-keys.md`](../superpowers/specs/2026-11-13-pqz-three-keys.md) K3-0002, K3-0006b; key classes
 [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037), records [CTR-UA-0043](../contracts/accounts.md#CTR-UA-0043)). Status:
-**SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`. Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
+**SPECIFIED** for `clientkeys`, `ua-rs` and every `ua-*`; the debits under an `offchain-token` key without the opening **BUILT** in
+`ua-rs` (`Wallet::pqz_token_key_without_opening`, UNAUDITED: it takes the holder's explicit acceptance of CTR-PQZ-0037's exposure
+and runs only when the token's raw words say `OFFCHAIN`, own key and no opening). Extends [CLI-SGN-0049](#CLI-SGN-0049); the `registry` key is byte for byte
 its rule.
 - `seed32 = HKDF-SHA256(ikm = BIP-39 seed, salt = "scaas.ua.pq.v1", info)`, `pk = KeyGen(seed32)` at the scope's set:
   `registry` `"scaas.ua.pqz-mlwe.v1" ‖ u32(account) ‖ u32(index) [‖ be64(v) for v ≥ 1]` (unchanged); `offchain-shared`
@@ -1200,8 +1217,9 @@ its rule.
 
 <a id="CLI-SGN-0051"></a>**CLI-SGN-0051** — **On an opening token a wallet never applies its PQZ secret to a credit: it re-encrypts
 from the sealed opening and compares bytes; every failure is one outcome, "skip"** (owner 2026-11-13; spec K3-0007; opening
-[CTR-PQZ-0040](../contracts/pq-zero-knowledge.md#CTR-PQZ-0040)). Status: **SPECIFIED**; mandatory in `clientkeys`, `ua-rs` (the only
-signer) and every binding through it; no opening-token "decrypt credit" entry exists in release builds. For a pending entry of
+[CTR-PQZ-0040](../contracts/pq-zero-knowledge.md#CTR-PQZ-0040)). Status: the check **BUILT** in `clientkeys` and `ua-rs`; the debits
+and the signed rollover **BUILT** in `ua-rs`, for a single key and for an `msig` ([below](#pqz-opening-debits)); the SDK's part and
+the bindings not built; UNAUDITED. Mandatory in `clientkeys`, `ua-rs` (the only signer) and every binding through it; no opening-token "decrypt credit" entry exists in release builds. For a pending entry of
 `(ua, version)` read from state:
 1. TRIVIAL entry: accept (the amount is public).
 2. Read the slot, the blob, the entry's `u`, `v_t`, `[v_a]`, `O_t`, `[O_a]`.
@@ -1211,7 +1229,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
 5. `(r, e1, e2_t, e2_a) = Enc-expand(seed_leg)` with the pinned sampler; the relation's norm bounds must hold, else skip.
 6. `P(Aᵀr + e1)` byte-equal to the stored `u`, else skip.
 7. `w = v_t − pkᵀr − e2_t (mod q)` on the 16 plaintext coefficients with the holder's own `pk` (the token's scope) of that
-   version; every `w_i = Δ·d_i` exactly with `d_i ∈ [0, 16)`, else skip. The amount is `Σ d_i·16^i`.
+   version, derived from the handle's seed; in `clientkeys` through the wallet module's key export, never a caller input;
+   every `w_i = Δ·d_i` exactly with `d_i ∈ [0, 16)`, else skip. The amount is `Σ d_i·16^i`.
 8. Recompute `O_t` from `seed_leg` and compare with the stored bytes, else skip.
 9. With the auditor on: `v_a = pk_aᵀr + e2_a + Δ·d` byte-equal with the auditor's key from the registry, and `O_a` recomputed from
    `seed_leg` and the auditor's opening KEM key of its key version (the blob's `kv` tail) byte-equal to the stored bytes, else
@@ -1225,7 +1244,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   clients, not in pqz-ffi. `clientkeys` `pqzKeyHandle` and `ua-rs` `pqz3k::PqzKeyHandle` (feature `pqz`), one per key with the
   opening (`offchain-shared`, or `offchain-token` of a token with the opening) and key version:
   - It derives and holds that key's PQZ seed and its opening KEM secret; no member returns either. In `ua-rs` only
-    `Wallet::pqz_scoped_key(&Scope { account, index, ua, chain_uid, token, version })` makes one: both seeds are derived from the
+    `Wallet::pqz_scoped_key(&Scope { account, index, ua, kind, chain_uid, token, version })` makes one (an `msig`'s `kind` is refused:
+    its key is held, [MOK-0014](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0014)): both seeds are derived from the
     wallet's seed into its `SecretStore` arena (one slot, `KeyId::PqzScoped`), the handle holds a store handle and public data
     (`pk`, the opening KEM key), and `lock()` revokes it for good (`Refused::KeyRevoked`; spec §8.2). Every entry that uses a
     secret holds a read lease of the store for its copy's whole use, so `lock()` waits for it
@@ -1238,7 +1258,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     exposure of [CTR-PQZ-0037](../contracts/pq-zero-knowledge.md#CTR-PQZ-0037)). The KAT reads the handle's
     `seedCommitment = keccak256(seed32)`.
   - `check(credit)` reads the blob itself (`pqzOpeningBlobOf` / `pqz3k::opening_blob`), refuses a slot whose offsets are not an op
-    1 credit's (`uOff = 16`, `vOff = 16 + P(u)`, as the contract writes them), a credit of another token (class 3), recipient or
+    1 credit's (`uOff = 16`, `vOff = 16 + P(u)`, as the contract writes them), a blob that does not end with the origin of a payment
+    from a balance ([PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003); one written before the origin included), a credit of another token (class 3), recipient or
     key version, and builds both `aad`s from the blob's own bytes; `clientkeys` runs steps 2–4, 8 and the
     auditor's opening of step 9 itself, the binding's check (pqz-ffi `opening::check_recipient`) the PQZ arithmetic of steps
     5–7 and `v_a`; `ua-rs` runs pqz-ffi `opening::check_recipient` itself on the blob's bytes, its own `pk` and opening KEM key
@@ -1250,8 +1271,8 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     | none, window: [{ token, index, slot, code, accepted }], shieldIn }`, refused in this order: revoked (`KeyRevoked`, first
     for every entry); another token than the handle's (`NotThisHandle`); `lastDebit > 0` without the own part (`OwnRequired`: a
     window of zero entries never skips it); an own part at `lastDebit = 0` (`Input`); no own part, no window entry and `shieldIn =
-    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's counter `lastDebit − 1` at or above 2^32
-    or its parts not of the set's lengths (`Input`); more than `K_MAX − 2` window entries, an entry of another token, indexes not
+    0` (`EmptyDebit`; a first debit of `Trivial(shieldIn)` alone passes); the own part's parts not of the set's lengths (`Input`;
+    the counter `lastDebit − 1` has no bound: it enters `ownTag` as the 32-byte word, owner 2026-12-02); more than `K_MAX − 2` window entries, an entry of another token, indexes not
     strictly ascending, or an entry neither skip-marked, TRIVIAL nor accepted by this handle for that token, index and bytes
     (`Window`); the own part's `ownTag` at counter `lastDebit − 1` not verifying under the handle's key, compared in constant time
     (`OwnTag`). `ua-rs` `open_debit` then builds `T` from exactly those parts and decrypts it inside the handle (`{ t, balance }`),
@@ -1260,30 +1281,65 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
     the closure (clientkeys has no PQZ arithmetic; its custody is CLI-SGN-0002's). The handle's id binds its class, derivation
     account and index and its keys (`keccak256(pk)` in `ua-rs`, the seed commitment in `clientkeys`, `keccak256(kemPk)`), so an
     acceptance of one key never opens another's debit. Nothing inside an entry may lock (or wipe) the same wallet.
+- <a id="pqz-opening-debits"></a>**The debits and the rollover in `ua-rs`.** Status: **BUILT**, **UNAUDITED**, for a holder with a
+  single key (`src/pqz3k/handle/{debit,sign,roll}.rs`, `src/facade/pqz/opening.rs`; tests `tests/pqz3k.rs`; run on a local chain
+  copy, a single key only: `smartcontracts/evm/runs/2026-12-24-pqz-opening-debits-copy.txt`) and for an `msig` (`src/pqz3k/handle/propose*.rs`, `shield.rs`,
+  `kept.rs`; tests `tests/handle/`). The SDK's reads, `prepare` and `submit` on these tokens
+  are PLANNED ([scaas-sdk.md](scaas-sdk.md), P-T16-7).
+  - **Send, migrate, burn, unwrap, refresh** (`prove_transfer`, `prove_burn`, `prove_refresh`): one call takes the debit `open_debit`
+    takes, the public terms by name and, for a send, each reader's keys from a scoped key record verified for that UA
+    (`ReaderKeys`). The gates, `T`, the balance, the encryption, the openings and the proof run in one lease of the store. The
+    window has no gap and starts at the last debit's cut; a balance below the amount and its fee is refused before a salt is
+    drawn. A send to the holder's own UA goes to a newer key version only: the migration.
+  - **The signature** (`sign_debit`) takes what those calls built and the terms the wallet showed, compares them and signs
+    `PqzAuth`; a debit that names the PQZ pool's sink is refused (PQP-0005).
+  - **The rollover** (`sign_roll_over`) takes, for each index it rolls or marks, the outcome this handle's `check` gave: an
+    accepted, TRIVIAL or already marked entry is rolled, a mark needs this handle's own skip. Marks are signed only from reads
+    of a finalized block under the strict-majority option. The caller names `n` and the marks; nothing here estimates gas.
+  - **An `msig` holder** ([MOK-0009, MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0009)): the operator's
+    handle proves; `propose_debit` puts what goes on chain in a container signed by its own UA key, with the leg seed of a hidden
+    leg, one to each cosigner in force. A cosigner's `DebitProposal` uses no secret of the group: it rebuilds the statement from its
+    own agreed reads, verifies the proof, checks the amount and the openings from the leg seed, shows every term, then signs its
+    slot; any difference is one refusal. That the credits folded in are good is the proposer's word, and it is shown so. A
+    migration (`prove_migration`) goes only to a current version whose key the operator holds; a shield to the group's own UA is
+    signed by a cosigner only over its own read (`GroupShield`). `sign_debit` refuses an `msig`'s key (`MsigSigner`). An `msig` is
+    sealed to as a recipient and as an auditor; a taxed payment still refuses it as a credited party (`MsigRecipient`).
+  - **A group's own part and its key record** ([MOK-0012, MOK-0013, MOK-0017](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0012)):
+    a cosigner's wallet hands each container it signs to the application to store (`KeptProposal`), in no backup of the wallet. A group's own
+    part whose tag fails is refused (`OwnPartUnproven`) until `own_by_proof` verified the proof of the very debit that wrote it.
+    `propose_record` proposes the key the operator holds with its registration proof; a cosigner's `RecordProposal` verifies that proof
+    and shows that the keys are the proposer's word. A later version is neither proposed nor signed without the person's word while
+    the old one's value could not move (`RotationRisk`). `pqz_backup_warnings` tells the operator what the key's backups lack, and refuses
+    nothing.
 - <a id="pqz-wallet-wasm"></a>**The browser wallet's check** (TODO 3zf, owner 2026-11-15). Status: **BUILT**, **UNAUDITED**. A
   browser wallet holds an opening token through the wallet module: `pqz-core/ffi/wallet-wasm` (pqz-ffi
   `opening::check_recipient` / `check_auditor` in wasm32, one module per parameter set, built by its `build.sh`; no built `.wasm`
   is committed) and its loader `clientkeys` `src/pqzopenWasm.js`. It is not the test harness `pqz-core/ffi/wasm` (review P-E).
-  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`
-    (`strip-exports.mjs` drops pqz-ffi's C ABI from the module). The module owns its buffers: the caller writes a frame of `n`
+  - **Exports**: only `memory`, `input_ptr`, `input_cap`, `out_ptr`, `pk_bytes`, `check_recipient(n)`, `check_auditor(n)`,
+    `public_key(n)` (the key handle's own PQZ key, core-l0 F-CPZ-1) (`strip-exports.mjs` drops pqz-ffi's C ABI from the
+    module). The build line of each set's module names its size and `sha256` (cx A-10): the digest an application pins. The module owns its buffers: the caller writes a frame of `n`
     bytes into the module's input; no export takes a caller's pointer; the crate has no `unsafe` code. The frame (named
     fields, each with its length; `lib.rs` states it) is checked field by field (every fixed field its exact length, the
     frame's end, the cap, depth 1), and a malformed one is the outcome of a failed check. Every call zeroes the output first
     and the input (the opening KEM seed) after.
   - **One outcome per failure, as the Rust API**: the recipient's `null` (skip) or `{ digits, amount }`; the auditor's `read`,
     `recipient-unreadable`, `unreadable`. A malformed input to the loader (a wrong length, type or key version) is that
-    outcome, never a throw with detail; a trap re-instantiates the module. No error detail or step number leaves
+    outcome, never a throw with detail. A check that did not run (the module's code 3, the Rust API's `Err(NodeFault)`, or a
+    trap: a fault of the wallet, never of the credit) is no outcome: the loader re-instantiates the module and throws, never a
+    skip; `ua-rs` `PqzKeyHandle::check` refuses it (`Input`) (early audit 2026-12-02, PQH-1). The loader tests the cap on the
+    fields' lengths before it decodes or copies one (PQH-6). No error detail or step number leaves
     ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
   - **Loader**: `loadPqzWallet(bytes | WebAssembly.Module)` takes what the caller gives and fetches nothing; it refuses a module
-    whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form.
+    whose exports or imports are not the wallet's. `pqzUnpack(P, packBits)` gives the lanes of a stored form. The module is
+    caller-custody code: an application pins the bytes it loads ([CLI-SGN-0051](#CLI-SGN-0051), Change of 2026-12-03).
   - **Handle**: `pqzKeyHandle(...).check(credit, wallet)` with a wallet of `loadPqzWallet` runs steps 2–4, 8 and the auditor's
     opening of step 9 as before, then hands its opening KEM seed and the credit read from the blob (`u`, `v` unpacked,
-    `credit.pk` the holder's own PQZ key of that version, the auditor's `pk`) to the module, which runs steps 3–9; the seed goes
-    to no other `verify`. A module of another set than the handle's layout, or a missing `pk`, is an error before the check.
+    the auditor's `pk`) to the module, which runs steps 3–9; the seed goes
+    to no other `verify`. A module of another set than the handle's layout is an error before the check.
   - **Tests** (`pqz-core/ffi/wallet-wasm/run.sh`, `mutants.py`; summary `pqz-core/ffi/runs/2026-11-15-wallet-wasm.txt`): at the
     four sets, `opening.json`'s rows rebuilt natively and checked field by field, every case (the rows and their one-change
-    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, the handle with a
-    planted `u*`; 14 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
+    variants) wasm = native, the raw ABI's and the loader's malformed inputs, a trapped instance replaced, code 3 and a trap
+    thrown, the cap before the decoding, the handle with a planted `u*`; 17 mutants of the wrapper, loader and handle, each red. `pqz-core/ffi/run.sh` runs it as its part
     `ffi/wallet` at the run's set, so every gate covers it; the set lines of its `Cargo.toml` are `gen_set.py`'s. `clientkeys` `test/pqz-wallet-wasm.test.js` is skipped without the built modules
     (`PQZ_WALLET_DIR`).
 - **A skip is no reason to mark on one read** (Fable P2-1): a mark is irreversible, and the auditor's key and opening KEM key that
@@ -1291,7 +1347,15 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   reads taken at a finalized block from the node list in strict-majority mode
   ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)) (`pqzMarks` / `PqzKeyHandle::marks` refuse every other skip). Inputs missing or
   malformed locally (no auditor keys for an audited leg, a blob of another length) are an error before the check, never a
-  skip. `h(i)` is hashed by the wallet from the bytes it checked (`pqzEntryHash` / `pqz3k::entry_hash`), never taken from a
+  skip. An auditor `kemPk` of an audited leg, and the recipient's own `kemPk`, that are absent or not of the registered
+  shape (1,601 bytes with scheme byte 1), and a recipient `pk` that is not the set's `PK` bytes where a client still
+  takes it as an input, are such an error (`Input`), in every client and every binding that forwards the handle; a key
+  of the right shape that fails later in the check stays a skip. **The auditor's `pk` and `kemPk` of an audited leg are
+  read as a mark's reads are: at a finalized block, from the node list in strict-majority mode
+  ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)).** `check` does not confirm that today: it accepts an audited leg on the
+  auditor keys it is given, so a caller that passes keys from one unconfirmed read can accept a credit the real auditor
+  cannot read (no holder secret is applied to those keys; core-l0 audit XPQZ2-1). Whether `check` refuses an audited
+  leg without such reads, as `marks` does, is the owner's decision for the next round. `h(i)` is hashed by the wallet from the bytes it checked (`pqzEntryHash` / `pqz3k::entry_hash`), never taken from a
   node's code-hash answer.
 - **Shared rows** (Fable P2-2): `smartcontracts/vectors/ua/pqz3k_kat.json` (`clientkeys/scripts/pqz3k-vectors.mjs`): the handle's
   seed commitments, `ownTag` over `u_f`, `h(i)` and `entriesHash`, the `UAPqzScopedKey` / `UAPqzScopedKeyRecord` digests and
@@ -1323,6 +1387,32 @@ signer) and every binding through it; no opening-token "decrypt credit" entry ex
   both UAs; it is a compliance event for the issuer, with no contract action (owner 2026-11-13).
 - An accepted credit is an honest encryption with the sampler's noise, so `K_MAX·B ≤ E` holds as on `PRECOMPILE`; whether its
   amount is backed is the verifier's soundness (T27), unchanged.
+
+<a id="CLI-SGN-0089"></a>**CLI-SGN-0089** — **What a group's cosigner is shown of a hidden PQZ amount: the amount it checked
+from the sender's seed when its handle holds the group's PQZ key, else the building member's word, flagged**
+(controller 2026-12-23; the owner may override). Status: **BUILT** in `ua-rs`, UNAUDITED: op 1 and op 7 by `CosignTerms`
+(`src/facade/pqz/cosign.rs`; `checked` with the group's key, `stated` flagged without it), the hidden deposit's step 1 by the PQZ
+pool's cosigning call (`src/facade/pqz_pool/deposit.rs`), both over one check of a leg (`src/facade/pqz/leg.rs`); the SDK, the
+bindings and `clientkeys`: not built. `CosignTerms` refuses a token with the sealed opening and a debit to the pool's sink. It covers every write of an `msig` on a PQZ token whose signed words hold ciphertexts and no amount: a
+single transfer (op 1), a multi-recipient transfer (op 7), and step 1 of a hidden deposit into the pool (op 1 to
+the sink, [PQP-0112](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0112)). `PqzAuth` binds the
+ciphertexts; a pool deposit's custody attestation binds the deposit's digest and the payee's terms, with no
+separate amount. So the amount a proposal states is not
+covered by anything a cosigner signs.
+1. **A cosigner whose handle holds the group's PQZ key** recovers each amount and checks it before it signs, and
+   what it is shown is the checked amount. From the sender's encryption seed
+   ([CTR-PQZ-0019](../contracts/pq-zero-knowledge.md#CTR-PQZ-0019)'s `seed_enc`: the group's PQZ key seed with the
+   statement's `sendCounter` and salt) it derives each leg's randomness again (for a hidden deposit the sink leg),
+   recovers the leg's digits, re-encrypts and compares the leg's `u` and `v` with the transaction it is asked to
+   approve, byte for byte. A leg that does not compare is refused with nothing signed.
+2. **A cosigner without that key** cannot check. Its terms carry a flag that the amount is the building member's
+   word, and the amount is never shown to it as checked. On a token with the sealed opening points 1 and 2 are
+   replaced (owner 2026-12-23, [CTR-PQZ-0037](../decisions/CTR-PQZ-0037.md)'s Change): every cosigner checks the amount
+   from the leg seed, with no use of the group's key, and refuses when it cannot
+   ([MOK-0010](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0010)).
+3. **No oracle** ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)): the check applies the PQZ secret key to no
+   ciphertext; off a token with the sealed opening, a leg the group's own seed did not make fails the comparison
+   whatever its bytes, by the one refusal, and the result goes to this cosigner's review alone.
 
 <a id="pqz-verdict-clients"></a>**PQZ verifier mode in the clients** (group 3f). `clientkeys` builds the `PqzVerdict` digest,
 the empty and the signed `PqzSignedVerdict` and the proof-carrying entries with the verdict last (**BUILT**, T46: `test/pqz-verdict.test.js`, reading

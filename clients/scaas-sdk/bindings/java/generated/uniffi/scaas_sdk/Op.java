@@ -234,6 +234,110 @@ public class Op implements AutoCloseable, OpInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Long> deadline(java.lang.String op){
+        return deadline(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Long> deadline(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_deadline(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterOptionalLong.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op){
+        return dropUnsent(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> dropUnsent(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_drop_unsent(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    /**
+     * The holder's answer to a preview that is not sent, a refused `prepare` included (CLI-SDK-0040).
+     */
+    @Override
+    public void endPreview()  {
+            try {
+                
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+    UniffiHelpers.uniffiRustCall( (_allocator, _status) -> {
+        UniffiLib.uniffi_scaas_sdk_fn_method_op_end_preview(uniffiHandle,
+            _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    ;
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op){
+        return followImported(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> followImported(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_follow_imported(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<SignedOpBlob> handOff(Prepared prepared){
         return handOff(prepared, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<SignedOpBlob> handOff(Prepared prepared, java.util.concurrent.Executor uniffiExecutor
@@ -378,6 +482,30 @@ public class Op implements AutoCloseable, OpInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.String> refusal(java.lang.String op){
+        return refusal(op, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.String> refusal(java.lang.String op, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_refusal(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterOptionalString.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<java.lang.String> registerBlsMulti(java.lang.String chain, java.lang.String keyData, java.util.List<BlsMultiPart> parts, SubmitQuote quote){
         return registerBlsMulti(chain, keyData, parts, quote, java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<java.lang.String> registerBlsMulti(java.lang.String chain, java.lang.String keyData, java.util.List<BlsMultiPart> parts, SubmitQuote quote, java.util.concurrent.Executor uniffiExecutor
@@ -426,6 +554,54 @@ public class Op implements AutoCloseable, OpInterface {
 
   
     @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> resendImported(java.lang.String op, SubmitQuote quote, ConfirmImportedResign confirm){
+        return resendImported(op, quote, confirm, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> resendImported(java.lang.String op, SubmitQuote quote, ConfirmImportedResign confirm, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_imported(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op), FfiConverterTypeSubmitQuote.INSTANCE.lower(quote), FfiConverterTypeConfirmImportedResign.INSTANCE.lower(confirm)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.Void> resendLinked(java.lang.String op, SubmitQuote quote, ConfirmPayerLink link, ConfirmImportedResign imported){
+        return resendLinked(op, quote, link, imported, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.Void> resendLinked(java.lang.String op, SubmitQuote quote, ConfirmPayerLink link, ConfirmImportedResign imported, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_resend_linked(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op), FfiConverterTypeSubmitQuote.INSTANCE.lower(quote), FfiConverterTypeConfirmPayerLink.INSTANCE.lower(link), FfiConverterOptionalTypeConfirmImportedResign.INSTANCE.lower(imported)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future),
+        // lift function
+        () -> {},
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
     public java.util.concurrent.CompletableFuture<java.lang.Integer> resume(){
         return resume(java.util.concurrent.ForkJoinPool.commonPool());
     }public java.util.concurrent.CompletableFuture<java.lang.Integer> resume(java.util.concurrent.Executor uniffiExecutor
@@ -443,6 +619,30 @@ public class Op implements AutoCloseable, OpInterface {
         (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u32(future),
         // lift function
         (it) -> FfiConverterInteger.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<Prepared> revise(java.lang.String op, java.lang.String change, java.lang.String payout, java.lang.String ownAccount, ConfirmPayerLink ownLink){
+        return revise(op, change, payout, ownAccount, ownLink, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<Prepared> revise(java.lang.String op, java.lang.String change, java.lang.String payout, java.lang.String ownAccount, ConfirmPayerLink ownLink, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_revise(
+                uniffiHandle,
+                FfiConverterString.INSTANCE.lower(op), FfiConverterOptionalString.INSTANCE.lower(change), FfiConverterOptionalString.INSTANCE.lower(payout), FfiConverterOptionalString.INSTANCE.lower(ownAccount), FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.lower(ownLink)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // lift function
+        (it) -> FfiConverterTypePrepared.INSTANCE.lift(it),
         // Error FFI converter
         new SdkExceptionErrorHandler()
     );
@@ -508,6 +708,54 @@ public class Op implements AutoCloseable, OpInterface {
             return UniffiLib.uniffi_scaas_sdk_fn_method_op_submit_bls_multi(
                 uniffiHandle,
                 FfiConverterTypePrepared.INSTANCE.lower(prepared), FfiConverterTypeSubmitQuote.INSTANCE.lower(quote), FfiConverterSequenceTypeBlsMultiPart.INSTANCE.lower(parts), FfiConverterBoolean.INSTANCE.lower(surplus)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterString.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.String> submitBlsMultiLinked(Prepared prepared, SubmitQuote quote, java.util.List<BlsMultiPart> parts, boolean surplus, ConfirmPayerLink link){
+        return submitBlsMultiLinked(prepared, quote, parts, surplus, link, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.String> submitBlsMultiLinked(Prepared prepared, SubmitQuote quote, java.util.List<BlsMultiPart> parts, boolean surplus, ConfirmPayerLink link, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_submit_bls_multi_linked(
+                uniffiHandle,
+                FfiConverterTypePrepared.INSTANCE.lower(prepared), FfiConverterTypeSubmitQuote.INSTANCE.lower(quote), FfiConverterSequenceTypeBlsMultiPart.INSTANCE.lower(parts), FfiConverterBoolean.INSTANCE.lower(surplus), FfiConverterTypeConfirmPayerLink.INSTANCE.lower(link)
+            );
+        }),
+        (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),
+        (_allocator, future, continuation) -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(_allocator, future, continuation),
+        (future) -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // lift function
+        (it) -> FfiConverterString.INSTANCE.lift(it),
+        // Error FFI converter
+        new SdkExceptionErrorHandler()
+    );
+    }
+
+  
+    @Override
+    public java.util.concurrent.CompletableFuture<java.lang.String> submitLinked(Prepared prepared, SubmitQuote quote, ConfirmPayerLink link){
+        return submitLinked(prepared, quote, link, java.util.concurrent.ForkJoinPool.commonPool());
+    }public java.util.concurrent.CompletableFuture<java.lang.String> submitLinked(Prepared prepared, SubmitQuote quote, ConfirmPayerLink link, java.util.concurrent.Executor uniffiExecutor
+    ){
+        return UniffiAsyncHelpers.uniffiRustCallAsync(
+        uniffiExecutor,
+        callWithHandle(uniffiHandle -> {
+            return UniffiLib.uniffi_scaas_sdk_fn_method_op_submit_linked(
+                uniffiHandle,
+                FfiConverterTypePrepared.INSTANCE.lower(prepared), FfiConverterTypeSubmitQuote.INSTANCE.lower(quote), FfiConverterTypeConfirmPayerLink.INSTANCE.lower(link)
             );
         }),
         (future, callback, continuationHandle) -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuationHandle),

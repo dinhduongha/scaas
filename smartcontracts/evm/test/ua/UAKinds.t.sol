@@ -58,7 +58,7 @@ contract UAKindsTest is Test {
     function test_kindTable() public view {
         string memory j = _k();
         uint256 n = _count(j, "kinds");
-        assertEq(n, 34); // + mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040), bls12381-multi (0x0121, spec 2026-11-19)
+        assertEq(n, 35); // + mldsa87 (CTR-UA-0039), fndsa1024 (CTR-UA-0040), bls12381-multi (0x0121, spec 2026-11-19), icp-principal (0x0019)
         for (uint256 i; i < n; ++i) {
             uint16 kind = uint16(vm.parseJsonUint(j, _at("kinds", i, "kind")));
             bool native = vm.parseJsonBool(j, _at("kinds", i, "native"));
@@ -79,11 +79,10 @@ contract UAKindsTest is Test {
         }
     }
 
-    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind; 0x0019 unknown.
+    /// near-algorand T2 (spec §3.3, §4.3, §8): the two native kinds, 32-byte ids, no member kind.
     function test_nearAlgorandNatives() public {
         assertTrue(UAKinds.isNative(0x0017));
         assertTrue(UAKinds.isNative(0x0018));
-        assertFalse(UAKinds.isNative(0x0019));
         assertEq(UAKinds.name(0x0017), "near-account");
         assertEq(UAKinds.name(0x0018), "algorand-address");
         assertFalse(UAKinds.isMember(0x0017, true));
@@ -93,8 +92,44 @@ contract UAKindsTest is Test {
         h.validate(0x0017, new bytes(32), false);
         vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0018)));
         h.validate(0x0018, new bytes(32), false);
-        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x0019)));
+    }
+
+    /// ICP T1 (NET-ICP-0005, NET-ICP-0020, Q7): the native kind `icp-principal` 0x0019, the last of the native range; no member kind on
+    /// EVM (the caller of an ICP entry is not an EVM account); 0x001a unknown.
+    function test_icpPrincipalNative() public {
+        assertTrue(UAKinds.isNative(0x0019));
+        assertFalse(UAKinds.isNative(0x001a));
+        assertFalse(UAKinds.isNative(0x000f));
+        assertEq(UAKinds.name(0x0019), "icp-principal");
+        assertFalse(UAKinds.isMember(0x0019, false));
+        assertFalse(UAKinds.isMember(0x0019, true));
+        assertFalse(UAKinds.isDerived(0x0019));
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindNotDerived.selector, uint16(0x0019)));
         h.validate(0x0019, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        h.validate(0x001a, new bytes(32), false);
+        vm.expectRevert(abi.encodeWithSelector(UAKinds.UAKindUnknown.selector, uint16(0x001a)));
+        this.nameOf(0x001a);
+    }
+
+    /// Owner 2026-12-04: no derived kind pays for a native kind's comparison in `name()` (every derived `tag()` runs it).
+    function test_name_derivedKindsBeforeNative() public view {
+        uint256 worst;
+        uint256 best = type(uint256).max;
+        for (uint16 k = 1; k <= 0x0142; ++k) {
+            bool derived = UAKinds.isDerived(k) || k == UAKinds.PQZ_MLWE;
+            if (!derived && !UAKinds.isNative(k)) continue;
+            uint256 g = gasleft();
+            UAKinds.name(k);
+            g -= gasleft();
+            if (derived && g > worst) worst = g;
+            if (!derived && g < best) best = g;
+        }
+        assertLt(worst, best, "a derived kind behind a native one");
+    }
+
+    function nameOf(uint16 kind) external pure returns (string memory) {
+        return UAKinds.name(kind);
     }
 
     function test_groupsPurposesConstants() public view {
@@ -108,8 +143,9 @@ contract UAKindsTest is Test {
         }
         // every purpose at v1 (kem, pqz-key: UA-8; membership: CTR-UA-0037; msig-update: CTR-UA-0044; pqz-verdict: group 3f), then pop v2
         // (UA-8 P1)
-        // set-auditor (CTR-PQZ-0043, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others
-        bytes32[18] memory p = [
+        // set-auditor (CTR-PQZ-0043, spec §5.2, O10): + the PQZ auditor consent's purpose, the string form of the others; zether-pool
+        // L2 Task 17 (anonymity contract spec §5): + the Zether pool's purpose
+        bytes32[19] memory p = [
             UAKinds.PURPOSE_POP,
             UAKinds.PURPOSE_METATX,
             UAKinds.PURPOSE_METATX_CANCEL,
@@ -127,11 +163,13 @@ contract UAKindsTest is Test {
             UAKinds.PURPOSE_MSIG_UPDATE,
             UAKinds.PURPOSE_PQZ_VERDICT,
             UAKinds.PURPOSE_AUDITOR_CONSENT,
+            UAKinds.PURPOSE_ZETHER_POOL,
             UAKinds.PURPOSE_POP_V2
         ];
         assertEq(UAKinds.PURPOSE_AUDITOR_CONSENT, keccak256("scaas.ua.purpose.auditor-consent.v1"));
-        assertEq(_count(j, "purposes"), 18);
-        for (uint256 i; i < 18; ++i) {
+        assertEq(UAKinds.PURPOSE_ZETHER_POOL, keccak256("scaas.ua.purpose.zether-pool.v1"));
+        assertEq(_count(j, "purposes"), 19);
+        for (uint256 i; i < 19; ++i) {
             assertEq(p[i], vm.parseJsonBytes32(j, _at("purposes", i, "purposeTag")));
         }
         assertEq(UAKinds.MSG_TAG, vm.parseJsonBytes32(j, ".constants.MSG_TAG"));

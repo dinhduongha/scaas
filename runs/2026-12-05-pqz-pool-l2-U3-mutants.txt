@@ -1,0 +1,9 @@
+# U3 mutants at commit 2f6699397 (name | outcome | test)
+dp-missing-is-solidity | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_wrapper_missing_refused
+dp-activation-ignored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_before_activation_is_solidity
+dp-cap-not-in-address | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_lowered_cap_other_address
+dp-draft-candidate | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_draft_address_answering_is_solidity
+dp-keeps-ignored | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_profile_lists_none_or_keeps_none_is_solidity
+dp-one-flag | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_one_flag_off_is_solidity_for_its_kinds
+dp-profile-on-mainnet | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UADeploy.t.sol --match-test test_production_chain_profile_is_solidity
+7 mutants, 7 killed, 0 survived (0 killed elsewhere), 0 not loaded

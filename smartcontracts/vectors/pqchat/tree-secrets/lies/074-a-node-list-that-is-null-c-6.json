@@ -1,0 +1,13 @@
+{
+  "name": "a node list that is null (C-6)",
+  "world": "small",
+  "device": "A",
+  "overrides": {
+    "treeNodes()": null
+  },
+  "pin": null,
+  "expect": {
+    "replay": "TreeReadCorrupted",
+    "prepare": "TreeReadCorrupted"
+  }
+}

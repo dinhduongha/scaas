@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! EIP-712 (spec §5.3; T4): [`TypedData`] `{types, primaryType, domain, message}` as `eth_signTypedData_v4`, read through
-//! `bounded::json` with the caps of spec §9.3 (64 KiB, JSON depth 8, ≤ 32 struct types, ≤ 64 fields each, type references acyclic
+//! `bounded::json` with the caps of spec §9.3 (1.25 MiB, JSON depth 8, ≤ 32 struct types, ≤ 64 fields each, type references acyclic
 //! and ≤ 8 deep, arrays ≤ 1,024), and one generic hasher (`encodeType` with the referenced types sorted, `hashStruct`,
 //! `0x1901 ‖ domain ‖ struct`). **The hasher is faithful** (clientkeys `hashTypedData`): it hashes the values supplied, never
 //! rewrites one; a field missing from `message` is its zero value, a field not in its type is refused, `int` is two's complement,
@@ -13,14 +13,18 @@
 //! and `feeRecipient` gets `relayer = 0` unless `mode & 1` and `feeRecipient = 0` unless `mode & 2` (`MetaTxLib.canon`), nested
 //! structs and arrays too. The builders know the SCaaS structs by the op table below (clientkeys `STRUCTS` / `OPS`, every row held
 //! to `vectors/typed/typed_ops.json` by `tests/wallet_typed.rs`). UNAUDITED.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+use super::sign::PoolFamily;
 use super::signer::SignRequest;
 use super::{bounded, Error, Result};
 use crate::{keccak256, Domain, REGISTRY_NAME};
 use serde_json::{Map, Value};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
-const MAX_LEN: usize = 64 * 1024;
+/// A PQZ debit's typed data holds its proof in hex: 655,362 characters at the PQZH bound of 327,680 B. The node's own cap for a
+/// job (`OP_BODY_MAX`).
+const MAX_LEN: usize = 1_310_720;
 const MAX_JSON_DEPTH: usize = 8;
 const MAX_TYPES: usize = 32;
 const MAX_FIELDS: usize = 64;
@@ -41,6 +45,18 @@ fn fill(v: Option<&Value>, n: &Cell<usize>) -> Result<()> {
     }
     Ok(())
 }
+
+/// One pass over a value: its absent values so far, and what each type's text stands for, looked up once. A struct's name and its
+/// `encodeType` are as long as the input makes them, so comparing or hashing them for every value would cost their length times
+/// the number of values. The key of `at` is where the text stands in `types`, which the pass borrows.
+#[derive(Default)]
+struct Pass<'a> {
+    absent: Cell<usize>,
+    at: RefCell<BTreeMap<(*const u8, usize), Option<Struct<'a>>>>,
+    hashes: RefCell<BTreeMap<&'a str, [u8; 32]>>,
+}
+/// A struct's fields and its type hash.
+type Struct<'a> = (&'a Fields, [u8; 32]);
 
 const DOMAIN: &str = "EIP712Domain";
 /// The `EIP712Domain` fields in EIP-712 order.
@@ -290,15 +306,16 @@ pub(crate) fn from_hex(s: &str) -> Option<Vec<u8>> {
         .strip_prefix("0x")
         .or_else(|| s.strip_prefix("0X"))
         .unwrap_or(s);
-    if !h.len().is_multiple_of(2) {
+    // hex digits only: `u8::from_str_radix` takes a sign, so "+2" read as 2 where another reader refuses it (Codex P3-10)
+    if !h.len().is_multiple_of(2) || !h.bytes().all(|c| c.is_ascii_hexdigit()) {
         return None;
     }
-    (0..h.len() / 2)
-        .map(|i| {
-            h.get(2 * i..2 * i + 2)
-                .and_then(|p| u8::from_str_radix(p, 16).ok())
-        })
-        .collect()
+    // the whole length first: a grown buffer leaves its earlier part behind, and `s` may be a plaintext
+    let mut b = Vec::with_capacity(h.len() / 2);
+    for i in 0..h.len() / 2 {
+        b.push(u8::from_str_radix(h.get(2 * i..2 * i + 2)?, 16).ok()?);
+    }
+    Some(b)
 }
 pub(crate) fn to_hex(b: &[u8]) -> String {
     let mut s = String::with_capacity(2 + 2 * b.len());
@@ -316,7 +333,7 @@ fn hex_of(v: Option<&Value>) -> Result<Option<Vec<u8>>> {
     }
 }
 
-fn encode_atom(ty: &str, v: Option<&Value>) -> Result<[u8; 32]> {
+pub(crate) fn encode_atom(ty: &str, v: Option<&Value>) -> Result<[u8; 32]> {
     let mut w = [0u8; 32];
     match ty {
         "string" => match v {
@@ -545,8 +562,29 @@ impl TypedData {
         }
     }
 
-    fn hash_struct(&self, name: &str, v: Option<&Value>, n: &Cell<usize>) -> Result<[u8; 32]> {
-        let fields = self.types.get(name).ok_or(Error::Argument)?;
+    /// The struct the type text `ty` (a part of `self`) names, `None` for an atom.
+    fn structure<'a>(&'a self, ty: &'a str, p: &Pass<'a>) -> Option<Struct<'a>> {
+        let key = (ty.as_ptr(), ty.len());
+        if let Some(s) = p.at.borrow().get(&key) {
+            return *s;
+        }
+        let s = self.types.get_key_value(ty).map(|(name, fields)| {
+            let mut hashes = p.hashes.borrow_mut();
+            let hash = hashes
+                .entry(name)
+                .or_insert_with(|| keccak256(self.encode_type_of(name).as_bytes()));
+            (fields, *hash)
+        });
+        p.at.borrow_mut().insert(key, s);
+        s
+    }
+
+    fn hash_struct<'a>(
+        &'a self,
+        (fields, type_hash): Struct<'a>,
+        v: Option<&Value>,
+        p: &Pass<'a>,
+    ) -> Result<[u8; 32]> {
         let empty = Map::new();
         let o = match v {
             None | Some(Value::Null) => &empty,
@@ -556,25 +594,30 @@ impl TypedData {
         if o.keys().any(|k| !fields.iter().any(|(n, _)| n == k)) {
             return Err(Error::Argument);
         }
-        let mut enc = keccak256(self.encode_type_of(name).as_bytes()).to_vec();
+        let mut enc = type_hash.to_vec();
         for (f, ty) in fields {
-            enc.extend_from_slice(&self.encode_value(ty, o.get(f), n)?);
+            enc.extend_from_slice(&self.encode_value(ty, o.get(f), p)?);
         }
         Ok(keccak256(&enc))
     }
 
-    fn encode_value(&self, ty: &str, v: Option<&Value>, n: &Cell<usize>) -> Result<[u8; 32]> {
-        fill(v, n)?;
+    fn encode_value<'a>(
+        &'a self,
+        ty: &'a str,
+        v: Option<&Value>,
+        p: &Pass<'a>,
+    ) -> Result<[u8; 32]> {
+        fill(v, &p.absent)?;
         if let Some((elem, len)) = outer(ty)? {
             let items = items(v, len)?;
             let mut enc = Vec::with_capacity(32 * items.len());
             for x in items {
-                enc.extend_from_slice(&self.encode_value(elem, x, n)?);
+                enc.extend_from_slice(&self.encode_value(elem, x, p)?);
             }
             return Ok(keccak256(&enc));
         }
-        if self.types.contains_key(ty) {
-            return self.hash_struct(ty, v, n);
+        if let Some(s) = self.structure(ty, p) {
+            return self.hash_struct(s, v, p);
         }
         encode_atom(ty, v)
     }
@@ -590,7 +633,11 @@ impl TypedData {
     }
     /// `hashStruct(primaryType, message)`.
     pub fn struct_hash(&self) -> Result<[u8; 32]> {
-        self.hash_struct(&self.primary_type, Some(&self.message), &Cell::new(0))
+        let p = Pass::default();
+        let s = self
+            .structure(&self.primary_type, &p)
+            .ok_or(Error::Argument)?;
+        self.hash_struct(s, Some(&self.message), &p)
     }
     /// `keccak256(0x1901 ‖ domain separator ‖ struct hash)`: the digest a signature is over.
     pub fn digest(&self) -> Result<[u8; 32]> {
@@ -610,6 +657,23 @@ impl TypedData {
     /// The fields of struct `name` (`EIP712Domain` apart), and how many structs the value declares.
     pub(crate) fn fields_of(&self, name: &str) -> Option<&Fields> {
         self.types.get(name)
+    }
+    /// Whether a `bytes32` of the message, a nested struct's or an array's too, has the value `w`, however its hex is spelled.
+    pub(crate) fn names_word(&self, w: &[u8; 32]) -> bool {
+        self.word_in(&self.primary_type, &self.message, w, &Pass::default())
+    }
+    fn word_in<'a>(&'a self, ty: &'a str, v: &Value, w: &[u8; 32], p: &Pass<'a>) -> bool {
+        if let Ok(Some((elem, _))) = outer(ty) {
+            return v
+                .as_array()
+                .is_some_and(|a| a.iter().any(|x| self.word_in(elem, x, w, p)));
+        }
+        match self.structure(ty, p) {
+            Some((fields, _)) => fields
+                .iter()
+                .any(|(n, t)| v.get(n).is_some_and(|x| self.word_in(t, x, w, p))),
+            None => ty == "bytes32" && encode_atom(ty, Some(v)).is_ok_and(|x| x == *w),
+        }
     }
     pub(crate) fn struct_count(&self) -> usize {
         self.types.len()
@@ -885,6 +949,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
     ("PqzMultiArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo"),
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13
+    ("PqzPayWithTaxArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor"),
     ("PqzBurnArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom"),
     ("Unwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     ("G1", "bytes32 x0,bytes32 x1,bytes32 y0,bytes32 y1"),
@@ -892,10 +958,40 @@ const STRUCTS: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
+    // ZAP-0015: the hidden deposit's statement, nested in `ZetherPoolDepositHidden` (`transfer` the transfer entries' `ZetherMulti`)
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    // ZAP-0022: the ragequit's statement, nested in `ZetherPoolRagequit`
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
+    ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
+    // ZAP-0020, ZAP-0061 (zether-pool L3 Task 4): the withdraws' statements, unsigned, their digests the `ctx` of the proofs
+    ("ZetherPoolWithdraw", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolWithdrawCtx", "ZetherPoolWithdraw w,bytes32 deliveryHash,bytes32 auditorLinkHash"),
+    ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolWithdrawHiddenCtx", "ZetherPoolWithdrawHidden w,bytes32 creditHash,bytes32 deliveryHash,bytes32 auditorLinkHash"),
     ("GrantTerms", "uint128 min,uint128 max,uint128 total,uint128 perWindow,uint32 window,uint64 validUntil,uint32 maxUses,bool delegable,bytes32 scope"),
     // the router ops of the wrap limits, the environments and the chain entries (clientkeys `STRUCTS`)
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    // CTR-GOV-0034: the members of the router's `UAPqzPoolExclude.path`
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden`
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // PQP-0109: the PQZ pool's three signed structs and the `ctx` structs its proofs bind ([`pqz_pool_typed_data`])
+    ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    ("PqzPoolRagequitAuth", "PqzPoolRagequit op,bytes32 proofHash"),
+    ("PqzPoolAspRoot", "bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    ("PqzPoolRagequit", "bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock"),
+    ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
+    ("PqzPoolWithdraw", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawHidden", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // the taxed step B (spec 2026-12-22-pqz-pool-taxed-payment PPX-0041)
+    ("PqzPoolPayWithTax", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
     ("Env", "address registry,address smartKeyAccountImpl,bool hedera,address[] deps,bytes32[] params,address[] libs,bytes32[] libCodeHashes"),
     ("ChainEntries", "address relayFeeRouter,bytes32 relayFeeRouterCodeHash,bytes32 relayFeeExecutorCodeHash,address complianceRegistry,bytes32 complianceRegistryCodeHash,address smartKeyAccountFactory,bytes32 smartKeyAccountFactoryCodeHash,address zetherStatements,bytes32 zetherStatementsCodeHash"),
     // T21 L40: the DEX's liquidity order (`trade/LiquidityLib.sol`, CTR-DEX-0030, -0031; [`liquidity_order_typed_data`])
@@ -903,6 +999,8 @@ const STRUCTS: &[(&str, &str)] = &[
     ("LiquidityOrder", "bytes32 from,LiquidityToken[] inputs,LiquidityToken[] outputs,address positionManager,address positionReader,uint256 positionIn,bytes32 positionPool,int24 tickLower,int24 tickUpper,uint128 minLiquidity,bytes32 recipient,uint256 fee,address relayer,uint8 flags,uint256 batch,uint256 nonce,uint256 validUntil"),
     // group 3f (PQZ verifier mode spec §5.1): what a PQZ verifier UA signs in the token's domain ([`pqz_verdict_typed_data`])
     ("PqzVerdict", "address token,uint256 chainId,bytes32 proofSystemId,bytes32 statementHash,bytes32 proofHash,uint32 pqzVerifierEpoch,uint64 validUntil"),
+    // PQP-0113, VS-0003 (pqz-pool L3 Task 21): what a verifier request's subject signs, by its checked call alone
+    ("PqzVerifyRequest", "bytes32 requestId,bytes32 statementHash,bytes32 proofHash,bytes32 verifier,bytes32 subject,uint32 pqzVerifierEpoch,uint64 verdictValidUntil,uint64 expiresAt"),
 ];
 
 const M: &str = "SCaaS MetaToken";
@@ -984,17 +1082,22 @@ const OPS: &[Op] = &[
     op("SetGuardian", "address guardian", &[ACCOUNT], None),
     op("CancelRecovery", "", &[ACCOUNT], None),
     op("Execute", "address target,uint256 value,bytes data", &[ACCOUNT], None),
-    op("UAPqzTransferSingle", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransfer", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
-    op("UAPqzTransferCompact", "PqzMultiArgs args,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferSingle", "PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferSingleCompact", "PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    // PQP-0020 (pqz-pool L2 Task 10): the PQZ pool's hidden deposit, step 1 (op 1 to `POOL_SINK`), the envelope twin
+    op("UAPqzPoolDepositHidden", "PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint", &[P], None),
+    // PTX-0030: the taxed confidential payment (op 16), the kinds 12 and 13 only
+    op("UAPqzPayWithTax", "PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransfer", "PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
+    op("UAPqzTransferCompact", "PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshield", "PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint", &[P], None),
     op("UAPqzUnshieldUnwrap", "PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint", &[P], None),
-    op("UAZetherTransferSingle", "ZetherSingle args,bytes proof", &[Z], None),
-    op("UAZetherTransfer", "ZetherMulti args,bytes proof", &[Z], None),
-    op("UAZetherTransferCompact", "ZetherMulti args,bytes proof", &[Z], None),
+    op("UAZetherTransferSingle", "ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
+    op("UAZetherTransfer", "ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
+    op("UAZetherTransferCompact", "ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
     op("UAZetherUnshield", "ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof", &[Z], None),
     op("UAZetherUnshieldUnwrap", "ZetherBurn args,Unwrap unwrap,bytes proof", &[Z], None),
+    op("UAZetherPayWithTax", "ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof", &[Z], None),
     op("UARollOverSigned", "bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock", &[Z], None),
     op("UASetRollOverMode", "bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock", &[Z], None),
     op("UARollOverBatch", "bytes32[] uas", &[Z], None),
@@ -1010,6 +1113,14 @@ const OPS: &[Op] = &[
     // the three-key model (CTR-PQZ-0038, CTR-PQZ-0040): the holder-signed rollover of an opening token, its own struct (no envelope)
     raw("PqzRollOver", "bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid", &[P]),
     raw("ZetherSetRollOverMode", "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", &[Z]),
+    // ZAP-0017 (anonymity contract spec §5.2): the depositor's public deposit, its own struct (no envelope)
+    raw("ZetherPoolDepositPublic", "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", &[Z]),
+    // ZAP-0015 (anonymity contract spec §5.1): the depositor's hidden deposit, its own struct over its statement (no envelope)
+    raw("ZetherPoolDepositHidden", "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", &[Z]),
+    // ZAP-0022 (anonymity contract spec §5.4): the depositor's ragequit, its own struct over its statement (no envelope)
+    raw("ZetherPoolRagequit", "ZetherPoolRagequitStatement statement,bytes32 proofHash", &[Z]),
+    // ZAP-0026 (anonymity contract spec §5.6): the pool's ASP posts a root, its own struct (no envelope)
+    raw("ZetherPoolAspRoot", "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", &[Z]),
     // CTR-GOV-0033 Change (owner 2026-11-24): the keyed cancel, `lane` in the map the router checks for an op on `target`
     op("UACancelNonceFor", "address target,uint256 lane", &[ROUTER], None),
     op("UAGrantRole", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
@@ -1017,6 +1128,8 @@ const OPS: &[Op] = &[
     op("UASetGrant", "address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid", &[ROUTER], None),
     op("UACancelGrant", "address target,uint8 bit,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     op("UADisableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
+    // CTR-GOV-0038: who may be granted a role from now on
+    op("UASetRoleHolderLevel", "address target,uint8 level,bytes32 chainUid", &[ROUTER], None),
     // ua-mtx-fix2 (P3-1, CTR-GOV-0027): the admin ops replace UA*Ownership; ua-mtx-fix3: every router op names `chainUid`
     op("UATransferAdmin", "address target,bytes32 newAdmin,bytes32 chainUid", &[ROUTER], None),
     op("UAAcceptAdmin", "address target", &[ROUTER], None),
@@ -1048,6 +1161,13 @@ const OPS: &[Op] = &[
     op("UAOperatorTransfer", "address target,bytes32 account,bytes32 to,uint256 amount,bytes32 ref,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRate", "address target,uint32 ratePpm,bytes32 chainUid", &[ROUTER], None),
     op("UASetTaxRecipient", "address target,bytes32 taxRecipient,bytes32 chainUid", &[ROUTER], None),
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
+    op("UASetConfTaxClass", "address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid", &[ROUTER], None),
+    op("UARetireConfTaxClass", "address target,uint8 taxClass,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfMinAmt", "address target,uint64 minAmt,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfFeeFloors", "address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid", &[ROUTER], None),
+    op("UASetConfTaxAccount", "address target,bytes32 account,bytes32 chainUid", &[ROUTER], None),
+    op("UASetTaxAccountOf", "address target,bytes32 seller,bytes32 account,bytes32 chainUid", &[ROUTER], None),
     // the PQZ verifier UA of the PQZ kinds 4, 5, 12, 13 (group 3f, PQZ verifier mode spec §4.2, §4.3): the owner's, no bit
     op("UAPqzSetVerifier", "address target,bytes32 next,bytes32 chainUid", &[ROUTER], None),
     op("UAPqzCancelVerifier", "address target,bytes32 chainUid", &[ROUTER], None),
@@ -1059,6 +1179,14 @@ const OPS: &[Op] = &[
     // set-auditor (spec §8, CTR-GOV-0031): bit 32 `AUDITOR`'s two router ops (the new auditor's consent rides beside them)
     op("UASetAuditorKey", "address target,bytes newKey,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
     op("UASetAuditorUA", "address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid", &[ROUTER], None),
+    // the auditor list (ABS-0003 to ABS-0006), bit 32 too
+    op("UAEnrolAuditorUA", "address target,bytes32 auditor,bytes32 chainUid", &[ROUTER], None),
+    op("UAEnrolAuditorKey", "address target,bytes key,bytes32 chainUid", &[ROUTER], None),
+    op("UAEnableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UADisableAuditor", "address target,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UASetUaAuditor", "address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
+    op("UASetUaAuditorGroup", "address target,bytes32 ua,uint32 group,bytes32 chainUid", &[ROUTER], None),
+    op("UASetGroupAuditor", "address target,uint32 group,bytes32 auditorUA,bytes32 chainUid", &[ROUTER], None),
     op("UASetWrapLimits", "address target,WrapLegLimits[] legs,bool netUnwrap,bool wrapList,bool unwrapList,bytes32 chainUid", &[ROUTER], None),
     op("UASetWrapMember", "address target,bytes32 account,bool canWrap,bool canUnwrap,bytes32 chainUid", &[ROUTER], None),
     op("UASetMaxSupply", "address target,uint256 maxSupply,bytes32 chainUid", &[ROUTER], None),
@@ -1066,6 +1194,9 @@ const OPS: &[Op] = &[
     op("UASetAllowed", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UASetDenied", "address target,bytes32[] accounts,bool on,bytes32 chainUid", &[ROUTER], None),
     op("UAEnableFeature", "address target,uint8 bit,bytes32 chainUid", &[ROUTER], None),
+    // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape
+    op("UAPqzPoolExclude", "address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid", &[ROUTER], None),
+    op("UAZetherPoolExclude", "address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid", &[ROUTER], None),
     op("UAPublishTokenEnv", "address target,uint8 kind,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
     op("UAPublishDexEnv", "address target,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
     op("UAPublishClassEnv", "address target,uint16 contractClass,uint16 kind,uint16 envVersion,bytes32 chainUid,Env env", &[ROUTER], None),
@@ -1083,8 +1214,14 @@ const OPS: &[Op] = &[
     op("UASetChainEntries", "address target,ChainEntries entries,bytes32 chainUid", &[ROUTER], None),
     // set-auditor (spec §5.2): the new auditor's consent in a confidential token's domain (PQZ: its UA signature under
     // `auditor-consent`; Zether: the proof of possession over the digest)
+    // ZPX-0003: the context the taxed pool withdraw is proven over; no entry of its own, nobody signs it
+    raw("ZetherPoolPayWithTaxCtx", "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash", &[Z]),
     raw("AuditorConsent", "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", CONFIDENTIAL),
-    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash", &[P]),
+    // ABS-0006: an auditor's consent to a token's list
+    raw("AuditorListConsent", "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid", CONFIDENTIAL),
+    // PTX-0032: the buyer's authorization of a taxed payment (purpose `pqz-tax-auth`); no typed route signs it (`policy.rs`)
+    raw("PqzTaxAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", &[P]),
+    raw("PqzAuth", "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", &[P]),
 ];
 /// The generic path's builders (clientkeys `metaTxTypedData`, `uaMetaTxTypedData`, `uaMetaTransferTypedData`,
 /// `uaTradeOrderTypedData`, `tradeOrderTypedData` (a `DexOrder`), `invalidateNoncesTypedData`, `uaInvalidateNoncesTypedData`):
@@ -1224,6 +1361,170 @@ pub fn scaas_typed_data(
     )
 }
 
+/// The pool's statement structs (§5, ZAP-0019, ZAP-0061; zether-pool L3 Task 4): unsigned, each a statement digest under the
+/// Zether token's salted domain, whose `digest mod r` is the proof's `ctx`.
+#[cfg(feature = "zether")]
+const POOL_STATEMENTS: [&str; 4] = [
+    "ZetherPoolDepositHiddenStatement",
+    "ZetherPoolRagequitStatement",
+    "ZetherPoolWithdrawCtx",
+    "ZetherPoolWithdrawHiddenCtx",
+];
+
+/// A pool statement struct `primary` ([`POOL_STATEMENTS`], or the taxed payment's) in the Zether token's salted domain, its message canonical.
+/// `Argument`: another struct, a value its type refuses.
+#[cfg(feature = "zether")]
+pub fn pool_statement_typed_data(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    // the taxed payment's (ZPX-0003) is a row of the typed-data table itself
+    if primary == "ZetherPoolPayWithTaxCtx" {
+        return scaas_typed_data(primary, Some(Z), contract, chain_id, chain_uid, message);
+    }
+    let primary = POOL_STATEMENTS
+        .iter()
+        .find(|p| **p == primary)
+        .ok_or(Error::Argument)?;
+    let (_, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| n == primary)
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[Z],
+        default_name: Some(Z),
+        envelope: false,
+        amount: None,
+    };
+    typed_data_of(&d, Some(Z), contract, chain_id, chain_uid, message)
+}
+
+/// A pool family's custody attestation (ZAP-0053, PQP-0112) `ZetherPoolCustody` / `PqzPoolCustody{msig, member, role,
+/// recordDigest}` in the portable domain (the registry's, as `UAMembership`): what the building member signs, a native
+/// member the typed digest, a UA member `uaMessage(kind, the family's pool purpose, digest)`.
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn pool_custody(
+    family: PoolFamily,
+    msig: &[u8; 32],
+    member: &[u8; 32],
+    role: u8,
+    record_digest: &[u8; 32],
+) -> Result<TypedData> {
+    let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    let (name, _, _) = family.custody_types();
+    TypedData::from_value(serde_json::json!({
+        "types": {name: [f("msig", "bytes32"), f("member", "bytes32"), f("role", "uint8"), f("recordDigest", "bytes32")]},
+        "primaryType": name,
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": {"msig": to_hex(msig), "member": to_hex(member), "role": role, "recordDigest": to_hex(record_digest)},
+    }))
+}
+
+/// "Role 1 binds the payee" (ZAP-0053, PQP-0112; controller call 298): `ZetherPoolCustodyDeposit` / `PqzPoolCustodyDeposit
+/// {depositDigest, recipient, kemVersion, kemPkHash, k, aK}` in the portable domain; its struct hash is role 1's
+/// `recordDigest`. The five payee terms are the request's the deposit was built on, for a self-deposit all zero (family 2's
+/// `aK`, a `bytes`, empty).
+#[cfg(any(feature = "zether", feature = "pqz"))]
+pub(crate) fn pool_custody_deposit(
+    family: PoolFamily,
+    deposit_digest: &[u8; 32],
+    recipient: &[u8; 32],
+    kem_version: u64,
+    kem_pk_hash: &[u8; 32],
+    k: u32,
+    a_k: &[u8],
+) -> Result<TypedData> {
+    let f = |n: &str, t: &str| serde_json::json!({"name": n, "type": t});
+    let (_, name, a_k_type) = family.custody_types();
+    TypedData::from_value(serde_json::json!({
+        "types": {name: [f("depositDigest", "bytes32"), f("recipient", "bytes32"),
+            f("kemVersion", "uint64"), f("kemPkHash", "bytes32"), f("k", "uint32"), f("aK", a_k_type)]},
+        "primaryType": name,
+        "domain": {"name": crate::ua_portable::PORTABLE_DOMAIN_NAME, "version": crate::ua_portable::PORTABLE_DOMAIN_VERSION},
+        "message": {"depositDigest": to_hex(deposit_digest), "recipient": to_hex(recipient),
+            "kemVersion": kem_version, "kemPkHash": to_hex(kem_pk_hash), "k": k, "aK": to_hex(a_k)},
+    }))
+}
+
+/// The EIP-712 `encodeType` of a pool struct of §5 by name (a nested statement struct too). `Argument` for another name.
+#[cfg(feature = "zether")]
+pub(crate) fn pool_type_string(name: &str) -> Result<String> {
+    if !name.starts_with("ZetherPool") {
+        return Err(Error::Argument);
+    }
+    let d = match op_row(name) {
+        Some(d) => d,
+        None => {
+            let (primary, own) = STRUCTS
+                .iter()
+                .find(|(n, _)| *n == name)
+                .ok_or(Error::Argument)?;
+            Def {
+                primary,
+                own: own.to_string(),
+                domains: &[Z],
+                default_name: Some(Z),
+                envelope: false,
+                amount: None,
+            }
+        }
+    };
+    let td = TypedData {
+        types: types_of(&d)?,
+        primary_type: d.primary.to_string(),
+        domain: Map::new(),
+        message: Value::Null,
+    };
+    Ok(td.encode_type())
+}
+
+/// The struct `primary` of `STRUCTS` valued `message` in the PQZ token's salted domain, no envelope.
+fn pqz_token_struct(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let (primary, own) = STRUCTS
+        .iter()
+        .find(|(n, _)| *n == primary)
+        .ok_or(Error::Argument)?;
+    let d = Def {
+        primary,
+        own: own.to_string(),
+        domains: &[P],
+        default_name: Some(P),
+        envelope: false,
+        amount: None,
+    };
+    typed_data_of(&d, None, contract, chain_id, chain_uid, message)
+}
+
+/// The `PqzVerifyRequest` (VS-0003, PQP-0113; pqz-pool L3 Task 21) `message` in the PQZ token's salted domain: the facade's checked
+/// call builds it from the request and signs it; the generic routes refuse it.
+#[cfg(feature = "pqz")]
+pub(crate) fn pqz_verify_request_typed_data(
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    pqz_token_struct("PqzVerifyRequest", contract, chain_id, chain_uid, message)
+}
+
+/// The fields of the PQZ pool's struct `name` (`type name,...`), for its ABI form.
+#[cfg(feature = "pqz")]
+pub(super) fn pqz_pool_fields(name: &str) -> Option<&'static str> {
+    PQZ_POOL_STRUCTS.contains(&name).then_some(())?;
+    STRUCTS.iter().find(|(n, _)| *n == name).map(|(_, f)| *f)
+}
+
 /// clientkeys `pqzVerdictTypedData` (group 3f, PQZ verifier mode spec §5.1): the `PqzVerdict` a PQZ verifier UA signs, in the PQZ
 /// token's salted domain `("SCaaS PqzToken", "1", chain_id, contract, chain_uid)`, under the purpose `pqz-verdict` (a native verifier
 /// over the registry's `uaAuthDigest`, a derived one over `uaMessage`). `message.token` and `message.chainId` repeat the domain (the
@@ -1234,22 +1535,127 @@ pub fn pqz_verdict_typed_data(
     chain_uid: &[u8; 32],
     message: &Value,
 ) -> Result<TypedData> {
-    let (primary, own) = STRUCTS
-        .iter()
-        .find(|(n, _)| *n == "PqzVerdict")
-        .ok_or(Error::Argument)?;
-    let d = Def {
-        primary,
-        own: own.to_string(),
-        domains: &[P],
-        default_name: Some(P),
-        envelope: false,
-        amount: None,
-    };
-    let td = typed_data_of(&d, None, contract, chain_id, chain_uid, message)?;
+    let td = pqz_token_struct("PqzVerdict", contract, chain_id, chain_uid, message)?;
     let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
     if field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
         || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
+    {
+        return Err(Error::Argument);
+    }
+    Ok(td)
+}
+
+/// The structs of the PQZ pool with no row in the op table (PQP-0109; pqz-pool L3 Task 11): three signed by the pool's
+/// checked calls alone, and the eight whose `hashStruct` is a proof's `ctx`. `UAPqzPoolDepositHidden`, the relayed envelope,
+/// is an op.
+const PQZ_POOL_STRUCTS: [&str; 11] = [
+    "PqzPoolPublicDeposit",
+    "PqzPoolRagequitAuth",
+    "PqzPoolAspRoot",
+    "PqzPoolRagequit",
+    "PqzPoolNoteIn",
+    "PqzPoolWithdraw",
+    "PqzPoolWithdrawHidden",
+    "PqzPoolWithdrawStepA",
+    "PqzPoolWithdrawStepB",
+    "PqzPoolPayWithTax",
+    "PqzPoolLinkOpen",
+];
+
+/// Every `PqzPoolDigest` of the struct `ty` valued `v`, nested structs' included: each 64-bit lane of `w0` and `w1` below
+/// the build's set's q (`PqzPoolTypes.canonical`).
+#[cfg(feature = "pqz")]
+fn digests_canonical(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> Result<bool> {
+    let Some(fields) = types.get(ty) else {
+        return Ok(true);
+    };
+    for (n, t) in fields {
+        let x = v.get(n).ok_or(Error::Argument)?;
+        if t == "PqzPoolDigest" {
+            for w in ["w0", "w1"] {
+                let word = encode_atom("uint256", x.get(w))?;
+                let below = |l: &[u8; 8]| u64::from_be_bytes(*l) < pqz_ffi::stmt::Q;
+                if !word.as_chunks::<8>().0.iter().all(below) {
+                    return Ok(false);
+                }
+            }
+        } else if !digests_canonical(types, t, x)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Whether `v` names every field of struct `ty` of `types`, a nested struct's too (none of them is an array's element).
+fn complete(types: &BTreeMap<String, Fields>, ty: &str, v: &Value) -> bool {
+    types.get(ty).is_none_or(|fields| {
+        fields.iter().all(|(n, t)| {
+            v.get(n)
+                .is_some_and(|x| !x.is_null() && complete(types, t, x))
+        })
+    })
+}
+
+/// `Argument` unless `message`, a struct of the PQZ pool or the envelope that carries one, names every field of `td`'s type, a
+/// nested struct's too (one missing is never signed as its zero), and every lane of its `PqzPoolDigest`s is below the set's q
+/// (PQP-0008), as the token's `canonical` holds them at every entry (`PoolNotCanonical`): a struct it refuses is never signed
+/// (Codex P2-4).
+pub(crate) fn pqz_pool_form(td: &TypedData, message: &Value) -> Result<()> {
+    let primary = td.primary_type();
+    if !complete(&td.types, primary, message) {
+        return Err(Error::Argument);
+    }
+    #[cfg(feature = "pqz")]
+    if !digests_canonical(&td.types, primary, &td.message)? {
+        return Err(Error::Argument);
+    }
+    Ok(())
+}
+
+/// Op 1's `PqzAuth` in the PQZ token's salted domain, every field given by its name (one missing: `Argument`, never its
+/// zero; the domain's `token`, `chainId` and `chainUid` repeated): a hidden deposit's step 1 as its custody attestation
+/// reads it (pqz-pool L3 Task 9). It signs nothing.
+#[cfg(feature = "pqz")]
+pub(crate) fn pqz_auth_typed_data(
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    let td = scaas_typed_data("PqzAuth", Some(P), contract, chain_id, chain_uid, message)?;
+    let field = |f: &str, ty: &str| encode_atom(ty, td.message.get(f));
+    if !complete(&td.types, "PqzAuth", message)
+        || field("token", "address")? != encode_atom("address", Some(&to_hex(contract).into()))?
+        || field("chainId", "uint256")? != encode_atom("uint256", Some(&chain_id.into()))?
+        || field("chainUid", "bytes32")? != *chain_uid
+    {
+        return Err(Error::Argument);
+    }
+    Ok(td)
+}
+
+/// The PQZ pool struct `primary` (PQP-0109, clientkeys `POOL_TYPES`) in the PQZ token's salted domain `("SCaaS PqzToken", "1",
+/// chain_id, contract, chain_uid)`, every field given by its name, a nested struct's too (one missing: `Argument`, never
+/// its zero). [`TypedData::struct_hash`] is the `ctx` of the proof an unsigned
+/// struct belongs to. `chainUid` and `token` (`PqzPoolRagequitAuth`: its `op`'s) repeat the domain (the token checks them
+/// equal): another value is `Argument`, as is another struct or a value its type refuses. A signature over a signed one is a
+/// checked call's (`facade::pqz_pool`); the generic routes refuse them all.
+pub fn pqz_pool_typed_data(
+    primary: &str,
+    contract: &[u8; 20],
+    chain_id: u64,
+    chain_uid: &[u8; 32],
+    message: &Value,
+) -> Result<TypedData> {
+    if !PQZ_POOL_STRUCTS.contains(&primary) {
+        return Err(Error::Argument);
+    }
+    let td = pqz_token_struct(primary, contract, chain_id, chain_uid, message)?;
+    pqz_pool_form(&td, message)?;
+    let m = td.message.get("op").unwrap_or(&td.message);
+    if encode_atom("address", m.get("token"))?
+        != encode_atom("address", Some(&to_hex(contract).into()))?
+        || encode_atom("bytes32", m.get("chainUid"))? != *chain_uid
     {
         return Err(Error::Argument);
     }
@@ -1407,4 +1813,44 @@ pub(crate) fn typed_data_of(
     td.validate()?;
     td.message = td.canonical(d.primary, Some(message), &Cell::new(0))?;
     Ok(td)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    /// A digest looks each type's text up once and hashes each struct's `encodeType` once, however many values stand under it:
+    /// what the pass kept is what the next value gets, so a kept hash changed here changes the digest.
+    #[test]
+    fn a_type_is_looked_up_once_per_pass() {
+        let td = TypedData::from_value(serde_json::json!({
+            "types": {"S": [{"name": "v", "type": "T[]"}], "T": [{"name": "a", "type": "U[]"}],
+                "U": [{"name": "x", "type": "uint8"}]},
+            "primaryType": "S", "domain": {},
+            "message": {"v": vec![serde_json::json!({"a": [{"x": 1}, {"x": 2}]}); 1024]},
+        }))
+        .unwrap();
+        fn hashed<'a>(td: &'a TypedData, p: &Pass<'a>) -> [u8; 32] {
+            let s = td.structure(&td.primary_type, p).unwrap();
+            td.hash_struct(s, Some(&td.message), p).unwrap()
+        }
+        let p = Pass::default();
+        let own = hashed(&td, &p);
+        assert_eq!(own, td.struct_hash().unwrap());
+        // S, T, U and `uint8`; the hashes of the three structs
+        let kept = (p.at.borrow().len(), p.hashes.borrow().len());
+        assert_eq!(kept, (4, 3));
+        for s in p.at.borrow_mut().values_mut().flatten() {
+            s.1[0] ^= 1;
+        }
+        assert_ne!(hashed(&td, &p), own, "a text looked up again");
+        p.at.borrow_mut().clear();
+        assert_eq!(hashed(&td, &p), own);
+        p.at.borrow_mut().clear();
+        for h in p.hashes.borrow_mut().values_mut() {
+            h[0] ^= 1;
+        }
+        assert_ne!(hashed(&td, &p), own, "a type hashed again");
+    }
 }

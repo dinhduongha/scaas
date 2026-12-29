@@ -10,7 +10,8 @@ import {DeployBase} from "./DeployBase.sol";
 /// env: PRIVATE_KEY (deployer; registrar mặc định), REGISTRAR (tuỳ chọn),
 ///      DEMO_SUPPLY (tuỳ chọn; 0 = không tạo token demo), DEMO_HOLDER (tuỳ chọn, nhận một nửa),
 ///      DEPLOY_SALT (tuỳ chọn; mặc định keccak256("scaas.deploy.v1"); chạy lại trên cùng chain cần salt mới),
-///      CHAIN_UID (genesis hash, chain-uids.json; tuỳ chọn; phải bằng hash block 0 của RPC, mặc định chính hash đó).
+///      CHAIN_UID (chainUid của chain-uids.json, NET-ALL-0022; tuỳ chọn; phải bằng từ dẫn xuất từ hash block 0 của RPC và
+///      chain id, mặc định chính từ đó; hash block 0 thô bị từ chối).
 ///      DEPLOY_ZETHER (tuỳ chọn, true/false; mọi chain trừ Hedera; cần cờ forge trong deploy.sh, docs/networks/evm.md).
 ///      DEPLOY_WRAPPED (optional, true/false): the `WRAPPED` release too (GD-12). DEPLOY_REGULATED (optional, true/false):
 ///      the regulated releases (`_deployRegulated`: kinds 8 and 9, enabled; plan T28) and the canonical ComplianceRegistry
@@ -62,5 +63,21 @@ contract Deploy is DeployBase {
         _writeBook(uid, book, out);
         _writeReleases();
         console.log(out);
+    }
+
+    /// The PQZ continuation (pqz-pool L2 Task 27, PWR-0016 "A fresh deployment"): `forge script script/Deploy.s.sol --sig
+    /// 'continuePqz()'` with PRIVATE_KEY (the factory's admin) and TOKEN_FACTORY (the book's `token_factory`): each PQZ kind
+    /// the factory's catalogue lacks, under the publish-order guard; kind 5 once a proven PQZ key is on the line. The book is
+    /// not rewritten: the run prints the JSON of what it published. Broadcast with `--slow --skip-simulation`: forge's replay
+    /// has no PQZ precompile and no stub of it (`PqzChainWords`); each transaction's gas is then the node's own estimate.
+    function continuePqz() external {
+        uint256 pk = vm.envUint("PRIVATE_KEY");
+        OpenFactory f = OpenFactory(vm.envAddress("TOKEN_FACTORY"));
+        _setup();
+        require(f.chainUid() == uid, "TOKEN_FACTORY: not a factory of this chain");
+        vm.startBroadcast(pk);
+        _continuePqz(f);
+        vm.stopBroadcast();
+        console.log(vm.serializeBytes32("deploy", "chain_uid", uid));
     }
 }

@@ -1,0 +1,7 @@
+### NET-ICP-0012 — ICP: each canister keeps a certified hash-chained log in the ICRC-3 form; it is the event feed and the proof of an outcome
+- old: — · status: current · owner: no · date: 2026-12-03 · normative: networks/icp.md#NET-ICP-0012 · superseded-by: —
+
+**Rule.** Every state change appends one block (ICRC-3 value encoding, `phash`, the canister's time, the block type, the named fields). The canister's certified data is the root hash of a tree holding the last block's index and hash, so `icrc3_get_tip_certificate` proves the tip under the root key and the hash chain proves every block below it. A token writes the standard ICRC-1 block types unchanged for native moves and SCaaS block types, named in `icrc3_supported_block_types`, for `payment_settled`, `ua_transfer` and every signed entry; only the SCaaS types carry `digest`, `from`, `lane` and `nonce`. The registry writes `registered` with `popHash`. A refused operation writes no block. `op_block(digest)` is a lookup for a positive answer, never evidence of absence. Blocks stay in the canister's stable memory; no archive canister in this round. Status: SPECIFIED.
+**Why.** ICP has no event logs and keeps a call's status for minutes only; a certified log gives the indexer a feed no endpoint can forge and gives the node the outcome of a job after its status is gone.
+**Cost if wrong.** The log's storage grows with use (prepaid by each writer); a token that outgrows one canister needs an archive design later.
+**Source.** `docs/superpowers/specs/2026-12-03-ua-icp-design.md` spec §0 row I27; §8.

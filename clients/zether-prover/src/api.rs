@@ -12,10 +12,10 @@
 //! unless the crate is built with feature `hazmat` (off by default and in every wasm build; tests, the vector tools and
 //! ua-rs's `vectors` turn it on) until they take proven state (ua-rs-sign T14b).
 
-use ark_ff::{UniformRand, Zero};
+use ark_ff::{PrimeField, Zero};
 use rand_core::{CryptoRng, OsRng, RngCore};
 use serde_json::{json, Value};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::abi::{self, Tok};
 use crate::bulletproofs::Gens;
@@ -32,9 +32,13 @@ use crate::elgamal::{
 
 /// Largest wasm table without `allowLargeTable` (2^24 entries, 256 MiB).
 const WASM_TABLE_BITS_DEFAULT_MAX: u32 = 24;
-use crate::envelope::{self, MetaTx, UAMetaTx};
+use crate::envelope::{self, MetaTx, NamedAuditor, UAMetaTx};
 use crate::keys::{seed_from_mnemonic, ZetherKey};
 use crate::schnorr;
+use crate::tax::{Block, W64};
+use crate::tax_build::{EnvelopeTo, PayRef, Role};
+use crate::tax_proof::{self, TaxPayment};
+use crate::tax_state::{self, Receiver, TaxedEntry, TokenAt};
 use crate::typed;
 use crate::zether::{
     self, Binding, BurnStatement, Header, MultiTransferProof, MultiTransferStatement, TransferMode,
@@ -60,6 +64,15 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```compile_fail,E0603",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```compile_fail,E0603",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
 #[cfg_attr(
@@ -78,9 +91,18 @@ type R<T> = Result<T, String>;
     doc = "```",
     doc = "```no_run",
     doc = "let _ = zether_prover::schnorr::open_sender::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::zether::open_memo::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::sign_with_k::<zether_prover::curve::Bls12381>;",
+    doc = "```",
+    doc = "```no_run",
+    doc = "let _ = zether_prover::schnorr::auditor_pop_with_k::<zether_prover::curve::Bls12381>;",
     doc = "```"
 )]
-pub const HAZMAT: [&str; 9] = [
+pub const HAZMAT: [&str; 13] = [
     "decrypt",
     "decryptPending",
     "checkBalance",
@@ -90,6 +112,10 @@ pub const HAZMAT: [&str; 9] = [
     "openMemo",
     "recoverTransfer",
     "openDisclosure",
+    "proveTax",
+    "readTaxedCredit",
+    "openPayEnvelope",
+    "reopenPayEnvelope",
 ];
 
 fn e<E: std::fmt::Display>(x: E) -> String {
@@ -113,13 +139,21 @@ fn bytes(v: &Value, k: &str) -> R<Vec<u8>> {
     hex::decode(s.strip_prefix("0x").unwrap_or(s)).map_err(|_| format!("`{k}` is not hex"))
 }
 
+/// Decoded straight into its array: no heap copy of a secret field (a KEM seed) is freed unwiped.
 fn fixed<const N: usize>(v: &Value, k: &str) -> R<[u8; N]> {
-    bytes(v, k)?
-        .try_into()
-        .map_err(|_| format!("`{k}` must be {N} bytes"))
+    let s = get(v, k)?
+        .as_str()
+        .ok_or_else(|| format!("`{k}` must be a hex string"))?;
+    let s = s.strip_prefix("0x").unwrap_or(s);
+    if s.len() != 2 * N {
+        return Err(format!("`{k}` must be {N} bytes"));
+    }
+    let mut o = [0u8; N];
+    hex::decode_to_slice(s, &mut o).map_err(|_| format!("`{k}` is not hex"))?;
+    Ok(o)
 }
 
-fn opt_fixed<const N: usize>(v: &Value, k: &str) -> R<[u8; N]> {
+pub(crate) fn opt_fixed<const N: usize>(v: &Value, k: &str) -> R<[u8; N]> {
     if v.get(k).is_none_or(|x| x.is_null()) {
         Ok([0u8; N])
     } else {
@@ -167,6 +201,16 @@ fn opt_num(v: &Value, k: &str) -> R<u64> {
 
 fn point<C: ZCurve>(v: &Value, k: &str) -> R<G<C>> {
     decode_point::<C>(&bytes(v, k)?).map_err(|x| format!("`{k}`: {x}"))
+}
+
+/// A public key `Y` to encrypt or shield to (core-l0 CZT-6): the identity `O` is refused (no one holds its secret, and an
+/// encryption to it is `C = [b]G` in the clear); [`decode_point`] keeps `O`, which account state needs.
+fn key_point<C: ZCurve>(v: &Value) -> R<G<C>> {
+    let y = point::<C>(v, "Y")?;
+    if y.is_zero() {
+        return Err("`Y` is the identity point: no key to encrypt to".into());
+    }
+    Ok(y)
 }
 
 /// The `key` field of a request (see the module doc).
@@ -218,7 +262,7 @@ pub(crate) fn ct_json<C: ZCurve>(c: &Ciphertext<C>) -> Value {
 /// `envelopeBinding` (relayed), or `unwrapBinding` (a direct `mtxUnshieldUnwrap`, burns only), or direct.
 /// Both at once, or `unwrapBinding` on a transfer, is refused: the token never builds such a statement. The memo word
 /// is the prove functions' (0 on a burn). `validUntilBlock` (required): the last block the token accepts the proof in
-/// (review C0-9, `TransferExpired`).
+/// (review C0-9, `TransferExpired`). A payment's named auditor is [`payment_header`]'s; a burn names none.
 fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> {
     let has = |k: &str| v.get(k).is_some_and(|x| !x.is_null());
     let binding = match (has("envelopeBinding"), has("unwrapBinding")) {
@@ -228,6 +272,9 @@ fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> 
         (false, true) => return Err("`unwrapBinding` is for `proveBurn` only".into()),
         (false, false) => Binding::Direct,
     };
+    if burn && (has("auditorUA") || has("auditorCheck")) {
+        return Err("`auditorUA` and `auditorCheck` are for a payment only".into());
+    }
     Ok(Header {
         chain_id: num(v, "chainId")?,
         chain_uid: fixed(v, "chainUid")?,
@@ -245,23 +292,60 @@ fn header(v: &Value, amount: u64, recipient: [u8; 32], burn: bool) -> R<Header> 
     })
 }
 
+/// A payment's header and the auditor it names (ABS-0001, ABS-0011), `y_aud` the key of its copies (`O`: left out):
+/// `auditorUA`, the UA of that key, and `auditorCheck` (0 to 2, absent = 0). A direct payment binds the two in header word 6;
+/// with `envelopeBinding` the word stays the envelope's, which signs them. What the token refuses is refused here, by the
+/// token's name: a copy that names nobody or another key's UA (AuditorNotListed), a field without the copy (AuditorForbidden).
+fn payment_header<C: ZCurve>(v: &Value, y_aud: &G<C>) -> R<(Header, NamedAuditor)> {
+    let mut h = header(v, 0, [0; 32], false)?;
+    let a = NamedAuditor {
+        ua: opt_fixed(v, "auditorUA")?,
+        check: u8::try_from(opt_num(v, "auditorCheck")?)
+            .ok()
+            .filter(|c| *c <= 2)
+            .ok_or("`auditorCheck` must be 0, 1 or 2 (BadAuditorCheck)")?,
+    };
+    if y_aud.is_zero() {
+        if a != NamedAuditor::default() {
+            return Err(
+                "no auditor copy: `auditorUA` and `auditorCheck` must be 0 (AuditorForbidden)"
+                    .into(),
+            );
+        }
+        return Ok((h, a));
+    }
+    if a.ua != ua_of::<C>(y_aud) {
+        return Err("`auditorUA` is not the UA of the auditor's key (AuditorNotListed)".into());
+    }
+    if h.binding == Binding::Direct {
+        h.binding = Binding::Unwrap(a.binding());
+    }
+    Ok((h, a))
+}
+
 /// BSGS parameters (`tableBits` / `boundBits`, defaults `d`), the table checked to fit (review L4): native checks free RAM
 /// (a same-size table already in memory needs nothing more, review N4); a browser tab stays at <= 2^24 (256 MiB) unless the
 /// caller opts in with `allowLargeTable`.
 pub(crate) fn bsgs_params<C: ZCurve>(v: &Value, d: BsgsParams) -> R<BsgsParams> {
+    let p = bsgs_bits(v, d)?;
+    if !cfg!(target_arch = "wasm32") && cached_table_bits::<C>() != Some(p.table_bits) {
+        check_ram(p.table_bits, mem_available()).map_err(e)?;
+    }
+    Ok(p)
+}
+
+/// [`bsgs_params`] without the device's memory: what the caller asks for alone.
+pub(crate) fn bsgs_bits(v: &Value, d: BsgsParams) -> R<BsgsParams> {
     let p = BsgsParams::new(
         opt_bits(v, "tableBits", d.table_bits)?,
         opt_bits(v, "boundBits", d.bound_bits)?,
     )
     .map_err(e)?;
-    if cfg!(target_arch = "wasm32") {
-        if p.table_bits > WASM_TABLE_BITS_DEFAULT_MAX
-            && v.get("allowLargeTable") != Some(&Value::Bool(true))
-        {
-            return Err("tableBits above 24 in wasm needs \"allowLargeTable\": true".into());
-        }
-    } else if cached_table_bits::<C>() != Some(p.table_bits) {
-        check_ram(p.table_bits, mem_available()).map_err(e)?;
+    if cfg!(target_arch = "wasm32")
+        && p.table_bits > WASM_TABLE_BITS_DEFAULT_MAX
+        && v.get("allowLargeTable") != Some(&Value::Bool(true))
+    {
+        return Err("tableBits above 24 in wasm needs \"allowLargeTable\": true".into());
     }
     Ok(p)
 }
@@ -341,8 +425,8 @@ pub(crate) fn prove_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         return Err("a COMPACT token refuses the single format (TransferEntryDisabled)".into());
     }
     let k = key_or::<C>(given, v)?;
-    let h = header(v, 0, [0; 32], false)?;
     let y_aud = y_aud::<C>(v)?;
+    let (h, auditor) = payment_header::<C>(v, &y_aud)?;
     let (st, p, w) = zether::prove_transfer(
         gens,
         &k,
@@ -364,7 +448,7 @@ pub(crate) fn prove_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
         "salt": hx(&st.header.salt),
         "record": hx(&st.record()),
-        "directCalldata": hx(&envelope::transfer_single_call(&payload, &proof, &h.beneficiary)),
+        "directCalldata": hx(&envelope::transfer_single_call(&payload, &auditor, &proof, &h.beneficiary)),
     });
     if include_witness(v) {
         out["witness"] = json!({"x": sc::<C>(&w.x), "v": sc::<C>(&w.v), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b),
@@ -392,7 +476,8 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     rng: &mut Rn,
 ) -> R<Value> {
     let k = key_or::<C>(given, v)?;
-    let h = header(v, 0, [0; 32], false)?;
+    let y_aud = y_aud::<C>(v)?;
+    let (h, auditor) = payment_header::<C>(v, &y_aud)?;
     let compact = compact_token(v)?;
     let mode = match v.get("mode").filter(|x| !x.is_null()) {
         None if compact => TransferMode::Hash,
@@ -411,7 +496,6 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         .iter()
         .map(|r| Ok((point::<C>(r, "yTo")?, num(r, "amount")?)))
         .collect::<R<Vec<_>>>()?;
-    let y_aud = y_aud::<C>(v)?;
     let d = opt_num(v, "decoyFee")?;
     if d < opt_num(v, "minDecoyFee")? {
         return Err("`decoyFee` below the token's `minDecoyFee` (DecoyFeeOutOfRange)".into());
@@ -456,14 +540,223 @@ pub(crate) fn prove_transfer_multi_with<C: ZCurve, Rn: RngCore + CryptoRng>(
         "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
         "salt": hx(&st.header.salt),
         "memo": hx(&w.memo),
-        "directCalldata": hx(&envelope::transfer_multi_call(transfer_multi_name(mode, compact), &payload, &proof, &h.beneficiary)),
+        "directCalldata": hx(&envelope::transfer_multi_call(transfer_multi_name(mode, compact), &payload, &auditor, &proof, &h.beneficiary)),
     });
     if include_witness(v) {
-        out["witness"] = json!({"x": sc::<C>(&w.x), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b), "bPrime": sc::<C>(&w.b_prime),
-            "v": w.v.iter().map(sc::<C>).collect::<Vec<_>>(), "t": w.t.iter().map(sc::<C>).collect::<Vec<_>>(),
-            "gammaV": w.gamma_v.iter().map(sc::<C>).collect::<Vec<_>>(),
-            "gammaB": sc::<C>(&w.gamma_b)});
+        out["witness"] = witness_json(&w);
     }
+    Ok(out)
+}
+
+fn witness_json<C: ZCurve>(w: &zether::MultiTransferWitness<C>) -> Value {
+    let all = |s: &[Fr<C>]| s.iter().map(sc::<C>).collect::<Vec<_>>();
+    json!({"x": sc::<C>(&w.x), "s": sc::<C>(&w.s), "b": sc::<C>(&w.b), "bPrime": sc::<C>(&w.b_prime), "v": all(&w.v),
+        "t": all(&w.t), "gammaV": all(&w.gamma_v), "gammaB": sc::<C>(&w.gamma_b)})
+}
+
+/// A decimal amount that may be too wide for its rule, which then names it (`AMOUNT_RANGE`): `2^64` is an answer, never a
+/// parse error.
+fn amount(v: &Value, k: &str) -> R<u128> {
+    match get(v, k)? {
+        Value::String(s) if !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) => {
+            Ok(s.parse().unwrap_or(u128::MAX))
+        }
+        _ => num(v, k).map(u128::from),
+    }
+}
+
+fn envelope_role(v: &Value) -> R<Role> {
+    match num(v, "role")? {
+        0 => Ok(Role::Payee),
+        1 => Ok(Role::TaxAccount),
+        _ => Err("`role` must be 0 (the payee) or 1 (the tax account)".into()),
+    }
+}
+
+/// A reference with a schema other than 0 or a body that is not empty: not the simple `PayMeta{salt, payNo}`.
+fn meta_beyond_simple(r: &Value) -> bool {
+    let schema = r.get("schema").filter(|x| !x.is_null());
+    let body = r.get("body").filter(|x| !x.is_null());
+    let zero =
+        |x: &Value| x.as_u64() == Some(0) || x.as_str().is_some_and(|s| s == "0" || s == "0x0");
+    let empty = |x: &Value| x.as_str().is_some_and(|s| s.is_empty() || s == "0x");
+    schema.is_some_and(|x| !zero(x)) || body.is_some_and(|x| !empty(x))
+}
+
+fn reference_json(r: &PayRef) -> Value {
+    json!({"salt": hx(&r.salt), "payNo": hx(&r.pay_no)})
+}
+
+/// The taxed payment from the confidential balance (spec 2026-12-22-zether-taxed-payment). Named fields: the header's as
+/// `proveTransferMulti` takes them; `terms` (`taxRateLo` … `feeFloor`), `taxClass`; `net`, `tax` and, for a hidden fee,
+/// `relayFee`, each `{ua, yTo, amount}` (the UA the payment is for and the key it is encrypted to, refused when they differ);
+/// `tokenAuditor` (the token's key, or that of the listed auditor `auditorUA` names; absent without one) and `auditor`
+/// (whether this payment carries the copies), with `auditorUA` and `auditorCheck` as a transfer's; `payId`,
+/// with `reference` `{salt, payNo}` and `envelopes` `[{role, kemVersion, kemPk}]` when one is sealed. A builder's refusal is
+/// its name alone (PTX-0012). `memo` is the stored `salt ‖ sealedMemo`. Every `amount`, `balance` and `fee` is in shielded
+/// units (an invoice's base units divided by the token's `shieldScale`).
+pub(crate) fn prove_tax_with<C: ZCurve, Rn: RngCore + CryptoRng>(
+    gens: &Gens<C>,
+    given: Option<&ZetherKey<C>>,
+    v: &Value,
+    rng: &mut Rn,
+) -> R<Value> {
+    let k = key_or::<C>(given, v)?;
+    let has = |f: &str| v.get(f).is_some_and(|x| !x.is_null());
+    if has("fee") && amount(v, "fee")? >= W64 {
+        return Err("AMOUNT_RANGE".into());
+    }
+    let token_auditor = if has("tokenAuditor") {
+        point::<C>(v, "tokenAuditor")?
+    } else {
+        G::<C>::zero()
+    };
+    let auditor = get(v, "auditor")?
+        .as_bool()
+        .ok_or("`auditor` must be a bool")?;
+    let copies = if auditor {
+        token_auditor
+    } else {
+        G::<C>::zero()
+    };
+    let (h, _) = payment_header::<C>(v, &copies)?;
+    let leg = |f: &str| -> R<([u8; 32], (G<C>, u128))> {
+        let l = get(v, f)?;
+        Ok((
+            fixed(l, "ua")?,
+            (point::<C>(l, "yTo")?, amount(l, "amount")?),
+        ))
+    };
+    let (payee, net) = leg("net")?;
+    let (tax_account, tax) = leg("tax")?;
+    let fee = has("relayFee").then(|| leg("relayFee")).transpose()?;
+    let t = get(v, "terms")?;
+    let reference = match v.get("reference").filter(|x| !x.is_null()) {
+        None => None,
+        // PTX-0011, PTX-0012: an envelope carries the simple reference alone; a schema or a body is a full `PayMeta`
+        Some(r) if meta_beyond_simple(r) => return Err("PAY_ENVELOPE_META".into()),
+        Some(r) => Some(PayRef {
+            salt: fixed(r, "salt")?,
+            pay_no: fixed(r, "payNo")?,
+        }),
+    };
+    let envelopes = match v.get("envelopes").filter(|x| !x.is_null()) {
+        None => Vec::new(),
+        Some(l) => l
+            .as_array()
+            .ok_or("`envelopes` must be an array")?
+            .iter()
+            .map(|e| {
+                Ok(EnvelopeTo {
+                    role: envelope_role(e)?,
+                    kem_version: num(e, "kemVersion")?,
+                    kem_pk: bytes(e, "kemPk")?,
+                })
+            })
+            .collect::<R<Vec<_>>>()?,
+    };
+    let p = TaxPayment {
+        block: Block {
+            payee,
+            tax_account,
+            fee_payee: fee.map_or([0; 32], |f| f.0),
+            tax_rate_lo: amount(t, "taxRateLo")?,
+            tax_floor: amount(t, "taxFloor")?,
+            tax_rate_hi: amount(t, "taxRateHi")?,
+            tax_cap: amount(t, "taxCap")?,
+            min_amt: amount(t, "minAmt")?,
+            fee_rate_lo: amount(t, "feeRateLo")?,
+            fee_floor: amount(t, "feeFloor")?,
+            pay_id: opt_fixed(v, "payId")?,
+            env_hash: [0; 32],
+        },
+        header: h.clone(),
+        tax_class: u8::try_from(num(v, "taxClass")?).map_err(|_| "`taxClass` must be 1 to 16")?,
+        payee: net,
+        tax,
+        relay_fee: fee.map(|f| f.1),
+        token_auditor,
+        auditor,
+        acc: ct::<C>(v, "acc")?,
+        balance: num(v, "balance")?,
+        reference,
+        envelopes,
+    };
+    let b = tax_proof::prove_tax(gens, &k, &p, rng).map_err(e)?;
+    let (st, w) = (&b.statement, &b.witness);
+    let pt = |p: &G<C>| hx(&encode_point::<C>(p));
+    let mut out = json!({
+        "curve": C::NAME,
+        "statement": hx(&st.encode()),
+        "proof": hx(&b.proof.encode()),
+        "entryRef": hx(&schnorr::entry_ref(h.chain_id, &h.chain_uid, &h.token, &k.ua(), h.send_counter)),
+        "salt": hx(&st.header.salt),
+        "memo": hx(&w.memo),
+        "record": hx(&st.record()),
+        "yFrom": pt(&st.y_f), "dOut": pt(&st.d_out), "cDeb": pt(&st.c_deb),
+        "legs": st.legs.iter().map(|l| json!({"yTo": pt(&l.y_t), "cOut": pt(&l.c_out), "cAud": pt(&l.c_aud),
+            "dAud": pt(&l.d_aud)})).collect::<Vec<_>>(),
+        "envHash": hx(&st.block.env_hash),
+        "envelopes": b.envelopes.iter().map(|e| json!({"role": e.role as u8, "kemVersion": e.kem_version.to_string(),
+            "envelope": hx(&e.bytes)})).collect::<Vec<_>>(),
+    });
+    if include_witness(v) {
+        out["witness"] = witness_json(w);
+    }
+    Ok(out)
+}
+
+/// `taxedEntry(entryRef)` as the view names its fields (ZTX-0023).
+fn taxed_entry(v: &Value) -> R<TaxedEntry> {
+    let t = get(v, "taxedEntry")?;
+    let flag = |k: &str| -> R<bool> {
+        get(t, k)?
+            .as_bool()
+            .ok_or_else(|| format!("`{k}` must be a bool"))
+    };
+    Ok(TaxedEntry {
+        from_ua: fixed(t, "fromUA")?,
+        send_counter: num(t, "sendCounter")?,
+        tax_class: u8::try_from(num(t, "taxClass")?).map_err(|_| "`taxClass` must fit in u8")?,
+        fee_leg: flag("feeLeg")?,
+        auditor_on: flag("auditorOn")?,
+        envelope_payee: flag("envelopePayee")?,
+        envelope_tax: flag("envelopeTax")?,
+        pay_id: fixed(t, "payId")?,
+    })
+}
+
+fn token_at(v: &Value) -> R<TokenAt> {
+    Ok(TokenAt {
+        chain_id: num(v, "chainId")?,
+        chain_uid: fixed(v, "chainUid")?,
+        token: fixed(v, "token")?,
+    })
+}
+
+/// A receiver's own leg of the payment `entryRef` (`taxedCreditAt`), from `taxedEntry` and `record` (`transferEntry`) read
+/// from state: `net`, `tax` or `relayFee` by the leg this key holds, and no other amount or rate.
+fn read_taxed_credit_json<C: ZCurve>(k: &ZetherKey<C>, v: &Value) -> R<Value> {
+    let c = tax_state::read_taxed_credit(
+        k,
+        &token_at(v)?,
+        &fixed(v, "entryRef")?,
+        &taxed_entry(v)?,
+        &bytes(v, "record")?,
+        bsgs_params::<C>(v, BsgsParams::for_target())?,
+    )
+    .map_err(e)?;
+    let (receiver, field) = match c.receiver {
+        Receiver::Payee => ("payee", "net"),
+        Receiver::TaxAccount => ("taxAccount", "tax"),
+        Receiver::FeePayee => ("feePayee", "relayFee"),
+    };
+    let mut out = json!({
+        "receiver": receiver, "entryRef": hx(&c.entry_ref), "fromUA": hx(&c.from_ua),
+        "sendCounter": c.send_counter.to_string(), "taxClass": c.tax_class, "payId": hx(&c.pay_id),
+        "payee": hx(&c.payee), "taxAccount": hx(&c.tax_account), "feePayee": c.fee_payee.map(|u| hx(&u)),
+    });
+    out[field] = json!(c.amount.to_string());
     Ok(out)
 }
 
@@ -654,7 +947,9 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     } = recovery_source::<C>(v)?;
     let h = recovery_header(v, send_counter)?;
     let salt: [u8; 16] = rec[..16].try_into().unwrap();
-    let s = zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt);
+    // early audit CZT-3: the transfer's `s` is wiped on every exit
+    let s = Zeroizing::new(zether::derive_s::<C>(&k.x, &h, &k.ua(), &salt));
+    let s = &*s;
     let g = generator::<C>();
     let d_out = g * s;
     let stride = if single { 4 * p } else { 5 * p };
@@ -669,7 +964,20 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             // calldata, commit-reveal: the keys from the payload, the amounts from the memo
             let (_, aud, ml) = zether::open_memo::<C>(&k.x, &h, &k.ua(), m).map_err(e)?;
             let ys = ys(r)?;
-            if ys.len() != ml.len() || ys.iter().zip(&ml).any(|(y, l)| ua_of::<C>(y) != l.to_ua) {
+            // zether-pool L3 Task 22 (ZAP-0053 (1)): a transfer to the pool has one receiver key, the token's
+            // `H_pool`, and the memo's `toUA_1 = 0` in place of a UA; the rebuilt record below still decides.
+            let pool = ys.len() == 1
+                && ml.len() == 1
+                && encode_point::<C>(&ys[0]) == crate::pool::h_pool_bytes(&h.chain_uid, &h.token);
+            if pool {
+                if ml[0].to_ua != [0u8; 32] {
+                    return Err(
+                        "a transfer to the pool's sink whose memo names a toUA (not 0)".into(),
+                    );
+                }
+            } else if ys.len() != ml.len()
+                || ys.iter().zip(&ml).any(|(y, l)| ua_of::<C>(y) != l.to_ua)
+            {
                 return Err("the memo's recipients are not the payload's (another key, chainUid, token or a tampered memo)".into());
             }
             (
@@ -692,7 +1000,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
                 }
                 let a = cached_table::<C>(bp.table_bits).map_err(e)?.decrypt(
                     &Ciphertext { c: c_out, d: y },
-                    &s,
+                    s,
                     bp.bound_bits,
                 );
                 legs.push((y, a.map_err(e)?));
@@ -710,7 +1018,7 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
     // under its own `t_j` on a multi-recipient leg (review C0-1); `O` when the auditor is off.
     let aud_ct = |j: usize, a: u64| {
         let t = if single {
-            s
+            *s
         } else {
             zether::derive_t::<C>(&k.x, &h, &k.ua(), &salt, j)
         };
@@ -748,16 +1056,16 @@ pub(crate) fn recover_transfer_with<C: ZCurve, Rn: RngCore + CryptoRng>(
             c_aud,
             d_aud,
         };
-        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, &s, rng).map_err(e)?));
+        cps.push(hx(&schnorr::open_sender_cp(&entry, *a, s, rng).map_err(e)?));
     }
     let legs: Vec<Value> = legs
         .iter()
         .map(|(y, a)| json!({"toUA": hx(&ua_of::<C>(y)), "yTo": hx(&encode_point::<C>(y)), "amount": a.to_string()}))
         .collect();
     Ok(json!({
-        "s": sc::<C>(&s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
+        "s": sc::<C>(s), "salt": hx(&salt), "sendCounter": send_counter, "entryRef": hx(&entry_ref), "legs": legs,
         "auditorIncluded": !y_a.is_zero(), "bundles": hx(&bundles), "commitment": hx(&keccak256(&bundles)),
-        "senderS": hx(&schnorr::open_sender::<C>(&s)), "senderCp": cps,
+        "senderS": hx(&schnorr::open_sender::<C>(s)), "senderCp": cps,
     }))
 }
 
@@ -774,13 +1082,15 @@ fn payload_record<C: ZCurve>(b: &[u8]) -> R<(Vec<u8>, Option<Vec<u8>>)> {
         }
         return Ok((r, None));
     }
-    let m = abi::word_u64(b, 112).ok_or("payload: M")? as usize;
+    // bounded as a u64 before the cast and any use (L0 M23: wasm32 read 2^32 + M as M; 4·P·M overflowed)
+    let m = abi::word_u64(b, 112).ok_or("payload: M")?;
+    if m == 0 || m > zether::MAX_RECIPIENTS as u64 {
+        return Err("payload: neither format".into());
+    }
+    let m = m as usize;
     // … ‖ be32(M) ‖ be32(decoyFee) ‖ Y_f ‖ D_out ‖ C_deb ‖ (Y_tj ‖ C_out_j ‖ C_aud_j ‖ D_aud_j)_j
     let end = 176 + 3 * p + 4 * p * m;
-    if m == 0
-        || m > zether::MAX_RECIPIENTS
-        || (b.len() != end && b.len() != end + zether::memo_len(m))
-    {
+    if b.len() != end && b.len() != end + zether::memo_len(m) {
         return Err("payload: neither format".into());
     }
     for j in 0..m {
@@ -916,12 +1226,14 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             Ok(out)
         }
         "encrypt" => {
-            let r = Fr::<C>::rand(rng);
-            Ok(ct_json::<C>(&encrypt(
-                &point::<C>(v, "Y")?,
-                num(v, "amount")?,
-                &r,
-            )))
+            // early audit CZT-5: a failed RNG is `ZError::Rng`, never `Fr::rand`'s panic
+            let mut b = Zeroizing::new([0u8; 64]);
+            rng.try_fill_bytes(&mut b[..])
+                .map_err(|_| e(crate::ZError::Rng))?;
+            let r = Fr::<C>::from_be_bytes_mod_order(&b[..]);
+            Ok(ct_json::<C>(
+                &encrypt(&key_point::<C>(v)?, num(v, "amount")?, &r).map_err(e)?,
+            ))
         }
         // BSGS on `ct` (zether-limits §4): `tableBits`/`boundBits` default to the target's
         // (wasm 22/44, native 24–26/54 by RAM). `decryptPending` defaults to 22/44 everywhere.
@@ -959,6 +1271,33 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
         "verifyTransfer" => verify_json::<C>(&gens(), v, false),
         "verifyTransferMulti" => verify_multi_json::<C>(&gens(), v),
         "verifyBurn" => verify_json::<C>(&gens(), v, true),
+        "proveTax" => prove_tax_with::<C, _>(&Gens::wide(), given, v, rng),
+        "verifyTax" => {
+            let (stmt, proof) = (bytes(v, "statement")?, bytes(v, "proof")?);
+            Ok(
+                match tax_proof::verify_tax::<C>(&Gens::wide(), &stmt, &proof) {
+                    Ok(_) => json!({"ok": true}),
+                    Err(x) => json!({"ok": false, "error": x.to_string()}),
+                },
+            )
+        }
+        "readTaxedCredit" => read_taxed_credit_json::<C>(&key(v)?, v),
+        "openPayEnvelope" => {
+            let (at, entry) = (token_at(v)?, taxed_entry(v)?);
+            let seed = Zeroizing::new(fixed::<96>(v, "kemSeed")?);
+            let (role, to) = (envelope_role(v)?, fixed::<32>(v, "recipientUA")?);
+            let (version, env) = (num(v, "kemVersion")?, bytes(v, "envelope")?);
+            let r = tax_state::open(&at, &entry, role, &to, version, &seed, &env);
+            Ok(json!({"reference": r.map(|r| reference_json(&r))}))
+        }
+        "reopenPayEnvelope" => {
+            let (at, entry) = (token_at(v)?, taxed_entry(v)?);
+            let (record, pk) = (bytes(v, "record")?, bytes(v, "kemPk")?);
+            let (version, env) = (num(v, "kemVersion")?, bytes(v, "envelope")?);
+            let (k, role) = (key(v)?, envelope_role(v)?);
+            let r = tax_state::reopen(&k, &at, &entry, &record, role, version, &pk, &env);
+            Ok(json!({"reference": r.map(|r| reference_json(&r))}))
+        }
         // The `register` PoP (UA-8 P1, portable: no chain, chainUid or registry; a Zether UA holds no PQZ key or KEM record),
         // over the typed `UARegistration` (typed-signing TS-D3); `popDigest` is the typed `UAPortableRecord` digest.
         "pop" => {
@@ -968,22 +1307,31 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 "kind": zether_kind::<C>(), "Y": hx(&k.encoded_y()), "UA": hx(&k.ua()),
                 "popDigest": hx(&schnorr::zether_record_digest::<C>(&k.ua())), "registrationDigest": hx(&rd),
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::pop_tag(), &rd)),
-                "pop": hx(&schnorr::zether_pop(&k, rng)),
+                "pop": hx(&schnorr::zether_pop(&k, rng).map_err(e)?),
             }))
         }
         // Set-auditor (CTR-ZTH-0095, spec §5.2): the new auditor's proof of possession for `setAuditorKey`, over the token's typed
         // `AuditorConsent` of this key's own UA, the epoch it takes and the token's chain word: named fields only, the digest
         // built here (never a caller's digest); `pop = R ‖ be32(z)`.
-        "auditorPop" => {
+        // `auditorListPop` (ABS-0006): the same proof for `enrolAuditorKey`, over the token's `AuditorListConsent`, no epoch;
+        // its `keyVersion` is 0, since on Zether the auditor's UA is the key.
+        "auditorPop" | "auditorListPop" => {
             let k = key(v)?;
             let (chain_id, chain_uid) = (num(v, "chainId")?, fixed::<32>(v, "chainUid")?);
             let token = fixed::<20>(v, "token")?;
-            let epoch = num32(v, "epoch")?;
-            let m = json!({"token": hx(&token), "auditor": hx(&k.ua()), "epoch": epoch, "chainUid": hx(&chain_uid)});
-            let t = crate::typed::typed_digest("AuditorConsent", chain_id, &chain_uid, &token, &m)?;
+            let mut m =
+                json!({"token": hx(&token), "auditor": hx(&k.ua()), "chainUid": hx(&chain_uid)});
+            let op = if cmd == "auditorPop" {
+                m["epoch"] = json!(num32(v, "epoch")?);
+                "AuditorConsent"
+            } else {
+                m["keyVersion"] = json!(0);
+                "AuditorListConsent"
+            };
+            let t = crate::typed::typed_digest(op, chain_id, &chain_uid, &token, &m)?;
             let d = fixed::<32>(&t, "digest")?;
             Ok(
-                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng))}),
+                json!({"digest": hx(&d), "auditor": hx(&k.ua()), "pop": hx(&schnorr::auditor_pop(&k, &d, rng).map_err(e)?)}),
             )
         }
         // A self account's owner op (roll-over, mode): `sig` is the raw R‖z of `UASig{signature: sig}` for `mtxRollOverSigned` / `mtxSetRollOverMode`.
@@ -992,7 +1340,7 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
             let d = fixed::<32>(v, "digest")?;
             Ok(json!({
                 "uaMsg": hx(&schnorr::ua_message::<C>(&schnorr::purpose_tag("zether-owner"), &d)),
-                "sig": hx(&schnorr::owner_auth(&k, &d, rng)),
+                "sig": hx(&schnorr::owner_auth(&k, &d, rng).map_err(e)?),
             }))
         }
         // The Zether UA signs every UA-ledger write (UA-6): `sig` = Schnorr by x over `ua_message(purpose, digest)`.
@@ -1005,6 +1353,8 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 fixed::<32>(v, "digest")?,
             );
             // the purposes a Zether UA signs (no `member`: the kind is SIGNING, not MEMBER; no `zether-auth`: no PQZ key); `pop` has its own command. `sig` is the raw R‖z: a token's `bytes auth` wants abi.encode(bytes(""), sig), `requireAuthorized` takes UASig{signature: sig}
+            // no `zether-pool` (zether-pool L3 Task 16, R3-4): a pool struct is signed only by ua-rs's checked calls, which
+            // take ZAP-0075's shown terms (`schnorr::sign` over the message they build), never by a purpose and a digest
             const PURPOSES: [&str; 8] = [
                 "metatx",
                 "metatx-cancel",
@@ -1021,13 +1371,13 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
                 ));
             }
             let m = schnorr::ua_message::<C>(&schnorr::purpose_tag(purpose), &d);
-            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng))}))
+            Ok(json!({"uaMsg": hx(&m), "sig": hx(&schnorr::sign(&k, &m, rng).map_err(e)?)}))
         }
         "shieldCalldata" => {
             // `mtxShield(bytes32 toUA, uint256 amount)`: the Zether key is the UA (CTR-UA-0030)
             let mut d = envelope::selector("mtxShield(bytes32,uint256)").to_vec();
             d.extend(abi::encode(&[
-                Tok::Word(ua_of::<C>(&point::<C>(v, "Y")?)),
+                Tok::Word(ua_of::<C>(&key_point::<C>(v)?)),
                 Tok::Word(abi::u256(num(v, "amount")?)),
             ]));
             Ok(json!({"calldata": hx(&d)}))
@@ -1036,19 +1386,37 @@ fn by_curve<C: ZCurve, Rn: RngCore + CryptoRng>(
     }
 }
 
-/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`.
+/// Dispatch one command. `input` is a JSON object; curve-specific commands need `"curve"`. Early audit CZT-3: every string
+/// of the parsed request (a `key`'s `x`, `seed`, `mnemonic`, `passphrase`) and of the answer is wiped before return;
+/// `input` itself is the caller's to wipe.
 pub fn call(cmd: &str, input: &str) -> R<String> {
-    let v: Value = serde_json::from_str(input).map_err(e)?;
+    let mut v: Value = serde_json::from_str(input).map_err(e)?;
     let out = match cmd {
-        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v)?,
-        _ => match get(&v, "curve")?.as_str() {
+        "envelope" | "uaEnvelope" | "typedDigest" | "namedCall" => keyless(cmd, &v),
+        _ => match get(&v, "curve").map(Value::as_str) {
             #[cfg(feature = "bn254")]
-            Some("bn254") => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng)?,
-            Some("bls12381") => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng)?,
-            _ => return Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Ok(Some("bn254")) => by_curve::<Bn254, _>(cmd, &v, None, &mut OsRng),
+            Ok(Some("bls12381")) => by_curve::<Bls12381, _>(cmd, &v, None, &mut OsRng),
+            Ok(_) => Err("curve must be \"bls12381\" (bn254 is a legacy build feature)".into()),
+            Err(x) => Err(x),
         },
     };
-    Ok(out.to_string())
+    wipe(&mut v);
+    out.map(|mut o| {
+        let s = o.to_string();
+        wipe(&mut o);
+        s
+    })
+}
+
+/// Zeroize every string of a JSON value (numbers and keys stay: no secret is a number or a field name here).
+fn wipe(v: &mut Value) {
+    match v {
+        Value::String(s) => s.zeroize(),
+        Value::Array(a) => a.iter_mut().for_each(wipe),
+        Value::Object(o) => o.values_mut().for_each(wipe),
+        _ => {}
+    }
 }
 
 /// One command of [`call`] on a parsed request with the key handed over by a custodian that holds it (ua-rs's Zether
@@ -1116,4 +1484,21 @@ fn keyless(cmd: &str, v: &Value) -> R<Value> {
         "namedCall" => typed::named_call(v)?,
         _ => return Err(format!("unknown command `{cmd}`")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    /// L0 M23: the payload's `M` is bounded as a `u64` before any use (wasm32 read `2^32 + 1` as 1; a 64-bit build
+    /// overflowed `4·P·M`).
+    #[test]
+    fn payload_m_bounded_before_use() {
+        for m in [1u64 << 62, (1 << 32) + 1, 17, 0] {
+            let mut b = vec![0u8; 176];
+            b[112 + 24..112 + 32].copy_from_slice(&m.to_be_bytes());
+            assert!(
+                super::payload_record::<crate::curve::Bls12381>(&b).is_err(),
+                "M = {m}"
+            );
+        }
+    }
 }

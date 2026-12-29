@@ -1,0 +1,93 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-21)
+# workflow pqz-gate.yml (ARCH-POS-0026), run https://github.com/dinhduongha/scaas/actions/runs/50658543980
+# dispatched by hand on pqz-pool-l2 at 81c1718e1 (pqz-pool L2 final core tree, after the F1 fix round and the
+# regenerated pool vectors 0cb255f5f); two parts per set (a, b), one runner each.
+# A post-check; nothing waits on it. Per-step logs are in the run's artifacts.
+
+### set n2048-kmax1024: PASS
+
+tree n2048-kmax1024-6d9c7de3dff32983, commit 81c1718e, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 81c1718e | 0 | 0h0m16s | -
+tbox | 81c1718e | 0 | 0h2m2s | -
+sv | 81c1718e | 0 | 0h3m52s | -
+ct | 81c1718e | 0 | 0h26m31s | -
+cth | 81c1718e | 0 | 0h7m43s | 2 ok
+ub | 81c1718e | 0 | 0h0m57s | -
+diff | 81c1718e | 0 | 1h9m43s | 3 ok
+fnv | 81c1718e | 0 | 0h6m53s | 3 ok
+vectors | 81c1718e | 0 | 0h18m38s | 11 ok
+ffi | 81c1718e | 0 | 0h21m4s | 5 ok
+rust | 81c1718e | 0 | 0h41m23s | 25 ok
+cargo | 81c1718e | 0 | 0h5m32s | 3 ok
+xcheck | 81c1718e | 0 | 0h1m14s | 2 ok
+fuzz | 81c1718e | 0 | 0h39m38s | 14 ok
+fndsa-multi | 81c1718e | 0 | 0h18m30s | 5 ok
+
+### set n2304-kmax4096: PASS
+
+tree n2304-kmax4096-6d9c7de3dff32983, commit 81c1718e, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 81c1718e | 0 | 0h0m11s | -
+tbox | 81c1718e | 0 | 0h1m27s | -
+sv | 81c1718e | 0 | 0h3m29s | -
+ct | 81c1718e | 0 | 0h17m16s | -
+cth | 81c1718e | 0 | 0h5m48s | 2 ok
+ub | 81c1718e | 0 | 0h0m38s | -
+diff | 81c1718e | 0 | 1h5m1s | 3 ok
+fnv | 81c1718e | 0 | 0h9m3s | 3 ok
+vectors | 81c1718e | 0 | 0h28m42s | 11 ok
+ffi | 81c1718e | 0 | 0h28m53s | 5 ok
+rust | 81c1718e | 0 | 0h51m29s | 25 ok
+cargo | 81c1718e | 0 | 0h7m34s | 3 ok
+xcheck | 81c1718e | 0 | 0h0m18s | 1 ok
+fuzz | 81c1718e | 0 | 0h50m0s | 14 ok
+fndsa-multi | 81c1718e | 0 | 0h23m39s | 5 ok
+
+### set n2560-kmax16384: PASS
+
+tree n2560-kmax16384-6d9c7de3dff32983, commit 81c1718e, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 81c1718e | 0 | 0h0m15s | -
+tbox | 81c1718e | 0 | 0h2m9s | -
+sv | 81c1718e | 0 | 0h5m1s | -
+ct | 81c1718e | 0 | 0h32m20s | -
+cth | 81c1718e | 0 | 0h8m41s | 2 ok
+ub | 81c1718e | 0 | 0h0m58s | -
+diff | 81c1718e | 0 | 1h48m9s | 3 ok
+fnv | 81c1718e | 0 | 0h8m50s | 3 ok
+vectors | 81c1718e | 0 | 0h27m12s | 11 ok
+ffi | 81c1718e | 0 | 0h24m34s | 5 ok
+rust | 81c1718e | 0 | 0h52m9s | 25 ok
+cargo | 81c1718e | 0 | 0h6m25s | 3 ok
+xcheck | 81c1718e | 0 | 0h0m16s | 1 ok
+fuzz | 81c1718e | 0 | 0h46m57s | 14 ok
+fndsa-multi | 81c1718e | 0 | 0h21m15s | 5 ok
+
+### set n2816-kmax65536: PASS
+
+tree n2816-kmax65536-6d9c7de3dff32983, commit 81c1718e, 2 part(s)
+
+step | commit | rc | time | parts
+--- | --- | --- | --- | ---
+kat | 81c1718e | 0 | 0h0m13s | -
+tbox | 81c1718e | 0 | 0h1m58s | -
+sv | 81c1718e | 0 | 0h4m56s | -
+ct | 81c1718e | 0 | 0h35m18s | -
+cth | 81c1718e | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+ub | 81c1718e | 0 | 0h0m49s | -
+diff | 81c1718e | 0 | 1h39m6s | 3 ok
+fnv | 81c1718e | 0 | 0h19m22s | 4 ok
+vectors | 81c1718e | 0 | 0h39m40s | 8 ok
+ffi | 81c1718e | 0 | 0h20m17s | 5 ok
+rust | 81c1718e | 0 | 1h11m20s | 25 ok
+cargo | 81c1718e | 0 | 0h0m3s | 1 ok
+xcheck | 81c1718e | - | skipped (set n2816-kmax65536 has no PQZH (set.json pqzh)) | -
+fuzz | 81c1718e | 0 | 0h23m21s | 14 ok
+fndsa-multi | 81c1718e | 0 | 0h24m9s | 5 ok

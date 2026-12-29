@@ -1,0 +1,921 @@
+SPDX-License-Identifier: MIT OR Apache-2.0
+Patch to Aerie (https://github.com/a16z/aerie) at 49b6c212c209286c536196f53618823ffdf0e899.
+Copyright (c) 2026 a16z and LayerZero Labs (upstream; LICENSE-MIT, LICENSE-APACHE of the package). This patch is
+offered under the same terms. Applied by scripts/vendor.sh install (vendor/aerie-49b6c21.VENDORED.md), in file order.
+What (plan 2026-12-13-fndsa-multi-l01 Task 5; owner ruling 2026-12-14, option a): upstream's tests on the round-3
+tree (0004), three kinds of edit, tests only; no adversarial test weakened or removed.
+- Fixtures: the honest fixtures come from falcon-rs round-3 (vendor/falcon-rs-0.4.0, feature `round3`, a workspace
+  path dependency): crates/aerie-falcon-witness/src/honest.rs (feature `honest-vectors`), the witness differential
+  test and crates/aerie/tests/facade.rs (key generation, the padded signature over SHAKE256(salt || message),
+  verification; the differential test binds its reference verification to the parameter set by key header and
+  padded length, as falcon_verify reads the degree from the key). fn-dsa stays where a test reads it: the
+  native codec differential test, and the witness differential test's check that a round-3 signature is not an
+  FN-DSA one. The fixture digests and the honest proofs' pins move with the fixtures.
+- Framing: the preprocess test that pinned SHAKE256(salt || hpk || 0x00 0x00 || message) pins SHAKE256(salt ||
+  message) (renamed fixed_mode_framing_absorbs_salt_and_message_only); the batch-vs-scalar test's message lengths
+  sit at the SHAKE256 rate boundaries of the 40-byte round-3 frame (upstream: of the 106-byte FN-DSA frame). The
+  witness target's test, an equivalence with the public helper (whose own framing oracle is the preprocess test), is
+  renamed fixed_mode_framing_matches_the_public_helper (upstream: ..._absorbs_salt_hpk_and_two_zero_bytes), and the
+  comment beside its key check says the target reads no key (review D-C2).
+- Identifiers: the literals `aerie/falcon/v1` -> `aerie/falcon/r3` and `aerie/falcon/v1p` -> `aerie/falcon/r3p`; the
+  first 16 bytes of the committed per-record fuzz seeds (falcon512-v1p, falcon1024-v1p) rewritten to the r3p magic;
+  the golden PCS sessions, the wire golden vectors and the constructed proof pin repinned. Every pin old -> new:
+  runs/2026-12-14-fndsa-multi-t5-pins.txt.
+
+diff --git a/Cargo.lock b/Cargo.lock
+index ae3d809..fc64b91 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -23,7 +23,7 @@ version = "0.2.0"
+ dependencies = [
+  "aerie-prover",
+  "aerie-verifier",
+- "fn-dsa",
++ "falcon-rs 0.4.0",
+ ]
+ 
+ [[package]]
+@@ -92,6 +92,7 @@ dependencies = [
+  "aerie-falcon-native",
+  "aerie-falcon-statement",
+  "akita-algebra",
++ "falcon-rs 0.4.0",
+  "fn-dsa",
+  "rayon",
+  "shake",
+@@ -618,6 +619,22 @@ version = "1.16.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "91622ff5e7162018101f2fea40d6ebf4a78bbe5a49736a2020649edf9693679e"
+ 
++[[package]]
++name = "falcon-rs"
++version = "0.3.1"
++dependencies = [
++ "libm",
++ "zeroize",
++]
++
++[[package]]
++name = "falcon-rs"
++version = "0.4.0"
++dependencies = [
++ "falcon-rs 0.3.1",
++ "zeroize",
++]
++
+ [[package]]
+ name = "find-msvc-tools"
+ version = "0.1.11"
+diff --git a/Cargo.toml b/Cargo.toml
+index 25cea25..ca5eeec 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -100,6 +100,8 @@ spongefish = { git = "https://github.com/arkworks-rs/spongefish", rev = "ef97413
+ 
+ dhat = "0.3.3"
+ fn-dsa = "=0.3.0"
++# the registry's round-3 Falcon for the honest fixtures (patch 0005), vendored beside this tree
++falcon-rs = { path = "../falcon-rs-0.4.0", default-features = false, features = ["round3"] }
+ hybrid-array = "0.4.12"
+ keccak = { version = "0.2.0", features = ["parallel"] }
+ libc = "0.2"
+diff --git a/crates/aerie-falcon-native/src/preprocess.rs b/crates/aerie-falcon-native/src/preprocess.rs
+index 9ce66a0..ac61ca6 100644
+--- a/crates/aerie-falcon-native/src/preprocess.rs
++++ b/crates/aerie-falcon-native/src/preprocess.rs
+@@ -552,18 +552,15 @@ mod tests {
+     }
+ 
+     fn fixed_mode_framing_for<P: FalconParams>() {
+-        // The fixed mode must keep the pinned Falcon framing:
+-        // SHAKE256(salt || hpk || 0x00 || 0x00 || message), where 0x00 is the
+-        // raw-mode domain byte and 0x00 the length byte of the empty context.
++        // The fixed mode must keep the pinned round-3 Falcon framing:
++        // SHAKE256(salt || message), with neither `hpk` nor the FN-DSA
++        // domain and context bytes.
+         let message = b"framing pin";
+         let public_key = zero_public_key::<P>();
+         let salt = [0_u8; FALCON_SALT_BYTES];
+ 
+-        let hpk = HashedVerifyingKey::derive(&public_key);
+         let mut hasher = Shake256::default();
+         hasher.update(&salt);
+-        hasher.update(hpk.as_bytes());
+-        hasher.update(&[0x00, 0x00]);
+         hasher.update(message);
+         let mut reader = hasher.finalize_xof();
+         let expected = sample_hash_words::<P>(|| {
+@@ -579,7 +576,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes() {
++    fn fixed_mode_framing_absorbs_salt_and_message_only() {
+         fixed_mode_framing_for::<Falcon512>();
+         fixed_mode_framing_for::<Falcon1024>();
+     }
+@@ -603,11 +600,12 @@ mod tests {
+     }
+ 
+     fn batch_matches_scalar_for<P: FalconParams>() {
+-        // The frame before `message` is 106 bytes. These message lengths put
+-        // the final byte immediately before, on, and after one or more
+-        // SHAKE256 rate boundaries, while the odd batch length exercises a
+-        // partial group on every backend wider than one lane.
+-        let lengths = [0, 1, 29, 30, 31, 165, 166, 167, 301, 302, 303];
++        // The frame before `message` is the 40-byte salt (round-3). These
++        // message lengths put the final byte immediately before, on, and
++        // after one or more SHAKE256 rate boundaries, while the odd batch
++        // length exercises a partial group on every backend wider than one
++        // lane.
++        let lengths = [0, 1, 95, 96, 97, 231, 232, 233, 367, 368, 369];
+         let messages = lengths
+             .iter()
+             .enumerate()
+diff --git a/crates/aerie-falcon-witness/Cargo.toml b/crates/aerie-falcon-witness/Cargo.toml
+index 01cc276..2ad8416 100644
+--- a/crates/aerie-falcon-witness/Cargo.toml
++++ b/crates/aerie-falcon-witness/Cargo.toml
+@@ -13,7 +13,7 @@ description = "Aerie constructs validated Falcon witnesses and production provin
+ [features]
+ default = []
+ test-fixtures = []
+-honest-vectors = ["dep:fn-dsa"]
++honest-vectors = ["dep:falcon-rs"]
+ parallel = [
+   "dep:rayon",
+   "aerie-falcon-native/parallel",
+@@ -24,12 +24,13 @@ parallel = [
+ aerie-falcon-native = { workspace = true, default-features = false }
+ aerie-falcon-statement = { workspace = true, default-features = false }
+ akita-algebra = { workspace = true }
+-fn-dsa = { workspace = true, optional = true }
++falcon-rs = { workspace = true, optional = true }
+ rayon = { workspace = true, optional = true }
+ shake = { workspace = true }
+ tracing = { workspace = true }
+ 
+ [dev-dependencies]
++falcon-rs = { workspace = true }
+ fn-dsa = { workspace = true }
+ 
+ [lints.rust]
+diff --git a/crates/aerie-falcon-witness/src/honest.rs b/crates/aerie-falcon-witness/src/honest.rs
+index 838dc4a..708c0f7 100644
+--- a/crates/aerie-falcon-witness/src/honest.rs
++++ b/crates/aerie-falcon-witness/src/honest.rs
+@@ -1,11 +1,11 @@
+-//! Honest FN-DSA fixtures backed by real key generation and signing.
++//! Honest round-3 Falcon fixtures backed by real key generation and signing.
+ //!
+-//! Every record here is produced by the `fn-dsa` crate: parameter-set key
+-//! generation, then FN-DSA signing in the fixed v0 mode: raw messages
+-//! (`HASH_ID_RAW`) with the empty context inside the standardized framing.
++//! Every record here is produced by `falcon-rs` round-3 (the registry's
++//! Falcon, patch `0005-round3-fixtures`): round-3 key generation, then the
++//! padded round-3 signature over `HashToPoint(SHAKE256(salt || message))`.
+ //! Signing yields canonical fixture inputs. Native verification occurs when
+ //! deriving direct or prepared arithmetic witnesses. This module is the only
+-//! fixture source permitted to score the honest-FN-DSA-vectors obligation
++//! fixture source permitted to score the honest-vectors obligation
+ //! used by the constructed fixtures.
+ //!
+ //! Randomness is a seeded SHAKE256 stream so fixtures are reproducible.
+@@ -18,11 +18,7 @@ use aerie_falcon_native::{
+     source::{CanonicalPublicKeyBytes, CanonicalSignatureBytes},
+     Falcon1024, Falcon512,
+ };
+-use fn_dsa::{
+-    sign_key_size, signature_size, vrfy_key_size, CryptoRng, DomainContext, KeyPairGenerator,
+-    KeyPairGenerator1024, KeyPairGenerator512, RngCore, SigningKey, SigningKey1024, SigningKey512,
+-    HASH_ID_RAW,
+-};
++use falcon::round3::{falcon as r3, shake::InnerShake256Context};
+ #[cfg(feature = "parallel")]
+ use rayon::prelude::*;
+ use shake::{
+@@ -34,18 +30,13 @@ use crate::{
+     AggregationRecord, AggregationStatement, AggregationWitness, DirectRow, ProductionError,
+ };
+ 
+-/// The protocol fixes the empty FN-DSA context; honest fixtures sign
+-/// under it so the standardized framing matches the aggregate verifier's.
+-const EMPTY_CONTEXT: &[u8] = b"";
+-
+-/// Deterministic SHAKE256-backed randomness for reproducible fixtures.
++/// Deterministic SHAKE256 stream for reproducible fixtures.
+ ///
+-/// Implements the `rand_core` traits `fn-dsa` requires. The stream is
+-/// keyed by a fixture seed and a record index, so records are independent
+-/// and parallel construction is stable.
++/// The stream is keyed by a fixture seed and a record index, so records are
++/// independent and parallel construction is stable. It gives the round-3
++/// key-generation seed, the 40-byte salt and the sampler seed, in that order.
+ struct FixtureRng {
+     stream: Shake256Reader,
+-    supplied_salt: Option<[u8; 40]>,
+ }
+ 
+ impl FixtureRng {
+@@ -56,65 +47,28 @@ impl FixtureRng {
+         hasher.update(&record_index.to_le_bytes());
+         Self {
+             stream: hasher.finalize_xof(),
+-            supplied_salt: None,
+         }
+     }
+ 
+-    fn supply_salt(&mut self, salt: [u8; 40]) {
+-        self.supplied_salt = Some(salt);
++    fn bytes<const N: usize>(&mut self) -> [u8; N] {
++        let mut out = [0_u8; N];
++        self.stream.read(&mut out);
++        out
+     }
+ }
+ 
+-impl RngCore for FixtureRng {
+-    fn next_u32(&mut self) -> u32 {
+-        let mut word = [0_u8; 4];
+-        self.stream.read(&mut word);
+-        u32::from_le_bytes(word)
+-    }
+-
+-    fn next_u64(&mut self) -> u64 {
+-        let mut word = [0_u8; 8];
+-        self.stream.read(&mut word);
+-        u64::from_le_bytes(word)
+-    }
+-
+-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+-        if let (Some(salt), 40) = (self.supplied_salt, dest.len()) {
+-            // fn-dsa requests the 40-byte nonce before each signing attempt,
+-            // then draws a separate 56-byte sampler seed. Keep retries on
+-            // the caller's nonce while leaving sampler randomness intact.
+-            dest.copy_from_slice(&salt);
+-        } else {
+-            self.stream.read(dest);
+-        }
+-    }
+-
+-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), fn_dsa::RngError> {
+-        self.fill_bytes(dest);
+-        Ok(())
+-    }
+-}
+-
+-impl CryptoRng for FixtureRng {}
+-
+-/// Reference signer and deterministic fixture domains for a parameter set.
++/// Deterministic fixture domains for a parameter set.
+ pub trait HonestParams: aerie_falcon_native::FalconParams {
+-    type Generator: KeyPairGenerator;
+-    type Signer: SigningKey;
+     const SEED_MASK: u64;
+     const MESSAGE_PREFIX: &'static str;
+ }
+ 
+ impl HonestParams for Falcon512 {
+-    type Generator = KeyPairGenerator512;
+-    type Signer = SigningKey512;
+     const SEED_MASK: u64 = 0;
+     const MESSAGE_PREFIX: &'static str = "Aerie-Orthus honest fixture record";
+ }
+ 
+ impl HonestParams for Falcon1024 {
+-    type Generator = KeyPairGenerator1024;
+-    type Signer = SigningKey1024;
+     const SEED_MASK: u64 = 0x0400_0000_0000_0000;
+     const MESSAGE_PREFIX: &'static str = "Aerie honest Falcon-1024 fixture record";
+ }
+@@ -132,24 +86,54 @@ fn honest_record<P: HonestParams>(
+     message: Vec<u8>,
+     supplied_salt: Option<[u8; 40]>,
+ ) -> Result<DirectRecord<P>, ProductionError> {
++    let logn = P::LOGN;
+     let mut rng = FixtureRng::new(seed ^ P::SEED_MASK, record_index);
+-    let mut sign_key = vec![0_u8; sign_key_size(P::LOGN)];
+-    let mut vrfy_key = vec![0_u8; vrfy_key_size(P::LOGN)];
+-    P::Generator::default().keygen(P::LOGN, &mut rng, &mut sign_key, &mut vrfy_key);
+-    let mut signer = P::Signer::decode(&sign_key).ok_or_else(|| {
+-        ProductionError::MalformedWire("fn-dsa signing key failed to decode".to_owned())
+-    })?;
+-    if let Some(salt) = supplied_salt {
+-        rng.supply_salt(salt);
++    let mut key_stream = InnerShake256Context::new();
++    r3::shake256_init_prng_from_seed(&mut key_stream, &rng.bytes::<48>());
++    let mut sign_key = vec![0_u8; r3::falcon_privkey_size(logn)];
++    let mut vrfy_key = vec![0_u8; r3::falcon_pubkey_size(logn)];
++    let mut tmp = vec![0_u8; r3::falcon_tmpsize_keygen(logn)];
++    if r3::falcon_keygen_make(
++        &mut key_stream,
++        logn,
++        &mut sign_key,
++        Some(&mut vrfy_key),
++        &mut tmp,
++    ) != 0
++    {
++        return Err(ProductionError::MalformedWire(
++            "round-3 key generation failed".to_owned(),
++        ));
+     }
+-    let mut signature = vec![0_u8; signature_size(P::LOGN)];
+-    signer.sign(
+-        &mut rng,
+-        &DomainContext(EMPTY_CONTEXT),
+-        &HASH_ID_RAW,
+-        &message,
++    // The salt is drawn even when the caller supplies one, so a record's
++    // sampler seed does not depend on the salt mode.
++    let drawn_salt = rng.bytes::<40>();
++    let salt = supplied_salt.unwrap_or(drawn_salt);
++    let mut hash = InnerShake256Context::new();
++    r3::shake256_init(&mut hash);
++    r3::shake256_inject(&mut hash, &salt);
++    r3::shake256_inject(&mut hash, &message);
++    let mut sampler = InnerShake256Context::new();
++    r3::shake256_init_prng_from_seed(&mut sampler, &rng.bytes::<48>());
++    let mut signature = vec![0_u8; r3::falcon_sig_padded_size(logn)];
++    let mut signature_len = signature.len();
++    let mut tmp = vec![0_u8; r3::falcon_tmpsize_signdyn(logn)];
++    if r3::falcon_sign_dyn_finish(
++        &mut sampler,
+         &mut signature,
+-    );
++        &mut signature_len,
++        r3::FALCON_SIG_PADDED,
++        &sign_key,
++        &mut hash,
++        &salt,
++        &mut tmp,
++    ) != 0
++        || signature_len != signature.len()
++    {
++        return Err(ProductionError::MalformedWire(
++            "round-3 signing failed".to_owned(),
++        ));
++    }
+     let public_key = CanonicalPublicKeyBytes::<P>::parse(&vrfy_key)?;
+     let signature = CanonicalSignatureBytes::<P>::parse(&signature)?;
+     Ok(DirectRecord::<P>::new(public_key, signature, message))
+@@ -240,10 +224,10 @@ mod tests {
+ 
+     use super::*;
+ 
+-    const FIXTURE_512_PER_RECORD: &str = "21170d44e8e8c000911c954dbbafa079";
+-    const FIXTURE_512_COMMON: &str = "d1367aab3f6f655404d082fdd44e0c75";
+-    const FIXTURE_1024_PER_RECORD: &str = "6d09356bb6ac1d0b31cf0e0e45bb51e3";
+-    const FIXTURE_1024_COMMON: &str = "cef102362b1568497a6b49009f5ecd48";
++    const FIXTURE_512_PER_RECORD: &str = "481b403a25598d7102d16f6d9b7a9dda";
++    const FIXTURE_512_COMMON: &str = "bba0a04f61c416e0115de8bf73712d23";
++    const FIXTURE_1024_PER_RECORD: &str = "38143214a7dfe270add24ae38736b12e";
++    const FIXTURE_1024_COMMON: &str = "73d177c328e47e158c7c5bd1b5bd0ab0";
+ 
+     fn honest_fixture_digest<P: HonestParams>(salt_mode: SaltMode) -> String {
+         let (statement, witness) =
+diff --git a/crates/aerie-falcon-witness/src/native/target.rs b/crates/aerie-falcon-witness/src/native/target.rs
+index d038d43..dc9b73e 100644
+--- a/crates/aerie-falcon-witness/src/native/target.rs
++++ b/crates/aerie-falcon-witness/src/native/target.rs
+@@ -63,8 +63,8 @@ mod tests {
+         assert_ne!(first.t_centered, changed_message.t_centered);
+         let wide = HashToPointTarget::<Falcon1024>::derive(&zero_record(b"message"));
+         assert_eq!(wide.t_centered().as_ref().len(), 1024);
+-        // Same framing, longer squeeze: the first 512 coefficients agree
+-        // whenever the keys hash identically, which the zero keys do not.
++        // Round-3 framing reads no key into the target (CTR-PQZ-0046); the keys
++        // still hash apart, and `hpk` binds each one in the record digest.
+         assert_ne!(
+             HashedVerifyingKey::derive(zero_record::<Falcon512>(b"").public_key()),
+             HashedVerifyingKey::derive(zero_record::<Falcon1024>(b"").public_key())
+@@ -84,7 +84,7 @@ mod tests {
+     }
+ 
+     #[test]
+-    fn fixed_mode_framing_absorbs_salt_hpk_and_two_zero_bytes() {
++    fn fixed_mode_framing_matches_the_public_helper() {
+         fixed_mode_framing_for::<Falcon512>();
+         fixed_mode_framing_for::<Falcon1024>();
+     }
+diff --git a/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs b/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs
+index cf89141..8b85b8c 100644
+--- a/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs
++++ b/crates/aerie-falcon-witness/tests/fn_dsa_differential.rs
+@@ -1,9 +1,11 @@
+-//! Differential tests against the `fn-dsa` reference implementation for both
+-//! standardized parameter sets.
++//! Differential tests against the round-3 Falcon reference (`falcon-rs`
++//! round-3, the registry's Falcon) for both parameter sets.
+ //!
+-//! Keys and signatures come from real FN-DSA key generation and signing in the
+-//! fixed raw-message, empty-context mode. Randomness is a seeded SHAKE256
+-//! stream, so the vectors are reproducible but are not security-grade keys.
++//! Keys and signatures come from real round-3 key generation and padded
++//! signing over `HashToPoint(SHAKE256(salt || message))`. Randomness is a
++//! seeded SHAKE256 stream, so the vectors are reproducible but are not
++//! security-grade keys. `fn-dsa` stays as the FN-DSA verifier the round-3
++//! signatures must not satisfy.
+ 
+ use aerie_falcon_native::{
+     params::{COMPRESSED_COEFFICIENT_BASE_BITS, FALCON_SALT_BYTES},
+@@ -15,11 +17,8 @@ use aerie_falcon_witness::native::{
+     record::DirectRecord,
+     witness::{verify_signature_native, verify_signatures_native},
+ };
+-use fn_dsa::{
+-    sign_key_size, signature_size, vrfy_key_size, CryptoRng, DomainContext, KeyPairGenerator,
+-    KeyPairGenerator1024, KeyPairGenerator512, RngCore, SigningKey, SigningKey1024, SigningKey512,
+-    VerifyingKey, VerifyingKey1024, VerifyingKey512, HASH_ID_RAW,
+-};
++use falcon::round3::{falcon as r3, shake::InnerShake256Context};
++use fn_dsa::{DomainContext, VerifyingKey, VerifyingKey1024, VerifyingKey512, HASH_ID_RAW};
+ use shake::{
+     digest::{ExtendableOutput, Update, XofReader},
+     Shake256, Shake256Reader,
+@@ -37,78 +36,93 @@ impl FixtureRng {
+         hasher.update(&index.to_le_bytes());
+         Self(hasher.finalize_xof())
+     }
+-}
+ 
+-impl RngCore for FixtureRng {
+-    fn next_u32(&mut self) -> u32 {
+-        let mut word = [0_u8; 4];
+-        self.0.read(&mut word);
+-        u32::from_le_bytes(word)
++    fn bytes<const N: usize>(&mut self) -> [u8; N] {
++        let mut out = [0_u8; N];
++        self.0.read(&mut out);
++        out
+     }
++}
+ 
+-    fn next_u64(&mut self) -> u64 {
+-        let mut word = [0_u8; 8];
+-        self.0.read(&mut word);
+-        u64::from_le_bytes(word)
++/// The round-3 reference key generator, signer, and verifier for one
++/// parameter set, and the FN-DSA verifier for the framing check.
++trait Reference: FalconParams {
++    fn keygen(rng: &mut FixtureRng) -> (Vec<u8>, Vec<u8>) {
++        let mut stream = InnerShake256Context::new();
++        r3::shake256_init_prng_from_seed(&mut stream, &rng.bytes::<48>());
++        let mut sign_key = vec![0_u8; r3::falcon_privkey_size(Self::LOGN)];
++        let mut vrfy_key = vec![0_u8; r3::falcon_pubkey_size(Self::LOGN)];
++        let mut tmp = vec![0_u8; r3::falcon_tmpsize_keygen(Self::LOGN)];
++        let rc = r3::falcon_keygen_make(
++            &mut stream,
++            Self::LOGN,
++            &mut sign_key,
++            Some(&mut vrfy_key),
++            &mut tmp,
++        );
++        assert_eq!(rc, 0, "reference key generation");
++        (sign_key, vrfy_key)
+     }
+ 
+-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+-        self.0.read(dest);
++    fn sign(sign_key: &[u8], rng: &mut FixtureRng, message: &[u8]) -> Vec<u8> {
++        let salt = rng.bytes::<40>();
++        let mut hash = InnerShake256Context::new();
++        r3::shake256_init(&mut hash);
++        r3::shake256_inject(&mut hash, &salt);
++        r3::shake256_inject(&mut hash, message);
++        let mut sampler = InnerShake256Context::new();
++        r3::shake256_init_prng_from_seed(&mut sampler, &rng.bytes::<48>());
++        let mut signature = vec![0_u8; r3::falcon_sig_padded_size(Self::LOGN)];
++        let mut len = signature.len();
++        let mut tmp = vec![0_u8; r3::falcon_tmpsize_signdyn(Self::LOGN)];
++        let rc = r3::falcon_sign_dyn_finish(
++            &mut sampler,
++            &mut signature,
++            &mut len,
++            r3::FALCON_SIG_PADDED,
++            sign_key,
++            &mut hash,
++            &salt,
++            &mut tmp,
++        );
++        assert_eq!((rc, len), (0, signature.len()), "reference signing");
++        signature
+     }
+ 
+-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), fn_dsa::RngError> {
+-        self.0.read(dest);
+-        Ok(())
++    /// `falcon_verify` reads the degree from the key's header: the
++    /// parameter set is bound here, by the key header and the padded length.
++    fn verify(vrfy_key: &[u8], signature: &[u8], message: &[u8]) -> bool {
++        if vrfy_key.first() != Some(&Self::PUBLIC_KEY_HEADER)
++            || signature.len() != r3::falcon_sig_padded_size(Self::LOGN)
++        {
++            return false;
++        }
++        let mut tmp = vec![0_u8; r3::falcon_tmpsize_verify(Self::LOGN)];
++        r3::falcon_verify(
++            signature,
++            r3::FALCON_SIG_PADDED,
++            vrfy_key,
++            message,
++            &mut tmp,
++        ) == 0
+     }
+-}
+-
+-impl CryptoRng for FixtureRng {}
+ 
+-/// The reference key generator, signer, and verifier for one parameter set.
+-trait Reference: FalconParams {
+-    fn keygen(rng: &mut FixtureRng) -> (Vec<u8>, Vec<u8>);
+-    fn sign(sign_key: &[u8], rng: &mut FixtureRng, message: &[u8]) -> Vec<u8>;
+-    fn verify(vrfy_key: &[u8], signature: &[u8], context: &[u8], message: &[u8]) -> bool;
++    fn fn_dsa_accepts(vrfy_key: &[u8], signature: &[u8], message: &[u8]) -> bool;
+ }
+ 
+ macro_rules! reference_impl {
+-    ($params:ty, $kgen:ty, $sign:ty, $vrfy:ty) => {
++    ($params:ty, $vrfy:ty) => {
+         impl Reference for $params {
+-            fn keygen(rng: &mut FixtureRng) -> (Vec<u8>, Vec<u8>) {
+-                let mut sign_key = vec![0_u8; sign_key_size(Self::LOGN)];
+-                let mut vrfy_key = vec![0_u8; vrfy_key_size(Self::LOGN)];
+-                <$kgen>::default().keygen(Self::LOGN, rng, &mut sign_key, &mut vrfy_key);
+-                (sign_key, vrfy_key)
+-            }
+-
+-            fn sign(sign_key: &[u8], rng: &mut FixtureRng, message: &[u8]) -> Vec<u8> {
+-                let mut signer = <$sign>::decode(sign_key).expect("reference signing key");
+-                let mut signature = vec![0_u8; signature_size(Self::LOGN)];
+-                signer.sign(rng, &EMPTY_CONTEXT, &HASH_ID_RAW, message, &mut signature);
+-                signature
+-            }
+-
+-            fn verify(vrfy_key: &[u8], signature: &[u8], context: &[u8], message: &[u8]) -> bool {
+-                <$vrfy>::decode(vrfy_key).is_some_and(|key| {
+-                    key.verify(signature, &DomainContext(context), &HASH_ID_RAW, message)
+-                })
++            fn fn_dsa_accepts(vrfy_key: &[u8], signature: &[u8], message: &[u8]) -> bool {
++                <$vrfy>::decode(vrfy_key)
++                    .is_some_and(|key| key.verify(signature, &EMPTY_CONTEXT, &HASH_ID_RAW, message))
+             }
+         }
+     };
+ }
+ 
+-reference_impl!(
+-    Falcon512,
+-    KeyPairGenerator512,
+-    SigningKey512,
+-    VerifyingKey512
+-);
+-reference_impl!(
+-    Falcon1024,
+-    KeyPairGenerator1024,
+-    SigningKey1024,
+-    VerifyingKey1024
+-);
++reference_impl!(Falcon512, VerifyingKey512);
++reference_impl!(Falcon1024, VerifyingKey1024);
+ 
+ struct Vector<P: FalconParams> {
+     vrfy_key: Vec<u8>,
+@@ -162,7 +176,7 @@ fn assert_agree<P: Reference>(
+ ) {
+     let degree = P::DEGREE;
+     let native = native_accepts::<P>(vrfy_key, signature, message);
+-    let reference = P::verify(vrfy_key, signature, b"", message);
++    let reference = P::verify(vrfy_key, signature, message);
+     assert_eq!(
+         native, reference,
+         "Falcon-{degree} verifier divergence on case `{case}` (record {index}): \
+@@ -180,7 +194,6 @@ fn honest_vectors_verify_natively_for<P: Reference>() {
+         assert!(P::verify(
+             &vector.vrfy_key,
+             &vector.signature,
+-            b"",
+             &vector.message
+         ));
+         let verified =
+@@ -277,10 +290,12 @@ fn tampering_rejects_for<P: Reference>() {
+         tampered[last] ^= 1;
+         assert_agree::<P>("flipped-public-key-byte", index, false, &tampered, sig, msg);
+ 
+-        // The native raw-message framing uses the empty FN-DSA context.
++        // The native framing is round-3's `salt || message`: the same bytes
++        // under FN-DSA's framing (`salt || hpk || 0x00 0x00 || message`,
++        // empty context) are not a signature.
+         assert!(
+-            !P::verify(pk, sig, b"Aerie-Orthus differential wrong context", msg),
+-            "reference verifier accepted a nonempty context (record {index})"
++            !P::fn_dsa_accepts(pk, sig, msg),
++            "FN-DSA verifier accepted a round-3 signature (record {index})"
+         );
+ 
+         // Each coefficient uses a sign bit, seven low bits, a unary high
+diff --git a/crates/aerie-falcon/fuzz/seeds/wire_pcs_proof/falcon1024-v1p b/crates/aerie-falcon/fuzz/seeds/wire_pcs_proof/falcon1024-v1p
+index 887f5b2e1f678426788c05526c946047c0a9b2bb..456df0aa510483e7e147c4dcf04f9dd1471ee851 100644
+GIT binary patch
+delta 26
+hcmaEUjrsXCX8y#~qRdqNw8Wg`{5<_4<Bj|guK}G+3l9JQ
+
+delta 26
+hcmaEUjrsXCX8y#~qRdqNw8Wg`{5<_K!;SnAuK}G~3lRVS
+
+diff --git a/crates/aerie-falcon/fuzz/seeds/wire_pcs_proof/falcon512-v1p b/crates/aerie-falcon/fuzz/seeds/wire_pcs_proof/falcon512-v1p
+index 249ac2e03668649e57240a5bf8052605b0228e83..8204a7114aa9aef0b447b4a8d98a079bbe7220e9 100644
+GIT binary patch
+delta 26
+hcmX?njrs63X8y#~qRdqNw8Wg`{5<_4<Bj|#uK|`J3Zno3
+
+delta 26
+hcmX?njrs63X8y#~qRdqNw8Wg`{5<_K!;SnVuK|`X3Z(!5
+
+diff --git a/crates/aerie-falcon/src/lib.rs b/crates/aerie-falcon/src/lib.rs
+index 55e5450..b26f76e 100644
+--- a/crates/aerie-falcon/src/lib.rs
++++ b/crates/aerie-falcon/src/lib.rs
+@@ -92,7 +92,7 @@ mod tests {
+             FalconDegree::Falcon1024.identity_bytes()[..2],
+             WIRE_VERSION.to_le_bytes()
+         );
+-        assert_eq!(PROTOCOL_DOMAIN, b"aerie/falcon/v1");
++        assert_eq!(PROTOCOL_DOMAIN, b"aerie/falcon/r3");
+         assert_eq!(PROTOCOL_STABILITY, Stability::Stable);
+     }
+ }
+diff --git a/crates/aerie-falcon/src/protocol/transport.rs b/crates/aerie-falcon/src/protocol/transport.rs
+index fdc737b..c65fc5a 100644
+--- a/crates/aerie-falcon/src/protocol/transport.rs
++++ b/crates/aerie-falcon/src/protocol/transport.rs
+@@ -368,7 +368,7 @@ mod tests {
+     #[test]
+     fn verifier_rejects_setup_record_mismatch_before_body_decode() {
+         let verifier_setup = FalconVerifierSetup::<Falcon512>::new(1).unwrap();
+-        let mut header_only = b"aerie/falcon/v1p".to_vec();
++        let mut header_only = b"aerie/falcon/r3p".to_vec();
+         header_only.extend_from_slice(&FalconDegree::Falcon512.identity_bytes());
+         header_only.extend_from_slice(&2_u64.to_le_bytes());
+         assert_eq!(header_only.len(), wire::HEADER_BYTES);
+diff --git a/crates/aerie-prover/src/protocol/transcript.rs b/crates/aerie-prover/src/protocol/transcript.rs
+index 572985c..5b3c844 100644
+--- a/crates/aerie-prover/src/protocol/transcript.rs
++++ b/crates/aerie-prover/src/protocol/transcript.rs
+@@ -395,12 +395,12 @@ mod tests {
+             verifier.ensure_complete().unwrap();
+             let golden = match degree {
+                 FalconDegree::Falcon512 => [
+-                    137, 18, 158, 134, 80, 23, 214, 161, 234, 232, 92, 211, 220, 66, 253, 24, 44,
+-                    10, 5, 169, 101, 18, 127, 21, 167, 219, 153, 48, 162, 110, 70, 151,
++                    247, 112, 225, 68, 153, 223, 13, 136, 66, 18, 174, 79, 52, 188, 33, 105, 183,
++                    128, 215, 15, 195, 173, 78, 111, 180, 105, 18, 245, 213, 248, 142, 55,
+                 ],
+                 FalconDegree::Falcon1024 => [
+-                    28, 174, 37, 182, 50, 38, 240, 249, 132, 154, 104, 79, 218, 27, 143, 63, 38,
+-                    237, 147, 186, 192, 225, 132, 247, 53, 30, 151, 94, 9, 67, 85, 237,
++                    25, 87, 251, 115, 17, 156, 97, 212, 245, 73, 148, 185, 225, 176, 232, 135, 224,
++                    149, 223, 218, 28, 222, 149, 218, 123, 89, 79, 105, 48, 174, 189, 62,
+                 ],
+             };
+             assert_eq!(prover_session, golden);
+diff --git a/crates/aerie-prover/src/protocol/transport.rs b/crates/aerie-prover/src/protocol/transport.rs
+index bc75464..76006a4 100644
+--- a/crates/aerie-prover/src/protocol/transport.rs
++++ b/crates/aerie-prover/src/protocol/transport.rs
+@@ -1004,12 +1004,12 @@ mod tests {
+     const HONEST_512: DigestFixture = DigestFixture::Honest(0x0512_d16e);
+     const HONEST_1024: DigestFixture = DigestFixture::Honest(0x1024_d16e);
+ 
+-    const PIN_512: &str = "d9917aa254074917bf6dd24009edbd34";
+-    const PIN_1024: &str = "e21ae4a69bd8b9179e3e2cda62d3e8cc";
+-    const PIN_512_LARGE: &str = "29c171d45842b1efa00e30947f022180";
+-    const PIN_1024_LARGE: &str = "50a1accf22b78d4f7b96f1e443ea3759";
+-    const PIN_512_COMMON: &str = "c43c657243f2245c7d6e03387819b0e5";
+-    const PIN_1024_COMMON: &str = "1d2a69d997f41f413751b498ce7a3fea";
+-    const PIN_512_COMMON_LARGE: &str = "bc1e87a3b4064e3068ea582589d345e1";
+-    const PIN_1024_COMMON_LARGE: &str = "004f71882d7b838fd48b43d54211c6d4";
++    const PIN_512: &str = "f87d81f45db1b6cc322ede7e240b32c5";
++    const PIN_1024: &str = "176d19c43c7ebccd73e590fc4ee5ac8a";
++    const PIN_512_LARGE: &str = "fcd040731672e0b46d341bcb33c8a10d";
++    const PIN_1024_LARGE: &str = "7a3928f9defa1a13d032511d85e01c03";
++    const PIN_512_COMMON: &str = "c5170d06c87c78029a5f89a99b8d05af";
++    const PIN_1024_COMMON: &str = "bae3bd78de237c9021aa0473250c280a";
++    const PIN_512_COMMON_LARGE: &str = "c5ff536cab3b88220a26cac1200ec244";
++    const PIN_1024_COMMON_LARGE: &str = "32f723febe5b86821d318741c9175a31";
+ 
+diff --git a/crates/aerie-prover/tests/protocol_roundtrips.rs b/crates/aerie-prover/tests/protocol_roundtrips.rs
+index 38bda22..bf8aba0 100644
+--- a/crates/aerie-prover/tests/protocol_roundtrips.rs
++++ b/crates/aerie-prover/tests/protocol_roundtrips.rs
+@@ -498,12 +498,12 @@ mod wire {
+             actual,
+             [
+                 [
+-                    186, 32, 222, 50, 55, 2, 73, 120, 76, 70, 168, 11, 51, 109, 250, 46, 223, 52,
+-                    111, 192, 108, 217, 48, 128, 156, 243, 67, 98, 205, 2, 253, 178
++                    110, 250, 229, 114, 194, 211, 166, 225, 67, 158, 2, 90, 225, 37, 125, 201, 251,
++                    135, 200, 37, 87, 114, 87, 136, 122, 90, 51, 239, 120, 195, 226, 182
+                 ],
+                 [
+-                    104, 164, 99, 134, 120, 101, 223, 99, 235, 133, 244, 202, 124, 133, 180, 208,
+-                    65, 168, 39, 142, 199, 208, 155, 14, 206, 155, 140, 80, 211, 21, 191, 103
++                    230, 36, 168, 28, 118, 84, 87, 7, 217, 48, 13, 113, 48, 166, 17, 217, 165, 55,
++                    202, 47, 62, 25, 150, 26, 171, 101, 14, 36, 161, 0, 103, 152
+                 ]
+             ]
+         );
+diff --git a/crates/aerie/Cargo.toml b/crates/aerie/Cargo.toml
+index 3496610..7bf41fa 100644
+--- a/crates/aerie/Cargo.toml
++++ b/crates/aerie/Cargo.toml
+@@ -21,7 +21,7 @@ aerie-verifier = { workspace = true }
+ aerie-prover = { workspace = true, optional = true }
+ 
+ [dev-dependencies]
+-fn-dsa = { workspace = true }
++falcon-rs = { workspace = true }
+ 
+ [lints.rust]
+ unsafe_code = "forbid"
+diff --git a/crates/aerie/tests/facade.rs b/crates/aerie/tests/facade.rs
+index 4007cb2..ba30390 100644
+--- a/crates/aerie/tests/facade.rs
++++ b/crates/aerie/tests/facade.rs
+@@ -4,86 +4,97 @@ use aerie::falcon::{
+     MalformedProof, RejectionStage, Stability, StatementMismatch, PROTOCOL_STABILITY, WIRE_VERSION,
+ };
+ use aerie::falcon::{AggregationRecord, AggregationStatement, AggregationWitness};
+-use fn_dsa::{
+-    sign_key_size, signature_size, vrfy_key_size, CryptoRng, DomainContext, KeyPairGenerator,
+-    KeyPairGenerator1024, KeyPairGenerator512, RngCore, RngError, SigningKey, SigningKey1024,
+-    SigningKey512, VerifyingKey, VerifyingKey1024, VerifyingKey512, HASH_ID_RAW, SHAKE256,
+-};
++use falcon::round3::{falcon as r3, shake::InnerShake256Context};
+ 
+ const RECORDS: usize = 4;
+-const EMPTY_CONTEXT: DomainContext = DomainContext(b"");
+ 
+ // A seeded SHAKE stream makes test keys reproducible; these keys are public fixtures.
+-struct FixtureRng(SHAKE256);
++struct FixtureRng(InnerShake256Context);
+ 
+-impl RngCore for FixtureRng {
+-    fn next_u32(&mut self) -> u32 {
+-        let mut bytes = [0; 4];
+-        self.fill_bytes(&mut bytes);
+-        u32::from_le_bytes(bytes)
++impl FixtureRng {
++    fn bytes<const N: usize>(&mut self) -> [u8; N] {
++        let mut out = [0_u8; N];
++        r3::shake256_extract(&mut self.0, &mut out);
++        out
+     }
++}
+ 
+-    fn next_u64(&mut self) -> u64 {
+-        let mut bytes = [0; 8];
+-        self.fill_bytes(&mut bytes);
+-        u64::from_le_bytes(bytes)
++/// The round-3 reference (`falcon-rs` round-3, the registry's Falcon): key
++/// generation, padded signing over `HashToPoint(SHAKE256(salt || message))`,
++/// and verification.
++trait ReferenceParams: AggregationParams {
++    fn keygen(rng: &mut FixtureRng) -> (Vec<u8>, Vec<u8>) {
++        let mut stream = InnerShake256Context::new();
++        r3::shake256_init_prng_from_seed(&mut stream, &rng.bytes::<48>());
++        let mut signing_key = vec![0; r3::falcon_privkey_size(Self::LOGN)];
++        let mut public_key = vec![0; r3::falcon_pubkey_size(Self::LOGN)];
++        let mut tmp = vec![0; r3::falcon_tmpsize_keygen(Self::LOGN)];
++        let rc = r3::falcon_keygen_make(
++            &mut stream,
++            Self::LOGN,
++            &mut signing_key,
++            Some(&mut public_key),
++            &mut tmp,
++        );
++        assert_eq!(rc, 0, "reference key generation");
++        (signing_key, public_key)
+     }
+ 
+-    fn fill_bytes(&mut self, dest: &mut [u8]) {
+-        self.0.extract(dest);
++    fn sign(signing_key: &[u8], rng: &mut FixtureRng, message: &[u8]) -> Vec<u8> {
++        let salt = rng.bytes::<40>();
++        let mut hash = InnerShake256Context::new();
++        r3::shake256_init(&mut hash);
++        r3::shake256_inject(&mut hash, &salt);
++        r3::shake256_inject(&mut hash, message);
++        let mut sampler = InnerShake256Context::new();
++        r3::shake256_init_prng_from_seed(&mut sampler, &rng.bytes::<48>());
++        let mut signature = vec![0; r3::falcon_sig_padded_size(Self::LOGN)];
++        let mut len = signature.len();
++        let mut tmp = vec![0; r3::falcon_tmpsize_signdyn(Self::LOGN)];
++        let rc = r3::falcon_sign_dyn_finish(
++            &mut sampler,
++            &mut signature,
++            &mut len,
++            r3::FALCON_SIG_PADDED,
++            signing_key,
++            &mut hash,
++            &salt,
++            &mut tmp,
++        );
++        assert_eq!((rc, len), (0, signature.len()), "reference signing");
++        signature
+     }
+ 
+-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), RngError> {
+-        self.fill_bytes(dest);
+-        Ok(())
++    fn verify(public_key: &[u8], signature: &[u8], message: &[u8]) -> bool {
++        let mut tmp = vec![0; r3::falcon_tmpsize_verify(Self::LOGN)];
++        r3::falcon_verify(
++            signature,
++            r3::FALCON_SIG_PADDED,
++            public_key,
++            message,
++            &mut tmp,
++        ) == 0
+     }
+ }
+ 
+-impl CryptoRng for FixtureRng {}
+-
+-trait ReferenceParams: AggregationParams {
+-    type Generator: KeyPairGenerator;
+-    type Signer: SigningKey;
+-    type Verifier: VerifyingKey;
+-}
+-
+-impl ReferenceParams for Falcon512 {
+-    type Generator = KeyPairGenerator512;
+-    type Signer = SigningKey512;
+-    type Verifier = VerifyingKey512;
+-}
++impl ReferenceParams for Falcon512 {}
+ 
+-impl ReferenceParams for Falcon1024 {
+-    type Generator = KeyPairGenerator1024;
+-    type Signer = SigningKey1024;
+-    type Verifier = VerifyingKey1024;
+-}
++impl ReferenceParams for Falcon1024 {}
+ 
+ fn honest_batch_and_rejections<P: ReferenceParams>(other_proof: Option<&[u8]>) -> Vec<u8> {
+-    let mut stream = SHAKE256::new();
+-    stream.inject(b"aerie/falcon/facade/v1");
+-    stream.inject(P::NAME.as_bytes());
+-    stream.flip();
++    let mut stream = InnerShake256Context::new();
++    r3::shake256_init(&mut stream);
++    r3::shake256_inject(&mut stream, b"aerie/falcon/facade/v1");
++    r3::shake256_inject(&mut stream, P::NAME.as_bytes());
++    r3::shake256_flip(&mut stream);
+     let mut rng = FixtureRng(stream);
+     let mut records = Vec::with_capacity(RECORDS);
+     let mut signatures = Vec::with_capacity(RECORDS);
+     for index in 0..RECORDS {
+-        let mut signing_key = vec![0; sign_key_size(P::LOGN)];
+-        let mut public_key = vec![0; vrfy_key_size(P::LOGN)];
+-        P::Generator::default().keygen(P::LOGN, &mut rng, &mut signing_key, &mut public_key);
++        let (signing_key, public_key) = P::keygen(&mut rng);
+         let message = format!("{} facade record {index}", P::NAME).into_bytes();
+-        let mut signer = P::Signer::decode(&signing_key).expect("reference signing key");
+-        let mut signature = vec![0; signature_size(P::LOGN)];
+-        signer.sign(
+-            &mut rng,
+-            &EMPTY_CONTEXT,
+-            &HASH_ID_RAW,
+-            &message,
+-            &mut signature,
+-        );
+-        assert!(P::Verifier::decode(&public_key)
+-            .expect("reference verifying key")
+-            .verify(&signature, &EMPTY_CONTEXT, &HASH_ID_RAW, &message));
++        let signature = P::sign(&signing_key, &mut rng, &message);
++        assert!(P::verify(&public_key, &signature, &message));
+         let public_key = CanonicalPublicKeyBytes::<P>::parse(&public_key).unwrap();
+         let signature = CanonicalSignatureBytes::<P>::parse(&signature).unwrap();
+         records.push(AggregationRecord::new(public_key, message).unwrap());
+@@ -153,16 +164,11 @@ fn honest_batch_and_rejections<P: ReferenceParams>(other_proof: Option<&[u8]>) -
+ 
+     // The replacement signature is canonical but authenticates another record.
+     signatures[0] = signatures[1].clone();
+-    assert!(
+-        !P::Verifier::decode(statement.public_keys()[0].as_bytes().as_ref())
+-            .unwrap()
+-            .verify(
+-                signatures[0].as_bytes().as_ref(),
+-                &EMPTY_CONTEXT,
+-                &HASH_ID_RAW,
+-                &statement.messages()[0],
+-            )
+-    );
++    assert!(!P::verify(
++        statement.public_keys()[0].as_bytes().as_ref(),
++        signatures[0].as_bytes().as_ref(),
++        &statement.messages()[0],
++    ));
+     let invalid_witness = AggregationWitness::new(signatures).unwrap();
+     let error = prove_aggregate(&setup, &statement, &invalid_witness).unwrap_err();
+     assert!(matches!(error, Error::InvalidStatement(_)), "{error:?}");

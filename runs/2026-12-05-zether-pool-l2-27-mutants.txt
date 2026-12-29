@@ -1,0 +1,6 @@
+# 27 mutants at commit 4de27ec70 (name | outcome | test)
+wd-fee-not-subtracted | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolInvariant.t.sol' --match-test 'invariant_shieldPoolBacksTotal'
+rq-public-total-not-lowered | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolInvariant.t.sol' --match-test 'invariant_shieldPoolBacksTotal'
+dp-total-not-raised | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolInvariant.t.sol' --match-test 'invariant_shieldPoolBacksTotal'
+inv-live-notes-left-out | killed | ../../scripts/capped forge test --match-path 'test/zether/pool/PoolInvariant.t.sol' --match-test 'invariant_poolConserves'
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

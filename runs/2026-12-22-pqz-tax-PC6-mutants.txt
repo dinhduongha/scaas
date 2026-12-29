@@ -1,0 +1,7 @@
+# PC6 mutants at commit 6e0fa23f9 (name | outcome | test)
+the-pools-id-in-the-verdict | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_verdict_idBound'
+equal-keys-accepted | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_keyReused_eachPair'
+no-seat-for-the-tax-account | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_seats'
+terms-not-compared | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_terms_eachWord'
+shared-fee-leg-looked-for-in-other | killed | smartcontracts/evm/script/pqz/at-set.sh mutants ../../../../../scripts/capped forge test --match-path 'test/pqz/pool/PqzPoolTax.t.sol' --match-test 'test_everyForm_precompile'
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

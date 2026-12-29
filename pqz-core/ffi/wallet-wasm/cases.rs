@@ -2,7 +2,9 @@
 //! The native side of the wasm = native differential (./run.sh, TODO 3zf): rebuilds the credits of `opening.json`'s rows
 //! (pqz-vectors' `opening_file`: the same keys, seeds and digits), then one-change variants of each, and prints every case
 //! with the outcome of `pqz_ffi::opening::check_recipient` / `check_auditor` run here, natively, as JSON on stdout. The
-//! clientkeys test checks each row's fields against `opening.json` and runs every case through the wasm. UNAUDITED.
+//! clientkeys test checks each row's fields against `opening.json` and runs every case through the wasm. Also the key
+//! handle's credits (`handle`, owner ruling 2026-12-03, core-l0 F-CPZ-1): to the BIP-39 seed's own offchain-shared key, and
+//! the same leg under a neighbour key. UNAUDITED.
 use pqz_ffi::opening::{self as op, AuditorOutcome, Credit, Party, Role};
 use pqz_ffi::pqzl::{self, PK_BYTES};
 
@@ -97,6 +99,82 @@ fn flip(b: &mut [u8], i: usize) {
     b[i] ^= 1;
 }
 
+/// opening.json's `tax` rows (spec 2026-12-22-pqz-taxed-payment PTX-0022) built again here through the seal guard:
+/// `(a pool's payout, fee leg, auditor, one opening KEM key for every reader)`, each opening with its role and index.
+fn tax_rows(chain: &[u8; 32], token: &[u8; 20]) -> Vec<String> {
+    use pqz_ffi::fixture::{TAX_AMOUNTS, TAX_SEEDS};
+    use pqz_ffi::selftest::digits;
+    use pqz_ffi::tax::{Party, Payment, Source};
+    let pks: Vec<_> = TAX_SEEDS
+        .iter()
+        .map(|s| pqzl::keygen(s).expect("keygen").pk.clone())
+        .collect();
+    let uas = [[0x11u8; 32], [0x22; 32], [0x33; 32], [0xA0; 32]];
+    let mut out = vec![];
+    let forms = [
+        (false, true, true, false),
+        (false, true, true, true),
+        (false, false, false, false),
+        (true, true, true, false),
+        (true, false, false, false),
+    ];
+    let n = if pqz_ffi::stmt::pool::HAS_POOL { 5 } else { 3 };
+    for (pool, fee, aud, one) in forms.into_iter().take(n) {
+        let kems: Vec<Vec<u8>> = (0..4)
+            .map(|i| op::open_kem_pk(&[0x71 + if one { 0 } else { i }; 96]))
+            .collect();
+        let p = |i: usize| Party {
+            ua: &uas[i],
+            key_version: 3 + i as u64,
+            pk: &pks[1 + i],
+            kem_pk: &kems[i],
+        };
+        let legs: Vec<_> = (0..2 + fee as usize)
+            .map(|j| (p(j), digits(TAX_AMOUNTS[j])))
+            .collect();
+        let b = op::Sealer::new()
+            .build_tax(
+                &[if pool { 0x6F } else { 0x7F }; 32],
+                &Payment {
+                    chain_uid: chain,
+                    token,
+                    split: true,
+                    source: if pool {
+                        Source::Pool {
+                            nf: &[1; 64],
+                            salt: &[0x5A; 16],
+                        }
+                    } else {
+                        Source::Balance {
+                            pk_f: &pks[0],
+                            d_f: digits(998_880),
+                        }
+                    },
+                    legs: &legs,
+                    auditor: aud.then(|| p(3)),
+                    pay_id: &[0; 32],
+                    reference: None,
+                    envelopes: &[],
+                },
+            )
+            .expect("the guarded build");
+        let os: Vec<String> = b
+            .openings
+            .iter()
+            .map(|o| {
+                format!(
+                    "{{\"role\":{},\"leg\":{},\"opening\":{}}}",
+                    o.role as u8,
+                    o.leg,
+                    hex(&o.bytes)
+                )
+            })
+            .collect();
+        out.push(format!("[{}]", os.join(",")));
+    }
+    out
+}
+
 fn main() {
     let set = pqz_ffi::stmt::SET;
     let (chain, token, to_ua, au_ua) = ([0xC1u8; 32], [0x70u8; 20], [0x11u8; 32], [0xA0u8; 32]);
@@ -121,8 +199,8 @@ fn main() {
     let mut case = |name: String, check: &str, seed: &[u8; 96], c: &C| {
         let cr = credit(c);
         let native = match check {
-            "recipient" => outcome_r(op::check_recipient(seed, &cr)),
-            _ => outcome_a(op::check_auditor(seed, &cr)),
+            "recipient" => outcome_r(op::check_recipient(seed, &cr).expect("the check ran")),
+            _ => outcome_a(op::check_auditor(seed, &cr).expect("the check ran")),
         };
         cases.push(format!(
             "{{\"name\":\"{name}\",\"check\":\"{check}\",\"openKemSeed\":{},\"credit\":{},\"native\":{native}}}",
@@ -141,6 +219,7 @@ fn main() {
             aud.then_some(arr(&pk_a)),
             &[0x7E; 32],
         )
+        .expect("no fault")
         .expect("enc_split");
         let kem_t = op::open_kem_pk(&seed_t);
         let kem_a = op::open_kem_pk(&seed_a);
@@ -309,9 +388,77 @@ fn main() {
             );
         }
     }
+    // the key handle (F-CPZ-1): pqzKeyHandle(bip39, { chainUid, ua: toUA, version: 0 }) derives its PQZ key from the
+    // seed (K3-0002, offchain-shared: HKDF-SHA256(bip39, "scaas.ua.pq.v1", label ‖ u32 account 0 ‖ u32 index 0 ‖ chainUid ‖
+    // be64 0)) and its opening KEM key as seed_t. `handle`: an audited credit to that key; `neighbour`: the same leg to
+    // pk' = pk with one lane's low bit flipped, sealed to the same opening keys, so it is consistent under pk' (pqz-ffi given
+    // pk' accepts it) and only the holder's own pk refuses it.
+    let mut info = b"scaas.ua.pqz-mlwe.offchain-shared.v1".to_vec();
+    info.extend([0u8; 8]);
+    info.extend(chain);
+    info.extend(0u64.to_be_bytes());
+    let mut seed_h = [0u8; 32];
+    hkdf::Hkdf::<sha2::Sha256>::new(Some(b"scaas.ua.pq.v1"), &bip39)
+        .expand(&info, &mut seed_h)
+        .expect("HKDF length");
+    let pk_h = pqzl::keygen(&seed_h).expect("keygen").pk.to_vec();
+    let mut pk_n = pk_h.clone();
+    flip(&mut pk_n, 7);
+    let mut handle = vec![];
+    for (name, pk) in [("handle", &pk_h), ("neighbour", &pk_n)] {
+        let d: [u8; 16] = core::array::from_fn(|i| (i as u8 * 3 + 2) % 16);
+        let s = op::enc_split(
+            arr(&pk_f),
+            [2; 16],
+            &to_ua,
+            arr(pk),
+            d,
+            Some(arr(&pk_a)),
+            &[0x7F; 32],
+        )
+        .expect("no fault")
+        .expect("enc_split");
+        let mut c = C {
+            chain,
+            token,
+            u: s.leg.u.to_vec(),
+            to: P {
+                ua: to_ua,
+                kv: 0,
+                pk: pk.clone(),
+                kem: op::open_kem_pk(&seed_t),
+                v: s.leg.vs[0].to_vec(),
+                opening: vec![],
+            },
+            au: Some(P {
+                ua: au_ua,
+                kv: 0,
+                pk: pk_a.clone(),
+                kem: op::open_kem_pk(&seed_a),
+                v: s.leg.vs[1].to_vec(),
+                opening: vec![],
+            }),
+        };
+        c.to.opening =
+            op::seal(Role::Recipient, &credit(&c), &party(&c.to), &s.seed_leg).expect("seal O_t");
+        let a = c.au.clone().expect("auditor");
+        c.au.as_mut().expect("auditor").opening =
+            op::seal(Role::Auditor, &credit(&c), &party(&a), &s.seed_leg).expect("seal O_a");
+        let native = outcome_r(op::check_recipient(&seed_t, &credit(&c)).expect("the check ran"));
+        handle.push(format!(
+            "{{\"name\":\"{name}\",\"seed_leg\":{},\"credit\":{},\"pu\":{},\"pvt\":{},\"pva\":{},\"native\":{native}}}",
+            hex(&s.seed_leg),
+            cj(&c),
+            hex(&op::pack(&c.u)),
+            hex(&op::pack(&c.to.v)),
+            hex(&op::pack(&c.au.as_ref().expect("auditor").v)),
+        ));
+    }
     println!(
-        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"cases\":[\n{}\n]}}",
+        "{{\"set\":\"{set}\",\"pkBytes\":{PK_BYTES},\"q\":{q},\"rows\":[{}],\"handle\":[{}],\"tax\":[{}],\"cases\":[\n{}\n]}}",
         rows.join(","),
+        handle.join(","),
+        tax_rows(&chain, &token).join(","),
         cases.join(",\n")
     );
 }

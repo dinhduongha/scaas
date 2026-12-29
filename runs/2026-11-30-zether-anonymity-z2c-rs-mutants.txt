@@ -1,0 +1,6 @@
+# z2c-rs mutants at commit 1f5eb8ed7 (name | outcome | test)
+circuit: no root equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact wrong_path_unsatisfiable
+circuit: no nullifier equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact nullifier_changed_unsatisfiable
+circuit: no change-leaf equality | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact change_leaf_changed_unsatisfiable
+circuit: no change range check | killed | CARGO_INCREMENTAL=0 ../../../../scripts/capped cargo test --locked --offline -j2 --test withdraw -- --exact overspend_unsatisfiable
+4 mutants, 4 killed, 0 survived (0 killed elsewhere), 0 not loaded

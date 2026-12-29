@@ -469,7 +469,6 @@ impl Node {
             .collect();
         let mut rf = toml::Table::new();
         rf.insert("router".into(), st.router.clone().into());
-        rf.insert("min_amount".into(), 1.into());
         cfg.params.insert("relay_fee".into(), rf.into());
         cfg.params.insert("dex".into(), st.dex.clone().into());
         cfg.params
@@ -1000,12 +999,11 @@ async fn e2e_soroban_ua_mandate_pays_ua_payee() {
             ua_job(402, &st.token, "mtx_mandate_pay", args.clone(), vec![]),
         )
         .await;
-    assert_eq!(state, "dead", "{last}");
+    // what such code answers of its record is not believed, so never `dead` (NODE-LANE-0009)
+    assert_eq!(state, "consumed", "{last}");
+    let e = last["error"].as_str().unwrap();
     assert!(
-        last["error"]
-            .as_str()
-            .unwrap()
-            .contains("MANDATE_WASM_REFUSED"),
+        e.starts_with("unknown: ") && e.contains("MANDATE_WASM_REFUSED"),
         "{last}"
     );
     let tx = node

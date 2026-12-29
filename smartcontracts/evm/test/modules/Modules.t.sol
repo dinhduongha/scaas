@@ -63,9 +63,28 @@ contract ModulesTest is Test {
         this.create(_impl(k, ms, _core(k)));
     }
 
+    /// One external frame per kind: the frame's memory (every module's init code, every implementation) starts empty
+    /// for each kind (merge of dev into pqz-pool-l2: both pools' O modules in one frame went past the EVM's memory
+    /// limit, MemoryOOG). The PQZ kinds run in their own test (pqz-pool L2 Task 21: with PQP-0042's views in their O
+    /// modules the twelve kinds went past the test's gas limit, 2^33, at kind 13's last module; one transaction each).
     function test_m_constructorChecksEveryModule() public {
         for (uint256 x; x < kinds.length; ++x) {
-            uint8 k = kinds[x];
+            if (!_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
+        }
+    }
+
+    function test_m_constructorChecksEveryModule_pqz() public {
+        for (uint256 x; x < kinds.length; ++x) {
+            if (_pqz(kinds[x])) this.constructorChecksKind(kinds[x]);
+        }
+    }
+
+    function _pqz(uint8 k) internal pure returns (bool) {
+        return k == 4 || k == 5 || k == 12 || k == 13;
+    }
+
+    function constructorChecksKind(uint8 k) external {
+        {
             (address[] memory ms,) = deployKindModules(k, F, _core(k));
             uint256 n = ms.length;
             // control: the kind's own modules, in order
@@ -126,32 +145,40 @@ contract ModulesTest is Test {
         uint256 rows;
         for (uint256 x; x < kinds.length; ++x) {
             uint8 k = kinds[x];
-            string memory face = _art(string.concat(faces[k], ".sol"), faces[k]);
             string[] memory names = kindModuleNames(k);
             for (uint256 i; i < names.length; ++i) {
-                string[] memory p = vm.split(names[i], ":");
-                string memory m = _art(p[0], p[1]);
-                uint256 n;
-                for (;; ++n) {
-                    string memory e = string.concat(".storageLayout.storage[", vm.toString(n), "]");
-                    if (!vm.keyExistsJson(face, e)) break;
-                    string[4] memory f = ["label", "slot", "offset", "type"];
-                    for (uint256 j; j < 4; ++j) {
-                        string memory q = string.concat(e, ".", f[j]);
-                        assertEq(vm.parseJsonString(m, q), vm.parseJsonString(face, q), string.concat(p[1], q));
-                    }
-                }
-                assertGt(n, 0, faces[k]);
-                assertFalse(
-                    vm.keyExistsJson(m, string.concat(".storageLayout.storage[", vm.toString(n), "]")),
-                    string.concat(p[1], ": a variable past its kind's layout")
-                );
-                ++rows;
+                rows += this.layoutRows(faces[k], names[i]);
             }
         }
         // owner 2026-11-10 (group 3p): 55 -> 58, kinds 9, 11, 13 split W into W (wrap) and R (regulated)
         // owner 2026-11-13 (three-key round): 58 -> 59, kind 12 splits Q into Q and S like kind 13
-        assertEq(rows, 59, "every module of the twelve kinds");
+        // zether-pool L2 Task 14 (CTR-TOK-0030's Change of 2026-12-06): 59 -> 63, module O on kinds 2, 3, 10, 11
+        // pqz-pool L2 Task 6 (controller call 9): 63 -> 67, module O of kinds 4, 5, 12, 13
+        assertEq(rows, 67, "every module of the twelve kinds");
+    }
+
+    /// @dev `test_m_layoutEqualsTheKind`'s check of one module `name` against its kind's face `faceName`, in a frame of its
+    ///      own (memory freed per module; pqz-pool L2 Task 10: the artifacts outgrew one frame's memory): 1 row.
+    function layoutRows(string memory faceName, string memory name) external view returns (uint256) {
+        string memory face = _art(string.concat(faceName, ".sol"), faceName);
+        string[] memory p = vm.split(name, ":");
+        string memory m = _art(p[0], p[1]);
+        uint256 n;
+        for (;; ++n) {
+            string memory e = string.concat(".storageLayout.storage[", vm.toString(n), "]");
+            if (!vm.keyExistsJson(face, e)) break;
+            string[4] memory f = ["label", "slot", "offset", "type"];
+            for (uint256 j; j < 4; ++j) {
+                string memory q = string.concat(e, ".", f[j]);
+                assertEq(vm.parseJsonString(m, q), vm.parseJsonString(face, q), string.concat(p[1], q));
+            }
+        }
+        assertGt(n, 0, faceName);
+        assertFalse(
+            vm.keyExistsJson(m, string.concat(".storageLayout.storage[", vm.toString(n), "]")),
+            string.concat(p[1], ": a variable past its kind's layout")
+        );
+        return 1;
     }
 
     /// @dev `m`'s runtime with its set identity changed, at a new address: a module answering another PQZ set and nothing
@@ -221,6 +248,39 @@ contract ModulesTest is Test {
         return vm.split(sig, "(")[0];
     }
 
+    /// @dev `test_m_directCallRefused`'s calls into one module `m` (artifact `name`), in a frame of their own: memory is
+    ///      freed per module, so the walk does not run out of it (zether-pool L2 Task 14: the four O modules).
+    function directCalls(address m, string memory name) external returns (uint256 refused, uint256 exempt) {
+        string[] memory p = vm.split(name, ":");
+        string memory j =
+            vm.readFile(string.concat(vm.envOr("FOUNDRY_OUT", string("out")), "/", p[0], "/", p[1], ".json"));
+        string[] memory sigs = vm.parseJsonKeys(j, ".methodIdentifiers");
+        string[] memory pures = _pures(j);
+        for (uint256 s; s < sigs.length; ++s) {
+            bytes32 h = keccak256(bytes(sigs[s]));
+            if (_exempt(h, _nameOf(sigs[s]), pures)) {
+                ++exempt;
+                continue;
+            }
+            // 8,192 zero bytes (was 4,096): `mtxPoolPayWithTax`'s static head is over 128 words (ZPX-0010)
+            (bool ok, bytes memory ret) = m.call(bytes.concat(bytes4(h), new bytes(8192)));
+            if (
+                vm.envOr("T66B_LIST", false)
+                    && (ok || keccak256(ret) != keccak256(abi.encodeWithSelector(MetaTokenBase.NotDelegated.selector)))
+            ) {
+                emit log(string.concat("ANSWERS | ", p[1], " | ", sigs[s], " | ", ok ? "ok" : vm.toString(ret)));
+                continue;
+            }
+            assertFalse(ok, string.concat(p[1], ".", sigs[s], ": answered a direct call"));
+            assertEq(
+                ret,
+                abi.encodeWithSelector(MetaTokenBase.NotDelegated.selector),
+                string.concat(p[1], ".", sigs[s], ": NotDelegated")
+            );
+            ++refused;
+        }
+    }
+
     /// M2: every entry of every module of every kind, called directly with zero arguments, reverts `NotDelegated()`; the
     /// exempt ones (identity views, inherited `ERC20`) are the only others, and the count of each is logged.
     function test_m_directCallRefused() public {
@@ -231,35 +291,8 @@ contract ModulesTest is Test {
             (address[] memory ms,) = deployKindModules(k, F, _core(k));
             string[] memory names = kindModuleNames(k);
             for (uint256 i; i < ms.length; ++i) {
-                string[] memory p = vm.split(names[i], ":");
-                string memory j =
-                    vm.readFile(string.concat(vm.envOr("FOUNDRY_OUT", string("out")), "/", p[0], "/", p[1], ".json"));
-                string[] memory sigs = vm.parseJsonKeys(j, ".methodIdentifiers");
-                string[] memory pures = _pures(j);
-                for (uint256 s; s < sigs.length; ++s) {
-                    bytes32 h = keccak256(bytes(sigs[s]));
-                    if (_exempt(h, _nameOf(sigs[s]), pures)) {
-                        ++exempt;
-                        continue;
-                    }
-                    (bool ok, bytes memory ret) = ms[i].call(bytes.concat(bytes4(h), new bytes(2048)));
-                    if (
-                        vm.envOr("T66B_LIST", false)
-                            && (ok
-                                || keccak256(ret)
-                                    != keccak256(abi.encodeWithSelector(MetaTokenBase.NotDelegated.selector)))
-                    ) {
-                        emit log(string.concat("ANSWERS | ", p[1], " | ", sigs[s], " | ", ok ? "ok" : vm.toString(ret)));
-                        continue;
-                    }
-                    assertFalse(ok, string.concat(p[1], ".", sigs[s], ": answered a direct call"));
-                    assertEq(
-                        ret,
-                        abi.encodeWithSelector(MetaTokenBase.NotDelegated.selector),
-                        string.concat(p[1], ".", sigs[s], ": NotDelegated")
-                    );
-                    ++refused;
-                }
+                (uint256 r, uint256 e) = this.directCalls(ms[i], names[i]);
+                (refused, exempt) = (refused + r, exempt + e);
             }
         }
         emit log_named_uint("T66B-M2 | module-face entries refused", refused);

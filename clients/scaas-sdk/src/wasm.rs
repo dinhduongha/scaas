@@ -10,6 +10,7 @@
 //! secrets are numbered handles: `release(handle)` drops the binding's reference (a secret's last one zeroes it); every handle
 //! a call returns, inside a record too (each serialization makes a new one), is the app's to release. A secret's
 //! bytes cross only by the copy calls `secret_write` (the caller's `Uint8Array` zeroed before it returns) and `secret_read`.
+//! A pool's view key never crosses: its handle is a text no copy call takes, and it leaves sealed to one device (`custody.rs`).
 //!
 //! Without wasm threads only (refused below): the platform traits are `Send + Sync` and hold JS objects here, which is sound only
 //! on one thread. The serde helpers ([`handle`], the remote types) build on every target, so the derives of the records hold
@@ -74,6 +75,30 @@ pub mod handle {
     pub fn deserialize<'de, D: Deserializer<'de>, T: 'static>(d: D) -> Result<Arc<T>, D::Error> {
         let id = u32::deserialize(d)?;
         super::get(id).ok_or_else(|| serde::de::Error::custom("Argument"))
+    }
+}
+
+/// `serde(with)` for a record's `Option<Arc<T>>` field: its handle, or none.
+pub mod handle_opt {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    use std::sync::Arc;
+
+    pub fn serialize<S: Serializer, T: 'static>(
+        v: &Option<Arc<T>>,
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
+        v.as_ref().map(|v| super::put(v.clone())).serialize(s)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>, T: 'static>(
+        d: D,
+    ) -> Result<Option<Arc<T>>, D::Error> {
+        match Option::<u32>::deserialize(d)? {
+            Some(id) => super::get(id)
+                .map(Some)
+                .ok_or_else(|| serde::de::Error::custom("Argument")),
+            None => Ok(None),
+        }
     }
 }
 
@@ -161,6 +186,9 @@ thread_local! {
     pub(crate) static OPAQUE_REFUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
+#[cfg(any(feature = "zether-anon", feature = "pqz"))]
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod custody;
 #[cfg(target_arch = "wasm32")]
 mod js;
 #[cfg(target_arch = "wasm32")]

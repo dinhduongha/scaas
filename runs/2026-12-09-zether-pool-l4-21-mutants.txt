@@ -1,0 +1,14 @@
+# 21 mutants at commit 95bf588fd (name | outcome | test)
+reference-content-unchecked | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --test zether_pool_reference
+door-fee-uncompared-at-the-build | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_deposit::tests::hidden_deposit_pays_the_confirmed_door
+door-uncompared-at-the-post | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::entry_fee_and_relayer_compared_at_the_post
+raised-minimum-still-posts | killed elsewhere | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::announce_since_the_confirmation
+fee0-quote-asks-after-the-note | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib confidential::pool_ragequit::tests::change_note_exits_at_its_own_position
+5 mutants, 4 killed, 1 survived (1 killed elsewhere), 0 not loaded
+
+# raised-minimum-still-posts again: its build above was stopped by the memory cap (rc 137), so no test ran
+# 21 mutants at commit 95bf588fd (name | outcome | test)
+raised-minimum-still-posts | killed | CARGO_INCREMENTAL=0 ../../scripts/capped cargo test --locked --offline --features vault,account,wallet,zether,zether-anon,pqz,pqz-set-n2304-kmax4096,dex,admin,classical-roots,app-core,pqchat-records,near,algorand,cosmos,aptos,solana,soroban,sui,ton --lib op::tests::pool_door_tests::announce_since_the_confirmation
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded
+
+# fee0-quote-asks-after-the-note survived at 115763a41: the test did not count a gateway's announces; corrected in 95bf588fd

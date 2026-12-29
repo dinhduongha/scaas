@@ -278,6 +278,7 @@ fn sdk_config(chain_profiles: Vec<ChainProfile>) -> ProfileSdkConfig {
         runtime: RuntimeChoice::Adopt(tokio::runtime::Handle::current()),
         clock: None,
         gas_tables: vec![],
+        limits: None,
     }
 }
 
@@ -382,7 +383,7 @@ async fn events_are_the_sdks() {
 /// The fake chain at `url` as the EVM chain profile "local".
 #[cfg(feature = "evm")]
 fn local(url: String) -> ChainProfile {
-    use fake_chain::{hash_of, CHAIN_ID};
+    use fake_chain::CHAIN_ID;
     let endpoint = scaas_sdk::EndpointConfig {
         url,
         class: scaas_rpc::Class::Named,
@@ -393,7 +394,7 @@ fn local(url: String) -> ChainProfile {
         key: "local".into(),
         family: scaas_sdk::Family::Evm,
         chain_id: Some(CHAIN_ID),
-        chain_uid: hash_of(0),
+        chain_uid: fake_chain::uid(), // the derived word (NET-ALL-0022)
         rpc: vec![endpoint],
         rpc_policy: scaas_rpc::Policy::Failover,
         gateways: vec![],
@@ -406,12 +407,16 @@ fn local(url: String) -> ChainProfile {
         max_valid_secs: None,
         verifiers: vec![],
         verifier_policy: scaas_rpc::Policy::Failover,
+        #[cfg(feature = "pqz")]
+        pqz_signers: vec![],
         gas_opt_in: vec![],
         dexes: vec![],
         wrappers: vec![],
         tokens: vec![],
         l1_fee: None,
         pinned_reads: true,
+        #[cfg(feature = "zether-anon")]
+        zether_pool: None,
         disabled_kinds: vec![],
         family_params: None,
     }
@@ -503,6 +508,7 @@ async fn passphrase_required_before_any_work() {
                     SecretBytes::from_zeroizing(Zeroizing::new(key.to_vec())).unwrap(),
                 ),
                 vault_passphrase: sec(VAULT_PASS),
+                key_passphrase: None,
             })
             .await
             .map(drop),
@@ -1277,7 +1283,7 @@ async fn g9_export_import_through_sdk() {
         .await
         .unwrap();
     assert!(snapshot(&root) == snap, "the preview wrote nothing");
-    assert!(review.name() == "work" && !review.hidden() && review.seeds == 1);
+    assert!(review.name() == "work" && !review.hidden() && review.seeds() == 1);
     let choices = ImportChoices {
         confirm: vec![],
         kdf: Some(TEST_KDF),
@@ -2505,6 +2511,7 @@ async fn kl_not_opened_by_profile_platform_unlock() {
         network: "evm".into(),
         secret: Arc::new(SecretBytes::from_zeroizing(Zeroizing::new(vec![0x11; 32])).unwrap()),
         vault_passphrase: sec(VAULT_PASS),
+        key_passphrase: None,
     };
     let key = v
         .import_key_locked(req, sec("own key-lock 9 \u{fc}n\u{ef}"))
@@ -2659,6 +2666,91 @@ async fn w4_attacker_export_ops_never_sent_or_read() {
     );
 }
 
+/// OPL-0009 (S3; PQZ pool L4 Task 2): an export's `sdk.state` holds no Pending row (an `OFFCHAIN` debit whose verdict is not
+/// attached: nothing of it left the SDK), and the profile's own store keeps it. The control: the same row with its verdict
+/// attached (Ready), a Committed one (`at-request`, OPL-0005 (b)) and every other row are exported.
+#[tokio::test(flavor = "multi_thread")]
+async fn export_carries_no_pending_row() {
+    let (ups, up, _) = open_protected().await;
+    let mut st: serde_json::Value = serde_json::from_slice(&ops_state()).unwrap();
+    let row = st["ops"][0].clone();
+    for (op, verdict) in [
+        ("pending", serde_json::json!({"request": {}, "sig": {}})),
+        ("ready", serde_json::json!({"request": {}, "attached": {}})),
+        (
+            "committed",
+            serde_json::json!({"request": {"commitment": "at-request"}, "sig": {}}),
+        ),
+    ] {
+        let mut r = row.clone();
+        (r["op"], r["verdict"]) = (op.into(), verdict);
+        st["ops"].as_array_mut().unwrap().push(r);
+    }
+    let bytes = serde_json::to_vec(&st).unwrap();
+    let store = PartStore::new(up.core(), SDK).unwrap();
+    store
+        .put_if(
+            "sdk.state".into(),
+            None,
+            bytes.clone(),
+            StorePolicy::default(),
+        )
+        .await
+        .unwrap();
+    let target = tmp().join("p.scaasx").to_string_lossy().into_owned();
+    up.export(
+        ConfirmExportProfile { name: sec("work") },
+        sec(PASS),
+        sec(XPASS),
+        Some(TEST_KDF),
+        ExportTarget::Path(target.clone()),
+    )
+    .await
+    .unwrap();
+    let kept = store.get("sdk.state".into(), String::new()).await.unwrap();
+    assert_eq!(kept.unwrap().bytes, bytes, "the profile's own rows stay");
+    let review = ups
+        .import_preview(ImportSource::Path(target), sec(XPASS))
+        .await
+        .unwrap();
+    assert_eq!(review.warnings(), [scaas_sdk::OTHER_STORE]);
+    let choices = ImportChoices {
+        confirm: vec![],
+        kdf: Some(TEST_KDF),
+    };
+    let info = ups
+        .import(review, choices, sec(NEW), Some("p".into()))
+        .await
+        .unwrap();
+    let up2 = ups
+        .open(info.id, Some(ProfileUnlock::Passphrase(sec(NEW))))
+        .await
+        .unwrap();
+    let store2 = PartStore::new(up2.core(), SDK).unwrap();
+    let st = store2.get("sdk.state".into(), String::new()).await.unwrap();
+    let st: serde_json::Value = serde_json::from_slice(&st.unwrap().bytes).unwrap();
+    let ops: Vec<&str> = st["ops"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["op"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ops,
+        [
+            "op0",
+            "op1",
+            "op2",
+            "op3",
+            "op4",
+            "op5",
+            "op6",
+            "ready",
+            "committed"
+        ]
+    );
+}
+
 /// Review E-7 (plan W6): `sdk()` opens its `Sdk` with the profile's settings applied (the rules' own test: the lib's
 /// `user_profile::apply`): the lowered caps reach `Sdk::limits`; a credential reference that cannot be read keeps the `Sdk` from
 /// opening (`Argument`). Control: the same profile with no settings opens at the build's limits.
@@ -2681,7 +2773,7 @@ async fn e7_settings_applied_at_sdk() {
     // a credential reference of a chain profile this `Sdk` does not hold selects nothing; held, it must be readable
     up.set_settings(s.clone(), Some(sec(PASS))).await.unwrap();
     let sdk = up.sdk(sdk_config(vec![])).await.unwrap();
-    assert_eq!(sdk.limits().max_gas, 1000);
+    assert_eq!(sdk.limits().max_gas, Some(1000));
     let id = ups.list().await.unwrap()[0].id.clone();
     up.lock().await;
     let up = ups
@@ -2690,7 +2782,11 @@ async fn e7_settings_applied_at_sdk() {
         .unwrap();
     let mut profile = local("http://127.0.0.1:9".into());
     profile.rpc[0].label = Some("a".into());
-    assert_eq!(code(up.sdk(sdk_config(vec![profile])).await), "Argument");
+    // review B-3 (plan W7): the unset environment variable by its own code
+    assert_eq!(
+        code(up.sdk(sdk_config(vec![profile])).await),
+        "CredentialMissing"
+    );
     up.set_settings(ProfileSettings::default(), Some(sec(PASS)))
         .await
         .unwrap();
@@ -2788,10 +2884,46 @@ async fn h1_unprotected_settings_apply_only_what_strengthens() {
     second.url = serve(real.clone()).await;
     two.rpc.push(second);
     let sdk = up.sdk(sdk_config(vec![two])).await.unwrap();
-    assert!(build > 1000);
+    assert!(build.is_none_or(|b| b > 1000));
     assert_eq!(
         sdk.limits().max_gas,
-        1000,
+        Some(1000),
         "the twin: a lowered cap applies"
     );
+}
+
+/// ARCH-POS-0033: `ProfileSdkConfig::limits` replaces the profiles' limits for that `Sdk`, and the profile's settings still only
+/// lower them: a total cap of 500 under settings of 1000 stays 500 (the regular cap 7 kept); reopened with 5000, the
+/// settings' 1000. Control: `None` opens at the profiles' limits, lowered by the settings.
+#[cfg(feature = "evm")]
+#[tokio::test(flavor = "multi_thread")]
+async fn profile_sdk_config_limits_lowered_by_the_settings_only() {
+    use scaas_sdk::user_profile::ProfileSettings;
+    let (ups, up, _) = open_protected().await;
+    let mut s = ProfileSettings::default();
+    s.caps.max_gas = Some(1000);
+    up.set_settings(s, Some(sec(PASS))).await.unwrap();
+    let id = ups.list().await.unwrap()[0].id.clone();
+    let mut up = up;
+    for (given, want) in [
+        (Some((500, Some(7))), (Some(500), Some(7))),
+        (Some((5000, None)), (Some(1000), None)),
+        (None, (Some(1000), None)),
+    ] {
+        let mut c = sdk_config(vec![]);
+        c.limits = given.map(|(g, r)| scaas_sdk::Limits {
+            max_gas: Some(g),
+            max_regular_gas: r,
+            ..scaas_sdk::Limits::default()
+        });
+        let sdk = up.sdk(c).await.unwrap();
+        let l = sdk.limits();
+        assert_eq!((l.max_gas, l.max_regular_gas), want, "{given:?}");
+        drop(sdk);
+        up.lock().await;
+        up = ups
+            .open(id.clone(), Some(ProfileUnlock::Passphrase(sec(PASS))))
+            .await
+            .unwrap();
+    }
 }

@@ -15,6 +15,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::Duration;
 
+use alloy::eips::BlockNumberOrTag;
 use alloy::primitives::{keccak256, Address, Bytes, B256, U256};
 use alloy::providers::Provider;
 use alloy::rpc::types::{Filter, Log, TransactionRequest};
@@ -511,7 +512,8 @@ impl Venue {
 
     /// The SCaaS legs that answer `type(IRegulatedToken).interfaceId` (M-10), each with its `pausedUntil`; for each, the venue's
     /// own eligibility, alerted by name, never assumed: the registry admin attests the DEX and its puller `ELIGIBLE_CONTRACT`
-    /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg.
+    /// (an operator step, owner 2026-11-06); until then intake refuses `VENUE_NOT_ELIGIBLE` on a listed leg. A leg of a regulated
+    /// kind by the factory that does not answer that id is never taken for a plain one: halted, alerted, refused at intake.
     async fn load_regulated(&self, tokens: Vec<Address>) -> Result<()> {
         for t in tokens {
             let call = IERC165::supportsInterfaceCall {
@@ -523,6 +525,14 @@ impl Venue {
                 Err(SimError::Transport(e)) => bail!("supportsInterface of {t:#x}: {e}"),
             };
             if !regulated {
+                let token = crate::abi::IOpenFactory::versionOfCall { token: t };
+                let kind = view(&self.chain, self.factory, token).await?.kind;
+                if REGULATED_KINDS.contains(&kind) {
+                    // halted and not loaded: its records may have another shape, so none is read ([`Venue::precheck`] refuses)
+                    self.set_list_halt(t, true);
+                    warn!(chain = self.chain.number, token = %t, kind, alert = "REGULATED_INTERFACE_UNKNOWN",
+                        "a regulated leg does not answer this node's IRegulatedToken: its markets are halted; run a node of its release");
+                }
                 continue;
             }
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {}).await?;
@@ -696,6 +706,9 @@ impl Venue {
         let at = now();
         for t in [sell, o.receiveToken] {
             if !self.is_regulated(t) {
+                if self.halted(t, at).is_some() {
+                    return Err(bad(format!("REGULATED_INTERFACE_UNKNOWN: {t:#x} is of a regulated kind and does not answer this node's IRegulatedToken")));
+                }
                 continue;
             }
             let c = view(&self.chain, t, IRegulatedToken::regulatedConfigCall {})
@@ -764,11 +777,14 @@ impl Venue {
 
     // ------------------------------------------------------------------------------ chain reads
 
+    /// A settlement is simulated at `pending`. What refuses an order, blames one or closes it is read at `latest`: a transaction in the
+    /// pool may be dropped, and the order would be out of the book for nothing.
     async fn call(
         &self,
         from: Address,
         to: Address,
         data: Vec<u8>,
+        at: BlockNumberOrTag,
     ) -> std::result::Result<Bytes, SimError> {
         self.chain
             .call_tx(
@@ -776,6 +792,7 @@ impl Venue {
                     .from(from)
                     .to(to)
                     .input(data.into()),
+                at,
             )
             .await
     }
@@ -907,7 +924,10 @@ impl Venue {
             digest,
             auth: a.clone(),
         };
-        match self.call(sell, registry, call.abi_encode()).await {
+        match self
+            .call(sell, registry, call.abi_encode(), BlockNumberOrTag::Latest)
+            .await
+        {
             Ok(_) => Ok(true),
             Err(SimError::Revert(_)) => Ok(false),
             Err(SimError::Transport(e)) => Err(anyhow!("rpc: {e}")),
@@ -944,6 +964,7 @@ impl Venue {
                 self.relayer(),
                 self.dex,
                 ISCaaSDex::mtxSettleCall { s: s.clone() }.abi_encode(),
+                BlockNumberOrTag::Pending,
             )
             .await
         {
@@ -989,7 +1010,7 @@ impl Venue {
             .read_at(|p| {
                 let tx = tx.clone();
                 async move {
-                    match p.call(tx).await {
+                    match p.call(tx).latest().await {
                         Ok(_) => Ok(None),
                         Err(e) => match e.as_error_resp() {
                             Some(r) => Ok(r.as_revert_data()),
@@ -1071,7 +1092,7 @@ impl Venue {
                 .read_at(|p| {
                     let tx = tx.clone();
                     async move {
-                        match p.call(tx).await {
+                        match p.call(tx).latest().await {
                             Ok(_) => Ok(None),
                             Err(e) => match classify(&e) {
                                 SimError::Revert(_) => {
@@ -1164,7 +1185,7 @@ impl Venue {
             .read_at(|p| {
                 let tx = tx.clone();
                 async move {
-                    match p.call(tx).await {
+                    match p.call(tx).latest().await {
                         Ok(out) => Ok(magic_ok(&out)),
                         // the EVM's answer (a revert, out of gas inside the cap) is `false`, as a failed `staticcall` is; Fable recheck 3
                         // R3-6: by the shared classifier (a node's own limit is transport)
@@ -1666,7 +1687,15 @@ impl Venue {
             return Err(bad("bad invalidate signature"));
         }
         // already at or past `min` on chain (MinNonceNotIncreasing): the orders are closed, no job needed
-        let job_needed = match self.call(self.relayer(), target, call.clone()).await {
+        let job_needed = match self
+            .call(
+                self.relayer(),
+                target,
+                call.clone(),
+                BlockNumberOrTag::Latest,
+            )
+            .await
+        {
             Ok(_) => true,
             Err(SimError::Revert(r)) if r.starts_with("MinNonceNotIncreasing(") => false,
             Err(SimError::Revert(r)) => {
@@ -2298,6 +2327,9 @@ fn clone_code(implementation: Address) -> Vec<u8> {
     ]
     .concat()
 }
+
+/// The regulated kinds of the factory's `TokenKind` (NORMAL_REGULATED to WRAPPED_PQZ_REGULATED).
+const REGULATED_KINDS: std::ops::RangeInclusive<u8> = 8..=13;
 
 async fn view<C: SolCall>(chain: &Chain, to: Address, call: C) -> Result<C::Return> {
     chain.call_view(to, call).await.map_err(|e| anyhow!("{e}"))
@@ -3169,6 +3201,8 @@ mod tests {
         features: Option<U256>,
         listed: HashSet<(Address, Address)>,
         made: HashSet<Address>,
+        /// `versionOf` answers the kind of a regulated token for these.
+        regulated_kind: HashSet<Address>,
         /// Fable N-3: `versionOf` of these tokens answers a transport error.
         version_down: HashSet<Address>,
     }
@@ -3216,7 +3250,7 @@ mod tests {
                     ))
                     .unwrap()["block"]
                         .clone();
-                    // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: block 0's hash is the venue's pinned chain_uid
+                    // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: block 0's hash derives the venue's pinned chain_uid (NET-ALL-0022)
                     if p[0] == "0x0" {
                         b["hash"] = json!(format!("{:#x}", B256::repeat_byte(0x24)));
                     }
@@ -3243,6 +3277,10 @@ mod tests {
                         .as_str()
                         .map_or(Address::ZERO, |f| f.parse().unwrap());
                     let sel: [u8; 4] = input[..4].try_into().unwrap();
+                    // only a settlement's simulation runs behind the pool; what blames, refuses or closes an order is read at the latest block
+                    let settles = sel == ISCaaSDex::mtxSettleCall::SELECTOR;
+                    let at = if settles { "pending" } else { "latest" };
+                    assert!(p[1] == at || p[1].is_object(), "{sel:02x?} at {}", p[1]);
                     let word = |v: U256| hexs(&v.abi_encode());
                     let fails = |w: &World, sell: Address, o: &UATradeOrder| -> Option<Vec<u8>> {
                         let h = if sell == BASE || sell == QUOTE {
@@ -3410,6 +3448,8 @@ mod tests {
                                     termsHash: B256::ZERO,
                                     pausedUntil: paused,
                                     pauseCooldownUntil: 0,
+                                    pauseRef: B256::ZERO,
+                                    pauseAct: 0,
                                 },
                             ),
                         ))
@@ -3462,7 +3502,11 @@ mod tests {
                             );
                         }
                         Ok(hexs(
-                            &(U256::ZERO, U256::from(u64::from(w.made.contains(&t)))).abi_encode(),
+                            &(
+                                U256::from(if w.regulated_kind.contains(&t) { 8 } else { 0 }),
+                                U256::from(u64::from(w.made.contains(&t))),
+                            )
+                                .abi_encode(),
                         ))
                     } else {
                         panic!("unexpected eth_call {}", alloy::hex::encode(sel))
@@ -3488,11 +3532,11 @@ mod tests {
     /// `v` on a fresh fake chain of `w` that is its second endpoint, the first down (Fable recheck 3 R3-1).
     async fn on_failover(v: Venue, w: World) -> (Venue, W) {
         let (url, world) = fake_chain(w).await;
-        // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: the fake's block 0 hash, as in `venue`
-        let block0 = B256::repeat_byte(0x24);
+        // scaas-rpc T13 point 6 (fixture correction): endpoint 0 is identity-checked now: the word derived from the fake's block 0
+        // hash (NET-ALL-0022), as in `venue`
         let cfg = crate::config::ChainCfg {
             evm_chain_number: 31337,
-            chain_uid: Some(block0),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             rpc_urls: vec!["http://127.0.0.1:9".into(), url],
             ..Default::default()
         };
@@ -3557,7 +3601,7 @@ mod tests {
             family: "evm".into(),
             evm_chain_number: 31337,
             rpc_urls: vec![url],
-            chain_uid: Some(B256::repeat_byte(0x24)),
+            chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
             ..Default::default()
         };
         let chain = Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap());
@@ -3984,6 +4028,29 @@ mod tests {
         world.lock().unwrap().lists.insert(a, 3);
         round(list("DeniedSet", a, true)).await;
         assert!(!in_book(&v.rows().await, &ask), "the live flag refuses it");
+    }
+
+    /// PFS-0024 (D-1): a token of a regulated kind that does not answer this build's `IRegulatedToken` is no plain leg: its markets
+    /// halt and intake refuses it by name, its records unread; a plain token beside it is none of that.
+    #[tokio::test]
+    async fn an_unknown_regulated_interface_is_refused_by_name() {
+        let t = PrivateKeySigner::random();
+        let of = |regulated_kind| World {
+            regulated_kind,
+            ..Default::default()
+        };
+        let (v, _) = venue(of(HashSet::new()), vec![]).await;
+        v.load_regulated(v.scaas_tokens()).await.unwrap();
+        assert_eq!(v.halted(BASE, now()), None);
+        take(&v, &t, 30, 10, 1).await.unwrap();
+        let (v, _) = venue(of([BASE].into()), vec![]).await;
+        v.load_regulated(v.scaas_tokens()).await.unwrap();
+        assert!(v.halted(BASE, now()).is_some() && v.halted(QUOTE, now()).is_none());
+        let err = take(&v, &t, 30, 10, 1).await.unwrap_err();
+        assert!(
+            matches!(&err, VenueError::Bad(e) if e.starts_with("REGULATED_INTERFACE_UNKNOWN")),
+            "{err}"
+        );
     }
 
     /// Fable P2-2: a list event whose leg cannot be read fails the watcher round BEFORE the client ingests the range (the cursor
@@ -5437,7 +5504,7 @@ mod tests {
                 family: "evm".into(),
                 evm_chain_number: 31337,
                 rpc_urls: vec![url],
-                chain_uid: Some(B256::repeat_byte(0x24)),
+                chain_uid: Some(B256::from(scaas_ua::chain_uid(&[0x24; 32], 31337))),
                 ..Default::default()
             };
             let chain = Arc::new(Chain::with_signer(&cfg, relayer_key()).unwrap());

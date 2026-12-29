@@ -469,7 +469,7 @@ impl Profiles {
         // `enable_platform` on this instance still see the profile hidden; a retry of the delete is `disable_platform`'s
         o.set_hidden(true);
         if let Some(kc) = &self.keychain {
-            kc.delete(&keychain_name(&info.id, "unlock"))?;
+            kc.delete_if_there(&keychain_name(&info.id, "unlock"))?;
         }
         drop(w);
         Ok(())

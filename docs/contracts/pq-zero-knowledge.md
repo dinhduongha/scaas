@@ -1,6 +1,6 @@
 # PQZ — Post-Quantum Zero-knowledge — on private/PoA chains
 
-**Name (owner 2026-10-15):** PQZ stands for **Post-Quantum Zero-knowledge**: a post-quantum zero-knowledge proof engine (two proof systems, PQZL on lattices and PQZH on hashes, behind one precompile). Its first application is the confidential token specified here, which follows the Zether model (encrypted balances and amounts, visible identities); "PQ Zether" was the historical name. The proof system is not a general-purpose ZK system: each operation has its own fixed relation. This file will be renamed `pq-zero-knowledge.md` together with the pqz-core layout move.
+**Name (owner 2026-10-15):** PQZ stands for **Post-Quantum Zero-knowledge**: a post-quantum zero-knowledge proof engine (two proof systems, PQZL on lattices and PQZH on hashes, behind one precompile). Its first application is the confidential token specified here, which follows the Zether model (encrypted balances and amounts, visible identities); "PQ Zether" was the historical name. The proof system is not a general-purpose ZK system: each operation has its own fixed relation. This file was `pq-zether.md` before the pqz-core layout move; generated strings that still cite that name change with the next vector generator pass.
 
 Status: **SPECIFIED, UNAUDITED**; nothing of PQZ is deployed on a public chain; the proof engine (`pqz-core`,
 both proof systems), the precompile boundary `pqz-ffi` and the frozen vectors are built (P6d, P6e; byte layouts in
@@ -13,7 +13,8 @@ unaudited, [CTR-ZTH-0052](zether.md#CTR-ZTH-0052)). The PQZ verifier mode (group
 measurement before the parameters freeze. Notation: `R = Z[X]/(X^64 + 1)`, `R_q = R/qR`; `s`, `r`, `e` are vectors in
 `R^32` (2048 integer coefficients); `a^T b` for vectors in `R_q^32` is `Σ_j a_j·b_j ∈ R_q`; `x[i]` is coefficient `i`
 of a ring element; `‖·‖` is the ℓ2 norm over all integer coefficients (centred representatives); `be8(x)` = 8-byte
-big-endian; everything else as in [zether.md](zether.md) (`‖`, `be32`, `u8`, ASCII strings without terminator).
+big-endian; everything else as in [zether.md](zether.md) (`‖`, `be32` = a 32-byte word, `be4` = 4 bytes, `u8`, ASCII strings without
+terminator).
 
 **Contents**
 
@@ -49,6 +50,8 @@ big-endian; everything else as in [zether.md](zether.md) (`‖`, `be32`, `u8`, A
    - 9.3 [Gas model](#93-gas-model)
    - 9.4 [Contracts](#94-contracts)
    - 9.5 [PQZ verifier mode (OFFCHAIN)](#pqz-verifier-mode)
+   - 9.8 [Precompile `FNDSA_MULTI` and its core (`fndsa512-multi`)](#fndsa-multi)
+   - 9.9 [The anonymity pool: the rules it changes here](#pqz-pool)
 10. [Chain integration (Nethermind precompile on the SCaaS testnet)](#10-chain-integration-nethermind-precompile-on-the-scaas-testnet)
 11. [Provers](#11-provers)
 12. [Threats](#threats)
@@ -102,12 +105,13 @@ No chain-id allowlist (owner ruling 2026-10-31: PQZ is open on every chain that 
 capability only — every `PRECOMPILE` token's `initialize` runs the precompile self-test ([self-test](#self-test)), whatever the
 chain id; a chain without the precompile (today every chain but the SCaaS testnet), or with one built for another set,
 fails it. An `OFFCHAIN` token ([CTR-PQZ-0027](#CTR-PQZ-0027)) runs no self-test and never calls the precompile, on any chain: its
-proofs are accepted on its verifier UA's signed verdict, with the trust model stated there. **And** the chain is identified by `(chainid, chain_uid)` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)):
-`PqzToken.initialize` copies `registry.chainUid()` (the genesis hash, a registry constructor immutable, `≠ 0`) into an
+proofs are accepted on its verifier UA's signed verdict, with the trust model stated there. **And** the chain is identified by its `chain_uid` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022); derived from the genesis
+hash and the chain id from 2026-12-02, BUILT):
+`PqzToken.initialize` copies `registry.chainUid()` (a registry constructor immutable, `≠ 0`) into an
 immutable `chainUid`, which enters every statement and `entryRef`, so no proof, authorization or disclosure verifies on
 another chain with the same chain id; the UA registration PoP is portable and carries no chain (UA-8, [CTR-UA-0007](accounts.md#CTR-UA-0007)); the chain binding lives in the statements and tokens above and in the registry's `UAAuth` domain.
 
-The node binds registry, `chainUid()` and the RPC genesis hash per chain profile and refuses a mismatch.
+The node binds registry, `chainUid()` and the word derived from the RPC's block 0 and chain id per chain profile (BUILT 2026-12-02) and refuses a mismatch.
 `OpenFactory.tokenKindEnabled(NORMAL_PQZ / WRAPPED_PQZ)` starts `false` (`setTokenKindEnabled`, plan 5g-Z2; was `pqzEnabled`). NatSpec and docs: **UNAUDITED**. The SCaaS testnet is
 the owner's named target and runs our client. The owner moved the private chain off its former id 9000 because 9000
 is also Evmos Testnet, a public chain; 22779 is not assumed unique either, hence `chain_uid`. The self-test is what
@@ -257,7 +261,7 @@ PQZ parameters.
 | Client | Nethermind 1.39.0, Clique, one signer, 5 s, base fee 0 (chainspec 2026-08-31) | gas is free in money, but still meters block capacity |
 | Forks live | through Fusaka + BPO2, incl. EIP-2537, EIP-7951 (secp256r1 at `0x100`), **EIP-7825**, **EIP-7623**, **EIP-7934** | — |
 | [EIP-7825](https://eips.ethereum.org/EIPS/eip-7825) tx gas cap | 16,777,216 per transaction, independent of block limit | rules out a Solidity lattice verifier ([verifier](#verifier)) |
-| Chain id | **22779** (owner 2026-11-26, [NET-EVM-0002](../networks/evm.md#NET-EVM-0002); an earlier id, 9000, is **also Evmos Testnet**, a public chain: [chainlist](https://chainlist.org/chain/9000), [Sequence chainlist](https://docs.sequence.xyz/solutions/chainlist/non-integrated/evmos-testnet)). Chain ids are a registry convention, so 22779 is not assumed unique either | `chainid == 22779` does not prove "our chain"; the precompile self-test, the registry's `chain_uid` (genesis hash) in every statement and the node's genesis-hash binding do |
+| Chain id | **22779** (owner 2026-11-26, [NET-EVM-0002](../networks/evm.md#NET-EVM-0002); an earlier id, 9000, is **also Evmos Testnet**, a public chain: [chainlist](https://chainlist.org/chain/9000), [Sequence chainlist](https://docs.sequence.xyz/solutions/chainlist/non-integrated/evmos-testnet)). Chain ids are a registry convention, so 22779 is not assumed unique either | `chainid == 22779` does not prove "our chain"; the precompile self-test, the registry's `chain_uid` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022): derived from the genesis hash and the chain id, BUILT 2026-12-02) in every statement and the node's genesis-hash binding do |
 | Block gas limit | 200,000,000 since the reset of 2026-10-22 (genesis `gasLimit` `0xbebc200`, `TargetBlockGasLimit` 200,000,000); 16,777,216 at the time of this table, then an 80 M target (P6f) | gas meters block capacity ([CTR-PQZ-0011](#CTR-PQZ-0011)) |
 | [EIP-7623](https://eips.ethereum.org/EIPS/eip-7623) calldata floor | `10 × tokens`, token = zero byte 1 / non-zero byte 4 ⇒ 40 gas per non-zero byte | dominates PQZ cost once verification is native |
 | [EIP-7934](https://eips.ethereum.org/EIPS/eip-7934) | RLP block ≤ 8,388,608 B | a block can carry at most `gasLimit / 10` calldata bytes (all-zero calldata at the floor); the former 80 M target kept that ≤ 8.0 MB; at today's 200 M limit the gas limit alone no longer bounds a block under 8,388,608 B, so the block producer's own EIP-7934 check is what holds it |
@@ -291,7 +295,7 @@ module form matches the LNP22 proof ring.
 CBD(1), errors CBD(20), norm thresholds 36 / 164 / 64, plaintext = 16 digits base 16, credit cap `K_MAX = 1024`.
 Security target, pinned cost model: every attack the pinned lattice-estimator runs on the encryption MLWE and on the
 proof's MSIS/MLWE instances costs at least Kyber-512's, under core-SVP **classical** (`0.292β`) **and quantum**
-(`0.265β`); in block-size terms β ≥ 450 (Kyber-512 is 406). **One owner-accepted exception (2026-10-15; restated 2026-10-25 with the R0 review fix, finding F-6):** at this set the shared encryption randomness `(r_g, e1_g)` of a multi-recipient transfer `R_TXM` (op 7) carries up to 64 adversarial hints — groups of `s_aud = 2` legs with the auditor (2 legs + their 2 auditor copies, each copy at its own coefficient window, 16 hints per key and window; [CTR-PQZ-0026](#CTR-PQZ-0026)) and of 4 legs without it. DDGR20 gives β 451.92 there (core-SVP 2^132.0 / 2^119.8), the dual_hybrid estimate on the hinted instance 443.92 classical / 444.92 quantum — below the 450 margin, still above Kyber-512's 406. That dual figure is dual_hybrid on LWE(n − h) minus the primal offset uSVP(n − h) − DDGR20(h) [estimate]: the lattice-estimator has no hints, so no hinted dual estimate exists. The exception before the fix read "β 446.0 at 80 hints (groups of 4 + the auditor copy), dual_hybrid not measured"; the hint study measured 437.97 / 438.97 there. The owner widened the exception to dual ≈ 444 and documents `n2048-kmax1024` as **not recommended** (owner 2026-10-25; `pqz-core/params/sets/n2048-kmax1024/SET.md`); the other sets need no exception (`pqz-core/research/code-review-2026-10-25/R0-1-auditor-shared-randomness.md`). Every other instance keeps β ≥ 450 (encryption without hints 476, single-recipient `R_TX` 463.9 with 32 hints, the PQZL proof's MSIS 452–464). Evidence: `pqz-core/pqzl/params/anon/hints-anon.txt`; explanation: `docs/research/pqz-anonymity.md`. Noise bounds are worst-case over proven norms, so an
+(`0.265β`); in block-size terms β ≥ 450 (Kyber-512 is 406). **One owner-accepted exception (2026-10-15; restated 2026-10-25 with the R0 review fix, finding F-6):** at this set the shared encryption randomness `(r_g, e1_g)` of a multi-recipient transfer `R_TXM` (op 7) carries up to 64 adversarial hints — groups of `s_aud = 2` legs with the auditor (2 legs + their 2 auditor copies, each copy at its own coefficient window, 16 hints per key and window; [CTR-PQZ-0026](#CTR-PQZ-0026)) and of 4 legs without it. DDGR20 gives β 451.92 there (core-SVP 2^132.0 / 2^119.8), the dual_hybrid estimate on the hinted instance 443.92 classical / 444.92 quantum — below the 450 margin, still above Kyber-512's 406. That dual figure is dual_hybrid on LWE(n − h) minus the primal offset uSVP(n − h) − DDGR20(h) [estimate]: the lattice-estimator has no hints, so no hinted dual estimate exists. The exception before the fix read "β 446.0 at 80 hints (groups of 4 + the auditor copy), dual_hybrid not measured"; the hint study measured 437.97 / 438.97 there. The owner widened the exception to dual ≈ 444 and documents `n2048-kmax1024` as **not recommended** (owner 2026-10-25; `pqz-core/params/sets/n2048-kmax1024/SET.md`); the other sets need no exception (`pqz-core/research/code-review-2026-10-25/R0-1-auditor-shared-randomness.md`). Every other instance keeps β ≥ 450 (encryption without hints 476, single-recipient `R_TX` 463.9 with 32 hints, the PQZL proof's MSIS 452–461). Evidence: `pqz-core/pqzl/params/anon/hints-anon.txt`; explanation: `docs/research/pqz-anonymity.md`. **Records per set** (core L0 review 2026-12-02): the numbers of this rule are `n2048-kmax1024`'s; every set's are in `pqz-core/params/sets/<set>/SET.md`, taken from that set's `e-s0.txt` (noise budget, exactness of every norm proof, the Fiat–Shamir rounds), its `e-s1.txt` (the proof's MSIS / MLWE, every relation spec) and, for the encryption instance with hints, `pqz-core/pqzl/params/anon/hints-s.txt` (all four sets at their own `q` and `s_aud`; the hint study, which also states the dual estimate of the exception above). Noise bounds are worst-case over proven norms, so an
 accepted state never fails to decrypt. An earlier `q = 2^50 − 1791` reached only β ≈ 374 (core-SVP 109 / 99), below
 Kyber-512, and split fully, which defeats LNP22's challenge invertibility. Parameters change **only** with a new
 `proofSystemId` and a recomputed noise budget.
@@ -349,8 +353,9 @@ no longer needs that headroom. The margin over Kyber-512 (≥ 60 β-units, ≥ 1
 a few percent of estimator generosity. Hybrid meet-in-the-middle does not apply (Hamming weight ≈ 1024 of 2048). The
 parameter freeze runs the [lattice-estimator](https://github.com/malb/lattice-estimator) pinned at `53da598` (main,
 2026-08-19) with `LWE.estimate` under `RC.ADPS16` classical and quantum on the encryption MLWE (key and `u` instances),
-on the proof's MSIS/MLWE instances, and on Kyber-512 through the same commit as the baseline, and records commands and
-output in `pqz-core/pqzl/params/estimator.txt`. **Target:** every attack costs ≥ Kyber-512's under both models. A miss is a
+on the proof's MSIS/MLWE instances, and on Kyber-512 through the same commit as the baseline. The first record,
+`pqz-core/pqzl/params/estimator.txt`, is `n2048-kmax1024`'s; the records per set are the files named at the end of
+[CTR-PQZ-0003](#CTR-PQZ-0003), regenerated by `pqz-core/params/sets/make.sh <set>` (steps `e_s1`, `e_s0`), not by the gate. **Target:** every attack costs ≥ Kyber-512's under both models. A miss is a
 parameter ruling before vectors freeze.
 
 ### 4.2 Algorithms
@@ -367,6 +372,8 @@ Enc({(pk_j, m_j)}, seed_enc):
                          for ctr: st = SHAKE256("SCAAS-PQZ-ENC-V1" ‖ seed_enc ‖ be4(ctr))
                            r ← CBD_1^{2048}, e1 ← CBD_20^{2048}, e2_j ← CBD_20^16 for each j in recipient order
                            accept if ‖r‖ ≤ 36, ‖e1‖ ≤ 164, every ‖e2_j‖ ≤ 64
+                         (before any draw: two recipients with equal pk bytes at an equal window ⇒ error Input, since
+                          v_j − v_k = Δ·(m_j − m_k) + noise would be public; one key at two windows is allowed)
                          u = A^T·r + e1
                          v_j[i] = (pk_j^T·r)[i] + e2_j[i] + Δ·m_j[i]  mod q,   i < 16
                          output u and (v_j)_j
@@ -376,7 +383,7 @@ Add(ct, ct'):            coefficient-wise mod q on u (2048) and v (16)
 Sub(ct, ct'):            coefficient-wise mod q
 Trivial(m):              u = 0, v[i] = Δ·m[i]                      (built only inside a debit's T, from shieldIn; a shield's TRIVIAL entry is the same form)
 Dec(s, (u, v)):          w_i = centre(v[i] − (u^T·s)[i] mod q)  ∈ (−q/2, q/2]   (an auditor copy at window w: (u^T·s)[16w + i])
-                         M_i = round(w_i / Δ),  noise_i = w_i − Δ·M_i
+                         M_i = ⌊(2·w_i + Δ) / (2Δ)⌋ (rounding, ties up),  noise_i = w_i − Δ·M_i
                          value = Σ_{i<16} M_i · 16^i    (as an integer; M_i may exceed 15 before a refresh)
 digits(x):               m[i] = (x >> 4i) & 0xF, i < 16;  x < 2^64
 ```
@@ -483,12 +490,18 @@ form (`R_TX0` 42,431, `R_BURN` 41,904 / 41,915, `R_REG` 28,093, `R_DS` / `R_DR` 
 packing; accepted **on the wire** (calldata, the
 statement, the precompile input, the proofs): the Solidity `Add` works on aligned 64-bit lanes, and bytes 0–1 of each
 word are zero (cheap calldata tokens: ≈ 25.2 tokens per coefficient against 32 for random bytes). Boring wins.
+**The pool's exception** (SPECIFIED, not built; owner 2026-12-07, [ARCH-POS-0031](../decisions/ARCH-POS-0031.md)): the
+output ciphertext fields `u`, `vRecipient` and `vAuditor` of the PQZ pool's ops 10 and 11, the hidden ragequit of op
+12 and op 14's link travel in calldata in the stored form below, are stored as received after validation, and the
+token expands their coefficients into the `be8` statement ([PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027)); op 14's `ctx` hashes the packed link.
+Every other calldata field, ops 1 to 7 included, keeps `be8`.
 
 <a id="stored-form"></a>**Stored form P46 (owner 2026-10-21; built in plan 5h Task 8d part 2).** What a token **stores** — the
 op blobs (SSTORE2) and a materialised `acc` — holds every coefficient in `PACK_BITS = ⌈log2 q⌉` bits: one 64-bit-lane word
 of four coefficients `c0 ‖ c1 ‖ c2 ‖ c3` becomes `PACK_BITS / 2` bytes, so the stored stream is the coefficients'
 `PACK_BITS`-bit fields concatenated big-endian, coefficient 0 first, byte-aligned, with `u` and each `v` packed apart
-(their coefficient counts are multiples of 4). The token packs `out` into the blob and expands what it reads (`T`, the
+(their coefficient counts are multiples of 4). The token packs `out` into the blob (the pool's specified output fields
+arrive packed and are stored as received: the exception above) and expands what it reads (`T`, the
 statement, the views `pqzAcc` / `pqzPendingCt`, disclosure), so the statement, `pqz-stmt`, the precompile and the
 proofs are unchanged. State gas is paid per stored byte (EIP-8037), hence the format (research note `docs/research/pqz-pack.md`, decisions [CTR-PQZ-0007](#CTR-PQZ-0007)).
 Sizes per parameter set (the contracts' set is the generated `PqzSet.sol`, [§8.1](#serialization)):
@@ -522,7 +535,7 @@ ring rotation `X^c·pk_a` under another UA passes it and can meet an auditor cop
 register one (the `R_REG` proof of possession needs `s_a`), and what it opens the auditor already decrypts, so related
 keys are out of scope (review of fix part b, M-3). If the estimate misses the target, the fallback is **split randomness**: `(r, e1)` shared by `v_t` and `v_a` only, and the sender's `v_f` under its own `(r_f, e1_f)` and `u_f` (+16,384 B, ≈ +0.5 M gas per transfer), so hints only open ciphertexts of amounts the hinting parties already know.
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an **opening token** (`pqzOpening = true`) split randomness is the rule, not the fallback: the sender's `v_f` under its own `(r_f, e1_f)` and `u_f`, the legs under `seed_leg`, relation `R_TXS` and `PQZL_SPLIT_ID` ([CTR-PQZ-0038](#CTR-PQZ-0038)); the hint assumption above is not used there. Tokens without the opening (`registry`, `offchain-token` with the opening off) keep the shared `(r, e1)` as stated.
+**Change (owner 2026-11-13, three-key model; BUILT: `pqz-core/pqzl/rust/tests/split.rs`, `proof_pqzl_split.json`; `test/pqz/PqzThreeKeys.t.sol` `test_opening_op1_class2`, `test_opening_off_unchanged`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an **opening token** (`pqzOpening = true`) split randomness is the rule, not the fallback: the sender's `v_f` under its own `(r_f, e1_f)` and `u_f`, the legs under `seed_leg`, relation `R_TXS` and `PQZL_SPLIT_ID` ([CTR-PQZ-0038](#CTR-PQZ-0038)); the hint assumption above is not used there. Tokens without the opening (`registry`, `offchain-token` with the opening off) keep the shared `(r, e1)` as stated.
 
 KKPP-style mKEM security holds for honestly generated keys. `R_REG` proves only the ℓ2 norms of `(s, e)`, not their
 distribution, and every recipient learns its own decryption-noise term. For a registered `pk = A s + e` the recipient
@@ -557,8 +570,9 @@ at 32 hints (135.5 / 122.9; the 32-dimensions-removed approximation gave 466), 4
 the R0 review fix, the [CTR-PQZ-0003](#CTR-PQZ-0003) exception with dual_hybrid − offset ≈ 444) and 446.0 at 80 (`R_TXM`
 before the fix). `r, e1` are fresh per operation, so hints do not accumulate across transfers. **If any direction misses the target**, PQZ switches to split randomness:
 `(r, e1)` shared by `v_t` and `v_a` only (both encrypt the same `d`, which both holders know) and `v_f` under its own
-`(r_f, e1_f)`, `u_f`; `R_TX` gains rows 2'/4' for `u_f`, the transfer output grows by 16,384 B (≈ +0.5 M gas), and the
-change is a new `proofSystemId`. Hints then open only ciphertexts of amounts the hinting parties already know.
+`(r_f, e1_f)`, `u_f`; `R_TX` gains row 2′ (`u_f = A^T r_f + e1_f`) and its row 4 moves to `(r_f, e1_f)` (relation
+`R_TXS`, [CTR-PQZ-0038](#CTR-PQZ-0038)), the transfer output grows by 16,384 B (≈ +0.5 M gas), and the
+change is a new `proofSystemId`. Built since the three-key round for opening tokens only (`PQZL_SPLIT_ID`). Hints then open only ciphertexts of amounts the hinting parties already know.
 
 ## 5. Encodings shared by contract, precompile and clients
 
@@ -577,18 +591,20 @@ change is a new `proofSystemId`. Hints then open only ciphertexts of amounts the
 - <a id="transcript"></a>**Transcripts (as implemented; P6e D7, 2026-10-14; PQZL v3 P6-FS, 2026-10-19; B-1 / A-2, 5h
   Task 8a, 2026-10-21).** Both proof
   systems absorb `op` and the whole statement (with its `opTag ‖ proofSystemId` prefix) **before** any prover message
-  (strong Fiat–Shamir, as classical); challenges are derived, never sent. `op` is the input's op byte (1 for both
-  `R_TX` and `R_TX0`).
+  (strong Fiat–Shamir, as classical); every challenge is derived from the transcript. One is also carried: PQZL's final
+  challenge `c` is a proof field, which the verifier recomputes (step 6 below) and requires equal, else invalid. `op` is the
+  input's op byte (1 for both `R_TX` and `R_TX0`).
   - **PQZL v3** (`pqz_rel.c` `pqz_stmt_hash`, then LaZer's `tbox` with two added rounds, `PQZ (P6-FS, lazer#28)` in
     `lnp-tbox.c`, `pqz_sv.c` and the Rust crate's `proof/tbox.rs`, `sv.rs`): `hash0 =
-    SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" ‖ u8(op) ‖ be32(len(stmt)) ‖ stmt)`, 32 bytes (the tag's ASCII bytes, no length
+    SHAKE128("SCAAS-PQZ-TRANSCRIPT-V1" ‖ u8(op) ‖ be4(len(stmt)) ‖ stmt)`, 32 bytes (the tag's ASCII bytes, no length
     prefix). `hash0` seeds LaZer's tbox transcript: each prover message (including the ones the verifier recomputes
     instead of reading from the proof), encoded with LaZer's coder as the proof fields are
     ([serialization v1](#serialization)), is absorbed as `hash ← SHAKE128(hash ‖ encoded message)[0..32)`, and each
     challenge is derived after every prover message it is combined with, the masking commitment `tg` included (`tg`
     before V3 / V4 and γ; review B's B-2), expanded from the current `hash`; there are no labels
     or length fields (lengths are fixed per relation; the `z` encoding is self-delimiting). The rounds, in order:
-    1. the commitment `tA1 ‖ tB` (`abdlop_hashcomm`);
+    1. the commitment `tA1` (`abdlop_hashcomm` absorbs `tA1` and the first `l` polynomials of `tB`; `l = 0` in every
+       relation, so this step absorbs `tA1` alone, and the other `tB` polynomials enter in steps 2, 4 and 6);
     2. `ty3 ‖ ty4 ‖ tbeta` → `cseed`: the seed of the JL rows `R` (`cseed`, row `i`) and `R'` (`cseed`, `256 + i`);
     3. **`z3 ‖ z4` (new in v3)**, absorbed after the verifier's norm checks on them: one coder session of
        `grandom3(z3, log2stdev3)` then `grandom3(z4, log2stdev4)` over centred copies (the proof's encoding of these
@@ -599,23 +615,45 @@ change is a new `proofSystemId`. Hints then open only ciphertexts of amounts the
        and the matrices V4 (domain `M + 2(d−1) + 3 + Z`) and V3 (that `+ 256`), which fold the 256 equations
        `z = y + β·R·s` of each (B-1: before 8a they came from `hz`, before `tg`; A-2: υ, binary and ℓ2 sat one lower,
        υ on the last β4 row's domain);
-    5. **`h` (new in v3)**, as `urandom3(h mod q ∈ [0, q), q, 42)` (its proof encoding) → `hash2`: the seed of `μ`
+    5. **`h` (new in v3)**, as `urandom3(h mod q ∈ [0, q), q, LOG2Q)` (its proof encoding; `LOG2Q` the set's) → `hash2`: the seed of `μ`
        (`lnp-quad-many.c`);
     6. `t ‖ v ‖ w1` → `SHAKE128(hash2 ‖ t ‖ v ‖ w1)`, the seed of the final challenge `c` (`lnp-quad.c`); `z1`, `z21`,
-       `hint` and `c` are the response.
+       `hint` and `c` are the response. `c` is the η-filtered challenge (R0-C3): for `dom = 0, 1, …, 255` the autostable
+       sample `c ∈ [−8, 8]^64` of `(seed, dom)`, the first with `‖σ(c)·c‖₁ ≤ η² = 140²` (σ: `X ↦ X^{−1}`); none ⇒ the
+       verifier rejects, the prover retries (`arith/poly.rs` `urandom_challenge`, C `poly_urandom_challenge`).
+
+    **Commitment keys.** Each relation shape has its own ABDLOP matrices `A1, A2′, B′`, expanded from
+    `SHAKE128("SCAAS-PQZ-ABDLOP-PP-V1" ‖ u8(code))` (`pqzl/rust/src/rel.rs` `rel_keys`, C `pqz_rel.c`), so no two shapes share
+    a key even where their parameters are equal (op 7 at `M = 1` and op 1): `R_REG` 3, `R_TX` 1, `R_TX0` `0x81`, `R_BURN` 2
+    (also refresh), `R_DS` 4, `R_DR` 5 (also the auditor), `R_TXS` `0x41`, `R_TXS0` `0xc1`, `R_TXM`
+    `0x70 | auditorOn << 3 | log2 M`. The code is part of the shape: changing it is a new `proofSystemId`.
 
     v2 lacked rounds 3 and 5: V3 / V4 came from `cseed`, fixed before `z3` / `z4` exist, and `μ` and `c` from
     `hash1`, which `h` does not enter, so a prover could choose those messages after seeing the challenge that checks
     them (lazer#28, [CTR-PQZ-0009](#CTR-PQZ-0009)).
-  - **PQZH Ligero v1** (`pqz-core/pqzh/ligero/src/transcript.rs`): a Keccak-256 chain, `state =
-    keccak256("SCAAS-PQZH-LIGERO-V1" ‖ u8(op) ‖ be32(len(stmt)) ‖ stmt)`; `absorb(x)`: `state = keccak256(state ‖ x)`;
-    squeeze: `keccak256(state ‖ 0xff ‖ be64(ctr))` (`ctr` from 0 after each absorb) gives four 8-byte big-endian
-    words, first word first; an `F_q` element is a word masked to the set's `LOG2Q` bits (42 at `n2048-kmax1024`, 46 at
-    `n2304-kmax4096`, 50 at `n2560-kmax16384`), drawn again if `≥ q`; an index in
-    `[0, n)` is a word masked to `2^⌈log2 n⌉ − 1`, drawn again if `≥ n`. Order: absorb the Merkle root; draw `a_i`,
-    `b_i` (one `F_{q^4}` per witness row each), `c_lin`, `c_quad`, `ρ`, `r_t` (one per multiplication triple); absorb
-    the bytes of `w ‖ q ‖ h`; grinding: `keccak256(state ‖ "PoW" ‖ be64(nonce))` must start with 16 zero bits; absorb
-    the 8 nonce bytes; draw `t` column indices.
+  - <a id="pqzh-transcript"></a>**PQZH Ligero (v4, T-35)** (`pqz-core/pqzh/ligero/src/transcript.rs`, `merkle.rs`): a
+    Keccak-256 chain. Every Keccak-256 input of the protocol but the seed starts with one byte naming its role, so no two
+    roles ever hash the same input:
+
+    | Role | Tag | Keccak-256 input |
+    |---|---|---|
+    | Merkle leaf | `0x00` | `0x00 ‖ salt_j ‖ column j` ([§8.1](#serialization) "PQZH proof") |
+    | Merkle node | `0x01` | `0x01 ‖ left ‖ right` |
+    | absorb `x` | `0x02` | `state ← keccak256(0x02 ‖ state ‖ x)`; then `ctr ← 0` and unread squeeze words are dropped |
+    | squeeze | `0x03` | `keccak256(0x03 ‖ state ‖ be64(ctr))`, then `ctr ← ctr + 1` |
+    | proof of work | `0x04` | `keccak256(0x04 ‖ state ‖ be64(nonce))` |
+
+    The seed has no tag (its first byte is `'S'`): `state = keccak256("SCAAS-PQZH-LIGERO-V1" ‖ u8(op) ‖ be4(len(stmt)) ‖
+    stmt)`, `ctr = 0`. A squeeze gives four 8-byte big-endian words, used first word first before the next squeeze; an
+    `F_q` element is a word masked to the set's `LOG2Q` bits (42 at `n2048-kmax1024`, 46 at `n2304-kmax4096`, 50 at
+    `n2560-kmax16384`), drawn again if `≥ q`; an `F_{q^4}` element is four `F_q` draws, `X^0` first; an index in `[0, n)`
+    is a word masked to `2^⌈log2 n⌉ − 1`, drawn again if `≥ n` (both redraws are uncapped: each word is accepted with
+    probability above 1/2, [CTR-PQZ-0010](#CTR-PQZ-0010)). Order: absorb the Merkle root; draw every `a_i` (one `F_{q^4}`
+    per witness row), then every `b_i`, then `c_lin`, `c_quad`, `ρ`, then `r_t` (one per multiplication triple); absorb
+    the bytes of `w ‖ q ‖ h`; grinding: the proof-of-work hash must start with 16 zero bits (its first 8 bytes, read
+    big-endian, have at least 16 leading zeros); absorb the 8 nonce bytes; draw the `t` column indices. v3 (retired with
+    its `PQZH_ID`) hashed the same inputs untagged, with `0xff` after the state in a squeeze and the ASCII `"PoW"` before
+    the nonce.
 
   Earlier text here described a labelled SHAKE256 transcript (a 1-byte label length, label and `be32` length per
   message) that was never implemented; the code and the vectors are normative (P6e gap G3: changing the code instead
@@ -623,8 +661,9 @@ change is a new `proofSystemId`. Hints then open only ciphertexts of amounts the
 - **Round-by-round soundness.** LNP22 has several challenge rounds (commitment, JL projection, the amortization or
   "garbage" challenges, the final challenge). Under Fiat–Shamir a prover can grind each round separately, so the
   soundness of the non-interactive proof is about `Q ×` the **worst single round** error, not the product.
-  `estimator.txt` lists the soundness error of each round (with its repetitions), each ≤ `2^-128`; no parameter of the
-  fork may rely on multiplying errors across rounds.
+  Each set's `e-s0.txt` §5 lists the soundness error of each round (with its repetitions), each ≤ `2^-128` (the final
+  challenge at `2/|C|`, e.g. `2^-129.67` at `n2304-kmax4096`; the codegen headers' knowledge error, `2^-127`, is the sum
+  over the rounds, not one round); no parameter of the fork may rely on multiplying errors across rounds.
 
 ## 6. Keys, the UA attribute and authorization
 
@@ -668,7 +707,7 @@ a classical-dominant `msig` — reverts `UAPqzHolder`. **Authorization bound (re
 override; for every holder kind since 2026-11-15, owner, MD-13: a single key counts its kind's cap as `w` and
 `192 + ⌈sig / 32⌉ × 32` bytes, [CTR-UA-0016](accounts.md#CTR-UA-0016)'s Change):** an `msig` holder must also be usable — `register` reverts `UAPqzHolder` unless its worst-case authorization
 (register step 4's bound `w`: the `c` largest member caps + `c` × `MSIG_MEMBER_GAS` + `MSIG_ACCEPTED_GAS` + the caller's hold; plus `w / 63 + SigCheck.GAS_MARGIN`, the hold of a gen-2 registry that forwards the authorization to this one; `setPqzKey` on a gen-2 host counts the native slots of a record gen 1 holds at 400 k, gen 1's clone cap, as a gen-1 inner's) plus
-`PqzSet.PQZ_DEBIT_MIN_GAS` plus 16 gas per byte of the authorization's calldata is at most 2^24 (the per-transaction cap of EIP-7825, not a chain's own block limit), and so is `PQZ_DEBIT_MIN_GAS` + 64 per byte, the EIP-7976 floor. The bytes `a` are the largest `MemberSig[]` a quorum signs, both levels: a signing slot `192 + ⌈sig / 32⌉ × 32`, an `msig` slot 192 and its leaves, each `128 + ⌈sig / 32⌉ × 32`, a PQ signature at its size, every classical kind and native at 1,024 B. The debit figure holds one holder signature, which is counted again, on the safe side.
+`PqzSet.PQZ_DEBIT_MIN_GAS` plus `PqzSet.PQZ_DEBIT_RETENTION_GAS` (935,000 at every set, owner 2026-12-19: the measured gap between that one 1/63 hold and the holder's check nested in the relayed debit's frames on a chain, [CTR-UA-0016](accounts.md#CTR-UA-0016)'s Change "debit-retention") plus 16 gas per byte of the authorization's calldata is at most 2^24 (the per-transaction cap of EIP-7825, not a chain's own block limit), and so is `PQZ_DEBIT_MIN_GAS` + 64 per byte, the EIP-7976 floor. The bytes `a` are the largest `MemberSig[]` a quorum signs, both levels: a signing slot `192 + ⌈sig / 32⌉ × 32`, an `msig` slot 192 and its leaves, each `128 + ⌈sig / 32⌉ × 32`, a PQ signature at its size, every classical kind and native at 1,024 B. The debit figure holds one holder signature, which is counted again, on the safe side.
 <a id="debit-min-gas"></a>`PQZ_DEBIT_MIN_GAS` is generated from `set.toml` `debit_min_gas`: **at least** the full relayed transaction of the
 cheapest PQZL debit (burn 1 under LOG) on the costlier relay path (`uaExecute`, the holder's and the ML-DSA-65 fee UA's
 verification at 100,006 gas each, calibrated 2026-11-15; the `PQZ` precompile at the set's testnet row, `test/vectors/pqz-gas`:
@@ -922,7 +961,11 @@ static; the rollover reads no key, the prepare's key check covers it; `ROLL_MAX`
 disclosure ([§7.9](#disclosure)) takes `keyVersion`, which selects the key checked and does not attest which version a leg was for
 (KV-11). Restore over versions: the wallet reads `pqzKeyLatest(ua)` and every version's state; additive sender recovery over
 versions is BUILT as a reference test (`pqz-core/ffi/tests/recover_versions.rs`, trials `n + 2·m·n`); the wallet's own is
-`ua-rs`'s round (SPECIFIED). PQZ no longer answers Zether's 68-byte forms: `mtxRollOver(bytes32,uint256)` moved to `IZetherToken`
+`ua-rs`'s round (SPECIFIED). Since 3h a restore reads the kept records first: no pending slot is deleted and every own debit
+carries its key-version tail ([CTR-PQZ-0033](#CTR-PQZ-0033), [CTR-PQZ-0034](#CTR-PQZ-0034)), so the trial search of spec 3g
+KV-11 is a fallback for what the records do not name; on an opening token the holder checks a credit by re-encryption
+from the opening KEM seed and public data ([CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051)), never by a trial
+decryption. PQZ no longer answers Zether's 68-byte forms: `mtxRollOver(bytes32,uint256)` moved to `IZetherToken`
 (interface ids `IPqzToken` 0xd37edfc5 at 3g, `IZetherToken` 0xe65bc5f0).
 
 <a id="CTR-PQZ-0032"></a>**CTR-PQZ-0032** — **No version word in a statement or a transcript** (owner 2026-11-06, spec 3g). BUILT by
@@ -1037,7 +1080,10 @@ increment; `chainUid` per [CTR-PQZ-0001](#CTR-PQZ-0001)).
 | 7 | over Z: `M_i + c_{i−1} = d'_i + d_i + f_i + 16·c_i`, `c_{−1} = c_15 = 0`, `f = digits(fee)` | `Σ M_i 16^i = b' + v + fee` exactly |
 | norms | `‖s_f‖, ‖r‖ ≤ 36`; `‖e_f‖, ‖e1‖ ≤ 164`; `‖e2_*‖ ≤ 64`; `d_i, d'_i ∈ [0, 16)`; `M_i ∈ [0, 2^14)`; `c_i + 64 ∈ [0, 2^11)`; `e_T[i] + 2^24 ∈ [0, 2^25)` | exact, via binary decomposition (917 bits = 2·16·4 + 16·14 + 15·11 + 16·25) and ℓ2 proofs |
 
-Honest carries lie in `[−3, 1093]` (`M_i < 2^14`, `d, d', f < 16`), inside the proven `[−64, 1984)`. Row 7 telescopes:
+The numbers in the table are `n2048-kmax1024`'s; every set proves the same rows with its own bounds, `β_s`, `β_e`,
+`β_2` and the bit widths `MBITS` (digit sums), `CBITS` (carries + 64), `EBITS` (`e_T` + `E`) of its `pqz_set.h` /
+`rust/set.rs` (at the default set `n2304-kmax4096`: 38, 173, 64; 16, 13, 27 bits, `E = 2^26`; `SET.md`), and every
+integer argument below holds at each set with those values (`worstcase_noise.json` per set). Honest carries lie in `[−3, 1093]` (`M_i < 2^14`, `d, d', f < 16`), inside the proven `[−64, 1984)`. Row 7 telescopes:
 `Σ 16^i M_i = Σ 16^i (d'_i + d_i + f_i) + 2^64·c_15 − c_{−1}`, so with `c_15 = c_{−1} = 0` the balance identity holds over
 the integers; every term is `< 2^15`, far below `q`, so the modular proof implies the integer statement. `b' ≥ 0` is a
 digit property, so `v + fee ≤ balance` — no overspend, no aliasing (the classical range-bit argument,
@@ -1051,19 +1097,19 @@ classical `C_deb` disappears. The proof carries a decryption relation, which the
 in another form.
 
 <a id="derived-randomness"></a>
-<a id="CTR-PQZ-0019"></a>**CTR-PQZ-0019** — **Encryption randomness is derived from the seed and a published salt**, so the sender can re-create it for disclosure (owner 2026-10-11: the classical salt rule, [CTR-ZTH-0030](zether.md#CTR-ZTH-0030), applies to PQZ): `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2" (controller ruling, pending the owner), info = chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt)`, with `salt` = 16 fresh random bytes per build, carried in the payload and the statement header, hence in `ConfidentialTransfer`, the stored bundle, the commitment and the no-bundle calldata; the contract does not check it. A fresh salt per build means a re-proof at the same counter never reuses `r` (reusing `r` across two messages leaks `Δ·(m − m')` up to small noise), and the sender remembers no amount. Masking randomness *inside* the proof is hedged (`H(secret ‖ statement ‖ 32 B CSPRNG)`), as implemented (P6e D6): PQZL seeds the commitment randomness from `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ wh ‖ hash0)[0..32)` and every mask from the same with `"SCAAS-PQZ-PROVER-SUB-V2"`, `wh = SHAKE128("SCAAS-PQZ-PROVER-WIT-V2" ‖ wit)[0..32)`, `hash0` the statement digest ([transcript](#transcript)); PQZH draws all prover randomness from `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ wit)` (`wit` the prover-API witness bytes, [serialization v1](#serialization)); a repeated `rnd32` with another witness or statement gives unrelated masks, equal inputs give equal proofs. **Burn and refresh are outside this derivation** (owner 2026-10-13): their encryption randomness `r, e1, e2_f` is fresh CSPRNG output (hedging it with `pqzKeySeed` is allowed), never `seed_enc` or any other value fixed by the counter. Their header salt is 0 ([statement](#statement)), so a counter-derived seed would give two burns or refreshes built at one `sendCounter` for different balances `b' ≠ b''` (a re-proof after `InlineTooFar`, another `shieldIn`) the same `r` and `e2_f`, and `v_f − v_f'` would be `Δ·(b' − b'')` exactly. No disclosure re-derives them: the burned amount is public and `v_f` is the sender's own balance. Replaces the message-bound form (`info = be32(chainId) ‖ token ‖ fromUA ‖ be8(sendCounter) ‖ toUA ‖ be8(v) ‖ be8(b') ‖ u8(auditorOn)`, never built). **Op 7 groups** (P6-ANON D13): group 0 uses `seed_enc`; group `g ≥ 1` uses `seed_enc_g = SHAKE256("SCAAS-PQZ-ENC-GROUP-V1" ‖ seed_enc ‖ be4(g))[0..32)`; inside a group `Enc` draws `r_g, e1_g`, then `e2` for the group's legs, then (group 0) `e2_f`, then the group's auditor copies.
+<a id="CTR-PQZ-0019"></a>**CTR-PQZ-0019** — **Encryption randomness is derived from the seed and a published salt**, so the sender can re-create it for disclosure (owner 2026-10-11: the classical salt rule, [CTR-ZTH-0030](zether.md#CTR-ZTH-0030), applies to PQZ): `seed_enc = HKDF-SHA256(ikm = pqzKeySeed, salt = "SCAAS-PQZ-ENC-V2" (controller ruling, pending the owner), info = chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt)`, `sendCounter` the 32-byte statement word `H_SEND_COUNTER` (big-endian `uint256`) as it stands, with no width conversion and no bound (owner 2026-12-02, final; [decisions](../decisions/CTR-PQZ-0019.md)), with `salt` = 16 fresh random bytes per build, carried in the payload and the statement header, hence in `ConfidentialTransfer`, the stored bundle, the commitment and the no-bundle calldata; the contract does not check it. A fresh salt per build means a re-proof at the same counter never reuses `r` (reusing `r` across two messages leaks `Δ·(m − m')` up to small noise), and the sender remembers no amount. Masking randomness *inside* the proof is hedged (`H(secret ‖ statement ‖ 32 B CSPRNG)`), as implemented (P6e D6): PQZL seeds the commitment randomness from `SHAKE128("SCAAS-PQZ-PROVER-RND-V2" ‖ rnd32 ‖ wh ‖ hash0)[0..32)` and every mask from the same with `"SCAAS-PQZ-PROVER-SUB-V2"`, `wh = SHAKE128("SCAAS-PQZ-PROVER-WIT-V2" ‖ wit)[0..32)`, `hash0` the statement digest ([transcript](#transcript)); PQZH draws all prover randomness from `SHAKE256("SCAAS-PQZH-LIGERO-RNG-V2" ‖ rnd32 ‖ u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ wit)` (`wit` the prover-API witness bytes, [serialization v1](#serialization)); a repeated `rnd32` with another witness or statement gives unrelated masks, equal inputs give equal proofs. **Burn and refresh are outside this derivation** (owner 2026-10-13): their encryption randomness `r, e1, e2_f` is fresh CSPRNG output (hedging it with `pqzKeySeed` is allowed), never `seed_enc` or any other value fixed by the counter. Their header salt is 0 ([statement](#statement)), so a counter-derived seed would give two burns or refreshes built at one `sendCounter` for different balances `b' ≠ b''` (a re-proof after `InlineTooFar`, another `shieldIn`) the same `r` and `e2_f`, and `v_f − v_f'` would be `Δ·(b' − b'')` exactly. No disclosure re-derives them: the burned amount is public and `v_f` is the sender's own balance. Replaces the message-bound form (`info = be32(chainId) ‖ token ‖ fromUA ‖ be8(sendCounter) ‖ toUA ‖ be8(v) ‖ be8(b') ‖ u8(auditorOn)`, never built). **Op 7 groups** (P6-ANON D13): group 0 uses `seed_enc`; group `g ≥ 1` uses `seed_enc_g = SHAKE256("SCAAS-PQZ-ENC-GROUP-V1" ‖ seed_enc ‖ be4(g))[0..32)`; inside a group `Enc` draws `r_g, e1_g`, then `e2` for the group's legs, then (group 0) `e2_f`, then the group's auditor copies.
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token the legs of op 1 take their randomness from `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)` (recipient and key inside, so a salt reused by a wallet fault never hands one recipient another's leg); `Enc` draws `r, e1`, then `e2_t`, then `e2_a` from it. `(r_f, e1_f, e2_f)` stay derived from `seed_enc`. `seed_leg` is one-way and reveals nothing of `seed_enc`, `v_f` or another transfer; the sender still re-derives everything from its seed and the published salt; release builds take no caller-supplied salt ([CTR-PQZ-0038](#CTR-PQZ-0038)).
+**Change (owner 2026-11-13, three-key model; BUILT: `pqz-core/ffi/src/opening.rs`, `ffi/tests/opening.rs`, `opening.json`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token the legs of op 1 take their randomness from `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)` (recipient and key inside, so a salt reused by a wallet fault never hands one recipient another's leg); `Enc` draws `r, e1`, then `e2_t`, then `e2_a` from it. `(r_f, e1_f, e2_f)` stay derived from `seed_enc`. `seed_leg` is one-way and reveals nothing of `seed_enc`, `v_f` or another transfer; the sender still re-derives everything from its seed and the published salt; release builds take no caller-supplied salt ([CTR-PQZ-0038](#CTR-PQZ-0038)).
 
 <a id="pqz-storage-modes"></a>
-<a id="CTR-PQZ-0023"></a>**CTR-PQZ-0023** — **Storage modes and the sender memo** (owner, 2026-10-11; built in plan 5h part A): `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable ([CTR-ZTH-0048](zether.md#CTR-ZTH-0048)). The bundle is `R = salt ‖ P(u ‖ v_t) ‖ [P(v_a)] ‖ toUA`, with `P` the [stored form](#stored-form) (P46: every coefficient in `PACK_BITS` bits, `u` and each `v` packed apart; `P(v_a)` only with the auditor): 13,480 B with the auditor, 13,388 B without at the committed `n2304-kmax4096` (`n2048-kmax1024` 10,968 / 10,884 B, `n2560-kmax16384` 16,248 / 16,148 B, `n2816-kmax65536` 19,272 / 19,164 B; `16 + PKP + 2·VP + 32` / `16 + PKP + VP + 32`, [§4.4](#stored-form)). **Every transfer stores its op blob `R ‖ P(v_f)`** (one SSTORE2, [CTR-PQZ-0007](#CTR-PQZ-0007)); the mode decides only what else the entry holds. `entryPtr[entryRef]` = the op blob in both modes. `mtxConfidentialTransfer*` is the token's default mode: on a BUNDLE token `entryRef` resolves to `R` (the blob minus its trailing `PqzCt.VP` bytes of `P(v_f)`, `transferEntry(entryRef) = R`, packed as stored); on a COMPACT token it is commit-reveal and the entry is `keccak256(R) ‖ memo` (HASH). `…Compact` is commit-reveal on both. `transferCiphertextHash(entryRef) = keccak256(R)`, over the packed `R`, is read from the blob. **The NONE mode is retired on PQZ** (owner 2026-10-20, O5): `…NoBundle` (op 1 and op 7) and `TransferEntryDisabled`-on-NONE are gone, since the blob is written for the credits anyway and NONE saved nothing; Zether retired `mtxConfidentialTransferNoBundle` too (2026-10-27, C0-3). Salt and memo travel inside `payload`. The memo is [CTR-ZTH-0050](zether.md#CTR-ZTH-0050) with `pqzKeySeed` and `info = "PQZ/memo/v1" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt`: op 1 uses op 7's encoding with M = 1 (owner 2026-11-06, one encoder and one decoder, `pqz-core/ffi/src/memo.rs` `seal` / `open`): `ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", 2 + 40·M)`, `memo = salt ‖ ((flags ‖ u8(M) ‖ (be8(a_j) ‖ toUA_j)_{j<M}) XOR ks)` (`flags` bit0 = `auditorOn`), 18 + 40·M B: 58 B for op 1's one recipient, of which `sealedMemo` is the 42 B after the clear salt (`PqzCore.SEALED = 2 + 40·1`; the old 57-byte form, 41 B sealed, is refused) (owner 2026-10-13: `be32` counter, as classical Zether — it only enters the off-chain HKDF, so it costs nothing; `be8` amount, because amounts are `< 2^64` by the plaintext encoding and a wider field would only add calldata) (labels `"PQZ/memo/v1"`, `"PQZ/memo/ks/v1"` and `"SCAAS-PQZ-ENC-V2"`: owner-approved 2026-11-06, CTR-PQZ-0023 and [CTR-PQZ-0019](#CTR-PQZ-0019)), `memoHash` in the statement header. The sender recovers from storage alone: `sendCounter` → `entryRef` → memo → `seed_enc` → `r, e1, e2_t, e2_a` → `u ‖ v_t ‖ v_a` with `pk_t` from the registry → packed (`P`, as stored) into `R` → the hash check against `transferCiphertextHash` (over the packed `R`, never the `be8` form) → a `SENDER_S` proof. Receiver and auditor read `R` from the blob (`pqzEntryBlob`). Disclosure reads `R` from the blob, so `disclosureStatement(entryRef, leg, amount, kind)` has no bundle argument and `verifyTransferAmount(entryRef, leg, amount, kind, proof)` takes the proof alone as the opening (the W-I canonical-opening check is moot: nothing is decoded).
+<a id="CTR-PQZ-0023"></a>**CTR-PQZ-0023** — **Storage modes and the sender memo** (owner, 2026-10-11; built in plan 5h part A): `disclosureMode ∈ {BUNDLE, COMPACT}` at `initialize`, immutable ([CTR-ZTH-0048](zether.md#CTR-ZTH-0048)). The bundle is `R = salt ‖ P(u ‖ v_t) ‖ [P(v_a)] ‖ toUA`, with `P` the [stored form](#stored-form) (P46: every coefficient in `PACK_BITS` bits, `u` and each `v` packed apart; `P(v_a)` only with the auditor): 13,480 B with the auditor, 13,388 B without at the committed `n2304-kmax4096` (`n2048-kmax1024` 10,968 / 10,884 B, `n2560-kmax16384` 16,248 / 16,148 B, `n2816-kmax65536` 19,272 / 19,164 B; `16 + PKP + 2·VP + 32` / `16 + PKP + VP + 32`, [§4.4](#stored-form)). **Every transfer stores its op blob `R ‖ P(v_f)`** (one SSTORE2, [CTR-PQZ-0007](#CTR-PQZ-0007)); the mode decides only what else the entry holds. `entryPtr[entryRef]` = the op blob in both modes. `mtxConfidentialTransfer*` is the token's default mode: on a BUNDLE token `entryRef` resolves to `R` (the blob minus its trailing `PqzCt.VP` bytes of `P(v_f)`, `transferEntry(entryRef) = R`, packed as stored); on a COMPACT token it is commit-reveal and the entry is `keccak256(R) ‖ memo` (HASH). `…Compact` is commit-reveal on both. `transferCiphertextHash(entryRef) = keccak256(R)`, over the packed `R`, is read from the blob. **The NONE mode is retired on PQZ** (owner 2026-10-20, O5): `…NoBundle` (op 1 and op 7) and `TransferEntryDisabled`-on-NONE are gone, since the blob is written for the credits anyway and NONE saved nothing; Zether retired `mtxConfidentialTransferNoBundle` too (2026-10-27, C0-3). Salt and memo travel inside `payload`. The memo is [CTR-ZTH-0050](zether.md#CTR-ZTH-0050) with `pqzKeySeed` and `info = "PQZ/memo/v1" ‖ chainUid ‖ token(20) ‖ fromUA ‖ sendCounter ‖ salt` (`sendCounter` the 32-byte statement word as it stands, as in [CTR-PQZ-0019](#CTR-PQZ-0019); `pqz-core/ffi/src/memo.rs`): op 1 uses op 7's encoding with M = 1 (owner 2026-11-06, one encoder and one decoder, `pqz-core/ffi/src/memo.rs` `seal` / `open`): `ks = HKDF-Expand-SHA256(key, "PQZ/memo/ks/v1", 2 + 40·M)`, `memo = salt ‖ ((flags ‖ u8(M) ‖ (be8(a_j) ‖ toUA_j)_{j<M}) XOR ks)` (`flags` bit0 = `auditorOn`), 18 + 40·M B: 58 B for op 1's one recipient, of which `sealedMemo` is the 42 B after the clear salt (`PqzCore.SEALED = 2 + 40·1`; the old 57-byte form, 41 B sealed, is refused) (owner 2026-10-13: a 32-byte counter word, as classical Zether — it only enters the off-chain HKDF, so it costs nothing; built so since owner 2026-12-02, final, decisions [CTR-PQZ-0023](../decisions/CTR-PQZ-0023.md); `be8` amount, because amounts are `< 2^64` by the plaintext encoding and a wider field would only add calldata) (labels `"PQZ/memo/v1"`, `"PQZ/memo/ks/v1"` and `"SCAAS-PQZ-ENC-V2"`: owner-approved 2026-11-06, CTR-PQZ-0023 and [CTR-PQZ-0019](#CTR-PQZ-0019)), `memoHash` in the statement header. The sender recovers from storage alone: `sendCounter` → `entryRef` → memo → `seed_enc` → `r, e1, e2_t, e2_a` → `u ‖ v_t ‖ v_a` with `pk_t` from the registry → packed (`P`, as stored) into `R` → the hash check against `transferCiphertextHash` (over the packed `R`, never the `be8` form) → a `SENDER_S` proof. Receiver and auditor read `R` from the blob (`pqzEntryBlob`). Disclosure reads `R` from the blob, so `disclosureStatement(entryRef, leg, amount, kind)` has no bundle argument and `verifyTransferAmount(entryRef, leg, amount, kind, proof)` takes the proof alone as the opening (the W-I canonical-opening check is moot: nothing is decoded).
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** The op blob of an op 1 on an opening token is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n)` ([CTR-PQZ-0040](#CTR-PQZ-0040)); `R` is unchanged, so `transferEntry` and `transferCiphertextHash` keep their values. `sealedMemo` is unchanged and apart from the opening.
+**Change (owner 2026-11-13, three-key model; BUILT: `PqzCore.sol` `_openings`; `test/pqz/PqzThreeKeys.t.sol` `test_opening_lengths`, `test_opening_blobSize`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** The op blob of an op 1 on an opening token is `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)` ([CTR-PQZ-0040](#CTR-PQZ-0040)); `R` is unchanged, so `transferEntry` and `transferCiphertextHash` keep their values. `sealedMemo` is unchanged and apart from the opening.
 
 <a id="pqz-auditor-mode"></a>
-<a id="CTR-PQZ-0024"></a>**CTR-PQZ-0024** — **Auditor modes as classical** (owner, 2026-10-11; spec only): `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable ([CTR-ZTH-0049](zether.md#CTR-ZTH-0049)), with `auditorUA`. NONE: `auditorUA = 0`, `auditorOn = 0` and no `v_a`. FULL: `auditorOn = 1` on every transfer, else `AuditorRequired`; the auditor reads every transfer from creation and can rebuild balances by bookkeeping. OPTIONAL: the sender's per-transfer choice, publicly visible as `auditorOn = 0` (no `v_a`), statement row 5 skipped. The auditor-off transfer is its own relation `R_TX0` (P6e D8): `R_TX` without `pk_a`, `v_a`, `e2_a`, every other row and norm kept; op 1 with a 66,560-byte statement, and the `auditorOn` word must be what the length says (1 for 83,072 B, 0 for 66,560 B; [serialization v1](#serialization)). The factory refuses FULL or OPTIONAL without `auditorUA`, NONE with one and unknown values (`BadAuditorMode`).
+<a id="CTR-PQZ-0024"></a>**CTR-PQZ-0024** — **Auditor modes as classical** (owner, 2026-10-11; BUILT: `PqzCore.sol`, `test/pqz/PqzNormal.t.sol` `test_auditorModes`): `auditorMode ∈ {NONE, FULL, OPTIONAL}` at `initialize`, immutable ([CTR-ZTH-0049](zether.md#CTR-ZTH-0049)), with `auditorUA`. NONE: `auditorUA = 0`, `auditorOn = 0` and no `v_a`. FULL: `auditorOn = 1` on every transfer, else `AuditorRequired`; the auditor reads every transfer from creation and can rebuild balances by bookkeeping. OPTIONAL: the sender's per-transfer choice, publicly visible as `auditorOn = 0` (no `v_a`), statement row 5 skipped. The auditor-off transfer is its own relation `R_TX0` (P6e D8): `R_TX` without `pk_a`, `v_a`, `e2_a`, every other row and norm kept; op 1 with a 66,560-byte statement, and the `auditorOn` word must be what the length says (1 for 83,072 B, 0 for 66,560 B; [serialization v1](#serialization)). The factory refuses FULL or OPTIONAL without `auditorUA`, NONE with one and unknown values (`BadAuditorMode`). A zero auditor UA under FULL or OPTIONAL is refused at the initialization of every token, `AccountNotRegistered(0)`: an own-key token (`offchain-token`) too, whose auditor's scoped key is read only later ([CTR-UA-0043](accounts.md#CTR-UA-0043); review row S1-01 of 2026-12-26; `test/pqz/PqzThreeKeys.t.sol` `test_config_zeroAuditor_everyKeyClass`).
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token the auditor holds a key of the token's class and scope and an opening KEM key in that scoped record ([CTR-UA-0043](accounts.md#CTR-UA-0043)); it reads `v_a` from its opening `O_a`, never by applying its PQZ secret, and its outcomes per credit are public and named (`read`, `recipient-unreadable`, `unreadable`, `unreadable, taken`; [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051)). The stated guarantee of `FULL` there: an honest recipient cannot spend a credit the auditor cannot read (owner 2026-11-13). On an `offchain-token` the auditor's key is not checked at `init` (the token address does not exist before creation): a transfer with the auditor on reverts `AccountNotRegistered(auditorUA)` until the auditor registers its key for that token.
+**Change (owner 2026-11-13, three-key model; BUILT in the contracts: `test/pqz/PqzThreeKeys.t.sol` `test_reads_debitCurrentAndAuditor`, `test_reads_class3OwnScope`, `test/pqz/PqzAuditor.t.sol` `test_offchainToken_keyProvenKem`; the wallet side has its status in CLI-SGN-0051; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token the auditor holds a key of the token's class and scope and an opening KEM key in that scoped record ([CTR-UA-0043](accounts.md#CTR-UA-0043)); it reads `v_a` from its opening `O_a`, never by applying its PQZ secret, and its outcomes per credit are public and named (`read`, `recipient-unreadable`, `unreadable`, `unreadable, taken`; [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051)). The stated guarantee of `FULL` there: an honest recipient cannot spend a credit the auditor cannot read (owner 2026-11-13). On an `offchain-token` the auditor's key is not checked at `init` (the token address does not exist before creation): a transfer with the auditor on reverts `AccountNotRegistered(auditorUA)` until the auditor registers its key for that token.
 
 **Change (owner 2026-11-17; BUILT at `eb05597c8`; [CTR-PQZ-0043](#CTR-PQZ-0043)).** `auditorMode` stays immutable; `auditorUA` is immutable
 only on a token created without bit 32 `AUDITOR`. With bit 32 a holder replaces the auditor UA, with the new auditor's consent,
@@ -1133,7 +1179,9 @@ group with the auditor, 64 without; [CTR-PQZ-0004](#CTR-PQZ-0004), the `n2048-km
 | 7 | over Z: `M_i + c_{i−1} = d′_i + Σ_j d_{j,i} + f_i + 16·c_i`, `c_{−1} = c_15 = 0` | as `R_TX`, with the leg sum |
 | norms | `‖s_f‖, ‖r_g‖ ≤ 36`; `‖e_f‖, ‖e1_g‖ ≤ 164`; `‖e2‖ ≤ 64` for **every** e2 vector (each leg, `e2_f`, each auditor copy; owner 2026-10-15); digits, `M_i`, carries, `e_T` as `R_TX` | binary part `917 − 64 + 64·M` bits |
 
-Row 7 over Z as `R_TX` (every term `< 2^15 ≪ q`; honest carries in `[−64, 1984)` for `M ≤ 64`), so `Σ a_j + fee ≤
+Row 7 over Z as `R_TX` (every term `< 2^15 ≪ q`; honest carries in `[−64, 1984)` for `M ≤ 63`: the lowest carry is
+above `−(M + 2)`, which reaches −65 at `M = 64`; the upper end 1984 is `n2048-kmax1024`'s `CBITS` 11, per set
+`2^CBITS − 64`; built `M ≤ 8`), so `Σ a_j + fee ≤
 balance` and each `a_j < 2^64`. `R_TX` is `R_TXM` with `M = 1`: op 7 at `M = 1` uses `R_TX`'s / `R_TX0`'s parameters
 with its own ABDLOP tag and the same body as op 1; only `opTag` and header words 192 / 320 differ. Statement layout and
 lengths: [serialization v1, op 7](#serialization) (`recipientsHash = keccak256(UA_0 ‖ … ‖ UA_{M−1})` at word 192, `M` at
@@ -1188,7 +1236,7 @@ are never refused); they can bury real credits behind junk (head-of-line delay, 
 decoys ahead); the owner can always spend `acc` with `p = rolled`, keepers roll, the victim is paid `decoyFee` per decoy leg,
 and the amplification over zero-amount single transfers is at most `M − 1` victims per transfer (P6-ANON plan §5.2).
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** Op 7 is not available on an opening token: `mtxConfidentialTransfer` (multi) reverts `OpUnsupported()` there ([CTR-PQZ-0039](#CTR-PQZ-0039)). Tokens without the opening keep op 7 as stated.
+**Change (owner 2026-11-13, three-key model; BUILT: `test/pqz/PqzThreeKeys.t.sol` `test_op7_unsupportedWithOpening`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** Op 7 is not available on an opening token: `mtxConfidentialTransfer` (multi) reverts `OpUnsupported()` there ([CTR-PQZ-0039](#CTR-PQZ-0039)). Tokens without the opening keep op 7 as stated.
 
 ### 7.5 Burn and refresh
 
@@ -1302,7 +1350,7 @@ re-prove of a debit submitted within `ROLL_AGE` blocks of the entries it adds; a
 and retry once on `InlineTooFar` or `ProofRejected`; the W-E race tests are regressions ("a rollover between prove and
 submit still settles", `PqzStateTest`). No `OWNER_ONLY` mode, no `accSeq`.
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** The public rollover holds on tokens without the opening only. On an opening token `mtxRollOver` reverts `RollOverSignedOnly()`; only the holder rolls, by the signed rollover with skip marks ([CTR-PQZ-0041](#CTR-PQZ-0041)); `mtxPrepareAcc` stays permissionless.
+**Change (owner 2026-11-13, three-key model; BUILT: `test/pqz/PqzThreeKeys.t.sol` `test_roll_publicRefusedWithOpening`, `test_roll_markAndRoll`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** The public rollover holds on tokens without the opening only. On an opening token `mtxRollOver` reverts `RollOverSignedOnly()`; only the holder rolls, by the signed rollover with skip marks ([CTR-PQZ-0041](#CTR-PQZ-0041)); `mtxPrepareAcc` stays permissionless.
 
 ### 7.7 Statement layout
 
@@ -1339,8 +1387,8 @@ burn: 640 + 16,384 + 16,512 + 16,512 = **50,048 B**. (Before the salt and memo r
 builds it from storage, SSTORE2 reads and calldata; the prover builds it identically (`smartcontracts/vectors/pqz/statement_*.json`).
 Byte offsets of every object and the decoder's rule per header word: [serialization v1](#serialization).
 
-`authDigest` is, since typed-signing C4 (TS-D19, TS-D20), the **typed `PqzAuth` digest** in the token's own domain: `PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash)` = the op byte, the 20 statement header words verbatim (op 7's `recipient` word holds `M`) and `bodyHash = keccak256(statement[640:])`; before C4: `authDigest = keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(statement))`. This is not a core change: the statement bytes, provers, verifiers and set parameters are untouched, so the affected steps run, not the full pqz-core gate; the token (`PqzCore.authDigest`, hashing the buffer in place), `e2e.py`, `pqz_kat.py` and the `pqz-vectors` generator compute it, and the statement vectors' `auth_digest` field is regenerated (debit rows only: the register and disclosure statements authorise nothing and lose the field). The authorization signature is over these 32
-bytes, wrapped as the UA `ua_msg` and signed by ML-DSA as `pq_msg` with the empty context, as EIP-8355 requires ([CTR-UA-0023](accounts.md#CTR-UA-0023), SPECIFIED (P6); transitional: `ua_msg` with `ctx = kind_tag`).
+`authDigest` is, since typed-signing C4 (TS-D19, TS-D20), the **typed `PqzAuth` digest** in the token's own domain: `PqzAuth(uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck)` = the op byte, the 20 statement header words verbatim (op 7's `recipient` word holds `M`), `bodyHash = keccak256(statement[640:])` and `proofHash = keccak256(proof)` of the calldata proof (round `gas-8037`, [ARCH-POS-0033](../decisions/ARCH-POS-0033.md), owner 2026-11-30: on every PQZ token in both verify modes, hashed once and reused as the `OFFCHAIN` verdict's `proofHash`, so one signature authorizes the debit and binds its proof; the client signs after proving; typehash `0x380b0de6…42644e6f` → `0x9994af6d…cd2896b6`); then the auditor the sender names, its key version and the check flag, zeros without an auditor copy ([CTR-GOV-0037](../decisions/CTR-GOV-0037.md); typehash → `0x1fcc75ef…9c661458`); before C4: `authDigest = keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(statement))`. This is not a core change: the statement bytes, provers, verifiers and set parameters are untouched, so the affected steps run, not the full pqz-core gate; the token (`PqzCore.authDigest`, hashing the buffer in place), `e2e.py`, `pqz_kat.py` and the `pqz-vectors` generator compute it, and the statement vectors' `auth_digest` field is regenerated (debit rows only: the register and disclosure statements authorise nothing and lose the field). The authorization signature is over these 32
+bytes, wrapped as the UA `ua_msg` and signed by ML-DSA as `pq_msg` with the empty context, as EIP-8355 requires ([CTR-UA-0023](accounts.md#CTR-UA-0023), BUILT: `src/ua/PqUA.sol`, `test/ua/UARegistryPq.t.sol`).
 
 ### 7.8 Events and indexing
 
@@ -1365,7 +1413,7 @@ reverts `BeneficiaryMismatch(payload, given)`.
 
 **Since 3h** (BUILT, [CTR-PQZ-0033](#CTR-PQZ-0033)–[CTR-PQZ-0035](#CTR-PQZ-0035)): `pqzDebitRecord(ua, k)` → `DebitRecordView(prevBlob, p, deltaP,
 proofStore, shieldIn, keyVersion, prevCounter, hasPrev)` (a narrow record with a predecessor reads `prevCounter = k − 1`);
-`pqzAccount` gains its tenth field `lastDebit`; `proofStore()`; `setProofStore(uint8)` (`setProofStore(uint8 next, bytes32 chainUid_)` from build 3zb + 3zc, SPECIFIED, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change); events `PqzDebitProof(address indexed
+`pqzAccount` gains its tenth field `lastDebit`; `proofStore()`; `setProofStore(uint8)` (`setProofStore(uint8 next, bytes32 chainUid_)` from build 3zb + 3zc, BUILT: `IPqzToken.setProofStore`, `test/governance/GovProofBit.t.sol`, [CTR-GOV-0028](../decisions/CTR-GOV-0028.md)'s Change); events `PqzDebitProof(address indexed
 blob, bytes32 indexed ua, uint64 indexed sendCounter, bytes header, bytes proof)` (LOG only: `header` = the verified
 statement[0:640], `proof` = the calldata proof) and `ProofStoreSet(uint8 previous, uint8 next)`. Interface id 0x4c91dc6a →
 0x3fef18ca.
@@ -1374,9 +1422,12 @@ statement[0:640], `proof` = the calldata proof) and `ProofStoreSet(uint8 previou
 `pqzAccount(ua)` → `AccountState{pendingCount, rolled, floor, cleared, accBlob, accUnits, flags, sendCounter, accHash}`
 (`accHash` is meaningful only while `flags & 1`); `pqzAcc(ua)` → the `acc` bytes (the materialised words, or the
 reference's `u_0 ‖ v_f`); `pqzPending(ua, i)` → the raw slot word `blob ‖ uOff ‖ vOff ‖ block`; `pqzPendingCt(ua, i)` → `u ‖ v`
-(a TRIVIAL entry: `Trivial(digits(amount))`); `pqzEntryBlob(entryRef)` → `R ‖ v_f` (empty if unknown); `transferEntry`,
+(a TRIVIAL entry: `Trivial(digits(amount))`); `pqzShieldPayers(ua, keyVersion, index, from, max)` → who paid a TRIVIAL entry's
+slot and what each paid ([PFS-0009](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0009)); `pqzEntryBlob(entryRef)` → `R ‖ v_f` (empty if unknown); `transferEntry`,
 `transferCiphertextHash` (the blob bytes and the hash are of the [stored form](#stored-form); `pqzAcc`, `pqzPendingCt` and
-the statements return 64-bit lanes), `minDecoyFee()`, `confidentialFee()`. **Restore from state alone** (all `eth_call`, no logs): seed →
+the statements return 64-bit lanes), `minDecoyFee()`, `confidentialFee()`; `verifierAt(epoch)`, the verifier of each
+`pqzVerifierEpoch` ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)); `verifierFeeVersion()` and
+`verifierFeeAt(version)`, the verifier fee by version ([PFS-0015](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0015)). **Restore from state alone** (all `eth_call`, no logs): seed →
 UA → `pqzAccount` → `pqzAcc` and `pqzPendingCt` for `[rolled, pendingCount)` → decrypt → balance = Dec(acc) + Σ Dec(pending)
 (TRIVIAL entries: their public amount); fee income sits in the public balance (`balanceOf` / the UA ledger); sender
 disclosure: `sendCounter` → `entryRef` → `pqzEntryBlob` (+ memo) → the leg. Indexers follow events for "what changed" and read
@@ -1425,10 +1476,11 @@ token's `auditorUA` for `AUDITOR`), never from the opening; `v = v_t`, or `v_a` 
 | Kind | Prover | Relation |
 |---|---|---|
 | `SENDER_S` | sender, re-deriving `r, e1, e2_t` ([CTR-PQZ-0019](#CTR-PQZ-0019)) | `u = A^T r + e1`, `v_t[i] = (pk_t^T r)[i] + e2_t[i] + Δ·digits(amount)_i`, norms as [parameters](#parameters) |
-| `RECEIVER_X` | receiver | `pk_t = A s + e`, `v_t[i] − (u^T s)[i] = Δ·digits(amount)_i + e'_i`, `e'_i ∈ [−2^24, 2^24)` |
-| `AUDITOR` | auditor | as `RECEIVER_X` with `pk_a`, `v_a`, at the window: `v_a[i] − (u^T s)[16w + i] = Δ·digits(amount)_i + e'_i` |
+| `RECEIVER_X` | receiver | `pk_t = A s + e` with `‖s‖ ≤ β_s`, `‖e‖ ≤ β_e` (two exact-ℓ2 blocks), `v_t[i] − (u^T s)[i] = Δ·digits(amount)_i + e'_i`, `e'_i ∈ [−E, E)` (`E` = 2^24 at `n2048-kmax1024`, 2^26 at `n2304-kmax4096`: `e'_i + E` in the set's `EBITS` bits) |
+| `AUDITOR` | auditor | as `RECEIVER_X` with `pk_a`, `v_a`, the same two norms, at the window: `v_a[i] − (u^T s)[16w + i] = Δ·digits(amount)_i + e'_i` |
 
-Uniqueness by [noise](#noise). `verifyTransferAmount` is a view (the precompile runs in `eth_call`); a precompile call that fails (out of gas, no schedule, input over `MAX_INPUT`) reverts `UAVerifyGas`, it is never a verdict, and only the statement's shape errors read `false` (C2-6, here and on every debit);
+Uniqueness by [noise](#noise): the two norms make `(s, e)` the key's unique short preimage, so the disclosed amount is
+bound. `verifyTransferAmount` is a view (the precompile runs in `eth_call`); a precompile call that fails (out of gas, no schedule, input over `MAX_INPUT`) reverts `UAVerifyGas`, it is never a verdict, and only the statement's shape errors read `false` (C2-6, here and on every debit);
 there is **no on-chain attestation** — no `attestTransferAmount`, no `AmountAttested` (owner 2026-10-13, as classical
 [CTR-ZTH-0039](zether.md#CTR-ZTH-0039): any contract can call the view, and one that needs a trace records the result
 itself). `transferCiphertextHash(entryRef)` returns the hash of the stored (packed) bundle; the bundle bytes come from
@@ -1445,7 +1497,7 @@ proof or a statement shape error; `KeyVersionUnknown` and a starved check (`UAVe
 only what the verifier signed: the check that needs no trust in the verifier runs `pqz-ffi` on `disclosureStatement(…)` and the
 proof ([integration.md](../integration.md#pqz-offchain-checks)).
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** **Disclosures per key class.** `registry`: unchanged. Every opening token (`offchain-shared`, `offchain-token` with the opening): **one kind**, `SENDER_S` (relation `R_DS`, knowledge of `r, e1, e2_t`), proven by any party that holds `seed_leg` (the sender by re-derivation, the recipient or the auditor from its opening); `RECEIVER_X` and `AUDITOR` revert `OpUnsupported()`, so no disclosure path applies a PQZ secret to a leg there. The kind identifies no party, and a disclosure proves the **encrypted amount, not receipt**: a sender that sealed a junk opening still proves the amount of a credit nobody can spend. Receipt is "not marked and spent": `pqzSkipped(ua, keyVersion, index)` false and a later debit of the recipient whose window holds the entry; with an auditor, the auditor's outcome `read` also says the opening was good. The verdict form is required as on every `OFFCHAIN` token ([CTR-PQZ-0029](#CTR-PQZ-0029)); the statement carries `PQZL_SPLIT_ID`. `offchain-token` without the opening: as an `OFFCHAIN` token today; a proving attempt on a crafted leg is part of the accepted exposure of that token's key. All classes: T-09 (one opaque prover error in `pqz-ffi`) is fixed in the same build.
+**Change (owner 2026-11-13, three-key model; BUILT: `PqzCore.sol`; `test/pqz/PqzThreeKeys.t.sol` `test_disclosure_senderOnlyWithOpening`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** **Disclosures per key class.** `registry`: unchanged. Every opening token (`offchain-shared`, `offchain-token` with the opening): **one kind**, `SENDER_S` (relation `R_DS`, knowledge of `r, e1, e2_t`), proven by any party that holds `seed_leg` (the sender by re-derivation, the recipient or the auditor from its opening); `RECEIVER_X` and `AUDITOR` revert `OpUnsupported()`, so no disclosure path applies a PQZ secret to a leg there. The kind identifies no party, and a disclosure proves the **encrypted amount, not receipt**: a sender that sealed a junk opening still proves the amount of a credit nobody can spend. Receipt is "not marked and spent": `pqzSkipped(ua, keyVersion, index)` false and a later debit of the recipient whose window holds the entry; with an auditor, the auditor's outcome `read` also says the opening was good. The verdict form is required as on every `OFFCHAIN` token ([CTR-PQZ-0029](#CTR-PQZ-0029)); the statement carries `PQZL_SPLIT_ID`. `offchain-token` without the opening: as an `OFFCHAIN` token today; a proving attempt on a crafted leg is part of the accepted exposure of that token's key. All classes: T-09 (one opaque prover error in `pqz-ffi`) is fixed in the same build.
 
 ### <a id="authorization-check"></a>7.10 Authorization check
 
@@ -1463,7 +1515,7 @@ ua_msg = keccak256(MSG_TAG ‖ TAG(authKind) ‖ PURPOSE_ZETHER_AUTH ‖ authDig
 MSG_TAG = keccak256("scaas.ua.msg.v1");   authKind = kindOf(fromUA) ∈ {mldsa65, mldsa44, fndsa512, msig}
 ```
 
-`mldsa65`/`mldsa44` sign `pq_msg = keccak256(TAG(authKind) ‖ ua_msg)` with the empty context ([CTR-UA-0023](accounts.md#CTR-UA-0023), SPECIFIED (P6); transitional: ML-DSA over `ua_msg` with `ctx = kind_tag`), `fndsa512` as the UA PQ kinds; for an `msig` each
+`mldsa65`/`mldsa44` sign `pq_msg = keccak256(TAG(authKind) ‖ ua_msg)` with the empty context ([CTR-UA-0023](accounts.md#CTR-UA-0023), BUILT: `src/ua/PqUA.sol`, `test/ua/UARegistryPq.t.sol`), `fndsa512` as the UA PQ kinds; for an `msig` each
 member signs the UA `member` purpose over `keccak256(structureUA ‖ ua_msg)` with its own kind (native members inside
 `UAAuth`), and the UA threshold rule plus the PQ-weight rule apply. PQZ adds no signing domain of its own: a signature
 valid here is valid through `UARegistry.requireAuthorized(fromUA, PURPOSE_ZETHER_AUTH, authDigest, authSig)` and vice
@@ -1653,15 +1705,17 @@ is the one known red at `n2048-kmax1024`, `n2304-kmax4096` and `n2816-kmax65536`
 
 <a id="CTR-PQZ-0034"></a>**CTR-PQZ-0034** — **`ownTag` and the key-version tail on every own debit, bound by `memoHash`** (owner
 2026-11-07, spec 3h PP-3). Every own debit carries `ownTag` (the holder's HMAC, `K = HKDF-SHA256(pqzKeySeed_v, "", "PQZ/owntag/v1",
-32)`, `HMAC(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ keccak256(P(u) ‖ P(v_f)))`; the contract checks no value). The
-blob tail of every own op blob is `… ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n)`; `rOf` reads `n` from the last byte (a burn's
+32)`, `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u) ‖ P(v_f)))`, `sendCounter` the 32-byte statement word as it
+stands, as in [CTR-PQZ-0019](#CTR-PQZ-0019); the contract checks no value). The
+blob tail of every own op blob is `… ‖ P(v_f) ‖ ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)` (the origin, where `n` is not 0: who paid at which counter, or
+a pool payout's nullifier, [PFS-0003](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0003)); `rOf` reads `n` from the last byte (a burn's
 `n = 0`; op 1 `n = 1` + auditor; op 7 `n = M` + auditor, the legs then the auditor); `transferEntry` and
 `transferCiphertextHash` keep their values. `memoHash = keccak256(memo ‖ ownTag)`: HASH (commit-reveal) `memo = salt ‖
 sealedMemo`; BUNDLE, burn, refresh and unwrap `memo` empty, so `keccak256(ownTag)` (they were 0 before 3h; a pre-3h release keeps
 the old formula: clients probe `proofStore()`). Vectors: `typed_ops.json`'s six PQZ debit rows `release: "3h"` (typehashes
 moved), `pq_kat.json`'s `ownTag` and `memoHash` rows.
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token `ownTag` on op 1 covers `u_f`: `HMAC(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖ keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts; burn, refresh and unwrap keep `u′`. `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))` there, so the sender's signature and the verdict cover the openings ([CTR-PQZ-0040](#CTR-PQZ-0040)). Tokens without the opening keep the formulas above.
+**Change (owner 2026-11-13, three-key model; BUILT: `PqzCore.sol` (the openings in `memoHash`), `test/pqz/PqzThreeKeys.t.sol` `test_opening_swapRefused`; clients `clientkeys/src/pqzopen.js`, vectors `smartcontracts/vectors/ua/pqz3k_kat.json`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** On an opening token `ownTag` on op 1 covers `u_f`: `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖ keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts; burn, refresh and unwrap keep `u′`. `memoHash = keccak256(memo ‖ ownTag ‖ keccak256(O_t ‖ [O_a]))` there, so the sender's signature and the verdict cover the openings ([CTR-PQZ-0040](#CTR-PQZ-0040)). A taxed payment hashes every opening in blob order, `keccak256(O_payee ‖ O_tax ‖ [O_aud] ‖ [O_fee ‖ [O_audF]])` in place of the inner hash ([PTX-0022](../superpowers/specs/2026-12-22-pqz-taxed-payment.md#PTX-0022); `PqzTaxLib.sol`). Tokens without the opening keep the formulas above.
 
 <a id="CTR-PQZ-0035"></a>**CTR-PQZ-0035** — **`proofStore`: NONE or LOG** (owner 2026-11-07). `ConfidentialConfig.proofStore` (after
 `pqzVerifierFixed`): 0 NONE, 1 LOG, 2 and above `ProofStoreInvalid(uint8)`; stored at slot 0 byte 23. The record keeps the mode
@@ -1699,7 +1753,7 @@ regular gas, state = EIP-8037 state gas; limits regular ≤ 2^24, regular + stat
 | n2560-kmax16384 | PQZH | every form | 2^24 | 21.0–21.5 M regular |
 | n2560-kmax16384 | PQZL | op 7 M = 8, auditor | 60 M, 64 M | 66.8–67.5 M |
 | n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, `mtxExecute` / `uaExecute` | 60 M, 64 M | 64.8 / 64.9 M |
-| n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, **direct** | **LOG: 60 M, 64 M; NONE: 60 M only** | LOG 64,285,883; NONE 63,577,647 |
+| n2560-kmax16384 | PQZL | op 7 M = 8, no auditor, **direct** | **LOG: 60 M, 64 M; NONE: 60 M only** | LOG 64,515,226; NONE 63,807,228 (measured 2026-12-28 at `d979580ed` with the blob origins, PFS-0003: `smartcontracts/evm/runs/2026-12-27-payment-from-state-pins.txt`; `911ca85a4` made the payment cheaper by hundreds of gas, no verdict moves) |
 | n2816-kmax65536 | PQZL | op 7 M = 8, auditor / no auditor | 60 M, 64 M | 74.0–77.3 M |
 
 Nothing is over 200 M. LOG − NONE regular: PQZL 380 k to 874 k (`n2048-kmax1024`), 419 k to 825 k (`n2304-kmax4096`), 456 k to
@@ -1719,16 +1773,20 @@ One implementation serves the prover, the client-side verifier mirror and the pr
 
 No Solidity verifier.
 LaBRADOR/Greyhound deferred to aggregation work. **Kill criterion**: stop and re-plan with the hash-based fallback if
-the transfer proof exceeds 96 KB, if p99 adversarial verify exceeds 60 ms on the chain host (50 ms until 2026-10-14; owner raised it to 60 ms, which also bounds wasm32 verify, so the PQZH Ligero backend's measured 55.9 ms wasm32 p99 passes; the gas figures below quoted "at 50 ms" are the old threshold and are recalibrated on measured p99 in P6f), or if the rewritten layers
+the transfer proof exceeds 96 KB, if p99 adversarial verify exceeds 60 ms on the chain host (50 ms until 2026-10-14; owner raised it to 60 ms, which also bounds wasm32 verify, so the PQZH Ligero backend's measured 55.9 ms wasm32 p99 passes: that figure is `n2048-kmax1024`'s first preset; at the default set `n2304-kmax4096` PQZH verify is not measured yet, an open condition of `pqz-core/params/sets/n2304-kmax4096/PQZH.md` that the owner schedules with the timing run (owner 2026-12-02); the gas figures below quoted "at 50 ms" are the old threshold and are recalibrated on measured p99 in P6f), or if the rewritten layers
 cannot reach arithmetic-layer KAT equality with upstream. Single implementation; LaZer is MIT and protocol logic stays
 upstream-shaped. We own a C fork with six rewritten layers, a rewrite rather than a kernel swap; upstream protocol
 fixes are merged by hand. **Versioning:** two proof systems, one `proofSystemId` word; since plan 5h Task 8d one PQZL
 and one PQZH id **per parameter set** ([serialization v1](#serialization); `pqz-core/params/sets/<set>/set.toml`
-`pqzl_id` / `pqzh_id`, generated into `pqz_set.h` `PQZ_PROOF_SYSTEM_ID` and `rust/set.rs` `PQZL_ID` / `PQZH_ID`):
-PQZL `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v5")`, PQZH
-`keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v3")` since the R0 review fix (2026-10-25);
-the default set `n2304-kmax4096`: `0xef1ffbcb…90336e` / `0x046859a8…944ead` (table in [serialization v1](#serialization));
-the plan 5h Task 8d ids PQZL v4 / PQZH v2 are retired (`0x15d16d77…cb608a` / `0xe4bc6d17…885730` at that set). Those had replaced PQZL v3
+`pqzl_id` / `pqzl_split_id` / `pqzh_id`, generated into `pqz_set.h` and `rust/set.rs` `PQZL_ID` / `PQZL_SPLIT_ID` / `PQZH_ID`;
+since the header regeneration of 2026-12-02, owner-approved, after the three-key round of 2026-11-13, K3-0004b): PQZL
+`keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v7")`,
+`PQZL_SPLIT_ID` `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v2")` (opening tokens only,
+[CTR-PQZ-0038](#CTR-PQZ-0038)), PQZH `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4")`; each set's
+labels and hashes: its `pqz-core/params/sets/<set>/SET.md` (table in [serialization v1](#serialization)). Retired: PQZL v6 /
+`split-v1` (the three-key round's, 2026-11-13: v7 / `split-v2` carry the same relations and bytes; the 16 codegen headers per
+set were regenerated after the early audit's Codex PQL-1 / PQL-2, comment lines only, which the id digest counts), PQZL v5 /
+PQZH v3 (the R0 review fix's, 2026-10-25), and before them the plan 5h Task 8d ids PQZL v4 / PQZH v2. Those had replaced PQZL v3
 `keccak256("scaas/pqz/lnp22/mlwe-d64k32-q42l4/v3")` (`0x8079d65b…16baef`, 2026-10-19, which had replaced v2, frozen by
 P6e D2 at gate A) and PQZH `keccak256("scaas/pqz/pqzh/ligero-fq-r431-keccak256-zk-proven/v1")` (`0x0a47a768…2fead4`;
 P6e D3, frozen at gate B). `MAX_PROOF` 98,304 B and the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since
@@ -1779,7 +1837,7 @@ accumulators checked only their sum; the domains from υ up moved by one (`check
   - rejection: the acceptance test in fixed-point integer arithmetic with a constant-time exp approximation whose error
     is inside the proof's statistical-distance budget; no MPFR (v3's z2 rejection and β signs: "Prover-side zero-knowledge fixes" below);
   - memory and errors: a caller-provided arena (`pqz_init(arena, len)`; `pqz-ffi` reserves it once at run time,
-    512 MiB verify-only, 1 GiB for proving since P6-ANON S3; wasm32 one 512 MiB arena), every `ERR`/`ASSERT` an error return; no `malloc`,
+    1 GiB verify-only since op 16 (512 MiB from P6-ANON S3), for proving per set; wasm32 one 512 MiB arena), every `ERR`/`ASSERT` an error return; no `malloc`,
     no `abort`, no stdio;
   - PRNG: AES-NI replaced by a bit-exact constant-time software AES (bitsliced; the T-table form is forbidden for
     secret-keyed streams) or by SHAKE where the fork changes the stream (then all KATs are fork-generated).
@@ -1820,12 +1878,20 @@ accumulators checked only their sum; the domains from υ up moved by one (`check
     every fourth attempt) and reused β4's bit as the next β3. v3: β3 reads bit `8 − nrbits`, β4 the next unused bit,
     a refill when fewer than two bits remain, and the sign byte is cleared at the end. Pinned by the `proofs_fnv`
     lines and C = Rust proof bytes (no separate unit test).
-- **Relations.** `R_TX`, `R_TX0` (transfer without the auditor), `R_BURN` (also REFRESH), `R_REG`, `R_DS`, `R_DR`
-  (also AUDITOR) written as LaZer specifications (`pqz-core/pqzl/params/<rel>_params.sage`) → generated
-  `pqz_<rel>_params.h` checked in, regenerated only on purpose (`params/regen.sh` reproduces every header byte for
-  byte, P6e D1); the statement → equation builders are hand-written in `pqz_rel.c` / `pqz_sv.c` and pinned by the
-  KATs and the generic-vs-specialised differential test. PQZH implements the same six as Ligero constraint systems
-  (`pqz-core/pqzh/ligero/src/cs.rs`) on the same statement and witness bytes.
+- **Relations.** Nine shapes: `R_REG`, `R_TX`, `R_TX0` (transfer without the auditor), `R_TXS` / `R_TXS0` (the split
+  transfer, `PQZL_SPLIT_ID` only, [CTR-PQZ-0038](#CTR-PQZ-0038)), `R_BURN` (also REFRESH), `R_DS`, `R_DR` (also AUDITOR) and
+  `R_TXM` (op 7, [CTR-PQZ-0026](#CTR-PQZ-0026); built for `M` ∈ {1, 2, 4, 8} with and without the auditor, each `(M,
+  auditorOn)` its own ABDLOP code, [§5](#transcript), and for `M > 1` its own LaZer specification; `M = 1` takes `R_TX`'s /
+  `R_TX0`'s parameters). Written as LaZer specifications per set,
+  `pqz-core/params/sets/<set>/<rel>_params.sage` (generated by `gen_set.py` from `set.toml`) → LaZer codegen →
+  `pqz_<rel>_params.h` and `codegen.txt` checked in, regenerated only on purpose by `pqz-core/params/sets/make.sh <set>
+  codegen`; `gen_set.py --check` (gate step rust) ties each header's comment block to its spec, `codegen.txt`'s sha256
+  and `id-digests.json` (the old per-relation `pqz-core/pqzl/params/legacy/regen.sh` compared nothing since the specs moved
+  per set; it and the first specs are kept in `legacy/`, not run). The statement → equation builders are hand-written in
+  `pqz_rel.c` / `pqz_sv.c` (Rust `rel.rs`, `sv.rs`) and pinned by the KATs and the generic-vs-specialised differential
+  test (`pqzl/test/pqz_sv_diff.c`, Rust `tests/sv_diff.rs`, with z21-inflated and single-check fixtures). PQZH implements
+  every shape but the split ones as Ligero constraint systems (`pqz-core/pqzh/ligero/src/cs.rs`) on the same statement
+  and witness bytes, op 7 for `M` ∈ {1, 2, 4} ([CTR-PQZ-0044](#CTR-PQZ-0044)).
 - **Proof modulus = `q`.** `q` was chosen for the proof system first: `q ≡ 2l + 1 mod 4l` with `l = 4` keeps differences
   of small challenges invertible, so the relation modulus is the proof modulus and no row is lifted. A lift to `q·q₁`
   would have added ≈ 4096 quotient witnesses of 11–12 bits, each range-proven, growing the binary witness from hundreds
@@ -1839,13 +1905,18 @@ accumulators checked only their sum; the domains from υ up moved by one (`check
                                                                                /* 1 = valid, 0 = anything else */
   int pqz_verify_fast(uint8_t op, const uint8_t *stmt, size_t stmt_len, const uint8_t *proof, size_t proof_len);
                                         /* the specialised verifier: accepts exactly what pqz_verify accepts */
-  int pqz_keygen(const uint8_t seed32[32], uint8_t pk[16384], int8_t s[2048], int16_t e[2048], unsigned *ctr_used);
+  int pqz_keygen(const uint8_t seed32[32], uint8_t pk[PQZ_POLYVEC_BYTES], int8_t s[PQZ_N], int16_t e[PQZ_N],
+                 unsigned *ctr_used);
   int pqz_enc_seed(const uint8_t *const pks[], unsigned npk, const uint8_t msgs[][16], const uint8_t seed_enc[32],
-                   uint8_t u[16384], uint8_t vs[][128], int8_t r[2048], int16_t e1[2048], int16_t e2[][16],
-                   unsigned *ctr_used);
-  int pqz_dec(const int8_t s[2048], const uint8_t ct[16512], int64_t M[16], int64_t noise[16]);
+                   uint8_t u[PQZ_POLYVEC_BYTES], uint8_t vs[][PQZ_V_BYTES], int8_t r[PQZ_N], int16_t e1[PQZ_N],
+                   int16_t e2[][16], unsigned *ctr_used);
+  int pqz_dec(const int8_t s[PQZ_N], const uint8_t ct[PQZ_POLYVEC_BYTES + PQZ_V_BYTES], int64_t M[16], int64_t noise[16]);
   ```
-  (`pqz-core/pqzl/src/pqz.h`; `pqz_init(arena, len)` first.) The core never sees untrusted bytes directly
+  (`pqz-core/pqzl/src/pqz.h`; `pqz_init(arena, len)` first.) The array sizes are the build's set constants
+  (`params/sets/<set>/pqz_set.h`): `PQZ_N` = n (2,304 at the default set `n2304-kmax4096`), `PQZ_POLYVEC_BYTES` =
+  8·n (18,432 there), `PQZ_V_BYTES` = 128; a caller sizes its buffers from them, never from `n2048-kmax1024`'s 2,048 /
+  16,384 (C array parameters carry no capacity). `pqz_enc_seed_win`, `pqz_dec_win`, the R_TXM group and leg seeds and
+  the raw `pqz_encrypt` / `pqz_decrypt_raw*` are in the same header. The core never sees untrusted bytes directly
   ([CTR-PQZ-0010](#CTR-PQZ-0010)): the node, the clients and the wallets reach it only through `pqz-ffi`
   (`pqz-core/ffi/`, C ABI `pqz_precompile` for the node, a Rust API, a `prove` feature for clients, wasm32), whose
   bounds-checked decoder `pqz-stmt` accepts exactly the encodings of [serialization v1](#serialization) before any C
@@ -1857,9 +1928,46 @@ accumulators checked only their sum; the domains from υ up moved by one (`check
   format), versioned by `proofSystemId`. The contract never parses a proof; it bounds its length by the token's id
   (`MAX_PROOF = 98,304` B for PQZL; for PQZH the set's `MAX_PROOF_PQZH`, 327,680 B at every PQZH set).
 - **Fiat–Shamir.** Transcript per [transcripts](#transcript): `op` and the statement (with its `opTag ‖ proofSystemId`
-  prefix) are absorbed first; every challenge round must be ≥ 128-bit sound on its own (round-by-round), listed in
-  `estimator.txt`. Soundness of multi-round Fiat–Shamir with aborts in the quantum random-oracle model is less settled
+  prefix) are absorbed first; every challenge round must be ≥ 128-bit sound on its own (round-by-round), listed per set
+  in `e-s0.txt` §5 ([§5](#transcript)). PQZH: [CTR-PQZ-0044](#CTR-PQZ-0044). Soundness of multi-round Fiat–Shamir with aborts in the quantum random-oracle model is less settled
   than for 3-move Σ-protocols; this is an explicit assumption of the threat model (T10).
+
+<a id="CTR-PQZ-0044"></a>**CTR-PQZ-0044** — **PQZH (Ligero): the proven soundness regime, what its "128 bits" count, and zero
+knowledge** (owner decisions of 2026-10-14 (1), (2), (a), (b), recorded in the research note `docs/research/pqzh-ligero.md`
+§9; stated here as a rule by the core L0 review, 2026-12-02; decisions [CTR-PQZ-0044](../decisions/CTR-PQZ-0044.md)). BUILT (`pqz-core/pqzh/ligero/src/ligero.rs` `Params::proven()`, `verify_inner`; the generator
+`pqz-core/params/sets/gen_set.py` refuses a preset below the bound of item 2). UNAUDITED.
+1. **Regime: proven, unique decoding** (owner (a); Ligero Thm 4.7 form). Per opened column a cheating prover passes with
+   probability at most `f = max(1 − e/n, (e + 2k − 2)/n)`, `e = ⌊(n − 2k + 1)/2⌋`, over the code `RS[n, 2k − 1]` with
+   `n ≥ 4k`. The conjectured (up-to-capacity) figures and the Johnson-bound preset (owner (b)) are reference only, never a
+   production preset; `Params::proven()` is the only preset of a production build.
+2. **What "128 bits" counts.** `t` must satisfy `t·log2(1/f) + 16 ≥ 128` (`gen_set.py` refuses less): the 16 grinding bits
+   (the proof of work of [§5](#pqzh-transcript)) are counted, so the query round alone is about 2^−112.5 / 2^−112.9 /
+   2^−113.4 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384` (`t` = 121 / 120 / 122; preset B takes one
+   column more than its least, owner 2026-10-22). Every term of the soundness sum is at least 128 bits (the query round with grinding;
+   the proximity, linear and quadratic tests' field errors in `F_{q^4}`; Keccak-256 collisions at 128), and their sum,
+   the aggregate, is **127.23 / 127.40 / 127.55 bits** at those sets (`ligero.rs` `soundness`, feature `bench`;
+   `pqz-core/pqzh/README.md`), below 128 by under one bit: no PQZH figure is quoted as a 128-bit aggregate.
+3. **Classical random-oracle bits.** The figures hold for a classical adversary in the random-oracle model. A quantum
+   adversary gains on the grinding (Grover) and on Keccak-256 collisions (about 2^85); T10 states the assumption.
+4. **Zero knowledge** (owner (2), the modified construction): `ℓ = k − t − 1` (`t` openings stay below `k − ℓ`), 12
+   blinding base rows (three `F_{q^4}` blinds) at full degree inside the one proximity test, a 32-byte random salt on
+   every Merkle leaf; honest-verifier zero knowledge, made non-interactive by Fiat–Shamir. The argument is background
+   (`docs/research/pqzh-ligero.md` §4.1).
+   The masks, blinds and salts are drawn by the prover (hedged per [CTR-PQZ-0019](#CTR-PQZ-0019)) in the order of
+   `ligero.rs` `prove`; that order is a prover rule, not consensus, and `proof_pqzh.json` (fixed `rnd32`) pins it.
+5. **The verifier's checks** (consensus), after the decode, the proof of work and the Merkle opening of the `t` columns: the
+   linear test's sum over `H_k` (`k·(q_0 + q_k)` equals the combination's right side), then at each opened column the
+   proximity test (`w` against the `a`-, `b`-weighted rows and the blinds), the linear test (`q` against the combination)
+   and the quadratic test (`h` against the multiplication triples), each with its blind (`verify_inner`). The row layout
+   per form (`cs::Layout`), the slot packing, the weights and the triple order are those of
+   `pqz-core/pqzh/ligero/src/cs.rs`; that code and `proof_pqzh.json` are normative for them, as the code is for PQZL's
+   expansions ([§5](#transcript)).
+
+| Set | `n` | `k` | `ℓ` | `t` | query round, without / with grinding | aggregate |
+|---|---|---|---|---|---|---|
+| `n2048-kmax1024` | 32,756 | 817 | 695 | 121 | 2^−112.5 / 2^−128.5 | 127.23 bits |
+| `n2304-kmax4096` (preset B) | 45,752 | 952 | 831 | 120 | 2^−112.9 / 2^−128.9 | 127.40 bits |
+| `n2560-kmax16384` | 32,756 | 817 | 694 | 122 | 2^−113.4 / 2^−129.4 | 127.55 bits |
 
 ### 8.1 Serialization v1
 
@@ -1873,15 +1981,26 @@ core `pqz-core/pqzl/src/pqz.h` / `pqz_rel.c`, the Ligero crate `pqz-core/pqzh/li
 the code and the vectors win (changes listed at the end of this section). All integers are big-endian; a *word* is 32
 bytes; `be8` and `‖` as in the notation at the top.
 
-**Proof systems** (the `proofSystemId` word, statement bytes 32..63; bump rule: [CTR-PQZ-0009](#CTR-PQZ-0009)):
+**Proof systems** (the `proofSystemId` word, statement bytes 32..63; bump rule: [CTR-PQZ-0009](#CTR-PQZ-0009)). Three ids per
+set, each `keccak256` of its label in `pqz-core/params/sets/<set>/set.toml`; the hashes of every set are in its `SET.md`
+(not copied here, so they cannot go stale), `k` and `log2q` its module rank and `⌈log2 q⌉`:
 
-| `proofSystemId` | System | `MAX_PROOF(id)` | Verifier on the precompile path | Freeze |
-|---|---|---|---|---|
-| per set (R0 review fix, 2026-10-25): `keccak256("scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v5")`; `n2304-kmax4096` (default) `…/mlwe-d64k36-q46l4/v5` = `0xef1ffbcbd05394f8276e50a6c254022edf53bbd08a56e22aadddac2b9b90336e`, `n2048-kmax1024` `…/mlwe-d64k32-q42l4/v5` = `0xc752e7f57778114dbfaac5d43843577b54e13e3ed162517145a37b5a3ec6cdfe`, `n2560-kmax16384` `…/mlwe-d64k40-q50l4/v5` = `0xeacf34a3a8b6b5aff9be26e24ec03176e2699784c4ff8a1b4c8921cb09276882`, `n2816-kmax65536` `…/mlwe-d64k44-q54l4/v5` = `0xa801f5c4697a35a88b90a28249d73cf2e1634d8875bf1a5f6af6c283ac8e8aa9` | PQZL v5 (R0-1 auditor windows and `s_aud` groups, R0-C2 `Bprime` 8, R0-C3 the η-filtered final challenge, KeyGen V2) | 98,304 B | `verify_fast` (`pqz_verify_fast` in C) | R0 review fix part a (built, not yet frozen by a gate on chain) |
-| per set (R0 review fix): `keccak256("scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v3")`; `n2304-kmax4096` `…/ligero-fq46-n45752k952t120-…/v3` = `0x046859a8592a38d374195f4cddc102ff54656c6e14c6dcfa2eeafd2724944ead`, `n2048-kmax1024` `…/ligero-fq42-n32756k817t121-…/v3` = `0x56293621ce64083ca3165d7972b4108a1195f7bf41f1918df6d6d4da1da7df5d`, `n2560-kmax16384` `…/ligero-fq50-n32756k817t122-…/v3` = `0xc93f3bdd8f3f503e22e60a2815b7ca685778509a2cfd380d6d954e68ec3f3662`; none at `n2816-kmax65536` (no PQZH at that set: `pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused) | PQZH Ligero v3: the set's field and preset, the same relations as PQZL v5 (backup only, not offered on chain) | the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since the R0 fix) | `pqzh_ligero::verify` | R0 review fix part a |
+| `proofSystemId` (label) | System | Forms served | `MAX_PROOF(id)` | Verifier | Since |
+|---|---|---|---|---|---|
+| `PQZL_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/v7` | PQZL v7 (v6's relations and bytes, the headers' comment lines regenerated 2026-12-02; v6: v5's relations, R0 review fix: R0-1 auditor windows and `s_aud` groups, R0-C2 `Bprime` 8, R0-C3 the η-filtered final challenge, KeyGen V2; and T-36, the disclosure `kind` low byte tied to the form) | every form but the split ones: ops 1 (`R_TX`, `R_TX0`), 2, 3, 4, 5, 7 | 98,304 B | precompile path: `pqz-ffi` `pqzl::verify_fast` (`pqz_verify_fast` in C) | header regeneration, 2026-12-02 (v6: three-key round, 2026-11-13, K3-0004b) |
+| `PQZL_SPLIT_ID`: `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v2` | PQZL, opening tokens only ([CTR-PQZ-0038](#CTR-PQZ-0038)) | op 1 split (`R_TXS`, `R_TXS0`), op 2 (BURN, REFRESH), op 4 (`R_DS`); not ops 3, 5, 7 | 98,304 B | never the precompile: `pqz-stmt` decodes it, but `pqz-ffi` `verify_input` (the precompile path) answers `…00` for it; only the off-chain crate `pqz-offchain` `verify_offchain` dispatches it (`OFFCHAIN` tokens, [§9.5](#pqz-verifier-mode)) | 2026-12-02 with v7 (`split-v1`: K3-0004) |
+| `PQZH_ID`: `scaas/pqz/pqzh/ligero-fq<log2q>-n<n>k<k>t<t>-keccak256-zk-proven/v4` | PQZH Ligero v4 (T-35 role tags, T-36): the set's field and preset ([CTR-PQZ-0044](#CTR-PQZ-0044)), the relations of `PQZL_ID` but op 7 for `M` ∈ {1, 2, 4} (backup only, not offered on chain) | as `PQZL_ID` | the set's `MAX_PROOF_PQZH` (327,680 B at the three PQZH sets since the R0 fix) | `pqz-ffi` `pqzh::verify`: Ligero's `verify_unwinding` with `Params::proven()`, so a panic reaches `pqz-ffi`'s catch (status 3) and out of memory is `NodeFault` (status 4), never a verdict ([CTR-PQZ-0010](#CTR-PQZ-0010)); not the boolean `pqzh_ligero::verify`, which folds both into `false` | the same round (K3-0004b) |
+
+No PQZH id at `n2816-kmax65536` (`pqz-stmt` `HAS_PQZH` false, its zero-word `PQZH_ID` refused). Example, the default set
+`n2304-kmax4096`: `PQZL_ID` `…/mlwe-d64k36-q46l4/v7` = `0x9c2af7b3…f1e0e2`, `PQZL_SPLIT_ID` `…/split-v2` = `0x63c37fa4…6a3194`,
+`PQZH_ID` `…/ligero-fq46-n45752k952t120-…/v4` = `0x13c3adfc…ed70d6`. **Which form an op 1 statement is** is decided by the
+id, then the length: under `PQZL_SPLIT_ID` the split forms (`R_TXS` / `R_TXS0`), under the other two `R_TX` / `R_TX0`; no
+two lengths of op 1 are equal. An id that does not serve the statement's form is refused as `ProofSystemId`, before the
+length is checked (`pqz-stmt` `forms(id)`); an op 7 `M` outside the id's built set is `Legs`.
 
 **Retired** (refused as unknown ids by `pqz-stmt`, which lists them in `RETIRED_IDS`; every vector set has a negative row
-per retired id): by the R0 review fix (2026-10-25), PQZL `…/v4` (`n2048-kmax1024` `0x19fad50a…9a326d`, `n2304-kmax4096`
+per retired id): by the three-key round (2026-11-13), PQZL `…/v5` (`n2304-kmax4096` `0xef1ffbcb…90336e`) and PQZH `…/v3`
+(`0x046859a8…944ead`) at every set; by the R0 review fix (2026-10-25), PQZL `…/v4` (`n2048-kmax1024` `0x19fad50a…9a326d`, `n2304-kmax4096`
 `0x15d16d77…cb608a`, `n2560-kmax16384` `0xa3db21fc…70262d`, `n2816-kmax65536` `0x9d23a0de…bd53a3`) and PQZH `…/v2`
 (`0x9d945089…a7dca4`, `0xe4bc6d17…885730`, `0xe83ad1da…109851`) — the plan 5h Task 8d ids; by plan 5h Task 8d, PQZL
 `…/v3` = `0x8079d65b5e5c15e330f7e65c875776dfc1b0f6c93ced90c045e83865d116baef` and PQZH `…/v1` =
@@ -1897,8 +2016,17 @@ at the v3 roll-out. Retired, never deployed: PQZL `…/v1` (2026-10-13) and the 
 **Precompile input** (`pqz-stmt` `decode_input`, run by `pqz-ffi` before any proof code):
 
 ```text
-input = u8(op) ‖ be32(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)
+input = u8(op) ‖ be4(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)     (be4: 4 bytes, a 5-byte frame head)
 ```
+
+Op 13, the pool's Merkle hash (BUILT: `pqz-core/ffi/src/merkle.rs`, test `pqz-core/ffi/tests/pool_merkle.rs`;
+UNAUDITED), is not framed so: after item 1, an input whose byte 0 is 13 goes
+to its own price selection and decoder ([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)), which
+also gives its result lengths and how the library reports them. The pool's other ops are framed but leave this list
+after item 2: the pool self-test, op 15, answers exactly `0f 00000000` with its own word
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)), and the pool proof ops 8–12 and 14
+go to the pool decoder and verifier ([PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)).
+Items 2–7 and the output below are the ordinary framed ops' (1–7).
 
 1. `len(input) > MAX_INPUT` ⇒ revert (the only revert; `pqz-ffi` status 1, nothing parsed). `MAX_INPUT` is the
    parameter set's (`set.toml` `max_input`, exported by the library as `pqz_max_input()`, which the node reads; plan 5h
@@ -1910,24 +2038,27 @@ input = u8(op) ‖ be32(L) ‖ stmt (L bytes) ‖ proof (all remaining bytes)
    `pqz-core/params/sets/README.md`).
 2. `len(input) < 5`, or `L > len(input) − 5` ⇒ `0`.
 3. `op = 6`: the input must be exactly `06 00000000` (self-test, below); `op = 6` with any statement or proof byte ⇒ `0`.
-4. `op ∉ {1, …, 5, 7}` ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
-5. The statement must decode under the rules below: its `opTag` one of the op's, its `proofSystemId` one of the two,
-   its length the form's, then the canonical rules of the form; else `0`.
+4. `op ∉ {1, …, 5, 7}` and not a pool op (above) ⇒ `0`; op 7 (`R_TXM`) only for a built `(id, M, auditorOn)` ([CTR-PQZ-0026](#CTR-PQZ-0026)).
+5. The statement must decode under the rules below: its `opTag` one of the op's, its `proofSystemId` one of the set's
+   three that serves the form (above), its length the form's, then the canonical rules of the form; else `0`.
 6. `1 ≤ len(proof) ≤ MAX_PROOF(id)`, else `0`.
-7. Dispatch on the id: PQZL to `pqz_verify_fast(op, stmt, proof)`, PQZH to Ligero, whose first check is its exact
-   per-form length bound (below).
+7. Dispatch on the id: `PQZL_ID` to `pqz_verify_fast(op, stmt, proof)`, `PQZH_ID` to Ligero (through `pqz-ffi`
+   `pqzh::verify`), whose first check is its exact per-form length bound (below); `PQZL_SPLIT_ID` ⇒ `0` on the
+   precompile path (it is served off chain only, `pqz-offchain` `verify_offchain`).
 
 **Output** (32 bytes): `0x00…01` valid; `0x00…00` for everything else, including a panic caught in the decode or
 verify logic (`pqz-ffi` status 3, the same on every node); for op 6 the self-test hash. A fault of the node itself
 (status 4: arena exhaustion, worker or core unavailable) gives no output, and the node stops processing the block
 ([CTR-PQZ-0010](#CTR-PQZ-0010)).
 
-**Ops and statement forms.** `opTag = keccak256("SCAAS-PQZ-OP-<NAME>-V1")`; op 1 is `R_TX` or `R_TX0` by the length,
-op 2 BURN or REFRESH and op 5 RECEIVER or AUDITOR by the `opTag`.
+**Ops and statement forms.** `opTag = keccak256("SCAAS-PQZ-OP-<NAME>-V1")`; op 1 is `R_TX` or `R_TX0` (under
+`PQZL_ID` / `PQZH_ID`) or `R_TXS` or `R_TXS0` (under `PQZL_SPLIT_ID`) by the id, then the length; op 2 BURN or REFRESH and
+op 5 RECEIVER or AUDITOR by the `opTag`.
 
 | op | `<NAME>` | Relation | `opTag` | Statement |
 |---|---|---|---|---|
 | 1 | `TRANSFER` | `R_TX` (auditor on) / `R_TX0` (off) | `ef22f3d1c1fc2edc565522eb73ca8cb782e8780eaf9b1f677965dd0cd5275414` | 83,072 / 66,560 B |
+| 1 | `TRANSFER` under `PQZL_SPLIT_ID` | `R_TXS` (auditor on) / `R_TXS0` (off), [CTR-PQZ-0038](#CTR-PQZ-0038) | the same | 99,456 / 82,944 B (`u_f` appended) |
 | 2 | `BURN` | `R_BURN` | `7383374d83fbb89f84ee079bff7a2742e4acb70f64b0b1e2ef40c34fb4cc1407` | 50,048 B |
 | 2 | `REFRESH` | `R_BURN` | `f118f2df0f018062e2d4c296a01707dcd7ad7c85f6981d68517ac8b2cd75eede` | 50,048 B |
 | 3 | `REGISTER` | `R_REG` | `69562a9cd615eb3d906cb1934ad56c788c30228d2faf7c517e33d65b4a03c088` | 16,480 B |
@@ -1937,14 +2068,14 @@ op 2 BURN or REFRESH and op 5 RECEIVER or AUDITOR by the `opTag`.
 | 6 | `SELFTEST` | — | — | empty |
 | 7 | `TRANSFER-MULTI` | `R_TXM`, M legs ([P6-ANON plan](../superpowers/plans/2026-10-14-p6-anon.md) D6) | `6f6a773a4c94af3a446a226ef43f6f5403d6a00b95de446149f484cc02726b90` | `50,048 + 16,640·M + 16,384·⌈M/s_aud⌉` B (auditor on) / `33,664 + 16,512·M + 16,384·⌈M/4⌉` B (off); decoded by `parse_multi` |
 
-**Debit header** (`R_TX`, `R_TX0`, `R_BURN`: 20 words, 640 B; §7.7). "Hashed" = any 32 bytes: the decoder and the core
+**Debit header** (`R_TX`, `R_TX0`, `R_TXS`, `R_TXS0`, `R_BURN`: 20 words, 640 B; §7.7). "Hashed" = any 32 bytes: the decoder and the core
 do not read the word, it binds the proof through the [transcript](#transcript) and the contract writes it (e.g. an
 address as 12 zero bytes ‖ address).
 
 | Word | Offset | Field | Decoder rule |
 |---|---|---|---|
 | 0 | 0 | `opTag` | the op's (table above) |
-| 1 | 32 | `proofSystemId` | the set's PQZL or PQZH id ([proof systems](#serialization), per set) |
+| 1 | 32 | `proofSystemId` | one of the set's ids that serves the form ([proof systems](#serialization), per set) |
 | 2–5 | 64, 96, 128, 160 | `chainId`, `token`, `registry`, `fromUA` | hashed |
 | 6 | 192 | `toUA` | BURN, REFRESH: 0; transfers: hashed |
 | 7 | 224 | `beneficiaryUA` | hashed |
@@ -1953,7 +2084,7 @@ address as 12 zero bytes ‖ address).
 | 10 | 320 | `recipient` | transfers and REFRESH: 0; BURN: hashed |
 | 11–13 | 352, 384, 416 | `sendCounter`, `p`, `validUntilBlock` | hashed |
 | 14 | 448 | `auditorOn` | op 1: 1 with 83,072 B, 0 with 66,560 B, any other word ⇒ `0` (read by both relations); BURN, REFRESH: 0 |
-| 15–17 | 480, 512, 544 | `shieldIn`, `chainUid`, `envelopeBinding` | hashed |
+| 15–17 | 480, 512, 544 | `shieldIn`, `chainUid`, `envelopeBinding` | hashed (word 15 is `H_SHIELD_IN` / `shieldIn` in `pqz-stmt`, the vectors and `pqz_kat.py` since the core L0 generator pass; `H_PLAIN_USED` stays a `pqz-stmt` alias of the name before plan 5h part A) |
 | 18 | 576 | `salt` | bytes 576..591 zero (16 zero bytes ‖ the 16-byte salt); BURN, REFRESH: the whole word 0 |
 | 19 | 608 | `memoHash` | hashed |
 
@@ -1963,11 +2094,12 @@ address as 12 zero bytes ‖ address).
 |---|---|---|
 | `R_TX` | `pk_f` 640, `pk_t` 17,024, `pk_a` 33,408, `u_T` 49,792, `v_T` 66,176, `u` 66,304, `v_t` 82,688, `v_f` 82,816, `v_a` 82,944 | 83,072 |
 | `R_TX0` | `pk_f` 640, `pk_t` 17,024, `u_T` 33,408, `v_T` 49,792, `u` 49,920, `v_t` 66,304, `v_f` 66,432 | 66,560 |
+| `R_TXS` / `R_TXS0` | `R_TX`'s / `R_TX0`'s objects, then `u_f` at 83,072 / 66,560 | 99,456 / 82,944 |
 | `R_BURN` (BURN, REFRESH) | `pk_f` 640, `u_T` 17,024, `v_T` 33,408, `u` 33,536, `v_f` 49,920 | 50,048 |
 
 **Op 7 `R_TXM`** (P6-ANON S2; `pqz-stmt` `parse_multi` / `Multi::encode`, `pqz_kat.py` `build_multi` / `parse`). The
-debit header with word 6 (192) = `recipientsHash = keccak256(word(UA_0) ‖ … ‖ word(UA_{M−1}))` in leg order, each UA a
-32-byte word (12 zero bytes ‖ address; hashed by the decoder), word 10 (320) = `M`, `amount` = 0, `fee` `< 2^64` (0
+debit header with word 6 (192) = `recipientsHash = keccak256(UA_0 ‖ … ‖ UA_{M−1})` in leg order, each `UA_j` the full
+32-byte UA id as the contract holds it (`bytes32`, any value; not an address padded with zero bytes; hashed by the decoder), word 10 (320) = `M`, `amount` = 0, `fee` `< 2^64` (0
 allowed); body `pk_f ‖ pk_0 … pk_{M−1} ‖ [pk_a] ‖ T ‖ u_0 … u_{G−1} ‖ v_0 … v_{M−1} ‖ v_f ‖ [v_{a,0} … v_{a,M−1}]`
 (`pk_j` at 17,024 + 16,384·j, `u_g` at 33,536 + 16,384·(M + A + g), then the `v`s at 128 B each), `G = ⌈M/s⌉`, leg j
 in group `⌊j/s⌋`, `s = s_aud` with the auditor (2 / 3 / 4 / 4 per set, R0 review fix) and 4 without
@@ -1982,17 +2114,21 @@ set, length = the `(M, auditorOn)` length (the words pick the shape: `(1, on)` a
 
 **Disclosure** (`R_DS`, `R_DR`; 33,184 B; §7.9): `opTag` 0, `proofSystemId` 32, `chainId` 64, `chainUid` 96, `token`
 128, `registry` 160, `entryRef` 192 (hashed), `amount` 224 (`< 2^64`, read by both relations), `kind` 256 =
-`OpeningKind + 256·w` (R0 review fix, R0-1): the word `< 2^16`, `w < S_AUD` for DISCLOSE-AUDITOR and `w = 0` for the
-others, else `0` (`Reject::Kind`); the relations read `w` (the auditor copy's coefficient window), the low byte is hashed
-only (the contract writes `SENDER_S` 0, `RECEIVER_X` 1, `AUDITOR` 2 + 256·(leg mod S_AUD), as the vectors' `disclosures`
-do; the `opTag` names the relation), `pk` 288, `u` 16,672, `v` 33,056.
+`OpeningKind + 256·w` (R0 review fix, R0-1; T-36): the word `< 2^16`; its low byte the form's `OpeningKind`
+(DISCLOSE-SENDER 0 `SENDER_S`, DISCLOSE-RECEIVER 1 `RECEIVER_X`, DISCLOSE-AUDITOR 2 `AUDITOR`); `w < S_AUD` for
+DISCLOSE-AUDITOR and `w = 0` for the others; else `0` (`Reject::Kind`). The relations read `w` (the auditor copy's
+coefficient window); the contract writes `SENDER_S` 0, `RECEIVER_X` 1, `AUDITOR` 2 + 256·(leg mod S_AUD), as the
+vectors' `disclosures` do. The low-byte tie is the decoder's (`pqz-stmt`): the cores' own `parse_disc` and both
+specialised verifiers only hash that byte ([CTR-PQZ-0038](#CTR-PQZ-0038) "The existing ids move too"), so a caller of raw
+`pqzl::verify_fast` must decode with `pqz-stmt` first. `pk` 288, `u` 16,672, `v` 33,056.
 
 **Objects** (every polynomial byte of every statement is a coefficient and is checked `< q`):
 
 - `pk`, `u`: 16,384 B = 32 polynomials × 64 coefficients × `be8`, polynomial 0 and coefficient 0 first, each `< q`;
   `v`: 128 B = coefficients 0..15 as `be8`, each `< q`.
 - Ciphertext `ct = u ‖ v`, 16,512 B (also `acc`, the inline credits and `T = u_T ‖ v_T`); `ctHash = keccak256(ct)`.
-- **Stored form** (contract state only, [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
+- **Stored form** (contract state, and the calldata of the pool's specified output fields of ops 10, 11, the hidden
+  ragequit of 12 and 14, [PQP-0027](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0027); [P46](#stored-form)): every coefficient in `PACK_BITS = ⌈log2 q⌉` bits,
   concatenated big-endian, coefficient 0 first; a 64-bit-lane word (4 coefficients) → `PACK_BITS / 2` bytes. The op
   blob is `R ‖ v_f` with `u` / `v` so packed (`toUA` and the salt as they are); the hint is the materialised `acc`'s
   packed stream and `accHash` its keccak; `transferCiphertextHash` = `keccak256` of the packed `R`; `PqzSet.ZERO_HASH`
@@ -2004,13 +2140,16 @@ do; the `opTag` names the relation), `pk` 288, `u` 16,672, `v` 33,056.
   `n2048-kmax1024`'s (the frozen set); every set's are in `pqz-core/params/sets/README.md`.
 - `out = u ‖ v_t ‖ v_f ‖ v_a`, 16,768 B, 16,640 B without `v_a`; burn / refresh `u ‖ v_f`, 16,512 B.
 - Secret: the 32-byte KeyGen seed ([algorithms](#42-algorithms)); never on the wire.
-- Disclosure bundle `R = salt(16) ‖ u ‖ v_t ‖ v_a ‖ toUA(word)`, 16,688 B; without `v_a` 16,560 B (the length says
-  which); `u`, `v_t`, `v_a` coefficients `< q` (`pqz-stmt` `parse_bundle`).
-- Opening `abi.encode(bytes bundle, bytes proof)`, canonical only: `word(64) ‖ word(96 + P1) ‖ word(len(bundle)) ‖
-  bundle ‖ zero bytes to P1 ‖ word(len(proof)) ‖ proof ‖ zero bytes to P2`, with `P1`, `P2` the two lengths rounded
-  up to a multiple of 32, nothing after (`parse_opening`; `negative.json` has 8 rejected openings).
+- Disclosure bundle `R = salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA(word)`, every part in the stored form
+  ([CTR-PQZ-0023](#CTR-PQZ-0023)): 10,968 B, without `v_a` 10,884 B; `transferCiphertextHash = keccak256(R)`, the vectors'
+  `bundle_keccak`. The unpacked form of before P46 (16,688 / 16,560 B) is `pqz-stmt` `legacy_parse_bundle`, kept only
+  as the base of the legacy opening rows.
+- Legacy opening (before [CTR-PQZ-0014](#CTR-PQZ-0014) made the opening the proof alone): `abi.encode(bytes bundle, bytes
+  proof)`, canonical only: `word(64) ‖ word(96 + P1) ‖ word(len(bundle)) ‖ bundle ‖ zero bytes to P1 ‖ word(len(proof))
+  ‖ proof ‖ zero bytes to P2`, with `P1`, `P2` the two lengths rounded up to a multiple of 32, nothing after
+  (`legacy_parse_opening`; `negative.json` keeps 8 rejected legacy openings). No contract or client decodes it.
 - `entryRef = keccak256(keccak256("SCAAS-PQZ-ENTRY-V1") ‖ word(chainId) ‖ word(chainUid) ‖ word(token) ‖ word(fromUA)
-  ‖ word(sendCounter))` (= the `abi.encode` of §7.4); `authDigest` = the typed `PqzAuth` digest (header words verbatim + `bodyHash = keccak256(stmt[640:])`, typed-signing C4; was `keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(stmt))`).
+  ‖ word(sendCounter))` (= the `abi.encode` of §7.4); `authDigest` = the typed `PqzAuth` digest (header words verbatim + `bodyHash = keccak256(stmt[640:])` + `proofHash = keccak256(proof)`, typed-signing C4, `proofHash` since ARCH-POS-0033; was `keccak256("SCAAS-PQZ-AUTH-V1" ‖ keccak256(stmt))`).
 
 **Canonical encodings (P6e D15).** Every decoder accepts exactly one encoding of a given value: fixed lengths per form,
 coefficients `< q` as `be8`, the scalars above `< 2^64`, `auditorOn` and the zero words as the tables say, the op's
@@ -2019,36 +2158,46 @@ trip; fuzzed by the P6e Task 10 codec target). **The decoder is stricter than th
 form's length, every coefficient, `fee`, a BURN's `amount`, a disclosure's `amount` and `auditorOn` against the
 length, but not `opTag`, `proofSystemId`, the salt form or the zero words, and it only hashes them; nothing reaches it
 except through `pqz-stmt`. Ligero decodes every statement with `pqz-stmt` (same rules), then checks its own id.
-Rejection order (the reason `negative.json` records): framing, op, `opTag`, id, length, `fee`, `amount`, salt, `auditorOn`, the
-zero words in header order, coefficients, then the proof length.
+Rejection order (the reason `negative.json` records): framing, op, `opTag`, id (known, then: serves the form), length,
+`fee`, `amount`, `kind` (disclosures), salt, `auditorOn`, the zero words in header order, coefficients, then the proof
+length; op 7 in the order of "Op 7 `R_TXM`" above.
 
 **Prover API (not consensus).** Witness bytes are never on chain; `pqz-ffi` `prove` passes the same bytes to both
 provers. `int8` and `int16` little-endian, `u8` digits (`pqz.h`): `R_REG` `s` (2,048 × `int8`) ‖ `e` (2,048 ×
 `int16`) = 6,144 B; `R_TX` `s_f ‖ e_f ‖ r ‖ e1 ‖ e2_t ‖ e2_f ‖ e2_a` (16 × `int16` each) `‖ d ‖ d'` (16 × `u8`
 each) = 12,416 B; `R_TX0` the same without `e2_a` = 12,384 B; `R_BURN` `s_f ‖ e_f ‖ r ‖ e1 ‖ e2_f ‖ d'` = 12,336 B;
-`R_DS` `r ‖ e1 ‖ e2_t` = 6,176 B; `R_DR` `s ‖ e` = 6,144 B. `rnd32`: 32 bytes of CSPRNG output, hedged per
-[CTR-PQZ-0019](#CTR-PQZ-0019).
+`R_DS` `r ‖ e1 ‖ e2_t` = 6,176 B; `R_DR` `s ‖ e` = 6,144 B; `R_TXS` `s_f ‖ e_f ‖ r ‖ e1 ‖ r_f ‖ e1_f ‖ e2_t ‖ e2_f ‖
+e2_a ‖ d ‖ d'` = `R_TX`'s + 3·n B (`R_TXS0` without `e2_a`); `R_TXM` `s_f ‖ e_f ‖ (r_g ‖ e1_g)_{g<G} ‖ (e2_j)_{j<M} ‖ e2_f ‖
+[(e2_{a,j})_{j<M}] ‖ (d_j)_{j<M} ‖ d'` = `(1 + G)·3·n + 32·(M + 1 + A·M) + 16·M + 16` B (`A` = `auditorOn`; at `M = 1`
+`R_TX`'s / `R_TX0`'s bytes). These sizes are `n2048-kmax1024`'s (n = 2,048); every set's: `pqz.h` `PQZ_*_WIT_BYTES`
+with its `PQZ_N`. The PQZL prover also refuses an `R_REG` or `R_DR` witness whose `s[0]` has `‖s[0]‖₂ > 8` (the z4
+filler bound `Bprime`, R0-C2; an honest key never has it, a caller that supplies raw witnesses must). `rnd32`: 32 bytes
+of CSPRNG output, hedged per [CTR-PQZ-0019](#CTR-PQZ-0019).
 
-**PQZL proof (v2 and v3: one layout)** (`pqz_rel.c` `encproof` / `pqz_decproof`, `lazer/coder.c`). One bit string, bits filled from the
-least significant bit of each byte; polynomials in order, coefficient 0 first; counts per relation from
-`params/pqz_<rel>_params.h`:
+**PQZL proof (one layout from v2 to v7 and `split-v1`, `split-v2`)** (`pqz_rel.c` `encproof` / `pqz_decproof`, `lazer/coder.c`; Rust
+`coder.rs` `decode_proof`). One bit string, bits filled from the least significant bit of each byte; polynomials in
+order, coefficient 0 first. Every width and count is the relation's, read from the set's
+`params/sets/<set>/pqz_<rel>_params.h` (`LOG2Q` from `pqz_set.h`; `D` the header's `dcompress` field; `g` from its
+`log2stdev*`); the numbers in brackets are `n2048-kmax1024`'s six first relations, an example only (at the default set
+`n2304-kmax4096`, `R_REG` has `LOG2Q` 46, `D` 11 and `g` 9 for `z4`):
 
-1. `tB`, then `h`: each coefficient `< q` in 42 bits;
-2. `tA1`: each coefficient in `42 − D` bits (`D` = 9 `R_REG`, 11 `R_TX` / `R_TX0` / `R_BURN`, 7 `R_DS`, 12 `R_DR`);
+1. `tB`, then `h`: each coefficient `< q` in `LOG2Q` bits [42];
+2. `tA1`: each coefficient in `LOG2Q − D` bits [`D` = 9 `R_REG`, 11 `R_TX` / `R_TX0` / `R_BURN`, 7 `R_DS`, 12 `R_DR`];
 3. `c`: 64 challenge coefficients in `[−8, 8]`, each as `c mod 17` in 5 bits, `< 17`;
 4. `hint`: per coefficient `00` = 0, `01` = 1, `10` = −1 (first bit written first); otherwise `11`, `j` zero bits,
    a one bit: `(j + 4)/2` for even `j`, `−(j + 3)/2` for odd `j`;
 5. `z1`, `z21`, `z3`, `z4`: per coefficient `z = 2^(g+1)·z_hi + z_lo` with `z_lo ∈ [−2^g, 2^g)`: `z_hi` in unary
    (`2·z_hi − 1` one bits if `z_hi > 0`, `−2·z_hi` if `z_hi ≤ 0`, then a zero bit), then `z_lo` in `g + 1` bits two's
-   complement; `g` = `log2(stdev/1.55)` of the vector: 18 for `z1` and 12 for `z21` in every relation; for `z3` 13
-   (`R_REG`, `R_DS`, `R_DR`) or 14 (`R_TX`, `R_TX0`, `R_BURN`); for `z4` 6 (`R_REG`, `R_DR`) or 12 (the others);
+   complement; `g` = `log2(stdev/1.55)` of the vector, the header's `log2stdev*` [18 for `z1` and 12 for `z21` in every
+   relation; for `z3` 13 (`R_REG`, `R_DS`, `R_DR`) or 14 (`R_TX`, `R_TX0`, `R_BURN`); for `z4` 6 (`R_REG`, `R_DR`) or 12
+   (the others)];
 6. end: one 1 bit, then zero bits to the byte boundary.
 
 Canonical: fixed-width values `< ` their modulus; the last byte holds the end bit with nothing above it; the proof is
 exactly the bytes consumed (no trailing byte); `≤ 98,304` B, which also keeps every decoded `|z|` below `q/2` (at most
 786,432 unary bits, `|z| < 2^38`), so the verifier's reduction mod `q` never changes a decoded value.
 
-**PQZH proof (Ligero v1)** (`ligero.rs`). Parameters fixed by the id (the set's preset, `set.json` `pqzh_preset`), never
+**PQZH proof (Ligero v4; one layout since v1)** (`ligero.rs`). Parameters fixed by the id (the set's preset, `set.json` `pqzh_preset`), never
 read from the proof: `n = 32,756`, `k = 817`, `ℓ = 695`, `t = 121` at `n2048-kmax1024`; 45,752 / 952 / 831 / 120 at
 `n2304-kmax4096`; 32,756 / 817 / 694 / 122 at `n2560-kmax16384`; 16 grinding bits (`Params::proven()`, every op); `m` witness rows per form
 (`cs::Layout`) plus 12 blinding rows. `F_q` element: `EB = ⌈LOG2Q / 8⌉` bytes, `< q` (6 at `n2048-kmax1024` and
@@ -2065,10 +2214,15 @@ proof = root (32)
       ‖ Merkle multiproof: sibling digests (32 each)
 ```
 
-Merkle tree: leaf `j = keccak256(salt_j ‖ column j's m + 12 values)`, `n` leaves padded with zero digests to the next power of two (2^15 at n = 32,756, 2^16 at 45,752),
-node `= keccak256(left ‖ right)`. The `t` column indices come from the [transcript](#transcript), sorted with
-duplicates dropped; the proof carries no index. Multiproof order: level by level from the leaves, within a level by
-increasing node index, a sibling sent only when the verifier cannot compute it. Canonical: every element `< q`, the
+Merkle tree (v4, role tags of [§5](#pqzh-transcript)): leaf `j = keccak256(0x00 ‖ salt_j ‖ column j's m + 12 values)`,
+`n` leaves padded with zero digests (32 zero bytes, untagged) to the next power of two (2^15 at n = 32,756, 2^16 at
+45,752), node `= keccak256(0x01 ‖ left ‖ right)`. The `t` column indices come from the [transcript](#transcript), sorted
+with duplicates dropped; the proof carries no index. Multiproof: level by level from the leaves, the current set
+starting as the sorted opened indices; within a level, by increasing index, a node whose sibling (index `x XOR 1`) is
+the next node of the set is paired with it and nothing is sent, every other node takes its sibling's digest from the
+proof, in that order; the parents (`x / 2`) form the next level's set. A sibling is sent whenever it is not in the set,
+even when the verifier could compute it (a subtree of padding digests: at `n2304-kmax4096` the subtree `[49152, 65536)`
+is the last 32 bytes of the `TRANSFER` proof of `proof_pqzh.json`); `merkle.rs` `multiproof` / `root_from`. Canonical: every element `< q`, the
 proof consumed exactly; before parsing, `1 ≤ len ≤` the exact per-form maximum (`max_proof_len`, per set in the proof
 table above: at `n2304-kmax4096` 207,688 B `R_REG`, `R_DS`, `R_DR`; 251,608 B `R_TX`, `R_TX0`, `R_BURN`), every offered
 form below the set's `MAX_PROOF_PQZH` 327,680 (op 7 M = 8 is not offered).
@@ -2080,8 +2234,16 @@ row by row (64 `be8` each), `pk` = KeyGen(`0x51` × 32), `u ‖ v` = Enc(`pk`, d
 16 bytes, `fft` a forward / inverse Ligero FFT over 1,634 points; the four results are the precompile path on
 `opTag(REGISTER) ‖ id ‖ keccak256("SCAAS-PQZ-SELFTEST-V1") ‖ pk` with each id's compiled-in `R_REG` proof (the REGISTER
 rows of `proof_pqzl.json` / `proof_pqzh.json`, `rnd32` = `0x53` × 32), valid, and under the statement with byte 95
-flipped. Frozen value `0xed910a2cf4c8f7845efe524151f68f91074a40ab8f59df687e233ce91333d205` (results 1, 0, 1, 0;
-`selftest.json`). Computed once per process, cached.
+flipped. The value is per set: the set's `PqzSet.SELFTEST`, equal to the `hash` of
+`smartcontracts/vectors/pqz/selftest.json` (`n2048-kmax1024`) or `smartcontracts/vectors/pqz/<set>/selftest.json` (the other
+sets) (the contracts read the generated constant; the node probes against
+it). At `n2816-kmax65536`, which has no PQZH, `fft` is empty, `fft_ok` 0 and both PQZH results 0 (results 1, 0, 0, 0);
+at the three other sets the results are 1, 0, 1, 0. Computed once per process, cached. Before the KAT the Rust backend
+builds every relation's specialised-verifier tables, and a refusal there is a node fault (no self-test word, core-l0
+F-CPZ-2). The C backend (`pqz-ffi` feature `pqzl-c`, the oracle, never production) has no such step: it builds a relation's
+tables at that relation's first verification, so a relation whose setup refuses passes its self-test and shows only as a
+reject of its first proof. A stated limit of the oracle (cx A-4), not a rule of the node. (The value
+`0xed910a2c…d205` once given here predates the R0 review fix and the id moves.)
 
 **Changes against earlier text of this file** (code and vectors win): §5's labelled SHAKE256 transcript → the v2
 transcripts (PQZL: v3 since 2026-10-19, with the P6-FS rounds); §7.7's "amount (burn; else 0)", "recipient (burn; else 0)", `toUA` and salt notes are decoder rules now
@@ -2134,12 +2296,20 @@ a sealer (the dump would hold its signer key). A logger that throws on the `Cryp
 (status 3) path is swallowed: the word stays `…00` (W-R kept). **v1 runs only on our Nethermind chain** (owner). Other chains (customer-run Besu/geth/reth, public chains)
 run PQZ without a client port in `OFFCHAIN` mode ([CTR-PQZ-0027](#CTR-PQZ-0027)); **no client ports in v1**. **Determinism and probing:** integer-only code, no threads in the computation (`pqz-ffi` runs every core
 call serially on one worker thread, only for a fixed stack), no floating point, no CPU-feature-dependent
-results, bounded loops (a capped rejection loop that hits its cap ⇒ invalid); any parse error, panic or failed check ⇒
+results, bounded loops (a capped rejection loop that hits its cap ⇒ invalid; the uniform samplers that expand a
+transcript seed, PQZL's `urandom` refill in the generic and the specialised verifiers, C and Rust, and PQZH's field-element
+and column-index draws, carry no cap: each candidate is accepted with probability at least 1/2 (a modulus `m` with
+`2^(b−1) ≤ m < 2^b` drawn on `b`-bit chunks), so `j` extra rounds occur with probability at most `2^−j`, and an input
+that forces them costs its author about `2^j` hash evaluations; the draws are a deterministic function of the input, so
+every node runs the same loop; a cap would change which proofs verify and so needs a new `proofSystemId`; early audit
+2026-12-02, Codex PQL-7; core L0 review 2026-12-02, Codex B-6); any parse error, panic or failed check ⇒
 output `0x00…00`; a fault of the node itself, not of the input (arena exhaustion, the worker or the core unavailable,
 failure to reserve the arena) gives no result at all: the node aborts processing the block and never treats the input
 as invalid (`pqz-ffi` status `PQZ_FFI_NODE_FAULT`, controller 2026-10-14); the verifiers' buffers that scale with the
 parameters and the relation are reserved fallibly, so out of memory there is the same node fault (the PQZL Rust core's
-`Error::Memory`; the PQZH verifier's `Oom`, `pqzh_ligero::try_verify`, review P-D 2026-10-19); any other failed Rust
+`Error::Memory`; the PQZH verifier's `Oom`, which `pqz-ffi` `pqzh::verify` takes from `pqzh_ligero::verify_unwinding`
+with `Params::proven()`, review P-D 2026-10-19 and 3w u3-2; a direct caller of the crate supplies `Params` itself and must
+pass `Params::proven()` for a fixed id, and must not use the boolean `pqzh_ligero::verify`, which turns `Oom` into `false`); any other failed Rust
 heap allocation (the decoded statement, a few KB of fixed tables, the PQZH matrix A of 512 KiB built once per process, allocations inside std) or an OOM kill aborts the
 process (not reportable); gas by formula regardless of validity; activation by the chainspec's `engine.Pqz` schedules (the first schedule's
 timestamp; [CTR-PQZ-0011](#CTR-PQZ-0011)); contracts self-test and
@@ -2150,7 +2320,7 @@ path never crashes the node**: `pqz_verify` runs in-process, the SCaaS testnet h
 `eth_call`/`eth_estimateGas` reaches the precompile, so one abort, out-of-bounds access or stack overflow on crafted
 input is a chain halt, not a split. Requirements: every upstream `ERR`/`ASSERT` becomes `return 0`; a bounds-checked
 decoder (Rust, in front of the C core) accepts only the fixed lengths before any C code runs; fixed-size stack, no
-recursion, a fixed arena reserved once at run time (`pqz-ffi`: 512 MiB verify-only since op 7, owner 2026-10-16; measured peak 268 MB); no timeouts (non-deterministic), only bounded loops; continuous ASan/UBSan fuzzing in
+recursion, a fixed arena reserved once at run time (`pqz-ffi`: 1 GiB verify-only since op 16, controller 2026-12-23; measured peak 398 MB at `n2304-kmax4096`); no timeouts (non-deterministic), only bounded loops; continuous ASan/UBSan fuzzing in
 CI (P6e D12: clang 18 libFuzzer on stable Rust, the C core under ASan + UBSan, `pqz-ffi` and Ligero with sancov;
 targets through `pqz_precompile`, over edited honest inputs of every form and id, and the codec round trip; long runs on
 the owner's machine under `scripts/capped`, no CI job for now (controller 2026-10-14); P6e Task 10, `pqz-core/fuzz/`). Operationally a follower node serves all public RPC and pre-simulation, so `eth_call` never reaches the signer
@@ -2161,10 +2331,15 @@ requirement and the follower is only defence in depth. Every node of the SCaaS t
 
 Address `0x000000000000000000000000000000005caa0f01` ([CTR-PQZ-0010](#CTR-PQZ-0010); before image `2.2.0-pqz4`, 2026-10-25: P6f D3's `0x5caa500000000000000000000000000000000f01`).
 
-Input `u8(op) ‖ be32(len(stmt)) ‖ stmt ‖ proof`; output 32 bytes, `…01` valid, `…00` otherwise; never reverts on
+Input `u8(op) ‖ be4(len(stmt)) ‖ stmt ‖ proof`; output 32 bytes, `…01` valid, `…00` otherwise; never reverts on
 cryptographic failure; reverts (consumes all gas) only on input `> MAX_INPUT` bytes, the set's limit `pqz_max_input()`:
 524,288 at every set since the R0 review fix (`n2048-kmax1024` was 393,216; [serialization v1](#serialization) item 1;
-plan 5h Task 8d: the node reads the library's limit).
+plan 5h Task 8d: the node reads the library's limit). The cap applies to every op. Op 13, the pool's Merkle hash
+(BUILT in the library and the plugin: `pqz-core/ffi/src/merkle.rs`, `Nethermind.Pqz/PqzPrecompile.cs`; tests
+`pqz-core/ffi/tests/pool_merkle.rs` and the `MerkleHash_*` tests of `Nethermind.Pqz.Test/PqzPrecompileTests.cs`;
+UNAUDITED), is not framed so and takes no statement and no proof: after the cap its decoder and lengths
+are [PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)'s (a `PATH` input of 2,144 B; a 32-byte
+result for a refusal within the cap, 64 or 128 B for a successful `APPEND`, 2,048 B for a successful `PATH`).
 
 | op | Name | `stmt` |
 |---|---|---|
@@ -2173,9 +2348,10 @@ plan 5h Task 8d: the node reads the library's limit).
 | 3 | `OP_REGISTER` | `opTag ‖ proofSystemId ‖ message ‖ pk` |
 | 4 | `OP_DISCLOSE_SENDER` | [disclosure](#disclosure) |
 | 5 | `OP_DISCLOSE_RECEIVER` | [disclosure](#disclosure) (also auditor: `opTag` differs) |
-| 6 | `OP_SELFTEST` | empty: the whole input is exactly `u8(6) ‖ be32(0)`, anything else ⇒ `0` at the same price; computed at the first call in a process and cached for the process's life (same binary ⇒ same output, so caching keeps determinism and turns repeated calls into a lookup); the first call recomputes the fixed KATs (matrix digest, keygen, enc/dec, one PQZH FFT round trip) **and** verifies two pairs of compiled-in `R_REG` vectors, one valid and one invalid per `proofSystemId` (PQZL, PQZH); returns `keccak256(kat_digest ‖ u8(pqzl_valid) ‖ u8(pqzl_invalid) ‖ u8(pqzh_valid) ‖ u8(pqzh_invalid))` (P6e D13, `pqz-core/ffi/src/selftest.rs`) |
+| 6 | `OP_SELFTEST` | empty: the whole input is exactly `u8(6) ‖ be4(0)`, anything else ⇒ `0` at the same price; computed at the first call in a process and cached for the process's life (same binary ⇒ same output, so caching keeps determinism and turns repeated calls into a lookup); the first call recomputes the fixed KATs (matrix digest, keygen, enc/dec, one PQZH FFT round trip) **and** verifies two pairs of compiled-in `R_REG` vectors, one valid and one invalid per `proofSystemId` (PQZL, PQZH); returns `keccak256(kat_digest ‖ u8(pqzl_valid) ‖ u8(pqzl_invalid) ‖ u8(pqzh_valid) ‖ u8(pqzh_invalid))` (P6e D13, `pqz-core/ffi/src/selftest.rs`) |
 
-For **every** op except 6 the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
+For **every proof-verification op** (every op except the self-tests, 6 here and the pool's 15, whose input and result
+rules are their own, and op 13 above) the precompile checks, before any cryptography, that `stmt` starts with an `opTag` that
 belongs to `op` and a `proofSystemId` it implements, that the total length is one of the op's fixed lengths, every
 canonical rule of [serialization v1](#serialization), and `1 ≤ len(proof) ≤ MAX_PROOF(id)` (98,304 B PQZL; the set's
 `MAX_PROOF_PQZH`, 327,680 B at the three PQZH sets, none at `n2816-kmax65536`); anything else returns `0`. It then dispatches on the `proofSystemId`. `pqz-core` does not repeat these checks: it reads only the
@@ -2210,6 +2386,28 @@ argument checked by self-test, so a later standard precompile means a new verifi
 Elsewhere the UA PQ kinds use a pure-Solidity verifier ([CTR-UA-0023](accounts.md#CTR-UA-0023)). Gas:
 [CTR-PQZ-0011](#CTR-PQZ-0011).
 
+<a id="fndsa-precompiles"></a>
+**Falcon: `FNDSA512` and `FNDSA1024`** (plugin BUILT, UNAUDITED; [Falcon precompile spec](../superpowers/specs/2026-12-08-fndsa-precompile.md) FP-2 to FP-5, owner rulings
+[ARCH-POS-0044](../decisions/ARCH-POS-0044.md)). `FNDSA512` at `0x000000000000000000000000000000005caa0015` and
+`FNDSA1024` at `0x000000000000000000000000000000005caa0016`, each active only under a schedule that carries its key
+(`fndsa512Gas`, `fndsa1024Gas`). Input `pk ‖ sig ‖ msg`, split at 897 and 666 B (`fndsa512`) or 1,793 and 1,280 B
+(`fndsa1024`): the headered key and the round-3 padded signature of [CTR-UA-0040](accounts.md#CTR-UA-0040), with a
+message of any length. Output always 32 bytes: the word 1 iff the signature verifies, else 0 (a short input is 0); it
+never reverts. This is round-3 Falcon as `FnDsa.sol` verifies it, not FIPS 206 and not EIP-8052's two-call form. The
+verdict is computed in the pinned native library (`pqz_fndsa_verify` in `pqz-core/ffi/src/fndsa.rs`, over the vendored
+falcon-rs); the precompile is a thin C# shell (`Nethermind.Pqz/FnDsaPrecompile.cs`). The export's fault status, an
+illegal status or an exception in the shell is `PQZ-NODE-FAULT`, never a word ([CTR-PQZ-0010](#CTR-PQZ-0010),
+"Termination is bounded"). At start-up, after the library pin check, the plugin runs compiled-in known answers
+through the export (`FnDsaKat.cs`; `PQZ-REFUSE` on a mismatch) and logs `fndsa_kat` in `PQZ-START`. The rows are
+`smartcontracts/vectors/fndsa/verify.json`. Tests: `pqz-core/ffi/tests/fndsa.rs`, `fndsa_vectors.rs`;
+`Nethermind.Pqz.Test/FnDsaTests.cs`, `ScheduleRulesTests.cs`. Gas: [CTR-PQZ-0011](#CTR-PQZ-0011).
+**The contract and deploy side** (FP-6, FP-9, FP-11, FP-16: `FndsaVerifier` on a precompile, `DeployBase`'s one
+decider, the flag `FNDSA_PRECOMPILE`) is BUILT on branch `pqz-pool-l2-u`, UNAUDITED; its rule, files and tests are in
+[accounts.md](accounts.md#fndsa-precompile-path). The SCaaS testnet's chain profile alone lists the Falcon addresses, for the
+genesis of its next reset; on every other listed chain both Falcon kinds stay on the Solidity path. The path has run on a
+local copy of the chain only. **SPECIFIED, not measured:** lower caps on the precompile path (kept at the Solidity caps) and
+the published gas rows.
+
 ### 9.3 Gas model
 
 <a id="gas"></a>
@@ -2231,7 +2429,8 @@ precompile row and less 52,871 (op 1 with the auditor copy) / 38,008 (an unshiel
 above the EOA's (not measured per kind in 3f). The empty verdict's 480 B moved two bounds (owner 2026-11-08): the split-overhead
 bounds PQZL 8,000 → 9,000 and PQZH 10,000 → 13,000 (raised again by T66b, [token-wrappers.md](token-wrappers.md#CTR-TOK-0030)), and
 at `n2048-kmax1024` op 7 commit-reveal M = 4 without the auditor, fee paid by an `mldsa65` UA, no longer fits one transaction
-(16,786,328 > 2^24): M ≤ 3 for that combination there. `PQZ_DEBIT_MIN_GAS` and the `UAPqzHolder` bound keep the
+(16,786,328 > 2^24): M ≤ 3 for that combination there, and since the named auditor's words for the plain form too
+([the known limit](#pqzh-m4-limit)). `PQZ_DEBIT_MIN_GAS` and the `UAPqzHolder` bound keep the
 precompile-inclusive figure. A pure-Solidity `mldsa65` verifier costs more than the precompile it replaces.
 
 Node and client limits on the SCaaS testnet: Nethermind `TxPool.MaxTxSize`
@@ -2293,12 +2492,14 @@ a transaction is included only if its `tx.gas` (regular plus state) fits the blo
 testnet's limit is 200 M; a 60 M block does not hold it) (spec 2026-10-20 §12 item 3 left "the total against a 60 M
 block" to this measurement). **Client rule (C0-10, controller proposal, owner may override): `M ≤ 4` where the chain's block gas limit is 60 M**; the dependence on the block limit is accepted and there is no cutoff in code (a cutoff would hard-code one chain's block limit); (3) PQZH debits fit one transaction only at `n2048-kmax1024` (not op 7 M = 4 with the
 auditor, not with the hint, and — owner 2026-11-08, group 3f's verdict adds 480 B of calldata to every debit — not op 7 M = 4 in
-the commit-reveal form without the auditor when an `mldsa65` UA pays the fee: 16,786,328 > 2^24, so **M ≤ 3** for that
-combination at that set, asserted by `test_pqzhN2048FitsBothPaths`), on both relay paths: 0.30–0.39 M of headroom on `mtxExecute`, 0.09–0.18 M (1,361–2,769 B)
+either form without the auditor when an `mldsa65` UA pays the fee (the plain form since the named auditor's words): 16,782,232
+plain, 16,794,520 commit-reveal > 2^24, so **M ≤ 3** (M = 2, the next built `M`) for that combination at that set, asserted by `test_pqzhN2048FitsBothPaths`), on both relay paths: 0.30–0.39 M of headroom on `mtxExecute`, 0.09–0.18 M (1,361–2,769 B)
 on `uaExecute`, so any envelope growth must re-check it; (4) the register row's `R_REG` verification (the precompile row
 + the verifier's 0.11–0.69 M) is 3.62–5.03 M, above the 3,000,000 PQZ verify cap the e2e (`script/pqz/e2e.py`) used
 before 2026-10-26 (now 4,500,000, which covers PQZL only) and the 3,500,000 of the forge fixture at the provisional rows: a registry deployment needs a `PQZ_MLWE` cap above the
-set's register row (≈ 3.7 M PQZL, ≈ 5.1 M PQZH) plus margin.
+set's PQZL register row (≈ 3.7 M) plus margin; the PQZH ≈ 5.1 M and the PQZH register row above are from before
+[CTR-UA-0043](accounts.md#CTR-UA-0043)'s Change of 2026-12-03, which refuses a PQZH `R_REG` (`PqzStateGas` no longer measures
+that row).
 
 **op 7 rows** (P6-ANON S8, plan D19): an op 7 row adds `(M, auditorOn)`, read from header words 320 / 448 without
 validation (a word ≥ 256 or an unbuilt shape is a miss), because the length alone does not fix the shape. Calibrated
@@ -2325,7 +2526,16 @@ median of valid KATs; `t_ecMul` = median of `0x07` (priced 6,000) on the same ho
 to work the chain already meters. With `t_ecMul ≈ 50 µs` (to be measured) that is ≈ 0.12 M gas per ms. Inputs rejected
 by the decoder or the prefix check cost the same formula (gas never depends on validity). **The rows are the
 allowlist:** `G_op` is per `(op, proofSystemId, stmtLen)` row of the active schedule; an input with no row (short,
-unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6). `OP_SELFTEST`
+unknown op / id / length) returns `…00` at the smallest row's price without calling `pqz-ffi` (P6f D6); op 13's four
+fixed prices (BUILT; calibrated 2026-12-13 at `n2304-kmax4096`: `poolAppendMdsGas` 78,000, `poolAppendP2Gas` 90,000,
+`poolPathMdsGas` 71,000, `poolPathP2Gas` 87,000, in schedule 1 of `pqz-core/nethermind/chain/engine-pqz.json`) are no such rows
+([PQP-0054](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0054)). The taxed payments' rows, ops 16 and 17, are
+calibrated since 2026-12-26 at `n2304-kmax4096` (4,836,000 to 11,105,000,
+[tax-calibration](../decisions/CTR-PQZ-0011.md#tax-calibration)). The pool self-test, op 15, is not a row either
+([PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)): under a complete pool schedule an
+input within the cap whose byte 0 is 15 costs the fixed `poolSelftestGas`, exactly `0f 00000000` answering the cached
+digest and any other op 15 input the zero word at that price; under a schedule without the pool it is a miss, the
+zero word at `MinGas + 3` for its five bytes. `OP_SELFTEST`
 has a **fixed** price `G_6` = `selftestGas` (no length term) = the smallest row's gas, not the cold price: the plugin
 computes the self-test at node start-up, so every call in a block is a cache hit; the cold time is measured and recorded
 (P6f D6, amended from "cold p99": priced cold it would be 39.0 M gas, above EIP-7825's per-transaction cap).
@@ -2334,7 +2544,15 @@ so CPU spam through the RPC is bounded by the follower's rate limits, for every 
 `MLDSA65`: `max(EIP-8355 BASE, calibrated) + 6·⌈max(0, L − PK − SIG) / 32⌉`. `MLDSA87` (CTR-UA-0039): the same form, base 13,500,
 `pk` 2,592 B, `sig` 4,627 B; `mldsa87Gas` optional per schedule (a schedule without it leaves the address inactive), its value
 **135,000**, calibrated 2026-11-15 (`MlDsa.Calibrated87Gas`, `add-schedule.py --mldsa87`; was the provisional ≈ 102,000); the start-up known-answer set
-covers the three levels.
+covers the three levels. Since the run of 2026-12-13 the three bases are 111,712 / 151,712 / 203,712
+([calibration-raise](../decisions/CTR-PQZ-0011.md#calibration-raise)), in the genesis schedule of
+`pqz-core/nethermind/chain/engine-pqz.json`. `FNDSA512` / `FNDSA1024` ([§9.2](#fndsa-precompiles)): `fndsa<n>Gas +
+64·⌈max(0, L − PK − SIG) / 32⌉`, the 64 a constant of the precompile and not a schedule key; each key optional per
+schedule and positive; calibrated 2026-12-13 at **18,000** and **21,904** (`pq_price.py` over the run's passes,
+`pqz-core/nethermind/runs/2026-12-13-t30-pq-prices.json`), first active in schedule 1 of that file. **Keep and no
+rise** for the five PQ verify keys (BUILT: `PqzChainSpecEngineParameters.cs`, `chain/add-schedule.py`; tests
+`ScheduleRulesTests.cs`): a later schedule of a chain never drops an optional key an earlier one carries
+(`PQ_KEY_DROPPED`) and never raises a price (`PQ_PRICE_RAISED`); a higher calibrated figure enters at a genesis.
 
 **Measured (P6f Task 6, 2026-10-15, one run, owner):** inside the built image on the chain host (AMD Ryzen 5 7235HS,
 `--cpus 4`, `pqz1` library `12495e8b…7d87`), through `PqzPrecompile.Run` (the P/Invoke hop included); 1,000 calls per
@@ -2511,7 +2729,7 @@ eta)`, `VerifierFeeSet(previous, next)`, and `pqzVerifyConfig()`'s four appended
 `verifierFeePending`, `verifierFeeEta` (0 on `PRECOMPILE`; a dead pending reads 0, 0); `type(IPqzToken).interfaceId` `0xd87fe345`, `0x757d0753` since the four verifier setters took `chainUid_` ([CTR-GOV-0028](../decisions/CTR-GOV-0028.md)).
 
 <a id="CTR-PQZ-0042"></a>**CTR-PQZ-0042** — **The set identity is `PqzSet.SET_DIGEST`, the keccak256 of the generated constant block of
-`PqzSet.sol`** (owner 2026-11-13, review finding T-26; SPECIFIED, built in the three-key build). `gen_set.py` writes
+`PqzSet.sol`** (owner 2026-11-13, review finding T-26; BUILT: `PqzLayer.pqzSet`, `test/modules/Modules.t.sol`). `gen_set.py` writes
 `SET_DIGEST` = keccak256 of the generated constant block of the set's `PqzSet.sol` (every generated constant but `SET_DIGEST`
 itself); `pqzSet()` returns it, and the module checks of a PQZ kind (`ModuleMismatch(i)`) and every other set-identity
 comparison use it instead of `SELFTEST`, so two builds that share a self-test hash but differ in any set constant (an id,
@@ -2557,7 +2775,7 @@ token: a holder's keys are not exposed, provided its wallet follows the holder c
 incoming amounts are as private as the holder's opening KEM key of that chain. Own-key token with the sealed opening: as a
 shared-key token, with the key and the opening KEM key of that token only. Own-key token without it: whoever controls the
 token's verifier can recover a key of that token from its holder's public reactions, and every observer learns it; the loss is
-stated in [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)'s Change; no other key is touched (Change of 2026-11-13, SPECIFIED).
+stated in [ARCH-POS-0013](../decisions/ARCH-POS-0013.md)'s Change; no other key is touched (Change of 2026-11-13; BUILT in the contracts: the key classes, [CTR-PQZ-0037](#CTR-PQZ-0037); the wallet controls keep the status of [CLI-SGN-0050](../clients/signers-clientkeys.md#CLI-SGN-0050), [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051) and [clients/app.md](../clients/app.md)).
 **The verifier fee** (group 3t,
 [CTR-PQZ-0036](#CTR-PQZ-0036)): the token charges every debit up to `verifierFeeMax` for its verifier; the cap is the price a holder
 accepts at shield (wallets show it first, the current fee beside it); an increase waits the stored notice, which helps only
@@ -2575,13 +2793,38 @@ only as one of:
 | `p256` | `0x0101` | EIP-7951 where probed, else OpenZeppelin's Solidity verifier |
 | `webauthn-p256` | `0x0100` | as `p256`, plus SHA-256 |
 | `mldsa44`, `mldsa65` | `0x0130`, `0x0131` | the SCaaS ML-DSA precompile where probed, else pure Solidity on the cached expanded key (`expandKey` first, [CTR-UA-0023](accounts.md#CTR-UA-0023)) |
+| `mldsa87` | `0x0134` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): the ML-DSA-87 precompile where probed, else pure Solidity only on the cached expanded key (three parts, [CTR-UA-0039](accounts.md#CTR-UA-0039); an incomplete cache: `UAKeyNotCached`, the verdict refused) |
+| `fndsa512`, `fndsa1024` | `0x0132`, `0x0135` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): pure Solidity (`FndsaVerifier`), no cache; the Falcon precompile where the deploy rule takes it ([accounts.md](accounts.md#fndsa-precompile-path)) |
+| `slhdsa128s` | `0x0133` | **BUILT** (owner 2026-12-16, Task 24c, UNAUDITED): pure Solidity, no precompile, no cache |
 | `msig` | `0x0120` | k-of-n of the kinds above, one level, within the registry's aggregate budget |
 
 A derived verifier must be registered on this chain first (`kindOf = 0`: `PqzVerifierUnregistered(bytes32)`; `pqzSetVerifier(0)`
 is refused the same way, so 0 is never a pending verifier); any other kind, an `msig` member included, reverts
-`PqzVerifierKind(uint16)` (`mldsa87`, the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`). A listed kind
+`PqzVerifierKind(uint16)` (the EIP-2537 and bn254 kinds, `zether-bls12381`, `pqz-mlwe`, a nested `msig`). A listed kind
 is no liveness guarantee: the registry's budget and the chain's gas limit still apply. Recommended: a transferable k-of-n `msig` of
 derived keys held by separate parties (for example 2-of-3 `secp256k1` / `p256`, or `mldsa65` members for the post-quantum horizon).
+
+<a id="verifier-bound"></a>**The verifier's gas bound** (**BUILT**, Task 24c, UNAUDITED; owner 2026-12-16, controller call T24c-2, [decisions](../decisions/CTR-PQZ-0028.md#verifier-kinds-2026-12-16):
+the figures per kind and the known limit are there). Wherever the shape is taken strictly (init, a proposal, a confirm), a
+verifier whose verdict check plus the rest of the operation cannot fit one transaction is refused `PqzVerifierGas`:
+accepted only if `W + ⌊W / 63⌋ + 5,000 + REST + 21 · A ≤ cap` (the standard path, the verifier's execution on it) and
+`REST_FLOOR + 64 · A ≤ cap` (the EIP-7976 floor path): a transaction pays 15,000 + max(standard, floor), so both lines together
+bound it. The form of the PQZ holder's debit bound ([CTR-UA-0016](accounts.md#CTR-UA-0016)).
+
+| Term | What it counts |
+|---|---|
+| `cap` | the registry's `txGasCap()`: EIP-7825's 2^24 per transaction on the SCaaS chains and Ethereum; not a block limit |
+| `W` | the verdict's signature check at its worst: a single key's `verifyCap(kind)` on this chain; a native id the registry's native cap; an `msig` the sum of its members' caps over the dearest minimal authorizing set, as the registry's `msig` bound counts it; a key, member or `msig` that **another generation of the registry line holds** (`holderOf`) its holder's own worst there, + `⌊w / 63⌋` + 5,000 and 13,100 a generation walked, and, where this generation carries the kind verify-only, + its cap here + 60,000 (the holder is then the fallback), as the registry's `_slotCap` counts them: `verifyCap` answers for this generation only, `kindOf` for the line; an `msig` also + 6,000 for every slot of its structure, enabled or not (`MSIG_SLOT_GAS`: the shape read each verdict repeats, which the registry's bound does not know; re-review R2-1, [decisions](../decisions/CTR-PQZ-0028.md#verifier-msig-slots)) |
+| `⌊W / 63⌋ + 5,000` | the hold of the call into the registry |
+| `A` | the verdict signature's calldata bytes, as CTR-UA-0016 counts a signature (an `msig`: the largest `MemberSig[]` a quorum signs); 21 a byte on line 1: 16 of calldata and 5 (`SIG_EXEC_GAS`) for the signature's copies through the token, the clone and the registry (re-review R2-1) |
+| `REST`, `REST_FLOOR` | per parameter set, generated (never hand-edited; `PQZ_VERIFIER_REST_GAS`, `PQZ_VERIFIER_REST_FLOOR_GAS`): over the full transactions a relayer sends (`mtxExecute` with a classical envelope signer for the debits, a direct call for the proof-authorized pool entries) of every verdict-carrying entry of an `OFFCHAIN` token at that set, each at its smallest form and in its dearest state variant, with a native EOA verifier and the holder's check at `PQZ_DEBIT_MIN_GAS`'s figure: `REST` = its measured part (`PQZ_VERIFIER_REST_MEASURED_GAS`: the largest standard term, 15,000 intrinsic + calldata 4 / 16 + execution, rounded up to 1,000) + `PQZ_VERIFIER_RETENTION_GAS` 327,000 (the 63/64 retention a chain's nested frames add, measured on a chain copy) + `PQZ_VERIFIER_REST_MARGIN_GAS` 50,000; `REST_FLOOR` the largest floor term (15,000 intrinsic + 64 a calldata byte), rounded up to 1,000 with nothing added; the intrinsic once in each. `REST` / `REST_FLOOR`: 9,864,000 / 14,108,000 (`n2048-kmax1024`), 10,078,000 / 14,897,000 (`n2304-kmax4096`), 10,740,000 / 16,275,000 (`n2560-kmax16384`), 5,042,000 / 8,195,000 (`n2816-kmax65536`); the parts and the chain measurement: [the decision's Change](../decisions/CTR-PQZ-0028.md#verifier-rest-parts); the variants, the states, the release build's faces and the limits left outside: [its Change of 2026-12-19](../decisions/CTR-PQZ-0028.md#verifier-rest-figures) |
+
+The read that is not strict (every `OFFCHAIN` check) applies no kind list and no bound. At the measured figures every listed
+single key at its cap passes at every set but cached `mldsa87` at the three sets with a pool and, at `n2560-kmax16384`,
+`slhdsa128s` (line 2) and cached `mldsa65` (line 1, since `REST` holds its retention and margin) (`PqzVerifierGas`); a 2-of-3 cached `mldsa65` is refused at every set (the decision's tables). The bound is necessary, not
+sufficient: a relayed debit checks three signatures (envelope signer, holder, verifier), and a holder verified in Solidity adds
+its own cap; three cached `mldsa65` are 17,850,000, over 2^24, so on a chain without the precompile a PQ holder relays through a
+classical envelope signer.
 
 - **Frozen shape.** At each assignment (init, confirm) the token stores `pqzVerifierShape = keccak256` of: a native id's code hash
   (no code: `keccak256("")`); a derived single key's kind; an `msig`'s structure (threshold, each member's kind, id, weight) with
@@ -2673,7 +2916,7 @@ pqzKeyHash)`, never by `ua` alone. An op naming a key that fails gets no verdict
 list are not chain-readable for these holders (wallets ask the verifier before a send); a shield into a UA whose key the verifier
 refuses lands (shields carry no proof) and stays undebitable until the key passes.
 
-**Change (owner 2026-11-13, three-key model; SPECIFIED; [CTR-PQZ-0037](#CTR-PQZ-0037)).** Every current and historical key read of a token uses the token's scope ([CTR-UA-0043](accounts.md#CTR-UA-0043)): `registry` `pqzKeyOf` / `pqzKeyAt`; `offchain-shared` scope `address(0)`; `offchain-token` scope `address(this)`; one internal function takes the scope and no site reads the registry views directly. The verifier's duties above apply per scope: a scoped `R_REG` proof is over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, digest(ua, keyClass, chainUid, token, version, pqzKeyHash))` and is checked under `PQZL_ID`, never the token's id; the proof bytes are stored for both scoped classes.
+**Change (owner 2026-11-13, three-key model; BUILT: `test/pqz/PqzThreeKeys.t.sol` `test_reads_*`, `test/ua/PqzScopedKeys.t.sol`; [CTR-PQZ-0037](#CTR-PQZ-0037)).** Every current and historical key read of a token uses the token's scope ([CTR-UA-0043](accounts.md#CTR-UA-0043)): `registry` `pqzKeyOf` / `pqzKeyAt`; `offchain-shared` scope `address(0)`; `offchain-token` scope `address(this)`; one internal function takes the scope and no site reads the registry views directly. The verifier's duties above apply per scope: a scoped `R_REG` proof is over `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, digest(ua, keyClass, chainUid, token, version, pqzKeyHash))` and is checked under `PQZL_ID`, never the token's id; the proof bytes are stored for both scoped classes.
 
 **Change (owner 2026-11-15, Codex U4h-1; BUILT on branch `3zh-mldsa`, UNAUDITED).** A scoped key of **another set** than the
 registry's `0x0142` verifier checks (its length other than this build's `PqzSet.PK`): `storePqzScopedPop` stores the proof bytes
@@ -2698,9 +2941,13 @@ start), `chain_uid`, the UA `registry` and its `registry_generation`. It signs o
 only if it is an EIP-1167 proxy of a configured release whose code names the pinned registry and `chainUid` (else
 `FOREIGN_REGISTRY`, `FOREIGN_CHAIN_UID`), is `OFFCHAIN`, names this verifier and is at the request's epoch; then the statement
 length and word 32 (the token's own `proofSystemId`: `PQZL_SPLIT_ID` with the sealed opening, K3-0004), the token's own view
-rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID`, which the precompile never serves)
+rebuilds the same bytes, `pqz-offchain` (pqz-ffi's verifiers plus `PQZL_SPLIT_ID` and `PQZL_TAX_SPLIT_ID`, which the precompile never serves)
 answers `…01`, and every named key passes [CTR-PQZ-0030](#CTR-PQZ-0030) on its scoped record (class 2 scope 0, class 3 the
-token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. The probe signs only the fixed 27-byte probe statement (every statement a token
+token; CTR-UA-0043); the verdict carries the token's `proofSystemId`. A payment's auditor key is the named auditor's at the named
+version (`op.auditorUA`, `op.auditorKeyVersion`; ABS-0001), never the token's shared `auditorUA()`; its list entry, version and
+assignment are judged by the token's statement view, before any proof is run (tests `named_list_auditor_signs`,
+`named_auditor_refusals`, `named_auditor_key_checked`; what each refusal means for an operator:
+[ops.md](../node/ops.md#pqz-verifier-auditor-refusals)). The probe signs only the fixed 27-byte probe statement (every statement a token
 hashes is at least 640 bytes, so a real debit refuses it `PqzVerdictMismatch(3)`), for an `OFFCHAIN` token naming this verifier,
 or, as a `proposal` probe (§4.2's typo guard of `next`), naming another verifier or none. Reads follow
 [ARCH-POS-0015](../decisions/ARCH-POS-0015.md) by failover (one node, one block per request, the block by number), or with
@@ -2709,6 +2956,25 @@ block by hash before the proof is checked. **Operator rule (owner 2026-11-11): u
 node the verifier's operator trusts; under `strict_majority` the operator trusts that fewer than ⌊n/2⌋ + 1 lie together**: the option is deferred to the shared `scaas-rpc` crate (TODO 8b), and a lying RPC could pass a key check (§6, CTR-PQZ-0030: the key record, its stored `pqzPop` bytes, `keyOwner`) that `OFFCHAIN` tokens trust the verifier for. Known
 limits: the key ownership record is in memory (bounded, `KEY_RECORD_FULL`), no factory lookup, one registry
 generation per process ([README](../../scaas-pqz-verifier/README.md)). **UNAUDITED.**
+
+<a id="pqz-verifier-tax"></a>**The taxed payment on the reference verifier** ([CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md); BUILT on the route above, pqz-tax
+Task B2, `scaas-pqz-verifier/tests/service.rs` `tax_*`; **UNAUDITED**). The request is the built one with entry
+`mtxConfidentialPayWithTax` (op 16) and gains no field; `MAX_DEPTH` and the body limit are the built ones. The statement has one of
+the eight taxed lengths of the set, of the token's opening flag, checked before its id; word 32 is the token's
+`proofSystemIdTax()`, which the verdict then carries, never `proofSystemId()`; the token's `taxStatement(op.args, op.binding)`
+builds the same bytes. Every key the statement names passes [CTR-PQZ-0030](#CTR-PQZ-0030): the sender's, the payee's, the tax
+account's, the fee payee's with a fee leg, the auditor's when on. **A disclosure** (`verifyTransferAmount`) reads
+the token's `kind()` and, on kinds 12 and 13 alone (the two that have the view), `taxedEntry(entryRef)`. A token of
+another kind is not asked and takes the built lookup, as `part` 0 does. A revert of either read is a refusal by name
+(`CHAIN_READ_REVERTED`), never taken for a token without the view
+([CLI-RPC-0050](../decisions/CLI-RPC-0050.md) Q5; BUILT `b2da68128`, Codex catch-up row S3-1). With `part` 1
+leg 0 is the payee and leg 1 the tax account in the main blob, leg 2 the fee payee in the fee blob, only with `feeLeg`;
+kind 2's key owner is the record's `auditorUA`, only with `auditorOn`, never `auditorUAOf`, which answers for an entry that opted out too. The lookup
+itself returns `UNKNOWN_ENTRY` for a leg or an auditor the record lacks; on this route the token's statement view refuses it first
+(`STATEMENT_VIEW_REVERTED`). The disclosure's verdict keeps the token's `proofSystemId`. The service does not check the buyer's
+`pqzAuth`: the token does. **PLANNED**, with the lean service ([its plan](../superpowers/plans/2026-12-09-pqz-verifier-service.md)),
+since the built service has no authenticated request, no mailbox row and no subject roles: `pqzAuth` in the request, the row's
+landing, and the auditor as the subject of a disclosure.
 
 <a id="CTR-PQZ-0036"></a>**CTR-PQZ-0036** — **The verifier fee: an `OFFCHAIN` token pays its verifier UA from the fee word, capped,
 raised only with notice** (owner 2026-11-11; group 3t; register entry and rulings
@@ -2771,21 +3037,29 @@ ecdsa / `mldsa65` / `fndsa512` fee payers): PQZL 5,909 / 6,013 / 6,027 → 7,579
 12,673 / 13,039 / 13,055 (bounds raised by the owner 2026-11-08 to PQZL 9,000 and PQZH 13,000, then by T66b's body modules,
 owner 2026-11-09, to PQZL 99,000 and PQZH 335,000); at `n2048-kmax1024` PQZL 8,608 / 8,740 / 8,749, PQZH 11,879 / 12,217 / 12,233.
 
-**Known limit** (owner 2026-11-08): at `n2048-kmax1024` (not recommended, owner 2026-10-25) a PQZH op 7 in the commit-reveal form
-with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, needs 16,786,328 gas (the EIP-7976 floor of its 262,052 B) >
-2^24 and does not fit one transaction: **M ≤ 3** for that combination at that set; every other row fits
+<a id="pqzh-m4-limit"></a>
+**Known limit** (owner 2026-11-08; the plain form recorded 2026-12-25): at `n2048-kmax1024` (not recommended, owner 2026-10-25) a
+PQZH op 7 with M = 4 and no auditor copies, its fee paid by an `mldsa65` UA, does not fit one transaction (the EIP-7976 floor, over
+2^24 = 16,777,216): the commit-reveal form 16,786,328 -> 16,794,520 (262,180 B), the plain form 16,776,088 -> 16,782,232 (261,988 B),
+over since the payment names its auditor (three words, 96 B, +6,144; [CTR-GOV-0037](../decisions/CTR-GOV-0037.md)). **M ≤ 3** for
+that combination at that set, so M = 2 at most (PQZH builds M = 1, 2, 4): 16,741,272 plain, 16,747,416 commit-reveal. Paid by an
+EOA, M = 4 fits in both forms (16,575,384; 16,587,672); every other row fits
 (`test_pqzhN2048FitsBothPaths` asserts exactly this).
 
 ### <a id="pqz-key-classes"></a>9.6 PQZ key classes (three-key model)
 
-Status: **SPECIFIED** (owner rulings of 2026-11-13; spec [2026-11-13-pqz-three-keys.md](../superpowers/specs/2026-11-13-pqz-three-keys.md)); nothing built.
+Status: **BUILT** (owner rulings of 2026-11-13; spec [2026-11-13-pqz-three-keys.md](../superpowers/specs/2026-11-13-pqz-three-keys.md)):
+`pqz-core` (the leg seed, the sealed opening and the holder check in `pqz-ffi` `opening.rs`; `R_TXS` / `R_TXS0` in both cores
+and all four verifiers; `PQZL_SPLIT_ID` in `pqz-stmt` and `pqz-offchain`) and the contracts and factory (forge
+`test/pqz/PqzThreeKeys.t.sol`, `PqzThreeKeysGas.t.sol`, `test/pqz/invariant/PqzMarkInvariants.t.sol`); each rule below
+carries its own tag (status corrected by the core L0 review, 2026-12-02; it said "nothing built").
 **UNAUDITED.** Scope: EVM; no other family has an `OFFCHAIN` PQZ token, and a family that gets one takes the same rules in its
 own build. The problem it closes: on an `OFFCHAIN` token a false verdict can plant a crafted credit, and a holder that decrypts
 it with its PQZ secret answers one question about that key by its next debit (T27's key recovery); with one registry key per
 holder this exposed the key across every token.
 
 <a id="CTR-PQZ-0037"></a>**CTR-PQZ-0037** — **Three key classes; a token's class is fixed at creation; the opening machinery is keyed
-on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). SPECIFIED.
+on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). BUILT (`PqzThreeKeys.t.sol` config and read rows).
 
 | Class (name in ids) | Token | Key | Credit evidence | Rollover |
 |---|---|---|---|---|
@@ -2821,12 +3095,44 @@ on `pqzOpening`** (owner 2026-11-13; spec K3-0001, K3-0001b). SPECIFIED.
 - **Interim and roll-out.** No interim factory refusal (owner 2026-11-13). No migration: every chain is test-only; existing
   `OFFCHAIN` test tokens on the registry key are abandoned at the next chain reset, and finding T-01 stays open on them until
   then.
+- **Open question (XPQZ2-5, core-l0 X-PQZ-2, recorded 2026-12-05; not settled).** An `msig` operator's held PQZ seed of an
+  opening `offchain-token` record: is it drawn and released only by the ua-rs facade path (`facade/pqz.rs` `install` /
+  `held`), with no holder check, or can `wallet::reconstruct_pqz_seed` serve it? Settled by naming where that seed is
+  drawn and which path may release it, then a test that the other path refuses it.
+  **Answer, SPECIFIED (owner 2026-12-23: an `msig` holder of an opening token is supported before the freeze); built in `ua-rs`,
+  UNAUDITED ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)), the SDK's part and the bindings not:**
+  [2026-12-23-pqz-msig-opening-keys.md](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md). The seed is drawn in
+  the operator's wallet store and serves a held handle with the holder check; the registry-class facade refuses it
+  ([MOK-0001](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0001),
+  [MOK-0003](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0003)); a rebuild from shares installs it
+  only with its opening key checked ([MOK-0005](../superpowers/specs/2026-12-23-pqz-msig-opening-keys.md#MOK-0005)).
+  No wallet puts the group's own value under a key version without an admitted handle and a stored proof, and a
+  shield only under the latest version (MOK-0003).
 
 <a id="CTR-PQZ-0038"></a>**CTR-PQZ-0038** — **Split randomness and `PQZL_SPLIT_ID` on opening tokens; the existing ids move in the same
-build** (owner 2026-11-13; spec K3-0004, K3-0004b). SPECIFIED.
+build** (owner 2026-11-13; spec K3-0004, K3-0004b). BUILT (`pqz-core`: `pqzl/rust/src/rel.rs`, `pqzl/src/pqz_rel.c`, `pqz-stmt`
+`SPLIT_FORMS`, tests `pqzl/rust/tests/split.rs`, vectors `proof_pqzl_split.json`; contracts: `PqzThreeKeys.t.sol` opening rows).
 - **Op 1 on an opening token.** `(r_f, e1_f, e2_f)` from `seed_enc` ([CTR-PQZ-0019](#CTR-PQZ-0019)) give `u_f`, `v_f`; `seed_leg`
-  (CTR-PQZ-0019's Change) gives `r, e1`, then `e2_t`, then `e2_a`, hence `u`, `v_t`, `[v_a]`. Relation `R_TXS` = `R_TX` plus the
-  rows for `u_f` ([CTR-PQZ-0004](#CTR-PQZ-0004)'s split fallback); `v_f` shares `(r, e1)` with no leg.
+  (CTR-PQZ-0019's Change) gives `r, e1`, then `e2_t`, then `e2_a`, hence `u`, `v_t`, `[v_a]`; `v_f` shares `(r, e1)` with no leg
+  ([CTR-PQZ-0004](#CTR-PQZ-0004)'s split fallback).
+- **Relation `R_TXS`** (auditor on; `R_TXS0` without row 5, `pk_a`, `v_a`, `e2_a`). Witness, in the prover's byte order
+  ([§8.1](#serialization) "Prover API"): `s_f, e_f, r, e1, r_f, e1_f, e2_t, e2_f, [e2_a], d, d′`; `M`, `c`, `e_T` derived by the
+  prover. Mod `q` unless marked:
+
+  | # | Relation | Randomness |
+  |---|---|---|
+  | 1 | `pk_f = A·s_f + e_f` | |
+  | 2 | `u = Aᵀ·r + e1` | the leg's `(r, e1)` |
+  | 2′ | `u_f = Aᵀ·r_f + e1_f` | the sender's own `(r_f, e1_f)` |
+  | 3 | `v_t[i] = (pk_tᵀ r)[i] + e2_t[i] + Δ·d_i` | `(r, e1)` |
+  | 4 | `v_f[i] = (pk_fᵀ r_f)[i] + e2_f[i] + Δ·d′_i` (replaces `R_TX`'s row 4, which used `r`) | `(r_f, e1_f)` |
+  | 5 | `v_a[i] = (pk_aᵀ r)[i] + e2_a[i] + Δ·d_i` (auditor on) | `(r, e1)` |
+  | 6, 7 | as `R_TX` ([§7.4](#transfer)) | |
+  | norms | `R_TX`'s, plus two exact-ℓ2 blocks `‖r_f‖ ≤ β_s`, `‖e1_f‖ ≤ β_e` (the set's bounds) | |
+
+  The norms on `r_f`, `e1_f` keep `B_FRESH` for the sender's own new balance. Two randomness groups (group 0 `(r, e1)`, group 1
+  `(r_f, e1_f)`; `pqzl/rust/src/rel.rs` `Shape::split`, `build_debit`), ABDLOP code `0x41` (`R_TXS`) / `0xc1` (`R_TXS0`)
+  ([§5](#transcript)). PQZL only: PQZH has no split form.
 - **Statement.** The 640-byte header unchanged (word 19 `memoHash` per [CTR-PQZ-0034](#CTR-PQZ-0034)'s Change); body
   `pk_f ‖ pk_t ‖ [pk_a] ‖ T ‖ out` with `out = u ‖ v_t ‖ v_f ‖ [v_a] ‖ u_f` (`u_f` appended, earlier offsets unchanged). Calldata:
   `PqzTransferArgs` gains `bytes uFrom` beside `u`, `vTo`, `vFrom`, `vAuditor` (opening on: exactly `PqzCt.PK` bytes, canonical
@@ -2834,7 +3140,8 @@ build** (owner 2026-11-13; spec K3-0004, K3-0004b). SPECIFIED.
   99,456 / 111,744 / 124,032 / 136,320 B with the auditor, 82,944 / 93,184 / 103,424 / 113,664 B without (`n2048-kmax1024` /
   `n2304-kmax4096` / `n2560-kmax16384` / `n2816-kmax65536`).
 - **Ids.** A new id per set, `PqzSet.PQZL_SPLIT_ID = keccak256(set.toml pqzl_split_id)`, label
-  `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1` (controller naming, owner may override). Under it `pqz-stmt` accepts
+  `scaas/pqz/lnp22/mlwe-d64k<k>-q<log2q>l4/split-v1` (controller naming, owner may override; `split-v2` since 2026-12-02,
+  `split-v1` retired, §8.1). Under it `pqz-stmt` accepts
   `R_TXS`, `R_BURN` / refresh and `R_DS`, and refuses `R_TX`, `R_TXM`, `R_REG` and `R_DR`; `PQZL_ID` refuses `R_TXS`. The proof
   must fit `MAX_PROOF` (98,304 B) and statement + proof `MAX_INPUT` (524,288 B), measured at the four sets. **The existing ids move
   too** (owner 2026-11-13): T-36 (the disclosure `kind` low byte tied to the form) is in the shared statement codec (the decoder,
@@ -2851,12 +3158,18 @@ build** (owner 2026-11-13; spec K3-0004, K3-0004b). SPECIFIED.
   op 1 leg carries an opening, the migration to oneself ([CTR-PQZ-0031](#CTR-PQZ-0031)) included.
 
 <a id="CTR-PQZ-0039"></a>**CTR-PQZ-0039** — **Op 7 is unsupported on an opening token at first** (owner 2026-11-13; spec K3-0005).
-SPECIFIED. `mtxConfidentialTransfer` (multi) on an opening token reverts `OpUnsupported()`, so there are no decoys on shared-key
+BUILT (`PqzThreeKeys.t.sol` `test_op7_unsupportedWithOpening`). `mtxConfidentialTransfer` (multi) on an opening token reverts `OpUnsupported()`, so there are no decoys on shared-key
 tokens. A group's seed goes to each of its recipients, so legs sharing a group would read each other's amounts and tell decoys
 from payments. The later form is one group per leg (each with its auditor copy), `M` extra `u` and a second new relation; not in
 this build. Tokens without the opening keep op 7.
 
-<a id="CTR-PQZ-0040"></a>**CTR-PQZ-0040** — **The sealed opening** (owner 2026-11-13; spec K3-0006). SPECIFIED. One opening per reader
+**Change (owner 2026-12-22; the token's entry BUILT on the kinds 12 and 13, `test/as/confidential/PqzTax.t.sol`, UNAUDITED; the layers above it SPECIFIED).** Op 7 stays unsupported on an opening token; the taxed
+confidential payment `R_TX_TAX` is offered there with several randomness groups in one relation, one seed per group,
+grouped by trust ([decisions](../decisions/CTR-PQZ-0039.md), [CTR-PQZ-0056](../decisions/CTR-PQZ-0056.md)).
+
+<a id="CTR-PQZ-0040"></a>**CTR-PQZ-0040** — **The sealed opening** (owner 2026-11-13; spec K3-0006). BUILT (`pqz-ffi` `opening.rs`,
+`ffi/tests/opening.rs`, `opening.json`; the contracts check the lengths and keep the openings in the op blob: `PqzThreeKeys.t.sol`
+opening rows). One opening per reader
 of the leg seed: the recipient (`O_t`) and, when `v_a` exists, the auditor (`O_a`). Explicit parameters in `PqzTransferArgs`
 (empty with the opening off, else `BadPayload`):
 
@@ -2883,19 +3196,19 @@ transfers move for every class.
   `kek`.
 - **Contract checks**, nothing cryptographic: the lengths (1,568 / 48). No KEM lookup and no `kemVersion`: a recipient that
   rotates its scoped key between proof and landing fails the statement's key check.
-- **In state.** Op blob `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag(32) ‖ kv(8·n) ‖ u8(n)`, `O = mlkemCt ‖ x25519Eph ‖ sealedSeed`
+- **In state.** Op blob `R ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag(32) ‖ kv(8·n) ‖ [origin] ‖ u8(n)`, `O = mlkemCt ‖ x25519Eph ‖ sealedSeed`
   (1,648 B); `acc` points at `(u_f, v_f)`; `rOf` reads `n` from the last byte. With the auditor 25,149 / 30,165 / 35,693 /
   41,733 B at the four sets, under the 64 KiB ceiling, with a build assert beside `DELTA_P_MAX`'s.
 - **Binding.** `memoHash` covers the openings ([CTR-PQZ-0034](#CTR-PQZ-0034)'s Change); the word is in the statement and in
   `PqzAuth`, so no relayer can swap one. `sealedMemo` is unchanged.
 - The verifier cannot check an opening. A wrong `O_t`, or with the auditor on a wrong `O_a`, makes the credit unspendable for an
   honest wallet: the sender's loss (the debit stands, the units stay in `totalShielded`).
-- **Seal-side repeat guard** (review 3w-delta U2 point 2 and its review, owner 2026-11-15; BUILT on branch `3zh-core`,
+- **Seal-side repeat guard** (review 3w-delta U2 point 2 and its review, owner 2026-11-15; BUILT,
   `pqz-ffi` `opening::Sealer`, UNAUDITED): one `seed_enc` seals one credit only; a second credit under it is
   `SeedReused`, since its GCM key and nonce and its PQZ randomness (`u`, `u_f`, `v_f`) would repeat. The credit is its
   fingerprint `keccak256("SCAAS-PQZ-SEAL-GUARD-V1" ‖ chainUid ‖ token ‖ P(u) ‖ party(to) ‖ [party(auditor)] ‖ P(u_f) ‖
   P(v_f))`, `party = ua ‖ be8(keyVersion) ‖ keccak256(pk) ‖ keccak256(kemPk) ‖ P(v)`: every input the build's `seed_enc`
-  fixes; both openings of one credit share it. A `seed_enc` whose leg expansion does not give the credit's `u` is
+  fixes; both openings of one credit share it. A pool step B's `seed_out` is to take the auditor's UA and both opening KEM keys' hashes too ([PQP-0064](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)'s Change of 2026-12-23, SPECIFIED), so a rebuild to another opening key or auditor is another seed, never `SeedReused`. A `seed_enc` whose leg expansion does not give the credit's `u` is
   `Refused` (K3-0007 step 6), as are `seal`'s own refusals. In memory and caller-owned, at most 4,096 seeds, then `Full`
   (never evicts); every error gives no opening; it keeps a SHA3-256 hash of `seed_enc` only. Caller rule: one `Sealer`
   per wallet process, for its life. Limit: one process; a restart forgets, and across processes
@@ -2903,11 +3216,13 @@ transfers move for every class.
   salt bytes (about 2^-128 with a working RNG). No deterministic per-credit `seed_enc` (owner 2026-11-15): it is already
   per credit and randomized; without the salt a re-proof at one counter with another amount would reuse `r`, and the
   amount in `info` would make the sender remember amounts. Openings are byte-identical to `seal`'s, which the holder
-  check keeps using. **Library API only: no wallet builder uses it yet** (clientkeys `sealOpening`, ua-rs: the
-  clients' round).
+  check keeps using. **In `ua-rs`** (BUILT, UNAUDITED) the process has one `Sealer`
+  (`src/facade/pqz_sealer.rs`; `tests/pqz_sealer.rs` holds the crate to it), used by the send of [CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits)
+  and by the PQZ pool's payouts; `clientkeys` `sealOpening` has no guard.
 
 <a id="CTR-PQZ-0041"></a>**CTR-PQZ-0041** — **On an opening token only the holder rolls, and the holder marks bad credits** (owner
-2026-11-13; spec K3-0008). SPECIFIED.
+2026-11-13; spec K3-0008). BUILT (`PqzThreeKeys.t.sol` roll rows, `test/pqz/invariant/PqzMarkInvariants.t.sol`); the wallet that signs it:
+`ua-rs`, for a single key and for an `msig` ([CLI-SGN-0051](../clients/signers-clientkeys.md#pqz-opening-debits), BUILT, UNAUDITED).
 - `mtxRollOver(ua, keyVersion, n)` on an opening token reverts `RollOverSignedOnly()`; `mtxPrepareAcc` stays permissionless.
   Tokens without the opening: unchanged, and the signed form reverts there.
 - Entry point (direct, and relayed on both paths `mtxExecute` / `uaExecute`, fee 0 allowed, in `mtxSelectors` and `_uaAllowed`):
@@ -2923,7 +3238,8 @@ transfers move for every class.
   `OpUnsupported()`, as op 7 and the `RECEIVER_X` / `AUDITOR` disclosures on an opening token do.
 - `skip`: strictly ascending absolute pending indices, length `≤ ROLL_MAX`, each in `[rolled, pendingCount)` and a credit
   (`SkipRange(index)`, `SkipTrivial(index)`). Each named slot gets the **skip mark**, bit 63 of the slot's `block` field, never
-  cleared. One accessor returns `(block, skipped)` and every reader goes through it (`_window`'s `ROLL_AGE` test, `_trivial`'s
+  cleared. A credit's block number so has the 63 bits below the mark; the writer stores `block.number` as it is,
+  with no check, because no chain's height comes near `2^63` (review row S3-01 of 2026-12-26, no defect). One accessor returns `(block, skipped)` and every reader goes through it (`_window`'s `ROLL_AGE` test, `_trivial`'s
   same-block merge test, the `pqzPending` view, every client); view `pqzSkipped(ua, keyVersion, index)`.
 - `0 ≤ n ≤ ROLL_MAX`; `n = 0` with a non-empty `skip` only marks; `n = 0` without one reverts `RollOverRange(0)`; for `n > 0`
   today's rules (`AccNotPrepared`, `CapReached`, `RollTooYoung`, order). A marked slot contributes zero to `_total` and to a
@@ -2991,7 +3307,7 @@ classical twin, whose state machine this one follows word for word: [CTR-ZTH-009
 <a id="CTR-PQZ-0043"></a>**CTR-PQZ-0043** — **A holder of bit 32 replaces the auditor UA with the new auditor's signed consent,
 after `max(noticePeriod(), grantDelay)`; every audited entry keeps the auditor of its epoch; the new auditor must already hold
 the token's keys** (owner 2026-11-17: build `setAuditor` on one bit, any UA as holder, the delay, at once when it is 0, kind
-4's setter in `NormalPqzTokenQ`; the other mechanics are controller calls, spec §4–§10, §15). On the kinds 4, 5, 12, 13
+4's setter in `NormalPqzTokenQ`, since 2026-12-25 every kind's in the linked `PqzAuditorLib` (its Change); the other mechanics are controller calls, spec §4–§10, §15). On the kinds 4, 5, 12, 13
 created with bit 32:
 
 - **Entry.** `setAuditorUA(bytes32 newAuditor, uint32 epoch, IUARegistry.UASig consent, bytes32 chainUid_)`, the same order of
@@ -3012,7 +3328,9 @@ created with bit 32:
   there, CTR-PQZ-0037) before it can be named; where the registry has a `0x0142` verifier (`kindEnabled(0x0142)`) the new
   auditor's current key record of the token's class and scope must be `proven` (`_usable`'s rule, "proven, or nothing"), and
   on a chain without that verifier no proven check is made, so there a consenting UA holding a copy of another holder's
-  public key stops that holder's audited transfers (`KeyReused`) until the next replacement, the three-key model's accepted
+  public key stops that holder's audited transfers (`KeyReused`) until the next replacement (a pool step B pending under
+  that auditor's epoch beyond it: step B reads the recorded epoch's auditor, and the remedy there is the recipient's rotation
+  landing first, PQP-0028), the three-key model's accepted
   risk for `OFFCHAIN` keys (spec §5.2, T3; CTR-PQZ-0043's Change of 2026-11-18). `AuditorAsParty` and `KeyReused` (F-4) stay.
   A consent is not withdrawn on chain: within its epoch any holder of the bit may reuse it after a cancel or an expired
   window (owner 2026-11-18, accepted residual, [CTR-GOV-0031's Change on the consent's reuse](../decisions/CTR-GOV-0031.md)).
@@ -3030,6 +3348,611 @@ created with bit 32:
 
 No relation, statement or `proofSystemId` changes: the transfer statement already takes `pk_a` from the current auditor at
 execution. The setter decrypts nothing and reacts to no ciphertext. Threat and residual: as CTR-ZTH-0095 (spec §11).
+
+### <a id="fndsa-multi"></a>9.8 Precompile `FNDSA_MULTI` and its core (`fndsa512-multi`)
+
+**Status: BUILT on branch `fndsa-multi-build` (not merged), `UNAUDITED`, the cap of 1,024 signers included
+([below](#fndsa-multi-1024)), with two exceptions:** CI's arm64 job, the plugin suite at the other three sets on CI
+and one longer fuzz run are pending ([CTR-PQZ-0055](#CTR-PQZ-0055), its last item; the full gate passed at the four
+sets); and the registry kind itself (L2: the contract, the bitmap,
+the threshold) is not built. The member list's library is built, linked into no contract ([CTR-UA-0077](../decisions/CTR-UA-0077.md)).
+Ruling: [CTR-UA-0076](../decisions/CTR-UA-0076.md). These rules moved here from "the spec",
+[2026-12-13-fndsa-multi-l01](../superpowers/specs/2026-12-13-fndsa-multi-l01.md), on 2026-12-14; the spec keeps the
+fact about `HashToPoint` (its §0), the tests the plan holds (§8), the controller calls (§9) and the owner items (§10),
+and "spec §n" below points there. This is not PQZ and not a confidential token: it is a signature check for a UA
+group kind, and it sits here because the plugin's precompiles and their prices are this section's rules
+([CTR-PQZ-0010](#CTR-PQZ-0010), [CTR-PQZ-0011](#CTR-PQZ-0011)). It is set-independent.
+
+**What it is.** L0: one aggregate proof that N Falcon-512 signatures exist, with its prover and verifier
+(`pqz-core/fndsa-multi`), from Aerie (ePrint 2026/2501) adapted to the registry's round-3 Falcon. L1: the precompile
+`FNDSA_MULTI` of the plugin `Nethermind.Pqz`, its `pqz-ffi` export and its gas. `HashToPoint` is outside the proved
+relation: the verifier computes each target itself from public inputs (spec §0), so the adaptation touches neither
+the relation nor the wire grammar.
+
+**Tags.** [pin] = read in Aerie at `49b6c212c209286c536196f53618823ffdf0e899`, paths relative to that repository;
+[repo] = read in this repository; [functional] = measured by the spike under load, an indication and not a
+calibration; [derived] = computed by a committed test; [estimate]; [inference].
+
+#### <a id="fndsa-multi-1024"></a>The cap of 1,024 signers (owner 2026-12-15; BUILT)
+
+Owner 2026-12-15: the cap of a proof rose from 512 to 1,024 signers (`k` ≤ 10) before this branch merges. It is built
+(the plan's Tasks 18 to 23, 2026-12-15 and 2026-12-16), and each figure it moved stands in its rule below, old → new:
+`count` and the key list (CTR-PQZ-0045, CTR-PQZ-0052), `k` and `MAX_BODY` (CTR-PQZ-0047), `FNDSA_MULTI_MAX_INPUT`, the
+peak memory and the setups (CTR-PQZ-0051), `hi(count)` (CTR-PQZ-0052), the eight rows and their stops (CTR-PQZ-0053), the
+vectors and the corpus (CTR-PQZ-0054), and the build record. The revision table that held them while the code held 512
+is gone (Task 25). Nothing else in a rule changed: no transcript, relation, frame, identifier or `proofSystemId`
+moved, so no proof made at `k` ≤ 9 changed. Nothing in the source stands against it [pin]: `count` is 16 bits on the
+wire here and the frame's record count is `LE64`; Aerie admits every `N ≤ 2^16` and states its 128 bits for every
+padded batch from 8 to `2^16` at Falcon-512 (`specs/falcon.md` §2.1, `:1339-1340`, `:1419-1420`); the catalog check of
+every setup already covers every challenge family of the two installed catalogs: 12 combinations of ring dimension and
+weights, nine of them outside Akita's production ladder and checked by the exact-integer patch
+([CTR-PQZ-0051](#CTR-PQZ-0051)), three on the ladder and checked against its table of integers, among them (128, 31,
+0), which `k` = 10 uses, and (256, 23, 0) (`akita-challenges` `config.rs`); the bound `δ` of
+[CTR-PQZ-0046](#CTR-PQZ-0046) does not hold `N`.
+
+What L2 gets from it, and the list of member keys it reads them from, are in the spec's §7 and in
+[CTR-UA-0077](../decisions/CTR-UA-0077.md).
+
+#### L0: the statement and the adaptation
+
+<a id="CTR-PQZ-0045"></a>**CTR-PQZ-0045 — The statement (BUILT; UNAUDITED).** Public inputs: one 32-byte message
+`m`, an ordered list of N keys `pk_i`, 1 ≤ N ≤ 1,024 (was 512 before the cap of 2026-12-15), and N salts `r_i` (40 B each) carried with the proof. `pk_i` is
+the registry's `fndsa512` key, 897 B, `0x09 ‖ h_i` (512 × 14 bits, each `< q`). Record `i` is `(pk_i, m)`: L0 has the
+statement L1 checks and no message per record (in Aerie's record digest every record carries the same `m`). A hashed
+target takes 72 B and a hashed key 897 B, so the signature hash and the key hash never take the same input. The proof
+shows knowledge, for every `i`, of integer polynomials `(s1_i, s2_i)` with:
+
+1. `s1_i + h_i·s2_i = c_i` in `Z_q[X]/(X^512 + 1)`, `q = 12289`, `c_i = HashToPoint(r_i ‖ m)` by SHAKE256, 16-bit
+   big-endian draws, kept below `61445`, reduced mod `q` (as `Falcon._hashToPoint` [repo]);
+2. `‖s1_i‖² + ‖s2_i‖² ≤ 34,034,726`;
+3. `s2_i` has a canonical compressed encoding of at most 625 B, the body of the 666-byte padded signature.
+
+That is: for each record, a 666-byte signature `0x39 ‖ r_i ‖ comp(s2_i)` exists that `Falcon.verify(9, pk_i, m, ·)`
+of `FnDsa.sol` accepts. **This equivalence is a required property, tested in both directions** (spec §8): every signature
+`FnDsa.sol` and `falcon-rs` accept is a witness the prover takes, and every one they refuse the prover refuses. It is
+not zero knowledge, and none is claimed [pin]. Signatures never reach the verifier.
+
+**Where each input of the kind is bound.**
+
+| Input | Bound by | How |
+|---|---|---|
+| The message | the proof | `m` enters every record of the digest and every target `c_i` |
+| The signers' keys | the proof | each `pk_i` in full is a verifier input: `h_i` enters the ring equation, `hpk_i` the record digest. A commitment alone is not enough: the verifier needs `h_i` |
+| Their order and count | the proof | the digest is over the ordered records and `LE64(N)` |
+| The signer bitmap | L2, not the proof | the contract derives the ordered key list from its member list and the bitmap; one bitmap gives one list (ascending member index) |
+| The threshold | L2, not the proof | the contract compares the bitmap's weight with it |
+
+L0 and L1 do not require the keys to be distinct, and the proof accepts a repeated record. L2 does, by two rules: its
+bitmap gives distinct member indexes, and its member list holds a key blob at most once
+([CTR-UA-0077](../decisions/CTR-UA-0077.md) item 4). The bitmap alone does not make the keys distinct.
+
+<a id="CTR-PQZ-0046"></a>**CTR-PQZ-0046 — The round-3 adaptation (BUILT; UNAUDITED).** The adaptation is exactly these four
+changes, in the Aerie patch files `0004-round3` (items 1 to 3) and `0005-round3-fixtures` (item 4). They are not the
+whole difference from the pin: CTR-PQZ-0049 lists all seven patch files, and one of the other five, Akita's
+`0001-integer-min-entropy`, replaces arithmetic on the path of every verifier setup.
+
+1. **The target.** At the three framing sites of `crates/aerie-falcon-native/src/preprocess.rs` the absorbed bytes
+   become `salt ‖ message`: the segments `hpk` and `0x00 0x00` are removed. Nothing else in the target changes (draw
+   width, byte order, the `5q` bound, the reduction are already the registry's).
+2. **The record digest keeps `hpk_i`.** It is still computed, now only as the binding of the key. Removing it would
+   unbind the keys from the transcript; a mutant does it and must be caught (spec §8).
+3. **Identifiers.** The transcript root becomes `aerie/falcon/r3` (upstream `aerie/falcon/v1`,
+   `crates/aerie-falcon/src/lib.rs:65`) and the per-record frame magic `aerie/falcon/r3p` (upstream
+   `aerie/falcon/v1p`, `crates/aerie-falcon/src/protocol/wire.rs:43`), so a proof of one framing is never a proof of
+   the other. Upstream's own rule asks for it: an incompatible transcript change takes a new identifier
+   (`specs/release-policy.md`). The common-salt magic is not renamed: that mode is refused (CTR-PQZ-0047).
+4. **Fixtures and the oracle.** Upstream's honest fixtures and its differential oracle sign with `fn-dsa` 0.3.0, which
+   frames with `hpk`. Ours come from the repository's round-3 signer, `falcon-rs` 0.4.0 feature `round3` (the one
+   `ua-rs` uses), and the oracle is `falcon-rs` plus the `FnDsa.sol` rows. Upstream's tests take three kinds of
+   edit, tests only (spec §10 item 8): the fixtures, the assertions on the framing itself, and the identifiers of item 3
+   with the digests they move.
+
+Not changed: the relation, the encoding rule, the norm bound, the commitments, the PIOP, the projections, the Akita
+catalog, the wire grammar, the public-record digest's layout and customization strings.
+
+**Security statement** (owner 2026-12-13, spec §9 item 11). Aerie's unforgeability theorem does not cover the registry's
+signer as published. Theorem 5.11 (Definition 5.10, App. C.6, Lemma C.6) assumes FN-DSA's retry policy: every signing
+attempt draws a fresh uniform salt, and a failed attempt is thrown away with its salt. The registry's round-3 signer
+draws one salt and retries at the same target: `clients/ua-rs/src/falcon/soft.rs:55-71` injects one nonce,
+`falcon-rs` 0.3.1 `src/falcon.rs:561-567` restores the same hash state on an encoding retry, and `src/sign.rs:1150-1159`
+retries the sampler on that target. This is the fixed-target signer of Falcon v1.2, for which Fouque et al.
+(ePrint 2024/1769) give no proof. The single-signature kind `fndsa512` rests on the same signer today; the aggregate
+does not add this. The key left out of the hash is not the gap: App. C.6 writes the hash input as an abstract
+`Frame(pk, r, m)`, and key-prefixing is a premise only of the common-salt theorem (App. C.7), a mode refused here.
+
+**The claim made:** forging an aggregate is as hard as forging one `fndsa512` signature under the same signer,
+
+`Pr[aggregate forgery] ≤ Pr[EUF-CMA+ of the registry's fndsa512 signer] + ε_ext + δ`,
+
+with `EUF-CMA+` the single-signature game of Theorem 5.11 (expected polynomial time), taken with the fixed-target
+signer as Assumption C.8 does (Definition 5.10 is the aggregate game on the left),
+`ε_ext` Aerie's extraction error (Theorem 5.9) and `δ ≤ (Q_S² + Q_S·Q_G)·2^-320`. `Q_S` bounds the signing
+queries. `Q_G` bounds the distinct signature-hash streams exposed other than by a signing answer: hash queries,
+partial ones included, the streams that verify the final list, and the targets assigned before a records digest
+returns (Definition 5.10). Unforgeability of that signer is an assumption (Aerie's Assumption C.8, read
+without the key prefix; no attack known), not a theorem. **The sketch below is the project's own argument: it is
+not in the paper, and it is `UNAUDITED`** (the cryptography review of 2026-12-14 found no defect under the stated model,
+CTR-PQZ-0055; a review is not an audit round). It re-runs App. C.6
+for a signer that draws one uniform salt, unknown to the adversary before the signature is returned, and retries
+the sampler at that salt's target. **Scope:** the claim covers signatures made by a signer that draws the salt
+uniformly from a trusted random source and keeps it hidden until the signature returns, as the release signer of
+`ua-rs` does (`clients/ua-rs/src/wallet/pqsign.rs:100-105`, `OsRng`, refused on failure); a signature that an
+external device returns is under that device's own signer assumption, and the fixed-randomness entry points of the
+test-only feature `vectors` are outside the claim.
+
+1. **Model.** As Theorem 5.11: the classical random-oracle model, separate oracles for the signature hash and the
+   key hash, the records digest an observed random oracle. Distinct hash inputs `r ‖ m` give independent uniform
+   targets; a signature's law depends only on the key and the target. Retries are taken as independent (the ideal
+   sampler of Lemma C.4); the implementation's retries read on in one seeded stream, which is an assumption here.
+2. **Law of a signature.** A fresh salt gives a uniform target `y`; independent retries at `y` return coefficients
+   with the conditional law `D_y` (Lemma C.4, eq. 20). The honest signer and the challenger run the same signer, so
+   the challenger's presampled pairs have this same law.
+3. **Simulation** (Lemma C.6 for this signer). A signing query draws a uniform salt and programs the next presampled
+   target at `r ‖ m`; hash queries on other inputs take the presampled targets of the message never signed. A
+   rejected attempt uses no new salt and exposes no new hash input, so every signature is one attempt and the
+   attempt counts of Lemma C.6 are `N_I = N_E = Q_S`: the factors `1/ā` of eq. 8 and the lemma's third event (a
+   rejected attempt's input exposed later) do not arise. Figure 6 draws two salt populations independently, and
+   both are charged, as the lemma charges them: two of the `Q_S` external preparation salts collide (`badsig`), at
+   most `Q_S²·2^-321`; two of the `Q_S` internal simulation salts collide, at most `Q_S²·2^-321`; an internal salt
+   falls on an input exposed earlier other than by a signing answer (`badprog`; a collision with an earlier
+   signing salt is the second event), at most `Q_S·Q_G·2^-320`. Their sum is the `δ` above.
+4. **Extraction.** Unchanged: Theorem 5.9 with Lemmas C.5 and C.7. Neither needs uniform targets nor the key
+   inside the hash; `hpk_i` in the records digest binds the keys (adaptation item 2).
+5. **Conversion.** Unchanged: with one honest key and a 40-byte salt, `r ‖ m` fixes the message, so a fresh record
+   under that key has a presampled target of the unsigned message, and its extracted preimage is a forgery against
+   the challenger. A target shared by two keys helps an adversary only on keys it chose itself.
+
+#### L0: proof format, parameters, prover
+
+<a id="CTR-PQZ-0047"></a>**CTR-PQZ-0047 — Proof format and size (BUILT; UNAUDITED).** The proof is Aerie's per-record frame
+[pin: `specs/falcon.md`, its sections 10.2 to 10.4]: the 16-byte magic of CTR-PQZ-0046, `LE16` wire version 1, the degree byte `9`,
+the record count, the N salts, then the proof body. One opaque crypto object; its inner grammar is Aerie's and is not
+restated here.
+
+- **Refused:** the common-salt frame (it needs a signer that signs at a target the aggregator chose, with no known
+  reduction [pin: `README.md` "Signers"]), the degree byte `10`, upstream's magics, a record count that differs from
+  the statement's, trailing bytes.
+- **Padding.** Aerie pads N to `2^k` rows, `k = max(3, ⌈log2 N⌉)`; here `k` is 3 to 10 (was 3 to 9).
+- **Size.** Measured frames [functional], salts included: 63,337 / 66,239 / 73,095 / 83,653 B at N = 64 / 128 / 256 /
+  512, so 60,777 to 63,173 B without the salts; an honest body at N = 1,024 is 63,307 B [derived, Task 18].
+  **Bound:** `len(proof) ≤ 27 + 40·N + MAX_BODY`, `MAX_BODY = 68,604` (was 68,438, the largest at `k` = 9, before the
+  cap of 1,024) [derived: `pqz-core/fndsa-multi/tests/max_body.rs`]. The body holds a variable-length Rice section, so
+  the maximum comes from the wire grammar: the commitments 512 B, the fixed PIOP parts 3,392 B, the Rice section at its
+  cap 1,471 B, every work nonce at its widest 124 B, the `LE64` length 8 B and Akita's schedule bound for the selected
+  row 63,097 B; the largest is at `k = 10`, the same figure at N = 513 and at N = 1,024 (65,491 B at `k = 3`). One figure
+  holds for every `k`. It replaced the estimate 65,536 before any vector was made.
+
+<a id="CTR-PQZ-0048"></a>**CTR-PQZ-0048 — Parameters and their source (BUILT; UNAUDITED).** No parameter is ours. The core
+runs Aerie's Falcon-512 parameter set at the pin, unchanged: challenge field `F_{p²}`, `p = 2^64 − 59`; the Akita catalog
+of Akita `e023b6a46143f7b23199ccecb2684192baf7b640` under its `dev-protocol` feature; 128-bit knowledge soundness in
+the classical random-oracle model for every admitted padded batch (`specs/falcon.md` §2.1 and §6.4,
+`specs/falcon-ledger.md`). One check over these parameters is computed another way with the same result on them:
+the min-entropy check of the nine challenge families of Aerie's catalog that are outside Akita's production ladder, in exact integers (Akita patch
+`0001-integer-min-entropy`, CTR-PQZ-0049, CTR-PQZ-0051). No parameter, sampler or bound moves. What the source itself
+says is missing [pin]:
+
+- It is a research release: "Neither parameter set has passed the production acceptance criteria" (`README.md`,
+  `specs/release-policy.md`). The open obligations are `specs/falcon.md` §12.2: acceptance evidence, the conditional
+  extraction and the concrete MSIS, setup and sampler assumptions, an unpublished formalization, the release decision.
+- **No quantum random-oracle claim** (`specs/falcon.md:1357`, `specs/falcon-pcs-extraction.md:247`).
+- It keeps Falcon-512's level and not more; a Falcon-1024 proof is argued at 128 bits too.
+- Its unforgeability theorem assumes a signer that draws a fresh salt on every retry; the registry's signer does not.
+  The claim made here and its argument, the project's own and `UNAUDITED`, are in CTR-PQZ-0046.
+
+So the code is built and gated on test chains under these parameters, and it stays `UNAUDITED`. Using it where value
+is at stake needs the mainnet bar of [CTR-UA-0076](../decisions/CTR-UA-0076.md): the owner's acceptance of the list above, an AI
+audit round covering the code at its commit, and the three dependencies of CTR-PQZ-0049's lock item named in it.
+
+<a id="CTR-PQZ-0049"></a>**CTR-PQZ-0049 — Vendoring (BUILT).** By the rules of [vendor/README.md](../../vendor/README.md),
+with the existing `scripts/vendor.sh` and no new tool:
+
+- `vendor/aerie-49b6c21/` (git, MIT or Apache-2.0) and `vendor/akita-e023b6a/` (git, Apache-2.0 or MIT), each with
+  its commit, sha256 and tree pin in `scripts/vendor.sh` and a `<name>.VENDORED.md`. Group `core`: `pqz-ffi` names
+  the crates by path, and cargo refuses a missing path even behind a feature that is off.
+- **Our changes are patch files,** five in `vendor/aerie-49b6c21.local/` and two in `vendor/akita-e023b6a.local/`.
+  These seven are every difference from the two pins. `install` applies them in file order as recorded steps, as
+  it already does for `falcon-rs-0.4.0`; the tree pin is of the patched tree, and `VENDORED.md` also records the
+  pristine tree id. Each patch keeps the upstream licence notice. Nothing is edited in place.
+
+  | Patch | What it changes | Reaches | Rests on |
+  |---|---|---|---|
+  | Aerie `0001-join-akita` | the workspace's `akita-*` entries point at the vendored Akita; the lock loses their git source lines; no version moves | the build graph | this rule (the join, below) |
+  | Aerie `0002-lock-arch-pos-0030` | the lock moves [ARCH-POS-0030](../decisions/ARCH-POS-0030.md) takes at once, each a row of `aerie-49b6c21.VENDORED.md` | the lock | ARCH-POS-0030; this rule (the lock item, below) |
+  | Aerie `0003-audit-vendored-akita` | upstream's catalog audit test also accepts the vendored Akita, by a pin check; any other tree fails by name | one upstream test; no library code | owner 2026-12-14, spec §10 item 7 |
+  | Aerie `0004-round3` | the target framing at three sites, the two identifiers, the metrics clock behind a type that is a zero clock on wasm32 | `prove` and `verify` | CTR-PQZ-0046 items 1 to 3 (owner 2026-12-12); CTR-PQZ-0050 |
+  | Aerie `0005-round3-fixtures` | upstream's tests on the round-3 tree: fixtures, framing assertions, identifiers and the digests they move, each old → new in `runs/2026-12-14-fndsa-multi-t5-pins.txt`; `falcon-rs` round-3 as a workspace path dependency of the tests | tests, and the fixture source behind the feature `honest-vectors`; no library code of `prove` or `verify` | CTR-PQZ-0046 item 4; owner 2026-12-14, spec §10 item 8 |
+  | Akita `0001-integer-min-entropy` | the min-entropy check of a fold-challenge family in exact integers instead of `f64` with libm `log2` | **every verifier and prover setup** (the validation of Aerie's compiled-in catalog) | owner 2026-12-14, spec §10 item 6; CTR-PQZ-0051 |
+  | Akita `0002-wasm32` | one constant made 64-bit so the crates compile for a 32-bit target (`crates/akita-params/src/sis/honest_fold_policy.rs`, `1usize << 52`), same value; the prover's metrics clock a zero clock on wasm32. No value and no proof byte changes | the build for wasm32; `prove` | CTR-PQZ-0050; owner 2026-12-13, spec §10 item 5 |
+- **The Aerie patch also joins the two trees.** Aerie's workspace names every Akita crate by git URL and rev
+  (`Cargo.toml:63-89`), and a crate taken by path inherits that: without a change the build fetches the unpatched
+  Akita and never reads the pinned tree. The patch points those entries at `../akita-e023b6a/crates/<name>` (one
+  place, every consumer) and carries the lock lines that the change of source moves; no version moves. No workspace
+  that builds the crate resolves an `akita-*` package from git.
+- Aerie's other git dependencies (`jolt-field`, `jolt-poly`, `spongefish`) and its crates.io dependencies stay cargo
+  packages, held at the versions of Aerie's own `Cargo.lock` at the pin, with one kind of difference: a release that
+  [ARCH-POS-0030](../decisions/ARCH-POS-0030.md) takes at once for a RustSec advisory (today `serde_json` 1.0.154 →
+  1.0.157, RUSTSEC-2026-0649 and 0650), each listed in `aerie-49b6c21.VENDORED.md`. The owner's rule wins over the
+  upstream lock. What the upstream lock still holds below the 14-day line of ARCH-POS-0030 is an exception written
+  there, reason "upstream constraint: the pinned Aerie lock", ending with the next pin. The comparison is over the
+  packages of the upstream lock. A package that only our lock holds below an Aerie or Akita crate is a second list
+  in the same file, each row with its version and the feature that brings it: today what `getrandom`'s `js` feature
+  adds (CTR-PQZ-0050: `wasm-bindgen`, `js-sys` and what they need; the upstream lock has neither). A package on
+  neither list fails the comparison.
+- **`pqz-ffi`'s lock.** `pqz-ffi` takes the crate behind its feature `fndsa-multi`, so its one lock holds Aerie and
+  the packages it shares with Aerie's lock sit at Aerie's lower versions there, under code the feature does not touch
+  (the PQZ verifier, ML-DSA, Falcon): `sha2` 0.11.0, `zeroize` 1.9.0 and `cc` 1.4.4 among eleven. The owner confirmed
+  this for the test chains, on conditions, until the next Aerie pin: [ARCH-POS-0030](../decisions/ARCH-POS-0030.md),
+  its Changes of 2026-12-14, which hold the rule. The three packages named are part of the mainnet bar
+  ([CTR-UA-0076](../decisions/CTR-UA-0076.md)).
+- A new pin is a new directory and a full rerun of the tests (spec §8) and the gates (CTR-PQZ-0055).
+
+<a id="CTR-PQZ-0050"></a>**CTR-PQZ-0050 — The prover, native and wasm32 (BUILT; UNAUDITED).** One Rust crate,
+`pqz-core/fndsa-multi`, over the vendored Aerie: `verify` always, `prove` behind a feature.
+
+- `prove` takes the 32-byte message, the ordered keys and one 666-byte round-3 signature per key, and returns the
+  frame of CTR-PQZ-0047. It refuses a message of another length. It first checks every signature as `FnDsa.sol` does
+  and refuses with the index of the first bad one; it never emits a proof that the crate's `verify`, on the layout of
+  CTR-PQZ-0052, has not accepted.
+- It builds for `wasm32-unknown-unknown` (the target of `ua-rs` and `scaas-sdk`) with `simd128`, one thread, and
+  gives the same accept and refuse results as native on every vector. The spike ran `wasm32-wasip1` only. Beside the
+  32-bit constant of CTR-PQZ-0049, two things stop that target at the pin, so the plan tests it first:
+  - Randomness: Akita's `akita-algebra/Cargo.toml:19` turns on `rand_core/getrandom`, and `getrandom` 0.2.17 of
+    Aerie's lock refuses the target without its `js` feature, and the prover asks it for a seed that no proof byte
+    reads, so the wasm32 module runs through `wasm-bindgen`'s glue. The crate's own `Cargo.toml` turns that feature on for
+    wasm32 in one target-specific line, as `clients/ua-rs/Cargo.toml` does [repo]; features unify, so no patch file.
+  - The clock, which the target lacks (a read compiles and panics when reached). It is read for metrics on both
+    paths and in both trees [pin]: in Aerie the two entry points (`crates/aerie-falcon/src/protocol/transport.rs:151`,
+    `crates/aerie-prover/src/protocol/transport.rs:141`), the `staged!` macro
+    (`crates/aerie-falcon-statement/src/timing.rs:22`) and the prover's `protocol/pcs.rs:87`,
+    `protocol/pcs/prover.rs:53,156` and `protocol/pcs/commit.rs:63`; in Akita, under the prover,
+    `crates/akita-pcs/src/scheme/mod.rs:149` and `crates/akita-cpu-backend/src/opaque/compression.rs:186,219,355`.
+    This list is what a search found, not the rule: the plan's inventory searches both trees, and every read that
+    `prove` or `verify` reaches is patched (CTR-PQZ-0049) so that on wasm32 none is reached and on other targets
+    the timing stays a metric. The proof is the run: both entry points complete on `wasm32-unknown-unknown`.
+- Functional figures at N = 64 / 512, one thread: native prove 0.23 / 0.47 s; wasm32 prove 1.23 / 2.32 s and verify
+  52 / 73 ms [functional: the spike's, an indication; nothing was timed in the build]. Peak resident memory, measured
+  (`backends.sh peak`), at N = 1 / 64 / 512 / 1,024: verify 12,096 / 13,372 / 14,588 / 15,452 KB, prove 34,992 /
+  40,452 / 78,176 / 94,432 KB (Task 18; was, at N = 1 / 64 / 512 by Task 9: verify 12,120 / 13,176 / 14,288 KB, prove
+  34,084 / 40,188 / 77,420 KB).
+- No node, SDK or wallet integration here: that is L3 and above.
+
+#### L1: the FFI boundary and the precompile
+
+<a id="CTR-PQZ-0051"></a>**CTR-PQZ-0051 — The FFI boundary (BUILT; UNAUDITED; the NEON row and the other three sets are pending on CI).** `pqz-ffi` gains one exported call for this
+precompile, behind a cargo feature that the node's library enables and wallet builds leave off. It takes the
+precompile's input bytes and writes 32 bytes. Its properties are those of `pqz_precompile`
+([CTR-PQZ-0010](#CTR-PQZ-0010)) and it reuses that call's status codes:
+
+| Status | Meaning |
+|---|---|
+| 0 | the 32-byte word is written |
+| 1 | input longer than the limit below, the 32 bytes zeroed: the call fails (all gas, no output), CTR-PQZ-0052 |
+| 2 | bad arguments, checked first, nothing written |
+| 3 | a caught panic in decode or verify: input-caused, the word is `…00`, logged |
+| 4 | a fault of this node, never a verdict |
+
+- **Deterministic.** One thread (the verifier is built without Aerie's `parallel`); the verdict does not depend on
+  the SIMD back-end chosen at run time; no floating point decides a verdict; the clock read is metrics only and
+  never reaches the verdict.
+  - **Back-ends, what is shown.** Every vector row gives the same word and the same refusal with Aerie's kernels
+    scalar and AVX2 on x86-64 and scalar and NEON on AArch64, where every proof also regenerates byte for byte,
+    and in wasm32 with and without `simd128`. The NEON run is CI's job `fndsa-multi-arm64` (spec §10 item 9); until
+    that job is green the NEON row is "not run". The override that picks a back-end picks Aerie's kernels only: Akita's own run-time selection
+    follows the CPU on a native host, and its scalar path is the wasm32 run without `simd128`.
+  - **AVX-512: an accepted risk** (spec §10 item 10). Upstream's run-time selection of its AVX-512 kernels is kept, with
+    no patch and no test. On a host with AVX-512 the verifier runs kernels that no run here covers; a kernel there
+    that differs from the scalar one would split such a validator from the others.
+  - **Floating point, the inventory's result.** The plan inventories floating point on the verify path before
+    anything else is built. It found one use on the path of every verifier and prover setup: the min-entropy check
+    of a fold-challenge family (`akita-challenges` `config.rs`, `log2_support_bits` in `f64` with libm `log2`), which
+    the validation of Aerie's compiled-in catalog reaches for its nine families outside Akita's production ladder (the families on the ladder are checked against a table of integers). No input byte reaches it, and a
+    refusal there refuses every proof. It is replaced by exact integers (Akita patch `0001-integer-min-entropy`,
+    spec §10 item 6): the support `C(D, w)·C(w, p1)·2^w` is below `2^r` exactly when its bit length is at most `r`. The
+    result equals the float check's on the nine catalog families and on the tested grid of the dimensions the
+    run-time dispatch covers (64 to 2,048); it is not claimed for other dimensions, where the float can accept a
+    support the exact test refuses. After the patch the path holds no float instruction.
+- **Bounded.** The input limit is exported by the library, `FNDSA_MULTI_MAX_INPUT = 35 + 1,024·897 + 27 + 1,024·40 +
+  MAX_BODY` (1,028,154 B; was `35 + 512·897 + 27 + 512·40 + MAX_BODY` = 548,244 B before the cap of 1,024); memory is
+  bounded by it; the verifier's measured peak at N = 1,024 is 15,452 KB (14,588 KB at N = 512). The decoder checks
+  every length before any allocation that depends on it. A valid proof at `count` = 1,024 through the export gives
+  status 0 and `…01` (`pqz-core/ffi/tests/fndsa_multi.rs`, an ignored test that reads the calibration corpus; the
+  vectors stop at N = 513).
+- **Set-independent.** The call reads no PQZ set constant; the four sets' libraries carry the same code.
+- **Verifier setup.** Aerie's verifier setup has two parts [pin]: the derived Akita setup, and a wrapper that holds
+  the live record count and refuses any other count with `SetupSize` before decoding
+  (`crates/aerie-falcon/src/protocol/pcs/setup.rs:99-103`, `protocol/transport.rs:163-169`). N = 1 and N = 8 share
+  `k = 3`, so the wrapper is never kept: it is built for the call's N on every call, over the Akita setup
+  (`FalconVerifierSetup::from_derived_setup`, `setup.rs:147-157`). Only the Akita setup is kept, one per `k` = 3 to 10
+  (was 3 to 9), built at its first use; the cold first call and the peak memory at every `k` are the calibration's
+  (CTR-PQZ-0053). The verdict never depends on the calls that came before, the self-test included; the plan tests
+  first that the Akita setup of `2^k` serves every N of that `k`.
+
+The core returns a named refusal for diagnostics and tests; on chain every one of them is the word `…00`:
+`BAD_OP`, `BAD_LENGTH`, `BAD_COUNT`, `BAD_KEY` (with the record index), `BAD_FRAME`, `PROOF_TOO_LONG`, `REJECTED`.
+
+<a id="CTR-PQZ-0052"></a>**CTR-PQZ-0052 — The precompile `FNDSA_MULTI` (BUILT; UNAUDITED).** A precompile of the plugin
+`Nethermind.Pqz` at `0x000000000000000000000000000000005caa0f02` (fixed, owner 2026-12-13; spec §10 item 3), beside `PQZ` and the ML-DSA
+ones; the same address on every chain that activates it; active from the first schedule that carries its prices, as
+`MLDSA87` is. **Once active it stays:** a later schedule without `fndsaMulti` after one that carries it is refused at
+start-up and by the schedule tool, `PQ_KEY_DROPPED fndsaMulti <timestamp>`, as for the other PQ verify keys
+([ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 5, FP-4 of the Falcon precompile spec). Without the rule
+such a schedule turns the address into an empty account: a call succeeds with empty return data, and every
+immutable contract that holds the address is dead or, if it does not check the length, wrong.
+
+Input, fixed offsets, every field named:
+
+| Field | Bytes | Value |
+|---|---|---|
+| `op` | 1 | `1` = `OP_VERIFY_512`; `2` = `OP_SELFTEST`; anything else `…00` |
+| `count` | 2, big-endian | N, 1 to 1,024 (was 1 to 512) |
+| `message` | 32 | the one message every record carries |
+| `keys` | 897 · N | the signers' `fndsa512` keys in record order |
+| `proof` | the rest | the frame of CTR-PQZ-0047 |
+
+- **Output:** 32 bytes, `…01` when the proof verifies for the N records `(keys[i], message)`, `…00` otherwise.
+  Never a failed call on a cryptographic or format failure.
+- **An input longer than `FNDSA_MULTI_MAX_INPUT` is a failed call:** it consumes the call's gas and returns no
+  output, as the `PQZ` precompile's over-limit input does (CTR-PQZ-0010, status 1). This rule comes first, for every
+  `op` and `count`, and it is the only failed call; the plugin applies it from the length alone, with no library
+  call. Every rule below is about an input within the limit. So at `count = 1,024`, where
+  `hi(1,024) = FNDSA_MULTI_MAX_INPUT`, an input of `hi(1,024) + 1` bytes is a failed call and never a miss. (Before the
+  cap of 1,024 the limit was 548,244 B: every length from 548,245 to 1,028,154 B was the failed call, and is now judged
+  like any other length; at `count` = 512 that is a priced call up to `hi(512)` = 548,410 B, the 166 B by which
+  `MAX_BODY` rose, and a miss above.)
+- **Length bounds of the whole input,** for a `count`: `lo(count) = 35 + 897·count + 27 + 40·count + 1` and
+  `hi(count) = 35 + 897·count + 27 + 40·count + MAX_BODY`, that is the prefix and the keys, then a proof inside the
+  bound of CTR-PQZ-0047. `hi(count) = FNDSA_MULTI_MAX_INPUT − 937·(1,024 − count)`: the plugin needs the one exported
+  limit. `lo(count)` did not move with the cap; `hi(count)` is 166 B higher for every `count`.
+- **Checked by the plugin before the charge:** `op`, `1 ≤ count ≤ 1,024` and `lo(count) ≤ len(input) ≤ hi(count)`.
+  It reads the three header bytes and the length, and no other byte; it parses no key and no frame. An input
+  within the limit that fails here is a miss (CTR-PQZ-0053).
+- **Checked in `pqz-ffi` after the charge, before any cryptography:** the same three again, each key's header `0x09`
+  and every coefficient `< q`, the frame's magic, version, degree byte and record count `= count`.
+- **`OP_SELFTEST`:** the input is exactly the byte `0x02`. Output `keccak256("scaas/fndsa-multi/selftest/v1" ‖
+  u8(valid) ‖ u8(invalid))`, from one compiled-in N = 1 vector and the same vector with the last message bit
+  flipped, computed at the first call in a process and kept. The plugin compares it with its constant at start-up
+  (`PQZ-REFUSE` on a mismatch).
+- **Statuses, faults and the exit watchdog** are the `PQZ` precompile's, unchanged (CTR-PQZ-0010, D4).
+- Reserved: `op = 3` for Falcon-1024 when `fndsa1024-multi` is built; refused until then.
+
+<a id="CTR-PQZ-0053"></a>**CTR-PQZ-0053 — Gas (BUILT: the formula, the schedule keys, keep and no rise, the calibration
+tool, the prices; UNAUDITED).** By [CTR-PQZ-0011](#CTR-PQZ-0011): a deterministic function of the input,
+here of `op`, `count` and `len(input)` only, calibrated by `Calibrate` on the chain host against `ecMul`, on the
+p99 over all runs of all inputs of the calibration corpus (CTR-PQZ-0054), frozen in the chainspec. One difference
+from CTR-PQZ-0011: no adversarial input is timed (CTR-PQZ-0054, spec §9 item 12). The length term
+`3·⌈len(input)/32⌉` is the pricing rule, a charge per word of input; it is not claimed to cover the work of
+decoding a longer body.
+
+```
+gas(op 1) = row[k] + 3·⌈len(input)/32⌉        k = max(3, ⌈log2 count⌉)
+            when 1 ≤ count ≤ 1,024 and lo(count) ≤ len(input) ≤ hi(count)
+gas(op 2) = fndsaMultiSelftestGas
+gas(miss) = min(row) + 3·⌈len(input)/32⌉      every other input within the limit
+row[k]    = 1000·⌈6000·t_k / t_ecMul / 1000⌉   t_k measured at N = 2^k
+```
+
+- **The price reads `op`, `count` and `len(input)`, and nothing else.** Two inputs equal in those three cost the
+  same, valid or not ("gas never depends on validity", CTR-PQZ-0011). A bad key, a bad frame and a false proof pay
+  their row and are refused inside `pqz-ffi`, after the charge: no caller makes a node scan up to 1,024 keys
+  (524,288 coefficients; was 512 keys, 262,144) before it has paid for the call.
+- A miss returns `…00` and never reaches `pqz-ffi`. An input over `FNDSA_MULTI_MAX_INPUT` is not a miss and has no
+  price: the call fails with all its gas (CTR-PQZ-0052).
+- The schedule gains `fndsaMulti: [{k, gas}]` and `fndsaMultiSelftestGas`, parsed strictly. A schedule holds all
+  eight rows `k` = 3 to 10, each once, and the self-test price, or none (was seven rows, `k` = 3 to 9); every row and
+  the self-test price is an integer from 1 to `2^63 − 1`, and the self-test price is the smallest row.
+- **The placeholder.** 8,000,000 at `k` = 10 is a placeholder that only test fixtures hold: a chainspec that held it
+  would charge it, so every tool that writes a chainspec and the node's start-up refuse it by name,
+  `PQ_PLACEHOLDER_ROW fndsaMulti[k=10]`, whatever the chain id or the reset mode, and whether the row is a JSON number
+  or a string the plugin reads as that number (spec §9 item 21).
+- **Later schedules: keep and no rise** ([ARCH-POS-0044](../decisions/ARCH-POS-0044.md) item 5, as written). Each
+  schedule is checked against the one before it, over the whole list in timestamp order, at start-up
+  (`PQZ-REFUSE`) and by the schedule tool, the two with the same verdict:
+  - keep: the schedule before carries `fndsaMulti` and this one does not: `PQ_KEY_DROPPED fndsaMulti <timestamp>`
+    (CTR-PQZ-0052);
+  - no rise: a `row[k]` above the same `k`'s row in the schedule before, or a `fndsaMultiSelftestGas` above the one
+    before: `PQ_PRICE_RAISED`, naming the key (for a row, its `k`), the timestamp, the old and the new figure. A
+    lower figure is allowed.
+
+  The rule binds a key that is active on a running chain, where an immutable contract may hold a cap; it never
+  blocks computing a price. The calibrated rows enter with the first schedule that carries the key; a higher
+  figure after that enters by a chain reset, as ARCH-POS-0044 item 5 says.
+- One price per padded size, measured with every row live, so a batch just above a power of two pays the next size.
+- **The calibrated prices** (the owner's three passes of 2026-12-16, the plan's Task 23, per row the highest gas
+  over the passes, spec §9 item 15; all eight rows from these passes by the owner's ruling of 2026-12-16, spec §9
+  item 16's Change): `k` = 3 / 4 / 5 / 6 / 7 / 8 / 9 / 10 → 3,060,000 / 3,148,000 / 3,384,000 / 3,499,000 /
+  3,651,000 / 4,434,000 / 5,312,000 / 6,344,000; `fndsaMultiSelftestGas` 3,060,000, the smallest row (was, from
+  Task 17's passes of 2026-12-15, `k` = 3 to 9 → 2,854,000 / 2,347,000 / 2,545,000 / 3,548,000 / 3,032,000 /
+  3,603,000 / 4,553,000 and 2,347,000, never on a kept chain). They enter at schedule 2 of
+  `pqz-core/nethermind/chain/engine-pqz.json` (`0x6b2221d8`), the first schedule that carries the key. Every `t_k`
+  p99 is at most 17.010 ms (`t_10`); the cold first call 84.7 to 105.1 ms, the peak memory 210.3 to 217.9 MiB.
+  Inputs: `pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-*`.
+- **The calibration is L1's exit gate; it ran on 2026-12-15** (the plan's Task 17) **and, at `k` = 3 to 10, on
+  2026-12-16** (Task 23). The owner schedules it; no agent runs a timing. Its inputs are the
+  calibration corpus of CTR-PQZ-0054, not the committed vectors. It also records the cold
+  cost of the verifier setup per `k` and the verifier's peak memory. What stops it and goes to the owner with the
+  numbers, nothing installed: a `t_k` above the 60 ms row limit of CTR-PQZ-0011; a `row[10]` at or above 8,000,000 (a
+  p99 of about 21.3 ms or more), because one use at 1,024 signers must fit 2^24 (spec §7), and the calibration tool
+  writes no schedule file for such a pass, so the stop comes before any file holds the figure; a `row[10]` below the
+  smallest of the other seven rows. Task 23 stopped at none: `t_10`'s p99 at most 17.010 ms, `row[10]` 6,344,000.
+
+#### Vectors and negatives
+
+<a id="CTR-PQZ-0054"></a>**CTR-PQZ-0054 — Vectors (BUILT).** `smartcontracts/vectors/fndsa-multi/`, written by one
+generator in `pqz-core/fndsa-multi` with a `--check` mode, read by the crate's tests, the `pqz-ffi` tests, the wasm32
+run and the plugin's tests. Editing one reader alone is a defect.
+
+- **Known answers:** N = 1 (padded to 8), 8, 9 (padded to 16), 64, 513 (padded to 1,024; added with the cap of 1,024). Each row: the keys, the message, the 666-byte
+  signatures (made once by `falcon-rs` round-3 and fixed in the file), the proof, the precompile input, the expected word. The
+  signatures of each row are also checked by `FnDsa.sol` in a forge test, so the two paths agree on the same bytes.
+- **Negatives.** Each row is one change to a valid row, names the refusal it must produce, and sits beside its
+  unchanged control. A negative that fails for another reason is a failed test.
+
+| Change | Refusal |
+|---|---|
+| one message bit | `REJECTED` |
+| one salt bit in the frame | `REJECTED` |
+| one key replaced by another valid key | `REJECTED` |
+| two records swapped | `REJECTED` |
+| `count` one less, last key dropped | `BAD_FRAME` |
+| a key coefficient `= q`; a key header `0x0A` | `BAD_KEY` |
+| upstream's magic `aerie/falcon/v1p` | `BAD_FRAME` |
+| the common-salt frame; the degree byte `10` | `BAD_FRAME` |
+| one trailing byte; the body cut by one byte | `BAD_FRAME` or `REJECTED`, named per row |
+| `count` = 0; `count` = 1,025 (was 513) | `BAD_COUNT` |
+| **a proof made by the unpatched pin over the same keys and message, with `fn-dsa` signatures** | `BAD_FRAME`; with its magic rewritten to ours, `REJECTED` |
+| prover side: one signature valid only under FN-DSA framing | `prove` refuses, naming the index |
+| prover side: one signature with a non-canonical body (`−0`, a coefficient of 2,048, a non-zero tail) | `prove` refuses, naming the index |
+
+- **The calibration corpus is generated, not committed, and holds valid inputs only:** for each `k` = 3 to 10 (was 3 to 9), 32
+  independent valid inputs at N = 2^k (each with its own keys, messages and salts, drawn by the generator from a
+  fixed seed; the known answers stop at N = 513, was 64), and one more valid input with a long encoding: its body is at
+  least as long as each of the 32. **Calibration prices valid inputs only** (spec §9 item 12): `t_k` is the p99 over
+  all runs of all 33. A refused input runs the steps of a valid input of its `count`, in the same order, and
+  returns at the first check that fails. The cost of those steps follows the input (the hash permutations, the
+  challenge rejection draws, HashToPoint): the spread of the corpus samples it, and no proof bounds it.
+  The return points relied on: Aerie's verify entry and its stages are straight-line and leave on the first error
+  [pin: `crates/aerie-falcon/src/protocol/transport.rs:145-222`, `protocol/pcs/verifier.rs:67-109,131-235`,
+  `protocol/stage3.rs:130-234`]; Akita's verifier does the same (Akita
+  `crates/akita-verifier/src/fold/verify.rs:104-148`, `fold/terminal.rs:107-190`,
+  `terminal/direct.rs:196-375,443-444`), and a failed receipt or proof-of-work check marks the channel so that every later read refuses at once (`akita-transcript/src/proof_stream/verifier.rs:29-41`,
+  `akita-types/src/transcript_grinding/replay.rs:271-285,516-571`). No path there does work after a failure.
+  The negative test that stays is the plugin's: a `REJECTED`, `BAD_KEY` or `BAD_FRAME` row that keeps its
+  control's `op`, `count` and `len(input)` is charged the control's gas; a row that changes `count` or the length
+  is charged the formula of CTR-PQZ-0053 at its own header and length, asserted against that value. It names no
+  stage.
+
+#### Gates
+
+<a id="CTR-PQZ-0055"></a>**CTR-PQZ-0055 — Gates (BUILT: the step, the CI jobs, the fuzz target, the review, the full gate; PENDING: the runs named in the last item).**
+
+- **A new step `fndsa-multi` in `pqz-core/gate.sh`,** in five resumable parts: the lock comparison and the
+  `akita-*` source check of CTR-PQZ-0049 on every workspace that builds the crate; the crate's tests, the negatives
+  among them; the back-end equivalence run with the generator's `--check`; the entropy grid of Akita patch
+  `0001-integer-min-entropy`, native against wasm32; the wasm32 run. It is set-independent and runs once per gate
+  run. No mutant runs in it: a task's mutants run with the task, and the round's whole-list sweep is CI's own
+  dispatch ([ARCH-POS-0043](../decisions/ARCH-POS-0043.md), [ARCH-POS-0032](../decisions/ARCH-POS-0032.md)).
+- **The four sets.** They do not apply to L0. For L1 they apply only because one `pqz-ffi` library is built per set:
+  the existing per-set `ffi` step runs the self-test vector through the new export in each set's library, and the
+  plugin's `run-tests.sh` runs at the four sets as for any plugin change. No contract changes; one forge test reads
+  the vectors (CTR-PQZ-0054), so its directory runs at the default set.
+- **The full gate.** `pqz-ffi/src` changes, so by the repository's rule the CI workflow `pqz-gate.yml` runs once, on
+  the final core tree, as a post-check. The new step is in `gate.sh` before that run; the workflow runs it once per
+  set (part b), with `wasm-bindgen` installed.
+- **CI's `pqz` job** runs the new step; `scripts/vendor.sh check` covers the two new packages.
+- **Fuzzing:** one target through the crate's `verify`, over edited valid inputs, beside the existing ones in
+  `pqz-core/fuzz/`; its oracle refuses a panic and a node fault. The export's own code (the argument checks, the
+  status mapping, the self-test branch, the caught panic) is covered by the `pqz-ffi` tests, not by this target.
+- **Review:** a `scaas-review` round per layer with a cryptography area on CTR-PQZ-0046, looped until no P0 to P2 is
+  open; then Codex on the cryptography. **Focus of that round:** the security statement of CTR-PQZ-0046, step by
+  step against App. C.6: the law of a fixed-salt signature, the simulation and its bound `δ`, that extraction and
+  conversion use neither a fresh salt per attempt nor the key inside the hash, and that the premise on the salt
+  (uniform, one per signature, unknown before the signature is returned) holds for the release signer of `ua-rs`,
+  the scope the statement gives itself. **Done, 2026-12-14** (reviewers: Fable in five areas, Codex on the
+  cryptography; a fresh Fable verifier ruled each finding before its fix): no P0 and no P1; two P2 rows of spec
+  wording, fixed; one P2 in code, the missing keep and no-rise checks for `fndsaMulti`, fixed with six mutants; the
+  re-review of the fix diff by a fresh Fable agent and by Codex left no P0 to P2. Codex found the security
+  statement clean under its stated model. A review is not an audit round: every label stays `UNAUDITED`.
+- **Pending runs.** None of these is a claim of this section until its record is committed:
+  1. **The full gate:** done 2026-12-16 (the plan's Task 24): `pqz-gate.yml` on the final core tree `cf011476c`, every
+     step at the four sets, PASS, the per-set `ffi` step and the `fndsa-multi` step among them;
+     `runs/2026-12-16-pqz-gate-all-summary.txt`. Task 25's review fixes after it change no core source (one
+     `pqz-ffi` test added, ignored by default).
+  2. **CI's job `fndsa-multi-arm64`** (the NEON row of CTR-PQZ-0051): not run; it runs with the full CI run
+     dispatched on the branch before the merge ([ARCH-POS-0043](../decisions/ARCH-POS-0043.md)), as does the
+     plugin suite at the other three sets (CI's job `nethermind-plugin`). Locally only the build check for
+     `aarch64-unknown-linux-gnu` passed.
+  3. **The calibration** (CTR-PQZ-0053; the owner's runs): done 2026-12-15 (the plan's Task 17, seven rows) and
+     2026-12-16 (Task 23, the eight rows `k` = 3 to 10 that are installed). The cold cost of the verifier setup per
+     `k` (first-call 84.7 to 105.1 ms; was 71.5 to 85.9 ms at `k` ≤ 9 by Task 17) and the peak memory (210.3 to
+     217.9 MiB; was 175.3 to 185.2 MiB) are in the pass files; the plugin suite at the four sets under the new
+     schedule is `runs/2026-12-16-fndsa-multi-t23-summary.txt`. Open: whether start-up builds the setups of `k` = 4
+     to 10, decided from the cold column.
+  4. **One longer run of the fuzz target** before the merge; the recorded run is 120 s (5,087 inputs, no finding).
+
+#### Build record and measured figures
+
+Counts and sizes only: nothing in this build was timed. Each figure is in the file named, under `runs/` unless a
+path says otherwise. "Estimate" is what the spec held before the build.
+
+| Figure | Estimate | Measured | Record |
+|---|---|---|---|
+| `MAX_BODY` | 65,536 B | **68,604 B** (at `k` = 10; was 68,438 B at `k` = 9 before the cap of 1,024); per `k` = 3 to 10: 65,491 / 65,657 / 65,823 / 65,989 / 66,371 / 68,194 / 68,438 / 68,604 | `2026-12-14-fndsa-multi-t6-summary.txt`, `2026-12-15-fndsa-multi-t18-summary.txt`; `pqz-core/fndsa-multi/tests/max_body.rs` |
+| `FNDSA_MULTI_MAX_INPUT` = `hi(1,024)` | 545,342 B (at 512) | **1,028,154 B** (was `hi(512)` = 548,244 B) | the same |
+| Proof body (the frame less its 27-byte header and the salts) | 60,750 / 61,092 / 62,828 / 63,146 B at N = 64 / 128 / 256 / 512 [functional, the spike's frames] | the 33 valid inputs per `k` of the calibration corpus, shortest to longest: `k` = 3: 60,166 to 60,211; 4: 60,346 to 60,400; 5: 60,497 to 60,586; 6: 60,679 to 60,770; 7: 61,040 to 61,141; 8: 62,814 to 62,886; 9: 63,079 to 63,146; 10: 63,238 to 63,327 | `2026-12-14-fndsa-multi-t8-summary.txt`, `2026-12-15-fndsa-multi-t19-summary.txt` |
+| Peak resident memory, N = 1 / 64 / 512 / 1,024 | none | verify 12,096 / 13,372 / 14,588 / 15,452 KB; prove 34,992 / 40,452 / 78,176 / 94,432 KB (was, N = 1 / 64 / 512, Task 9: verify 12,120 / 13,176 / 14,288 KB; prove 34,084 / 40,188 / 77,420 KB) | `2026-12-14-fndsa-multi-t9-summary.txt`, `2026-12-15-fndsa-multi-t18-summary.txt` |
+| The vector file | N = 1, 8, 9, 64 and the negatives of CTR-PQZ-0054; N = 513 with the cap of 1,024 | `vectors.json` 6,479,608 B: 5 known answers (was 4), 16 negatives (`count` = 1,025, was 513), 5 prover rows (was 3,615,036 B; 3,615,038 B at Task 18); `unpatched.json` 135,587 B (the pristine pin's proof) | `2026-12-14-fndsa-multi-t8-summary.txt`, `2026-12-15-fndsa-multi-t18-summary.txt`, `-t19-summary.txt` |
+| The calibration corpus | 8 × 33 valid inputs (7 × 33 before the cap of 1,024) | 264 inputs (was 231; `k` = 10's 33 added at Task 19, the others byte-identical); each verifies (the corpus test, `k` = 3 to 10); in the calibration image, without a clock read, each returns `…01` | `2026-12-14-fndsa-multi-t8-summary.txt`, `-t14-summary.txt`, `2026-12-15-fndsa-multi-t19-summary.txt` |
+| Upstream's suite (34 test binaries) | passes with three kinds of test edit | control tree 460 passed, 0 failed, 9 ignored; round-3 tree before the test edits 427 / 33 / 9 (24 fixture, 1 framing, 8 identifier); after them 460 / 0 / 9; 16 pins moved old → new, the four large-batch ones among them | `2026-12-14-fndsa-multi-t3-aerie-suite-summary.txt`, `-t5-aerie-suite-summary.txt`, `-t5-pins.txt` |
+| Back-ends | one word per row on every back-end | x86-64 scalar and AVX2: every row and every regenerated proof identical; wasm32 with and without `simd128`: 21 verify rows (was 20, before kat-513) and 6 prove rows identical to native; the entropy grid 9,216 rows identical native and wasm32. NEON: not run. AVX-512: not tested (accepted risk) | `2026-12-14-fndsa-multi-t9-summary.txt`, `2026-12-15-fndsa-multi-t19-summary.txt` |
+| `OP_SELFTEST` word | — | `0x1cf845ca2dffe15900ab1b2e5c5a2eeb18efffc6304766a40278b1cb15af4306` | `2026-12-14-fndsa-multi-t12-summary.txt` |
+| The plugin suite at `n2304-kmax4096` | — | 156 passed (153 before the calibration tool's tests) | `2026-12-14-fndsa-multi-t13-summary.txt`, `-t14-summary.txt` |
+| `SelfTest.ExpectedLibrarySha256`, the four sets | — | moved twice, each old → new in its file: when the library gained the export, and once after the review fixes | `2026-12-14-fndsa-multi-t13b-summary.txt`, `-t15-pins-summary.txt` |
+| Mutants | — | 103 made, 103 killed, up to the review fixes at `6de65db7b`: 90 with the build's tasks, 13 with those fixes | `2026-12-14-fndsa-multi-t<n>-mutants.txt`, `-t15-fixes-mutants.txt` |
+| Fuzz target `fndsa_multi` | — | 5,087 inputs in one 120 s run, no finding | `pqz-core/fuzz/runs/2026-12-14-fndsa_multi.txt` |
+| `cargo audit`, the four locks that build the crate | — | 0 vulnerabilities in a package Aerie or Akita brought; on `pqz-core/ffi/Cargo.lock` one, RUSTSEC-2026-0620, in a package that predates the feature ([ARCH-POS-0030](../decisions/ARCH-POS-0030.md), its Changes of 2026-12-14); two allowed warnings on each | `2026-12-14-fndsa-multi-t15-audit-summary.txt` |
+| Gas: `row[k]`, `fndsaMultiSelftestGas` | `k` = 6 / 7 / 8 / 9: 2,438,000 / 2,513,000 / 3,263,000 / 3,788,000 [estimate] | **calibrated and installed** (Task 23, schedule 2 at `0x6b2221d8`): `k` = 3 to 10 → 3,060,000 / 3,148,000 / 3,384,000 / 3,499,000 / 3,651,000 / 4,434,000 / 5,312,000 / 6,344,000, self-test 3,060,000 (was: not measured; Task 17's seven rows, never on a kept chain, in CTR-PQZ-0053) | `2026-12-16-fndsa-multi-t23-summary.txt`; `pqz-core/nethermind/runs/2026-12-16-calib-fndsa-multi-23b-*` |
+| Prove and verify times | the spike's figures of CTR-PQZ-0050 [functional] | not measured | — |
+
+Code: `pqz-core/fndsa-multi/` (the crate, its generator, `backends.sh`, `wasm32/`), `pqz-core/ffi/src/multi.rs`,
+`Nethermind.Pqz/FnDsaMultiPrecompile.cs`, `PqzChainSpecEngineParameters.cs`, `Calibrate/FnDsaMulti.cs`,
+`chain/add-schedule.py`; `vendor/aerie-49b6c21.local/`, `vendor/akita-e023b6a.local/`. Tests: the crate's `tests/`,
+`pqz-core/ffi/tests/fndsa_multi.rs` and `fndsa_multi_selftest.rs`, `Nethermind.Pqz.Test/FnDsaMultiTests.cs`,
+`FnDsaMultiCalibrateTests.cs` and `ScheduleRulesTests.cs`, `smartcontracts/evm/test/ua/FnDsaMultiVectors.t.sol`.
+Licences: `pqz-core/NOTICE` items 5 and 6, and the four licence files beside the library in the node image
+(`pqz-core/nethermind/NOTICE-pqz.txt`).
+
+### <a id="pqz-pool"></a>9.9 The anonymity pool: the rules it changes here (BUILT on branch `pqz-pool-l2`, UNAUDITED)
+
+The pool's own rules are the PQZ anonymity spec's ([contract layer](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md), [verify layer](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md)); this section
+records, for each rule of this document that the pool changes, what is built and where. Code and tests on branch
+`pqz-pool-l2` (plan `2026-12-05-pqz-anonymity-l2`, Tasks 2–27); every item UNAUDITED.
+
+- **`ConfidentialConfig`** gains the `pqzPool` field ([PQP-0001](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0001)): BUILT, `IFactoryToken.sol`;
+  tests `test/pqz/pool/PqzPoolCreate.t.sol`, `test/v2/PoolConfigField.t.sol`, the layout pin `test/v2/Layout.t.sol`.
+- **[CTR-PQZ-0007](#CTR-PQZ-0007) and the credit path:** a credit to the pool's sink is a sink record, not a pending
+  slot ([PQP-0005](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0005)); op 1's opening writer leaves the sink's `openingTo` empty
+  ([PQP-0020](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0020)): BUILT, `PqzPoolDepositLib`, module O; tests
+  `test/pqz/pool/PqzPoolDepositHidden.t.sol`, `PqzPoolStep1Base.sol`, `PqzPoolReserved.t.sol`. The sink key is
+  PQP-0005's expansion of the chain word and the set, stored once per chain and set by SSTORE2 (`DeployBase._poolSink`,
+  CREATE2 under a fixed salt; the book's `pqz_pool_sink_<set>`) and named by the release env's `deps[1]`.
+- **[CTR-PQZ-0029](#CTR-PQZ-0029):** a pool entry's verdict carries the pool's PQZH id
+  ([PQP-0061](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0061)): BUILT; tests `test/pqz/pool/PqzPoolOffchain.t.sol`, `PqzPoolDepositComplete.t.sol`,
+  `PqzPoolRelay.t.sol`.
+- **[CTR-PQZ-0021](#CTR-PQZ-0021) / [CTR-PQZ-0022](#CTR-PQZ-0022):** the pool's entries (module O, last in
+  `modules()`; step 1's signed twin, `mtxPoolDepositHidden(UAEnvelope, …)`, alone runs in Q on kinds 5, 12 and 13 and in P
+  on kind 4, [CTR-TOK-0030](../decisions/CTR-TOK-0030.md)'s Change of 2026-12-16) and their relay allow-lists (`mtxSelectors`, `_uaAllowed`, the node's `typed.rs` and `guard.rs` rows):
+  BUILT; tests `test/pqz/pool/PqzPoolTyped.t.sol`, `PqzPoolRelay.t.sol`.
+- **The precompile table of [§9.1](#91-precompile-pqz):** op 13 as stated there; ops 8–12 and 14 (the pool's proofs,
+  [PQP-0050](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0050)) and op 15 (the pool self-test, [PQP-0051](../superpowers/specs/2026-11-30-pqz-anonymity-verify.md#PQP-0051)) are read by the token as
+  specified; in forge by the stand-in `test/pqz/pool/PqzPoolPrecompile.sol` (`test/pqz/pool/PqzPoolVerify.t.sol`,
+  `PqzPoolCreate.t.sol`).
+- **The release** ([PQP-0004](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0004), [PQP-0120](../superpowers/specs/2026-11-30-pqz-anonymity.md#PQP-0120)): kinds 4, 5, 12, 13 link the six pool
+  libraries and the set's two hash libraries, each pinned with its code hash in the env, module O last
+  (`test/v2/LinkClosure.t.sol` `test_closure_poolRelease_kinds_4_5_12_13`). The publish order of a kind 4 / 5 pool
+  release (PWR-0016) is checked on-chain by the release's `validateEnv` (`test/pqz/pool/PqzPoolPublishOrder.t.sol`)
+  and, before anything is sent, by the harnesses' guard: `script/pqz/PublishGuard.sol` (`DeployBase`) and
+  `script/pqz/publish_guard.py` (`script/pqz/e2e.py`), with one set of refusal names (`PUBLISH_ENV_VERIFIER_NO_PRECOMPILE`,
+  `PUBLISH_PRECOMPILE_UNREAD`, `PUBLISH_POOL_SCHEDULE_NOT_IN_FORCE`, `PUBLISH_SINK_POINTER`,
+  `PUBLISH_KIND5_NO_PROVEN_KEY`, `PUBLISH_HARNESS_ENV`). An env that names no `PqzKeyVerifier` publishes after the
+  sink pointer check alone; kind 5 under a verifier waits for one proven PQZ key on the env's registry line (a fresh
+  deployment leaves it to the continuation, `Deploy.s.sol` `continuePqz()`, which refuses a factory whose kind 4 env
+  names no sink pointer). The deploy scripts read the precompile's two words from the node
+  ([NET-EVM-0011](../networks/evm.md#NET-EVM-0011)). The harness publishers (`pq.py`, `PqzKeys.s.sol`, `WrapLimits.s.sol`,
+  `docker/e2e.py`) publish only the one-dependency zero env, which holds no pool; their envs pin the same link closure
+  (`script/PqzClosure.sol`, `test/v2/OnchainClosure.t.sol`). At the set without a pool (`HAS_POOL` false, `n2816-kmax65536`) none of this is entered: one dependency, the
+  verifier. Tests `test/pqz/pool/PqzPoolRelease.t.sol`, `test/governance/GovDeploy.t.sol`,
+  `script/test_publishers.py` (the inventory of every publisher), `script/pqz/test_e2e_linked.py`,
+  `script/onchain/test_mldsa_on.py`. Each kind's pool creation fits the SCaaS testnet's block with a wide margin
+  (forge, ops 6 and 15 at the chain's prices, `n2304-kmax4096`: regular 5.70 M to 6.06 M, regular + state 9.0 M to 11.1 M;
+  `PqzPoolReleaseFitTest`, pinned as `pqz_pool_createToken_fresh_k<kind>`), and the deploy holds those rows to its own chain's
+  block before it sends anything of these kinds (`DeployBase._checkPqzCreationFit`).
+- **Exclusion under traffic** ([PQP-0071](../superpowers/specs/2026-11-30-pqz-anonymity-contract.md#PQP-0071), a stated
+  limit; owner 2026-11-30: neither `PAUSE` nor `FREEZE` is required, and creation refuses neither): where
+  `poolAssocStep() = 1` an exclusion's path must reproduce the current association root, which every deposit moves, so
+  a deposit landed between the path's read and the exclusion makes the exclusion `PoolPathMismatch()` with nothing
+  written. The issuer's procedure is `PAUSE` → the exclusions (no deposit lands: each is `TokenPaused`, and the exclusion
+  is open under `PAUSE`) → `FREEZE` of the parties → resume. BUILT; tests `test/pqz/pool/PqzPoolExclude.t.sol`
+  (`test_exclude_depositAheadMismatches`, `test_exclude_underPause_depositRefused`; the Fable review's A-1).
 
 ## 10. Chain integration (Nethermind precompile on the SCaaS testnet)
 
@@ -3067,8 +3990,8 @@ split, never a silent acceptance (fail closed).
 
 1. Build the image; start a throwaway copy of the SCaaS testnet (the same chainspec parameters + `engine.Pqz` with a future
    first timestamp — path A — or from genesis — path B); runbook `pqz-core/nethermind/chain/RUNBOOK.md`.
-2. Probe: `eth_getBlockByNumber(0).hash` equals the profile's genesis hash and the registry's `chainUid()` (chain id
-   22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
+2. Probe: `eth_getBlockByNumber(0).hash` equals the profile's genesis hash, and the word derived from it and the chain id
+   ([NET-ALL-0022](../networks/README.md#NET-ALL-0022), BUILT 2026-12-02) equals the registry's `chainUid()` (chain id 22779 alone is not assumed unique); `eth_call` to `PQZ` with `OP_SELFTEST` returns the KAT hash; `eth_estimateGas`
    matches the gas formula; a valid and a one-bit-flipped transfer vector give 1 / 0; same for `MLDSA44` / `MLDSA65`. Compare with
    the formula, not with "it answered" (the `eip1108` lesson).
 3. Roll the signer and every follower to the image before the timestamp (or reset the testnet with `engine.Pqz` from
@@ -3120,24 +4043,28 @@ registry `chainUid()` == each token's `chainUid`) are in [networks/evm.md](../ne
 <a id="prover-platforms"></a>
 <a id="CTR-PQZ-0018"></a>**CTR-PQZ-0018** — **Prover platforms** (owner: retail provers come early): native x86-64
 (portable/AVX2) and aarch64 for desktops, servers and the organization key oracle, then **immediately** the
-browser/mobile WASM prover: `pqz-core` compiled freestanding to `wasm32-unknown-unknown` and linked into the
-`zether-prover` wasm-bindgen module, run in the app's Zether worker under the key-worker rule
+browser/mobile WASM prover: `pqz-core` compiled freestanding to `wasm32-unknown-unknown` inside `pqz-ffi`'s wasm32 build
+(below), run in the app's Zether worker under the key-worker rule
 ([CLI-APP-0013](../clients/app.md#CLI-APP-0013), [CLI-APP-0024](../clients/app.md#CLI-APP-0024)), single-threaded, with budgets
 and a fallback to a **native prover service run by the user** (`pqz-cli serve`). Native iOS/Android libraries are the
 same aarch64 C build. Retail on private chains is a near-term use. WASM lacks a 64×64→128 multiply, which the
 single-prime `q < 2^42` needs; it is emulated on 32-bit limbs. The engine measurements fix the `q` form (`l`, the prime)
 jointly for proof size and WASM speed before vectors freeze. There is no RNS fallback.
 
-**`zether-prover` (feature `pq`).** New modules behind `--features pq` (native first; the `wasm32-unknown-unknown` build
-gains `pq` next): `pq/keys.rs` (derivation), `pq/mlwe.rs` (thin Rust over the `pqz-core` C ABI via `cc` build; plus a
-pure-Rust reference `Enc/Add/Dec` used only in tests to cross-check the C), `pq/statement.rs`, `pq/api.rs`
-(`prove_transfer`, `prove_burn`, `prove_refresh`, `prove_register`, `prove_disclosure`, `decrypt`, `rebuild_state` from
-logs), `pq/vectors.rs`. CLI `pqz-cli`: `keygen`, `register`, `balance` (decrypt from RPC logs, checks hashes), `transfer`,
-`burn`, `refresh`, `rollover`, `disclose`, `vectors`; every op takes `--envelope none|v1|v3` (default `v3`): the CLI fixes
-the envelope fields, reads `envelopeBinding`/`uaEnvelopeBinding` from the token as a cross-check, proves, and emits the
-`metatx`/`ua_metatx` job body; the envelope signature itself comes from clientkeys or the org signer, never from
-`pqz-cli`. Keys only from stdin pipes, as `zether-read-balance` (no terminal input, never leaves the machine).
-`zether-read-balance` and BSGS stay for classical tokens; PQZ never uses them ([CTR-PQZ-0016](#CTR-PQZ-0016)).
+**What is built** (core L0 review, 2026-12-02; the earlier plan of a PQ module inside `zether-prover`, feature `pq`, and a
+`pqz-cli`, never built and against [ARCH-POS-0013](../decisions/ARCH-POS-0013.md), is in
+[history](../history/2026-12-02-pqz-prover-zether-prover-pq.md)). The PQ prover is `pqz-ffi`'s feature `prove`
+(`pqz-core/ffi/`): key generation, encryption (`pqzl::enc_*`, the op 7 groups, the opening tokens' leg seed and split
+encryption), `prove(op, stmt, wit, rnd32)` for both proof systems chosen by the statement's id, the sender memo
+(`memo::{seal, open}`) and the opening code (`opening::*`); its API table is `pqz-core/ffi/README.md` "API". Its wasm32 builds:
+`pqz-core/ffi/wasm/` (verify, and `prove` for a wallet that links it with an 8 MiB stack) and `pqz-core/ffi/wallet-wasm/` (the
+browser wallet's holder check only, loaded by `clientkeys`). The signer that wallets and the SDK use is `ua-rs`
+([CLI-UAL-0001](../clients/ua-libraries.md#CLI-UAL-0001)), which links `pqz-ffi` and keeps the PQZ secret behind its own
+API; no API returns a decryption of a ciphertext someone else chose ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md)).
+`zether-prover` holds no PQ code (features `bn254`, `hazmat` only); `zether-read-balance` and BSGS stay for classical
+tokens, and PQZ never uses them ([CTR-PQZ-0016](#CTR-PQZ-0016)). The browser prover, its budgets and the user-run native
+fallback below are the platform targets of this rule; where they name `zether-prover --features pq` or `pqz-cli`, read
+`pqz-ffi` (feature `prove`) and its wasm32 builds.
 
 **clientkeys.** The UA `deriveUAKey(seed, {kind: 'mldsa65', account, index})` / `signUA('zether-auth', authDigest)` with a
 vetted JS/WASM ML-DSA package; `sealPqKey`/`openPqKey` as under [keys](#keys); an explicit export of the 32-byte leaf
@@ -3215,17 +4142,17 @@ service is the user's (or the organization's key oracle), never a third party's 
 | T3 | Quantum forgery of authorization | ML-DSA-65; a hybrid `msig` only adds a classical check, never replaces it |
 | T4 | Malformed ciphertexts (out-of-range coefficients, wrong lengths, huge noise) | `< q` checks in Solidity and precompile; every ciphertext comes with a proof of exact norms; the only trivial term (the plain term of `T`) is built by the contract |
 | T5 | Noise growth ⇒ wrong decryption or failure oracle | worst-case bound + `K_MAX`, enforced at credit **and** at debit (`unitsOf(T)`), 4.1× margin before soundness is at risk (per-block ℓ2 bounds, `proofSystemId` v2; v1 checked only their sum, ≈ 1.12×, [noise](#noise)); no bootstrapping needed; a failure is impossible, not merely unlikely ([2024/127](https://eprint.iacr.org/2024/127)) |
-| T6 | Decryption-noise leakage (IND-CPA^D style) | noise never leaves `pqz_dec`; disclosure is ZK ([CTR-PQZ-0014](#CTR-PQZ-0014)); no "decrypt and publish" API |
+| T6 | Decryption-noise leakage (IND-CPA^D style) | the noise leaves the device never: disclosure is ZK ([CTR-PQZ-0014](#CTR-PQZ-0014)), no "decrypt and publish" API, and `ua-rs` returns no noise. Inside a process the raw entries return it: the C `pqz_dec` / `pqz_dec_win` and `pqz-ffi`'s `pqzl::dec` / `dec_win` return digits **and** noise, `pqzl::decrypt_raw*` the centred values; the owner's `hazmat` gate over them ([CLI-UAL-0042](../clients/ua-libraries.md#CLI-UAL-0042), 2026-11-06) is BUILT on branch `core-l0-spec` (core L0 review M7): nameable only under feature `hazmat` (Rust) or `PQZ_HAZMAT` (C), which `ua-rs`'s private decrypt path enables |
 | T7 | Credit and shield flood: filling a victim's queue | credits and shields are **never refused** (plan 5h, [CTR-PQZ-0006](#CTR-PQZ-0006)), so a flood no longer locks an account; it costs the victim delay and rollover work. Measured cost of the work (plan 5h Task 8d part 2b, [§7.6](#76-rollover)): at `n2304-kmax4096` a rollover is ≈ 5.69 M + 79.5 k per entry (`ROLL_MAX = 80` ≈ 12.05 M direct, 12.11 M relayed through `mtxExecute`, 12.27 M through `uaExecute`; a TRIVIAL entry costs less), 10,000 queued decoys = 125 rollovers, run by keepers, the owner or a relayer; recovery of a full `acc` is one refresh (6.84 M regular as a relayed transaction, of which the precompile 4.85 M at its provisional row, and 20.79 M of EIP-8037 state gas, [§9.3](#93-gas-model)). The flooder pays per entry: a proven transfer (op 1, auditor: 9.17 M regular with the precompile 7.05 M and the proof's calldata, 21.44 M state, §9.3), a decoy leg `decoyFee` to the victim (`d ≥ minDecoyFee`, paid to every leg), a shield one TRIVIAL slot per account and block (a merge within the block ≈ 52 k, an append ≈ 74 k; at one per 5 s block ≈ 17,280 entries a day ≈ 0.16 G gas of rollover work). Shields are free for the sender (owner 2026-10-20, gas only), so on the SCaaS testnet, where gas is free, permissioned submitters and node rate limits remain the real control; rollover is public |
 | T8 | Rollover grief against in-flight proofs | proofs: impossible by construction (the same `T`, [CTR-PQZ-0008](#CTR-PQZ-0008)); calldata: none left, since `acc` and the inline window are read from state and a stale optional hint is ignored; **`ROLL_AGE = 5` blocks** keeps entries made after the proof from being rolled past `p`, so entries made after the proof cannot be rolled past `p` for five blocks, and after that the debit settles while `rolled − p ≤ INLINE_MAX` (the un-roll keeps order and loses nothing). Residuals, bounded harm and no loss: more than `INLINE_MAX` entries above `p` rolled before the debit lands (re-prove at a new `p` on `PendingRange`; review C0-6, owner ruling 2026-10-27: an attacker's 17-entry flood plus two rollovers kills an in-flight debit at a cost of 17 units to the victim per attempt, liveness only, [CTR-PQZ-0008](#CTR-PQZ-0008) (a)), and a debit whose window holds an entry of its own block, revertible by a same-block merge ([§7.3](#73-shield)); clients prove at `p = pendingCount` and retry once on `InlineTooFar` or `ProofRejected` |
 | T9 | Replay / proof transplant | `sendCounter`, `chainId`, `chainUid`, `token`, `registry`, `validUntilBlock`, UAs, fee, beneficiary and `envelopeBinding` in the statement; envelope 2D nonce and `validUntil`; strong FS |
-| T10 | Fiat–Shamir for multi-round LNP22 (round-by-round grinding; QROM) | `op` and statement absorbed first; every challenge round ≥ 128-bit sound on its own, listed in `estimator.txt`; QROM soundness an assumption, stated; tracked for the audit. PQZH (Ligero): 128-bit classical in the ROM, QROM assumed likewise; a quantum Grover attack on the Fiat–Shamir grinding halves the query term (gate B review 2026-10-17, pqzh-ligero.md §5.1 and §12) |
+| T10 | Fiat–Shamir for multi-round LNP22 (round-by-round grinding; QROM) | `op` and statement absorbed first; every challenge round ≥ 128-bit sound on its own, listed per set in `e-s0.txt` §5; QROM soundness an assumption, stated; tracked for the audit. PQZH (Ligero, [CTR-PQZ-0044](#CTR-PQZ-0044)): every term of the soundness sum at least 128 bits classical in the ROM (the query term counts 16 grinding bits), the aggregate 127.23 / 127.40 / 127.55 bits at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax16384`, never quoted as 128; QROM assumed likewise; a quantum Grover attack on the Fiat–Shamir grinding halves the query term (gate B review 2026-10-17, pqzh-ligero.md §5.1 and §12) |
 | T11 | Side channels in the prover (timing of sampling, rejection, Gaussian masks; WASM JIT gives no constant-time guarantee) | constant-time CBD; masking sampler **rewritten** integer-only and constant-time (CDT full-table scan or uniform masks) — upstream uses `double` and MPFR on secret-dependent values; rejection test in constant-time fixed point, since rejected attempts would otherwise leak `⟨z, v⟩` through timing; no secret-indexed tables (software AES bitsliced) |
 | T12 | Randomness reuse | salted derivation for transfers, fresh CSPRNG randomness for burn / refresh ([CTR-PQZ-0019](#CTR-PQZ-0019)); hedged proof masks |
 | T13 | Precompile bug ⇒ consensus split or false accept | single C core shared with prover tests; continuous ASan/UBSan fuzzing of `pqz_verify`; fail-closed returndata check; deterministic integer code |
 | T13a | Precompile **crash** (abort, OOB, stack overflow) on crafted input ⇒ the single signer dies ⇒ chain halt | never-crash requirement: Rust bounds-checked decoder, error returns instead of `abort`, fixed arena and stack, bounded loops, no timeouts ([CTR-PQZ-0010](#CTR-PQZ-0010)); follower-only public RPC and pre-simulation |
 | T13b | Malicious recipient keys extract hints on the shared `(r, e1)` (forms `e^T r − s^T e1 + e2`) | assumption "MLWE with ≤ 32 adversarial perfect hints on `(r, e1)`" (DDGR20 worst case β 463.9); for `R_TXM` per `(r_g, e1_g)` see T21; fresh `(r, e1)` per operation; split-randomness fallback ([CTR-PQZ-0004](#CTR-PQZ-0004)) |
-| T13c | Chain-id collision (former id 9000 = Evmos Testnet; 22779 not assumed unique) | owner move to the SCaaS testnet; precompile self-test; `chainUid` (genesis hash) in every statement, `entryRef` and `UAAuth`; node binds genesis hash, registry `chainUid()` and token |
+| T13c | Chain-id collision (former id 9000 = Evmos Testnet; 22779 not assumed unique) | owner move to the SCaaS testnet; precompile self-test; `chainUid` (NET-ALL-0022: genesis hash and chain id) in every statement, `entryRef` and `UAAuth`; node binds genesis hash, registry `chainUid()` and token |
 | T14 | Rogue / stolen public key registration; claiming a victim's PQ signer for one's own PQZ key | `R_REG` PoP over the portable digest of the signer's UA and its attributes, beside the signer's own PoP over the `registrationDigest` that covers the proof's hash ([CTR-UA-0007](accounts.md#CTR-UA-0007)); keyHash group `pqz-mlwe`, held only by proven keys, so listing a victim's key without a proof blocks nobody; front-running yields the identical record |
 | T15 | Leaked PQZ key | read-only breach (auth key separate, [CTR-PQZ-0012](#CTR-PQZ-0012)); move funds to a new UA |
 | T16 | Leaked ML-DSA key | cannot spend without the PQZ key's proof; since 3g the PQZ key rotates by versions ([CTR-PQZ-0031](#CTR-PQZ-0031)): add a version and migrate, or move funds to a new UA |
@@ -3239,7 +4166,7 @@ service is the user's (or the organization's key oracle), never a third party's 
 | T24 | Decoy selection and intersection (inactive or fixed decoys, repeated payments with varying decoys, the real recipient's next activity, colluding decoys) | wallet policy (P6h): recently active candidates from the registry's per-kind list ([accounts CTR-UA-0029](accounts.md#CTR-UA-0029)), stable sets per payee and week, load spreading; anonymity set ≤ `M` minus colluders. The activity filter adds gas-level cost only (pending entries and rollovers are cheap and permissionless; a sybil picked once is credited by the honest op 7 for free), so the real sybil bound is the one-time PQ registration |
 | T25 | Op confusion (op 1 vs op 7, sizes, groupings, auditor on / off) | distinct `opTag`, the length bound to `(id, M, A)`, `M` and `recipientsHash` in the statement; negative vectors |
 | T26 | A disclosure reveals that its leg was a decoy (amount 0), narrowing the other recipients' set | by consent of the discloser, as classical |
-| T27 | **Dishonest, censoring or compromised verifier UA** (`OFFCHAIN` tokens, [CTR-PQZ-0027](#CTR-PQZ-0027)) | A false verdict fabricates a balance under a signing UA the verifier controls and drains the pool through it: **maximum loss `min(totalShielded, maxShielded) · shieldScale` public units** (the whole shielded pool; on kinds 5 and 13 that much underlying); it cannot spend a victim's balance (every debit needs the subject's `PqzAuth`, [CTR-PQZ-0012](#CTR-PQZ-0012)). Outputs of a dishonest verdict need not be valid encryptions, correct auditor copies or recoverable balances. The verifier sees every debit **before inclusion** and can refuse or delay any party selectively; a relayer is replaced at once, a verifier only after the notice (a revocation stops everyone). A verifier that stops signing freezes every confidential balance (debits, unshield, refresh) while shields still land (the node's opt-in refusal, [NODE-JOB-0022](../node/job-api.md#NODE-JOB-0022)); a lost **fixed** verifier freezes them for ever. With an auditor on, it learns which ops are audited (public on chain anyway). Controls: the containment below; every acceptance auditable (the proof and the verdict in calldata, `PqzVerified` naming the verifier, both hashes and the epoch; the replay at the exact transaction position, [integration.md](../integration.md#pqz-offchain-checks)); the frozen shape and the epoch ([CTR-PQZ-0028](#CTR-PQZ-0028), [CTR-PQZ-0029](#CTR-PQZ-0029)); a k-of-n `msig` of derived keys recommended; the reference verifier rebuilds the statement from state and binds release → set. Not slashable. **Key recovery (own-key tokens without the sealed opening only)** (2026-11-13, SPECIFIED, [CTR-PQZ-0037](#CTR-PQZ-0037)). A false verdict can plant a crafted credit; the holder's next debit, or its absence, answers one question about its key of that token; the auditor's key of that token is exposed the same way and opens every audited amount. Accepted by the owner for class `offchain-token` with the opening off ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md) Change, with the loss as worded there). Controls: the per-token key ([CLI-SGN-0050](../clients/signers-clientkeys.md#CLI-SGN-0050)), registration per token as the holder's acceptance, the warning wallets show before it (the Change's loss sentence, word for word, [app.md](../clients/app.md#pqz-key-class-warnings)). Shared-key tokens: closed by [CTR-PQZ-0040](#CTR-PQZ-0040) and [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051); the control is the planted-probe test (spec `2026-11-13-pqz-three-keys.md` §14 item 1). **UNAUDITED.** |
+| T27 | **Dishonest, censoring or compromised verifier UA** (`OFFCHAIN` tokens, [CTR-PQZ-0027](#CTR-PQZ-0027)) | A false verdict fabricates a balance under a signing UA the verifier controls and drains the pool through it: **maximum loss `min(totalShielded, maxShielded) · shieldScale` public units** (the whole shielded pool; on kinds 5 and 13 that much underlying); it cannot spend a victim's balance (every debit needs the subject's `PqzAuth`, [CTR-PQZ-0012](#CTR-PQZ-0012)). Outputs of a dishonest verdict need not be valid encryptions, correct auditor copies or recoverable balances. The verifier sees every debit **before inclusion** and can refuse or delay any party selectively; a relayer is replaced at once, a verifier only after the notice (a revocation stops everyone). A verifier that stops signing freezes every confidential balance (debits, unshield, refresh) while shields still land (the node's opt-in refusal, [NODE-JOB-0022](../node/job-api.md#NODE-JOB-0022)); a lost **fixed** verifier freezes them for ever. With an auditor on, it learns which ops are audited (public on chain anyway). Controls: the containment below; every acceptance auditable (the proof and the verdict in calldata, `PqzVerified` naming the verifier, both hashes and the epoch; the replay at the exact transaction position, [integration.md](../integration.md#pqz-offchain-checks)); the frozen shape and the epoch ([CTR-PQZ-0028](#CTR-PQZ-0028), [CTR-PQZ-0029](#CTR-PQZ-0029)); a k-of-n `msig` of derived keys recommended; the reference verifier rebuilds the statement from state and binds release → set. Not slashable. **Key recovery (own-key tokens without the sealed opening only)** (2026-11-13; BUILT in the contracts: the key classes, [CTR-PQZ-0037](#CTR-PQZ-0037); the wallet controls keep the status of CLI-SGN-0050, CLI-SGN-0051 and app.md). A false verdict can plant a crafted credit; the holder's next debit, or its absence, answers one question about its key of that token; the auditor's key of that token is exposed the same way and opens every audited amount. Accepted by the owner for class `offchain-token` with the opening off ([ARCH-POS-0013](../decisions/ARCH-POS-0013.md) Change, with the loss as worded there). Controls: the per-token key ([CLI-SGN-0050](../clients/signers-clientkeys.md#CLI-SGN-0050)), registration per token as the holder's acceptance, the warning wallets show before it (the Change's loss sentence, word for word, [app.md](../clients/app.md#pqz-key-class-warnings)). Shared-key tokens: closed by [CTR-PQZ-0040](#CTR-PQZ-0040) and [CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051); the control is the planted-probe test (spec `2026-11-13-pqz-three-keys.md` §14 item 1). **UNAUDITED.** |
 | T34 | (2026-11-13, [CTR-PQZ-0037](#CTR-PQZ-0037)) **Auditor evasion on shared-key tokens** | A sender can append a credit whose `O_a` is junk to anyone: the auditor reports it `unreadable`, and an honest recipient's wallet refuses it ([CLI-SGN-0051](../clients/signers-clientkeys.md#CLI-SGN-0051) step 9), so it is never spent. Only when the recipient's own rollover or debit takes such an entry unmarked (`unreadable, taken`) have both wallets been modified; that names both UAs: a compliance event for the issuer, no contract action (owner 2026-11-13). SPECIFIED. **UNAUDITED.** |
 | T28 | (group 3t, [CTR-PQZ-0036](#CTR-PQZ-0036)) **Drain of `SHIELD_POOL`** by continuous confidential transfers (controller A3) | An honest proof cannot pay out more than a hidden balance lost ([CTR-PQZ-0036](#CTR-PQZ-0036)): `vf` is inside the proved `fee`, and `totalShielded` moves with the pool (A2), its subtraction checked. **A lying `OFFCHAIN` verifier is the only path to a drain** (on a `PRECOMPILE` token only a broken proof system, T2), bounded by CTR-PQZ-0027's maximum loss `min(totalShielded, maxShielded) · shieldScale` public units; `verifierFee` does not widen it: every payout of a debit, the verifier's included, leaves the pool only as `totalShielded` falls, and the verifier's own fees count inside that bound, not beside it. `PRECOMPILE` tokens: `vf = 0`, unchanged |
 | T29 | (group 3t, [CTR-PQZ-0036](#CTR-PQZ-0036)) **Admin raises the fee as a hostage** (Fable P2-2, controller call) | **The real bound is the immutable cap**: no op pays more than `verifierFeeMax` to the verifier, whoever acts. The notice protects only against an admin who does not control the verifier: `VerifierFeeProposed` (an indexer alert, [indexer-feeds.md](../node/indexer-feeds.md#pqz-verifier-rows)) gives holders `noticePeriod` to leave at the old fee, but every exit is a debit that needs a verdict, so a verifier that is the admin, or sides with it, can withhold verdicts in the window and leave nobody able to go (inside CTR-PQZ-0027's trust, which already lets such a verifier take the pool). A confirm comes no earlier than `eta` and dies after `eta + noticePeriod` or at an admin change; a live pending past its `eta` is confirmable in one transaction, so wallets treat its value as the fee of any op not yet landed. With `noticePeriod = 0` there is no notice (disclosed). A transferable verifier lets the admin name itself the payee (with the verifier's own notice), still within the cap. A creator that wants no fee power sets `verifierFeeMax = 0` |
@@ -3309,11 +4236,16 @@ precompile and its fuzz targets, the forge tests, the clients; no copies). Writt
 | `keygen.json` | seed32 → ctr used, `keccak256(pk)`, norms (no searched-resample row: ≈ 2^-70 per seed; the resample path and the ctr-64 error are pinned by test-hook KATs, `pqz-core/pqzl/test/pqz_keys_kat.c`) |
 | `enc.json` | `seed_enc`, recipients, messages → `u`, `v_j`; `Add`/`Sub`/`Trivial`; `Dec` → `M`, value (noise omitted from public vectors) |
 | `statement_{transfer,burn,refresh,register,disclose}.json` | header fields and objects → statement bytes ([serialization v1](#serialization); transfer with and without the auditor), `keccak256(statement)`, `authDigest` per id, `entryRef`, the disclosure bundle |
-| `proof_pqzl.json`, `proof_pqzh.json` | per id the six relations + REFRESH + AUDITOR: statement, prover-API witness, `rnd32`, proof, `expect: true` (fixed `rnd32`, so byte-exact across native and wasm32), disclosure openings |
+| `proof_pqzl.json`, `proof_pqzh.json` | per id the forms of `PQZL_ID` / `PQZH_ID` (`R_REG`, `R_TX`, `R_TX0`, `R_BURN` + REFRESH, `R_DS`, `R_DR` + AUDITOR, and the op 7 rows below): statement, prover-API witness, `rnd32`, proof, `expect: true` (fixed `rnd32`, so byte-exact across native and wasm32), disclosure openings |
 | `fee0.json` | fee = 0 (owner 2026-10-14) for `TRANSFER`, auditor off, `BURN`, `REFRESH`, both ids |
 | `negative.json` | precompile inputs that must give `0` (or revert at `MAX_INPUT + 1`): every canonical-encoding rule with its decoder reason, op / `opTag` / id confusion, lengths ± 1, the limits, framing, self-test misuse, truncated / extended / bit-flipped proofs, proof-encoding edits; non-canonical openings |
 | `selftest.json` | the `OP_SELFTEST` hash and every input of it, including its valid and invalid `R_REG` verify per id |
 | `statement_transfer_multi.json` (P6-ANON S4) | op 7 statements for every built `(id, M, auditorOn)` (decoy positions, a two-real-leg row, a group-boundary row); `proof_pqzl.json` / `proof_pqzh.json` carry 11 / 8 op 7 proof rows and `negative.json` 342 op 7 rows |
+| `proof_pqzl_split.json` (three-key round, K3-0004) | PQZL proofs of `R_TXS` / `R_TXS0` under `PQZL_SPLIT_ID` ([CTR-PQZ-0038](#CTR-PQZ-0038)), fixed `rnd32`, from the `TRANSFER` / `TRANSFER0` scenario with `u_f` appended |
+| `opening.json` (K3-0004, K3-0006) | the leg seed `seed_leg`, the split encryption (`u_f`, `v_f` from `seed_enc`; the leg from `seed_leg`) and the sealed openings with the holder check ([CTR-PQZ-0040](#CTR-PQZ-0040)) |
+| `state.json` (not from `pqz-vectors`) | a token's raw storage words in several account states, written by the forge test `smartcontracts/evm/test/pqz/PqzStateVectors.t.sol`; `pqz_kat.py` `check_state` rebuilds every `T`, `entryRef` and leg from them |
+| `<set>/verifier_fee.json` (group 3t, not from `pqz-vectors`) | the fee word and payouts of [CTR-PQZ-0036](#CTR-PQZ-0036), written per build set by `smartcontracts/evm/test/pqz/PqzVerifierFeeVectors.t.sol` (a `n2048-kmax1024` build writes it at the directory's root); only the default set's `n2304-kmax4096/verifier_fee.json` is committed |
+| `<set>/wallet_state.json` | not a cross-language known answer: `ua-rs`'s own wallet rows (the directory's `README.md`) |
 | `worstcase_noise.json` | completeness KAT: a receiver key at the norm bounds; `K_MAX − 1` credits whose `e2`, `e1`, `r` are aligned to maximise `e_t^T r − s_t^T e1 + e2` within the proven norms (noise 1,023 · 11,872 = 12,145,056); the debit over all of them proves and verifies in both systems |
 
 Later phases add, in the same directory: `derive.json` (P6h), `register_pqz.json`, `auth_*.json`, `metatx_pqz.json`
@@ -3402,7 +4334,7 @@ clientkeys (derivation, ML-DSA, `authDigest`); a pure-Python `pqz_kat.py` (no nu
   the owner's machine, `pqz-core/fuzz/run.sh`; no CI job for now, controller 2026-10-14; crash inputs committed as
   regression cases, crashes block merges), plus a harness through the .NET P/Invoke boundary (P6f) and forge invariant tests of
   the Solidity decoders; any crash, sanitizer report or non-`0`/`1` output is a release blocker;
-- self-test input other than `u8(6) ‖ be32(0)` ⇒ 0 at the same fixed `G_6`; 10^4 repeated self-test `eth_call`s give
+- self-test input other than `u8(6) ‖ be4(0)` ⇒ 0 at the same fixed `G_6`; 10^4 repeated self-test `eth_call`s give
   identical output and gas (cache hit), and the cold first call stays within the calibrated `G_6`;
 - self-test: a precompile build whose valid-vector verify returns 0 (or whose invalid returns 1) fails `OP_SELFTEST`
   and the constructor check;
@@ -3422,8 +4354,10 @@ clientkeys (derivation, ML-DSA, `authDigest`); a pure-Python `pqz_kat.py` (no nu
   same ciphertexts in both modes; every entry direct and signed in both modes, the `UA*` typehashes unchanged, a relayer's verdict
   swap harmless; the disclosure forms (`PqzVerdictRequired`, true, wrong amount false, revoked false); the router's three ops;
   `mtxSelectors()` of 4, 5, 12, 13 with the verdict.
-- `estimator.txt` reproducible: CI reruns the pinned lattice-estimator commit on the recorded commands and diffs the
-  output.
+- the estimator records reproducible: `pqz-core/params/sets/make.sh <set>` (steps `e_s1`, `e_s0`) reruns the pinned
+  lattice-estimator commit and rewrites each set's `e-s1.txt` / `e-s0.txt`; the gate does not rerun them, it checks the
+  generated files and the recorded results (`gen_set.py --check`), so a green gate is no fresh estimator run (core L0
+  review 2026-12-02, Codex A-11).
 
 **Invariants** (forge, with mocked precompile and real `PqzCt`): (1) `Σ_ua decrypted(acc + pending) + Σ_ua (TRIVIAL amounts)
 = totalShielded − fees paid` (decryption computed off-chain by the test harness from the op blobs and known test keys)

@@ -14,7 +14,9 @@ public class ChainProfile {
      */
     private java.lang.Long chainId;
     /**
-     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection
+     * `0x` + 64 hex (NET-ALL-0024): every SCaaS EIP-712 domain's salt, pinned on every connection; NET-ALL-0022's word, derived
+     * from the chain's identity: EVM and Hedera from block 0's hash and `chain_id` (the pool checks it); every other family from
+     * the identity `family_params` names, checked at `Sdk::open`
      */
     private java.lang.String chainUid;
     private java.util.List<EndpointConfig> rpc;
@@ -70,9 +72,9 @@ public class ChainProfile {
      */
     private java.util.List<java.lang.String> wrappers;
     /**
-     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest; `None` on a
-     * family that needs none. Params of another family than `family`, or a field out of its form, are `Argument` at
-     * `Sdk::open`
+     * the family data a non-EVM read needs beyond the fields above (spec §8.7 rule 2), release data as the rest, with the
+     * chain's identity (NET-ALL-0022); `None` on an EVM chain profile only. Params of another family than `family`, a field out of
+     * its form, or none on a non-EVM chain profile are `Argument` at `Sdk::open`
      */
     private FamilyParams familyParams;
     /**
@@ -96,6 +98,16 @@ public class ChainProfile {
      * `PinnedReadsUntrusted`; plain reads work. EVM chain profiles only (`Argument` at `Sdk::open` on another family)
      */
     private boolean pinnedReads;
+    /**
+     * the Zether pool's release row; `None`: no pool proof is made on this chain (feature `zether-anon`)
+     */
+    private ZetherPoolRelease zetherPool;
+    /**
+     * where the signers of the chain's PQZ verifiers take authenticated requests (PQP-0097; feature `pqz`), release data as
+     * `verifiers`, which stays the list asked without one. One entry a signer; a signer not here has no path and is not asked.
+     * `Argument` at `Sdk::open`: a UA out of its form or named twice; `EndpointScheme`: an endpoint not HTTPS, loopback excepted
+     */
+    private java.util.List<PqzSignerConfig> pqzSigners;
 
     public ChainProfile(
         java.lang.String key, 
@@ -121,7 +133,9 @@ public class ChainProfile {
         FamilyParams familyParams, 
         L1Fee l1Fee, 
         java.util.List<java.lang.String> disabledKinds, 
-        boolean pinnedReads
+        boolean pinnedReads, 
+        ZetherPoolRelease zetherPool, 
+        java.util.List<PqzSignerConfig> pqzSigners
     ) {
         
         this.key = key;
@@ -171,6 +185,10 @@ public class ChainProfile {
         this.disabledKinds = disabledKinds;
         
         this.pinnedReads = pinnedReads;
+        
+        this.zetherPool = zetherPool;
+        
+        this.pqzSigners = pqzSigners;
     }
     
     public java.lang.String key() {
@@ -268,6 +286,14 @@ public class ChainProfile {
     public boolean pinnedReads() {
         return this.pinnedReads;
     }
+    
+    public ZetherPoolRelease zetherPool() {
+        return this.zetherPool;
+    }
+    
+    public java.util.List<PqzSignerConfig> pqzSigners() {
+        return this.pqzSigners;
+    }
     public void setKey(java.lang.String key) {
         this.key = key;
     }
@@ -340,6 +366,12 @@ public class ChainProfile {
     public void setPinnedReads(boolean pinnedReads) {
         this.pinnedReads = pinnedReads;
     }
+    public void setZetherPool(ZetherPoolRelease zetherPool) {
+        this.zetherPool = zetherPool;
+    }
+    public void setPqzSigners(java.util.List<PqzSignerConfig> pqzSigners) {
+        this.pqzSigners = pqzSigners;
+    }
 
     
 
@@ -395,7 +427,11 @@ public class ChainProfile {
               
               java.util.Objects.equals(disabledKinds, t.disabledKinds) && 
               
-              pinnedReads == t.pinnedReads
+              pinnedReads == t.pinnedReads && 
+              
+              java.util.Objects.equals(zetherPool, t.zetherPool) && 
+              
+              java.util.Objects.equals(pqzSigners, t.pqzSigners)
               
             );
         };
@@ -428,6 +464,8 @@ public class ChainProfile {
         result = 31 * result + java.util.Objects.hashCode(l1Fee);
         result = 31 * result + java.util.Objects.hashCode(disabledKinds);
         result = 31 * result + java.lang.Boolean.hashCode(pinnedReads);
+        result = 31 * result + java.util.Objects.hashCode(zetherPool);
+        result = 31 * result + java.util.Objects.hashCode(pqzSigners);
         return result;
     }
 

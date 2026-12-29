@@ -1,0 +1,27 @@
+LaBRADOR spike, arm A (LNP-Lite at q' = 2^38 - 107, lazer-crypto/labrador c1ae0e6, LaZer b958e24), 2026-12-22
+UNAUDITED research code. Host: AMD Ryzen 5 7235HS, no AVX-512, shared (load in each row). Single runs or median of 3.
+Every honest proof verified; every replay rejected the honest proof against the statement with b[0] + 1 (negative control).
+Proof size = LaBRADOR's own estimate (pibits); verify = dch_reduce + pack_verify; prove = dch_pack_prove.
+
+statement                              | input coeffs | proof B | verify ms | prove ms | build            | reps | load
+path h16, zk                           |      176,128 | 123,123 |     9,187 |   14,364 | AVX2 (SIMDe)     | 3    | 5.8
+path h32, zk                           |      339,968 | 123,117 |     9,583 |   14,898 | AVX2 (SIMDe)     | 3    | 4.9
+path h37 (withdraw proxy), zk          |      391,168 | 123,117 |     9,618 |   14,864 | AVX2 (SIMDe)     | 3    | 2.3
+path h37, no zk                        |      391,168 | 109,348 |     4,580 |    5,831 | AVX2 (SIMDe)     | 3    | 3.1
+path h64, zk                           |      667,648 | 125,251 |    10,369 |   16,575 | AVX2 (SIMDe)     | 3    | 3.6
+ciphertext lifting gadget (1 ct), zk   |      152,576 | 123,117 |    10,130 |   18,269 | AVX2 (SIMDe)     | 3    | 3.4
+Poseidon2 x1 permutation, zk           |      868,864 | 125,251 |    11,554 |   18,128 | AVX2 (SIMDe)     | 1    | 3.2
+Poseidon2 x4 permutations, zk          |    3,463,168 | 127,379 |    15,925 |   32,183 | AVX2 (SIMDe)     | 1    | 2.7
+path h37, zk, rank rule delta 1.00366  |      391,168 | 131,319 |    10,733 |   15,582 | AVX2 (SIMDe)     | 1    | 4.4
+path h37, zk                           |      391,168 | 123,117 |    16,848 |   26,987 | portable x86-64  | 1    | 2.9
+path h37, zk                           |      391,168 | 123,117 |   221,343 |  621,944 | wasm32 SIMD128   | 1    | ~3
+path h64, zk [published, i7-11850H AVX-512] |          |  ~120 KB|       900 |    1,800 | paper            |      |
+
+verify split (h32, replay38-timing): Dachshund verifier 8-16 ms; pack_verify 9.6 s (LNP-Lite 2.47 s, Labradoodle
+0.5-0.9 s x3, LaBRADOR 1.73 / 0.59 / 0.25 s, tail 0.27 s). gprof (AVX2 build): 51 % in jlproj_collapsmat32 (emulated).
+wasm32: one patch (wasm32.sed: normsq_req size_t -> uint64_t on a private copy).
+full withdraw with Poseidon2 (~40 permutations, ~34.8 M coeffs) [estimate, x1 -> x4 slope]: verify ~69 s, prove ~200 s.
+security (vendored lattice-estimator 53da598): LaBRADOR rank rule delta 1.00444 -> BKZ 341-342, core-SVP (ADPS16)
+2^99.6-2^99.9, MATZOV 2^126.3-2^128.0; LNP-Lite MLWE 7x256 ternary: uSVP beta 429, core-SVP 2^125.3.
+gas [estimate, 0.373 M/ms + 64 gas/B]: h37 AVX2 3,596 M (x214 of 2^24); paper 0.9 s 344 M (x20.5); budget left after
+the 123 KB calldata (7.88 M) = ~24 ms of verify.

@@ -1,0 +1,7 @@
+# t5b mutants (name | outcome | commit | test | first failure line)
+CZT-7 a burn takes the auditor key again | killed | d5c34e743 dirty | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_auditor_choice | panicked at tests/confidential.rs:1783:9:
+CZT-7 the choice ignored (the mode decides) | killed | d5c34e743 dirty | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_auditor_choice | panicked at tests/confidential.rs:1795:13:
+CZT-8 the auditor's exclusion dropped | killed | d5c34e743 dirty | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_auditor_never_a_decoy | panicked at tests/confidential.rs:1946:9:
+ZP-CZT-3 cap 17 | killed | d5c34e743 dirty | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_leg_count_refused_before_any_request | panicked at tests/confidential.rs:1903:9:
+ZP-CZT-6 a COMPACT token's single transfer accepted | killed | d5c34e743 dirty | ../../scripts/capped cargo test --locked --features zether,pqz,pqz-set-n2304-kmax4096 --test confidential zether_compact_token_refuses_the_single_transfer | panicked at tests/confidential.rs:1840:5:
+5 mutants, 5 killed, 0 survived, 0 not loaded, 0 other failure

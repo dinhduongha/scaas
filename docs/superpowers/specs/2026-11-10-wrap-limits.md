@@ -608,7 +608,7 @@ the existing role machinery.
   disclosures: the first-come token-wide cap (P2-2), the exit caveats (P2-3), the instant stops (P2-4), the shielded id (P2-5),
   turning `netUnwrap` off under the decay (P2-6), a rate rise (P2-7), entitlement for hire and `unitExp` (P3). A vector `wraplimits.json` (generated, then checked by forge and `clientkeys`) holds rows of the decay arithmetic
   (`b`, `s`, `H`, a sequence of wraps and unwraps by day → `E`, `b'`, `s'`), so a wallet that previews the entitlement between
-  reads matches the contract. `test/vectors/selector_audit.json` classifies the new entries. Wallets read the three views (§7).
+  reads matches the contract. `test/vectors/selector_audit/` classifies the new entries. Wallets read the three views (§7).
 - **Families.** One rule on every chain: the same limits, decay, errors and order on every family with wrapped kinds, built in
   each family's own round (PLANNED; Hedera with its round). EVM first.
 
@@ -742,7 +742,7 @@ WL1–WL8 into tasks with their red tests, gates and mutants; the total is the s
 | WL3 | Tests and mutants of §11 (33 rows, the decay fuzz included), at the four PQZ sets for 5 and 13 | 2.5–3 |
 | WL4 | Gates: forge, size gate rows old → new, gas pins old → new (`--isolate`), layout and typehash pins, deploy gas of W against 60 M | 1 |
 | WL5 | Node: `typed.rs` rows, `CALL_TABLE`, the `WRAP_LIMIT_REFUSED` class and its tests, an operator note | 1–1.5 |
-| WL6 | Clients and vectors: `governance_bits.json` 25–27 and sentences, `typed_ops.json`, the `wraplimits.json` decay rows and their generator, `clientkeys` rows and decoder, `ua-rs` builder and tests, the `ua-*` vector readers, `selector_audit.json` | 2–2.5 |
+| WL6 | Clients and vectors: `governance_bits.json` 25–27 and sentences, `typed_ops.json`, the `wraplimits.json` decay rows and their generator, `clientkeys` rows and decoder, `ua-rs` builder and tests, the `ua-*` vector readers, `selector_audit/` | 2–2.5 |
 | WL7 | On-chain matrix rows of §11 and `coverage.json` | 1 |
 | WL8 | Docs: the rule in `token-wrappers.md` (next free CTR-TOK id) and its `decisions.md` entry with the owner's answers (R9–R11 included), bits 25–27 in the governance docs, the node row in `job-api.md` and `submit-lanes.md`, the disclosure text | 0.5–1 |
 | | **Total** | **11.5–14** |

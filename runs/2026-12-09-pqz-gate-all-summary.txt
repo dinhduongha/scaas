@@ -1,0 +1,33 @@
+# pqz-core full gate on CI, all four sets: PASS (2026-12-09)
+# workflow pqz-gate.yml (ARCH-POS-26), run https://github.com/dinhduongha/scaas/actions/runs/48232654947
+# branch pqz-gate/pool-merkle on pqz-anonymity-build eec3bbed5 (the pool Merkle hash core tree with the cth/wasm-div
+# fix; plan 2026-12-08-pqz-merkle-hash, Task 10 Step 4); two parts per set (a: kat..diff, b: fnv..fuzz), one runner
+# each; every tree id n<set>-fae20b8761715f2d. 8/8 parts and the summary job success.
+# The earlier run https://github.com/dinhduongha/scaas/actions/runs/48211574433 on 706fc2a36 (Task 10's pinned tree)
+# failed only at cth, part cth/wasm-div, in part a of n2048-kmax1024, n2304-kmax4096 and n2560-kmax16384 (n2816-kmax65536
+# has no PQZH and skips cth): "wasm_div: 3 function(s) with a 64-bit div / rem, 1 outside the public list",
+# pqzh_ligero::ligero::verify_circuit {'i64.div_u': 1} (spike C's eta_pow, 5e0347ebe). Fix 90c8d4cd1: verify_circuit's
+# omega_n by fft::root, no 64-bit division, no transcript or proof change; its mutants eec3bbed5. In this run each of
+# those three sets' cth/wasm-div reads "wasm_div: 2 function(s) with a 64-bit div / rem, 0 outside the public list".
+# The commits after eec3bbed5 touch no gated path (git diff --name-only eec3bbed5..bdffeaf2a: pqz-core/nethermind/runs
+# records, pqz-core/nethermind/Nethermind.Pqz/SelfTest.cs, the L0/L1 plan): 9cedaf5f7 plugin library pins, d3aac8d0a
+# plan, 458ebf67d --dry record, bdffeaf2a Task 30 Step 1's timed-run record.
+# Per-step logs are in the run's artifacts; nothing local is committed. Cell: rc, parts ok (time).
+
+step | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+--- | --- | --- | --- | ---
+kat | 0 (0h0m24s) | 0 (0h0m26s) | 0 (0h0m26s) | 0 (0h0m29s)
+tbox | 0 (0h2m6s) | 0 (0h1m39s) | 0 (0h2m28s) | 0 (0h2m50s)
+sv | 0 (0h3m54s) | 0 (0h3m50s) | 0 (0h5m15s) | 0 (0h7m38s)
+ct | 0 (0h26m31s) | 0 (0h20m27s) | 0 (0h33m28s) | 0 (0h48m50s)
+cth | 0, 2 ok (0h7m38s) | 0, 2 ok (0h6m43s) | 0, 2 ok (0h8m52s) | skipped (no PQZH in the set)
+ub | 0 (0h0m56s) | 0 (0h0m45s) | 0 (0h1m6s) | 0 (0h1m9s)
+diff | 0, 3 ok (1h12m17s) | 0, 3 ok (1h10m37s) | 0, 3 ok (1h51m16s) | 0, 3 ok (2h16m5s)
+fnv | 0, 3 ok (0h4m59s) | 0, 3 ok (0h9m10s) | 0, 3 ok (0h6m34s) | 0, 4 ok (0h19m8s)
+vectors | 0, 10 ok (0h12m34s) | 0, 10 ok (0h28m43s) | 0, 10 ok (0h18m28s) | 0, 8 ok (0h39m19s)
+ffi | 0, 5 ok (0h6m57s) | 0, 5 ok (0h15m41s) | 0, 5 ok (0h8m38s) | 0, 5 ok (0h11m47s)
+rust | 0, 25 ok (0h27m26s) | 0, 25 ok (0h54m37s) | 0, 25 ok (0h38m42s) | 0, 25 ok (1h10m27s)
+cargo | 0, 3 ok (0h3m40s) | 0, 3 ok (0h8m32s) | 0, 3 ok (0h4m33s) | 0, 1 ok (0h0m2s)
+xcheck | 0, 2 ok (0h0m58s) | 0, 1 ok (0h0m20s) | 0, 1 ok (0h0m11s) | skipped (no PQZH in the set)
+fuzz | 0, 13 ok (0h30m40s) | 0, 13 ok (0h45m33s) | 0, 13 ok (0h34m12s) | 0, 13 ok (0h20m49s)
+gate | PASS | PASS | PASS | PASS

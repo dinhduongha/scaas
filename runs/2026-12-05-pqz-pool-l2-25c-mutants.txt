@@ -1,0 +1,7 @@
+# 25c mutants at commit 1e730aecb (name | outcome | test)
+rk-entries-inside-pop | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKemRegister.t.sol --match-test test_entriesOutsidePop
+rk-registrationof-returns-entries | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKemRegister.t.sol --match-test test_registrationOf_returnsEntriesEmpty
+rk-two-per-family | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKemRegister.t.sol --match-test test_badEntry_revertsWholeRegistration
+rk-refusal-does-not-revert-registration | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/PaymentKemRegister.t.sol --match-test test_badEntry_revertsWholeRegistration
+aux-decode-drops-field | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryRoom.t.sol --match-test test_registrationOf_oldFieldsEqualPreSplit
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

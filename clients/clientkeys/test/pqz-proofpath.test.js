@@ -9,7 +9,15 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { pqzOwnTag, pqzMemoHash, pqzDebitRecordOf, pqzBlobTailOf, pqzDebitProofOf, TYPED_OPS } from "../src/evm.js";
+import {
+  pqzOwnTag,
+  pqzMemoHash,
+  pqzDebitRecordOf,
+  pqzEntryPtrOf,
+  pqzBlobTailOf,
+  pqzDebitProofOf,
+  TYPED_OPS,
+} from "../src/evm.js";
 import { pqzKeySeed } from "../src/pq.js";
 import { seedFromWords } from "../src/seed.js";
 import { hex, fromHex, utf8ToBytes, concatBytes } from "../src/bytes.js";
@@ -30,14 +38,17 @@ const STATES = [
 
 test("ownTag: the KAT rows, recomputed here with HKDF-SHA256 then HMAC-SHA256 (label PQZ/owntag/v1, empty salt)", () => {
   const seed = seedFromWords(KAT.mnemonic);
-  assert.equal(KAT.ownTag.length, 3);
+  // owner 2026-12-02 (final): a fourth row with a counter above 2^32, the counter the full 32-byte word
+  assert.equal(KAT.ownTag.length, 4);
+  assert.ok(BigInt(KAT.ownTag[3].sendCounter) > 1n << 32n, "a counter above 2^32");
   for (const r of KAT.ownTag) {
     assert.equal(r.label, "PQZ/owntag/v1");
     assert.equal(r.seed32, hex(pqzKeySeed(seed, 0, 0, r.version)), `the version ${r.version} seed`);
     const key = hkdf(sha256, fromHex(r.seed32), new Uint8Array(0), utf8ToBytes("PQZ/owntag/v1"), 32);
-    const be32 = fromHex(BigInt(r.sendCounter).toString(16).padStart(8, "0"));
-    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), be32, fromHex(r.ctHash));
-    assert.equal(msg.length, 32 + 20 + 32 + 4 + 32);
+    // the counter as the statement word H_SEND_COUNTER: 32 bytes, big-endian (owner 2026-12-02, final)
+    const ctr = fromHex(BigInt(r.sendCounter).toString(16).padStart(64, "0"));
+    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), ctr, fromHex(r.ctHash));
+    assert.equal(msg.length, 32 + 20 + 32 + 32 + 32);
     assert.deepEqual(
       [r.key, r.message, r.ownTag],
       [hex(key), hex(msg), hex(hmac(sha256, key, msg))],
@@ -53,7 +64,7 @@ test("ownTag: the KAT rows, recomputed here with HKDF-SHA256 then HMAC-SHA256 (l
   assert.notEqual(KAT.ownTag[0].ownTag, KAT.ownTag[1].ownTag);
 });
 
-test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input changes it; be32 counter only", () => {
+test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input changes it; the counter a 32-byte word, no bound", () => {
   const r = KAT.ownTag[0];
   const pu = utf8ToBytes("a packed u");
   const pvf = utf8ToBytes("a packed v_f");
@@ -68,7 +79,18 @@ test("ownTag: from the packed parts, keccak256(P(u) ‖ P(v_f)); every input cha
   ]) {
     assert.notEqual(pqzOwnTag({ ...r, [k]: v }).ownTag, r.ownTag, k);
   }
-  assert.throws(() => pqzOwnTag({ ...r, sendCounter: 2n ** 32n }), /be32/);
+  // owner 2026-12-02 (final): no width conversion or bound below the word: 2^32 and 2^64 - 1 are counters like any other
+  for (const c of [2n ** 32n, 2n ** 64n - 1n]) {
+    const t = pqzOwnTag({ ...r, sendCounter: c });
+    const word = fromHex(c.toString(16).padStart(64, "0"));
+    const msg = concatBytes(fromHex(r.chainUid), fromHex(r.token), fromHex(r.fromUA), word, fromHex(r.ctHash));
+    assert.equal(t.message, hex(msg), `counter ${c}: the 32-byte word`);
+    assert.notEqual(
+      t.ownTag,
+      pqzOwnTag({ ...r, sendCounter: c & 0xffffffffn }).ownTag,
+      `counter ${c}: not its low 32 bits`,
+    );
+  }
   assert.throws(() => pqzOwnTag({ ...r, token: "0x" + "11".repeat(32) }), /20 bytes/);
 });
 
@@ -140,13 +162,22 @@ test("state.json (four sets, T-41): release 3h; every debit record decodes from 
   }
 });
 
-test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ u8(n), read from the last byte, and R before P(v_f)", () => {
+test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ origin ‖ u8(n), read from the last byte, and R before P(v_f)", () => {
   for (const st of STATES) {
     const ns = new Set();
     for (const t of st.tails) {
       const x = pqzBlobTailOf(t.code);
       assert.deepEqual([x.ownTag, x.kv.map(String), x.n], [t.ownTag, t.kv.map(String), t.n], `${st.set} ${t.name}`);
       assert.equal(x.dataLen - x.tailLen - t.vp, t.rLen, `${st.set} ${t.name}: R ends where P(v_f) starts`);
+      // PFS-0003: the debit the blob's entry is of; a blob that credits nobody has none, and a code without it is refused
+      const e = st.entries.find((e) => e.entryPtr.slice(-40) === t.blob.slice(2));
+      assert.equal(x.origin === null, t.n === 0, `${st.set} ${t.name}`);
+      // one tail (the rotated leg's) is of no entry row
+      if (e) {
+        const of = { kind: 1, fromUA: e.fromUA, sendCounter: BigInt(e.sendCounter), length: 41 };
+        assert.deepEqual(x.origin, of, `${st.set} ${t.name}`);
+        assert.throws(() => pqzBlobTailOf(t.code.slice(0, -84) + t.code.slice(-2)), /BLOB_ORIGIN/);
+      }
       ns.add(t.n);
     }
     assert.ok(ns.has(0) && ns.has(1) && ns.has(2), `${st.set}: a burn (n 0), op 1 with and without the auditor`);
@@ -158,6 +189,51 @@ test("state.json (four sets, T-41): every op blob's tail ownTag ‖ kv ‖ u8(n)
       st.tails.some((t) => BigInt(t.ownTag) !== 0n),
       `${st.set}: a non-zero ownTag`,
     );
+  }
+});
+
+test("entry_pointer_numbers: the versions of a landing above the blob's address, and nothing above the fee's flag", () => {
+  const zero = { termsVersion: 0, minAmtVersion: 0, feeFloorsVersion: 0, verifierFeeVersion: 0, publicFee: false };
+  for (const st of STATES) {
+    for (const e of st.entries) {
+      const blob = "0x" + e.entryPtr.slice(-40);
+      assert.deepEqual(pqzEntryPtrOf(e.entryPtr), { blob, ...zero }, `${st.set} ${e.name}: no taxed payment`);
+    }
+  }
+  const blob = "0x" + "5b".repeat(20);
+  const word = (flag) => "0x000000" + flag + "0004" + "0003" + "0002" + "0101" + blob.slice(2);
+  const want = { blob, termsVersion: 257, minAmtVersion: 2, feeFloorsVersion: 3, verifierFeeVersion: 4 };
+  assert.deepEqual(pqzEntryPtrOf(word("01")), { ...want, publicFee: true });
+  assert.deepEqual(pqzEntryPtrOf(word("00")), { ...want, publicFee: false });
+  for (const bad of [word("02"), "0x01" + word("01").slice(4)]) assert.throws(() => pqzEntryPtrOf(bad), /ENTRY_PTR/);
+});
+
+test("tail_reader_refuses_fee_blob: only the record's part tells a taxed payment's fee blob from an op blob", () => {
+  const [U, V, O] = [160, 16, 1648];
+  const fill = (n, b) => new Uint8Array(n).fill(b);
+  const kv = (...v) => {
+    const origin = concatBytes(fill(32, 0xbb), Uint8Array.of(0, 0, 0, 0, 0, 0, 0, 6, 1));
+    return concatBytes(...v.map((x) => Uint8Array.of(0, 0, 0, 0, 0, 0, 0, x)), origin, Uint8Array.of(v.length));
+  };
+  for (const opening of [false, true]) {
+    // salt, u_pay, two legs with the auditor's copies and their UA, payId, [u_f], v_f, [openings], ownTag, the versions
+    const main = concatBytes(
+      fill(1, 0),
+      fill(16 + U + 4 * V + 96, 1),
+      fill(opening ? U : 0, 2),
+      fill(V, 3),
+      fill(opening ? 3 * O : 0, 4),
+      fill(32, 0xaa),
+      kv(1, 2, 3),
+    );
+    const fee = concatBytes(fill(1, 0), fill(U + 2 * V + 32 + (opening ? 2 * O : 0), 5), kv(4, 3));
+    const t = pqzBlobTailOf(main, { opening, part: 1 });
+    assert.deepEqual([t.ownTag, t.kv, t.n], ["0x" + "aa".repeat(32), [1n, 2n, 3n], 3]);
+    assert.deepEqual([t.origin.fromUA, t.origin.sendCounter], ["0x" + "bb".repeat(32), 6n]);
+    assert.equal(1 + t.vfEnd, main.length - t.tailLen - (opening ? 3 * O : 0));
+    assert.equal(pqzBlobTailOf(fee, { opening }).n, 2, "without the record it reads as a tail");
+    for (const part of [2, 2n]) assert.throws(() => pqzBlobTailOf(fee, { opening, part }), /TAX_FEE_BLOB/);
+    assert.throws(() => pqzBlobTailOf(main, { opening, part: 3 }), /part is 0, 1 or 2/);
   }
 });
 

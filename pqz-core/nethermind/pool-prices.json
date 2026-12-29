@@ -1,0 +1,20 @@
+{
+ "n2048-kmax1024": {
+  "poolAppendMdsGas": 63000,
+  "poolAppendP2Gas": 64000,
+  "poolPathMdsGas": 50000,
+  "poolPathP2Gas": 64000
+ },
+ "n2304-kmax4096": {
+  "poolAppendMdsGas": 78000,
+  "poolAppendP2Gas": 90000,
+  "poolPathMdsGas": 71000,
+  "poolPathP2Gas": 87000
+ },
+ "n2560-kmax16384": {
+  "poolAppendMdsGas": 74000,
+  "poolAppendP2Gas": 85000,
+  "poolPathMdsGas": 56000,
+  "poolPathP2Gas": 63000
+ }
+}

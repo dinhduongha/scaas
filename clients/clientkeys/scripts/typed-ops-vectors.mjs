@@ -31,6 +31,10 @@ import { recordId } from "../src/regulated.js";
 import { releaseApprovalKey } from "../src/factory.js";
 import { ecdsa, nativeSk, nativeAddr, nativeUa, be, secretOf, SECP_N, SCHEMES } from "./ua-signers.mjs";
 import * as ua from "../src/ua.js";
+import { deliveryHash } from "./zether-pool-delivery-vectors.mjs";
+import { sigmaHash } from "./zether-pool-typed-vectors.mjs";
+import { POOL_SINK } from "../src/pqz-pool.js";
+import { nestedNative, nestedTwice, innerDigests, leafAuth } from "./ua-portable-vectors.mjs";
 
 const VECTORS = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VECTORS, "typed");
@@ -76,6 +80,8 @@ const filler = (path, n) =>
 /** A filler of `type`, a field path through the struct `types`. */
 function fill(type, path, types) {
   if (type.endsWith("[]")) return [0, 1].map((i) => fill(type.slice(0, -2), `${path}.${i}`, types));
+  const fixed = /^(.*)\[(\d+)\]$/.exec(type);
+  if (fixed) return Array.from({ length: Number(fixed[2]) }, (_, i) => fill(fixed[1], `${path}.${i}`, types));
   if (types[type])
     return Object.fromEntries(types[type].map((f) => [f.name, fill(f.type, `${path}.${f.name}`, types)]));
   if (type === "bool") return true;
@@ -167,10 +173,27 @@ const ROW = {
   ZetherSetRollOverMode: { mode: 1 },
   PqzAuth: {
     op: 1,
+    auditorCheck: 1,
     chainId: contexts.A.chainId,
     token: CONTRACT.pqz,
     registry: contexts.A.registry,
     chainUid: contexts.A.chainUid,
+  },
+  // PTX-0032: op 16, class 1 at 5 % to 10 % with a floor and a cap (T2) and a hidden fee leg: the four words are pairwise
+  // distinct, so a client that swaps two of them has another digest
+  PqzTaxAuth: {
+    op: 16,
+    chainId: contexts.A.chainId,
+    token: CONTRACT.pqz,
+    registry: contexts.A.registry,
+    chainUid: contexts.A.chainUid,
+    amount: 0,
+    taxRateLo: 50000,
+    taxFloor: 5,
+    taxRateHi: 100000,
+    taxCap: 700,
+    taxClass: 1,
+    auditorCheck: 2,
   },
   UAPayeeFee: {
     payment: pay(hex(nativeUa), padId("0x0000000000000000000000000000000000005409")),
@@ -187,6 +210,16 @@ const ROW = {
   UAPayUnderMandate: { entryRef: META_ID },
   UASetTaxRate: { ratePpm: 50000 },
   UASetTaxRecipient: { taxRecipient: padId("0x00000000000000000000000000000000000007a0") },
+  // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
+  UASetConfTaxClass: { taxClass: 1, taxMode: 2, rateMinPpm: 50000, rateMaxPpm: 100000, capped: true, floor: 0 },
+  UARetireConfTaxClass: { taxClass: 1 },
+  UASetConfMinAmt: { minAmt: 1000 },
+  UASetConfFeeFloors: { feeRatePpm: 1000, feeFloor: 0 },
+  UASetConfTaxAccount: { account: padId("0x00000000000000000000000000000000000007a1") },
+  UASetTaxAccountOf: {
+    seller: padId("0x00000000000000000000000000000000000007a2"),
+    account: padId("0x00000000000000000000000000000000000007a1"),
+  },
   // group 3f (T46): a native EOA as the next verifier (no registration needed, spec §4.1)
   UAPqzSetVerifier: { next: padId("0x5ca00000000000000000000000000000000000f1") },
   // group 3h (T61): LOG
@@ -247,6 +280,34 @@ const RELEASE_3H = new Set([
   "UAPqzUnshieldUnwrap",
 ]);
 for (const n of RELEASE_3H) ROW[n] = { ...ROW[n], mode: 0, fee: 0 };
+// ABS-0010: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
+for (const [n, auditorCheck] of [
+  ["UAPqzTransferSingle", 1],
+  ["UAPqzTransferSingleCompact", 0],
+  ["UAPqzTransfer", 2],
+  ["UAPqzTransferCompact", 1],
+])
+  ROW[n] = { ...ROW[n], auditorCheck };
+// PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` (BUNDLE: no memo) with a well-formed ML-KEM
+// delivery (PQP-0081: 1600, 133, 81 bytes); the relayer and the fee recipient unbound at fee 0 (mode 0), as op 1's rows
+ROW.UAPqzPoolDepositHidden = {
+  args: { ...COMMIT_REVEAL, toUA: POOL_SINK },
+  delivery: {
+    kemScheme: 1,
+    kemCt: filler("UAPqzPoolDepositHidden.delivery.kemCt", 1600),
+    sealedNote: filler("UAPqzPoolDepositHidden.delivery.sealedNote", 133),
+    creatorMemo: filler("UAPqzPoolDepositHidden.delivery.creatorMemo", 81),
+  },
+  mode: 0,
+  fee: 0,
+};
+// PTX-0030: the taxed confidential payment's relayed form, class 1 with `PqzTaxAuth`'s four tax words; the relayer and the fee recipient unbound at fee 0
+ROW.UAPqzPayWithTax = {
+  args: { ...COMMIT_REVEAL, taxClass: 1, taxRateLo: 50000, taxFloor: 5, taxRateHi: 100000, taxCap: 700 },
+  auditorCheck: 2,
+  mode: 0,
+  fee: 0,
+};
 // The three-key model (CTR-PQZ-0038, -0040, -0041): `PqzTransferArgs` gains `uFrom` and the two openings (the two single-transfer rows
 // move), and the holder's `PqzRollOver` is new; those rows are tagged `"release": "three-keys"`.
 const RELEASE_3K = new Set(["UAPqzTransferSingle", "UAPqzTransferSingleCompact", "PqzRollOver"]);
@@ -318,6 +379,26 @@ const LISTED = [
 ROW.UASetAllowed = { accounts: LISTED, on: true };
 ROW.UASetDenied = { accounts: LISTED, on: true, mode: 0, fee: 0 };
 ROW.UAEnableFeature = { bit: 9 };
+// CTR-GOV-0034: the two pool exclusions, each array at its full length with distinct members (32 `path` digests, 32 `siblings`
+// words: the order and every member signed); both leave the relayer and the fee recipient unbound at fee 0 (mode 0): 0 in
+// the message, as `MetaTxLib.canon` hashes them, and test/typed-ops.test.js signs them again with a non-zero value in both.
+ROW.UAPqzPoolExclude = {
+  depositNo: 3,
+  path: Array.from({ length: 32 }, (_, i) => ({
+    w0: BigInt(hex(hash(`UAPqzPoolExclude.path.${i}.w0`))).toString(),
+    w1: BigInt(hex(hash(`UAPqzPoolExclude.path.${i}.w1`))).toString(),
+  })),
+  mode: 0,
+  fee: 0,
+};
+ROW.UAZetherPoolExclude = { mode: 0, fee: 0 };
+// ZTX-0020: relayed at fee 0 with the relayer and the fee recipient unbound (0 in the message, as `MetaTxLib.canon` hashes them); its
+// `unbound` sends both non-zero
+ROW.UAZetherPayWithTax = { mode: 0, fee: 0, auditorCheck: 2 };
+// ABS-0015: `auditorCheck` 0 the list, 1 the sender's assignment, 2 the recipient's: each value on a row
+ROW.UAZetherTransferSingle = { auditorCheck: 1 };
+ROW.UAZetherTransfer = { auditorCheck: 0 };
+ROW.UAZetherTransferCompact = { auditorCheck: 1 };
 // CTR-GOV-0028 (owner 2026-11-13): every admin op of a token, the DEX or a registry names the target's chain word, context A's
 // (the router rows run there), as `UATransferAdmin` does
 // owner 2026-11-13 (renounceRole carries the chain word too): `UARenounceRole`, a holder's own, likewise
@@ -346,6 +427,22 @@ for (const n of [
 ROW.UASetAuditorKey = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.UASetAuditorUA = { epoch: 1, chainUid: contexts.A.chainUid };
 ROW.AuditorConsent = { token: CONTRACT.pqz, auditor: hex(nativeUa), epoch: 1, chainUid: contexts.A.chainUid };
+// The auditor list (ABS-0003 to ABS-0006): the seven router ops of bit 32; `UAEnableAuditor` leaves the relayer and the fee recipient
+// unbound (mode 0). `AuditorListConsent` is typed under the token's domain, as `AuditorConsent`.
+ROW.UAEnrolAuditorUA = { chainUid: contexts.A.chainUid };
+ROW.UAEnrolAuditorKey = { chainUid: contexts.A.chainUid };
+ROW.UAEnableAuditor = { chainUid: contexts.A.chainUid, mode: 0 };
+ROW.UADisableAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditor = { chainUid: contexts.A.chainUid };
+ROW.UASetUaAuditorGroup = { chainUid: contexts.A.chainUid };
+ROW.UASetGroupAuditor = { chainUid: contexts.A.chainUid };
+// `keyVersion` (ABS-0006): the auditor's key version on PQZ; on Zether 0, the UA being the key (the `zether` domain's own message)
+ROW.AuditorListConsent = {
+  token: CONTRACT.pqz,
+  auditor: hex(nativeUa),
+  keyVersion: 3,
+  chainUid: contexts.A.chainUid,
+};
 // the consent signatures (plan A7): a native and a derived signer, each over the `AuditorConsent` naming its own UA, under
 // `PURPOSE_AUDITOR_CONSENT` (`UASig` for `requireAuthorized`): the native id's ECDSA over the registry's `uaAuthDigest` (context A,
 // generation 1), a secp256k1 UA's over `uaMessage(0x0108, purpose, digest)`
@@ -406,8 +503,53 @@ function consentRows(op, at) {
     },
   };
 }
+// CLI-SGN-0088: a struct signed by an `msig` with `msig` members, one of nested.json's (it registers them, each slot accepted): the
+// member message of each level, a native leaf over the registry's `UAAuth` (context A, generation 1). `PqzTaxAuth` (PTX-0042): two
+// `msig` slots, the unsplit form's id at n2304-kmax4096, `bodyHash` and `proofHash` the hashes of the row's `body` and `proof`.
+const MSIG_ROW = {
+  UACancelNonce: { kind: "token", s: nestedNative, purpose: ua.purposeTag("metatx") },
+  PqzTaxAuth: {
+    kind: "pqz",
+    s: nestedTwice,
+    purpose: keccak_256(utf8ToBytes("scaas.ua.purpose.pqz-tax-auth.v1")),
+    bytes: { body: filler("msig.PqzTaxAuth.body", 96), proof: filler("msig.PqzTaxAuth.proof", 64) },
+    message: {
+      opTag: hex(keccak_256(utf8ToBytes("SCAAS-PQZ-OP-TRANSFER-TAX-V1"))),
+      psid: hex(keccak_256(utf8ToBytes("scaas/pqz/lnp22/mlwe-d64k36-q46l4/tax-v1"))),
+      to: "0x" + "00".repeat(32),
+      recipient: "0x" + "00".repeat(32),
+    },
+  },
+};
+function msigRow({ s, purpose, bytes = {}, message = {} }, op, at, base) {
+  const hashes = Object.fromEntries(
+    Object.entries(bytes).map(([k, b]) => [`${k}Hash`, hex(keccak_256(typeof b === "string" ? fromHex(b) : b))]),
+  );
+  const td = OP_BUILDERS[`${op.builder}TypedData`]({
+    ...at,
+    message: { ...base, from: hex(s.ua), ...message, ...hashes },
+  });
+  const digest = hashTypedData(td);
+  const msg = ua.uaMessage(0x0120, purpose, digest);
+  const md = ua.memberDigest(s.ua, msg);
+  return {
+    ua: hex(s.ua),
+    keyData: hex(s.keyData),
+    inner: s.members.filter((m) => m.kind === 0x0120).map((m) => ({ ua: hex(m.ua), keyData: hex(m.keyData) })),
+    purposeTag: hex(purpose),
+    message: td.message,
+    ...bytes,
+    digest: hex(digest),
+    uaMessage: hex(msg),
+    memberDigest: hex(md),
+    innerDigests: innerDigests({ memberDigest: hex(md) }, s),
+    uaSig: ua.uaSig({ members: s.memberList(md, digest, [0, 1], leafAuth) }),
+  };
+}
 ROW.UASetMaxSupply = { maxSupply: 1000000000, mode: 0, fee: 0 };
 ROW.UASetMaxWrapSupply = { maxWrapSupply: 500000000, mode: 0, fee: 0 };
+// CTR-GOV-0038: the role-holder level, a contract only; the relayer and the fee recipient unbound at fee 0 (mode 0), as above
+ROW.UASetRoleHolderLevel = { level: 2, mode: 0, fee: 0 };
 // The Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder, `UASetWrapLimits` and the two
 // cap setters name the target's chain word too, context A's
 for (const n of [
@@ -430,6 +572,12 @@ for (const n of [
   "UARevokeOrder",
   "UASetTaxRate",
   "UASetTaxRecipient",
+  "UASetConfTaxClass",
+  "UARetireConfTaxClass",
+  "UASetConfMinAmt",
+  "UASetConfFeeFloors",
+  "UASetConfTaxAccount",
+  "UASetTaxAccountOf",
   "UASetProofStore",
   "UAOperatorTransfer",
   "UASetWrapLimits",
@@ -438,9 +586,81 @@ for (const n of [
   "UASetDenied",
   "UASetMaxSupply",
   "UASetMaxWrapSupply",
+  "UASetRoleHolderLevel",
+  "UAPqzPoolExclude",
+  "UAZetherPoolExclude",
 ]) {
   ROW[n] = { ...ROW[n], chainUid: contexts.A.chainUid };
 }
+
+// ZAP-0017 (zether-pool L2 Task 17): a public deposit of 1,000 with a well-formed `LINEAGE` delivery (ML-KEM, no creator memo);
+// `deliveryHash` is the delivery's (ZAP-0055), which the call takes unsigned (`extra.delivery`); `rightPair` a field element
+const POOL_DELIVERY = {
+  kemScheme: 1,
+  kemCt: filler("delivery.kemCt", 1600),
+  sealedNote: filler("delivery.sealedNote", 93),
+  creatorMemo: "0x",
+};
+ROW.ZetherPoolDepositPublic = {
+  chainUid: contexts.A.chainUid,
+  denomination: 1000,
+  rightPair: hex(be(0x5eedn, 32)),
+  nonce: 0,
+  deliveryHash: deliveryHash({
+    ...POOL_DELIVERY,
+    kemCt: fromHex(POOL_DELIVERY.kemCt),
+    sealedNote: fromHex(POOL_DELIVERY.sealedNote),
+    creatorMemo: fromHex(POOL_DELIVERY.creatorMemo),
+  }),
+};
+const field = (f) => ({ type: f.split(" ")[0], name: f.split(" ")[1] });
+// ZAP-0015 (zether-pool L2 Task 18): a hidden deposit with the same delivery; the call takes the two proofs, the Σ link and the
+// delivery unsigned (`extra`), the struct signs their hashes (`sigmaHash` the ABI encoding's, ZAP-0039) and the delivery's
+const POOL_HIDDEN = {
+  transferProof: filler("hidden.transferProof", 160),
+  sigma: fill("ZetherPoolSigma", "hidden.sigma", {
+    G1: TYPED_OPS.ZetherPoolDepositHidden.types.G1,
+    ZetherPoolSigma: [
+      "G1 cCp",
+      "G1 a1",
+      "G1 a2",
+      "uint256 zV",
+      "uint256 zS",
+      "uint256 zR0",
+      "uint256 zR1",
+      "Pok pok",
+    ].map(field),
+    Pok: ["G1 a", "uint256 zV", "uint256 zR0", "uint256 zR1"].map(field),
+  }),
+  depositProof: filler("hidden.depositProof", 96),
+  delivery: POOL_DELIVERY,
+};
+ROW.ZetherPoolDepositHidden = {
+  statement: { chainUid: contexts.A.chainUid, deliveryHash: ROW.ZetherPoolDepositPublic.deliveryHash },
+  transferProofHash: hex(keccak_256(fromHex(POOL_HIDDEN.transferProof))),
+  sigmaHash: sigmaHash(POOL_HIDDEN.sigma),
+  depositProofHash: hex(keccak_256(fromHex(POOL_HIDDEN.depositProof))),
+};
+// ZAP-0022 (zether-pool L2 Task 20): a ragequit; the call takes the proof unsigned (`extra`), the struct signs its hash
+const POOL_RAGEQUIT = { proof: filler("ragequit.proof", 1984) };
+ROW.ZetherPoolRagequit = {
+  statement: { chainUid: contexts.A.chainUid },
+  proofHash: hex(keccak_256(fromHex(POOL_RAGEQUIT.proof))),
+};
+// ZAP-0026 (zether-pool L2 Task 23): an ASP root, signed by the pool's `aspUA`; `root` a field element, `seq` the first
+ROW.ZetherPoolAspRoot = { chainUid: contexts.A.chainUid, root: hex(be(0xa5n, 32)), seq: 1 };
+// ZPX-0003 (pool taxed payment): the taxed withdraw's context with both envelopes; its second row, `withoutEnvelopes`, has none
+// (both versions and `envHash` 0)
+ROW.ZetherPoolPayWithTaxCtx = {
+  p: {
+    chainUid: contexts.A.chainUid,
+    taxRateLo: 100000,
+    taxRateHi: 100000,
+    kemVersionPayee: 3,
+    kemVersionTax: 8,
+    taxClass: 1,
+  },
+};
 
 function sample(name, op) {
   const own = {};
@@ -478,7 +698,8 @@ function extraOf(name, td, at) {
   // group 3g: a per-kind row (`UAPqzRollOver`) by its struct (`UARollOver`): the rollover takes no `pqzAuth`. Group 3f (T46):
   // the six PQZ entries take the verdict last, the empty one here (a PRECOMPILE token); the router's `UAPqz*Verifier` neither.
   const base = (TYPED_OPS[name]?.primary ?? name).replace(/^UA/, "");
-  if (/^Pqz(Transfer|Unshield)/.test(base)) return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
+  if (/^Pqz(Transfer|Unshield|PoolDepositHidden|PayWithTax)/.test(base))
+    return { pqzAuth: PQZ_AUTH, pqzVerdict: EMPTY_PQZ_VERDICT };
   if (base === "RollOverSigned" || base === "SetRollOverMode") return { ownerSig: OWNER_SIG };
   if (base === "PayeeFee") {
     return {
@@ -489,8 +710,12 @@ function extraOf(name, td, at) {
   if (base === "PayWithTax" || base === "PayUnderMandate") return { meta: META };
   if (base === "CreateToken" || base === "CreateDex") return { initArgs: INIT_ARGS };
   if (base === "CreateInstance") return { initCall: INIT_CALL };
-  if (base === "SetAuditorKey") return { pop: filler("pop", 160) };
-  if (base === "SetAuditorUA") return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
+  if (base === "SetAuditorKey" || base === "EnrolAuditorKey") return { pop: filler("pop", 160) };
+  if (base === "ZetherPoolDepositPublic") return { delivery: POOL_DELIVERY };
+  if (base === "ZetherPoolDepositHidden") return POOL_HIDDEN;
+  if (base === "ZetherPoolRagequit") return POOL_RAGEQUIT;
+  if (base === "SetAuditorUA" || base === "EnrolAuditorUA")
+    return { consent: { keyData: "0x", signature: filler("consent", 65), members: [] } };
   return undefined;
 }
 
@@ -528,9 +753,11 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
     const kind = KIND[dn];
     const at = { name: dn, contract: CONTRACT[kind], chainId: contexts.A.chainId, chainUid: contexts.A.chainUid };
     const plan = relay && buildRelayFee({ ...relay, name: dn, token: CONTRACT[kind] }).payment(callData);
-    // `AuditorConsent` names the token it is for: each domain's message names that domain's own contract (its `message` and
+    // the two auditor consents name the token they are for: each domain's message names that domain's own contract (its `message` and
     // `structHash` on the domain; the op's are the last domain's, `pqz`)
-    const own = name === "AuditorConsent" ? { ...message, token: at.contract } : message;
+    const consent = name === "AuditorConsent" || name === "AuditorListConsent";
+    const version = name === "AuditorListConsent" && kind === "zether" ? { keyVersion: 0 } : {};
+    const own = consent ? { ...message, token: at.contract, ...version } : message;
     const td = plan ? plan.typedData : OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: own });
     row.message = td.message;
     row.structHash = hex(hashStruct(td.types, op.primary, td.message));
@@ -548,8 +775,14 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
       Object.assign(d, { abi, selector: hex(keccak_256(utf8ToBytes(abi)).subarray(0, 4)), calldata: hex(data) });
       if (extra) d.extra = extra;
     }
-    if (name === "AuditorConsent")
-      Object.assign(d, { message: td.message, structHash: row.structHash, consent: consentRows(op, at) });
+    if (consent) Object.assign(d, { message: td.message, structHash: row.structHash });
+    if (name === "AuditorConsent") d.consent = consentRows(op, at);
+    if (name === "ZetherPoolPayWithTaxCtx") {
+      const p = { ...message.p, kemVersionPayee: 0, kemVersionTax: 0 };
+      const none = OP_BUILDERS[`${op.builder}TypedData`]({ ...at, message: { ...message, p, envHash: NO_ID } });
+      const structHash = hex(hashStruct(none.types, op.primary, none.message));
+      d.withoutEnvelopes = { message: none.message, structHash, digest: hex(hashTypedData(none)) };
+    }
     if (plan)
       Object.assign(d, {
         router: ROUTER,
@@ -558,6 +791,12 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
         lane: String(plan.lane),
         routerCalldata: hex(plan.calldata(signature)),
       });
+    // CTR-GOV-0038, ZTX-0020: the same row as a relayer sends it, a non-zero unbound `relayer` and `feeRecipient` in the envelope: one digest
+    if (name === "UASetRoleHolderLevel" || name === "UAZetherPayWithTax") {
+      const sent = { ...td.message, relayer: RELAYER, feeRecipient: FEE_TO };
+      d.unbound = { message: sent, calldata: hex(op.call({ ...td, message: sent }, signature, extra).data) };
+    }
+    if (MSIG_ROW[name]?.kind === kind) d.msig = msigRow(MSIG_ROW[name], op, at, message);
     row.domains[kind] = d;
   }
   // round 3r (spec §5.6): the factory's key of the approved release, checked on the factory by FactoryAdmin.t.sol
@@ -569,7 +808,7 @@ for (const [name, op] of Object.entries(TYPED_OPS)) {
 const out = {
   note:
     "Generated by clients/clientkeys/scripts/typed-ops-vectors.mjs (src/evm.js, @noble/curves 2.4.0); never edit by hand. " +
-    "typed-signing C1: one row per signed struct. `structHash` is domain-free (but `AuditorConsent`'s, which names its token: each " +
+    "typed-signing C1: one row per signed struct. `structHash` is domain-free (but `AuditorConsent`'s and `AuditorListConsent`'s, which name their token: each " +
     "of its domains carries its own `message` and `structHash`, the op's being the `pqz` domain's); `domains.<kind>` per contract kind " +
     "(`token` SCaaS MetaToken, `zether` SCaaS ZetherToken, `pqz` SCaaS PqzToken, `wallet` SCaaS MandateWallet, `account` " +
     "SCaaS SmartKeyAccount, `dex` SCaaS Dex, `gov_router` SCaaS GovernanceRouter) on context A of structures.json. `signature` is a native ECDSA over `digest` by " +
@@ -577,9 +816,16 @@ const out = {
     "(`UA*` rows, ua-mtx-merge CTR-MTX-30: one signed entry per operation; the address rows of merged ops are in " +
     "vectors/typed/legacy/ua-mtx-merge/), `bytes` on the address entries left (the five wraps, `SmartKeyAccount`), " +
     "`AccountSig{0, [], signature}` on the account's own entries. An unbound `relayer` / `feeRecipient` is 0 in the message, " +
-    "as the contract hashes it. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
+    "as the contract hashes it; `UASetRoleHolderLevel`'s and `UAZetherPayWithTax`'s `unbound` is the row sent with both non-zero, under the same digest and signature. Field values not set by the generator are fillers (keccak256 of the field path), not valid " +
     "proofs or ciphertexts. `extra`: what the entry takes unsigned (`meta`: the `PayMeta` a pay entry takes last, pay-meta-tax T41; " +
-    "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f). " +
+    "`pqzVerdict`: the `PqzSignedVerdict` a PQZ entry takes last, after the signature, the empty one of a PRECOMPILE token, group 3f; `delivery`: the `ZetherPoolDelivery` " +
+    "`mtxPoolDepositPublic` and `mtxPoolDepositHidden` take, its hash the signed `deliveryHash`, ZAP-55; `transferProof`, `sigma`, " +
+    "`depositProof`: what `mtxPoolDepositHidden` takes unsigned, their hashes the signed `transferProofHash`, `sigmaHash`, " +
+    "`depositProofHash`, ZAP-15; `proof`: what `mtxPoolRagequit` takes unsigned, its hash the signed `proofHash`, ZAP-22; " +
+    "`mtxPoolSetAspRoot` takes no extra, ZAP-26). `ZetherPoolPayWithTaxCtx` (ZPX-3) is a context a proof is made over, with no " +
+    "entry of its own; its domain's `withoutEnvelopes` is the second row, no envelope sent. " +
+    "`msig` (CLI-SGN-0088): the struct signed by an `msig` of vectors/ua/nested.json, " +
+    "with each level's member message. " +
     '`release: "3h"` (group 3h, pqz-proof-path spec §9.3, C9): a row of a format 3h moved (the six PQZ debits gain `ownTag`); those rows ' +
     'leave the relayer and the fee recipient unbound at fee 0 (mode 0), 0 in the message and the calldata. `release: "three-keys"` ' +
     "(spec 2026-11-13 pqz-three-keys, CTR-PQZ-38, -40, -41): `PqzTransferArgs` gains `uFrom` and the two `PqzOpening`s (the two single " +

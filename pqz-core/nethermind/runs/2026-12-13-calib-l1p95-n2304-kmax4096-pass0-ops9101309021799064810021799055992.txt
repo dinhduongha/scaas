@@ -1,0 +1,20 @@
+# dry run (2026-12-13-calib-l1p95-n2304-kmax4096-pass0-ops9101309021799064810021799055992) set n2304-kmax4096; libpqz_ffi.so /opt/pqz-calibrate/libpqz_ffi.so sha256 3bf139cbbf4a19492d4c5b6b8635ff79226764a8cf5ae2d515666051aae1502d; no clock read, no price
+
+# --pool-rows: 2 of the set's pool rows, 9:0217a990:648, 10:0217a990:55992
+| op | id | stmtLen | valid inputs | valid n | adversarial n (the key's) | wrong valid answers | peak MiB | shapes (call 14) |
+|---|---|---|---|---|---|---|---|---|
+| 9 | 0217a990 | 648 | via dearest WITHDRAW-COMMIT A1C1L1U0 p2 | 1 | 1 | 0 | 1226.445 | WITHDRAW-COMMIT A1C0L1U0 p2 basic 7825-margin unresolved: op 13 APPEND p2 |
+| 10 | 0217a990 | 55992 | via dearest WITHDRAW-HIDDEN A0C1L0U1 p2 | 1 | 1 | 0 | 1225.688 | WITHDRAW-HIDDEN A0C0L0U1 p2 basic floor-bound unresolved: op 13 APPEND p2 |
+
+| op 13 | mode | matrix | valid inputs by shape | controls | wrong answers or lengths |
+|---|---|---|---|---|---|
+| 13 | APPEND | mds | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 11 | 0 |
+| 13 | APPEND | p2 | append-31 3 (2,080 B in, 128 B out), append-32 1 (2,144 B in, 64 B out) | 11 | 0 |
+| 13 | PATH | mds | path 52 (2,144 B in, 2,048 B out) | 10 | 0 |
+| 13 | PATH | p2 | path 52 (2,144 B in, 2,048 B out) | 10 | 0 |
+| 13 | unknown selector | - | - | 16 | 0 |
+op 13: 4 mode and matrix cases, 112 valid inputs, 58 controls
+corpus inputs checked once: cheat 79 (0 wrong), forced 4 (0 wrong), honest 38 (0 wrong), merkle 112 (0 wrong), merkle-control 58 (0 wrong), negative 684 (0 wrong)
+op 15: the set's digest (8e3a5f4c4ba23a0f…, PqzSetIds.PoolSelftest 8e3a5f4c4ba23a0f…)
+pool dry: 2 rows, 976 corpus inputs, wrong answers 0, rc 0
+# image scaas/nethermind-pqz:2.2.0-l1p95-n2304-kmax4096-calib sha256:4517841ba13a1eb8e56acb83ab14bd8dfbc01c2cba93c7351a0fc5133e3843b4; host load before: 9.91 9.03 8.13, after: 12.11 9.57 8.32

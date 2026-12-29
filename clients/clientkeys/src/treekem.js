@@ -4,7 +4,7 @@
 // init chain, K, the tree wrap, the info and the marker) and §10 (replay, not followed, the compromise warning). The tree is
 // app-agnostic (owner 2026-11-23): every label and the app's derivation above K are a scope's (`treeScope`); PqChat's is
 // one instance (`PQCHAT_TREE`). The records are the tree's of src/pqchat-tree.js. The bytes of
-// smartcontracts/vectors/pqchat/tree-secrets.json; clients/ua-rs is held to them (T2).
+// smartcontracts/vectors/pqchat/tree-secrets/; clients/ua-rs is held to them (T2).
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { gcm, gcmsiv } from "@noble/ciphers/aes.js";
@@ -279,7 +279,9 @@ export function openTreeWrap(sc, { wrap, ctxId, epochId, kemPk }, key) {
  *  caller's). */
 export function createGenesis(sc, { session, kems, uaRecordOf, accepted, info, rand }) {
   // C41: a bound above 510 is a record the contract refuses: nothing built or signed (the path-less review's E-3 = C-5)
-  if ((session.pathRefreshBound ?? 0) > tr.PATH_REFRESH_BOUND_MAX) refuse("PqChatShape");
+  // ARCH-POS-0033: the size 512 or 1,024 and the bound under it, else refused likewise
+  if (!tr.TREE_SIZES.includes(session.treeLeaves)) refuse("PqChatShape");
+  if ((session.pathRefreshBound ?? 0) > tr.pathRefreshBoundMax(session.treeLeaves)) refuse("PqChatShape");
   const kemPks = session.members.map((m, i) => recordKey(m.ua, m.keyId, kems[i], uaRecordOf, accepted));
   const fields = genesisFields(session);
   const joiner0 = rand("joiner-0", 32);
@@ -489,6 +491,8 @@ export function newHome({ genesis, sig, kems, uaRecords }) {
   const tree = tr.coldTree(
     s.members.map((m) => ({ ...m, kemHash: kemHashOf(kems.get(`${m.ua}/${m.keyId}`).kemPk) })),
     s.pathRefreshBound,
+    s.groupMode === 2,
+    s.treeLeaves,
   );
   return {
     sessionId: genesis.sessionId,
@@ -660,6 +664,11 @@ const isNat = (v) => Number.isSafeInteger(v) && v >= 0;
 const notVerifiable = (e) => {
   if (e?.code === "UANotVerifiable") refuse("UANotVerifiable");
 };
+/** ARCH-POS-0033: a session of 1,024 takes no ML-DSA-87 signer on its tree records (the contract's `PqChatTreeSigner`): a
+ *  served one is a lying read. */
+function signerFits(rd, S0, signer, read) {
+  if (S0.treeLeaves > 512 && rd.uaRecordOf(hex(signer))?.kind === tr.KIND_MLDSA87) corrupt(read);
+}
 /** A record's signature for its signer's kind, as the contract's `requirePortable` judges it (F-3): a single key of each holder
  *  kind, an `msig` by its kept members over its structure at the version its `signature` (the tag) names (CTR-UA-0074, the reader
  *  rule: the reader's `uaRecordOf` gives its `versions`; never another version), WebAuthn. Returns every `[msig, version]` the
@@ -705,7 +714,8 @@ const ZERO_HASH = `0x${"00".repeat(32)}`;
  *  `accepted`: the signers' registry records): a version above 0 as `{ kemPk, sig }`, `setKemKey`'s signature over
  *  `kemRecordDigest(ua, version, kemPk)`; version 0 (C-7, ua-rs `KemRecord::Registration`) as `{ kemPk, attrs, pop }`, the
  *  registration's attributes committing to `kemPk` (in full, or by `kemPkHash`) and its proof of possession over them (the
- *  registration of a single key: no `msig` members are read, as ua-rs). A key that fails: `TreeKemRecord`. */
+ *  registration of a single key: no `msig` members are read, as ua-rs). A key that fails: `TreeKemRecord`; one the public key
+ *  check refuses (CTR-UA-0079): `KemCheck`. */
 export function recordKey(ua, keyId, rec, uaRecordOf, accepted) {
   if (!Number.isSafeInteger(keyId) || keyId < 0 || !isObj(rec) || !isHex(rec.kemPk) || b(rec.kemPk).length === 0)
     refuse("TreeKemRecord");
@@ -726,6 +736,7 @@ export function recordKey(ua, keyId, rec, uaRecordOf, accepted) {
     }
   } catch (e) {
     notVerifiable(e);
+    if (e?.code === "UAKemCheck") refuse("KemCheck"); // CTR-UA-0079: the key itself, whatever its record says
     refuse("TreeKemRecord");
   }
   return rec.kemPk;
@@ -735,8 +746,9 @@ const holds = (t, ua) => t.nodes.some((n, x) => x % 2 === 0 && n?.ua === ua);
 const leavesOf = (t, ua) => t.nodes.filter((n, x) => x % 2 === 0 && n?.ua === ua).length;
 /** The most epochs an exit may name below the head it is applied at (C9, the spec check sc-E-2). */
 export const EXIT_LAG_MAX = 16;
-/** The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4); ua-rs `EXITS_MAX` (C-6). */
-export const EXITS_MAX = tr.TREE_LEAVES_MAX + tr.TREE_ADMINS_MAX;
+/** The most exits one head keeps: each newly flags a UA with a leaf or a keyless admin (A-4); ua-rs `exits_max` (C-6): in
+ *  a session of `size` leaves (ARCH-POS-0033) `size + TREE_ADMINS_MAX`. */
+export const exitsMax = (size) => size + tr.TREE_ADMINS_MAX;
 const isPow2 = (n) => Number.isInteger(n) && n > 0 && (n & (n - 1)) === 0;
 
 /** §8 step 2, §10 steps 2, 4 and 5: the session record, the snapshot, then every record from the cold tree of the signed
@@ -754,19 +766,22 @@ function walk(sc, rd, pin = null, keep = []) {
     (r) =>
       isB32(r.creator) &&
       Array.isArray(r.members) &&
-      r.members.length <= tr.TREE_LEAVES_MAX &&
+      tr.TREE_SIZES.includes(r.treeLeaves) &&
+      r.members.length <= r.treeLeaves &&
       r.members.every((m) => isObj(m) && isB32(m.ua) && isNat(m.keyId)) &&
       Array.isArray(r.admins) &&
       isHex(r.sealedInfo) &&
       b(r.sealedInfo).length >= 1 &&
       b(r.sealedInfo).length <= TREE_INFO_MAX &&
       isNat(r.pathRefreshBound) &&
-      r.pathRefreshBound <= tr.PATH_REFRESH_BOUND_MAX &&
+      r.pathRefreshBound <= tr.pathRefreshBoundMax(r.treeLeaves) &&
       isB32(r.confirmTag),
     "sessionOf()",
   );
   const v0 = verified(sc, rd, "PqChatSession", S0, S0.creator, s.sig, "sessionOf()");
-  if (S0.groupMode !== 1) refuse("PqChatModeEntry");
+  // the two tree modes: 1, and 2 with path-less Adds (ARCH-POS-0033)
+  if (S0.groupMode !== 1 && S0.groupMode !== 2) refuse("PqChatModeEntry");
+  signerFits(rd, S0, S0.creator, "sessionOf()");
   const sid = hex(pc.sessionId(S0.creator, S0.nonce));
   const treeId = hex(tr.treeId(S0));
   const t = served(rd.treeOf(), isObj, "treeOf()");
@@ -810,7 +825,7 @@ function walk(sc, rd, pin = null, keep = []) {
     versionUp(new Map(), versions, v0, "sessionOf()");
     const cold = S0.members.map((m) => ({ ...m, kemHash: kemHashOf(kemAt(rd, m.ua, m.keyId)) }));
     try {
-      tree = tr.coldTree(cold, S0.pathRefreshBound);
+      tree = tr.coldTree(cold, S0.pathRefreshBound, S0.groupMode === 2, S0.treeLeaves);
     } catch (e) {
       // a signed member list the contract refuses (one key at two leaves): a lying read
       if (e instanceof pc.PqChatError) corrupt("sessionOf()");
@@ -918,10 +933,10 @@ function commitAt(sc, rd, a, n) {
       hex(pc.epochId(a.sid, r.author, r.nonce)) === a.ids[n] &&
       r.treeId === a.treeId &&
       isPow2(r.leaves) &&
-      r.leaves <= tr.TREE_LEAVES_MAX &&
+      r.leaves <= a.S0.treeLeaves &&
       Number.isInteger(r.leaf) &&
       r.leaf < r.leaves &&
-      len(r.removes) + len(r.adds) <= tr.TREE_CHANGES_MAX &&
+      len(r.removes) + len(r.adds) <= tr.changesMax(a.S0.treeLeaves) &&
       len(r.admins) <= tr.TREE_ADMINS_MAX &&
       len(r.nodeKeyHashes) <= Math.log2(r.leaves) &&
       len(r.wrapHashes) === len(r.adds) &&
@@ -930,10 +945,12 @@ function commitAt(sc, rd, a, n) {
       b(r.sealedInfo).length >= 1 &&
       b(r.sealedInfo).length <= TREE_INFO_MAX &&
       typeof r.pathless === "boolean" &&
+      (r.pathless === false || a.S0.groupMode === 2) &&
       isB32(r.confirmTag) &&
       [...r.removes, ...r.adds].every((x) => isObj(x) && Number.isInteger(x.leaf) && x.leaf < r.leaves),
     where,
   );
+  signerFits(rd, a.S0, ok.author, where);
   const v = verified(sc, rd, "PqChatCommit", ok, ok.author, sig, where);
   return { c, v };
 }
@@ -954,7 +971,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
     for (let m = h; m >= 0 && m >= h - EXIT_LAG_MAX; m--) if (idAt(sc, rd, a, m) === hex(r.epochId)) return m;
     return corrupt(read);
   };
-  const count = (v, read) => served(v, (x) => isNat(x) && x <= EXITS_MAX, read);
+  const count = (v, read) => served(v, (x) => isNat(x) && x <= exitsMax(a.S0.treeLeaves), read);
   const exit = (v, ok, read) =>
     served(
       v,
@@ -973,6 +990,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
     };
     named(r, read);
     if (!holds(tree, r.member) || before(r.member)) corrupt(read);
+    signerFits(rd, a.S0, r.member, read);
     versionUp(floor, versions, verified(sc, rd, "PqChatTreeLeave", r, r.member, sig, read), read);
     out.push({ ua: r.member, kind: 1 });
   }
@@ -985,7 +1003,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
         isNat(r.nonce) &&
         isB32(r.admin) &&
         Array.isArray(r.members) &&
-        r.members.length <= EXITS_MAX &&
+        r.members.length <= exitsMax(a.S0.treeLeaves) &&
         r.members.every(isB32),
       read,
     );
@@ -1007,6 +1025,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
       !before(r.admin) &&
       r.members.every((m) => (holds(tree, m) || a.admins[h].includes(m)) && !before(m));
     if (!ok) corrupt(read);
+    signerFits(rd, a.S0, r.admin, read);
     versionUp(floor, versions, verified(sc, rd, "PqChatTreeRemove", r, r.admin, sig, read), read);
     for (const m of r.members) out.push({ ua: m, kind: 2 });
   }
@@ -1016,7 +1035,7 @@ function exitsAt(sc, rd, a, h, tree, gone, versions) {
   const memberStays = tree.nodes.some((x, i) => i % 2 === 0 && x && stays(x.ua));
   if (
     goes.size !== out.length ||
-    out.reduce((sum, x) => sum + leavesOf(tree, x.ua), 0) > tr.TREE_CHANGES_MAX ||
+    out.reduce((sum, x) => sum + leavesOf(tree, x.ua), 0) > tr.changesMax(a.S0.treeLeaves) ||
     (a.admins[h].some(leafyAdmin) &&
       !a.admins[h].some((u) => leafyAdmin(u) && stays(u)) &&
       memberStays &&

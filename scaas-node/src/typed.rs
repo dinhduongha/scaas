@@ -17,9 +17,12 @@ use anyhow::{anyhow, bail, Result};
 use serde_json::{json, Map, Value};
 
 use crate::abi::IRelayFeeRouter;
+use crate::adapter::NoReading;
+use crate::mark::{self, Mark};
 use crate::metatx::{
     addr, check_mode, native, uint, MODE_RESTRICT_FEE_RECIPIENT, MODE_RESTRICT_RELAYER,
 };
+use crate::submit::MetaRef;
 
 /// The envelope after `from` (`MetaTxLib.Envelope` without it); `E` in a row's fields expands to it.
 const ENV: [&str; 7] = [
@@ -46,6 +49,9 @@ const A: &[&str] = &["account"];
 const D: &[&str] = &["dex"];
 const REG: &[&str] = &["registry"];
 const FACT: &[&str] = &["factory"];
+/// The chain's `OpenFactory` (PWR-0014): the target equals the configured `token_factory` (`guard::Rule::OpenFactory`); its one
+/// row, the unsigned `createPublicWraps`. The kind `factory` stays the `SmartKeyAccountFactory`.
+const OF: &[&str] = &["open_factory"];
 /// `PqChat` (UA-7 P17 / P32, topics spec P45): a factory kind's thirteen writes, plain rows (each record is signed in the portable
 /// domain and checked by the contract); the target is an instance of the factory's class 3 (`guard::Rule::FactoryClass`).
 const PC: &[&str] = &["pqchat"];
@@ -77,6 +83,8 @@ const NESTED: &[(&str, &str)] = &[
     ("ZetherLeg", "G1 yTo,G1 cOut,G1 cAud,G1 dAud"),
     ("ZetherMulti", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,uint256 decoyFee,G1 yFrom,G1 dOut,G1 cDeb,ZetherLeg[] legs,bytes sealedMemo"),
     ("ZetherBurn", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes32 beneficiaryUA,G1 yFrom"),
+    // ZTX-0020: the taxed payment from the confidential balance (kinds 10, 11)
+    ("ZetherTaxPay", "uint64 accSeq,uint64 sendCounter,uint256 validUntilBlock,bytes16 salt,bytes32 beneficiaryUA,G1 yFrom,G1 dOut,G1 cDeb,bytes sealedMemo,ZetherLeg net,ZetherLeg tax,ZetherLeg relayFee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax"),
     // group 3g (KV-8): every PQZ debit names its key version after `fromUA`; group 3h (pqz-proof-path spec §3.2, §10): the holder's
     // `ownTag` after `salt` (op 1, op 7) and after `beneficiaryUA` (the burn forms), a named field like every other
     // the three-key model (CTR-PQZ-0038, -0040): `uFrom` after `vAuditor`, the two sealed openings last (all empty without the opening)
@@ -84,6 +92,8 @@ const NESTED: &[(&str, &str)] = &[
     ("PqzOpening", "bytes mlkemCt,bytes32 x25519Eph,bytes sealedSeed"),
     ("PqzLeg", "bytes32 ua,bytes v,bytes vAuditor"),
     ("PqzMultiArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,uint256 decoyFee,bytes16 salt,bytes32 ownTag,bytes[] u,PqzLeg[] legs,bytes vFrom,bytes sealedMemo"),
+    // PTX-0031: the taxed confidential payment of the kinds 12 and 13
+    ("PqzPayWithTaxArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes16 salt,bytes32 ownTag,bytes vFrom,bytes uFrom,bytes sealedMemo,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes envelopePayee,uint64 kemVersionPayee,bytes envelopeTax,uint64 kemVersionTax,bytes sealedRef,bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes uFee,bytes vFee,bytes vFeeAuditor,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFeePayee,PqzOpening openingFeeAuditor"),
     ("PqzBurnArgs", "uint64 p,uint256 validUntilBlock,uint256 shieldIn,bytes32 fromUA,uint64 keyVersion,bytes32 beneficiaryUA,bytes32 ownTag,bytes u,bytes vFrom"),
     ("Unwrap", "address underlying,bytes32 recipient,uint256 amount,uint256 minOut"),
     // group 3f (spec §5.1, §11.1): the verdict the node rebuilds (never a job's), the pair every PQZ debit takes last, and a job's
@@ -105,7 +115,8 @@ const NESTED: &[(&str, &str)] = &[
     ("AccountSig", "uint256 keyIndex,bytes32[] proof,bytes signature"),
     ("SubjectKey", "uint8 kind,bytes32 x,bytes32 y,bytes32 rpIdHash,bytes32 originHash"),
     ("KemKey", "uint8 scheme,bytes mlkemEk,bytes32 x25519"),
-    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash"),
+    ("UAPaymentKemAttr", "uint8 family,uint64 version,KemKey kem,UASig sig"),
+    ("UAAttrs", "bytes pqzKey,bytes32 pqzPopHash,KemKey kem,bytes32 kemPkHash,UAPaymentKemAttr[] paymentKems"),
     ("MsigMember", "uint16 kind,bytes32 id,uint16 weight"),
     ("MsigStructure", "uint16 threshold,MsigMember[] members"),
     ("WebAuthnKey", "bytes32 x,bytes32 y,bytes32 rpIdHash"),
@@ -129,6 +140,34 @@ const NESTED: &[(&str, &str)] = &[
     // group 3l (wrap limits spec 2026-11-10 §6, §9): a leg's limits, the router's `UASetWrapLimits` takes an array of them
     ("WrapLimit", "uint24 perUser,uint64 tokenWide,uint32 period"),
     ("WrapLegLimits", "address underlying,uint8 unitExp,uint16 decayDays,WrapLimit wrapShort,WrapLimit wrapLong,WrapLimit unwrapShort,WrapLimit unwrapLong"),
+    // CTR-GOV-0034: a digest of the PQZ pool's hash, the members of the router's `UAPqzPoolExclude.path`
+    ("PqzPoolDigest", "uint256 w0,uint256 w1"),
+    // PQP-0081: a PQZ pool entry's delivery, a member of `UAPqzPoolDepositHidden` (pqz-pool L2 Task 10)
+    ("PqzPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // PQP-0021: the hidden deposit's step 2, unsigned (a proof over the step-1 credit; pqz-pool L2 Task 11)
+    ("PqzPoolNoteIn", "bytes32 chainUid,address token,uint64 depositNo,PqzPoolDigest leaf,uint64 validUntilBlock"),
+    // PQP-0024: the public deposit's struct, signed by the depositor in the call's own arguments (`poolAuth`; pqz-pool L2 Task 12)
+    ("PqzPoolPublicDeposit", "bytes32 chainUid,address token,bytes32 depositor,uint64 denomination,uint8 passed,PqzPoolDigest precommitment,bytes16 salt,PqzPoolDelivery delivery,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
+    // PQP-0026: the public withdraw's struct, unsigned (`ctx` binds it; pqz-pool L2 Task 13)
+    ("PqzPoolWithdraw", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 amount,address relayer,uint64 fee,bytes32 feeRecipient,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    // PQP-0027: the merged hidden withdraw's struct, unsigned (`ctx` binds it), and its output ciphertext in the stored form
+    // (pqz-pool L2 Task 14)
+    ("PqzPoolWithdrawHidden", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,uint64 recipientKeyVersion,address relayer,uint64 fee,bytes32 feeRecipient,bytes32 openingsHash,PqzPoolDelivery delivery,uint64 validUntilBlock"),
+    ("PqzPoolOutput", "bytes u,bytes vRecipient,bytes vAuditor,PqzOpening openingTo,PqzOpening openingAuditor"),
+    // PQP-0028: the two-step hidden withdraw's structs, unsigned (`ctx` binds each; pqz-pool L2 Task 15)
+    ("PqzPoolWithdrawStepA", "bytes32 chainUid,address token,PqzPoolDigest root,PqzPoolDigest aspRoot,PqzPoolDigest nullifier,PqzPoolDigest changeLeaf,PqzPoolDigest vMemo,bytes16 salt,bytes32 recipient,PqzPoolDigest cw,bytes8 wMemo,address relayer,uint64 fee,bytes32 feeRecipient,uint64 feeB,PqzPoolDelivery delivery,PqzPoolDigest linkCommit,uint64 feeL,uint64 validUntilBlock"),
+    ("PqzPoolWithdrawStepB", "bytes32 chainUid,address token,PqzPoolDigest nullifier,uint64 recipientKeyVersion,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    // PPX-0041: the taxed step B's struct, unsigned (`ctx` binds it), and its output, on the kinds 12 and 13 only
+    ("PqzPoolPayWithTax", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes16 salt,bytes32 taxAccount,bytes32 feePayee,uint64 payeeKeyVersion,uint64 taxKeyVersion,uint64 feeKeyVersion,uint8 taxClass,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 openingsHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolTaxOutput", "bytes uPay,bytes vNet,bytes vTax,bytes vNetAuditor,bytes vTaxAuditor,bytes vFee,bytes vFeeAuditor,bytes uFee,PqzOpening openingPayee,PqzOpening openingTax,PqzOpening openingAuditor,PqzOpening openingFee,PqzOpening openingFeeAuditor,bytes envPayee,uint64 envPayeeKemVersion,bytes envTax,uint64 envTaxKemVersion,bytes sealedRef"),
+    // PQP-0029: the link's open struct, unsigned (`ctx` binds it), and its ciphertext in the stored form (pqz-pool L2 Task 16)
+    ("PqzPoolLinkOpen", "bytes32 chainUid,address token,PqzPoolDigest nullifier,bytes32 linkHash,address relayer,bytes32 feeRecipient,uint64 validUntilBlock"),
+    ("PqzPoolLink", "bytes u,bytes v"),
+    // PQP-0030: the ragequit's struct, signed by the depositor in the call's own arguments (`poolAuth` over
+    // `PqzPoolRagequitAuth(r, proofHash)`; pqz-pool L2 Task 17)
+    ("PqzPoolRagequit", "bytes32 chainUid,address token,bytes32 depositor,uint64 depositNo,uint32 leafIndex,PqzPoolDigest nullifier,uint8 payout,uint64 amount,uint64 keyVersion,bytes16 salt,bytes32 openingsHash,uint64 validUntilBlock"),
+    // PQP-0038: the ASP's root post, signed by the pool's `aspUA` in the call's own arguments (`auth`; pqz-pool L2 Task 19)
+    ("PqzPoolAspRoot", "bytes32 chainUid,address token,PqzPoolDigest root,uint256 batch,uint256 nonce,uint64 validUntilBlock"),
     // owner 2026-11-12 (creations relayable): `IFactoryToken.TokenConfig` (CTR-TOK-0025) and `ISCaaSDex.DexConfig` by their field names, read
     // from named JSON; the node ABI-encodes them as the factory's `initArgs` and signs `initHash = keccak256(initArgs)` (`init!`)
     // round 3zb (CTR-GOV-0029): `burner` the sixth seat; round 3zc (CTR-GOV-0030): `maxWrapSupply` after `maxSupply`; a config
@@ -136,7 +175,37 @@ const NESTED: &[(&str, &str)] = &[
     ("TokenRoles", "bytes32 minter,bytes32 rateAdmin,bytes32 guardian,bytes32 issuer,bytes32 compliance,bytes32 burner"),
     ("TokenLeg", "address underlying,uint256 num,uint256 den"),
     ("TokenRate", "uint32 rateDelay,uint16 maxRateStepBps"),
-    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening"),
+    ("ConfidentialConfig", "bytes auditorKey,uint256 shieldScale,uint256 maxShielded,uint256 confidentialFee,uint8 disclosureMode,uint8 auditorMode,uint256 minDecoyFee,uint8 pqzVerifyMode,bytes32 pqzVerifierUA,bool pqzVerifierFixed,uint8 proofStore,uint64 verifierFee,uint64 verifierFeeMax,bool pqzOwnKey,bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"),
+    // PQP-0001, ZAP-0001: the two anonymity designs' pool fields, after `pqzOpening`, `pqzPool` then `zetherPool`; every field named
+    // (`mode` too: a config without it is refused by name, never read as 0 `DEFAULT`)
+    ("PqzPoolConfig", "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"),
+    ("ZetherPoolConfig", "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"),
+    // ZAP-0055: a pool entry's delivery, an unsigned argument; the token hashes it into the signed `deliveryHash` (0 for the empty form)
+    ("ZetherPoolDelivery", "uint8 kemScheme,bytes kemCt,bytes sealedNote,bytes creatorMemo"),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit's signed statement (`transfer` the `ZetherMulti` the
+    // transfer entries sign), its unsigned Σ link (ZAP-0039) with the PoK of `cCp` (ZAP-0067); the token hashes the link into the
+    // signed `sigmaHash`
+    ("ZetherPoolDepositHiddenStatement", "bytes32 chainUid,bytes32 depositor,ZetherMulti transfer,bytes32 leaf,bytes32 label,bytes32 deliveryHash,uint64 validUntilBlock"),
+    ("ZetherPoolOpeningPok", "G1 a,uint256 zV,uint256 zR0,uint256 zR1"),
+    ("ZetherPoolSigma", "G1 cCp,G1 a1,G1 a2,uint256 zV,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit's signed statement
+    // ZPX-0010 (pool taxed payment): the taxed withdraw's named arguments, as its context hashes them
+    ("ZetherPoolPayWithTax", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,uint64 kemVersionPayee,uint64 kemVersionTax,uint8 taxClass"),
+    ("ZetherPoolRagequitStatement", "bytes32 chainUid,bytes32 label,uint32 leafIndex,uint64 amount,bytes32 nullifier,uint64 validUntilBlock"),
+    // ZAP-0019, ZAP-0084 (anonymity contract spec §5.3): the withdraw's own fields (unsigned: the proof is the authority) and the
+    // auditor link it carries (all zero where the token takes none, ZAP-0020 (6))
+    ("ZetherPoolWithdraw", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,uint8 leg,bytes32 recipient,uint64 amount,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolAuditorLink", "G1 cA,G1 dA,G1 cCp,G1 a1,G1 a2,G1 a3,uint256 zL,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZAP-0061, ZAP-0065, ZAP-0084 (anonymity contract spec §5.7): the hidden-amount withdraw's own fields, its credit and the
+    // credit's Σ link with the PoK of `cCpW`
+    ("ZetherPoolWithdrawHidden", "bytes32 chainUid,bytes32 root,bytes32 aspRoot,bytes32 nullifier,bytes32 changeLeaf,bytes32 recipient,bytes32 wMemo,bytes32 relayer,uint64 fee,uint64 validUntilBlock"),
+    ("ZetherPoolCredit", "G1 cW,G1 dW,G1 cWa,G1 dWa,G1 cCpW"),
+    ("ZetherPoolCreditSigma", "G1 a1,G1 a2,G1 a3,G1 a4,G1 a5,uint256 zW,uint256 zS,uint256 zT,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
+    // ZPX-0004, ZPX-0010 (pool taxed payment): the taxed withdraw's credit, one leg per party, and its Σ link
+    ("ZetherPoolTaxCreditLeg", "G1 c,G1 cA,G1 dA,G1 v"),
+    ("ZetherPoolTaxCredit", "G1 dW,G1 cCpW,ZetherPoolTaxCreditLeg net,ZetherPoolTaxCreditLeg tax,ZetherPoolTaxCreditLeg relayFee"),
+    ("ZetherPoolTaxSigmaLeg", "G1 a2,G1 a3,G1 a4,G1 a6,uint256 zV,uint256 zT,uint256 zG"),
+    ("ZetherPoolTaxSigma", "G1 a1,G1 a5,ZetherPoolTaxSigmaLeg net,ZetherPoolTaxSigmaLeg tax,ZetherPoolTaxSigmaLeg relayFee,uint256 zS,uint256 zR0,uint256 zR1,ZetherPoolOpeningPok pok"),
     ("RegulatedParams", "address complianceRegistry,uint64 requiredFlags,uint64 deniedFlags,bytes32 termsHash,bytes32 taxRecipient"),
     ("TokenConfig", "string name,string symbol,uint8 decimals,uint256 features,uint256 lockedFeatures,bytes32 admin,TokenRoles roles,uint256 initialSupply,address initialHolder,TokenLeg[] legs,TokenRate rate,ConfidentialConfig conf,uint64 grantDelay,address rescueTo,uint256 maxSupply,uint256 maxWrapSupply,RegulatedParams reg"),
     ("DexConfig", "bytes32 admin,uint32 relayerSharePpm,address treasury,bool listedOnly,uint64 grantDelay,address rescueTo,uint256 features,uint256 lockedFeatures"),
@@ -148,7 +217,7 @@ const NESTED: &[(&str, &str)] = &[
     // the op of that name
     ("MemberKey", "bytes32 ua,uint64 keyId,bytes32 via"),
     ("Wrap", "bytes32 member,uint64 keyId,bytes mlkemCt,bytes32 x25519Eph,bytes sealedKey"),
-    ("PqChatSession", "bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag"),
+    ("PqChatSession", "bytes32 creator,uint64 nonce,bytes32 homeChain,address homeChatContract,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo,uint8 groupMode,uint32 pathRefreshBound,bytes32 confirmTag,uint16 treeLeaves"),
     ("PqChatEpoch", "bytes32 sessionId,bytes32 author,uint64 nonce,uint64 epoch,bytes32 parentEpochId,bytes32[] admins,MemberKey[] members,bytes32[] wrapHashes,bytes sealedInfo"),
     ("PqChatLeave", "bytes32 sessionId,bytes32 epochId,bytes32 member,uint64 nonce"),
     ("PqChatRemove", "bytes32 sessionId,bytes32 epochId,uint64 nextEpoch,bytes32[] members,bytes32 admin,uint64 nonce"),
@@ -180,7 +249,8 @@ const NESTED: &[(&str, &str)] = &[
 ];
 
 /// `(struct, entry, contract kinds, fields, plan)`. `E` = the envelope fields. The plan is the entry's arguments in order;
-/// empty = `E`, the fields between `from` and the envelope, the signature. Tokens: `E`; a field; `name:Type`, an argument
+/// empty = `E`, the fields between `from` and the envelope, the signature. Tokens: `E`; a field (`a.b`: member `b` of the struct
+/// field `a`, ZAP-0084); `name:Type`, an argument
 /// that is not signed; `(a,b)`, a tuple of fields; `[x]`, a one-element array; `$`, the whole struct; `wrap!x`, a `UAWrapOrder`
 /// field as the `UATradeOrder` it is cancelled through; `@`, the signature: `UASig` on a merged entry (a `UA*` struct, `auth`),
 /// `AccountSig` on the account's own entries (`auth`), `bytes` on the address entries left (`signature`); `@bytes` / `@ua` where
@@ -222,17 +292,22 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("SetGuardian", "mtxSetGuardian", A, "address from,address guardian,E", ""),
     ("CancelRecovery", "mtxCancelRecovery", A, "address from,E", ""),
     ("Execute", "mtxExecute", A, "address from,address target,uint256 value,bytes data,E", ""),
-    ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
-    ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferSingle", "mtxConfidentialTransferSingle", P, "bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferSingleCompact", "mtxConfidentialTransferSingleCompact", P, "bytes32 from,PqzTransferArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    // PQP-0020 (pqz-pool L2 Task 10): the hidden deposit's step 1, op 1 to `POOL_SINK` with the commitment and the delivery
+    ("UAPqzPoolDepositHidden", "mtxPoolDepositHidden", P, "bytes32 from,PqzTransferArgs args,PqzPoolDigest commitment,PqzPoolDelivery delivery,bytes proof,bytes accHint,E", "E args commitment delivery proof pqzAuth:UASig accHint @ verdict"),
+    // PTX-0030: the taxed confidential payment (op 16), declared by the kinds 12 and 13 only
+    ("UAPqzPayWithTax", "mtxConfidentialPayWithTax", P, "bytes32 from,PqzPayWithTaxArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransfer", "mtxConfidentialTransfer", P, "bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
+    ("UAPqzTransferCompact", "mtxConfidentialTransferCompact", P, "bytes32 from,PqzMultiArgs args,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck,bytes proof,bytes accHint,E", PQZ_PLAN),
     ("UAPqzUnshield", "mtxUnshield", P, "bytes32 from,PqzBurnArgs args,uint256 amount,bytes32 recipient,bytes proof,bytes accHint,E", PQZ_BURN_PLAN),
     ("UAPqzUnshieldUnwrap", "mtxUnshieldUnwrap", P, "bytes32 from,PqzBurnArgs args,Unwrap unwrap,bytes proof,bytes accHint,E", PQZ_UNWRAP_PLAN),
-    ("UAZetherTransferSingle", "mtxConfidentialTransferSingle", Z, "bytes32 from,ZetherSingle args,bytes proof,E", ""),
-    ("UAZetherTransfer", "mtxConfidentialTransfer", Z, "bytes32 from,ZetherMulti args,bytes proof,E", ""),
-    ("UAZetherTransferCompact", "mtxConfidentialTransferCompact", Z, "bytes32 from,ZetherMulti args,bytes proof,E", ""),
+    ("UAZetherTransferSingle", "mtxConfidentialTransferSingle", Z, "bytes32 from,ZetherSingle args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E", ""),
+    ("UAZetherTransfer", "mtxConfidentialTransfer", Z, "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E", ""),
+    ("UAZetherTransferCompact", "mtxConfidentialTransferCompact", Z, "bytes32 from,ZetherMulti args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E", ""),
     ("UAZetherUnshield", "mtxUnshield", Z, "bytes32 from,ZetherBurn args,uint256 amount,bytes32 recipient,bytes proof,E", ""),
     ("UAZetherUnshieldUnwrap", "mtxUnshieldUnwrap", Z, "bytes32 from,ZetherBurn args,Unwrap unwrap,bytes proof,E", ""),
+    ("UAZetherPayWithTax", "mtxConfidentialPayWithTax", Z, "bytes32 from,ZetherTaxPay args,bytes32 auditorUA,uint8 auditorCheck,bytes proof,E", ""),
     ("UARollOverSigned", "mtxRollOverSigned", Z, "bytes32 from,bytes32 ua,uint64 expectedPendingSeq,uint64 validUntilBlock,E", OWNER_ROLL_PLAN),
     ("UASetRollOverMode", "mtxSetRollOverMode", Z, "bytes32 from,bytes32 ua,uint8 rollOverMode,uint64 validUntilBlock,E", OWNER_MODE_PLAN),
     ("UARollOverBatch", "mtxRollOverBatch", Z, "bytes32 from,bytes32[] uas,E", ""),
@@ -252,10 +327,29 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // `rollSeq`, `rolled`, `entriesHash` and `chainUid` itself
     ("PqzRollOver", "mtxRollOverSigned", P, "bytes32 ua,uint64 keyVersion,uint64 rollSeq,uint64 rolled,uint64 n,uint64[] skip,bytes32 entriesHash,uint64 validUntilBlock,bytes32 chainUid", "ua keyVersion n skip validUntilBlock @ua"),
     ("ZetherSetRollOverMode", "mtxSetRollOverMode", Z, "bytes32 ua,uint8 mode,uint64 modeNonce,uint64 validUntilBlock", "ua mode validUntilBlock @ua"),
+    // ZAP-0017, ZAP-0084 (anonymity contract spec §5.2): the public deposit, signed by the depositor (purpose `zether-pool`); the call takes
+    // the delivery, the token reads `chainUid` and hashes the delivery into `deliveryHash` itself
+    ("ZetherPoolDepositPublic", "mtxPoolDepositPublic", Z, "bytes32 chainUid,bytes32 depositor,uint64 denomination,bytes32 rightPair,bytes16 salt,uint64 nonce,bytes32 deliveryHash,uint64 validUntilBlock", "depositor denomination rightPair salt nonce delivery:ZetherPoolDelivery validUntilBlock @ua"),
+    // ZAP-0015, ZAP-0084 (anonymity contract spec §5.1): the hidden deposit, signed by the depositor (purpose `zether-pool`); the call
+    // takes three members of the signed statement (`a.b` plan tokens) and, unsigned, the two proofs, the Σ link and the delivery;
+    // the token reads `chainUid`, derives `depositor` and `label`, and hashes the delivery, the proofs and the link itself
+    ("ZetherPoolDepositHidden", "mtxPoolDepositHidden", Z, "ZetherPoolDepositHiddenStatement statement,bytes32 transferProofHash,bytes32 sigmaHash,bytes32 depositProofHash", "statement.transfer transferProof:bytes statement.leaf sigma:ZetherPoolSigma depositProof:bytes delivery:ZetherPoolDelivery statement.validUntilBlock @ua"),
+    // ZAP-0022, ZAP-0084 (anonymity contract spec §5.4): the ragequit, signed by the label's depositor (purpose `zether-pool`); the
+    // call takes five members of the signed statement and, unsigned, the proof; the token reads `chainUid` and hashes the proof itself
+    ("ZetherPoolRagequit", "mtxPoolRagequit", Z, "ZetherPoolRagequitStatement statement,bytes32 proofHash", "statement.label statement.leafIndex statement.amount statement.nullifier statement.validUntilBlock proof:bytes @ua"),
+    // ZAP-0026, ZAP-0084 (anonymity contract spec §5.6): an ASP root, signed by the pool's `aspUA` (purpose `zether-pool`); the
+    // call takes `root`, `seq`, `validUntilBlock`; the token reads `chainUid`
+    ("ZetherPoolAspRoot", "mtxPoolSetAspRoot", Z, "bytes32 chainUid,bytes32 root,uint64 seq,uint64 validUntilBlock", "root seq validUntilBlock @ua"),
+    // ZPX-0003 (pool taxed payment): the context the taxed withdraw is proven over; no entry of its own, nobody signs it
+    ("ZetherPoolPayWithTaxCtx", "", Z, "ZetherPoolPayWithTax p,bytes32 envHash,bytes32 creditHash,bytes32 memoHash,bytes32 deliveryHash,bytes32 auditorLinkHash", ""),
     // set-auditor (spec §5.2): the new auditor's `AuditorConsent` in a confidential token's domain, no entry (the node relays the
     // consent a client built beside the holder's op, it never builds one)
     ("AuditorConsent", "", ZP, "address token,bytes32 auditor,uint32 epoch,bytes32 chainUid", ""),
-    ("PqzAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash", ""),
+    // ABS-0006: an auditor's consent to a token's list, likewise
+    ("AuditorListConsent", "", ZP, "address token,bytes32 auditor,uint64 keyVersion,bytes32 chainUid", ""),
+    // PTX-0032: the buyer's authorization of a taxed payment, no entry of its own
+    ("PqzTaxAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 payee,bytes32 taxAccount,bytes32 feePayee,uint32 taxRateLo,uint64 taxFloor,uint32 taxRateHi,uint64 taxCap,uint64 minAmt,uint32 feeRateLo,uint64 feeFloor,bytes32 payId,bytes32 envHash,uint8 taxClass,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
+    ("PqzAuth", "", P, "uint8 op,bytes32 opTag,bytes32 psid,uint256 chainId,address token,address registry,bytes32 from,bytes32 to,bytes32 beneficiary,uint256 fee,uint256 amount,bytes32 recipient,uint64 sendCounter,uint64 p,uint256 validUntilBlock,bool auditorOn,uint256 shieldIn,bytes32 chainUid,bytes32 binding,uint128 salt,bytes32 memoHash,bytes32 bodyHash,bytes32 proofHash,bytes32 auditorUA,uint64 auditorKeyVersion,uint8 auditorCheck", ""),
     // the `GovernanceRouter`'s closed table (spec §3.2, ua-mtx-merge T7): `mtx<Op>`, `target` the first op word, fee mode `NONE`;
     // the Change of CTR-GOV-0028 in round 3zb + 3zc (O5, O6, owner 2026-11-13): every op of a role holder and `UASetWrapLimits`
     // names the target's chain word last too (`chainUid`; a job without it is `BAD_PAYLOAD`, old rows in
@@ -268,6 +362,8 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UASetGrant", "mtxSetGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 holder,GrantTerms terms,bytes32 chainUid,E", ""),
     ("UACancelGrant", "mtxCancelGrant", GR, "bytes32 from,address target,uint8 bit,bytes32 account,bytes32 chainUid,E", ""),
     ("UADisableFeature", "mtxDisableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-0038: who may be granted a role from now on
+    ("UASetRoleHolderLevel", "mtxSetRoleHolderLevel", GR, "bytes32 from,address target,uint8 level,bytes32 chainUid,E", ""),
     ("UATransferAdmin", "mtxTransferAdmin", GR, "bytes32 from,address target,bytes32 newAdmin,bytes32 chainUid,E", ""),
     ("UAAcceptAdmin", "mtxAcceptAdmin", GR, "bytes32 from,address target,E", ""),
     ("UARenounceAdmin", "mtxRenounceAdmin", GR, "bytes32 from,address target,bytes32 chainUid,E", ""),
@@ -295,6 +391,13 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     // bit 23 `TAX` (pay-meta-tax spec §6.2): the one PERCENT rate, the recipient
     ("UASetTaxRate", "mtxSetTaxRate", GR, "bytes32 from,address target,uint32 ratePpm,bytes32 chainUid,E", ""),
     ("UASetTaxRecipient", "mtxSetTaxRecipient", GR, "bytes32 from,address target,bytes32 taxRecipient,bytes32 chainUid,E", ""),
+    // the taxed confidential payment's configuration (PTX-0005 to PTX-0008; bits 23, 33, 34 of kinds 10 to 13)
+    ("UASetConfTaxClass", "mtxSetConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,uint8 taxMode,uint32 rateMinPpm,uint32 rateMaxPpm,bool capped,uint64 floor,bytes32 chainUid,E", ""),
+    ("UARetireConfTaxClass", "mtxRetireConfTaxClass", GR, "bytes32 from,address target,uint8 taxClass,bytes32 chainUid,E", ""),
+    ("UASetConfMinAmt", "mtxSetConfMinAmt", GR, "bytes32 from,address target,uint64 minAmt,bytes32 chainUid,E", ""),
+    ("UASetConfFeeFloors", "mtxSetConfFeeFloors", GR, "bytes32 from,address target,uint32 feeRatePpm,uint64 feeFloor,bytes32 chainUid,E", ""),
+    ("UASetConfTaxAccount", "mtxSetConfTaxAccount", GR, "bytes32 from,address target,bytes32 account,bytes32 chainUid,E", ""),
+    ("UASetTaxAccountOf", "mtxSetTaxAccountOf", GR, "bytes32 from,address target,bytes32 seller,bytes32 account,bytes32 chainUid,E", ""),
     // group 3f (spec §4.2): the owner's verifier transfer of a PQZ token (propose, confirm after the notice), its cancel, the
     // immediate revocation
     ("UAPqzSetVerifier", "mtxPqzSetVerifier", GR, "bytes32 from,address target,bytes32 next,bytes32 chainUid,E", ""),
@@ -309,6 +412,16 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
         "E target newKey epoch pop:bytes chainUid @"),
     ("UASetAuditorUA", "mtxSetAuditorUA", GR, "bytes32 from,address target,bytes32 newAuditor,uint32 epoch,bytes32 chainUid,E",
         "E target newAuditor epoch consent:UASig chainUid @"),
+    // the auditor list (ABS-0003 to ABS-0006), bit 32 too: a PQZ enrolment names the auditor's UA, its consent unsigned beside it; a
+    // Zether one signs `keccak256(key)`, the auditor's own proof of possession unsigned beside it; enable, disable and the three
+    // assignments are one row for every confidential family
+    ("UAEnrolAuditorUA", "mtxEnrolAuditorUA", GR, "bytes32 from,address target,bytes32 auditor,bytes32 chainUid,E", "E target auditor consent:UASig chainUid @"),
+    ("UAEnrolAuditorKey", "mtxEnrolAuditorKey", GR, "bytes32 from,address target,bytes key,bytes32 chainUid,E", "E target key pop:bytes chainUid @"),
+    ("UAEnableAuditor", "mtxEnableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UADisableAuditor", "mtxDisableAuditor", GR, "bytes32 from,address target,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UASetUaAuditor", "mtxSetUaAuditor", GR, "bytes32 from,address target,bytes32 ua,bytes32 auditorUA,bytes32 chainUid,E", ""),
+    ("UASetUaAuditorGroup", "mtxSetUaAuditorGroup", GR, "bytes32 from,address target,bytes32 ua,uint32 group,bytes32 chainUid,E", ""),
+    ("UASetGroupAuditor", "mtxSetGroupAuditor", GR, "bytes32 from,address target,uint32 group,bytes32 auditorUA,bytes32 chainUid,E", ""),
     // round 3t (CTR-PQZ-0036): the admin's verifier fee of an `OFFCHAIN` PQZ token, no bit
     ("UASetVerifierFee", "mtxSetVerifierFee", GR, "bytes32 from,address target,uint64 next,bytes32 chainUid,E", ""),
     // group 3l (wrap limits spec §9): the owner's limits on a hybrid of the wrapped kinds and bit 26's membership
@@ -323,6 +436,10 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
     ("UASetAllowed", "mtxSetAllowed", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UASetDenied", "mtxSetDenied", GR, "bytes32 from,address target,bytes32[] accounts,bool on,bytes32 chainUid,E", ""),
     ("UAEnableFeature", "mtxEnableFeature", GR, "bytes32 from,address target,uint8 bit,bytes32 chainUid,E", ""),
+    // CTR-GOV-0034: bit 5's holder relays a pool exclusion, one op per entry shape; `path` empty or 32 digests, `siblings` exactly
+    // 32 words, each refused at its length before any member is read ([`parse`])
+    ("UAPqzPoolExclude", "mtxPqzPoolExclude", GR, "bytes32 from,address target,uint64 depositNo,bytes32 ref,PqzPoolDigest[] path,bytes32 chainUid,E", ""),
+    ("UAZetherPoolExclude", "mtxZetherPoolExclude", GR, "bytes32 from,address target,bytes32 label,bytes32 ref,bytes32[32] siblings,bytes32 chainUid,E", ""),
     // round 3r (CTR-GOV-0023, spec §5.4; owner naming 2026-11-11): the admin of `OpenFactory` (its envs, deprecations, kind
     // switches, directory) and of a `ComplianceRegistry` (its KYC providers, the rows); the four release approvals are no row
     // (release management is not a node job, owner 2026-11-10)
@@ -353,7 +470,9 @@ const TYPED: &[(&str, &str, &[&str], &str, &str)] = &[
 ];
 // group 3f (spec §5.3): every PQZ debit takes the `PqzSignedVerdict` last, outside its `UA*` struct (no typehash moved): `verdict`,
 // built by the node (`crate::pqz`), never a job's field
-const PQZ_PLAN: &str = "E args proof pqzAuth:UASig accHint @ verdict";
+// ABS-0010: a payment's named auditor, its key version and the check flag follow the arguments
+const PQZ_PLAN: &str =
+    "E args auditorUA auditorKeyVersion auditorCheck proof pqzAuth:UASig accHint @ verdict";
 const PQZ_BURN_PLAN: &str = "E args (amount,recipient) proof pqzAuth:UASig accHint @ verdict";
 const PQZ_UNWRAP_PLAN: &str = "E args unwrap proof pqzAuth:UASig accHint @ verdict";
 const OWNER_ROLL_PLAN: &str = "E ua expectedPendingSeq validUntilBlock ownerSig:UASig @";
@@ -374,6 +493,10 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // `key.members[].weight`; at most 64 members (the registry's `UAKeyData(0x0121)` above)
     ("registerBlsMulti", REG, "BlsMultiKey key,UAAttrs attrs,bytes pop,bytes pqzPop"),
     ("setKemKey", REG, "bytes32 ua,uint64 version,KemKey kem,UASig sig"),
+    // ZAP-0054 / PQP-0080 (Task 25a): the payment KEM record of `family` (1 zether-pool, 2 pqz-pool), anyone, no fee
+    ("setPaymentKemKey", REG, "bytes32 ua,uint8 family,uint64 version,KemKey kem,UASig sig"),
+    // ZAP-0054 (Task 25b): a published payment request, `aK` 32 B (family 1) or 64 B (family 2), the contract checks the rest
+    ("setPaymentRequest", REG, "bytes32 ua,uint8 family,bytes32 chainUid,address token,uint32 seq,uint64 kemVersion,bytes32 kemPkHash,uint32 k,bytes aK,UASig sig"),
     // group 3g (KV-1): the PQZ key record of `version` (0: the key registered without one, R2 write-once)
     ("storePqzPop", REG, "bytes32 ua,uint64 version,bytes pqzPop"),
     ("setPqzKey", REG, "bytes32 ua,uint64 version,bytes pqzKey,bytes32 pqzPopHash,UASig sig"),
@@ -383,10 +506,53 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // NODE-JOB-0029 (CTR-UA-0023, owner 2026-11-15): one part of an ML-DSA key's expanded-key cache, derived on chain from `pk`; anyone
     // sends it (PERMISSIONLESS), no signature; `pk` of the kind's FIPS 204 length and `part` below its part count ([`cache_bounds`])
     ("cacheExpandedKey", REG, "uint16 kind,bytes pk,uint256 part"),
+    // PWR-0014: the public wraps of `underlying`, anyone, no subject, no signature, no fee (`wrapKind` the `PublicWrapKind`
+    // number, 0 ZETHER or 1 PQZ); direct under `params.relay_unsigned_public_wraps`, or as a relay fee's inner call
+    ("createPublicWraps", OF, "address underlying,uint8 wrapKind"),
     ("acceptMembership", REG, "bytes32 ua,MemberSig memberSig"),
     // CTR-UA-0044 (TODO 3ze): an `msig`'s structure update on this registry, signed by a quorum of its stored structure; fee 0, anyone
     // submits (`chainUid` the registry's word: the contract's `chainUid_`, the JSON name without the trailing underscore)
     ("updateMsig", REG, "bytes32 ua,uint64 version,MsigStructure structure,uint256 enabled,uint64 validUntilBlock,MemberSig[] sigs,bytes32 chainUid"),
+    // ZAP-0020, ZAP-0084 (zether-pool T19): the public-amount withdraw, unsigned and PERMISSIONLESS (the proof of the spend
+    // secret is the authority, ruling 5); anyone sends it, `w.relayer` names the fee's payee only
+    ("mtxPoolWithdraw", Z, "ZetherPoolWithdraw w,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // ZAP-0062, ZAP-0084 (zether-pool T22): the hidden-amount withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`
+    ("mtxPoolWithdrawHidden", Z, "ZetherPoolWithdrawHidden w,ZetherPoolCredit credit,ZetherPoolCreditSigma sigma,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // ZPX-0010, ZPX-0013: the taxed payment from a pool note (kinds 10 and 11 alone declare it), unsigned and PERMISSIONLESS
+    // like `mtxPoolWithdrawHidden`
+    ("mtxPoolPayWithTax", Z, "ZetherPoolPayWithTax p,ZetherPoolTaxCredit credit,ZetherPoolTaxSigma sigma,bytes rangeProofs,bytes envelopePayee,bytes envelopeTax,bytes splitMemo,ZetherPoolDelivery delivery,ZetherPoolAuditorLink link,bytes proof"),
+    // PQP-0021, PQP-0124 (pqz-pool L2 Task 11): the hidden deposit's step 2, unsigned and PERMISSIONLESS (a proof over the
+    // step-1 credit; the leaf is a function of state); anyone sends it, the verdict a named argument (the empty one on a
+    // `PRECOMPILE` token); the node-built pool verdict, the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositComplete", P, "PqzPoolNoteIn n,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0024, PQP-0124 (pqz-pool L2 Task 12): the public deposit, SIGNED by `poolAuth` in its arguments (the struct carries
+    // `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's round
+    ("mtxPoolDepositPublic", P, "PqzPoolPublicDeposit d,UASig poolAuth"),
+    // PQP-0026, PQP-0124 (pqz-pool L2 Task 13): the public withdraw, unsigned and PERMISSIONLESS (the proof of the spend secret
+    // is the authority); anyone sends it unless `w.relayer` names its one sender; the job kind and the relayer's checks are the
+    // node's round
+    ("mtxPoolWithdraw", P, "PqzPoolWithdraw w,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0027, PQP-0124 (pqz-pool L2 Task 14): the merged hidden withdraw, unsigned and PERMISSIONLESS like `mtxPoolWithdraw`;
+    // the job kind and the relayer's checks are the node's round
+    ("mtxPoolWithdrawHidden", P, "PqzPoolWithdrawHidden w,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0028, PQP-0124 (pqz-pool L2 Task 15): the two-step hidden withdraw's steps, both unsigned and PERMISSIONLESS (step B
+    // by anyone unless `b.relayer` names its one sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolWithdrawStepA", P, "PqzPoolWithdrawStepA w,bytes proof,PqzSignedVerdict pqzVerdict"),
+    ("mtxPoolWithdrawStepB", P, "PqzPoolWithdrawStepB b,PqzPoolOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PPX-0040: the taxed step B, declared by the kinds 12 and 13 only, unsigned and PERMISSIONLESS as step B; the job kind and
+    // the relayer's checks are the node's round
+    ("mtxPoolPayWithTax", P, "PqzPoolPayWithTax b,PqzPoolTaxOutput out,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0029, PQP-0124 (pqz-pool L2 Task 16): the link, unsigned and PERMISSIONLESS (anyone unless `l.relayer` names its one
+    // sender); the job kind and the relayer's checks are the node's round
+    ("mtxPoolLink", P, "PqzPoolLinkOpen l,PqzPoolLink link,bytes proof,PqzSignedVerdict pqzVerdict"),
+    // PQP-0030, PQP-0124 (pqz-pool L2 Task 17): the ragequit, SIGNED by the depositor's `poolAuth` in its arguments (over the
+    // struct and the proof's hash), a direct call by anyone, no envelope; the job kind and the relayer's checks are the node's
+    // round
+    ("mtxPoolRagequit", P, "PqzPoolRagequit r,PqzPoolOutput out,bytes proof,UASig poolAuth,PqzSignedVerdict pqzVerdict"),
+    // PQP-0038, PQP-0124 (pqz-pool L2 Task 19): the ASP's root post (`NAMED_ASP`), SIGNED by the pool's `aspUA` (`auth` in its
+    // arguments; the struct carries `batch`, `nonce`), a direct call by anyone, no envelope; the job kind and the relayer's checks
+    // are the node's round
+    ("mtxPoolPostAspRoot", P, "PqzPoolAspRoot a,UASig auth"),
     ("mtxSettle", D, "Settlement[] s"),
     ("mtxExchange", D, "ExchangePlan p,Interaction[] interactions"),
     ("mtxExchangeVia", D, "ExchangePlan p,address executor,bytes data"),
@@ -407,7 +573,8 @@ const PLAIN: &[(&str, &[&str], &str)] = &[
     // pieces unsigned (the guard's unsigned-write rule, `params.relay_unsigned_pqchat`, as `addWraps`); `createSession`,
     // `addWraps` and `postMessage` serve both modes
     ("commit", PC, "PqChatCommit c,uint32[] ctTargets,bytes32[] ctHashes,bytes[] nodeKeys,PathCt[] cts,Wrap[] wraps,UASig sig"),
-    ("addPathList", PC, "bytes32 epochId,uint32[] ctTargets,bytes32[] ctHashes"),
+    // ARCH-POS-0033 (owner 2026-11-30): the list in pages of `PATH_PAGE`, each with the signed list of page hashes
+    ("addPathList", PC, "bytes32 epochId,uint32 page,bytes32[] pageHashes,uint32[] ctTargets,bytes32[] ctHashes"),
     ("addPathKeys", PC, "bytes32 epochId,bytes[] nodeKeys"),
     ("addPath", PC, "bytes32 epochId,uint32 firstCt,PathCt[] cts"),
     ("treeLeave", PC, "PqChatTreeLeave l,UASig sig"),
@@ -479,6 +646,11 @@ pub struct Row {
 }
 
 impl Row {
+    /// The entry's canonical ABI signature (`name(type,…)`, tuples expanded): what [`Row::selector`] hashes.
+    pub fn signature(&self) -> String {
+        signature(self.entry, &self.plan, &self.fields)
+    }
+
     /// A merged entry (CTR-MTX-0030): a `UA*` struct, its subject a `bytes32` id, `UASig`; a `ua_metatx` job (R43). The address
     /// entries left (the wraps, `SmartKeyAccount`'s, the DEX's, the Zether owner statements) are `metatx` jobs.
     pub fn ua(&self) -> bool {
@@ -552,6 +724,9 @@ fn abi_type(ty: &str) -> String {
     if let Some(el) = ty.strip_suffix("[]") {
         return format!("{}[]", abi_type(el));
     }
+    if let Some((el, k)) = sized(ty) {
+        return format!("{}[{k}]", abi_type(el));
+    }
     if ty == "PayMeta" {
         return PAY_META_ABI.into();
     }
@@ -576,15 +751,7 @@ fn sig_type(s: Sig) -> &'static str {
 }
 
 fn tok_abi(t: &Tok, fields: &[(String, String)]) -> String {
-    let of = |n: &str| {
-        abi_type(
-            &fields
-                .iter()
-                .find(|f| f.1 == n)
-                .unwrap_or_else(|| panic!("no field {n}"))
-                .0,
-        )
-    };
+    let of = |n: &str| abi_type(&field_type(fields, n).unwrap_or_else(|| panic!("no field {n}")));
     match t {
         Tok::Env => format!(
             "({},uint256,uint256,uint256,uint32,address,uint256,address)",
@@ -617,9 +784,13 @@ fn tok_abi(t: &Tok, fields: &[(String, String)]) -> String {
     }
 }
 
-fn selector(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> [u8; 4] {
+fn signature(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> String {
     let args: Vec<String> = plan.iter().map(|t| tok_abi(t, fields)).collect();
-    keccak256(format!("{entry}({})", args.join(",")))[..4]
+    format!("{entry}({})", args.join(","))
+}
+
+fn selector(entry: &str, plan: &[Tok], fields: &[(String, String)]) -> [u8; 4] {
+    keccak256(signature(entry, plan, fields))[..4]
         .try_into()
         .expect("4 bytes")
 }
@@ -752,9 +923,15 @@ fn type_string(name: &str, fields: &[(String, String)]) -> String {
 }
 
 /// `encodeData` of one value: a nested struct by its hash, an array by the hash of its words, `bytes` by its keccak.
-fn word(ty: &str, v: &Val) -> B256 {
-    if let Some(el) = ty.strip_suffix("[]") {
-        let a = v.as_array().expect("parsed as an array");
+pub(crate) fn word(ty: &str, v: &Val) -> B256 {
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
+        let a = v
+            .as_array()
+            .or_else(|| v.as_fixed_array())
+            .expect("parsed as an array");
         return keccak256(a.iter().flat_map(|x| word(el, x).0).collect::<Vec<u8>>());
     }
     if let Some(f) = nested(ty) {
@@ -769,6 +946,46 @@ fn word(ty: &str, v: &Val) -> B256 {
 
 fn pos(fields: &[(String, String)], n: &str) -> Option<usize> {
     fields.iter().position(|f| f.1 == n)
+}
+
+/// The type of field `n`; a dotted `a.b` (a plan token, ZAP-0084) is member `b` of the struct field `a`.
+fn field_type(fields: &[(String, String)], n: &str) -> Option<String> {
+    let mut parts = n.split('.');
+    let mut ty = &fields[pos(fields, parts.next()?)?].0;
+    for k in parts {
+        let f = nested(ty)?;
+        ty = &f[pos(f, k)?].0;
+    }
+    Some(ty.clone())
+}
+
+/// The value of field `n` among a row's parsed `vals`, a dotted `a.b` as [`field_type`].
+pub(crate) fn field_val(
+    fields: &[(String, String)],
+    vals: &HashMap<String, Val>,
+    n: &str,
+) -> Option<Val> {
+    let mut parts = n.split('.');
+    let head = parts.next()?;
+    let (mut ty, mut v) = (&fields[pos(fields, head)?].0, vals.get(head)?);
+    for k in parts {
+        let f = nested(ty)?;
+        let i = pos(f, k)?;
+        (ty, v) = (&f[i].0, v.as_tuple()?.get(i)?);
+    }
+    Some(v.clone())
+}
+
+/// A record or a list of type `ty` given as one string, at any level of `v`; the type bounds the walk.
+fn hexed(ty: &str, v: &Value) -> bool {
+    match (ty.strip_suffix("[]"), nested(ty), v) {
+        (Some(_), _, Value::String(_)) | (_, Some(_), Value::String(_)) => true,
+        (Some(el), _, Value::Array(a)) => a.iter().any(|x| hexed(el, x)),
+        (_, Some(f), Value::Object(o)) => {
+            f.iter().any(|(t, n)| o.get(n).is_some_and(|x| hexed(t, x)))
+        }
+        _ => false,
+    }
 }
 
 /// `hashStruct`: `MetaTxLib.canon` is here, one place for an envelope and a nested payment: a struct with `mode`, `relayer`
@@ -811,7 +1028,7 @@ const MSIG_MAX_MEMBERS: usize = 256;
 const LIQUIDITY_MAX: usize = 8;
 /// Round 3r (spec §5.4, Fable P3): an `Env`'s bounds, the factory's (`ChainEnvCode.MAX_DEPS`, `MAX_PARAMS`, `MAX_LIBS`), and a
 /// `UASetCompliance`'s rows (the registry's `TooManyRows`, spec §5.3.1), so the node and the contract refuse the same.
-const ENV_MAX_DEPS: usize = 4;
+const ENV_MAX_DEPS: usize = 7; // the Zether taxed payment (ZTX-0025; was 5)
 const ENV_MAX_PARAMS: usize = 2;
 const ENV_MAX_LIBS: usize = 32;
 const COMPLIANCE_MAX_ROWS: usize = 256;
@@ -924,15 +1141,20 @@ fn compliance_bounds(fields: &[(String, String)], vals: &[Val]) -> Result<()> {
 
 /// CTR-CHAT-0027 (spec 2026-11-23-pqchat-treekem §2 C10, C14, C21, C24, §13): `PqChatCore`'s tree bounds and `PqGroupTree`'s
 /// sizes, so the node refuses what the contract refuses and nothing it accepts. A path holds at most `depth(TREE_LEAVES_MAX)`
-/// node keys and `TREE_LEAVES_MAX - 1` ciphertexts (`ctCount < leaves`).
-const TREE_LEAVES_MAX: u64 = 512; // R8: 256 -> 512 (owner 2026-11-25), depth 9
+/// node keys and `TREE_LEAVES_MAX - 1` ciphertexts (`ctCount < leaves`). ARCH-POS-0033 (owner 2026-11-30): the size per session,
+/// 512 or 1,024 (`treeLeaves`); these are the bounds of the largest, a commit's own session checked by the contract.
+const TREE_SIZES: [u64; 2] = [512, 1024];
+const TREE_LEAVES_MAX: u64 = 1024; // R8: 256 -> 512 (owner 2026-11-25); ARCH-POS-0033: 1,024, depth 10
 const TREE_ADMINS_MAX: usize = 32;
 const TREE_CHANGES_MAX: usize = 20; // C10: 32 -> 20 (owner 2026-11-25)
 const TREE_INFO_MAX: usize = 4124;
-/// C41 (the path-less delta §3.1): the largest `pathRefreshBound` that can bind, `TREE_LEAVES_MAX − 2`.
-const PATH_REFRESH_BOUND_MAX: u64 = TREE_LEAVES_MAX - 2;
-const TREE_DEPTH_MAX: usize = 9;
+const TREE_DEPTH_MAX: usize = 10;
 const TREE_CTS_MAX: usize = TREE_LEAVES_MAX as usize - 1;
+/// ARCH-POS-0033 (owner 2026-11-30): `PqChatTypes.PATH_PAGE`, the entries of one page of a commit's target list; page `p` holds
+/// the entries `p * PATH_PAGE..`, the last fewer.
+pub(crate) const PATH_PAGE: usize = 128;
+/// The pages of the longest list.
+const TREE_PAGES_MAX: usize = TREE_CTS_MAX.div_ceil(PATH_PAGE);
 /// A node key (`0x01 ‖ ek ‖ pk_X`), a path ciphertext's ML-KEM ciphertext and its sealed secret.
 const KEM_PK: usize = 1601;
 const MLKEM_CT: usize = 1568;
@@ -951,8 +1173,9 @@ const TREE_LISTS: &[(&str, &str, usize)] = &[
     ("commit", "/nodeKeys", TREE_DEPTH_MAX),
     ("commit", "/cts", TREE_CTS_MAX),
     ("commit", "/wraps", TREE_CHANGES_MAX),
-    ("addPathList", "/ctTargets", TREE_CTS_MAX),
-    ("addPathList", "/ctHashes", TREE_CTS_MAX),
+    ("addPathList", "/pageHashes", TREE_PAGES_MAX),
+    ("addPathList", "/ctTargets", PATH_PAGE),
+    ("addPathList", "/ctHashes", PATH_PAGE),
     ("addPathKeys", "/nodeKeys", TREE_DEPTH_MAX),
     ("addPath", "/cts", TREE_CTS_MAX),
     (
@@ -1059,7 +1282,15 @@ fn tree_shape(entry: &str, fields: &[(String, String)], vals: &[Val]) -> Result<
         "addPathList" => {
             let n = len(at("ctTargets"));
             if n == 0 || n != len(at("ctHashes")) {
-                return bad("ctTargets: 1 or more, one ctHashes each");
+                return bad(&format!("ctTargets: 1 to {PATH_PAGE}, one ctHashes each"));
+            }
+            // ARCH-POS-0033: `page` one of the signed pages, a page before the last full; the last page's exact size, the
+            // hashes and the order need the stored record and the state (`crate::tree_set::piece`, the contract)
+            let (page, pages) = (num(at("page")), len(at("pageHashes")) as u64);
+            if page >= pages || (page + 1 < pages && n != PATH_PAGE) {
+                return bad(&format!(
+                    "page: one of pageHashes, a page before the last of {PATH_PAGE} entries"
+                ));
             }
         }
         "addPathKeys" => {
@@ -1087,24 +1318,28 @@ fn tree_shape(entry: &str, fields: &[(String, String)], vals: &[Val]) -> Result<
             };
             let sf = &NESTED_MAP["PqChatSession"];
             let sv = |n: &str| pos(sf, n).map(|i| &t[i]);
-            // the path-less delta §3.1 (C41, C43): both 0 in mode 0, the bound at most 510 in mode 1
-            let bound = num(sv("pathRefreshBound"));
+            // the path-less delta §3.1 (C41, C43) and ARCH-POS-0033 (the tree's size): the three 0 in mode 0; in the tree
+            // modes 1 and 2 the size 512 or 1,024, the bound at most the size - 2
+            let (mode, bound, size) = (
+                num(sv("groupMode")),
+                num(sv("pathRefreshBound")),
+                num(sv("treeLeaves")),
+            );
             let tag_zero = sv("confirmTag")
                 .and_then(Val::as_fixed_bytes)
                 .is_some_and(|b| b.0.iter().all(|x| *x == 0));
-            if num(sv("groupMode")) == 0 && (bound != 0 || !tag_zero) {
-                return bad("s: pathRefreshBound and confirmTag 0 in mode 0");
+            if mode == 0 && (bound != 0 || !tag_zero || size != 0) {
+                return bad("s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0");
             }
-            if num(sv("groupMode")) == 1 && bound > PATH_REFRESH_BOUND_MAX {
-                return bad(&format!(
-                    "s.pathRefreshBound: above {PATH_REFRESH_BOUND_MAX} in a tree session"
-                ));
-            }
-            if num(sv("groupMode")) == 1 {
-                if len(sv("members")) as u64 > TREE_LEAVES_MAX {
-                    return bad(&format!(
-                        "s.members: above {TREE_LEAVES_MAX} in a tree session"
-                    ));
+            if matches!(mode, 1 | 2) {
+                if !TREE_SIZES.contains(&size) {
+                    return bad("s.treeLeaves: 512 or 1024 in a tree session");
+                }
+                if bound > size - 2 {
+                    return bad("s.pathRefreshBound: above treeLeaves - 2 in a tree session");
+                }
+                if len(sv("members")) as u64 > size {
+                    return bad("s.members: above treeLeaves in a tree session");
                 }
                 if len(sv("admins")) > TREE_ADMINS_MAX {
                     return bad(&format!(
@@ -1141,6 +1376,15 @@ fn fixed(v: &[u8]) -> Val {
     Val::FixedBytes(w, v.len())
 }
 
+/// CTR-GOV-0034: a pool exclusion's `path` holds the tree's 32 levels (PQP-0037), or none (`poolAssocStep() = 2`).
+pub const POOL_PATH_LEN: usize = 32;
+
+/// `T[k]`: the item type and k; a dynamic `T[]` or any other type is `None`.
+fn sized(ty: &str) -> Option<(&str, usize)> {
+    let (el, k) = ty.strip_suffix(']')?.rsplit_once('[')?;
+    Some((el, k.parse().ok()?))
+}
+
 /// One JSON value as its Solidity type, strictly: canonical decimal strings (small uints may be numbers), `0x`-hex of the
 /// exact length, addresses of 20 bytes (a dirty word is refused here, never forwarded), every field of a struct and no other.
 pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
@@ -1160,6 +1404,11 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "MsigMember" && a.len() > MSIG_MAX_MEMBERS {
             return Err(bad("more than 256 members"));
         }
+        // ZAP-0054: bounded before any read at 256, the `uint8` family space (one entry per family), not the release's limit:
+        // the registry takes one entry per family it lists (`paymentKemFamilies()`) and refuses the rest itself
+        if el == "UAPaymentKemAttr" && a.len() > 256 {
+            return Err(bad("more than 256 entries"));
+        }
         if el == "BlsMultiMember" && a.len() > BLS_MULTI_MAX {
             return Err(bad("more than 64 members"));
         }
@@ -1171,12 +1420,29 @@ pub fn parse(ty: &str, j: &Value, path: &str) -> Result<Val> {
         if el == "TokenLeg" && a.len() > 8 {
             return Err(bad("more than 8 legs"));
         }
+        // CTR-GOV-0034: a pool exclusion's `path`, empty or the tree's 32 levels (the token checks the rest)
+        if el == "PqzPoolDigest" && !matches!(a.len(), 0 | POOL_PATH_LEN) {
+            return Err(bad(&format!("empty or {POOL_PATH_LEN} digests")));
+        }
         let v: Result<Vec<Val>> = a
             .iter()
             .enumerate()
             .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
             .collect();
         return Ok(Val::Array(v?));
+    }
+    // `T[k]` (CTR-GOV-0034's `bytes32[32] siblings`): exactly k items, the length read before any item
+    if let Some((el, k)) = sized(ty) {
+        let a = j.as_array().ok_or_else(|| bad("not an array"))?;
+        if a.len() != k {
+            return Err(bad(&format!("not {k} items")));
+        }
+        let v: Result<Vec<Val>> = a
+            .iter()
+            .enumerate()
+            .map(|(i, x)| parse(el, x, &format!("{path}[{i}]")))
+            .collect();
+        return Ok(Val::FixedArray(v?));
     }
     if ty == "UASig" && j.get("signers").is_some() {
         return bls_multi_sig(j, path);
@@ -1556,9 +1822,13 @@ fn json_of(ty: &str, v: &Val, number_bits: usize) -> Value {
     if ty == "PayMeta" {
         return pay_meta_json(v).unwrap_or(Value::Null);
     }
-    if let Some(el) = ty.strip_suffix("[]") {
+    if let Some(el) = ty
+        .strip_suffix("[]")
+        .or_else(|| sized(ty).map(|(el, _)| el))
+    {
         return Value::Array(
             v.as_array()
+                .or_else(|| v.as_fixed_array())
                 .unwrap_or_default()
                 .iter()
                 .map(|x| json_of(el, x, number_bits))
@@ -1637,7 +1907,7 @@ pub struct Assembled {
     pub data: Vec<u8>,
 }
 
-fn word_of(v: &Val) -> Option<B256> {
+pub(crate) fn word_of(v: &Val) -> Option<B256> {
     match v {
         Val::Address(a) => Some(a.into_word()),
         Val::FixedBytes(w, 32) => Some(*w),
@@ -1684,7 +1954,9 @@ fn emit(t: &Tok, row: &Row, a: &Assembled) -> Result<Val> {
             }
             Val::Tuple(e)
         }
-        Tok::Field(n) | Tok::Extra(n, _) => get(n)?,
+        Tok::Field(n) => field_val(&row.fields, &a.vals, n)
+            .ok_or_else(|| anyhow!("BAD_PAYLOAD: {n}: missing"))?,
+        Tok::Extra(n, _) => get(n)?,
         Tok::Group(g) => Val::Tuple(g.iter().map(|n| get(n)).collect::<Result<_>>()?),
         Tok::List(x) => Val::Array(vec![emit(x, row, a)?]),
         Tok::Whole => Val::Tuple(
@@ -1951,6 +2223,21 @@ pub fn assemble(
     if row.name == "cacheExpandedKey" {
         cache_bounds(&row.fields, &vals)?;
     }
+    // PWR-0003: the entry's `PublicWrapKind` has two values; another fails the contract's ABI decoding
+    if row.name == "createPublicWraps"
+        && pos(&row.fields, "wrapKind")
+            .and_then(|i| vals[i].as_uint())
+            .is_none_or(|(k, _)| k > U256::from(1))
+    {
+        bail!("BAD_PAYLOAD: args.wrapKind: 0 (zether) or 1 (pqz), the PublicWrapKind number");
+    }
+    // ABS-0015: the token refuses any other flag (`BadAuditorCheck`)
+    if pos(&row.fields, "auditorCheck")
+        .and_then(|i| vals[i].as_uint())
+        .is_some_and(|(k, _)| k > U256::from(2))
+    {
+        bail!("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2");
+    }
     if row.contracts == PC {
         tree_shape(row.entry, &row.fields, &vals)?;
     }
@@ -2128,7 +2415,13 @@ impl Typed {
     }
 }
 
-fn salted_digest(name: &str, chain_id: u64, contract: Address, chain_uid: B256, h: B256) -> B256 {
+pub(crate) fn salted_digest(
+    name: &str,
+    chain_id: u64,
+    contract: Address,
+    chain_uid: B256,
+    h: B256,
+) -> B256 {
     let sep = crate::dex::domain(name, chain_id, contract, chain_uid).separator();
     keccak256([&[0x19, 0x01][..], sep.as_slice(), h.as_slice()].concat())
 }
@@ -2161,6 +2454,38 @@ pub fn mandate_revoke_lane(token: Address, epoch: u64) -> U256 {
     )
 }
 
+/// A deadline the chain enforces, inclusive (NODE-LANE-0009): a block past it refuses the bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bound {
+    /// `block.timestamp`, seconds.
+    Time(u64),
+    /// `block.number` (`validUntilBlock`: a pool entry, a registry record).
+    Block(u64),
+    /// Both, whichever the chain reaches first (a PQZ or Zether statement under its envelope).
+    First { time: u64, block: u64 },
+}
+
+impl Bound {
+    /// Whether the block of this timestamp and number is past it.
+    pub fn past(self, time: u64, number: u64) -> bool {
+        match self {
+            Self::Time(t) => time > t,
+            Self::Block(n) => number > n,
+            Self::First { time: t, block: n } => time > t || number > n,
+        }
+    }
+}
+
+impl std::fmt::Display for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Time(t) => write!(f, "{t}"),
+            Self::Block(n) => write!(f, "block {n}"),
+            Self::First { time, block } => write!(f, "{time} or block {block}"),
+        }
+    }
+}
+
 /// One op read: the target, the bytes sent and what was signed, from one parse.
 #[derive(Debug)]
 pub struct Op {
@@ -2171,8 +2496,12 @@ pub struct Op {
     /// `(from as an id, batch, nonce)` of a nonce envelope: the subject the node reads back (R80).
     pub lane: Option<(B256, U256, U256)>,
     pub valid_until: u64,
+    /// The deadline the chain enforces on these bytes, whatever the job's own says (`None`: none, a cancel).
+    pub enforced_until: Option<Bound>,
     /// A `gov_router` op's `target` (G1, CTR-GOV-0033): a derived subject's nonce is the router's `mtxNonceFor(target, …)`.
     pub gov_target: Option<Address>,
+    /// The one-shot marks of an op without a `lane` ([`crate::mark`]): its own, and a relay fee's inner call's after the fee's.
+    pub marks: Vec<Mark>,
 }
 
 const OP_KEYS: [&str; 10] = [
@@ -2200,9 +2529,11 @@ fn find(
         .filter(|r| name.is_none_or(|n| r.name == n))
         .collect();
     match hits[..] {
-        [] => bail!(
+        // of another release, maybe: an operation whose nonce this build cannot find
+        [] => Err(NoReading::new(format!(
             "UNKNOWN_ENTRY: {entry:?} (contract {contract:?}, struct {name:?}) is no named entry"
-        ),
+        ))
+        .into()),
         [r] => match (contract, r.contracts) {
             (Some(c), l) => Ok((r, l.iter().find(|x| **x == c).expect("filtered"))),
             (None, [c]) => Ok((r, c)),
@@ -2229,15 +2560,68 @@ pub static SERVICE_ROW: LazyLock<Row> = LazyLock::new(|| Row {
     sent: [0; 4],
 });
 
+/// An op that this node refuses by a rule of its own though it reads: with what it says, for the read of its nonce alone.
+#[derive(Debug)]
+pub struct OpRefused {
+    pub why: String,
+    pub op: Box<Op>,
+}
+
+impl std::fmt::Display for OpRefused {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
+
+impl std::error::Error for OpRefused {}
+
 impl Op {
+    /// The op's lane, as the node reads its nonce and its event. An op is signed for `domain_of`: its target, or for a service pull
+    /// the pulled token, whose nonce and `UAMetaTransactionExecuted` they are (spec §8).
+    pub fn meta(&self) -> Option<MetaRef> {
+        let (from, batch, nonce) = self.lane?;
+        Some(MetaRef {
+            token: self.typed.domain_of,
+            from,
+            batch,
+            nonce,
+            digest: None,
+            ua: self.row.ua(),
+            addr_nonce: self.typed.contract == "account",
+            gov_target: self.gov_target,
+        })
+    }
+
     /// `op` as job-api.md: the only way a named entry reaches a lane or the gateway. No `service` entry: [`Op::parse_with`].
     pub fn parse(op: &Value, fee_recipient: Option<Address>) -> Result<Self> {
         Self::parse_with(op, fee_recipient, &crate::service::Types::default())
     }
 
     /// [`Op::parse`] with the chain's services (`contract: "service"`, [`crate::service::op`]), on the direct path and as a
-    /// relay fee's inner call.
+    /// relay fee's inner call. An op that this build refuses to build may be one that a later release lands, so its refusal carries what
+    /// it says of its mark ([`OpRefused`], [`unbuilt`]), else it is [`NoReading`]: never that there is no operation (NODE-LANE-0009).
     pub fn parse_with(
+        op: &Value,
+        fee_recipient: Option<Address>,
+        services: &crate::service::Types,
+    ) -> Result<Self> {
+        Self::build(op, fee_recipient, services).map_err(|e| {
+            if e.is::<OpRefused>() || e.is::<NoReading>() {
+                return e;
+            }
+            let why = format!("{e:#}");
+            match unbuilt(op, services) {
+                Some(op) => OpRefused {
+                    why,
+                    op: Box::new(op),
+                }
+                .into(),
+                None => NoReading::whole(why).into(),
+            }
+        })
+    }
+
+    fn build(
         op: &Value,
         fee_recipient: Option<Address>,
         services: &crate::service::Types,
@@ -2269,15 +2653,34 @@ impl Op {
         };
         let entry = text("entry")?.ok_or_else(|| anyhow!("BAD_PAYLOAD: op.entry missing"))?;
         if entry == "mtxPayMeta" {
-            bail!("ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)");
+            let why = "ENTRY_RETIRED: mtxPayMeta: a pay is mtxPay(t, auth, meta) with its PayMeta (pay-meta-tax spec §7.1)";
+            // it signs the payment that `mtxPay` signs
+            let mut pay = op.clone();
+            pay["entry"] = json!("mtxPay");
+            let op = match Self::parse_with(&pay, fee_recipient, services) {
+                Ok(op) => Box::new(op),
+                Err(e) => {
+                    let e = e.downcast::<OpRefused>();
+                    e.map_err(|_| NoReading::new(why))?.op
+                }
+            };
+            return Err(OpRefused {
+                why: why.into(),
+                op,
+            }
+            .into());
         }
         if text("contract")? == Some("service") {
             return crate::service::op(o, entry, services);
         }
         let (row, contract) = find(entry, text("contract")?, text("struct")?)?;
         // T93 (topics P45): a `PqChat` job is its records' named fields; `args`, a record, a list or `sig` as one hex string is the
-        // old hex form; a `PqVault` job the same (CTR-PQV-0011, no old form: a hex form is refused alike), and a `PqChatStore` job
-        if contract == "pqchat" || contract == "pqvault" || contract == "pqchatstore" {
+        // old hex form; a `PqVault` job the same (CTR-PQV-0011, no old form: a hex form is refused alike), and a `PqChatStore` job;
+        // PWR-0014: `OpenFactory`'s `createPublicWraps` (`args` as one hex string)
+        if matches!(
+            contract,
+            "pqchat" | "pqvault" | "pqchatstore" | "open_factory"
+        ) {
             let args = o.get("args");
             let hexed = |t: &str, n: &str| {
                 (t.ends_with("[]") || nested(t).is_some())
@@ -2285,6 +2688,21 @@ impl Op {
             };
             if args.is_some_and(Value::is_string) || row.fields.iter().any(|(t, n)| hexed(t, n)) {
                 bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields in args, the node builds the calldata");
+            }
+        }
+        // PTX-0040: a PQZ debit's `args`, a record or a list at any level of it, of `pqzAuth` or of `auth` as one hex string is
+        // refused alike (the verdict's below); ZTX-0021, ZPX-0015: a taxed Zether entry's too
+        if verdict_slot(row).is_some() || taxed(row) {
+            let args = o.get("args");
+            let of =
+                |(t, n): (&str, &str)| args.and_then(|a| a.get(n)).is_some_and(|v| hexed(t, v));
+            let mut named = row.fields.iter().map(|(t, n)| (t.as_str(), n.as_str()));
+            if args.is_some_and(Value::is_string)
+                || named.any(of)
+                || extras(row).into_iter().any(|(n, t)| of((t, n)))
+                || o.get("auth").is_some_and(|v| hexed("UASig", v))
+            {
+                bail!("HEX_ARGS_REFUSED: {entry}: name each record's fields, the node builds the calldata");
             }
         }
         let token = addr(text("token")?.ok_or_else(|| anyhow!("BAD_PAYLOAD: op.token missing"))?)
@@ -2322,9 +2740,10 @@ impl Op {
             }
         }
         // group 3f (spec §11.1): a PQZ debit's verdict is the named `pqz_verdict` sub-object, read into `Typed`, never into the
-        // bytes (the node rebuilds the `PqzVerdict` and appends it, `crate::pqz`); a hex verdict in either name is refused by name
+        // bytes (the node rebuilds the `PqzVerdict` and appends it, `crate::pqz`); a hex verdict in either name, or a record or a list
+        // of it as hex, is refused by name
         for k in ["pqz_verdict", "pqzVerdict"] {
-            if args.get(k).is_some_and(Value::is_string) {
+            if args.get(k).is_some_and(|v| hexed("PqzVerdictJob", v)) {
                 bail!("HEX_ARGS_REFUSED: args.{k}: a PQZ verdict is the named pqz_verdict {{pqzVerifierEpoch, validUntil, auth}}; the \
                     node rebuilds the PqzVerdict it signs");
             }
@@ -2375,6 +2794,7 @@ impl Op {
                 }
             );
         }
+        let mut refused = None;
         let inner = match (row.relay_fee(), o.get("call")) {
             (true, Some(c)) => {
                 if args.get("target").is_some() || args.get("callDataHash").is_some() {
@@ -2383,13 +2803,17 @@ impl Op {
                 // no `fee_recipient`: the payer hashed these bytes (`callDataHash`), the lane must not rewrite them; an unbound
                 // `relayer` / `feeRecipient` of the inner call goes as 0, which is what the client hashes (job-api.md §5.3)
                 // Fable E N-5: a nested relay fee is refused by name before the recursion, never bounded by depth alone
-                if c.get("entry")
-                    .and_then(Value::as_str)
-                    .is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
-                {
+                if names_relay_fee(c) {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
-                let c = Op::parse_with(c, None, services)?;
+                let c = match Op::parse_with(c, None, services) {
+                    Ok(c) => c,
+                    Err(e) => {
+                        let r = e.downcast::<OpRefused>()?;
+                        refused = Some(r.why);
+                        *r.op
+                    }
+                };
                 if c.row.relay_fee() {
                     bail!("BAD_PAYLOAD: a relay fee does not relay a relay fee");
                 }
@@ -2434,7 +2858,9 @@ impl Op {
                 .and_then(|v| v.as_fixed_bytes().map(|x| B256::from_slice(x.0)))
                 .ok_or_else(|| anyhow!("BAD_PAYLOAD: no entryRef"))?;
             if entry_ref != id {
-                bail!("PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}");
+                refused = Some(format!(
+                    "PAY_META_MISMATCH: entryRef {entry_ref:#x} is not metaPayId(meta) {id:#x}"
+                ));
             }
         }
         let (data, to) = match &inner {
@@ -2444,7 +2870,7 @@ impl Op {
             }
             None => (a.data.clone(), token),
         };
-        let valid_until = deadline(o, &a, row.entry == "mtxLiquidity")?;
+        let (valid_until, enforced_until) = deadline(o, &a, row)?;
         let at = |t: &Val, i: usize| t.as_tuple().and_then(|x| x.get(i).cloned());
         let order = a.vals.get("order");
         // who signed: `from`, `ua`, the order's `from` (a `DexOrder`'s inner order), the payment's payee
@@ -2536,19 +2962,207 @@ impl Op {
             pqz_verdict,
             pqz_fee,
         };
+        let own = match (lane, row.name) {
+            (Some(_), _) => None,
+            (_, "UAWrapOrder") => a.struct_hash.map(|h| mark::of_wrap_order(domain_of, h)),
+            _ => mark::of_row(row, &a.vals, token),
+        };
+        let mut marks: Vec<Mark> = own.into_iter().collect();
+        if let Some(c) = &inner {
+            marks.extend(c.meta().as_ref().map(Mark::nonce));
+            marks.extend(c.marks.iter().cloned());
+        }
         let gov_target = match contract {
             "gov_router" => a.vals.get("target").and_then(|v| v.as_address()),
             _ => None,
         };
-        Ok(Op {
+        let op = Op {
             row,
             to,
             data: data.into(),
             typed,
             lane,
             valid_until,
+            enforced_until,
             gov_target,
-        })
+            marks,
+        };
+        match refused {
+            Some(why) => Err(OpRefused {
+                why,
+                op: Box::new(op),
+            }
+            .into()),
+            None => Ok(op),
+        }
+    }
+}
+
+/// Whether `op` names a relay fee.
+fn names_relay_fee(op: &Value) -> bool {
+    let entry = op.get("entry").and_then(Value::as_str);
+    entry.is_some_and(|e| rows().iter().any(|r| r.relay_fee() && r.entry == e))
+}
+
+/// `v` without the fields that this build does not know, at any level; the type bounds the walk.
+fn known(ty: &str, v: &Value) -> Value {
+    match (ty.strip_suffix("[]"), nested(ty), v) {
+        (Some(el), _, Value::Array(a)) => a.iter().map(|x| known(el, x)).collect(),
+        (_, Some(f), Value::Object(o)) => {
+            let of = |(t, n): &(String, String)| Some((n.clone(), known(t, o.get(n)?)));
+            Value::Object(f.iter().filter_map(of).collect())
+        }
+        _ => v.clone(),
+    }
+}
+
+/// What an op that [`Op::build`] refuses says of its mark, whatever else is wrong with it: a field of another release, hex where a record
+/// belongs, a lane or a contract kind that this node does not take. Never sent: no signature, no digest, `data` for its selector
+/// alone. `None`: no entry of this build, or none that says one mark, whichever of its structs and contracts it is.
+fn unbuilt(op: &Value, services: &crate::service::Types) -> Option<Op> {
+    let text = |k: &str| op.get(k).and_then(Value::as_str);
+    let token = addr(text("token")?).ok()?;
+    let (contract, name) = (text("contract"), text("struct"));
+    if contract == Some("service") {
+        let args = op.get("args")?;
+        let pull = addr(args.get("pullToken")?.as_str()?).ok()?;
+        let t = parse(
+            "UAMetaTransfer",
+            &known("UAMetaTransfer", args.get("t")?),
+            "t",
+        )
+        .ok()?;
+        let lane = Some(payment_lane(&t)?);
+        return Some(Op::of_marks(&SERVICE_ROW, "service", token, pull, lane));
+    }
+    let entry = text("entry").filter(|e| !e.is_empty())?;
+    let rows = rows().iter().filter(|r| r.entry == entry);
+    let mut read = rows
+        .filter(|r| name.is_none_or(|n| r.name == n))
+        .flat_map(|r| r.contracts.iter().map(move |c| (r, *c)))
+        .filter(|(_, c)| contract.is_none_or(|x| x == *c))
+        .map(|(row, c)| unbuilt_row(op, row, c, token, services));
+    let first = read.next()??;
+    let marks = |op: &Op| {
+        let own = op.meta().as_ref().map(Mark::nonce);
+        own.into_iter()
+            .chain(op.marks.iter().cloned())
+            .collect::<Vec<_>>()
+    };
+    read.all(|x| x.is_some_and(|x| marks(&x) == marks(&first)))
+        .then_some(first)
+}
+
+/// [`unbuilt`] of one row on one contract kind.
+fn unbuilt_row(
+    op: &Value,
+    row: &'static Row,
+    contract: &'static str,
+    token: Address,
+    services: &crate::service::Types,
+) -> Option<Op> {
+    let args = op.get("args");
+    let arg = |n: &str| args.and_then(|a| a.get(n));
+    // a pay's signed payment as `args.t`, as `Op::build` takes it
+    let t = arg("t").filter(|_| pos(&row.fields, "t").is_none());
+    let envelope = match (op.get("envelope"), t) {
+        (Some(_), Some(_)) => return None,
+        (e, t) => e.or(t),
+    };
+    let mut vals = HashMap::new();
+    for (ty, n) in &row.fields {
+        let v = match n.as_str() {
+            n if row.enveloped && (n == "from" || ENV.contains(&n)) => {
+                envelope.and_then(|e| e.get(n))
+            }
+            "payment" => t.or(arg("payment")),
+            n => arg(n),
+        };
+        if let Some(Ok(v)) = v.map(|v| parse(ty, &known(ty, v), n)) {
+            vals.insert(n.clone(), v);
+        }
+    }
+    let lane = match row.enveloped {
+        true => lane_of(&vals),
+        false => vals.get("payment").and_then(payment_lane),
+    };
+    let domain_of = match extras(row).iter().any(|x| x.0 == "underlying") {
+        true => addr(arg("underlying")?.as_str()?).ok()?,
+        false => token,
+    };
+    let own = match lane {
+        Some(_) => None,
+        // the order's hash, which a field unknown here is part of
+        None if row.name == "UAWrapOrder" || row.entry == "mtxLiquidity" => return None,
+        None => mark::of_row(row, &vals, token),
+    };
+    if lane.is_none() && own.is_none() && !mark::no_mark(row.entry) {
+        return None;
+    }
+    let mut out = Op::of_marks(row, contract, token, domain_of, lane);
+    out.marks.extend(own);
+    // the nonce of a derived subject is kept by target
+    if contract == "gov_router" && pos(&row.fields, "target").is_some() {
+        out.gov_target = Some(vals.get("target")?.as_address()?);
+    }
+    let until = match vals.get("payment").and_then(Val::as_tuple) {
+        Some(p) => p.get(6).and_then(Val::as_uint),
+        None => vals.get("validUntil").and_then(Val::as_uint),
+    };
+    if let Some((until, _)) = until {
+        out.valid_until = until.saturating_to();
+        out.enforced_until = Some(Bound::Time(out.valid_until));
+    }
+    if row.relay_fee() {
+        // the fee's nonce alone does not say how the call ended
+        let call = op.get("call").filter(|c| !names_relay_fee(c))?;
+        let call = match Op::parse_with(call, None, services) {
+            Ok(c) => c,
+            Err(e) => *e.downcast::<OpRefused>().ok()?.op,
+        };
+        out.marks.extend(call.meta().as_ref().map(Mark::nonce));
+        out.marks.extend(call.marks);
+        out.data = call.data;
+    }
+    Some(out)
+}
+
+impl Op {
+    /// An op for the read of its marks alone.
+    fn of_marks(
+        row: &'static Row,
+        contract: &'static str,
+        to: Address,
+        domain_of: Address,
+        lane: Option<(B256, U256, U256)>,
+    ) -> Self {
+        let typed = Typed {
+            contract,
+            domain_of,
+            struct_hash: None,
+            lane_hash: None,
+            signer: None,
+            payee: None,
+            digest: None,
+            derived_signer: false,
+            derived_side: false,
+            pay_meta_len: 0,
+            pqz_parties: vec![],
+            pqz_auditor: false,
+            pqz_verdict: None,
+            pqz_fee: None,
+        };
+        Self {
+            row,
+            to,
+            data: row.selector.to_vec().into(),
+            typed,
+            lane,
+            valid_until: u64::MAX,
+            enforced_until: None,
+            gov_target: None,
+            marks: vec![],
+        }
     }
 }
 
@@ -2567,6 +3181,15 @@ fn pqz_parties(row: &Row, vals: &HashMap<String, Val>) -> (Vec<B256>, bool) {
         "PqzTransferArgs" => (
             field("toUA").and_then(word_of).into_iter().collect(),
             non_empty(field("vAuditor")),
+        ),
+        // PTX-0033: the payee, the tax account and, with a fee leg, the fee payee
+        "PqzPayWithTaxArgs" => (
+            ["payee", "taxAccount", "feePayee"]
+                .into_iter()
+                .filter_map(|n| field(n).and_then(word_of))
+                .filter(|w| !w.is_zero())
+                .collect(),
+            non_empty(field("vNetAuditor")),
         ),
         "PqzMultiArgs" => {
             let legs = field("legs").and_then(Val::as_array).unwrap_or_default();
@@ -2620,8 +3243,9 @@ fn payment_lane(p: &Val) -> Option<(B256, U256, U256)> {
 
 /// A job's deadline: what the chain enforces on the op (the envelope, a fee's, the sooner of a payee fee and its payment)
 /// and `op.validUntil`, the job's own, whichever comes first: a job deadline narrows a signed one, never extends it. A cancel
-/// has no enforced deadline, so its order's `validUntil` is used only when the job names none.
-fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u64> {
+/// has no enforced deadline, so its order's `validUntil` is used only when the job names none. With it, the enforced one alone:
+/// the job's stops new sends, only the chain's ends the bytes (NODE-LANE-0009).
+fn deadline(o: &Map<String, Value>, a: &Assembled, row: &Row) -> Result<(u64, Option<Bound>)> {
     let job = o
         .get("validUntil")
         .map(|v| {
@@ -2645,7 +3269,7 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u6
         .and_then(|v| v.as_uint())
         .map(|x| x.0);
     // a liquidity plan's signed order, `p.order.validUntil` (spec 2026-11-10-dex-liquidity.md §11 "validUntil ahead")
-    let plan = liquidity
+    let plan = (row.entry == "mtxLiquidity")
         .then(|| {
             a.vals
                 .get("p")?
@@ -2669,7 +3293,64 @@ fn deadline(o: &Map<String, Value>, a: &Assembled, liquidity: bool) -> Result<u6
             .or(nested("order", 11))
             .ok_or_else(|| anyhow!("BAD_PAYLOAD: op.validUntil missing"))?,
     };
-    Ok(t.saturating_to())
+    let time = enforced.or_else(|| legs_until(row.entry, &a.vals));
+    let of = |(ty, n): &(String, String)| block_until(ty, n, a.vals.get(n)?);
+    let block = row.fields.iter().filter_map(of).min();
+    let bound = match (time.map(|x| x.saturating_to()), block) {
+        (Some(time), Some(block)) => Some(Bound::First { time, block }),
+        (Some(t), None) => Some(Bound::Time(t)),
+        (None, n) => n.map(Bound::Block),
+    };
+    Ok((t.saturating_to(), bound))
+}
+
+/// The latest instant a call of signed orders may still land (`SCaaSDex`: every pull refuses an order past it). A plan
+/// (`mtxHybrid`, `mtxExchange`) or a settlement is all or nothing, so it ends with its first order; `mtxSettle` and
+/// `mtxExchangeBatch` are refused only when none of theirs lands, so they end with the last one.
+fn legs_until(entry: &str, vals: &HashMap<String, Val>) -> Option<U256> {
+    // `(sellToken, shape, order, uaOrder, …)`: shape 0 signs `order`, 1 `uaOrder`; `validUntil` is either's last word
+    let order = |leg: &Val| {
+        let t = leg.as_tuple()?;
+        let i = 2 + usize::from(!t.get(1)?.as_uint()?.0.is_zero());
+        Some(t.get(i)?.as_tuple()?.last()?.as_uint()?.0)
+    };
+    // `(ref, taker, makers, …)`
+    let item = |p: &Val| {
+        let t = p.as_tuple()?;
+        let makers = t.get(2)?.as_array()?;
+        let legs = std::iter::once(t.get(1)?).chain(makers).map(order);
+        legs.collect::<Option<Vec<_>>>()?.into_iter().min()
+    };
+    // `(ref, legs, extraTokens)`
+    let exchange = |p: &Val| {
+        let legs = p.as_tuple()?.get(1)?.as_array()?.iter().map(order);
+        legs.collect::<Option<Vec<_>>>()?.into_iter().min()
+    };
+    match entry {
+        "mtxExchange" | "mtxExchangeVia" => exchange(vals.get("p")?),
+        "mtxExchangeBatch" => {
+            let all = vals.get("ps")?.as_array()?.iter().map(exchange);
+            all.collect::<Option<Vec<_>>>()?.into_iter().max()
+        }
+        "mtxSettle" => {
+            let all = vals.get("s")?.as_array()?.iter().map(item);
+            all.collect::<Option<Vec<_>>>()?.into_iter().max()
+        }
+        "mtxHybrid" | "mtxHybridVia" => item(vals.get("p")?),
+        _ => None,
+    }
+}
+
+/// The `validUntilBlock` of a value, its own or a nested struct's (the soonest).
+fn block_until(ty: &str, name: &str, v: &Val) -> Option<u64> {
+    if name == "validUntilBlock" {
+        return Some(v.as_uint()?.0.saturating_to());
+    }
+    nested(ty)?
+        .iter()
+        .zip(v.as_tuple()?)
+        .filter_map(|((t, n), v)| block_until(t, n, v))
+        .min()
 }
 
 /// `hashStruct` of a nested struct's value (`PqzVerdict`: what a verifier signs, the tests' and vectors' check).
@@ -2719,10 +3400,21 @@ pub fn verdict_slot(row: &Row) -> Option<usize> {
     row.plan.iter().position(|t| *t == Tok::Verdict)
 }
 
-/// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field) with its
-/// type.
+/// A taxed payment of a confidential family, from a balance or from a pool.
+pub fn taxed(row: &Row) -> bool {
+    matches!(row.entry, "mtxConfidentialPayWithTax" | "mtxPoolPayWithTax")
+}
+
+/// The value of argument `name` in a row's [`call_values`] (a field, a member of a tuple of fields, an envelope field; `a.b`: member
+/// `b` of the struct `a`) with its type.
 pub fn arg_of(row: &Row, vals: &[Val], name: &str) -> Option<(String, Val)> {
-    let ty = |n: &str| row.fields.iter().find(|f| f.1 == n).map(|f| f.0.clone());
+    if let Some((head, member)) = name.rsplit_once('.') {
+        let (ty, v) = arg_of(row, vals, head)?;
+        let f = nested(&ty)?;
+        let i = pos(f, member)?;
+        return Some((f[i].0.clone(), v.as_tuple()?.get(i)?.clone()));
+    }
+    let ty = |n: &str| field_type(&row.fields, n);
     for (t, v) in row.plan.iter().zip(vals) {
         let at = match t {
             Tok::Field(n) if n == name => return Some((ty(n)?, v.clone())),
@@ -2767,20 +3459,21 @@ pub mod testkit {
     use super::*;
 
     /// Fable E N-6: a fake RPC's answer to `eip712Domain()` (`input`, `0x` hex) on `to`: the vector's token kinds by address
-    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; `None` for another call.
+    /// (`0x…a1` token, `a2` zether, `a3` pqz), any other address `SCaaS MetaToken`; and to `kind()`, that family's regulated kind;
+    /// `None` for another call.
     pub fn domain_answer(input: &str, to: Address) -> Option<String> {
-        let sel = format!(
-            "0x{}",
-            alloy::hex::encode(crate::abi::IToken::eip712DomainCall::SELECTOR)
-        );
-        if !input.starts_with(&sel) {
+        let asks = |sel: [u8; 4]| input.starts_with(&format!("0x{}", alloy::hex::encode(sel)));
+        let (kind, number) = match to.0[19] {
+            0xa2 if to.0[0] == 0x5c => ("zether", 10),
+            0xa3 if to.0[0] == 0x5c => ("pqz", 12),
+            _ => ("token", 8),
+        };
+        if asks(crate::abi::IToken::kindCall::SELECTOR) {
+            return Some(format!("{:#x}", B256::from(U256::from(number))));
+        }
+        if !asks(crate::abi::IToken::eip712DomainCall::SELECTOR) {
             return None;
         }
-        let kind = match to.0[19] {
-            0xa2 if to.0[0] == 0x5c => "zether",
-            0xa3 if to.0[0] == 0x5c => "pqz",
-            _ => "token",
-        };
         let r = crate::abi::IToken::eip712DomainReturn {
             fields: alloy::primitives::FixedBytes([0x1f]),
             name: domain_name(kind).expect("a token kind").into(),
@@ -2810,15 +3503,40 @@ pub mod testkit {
         "UARevokeApproval",
     ];
 
-    /// Group 3f: the six PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3).
-    pub const PQZ_DEBITS: [&str; 6] = [
-        "UAPqzTransferSingle",
-        "UAPqzTransferSingleCompact",
-        "UAPqzTransfer",
-        "UAPqzTransferCompact",
-        "UAPqzUnshield",
-        "UAPqzUnshieldUnwrap",
+    /// Group 3f: the PQZ debit rows, each taking the node-built `PqzSignedVerdict` last (spec §5.3): read off the table, so a new
+    /// debit row enters every walk over them (`pqz::tests::views_are_the_contracts` pins the list).
+    pub fn pqz_debits() -> Vec<&'static str> {
+        let l = rows().iter().filter(|r| verdict_slot(r).is_some());
+        l.map(|r| r.name).collect()
+    }
+
+    /// ZAP-0084: the hidden deposit's signed words the call does not carry (the token reads `chainUid`, derives `depositor` and
+    /// `label`, hashes the delivery, the two proofs and the Σ link); `a.b` is member `b` of `args.a`.
+    pub const DEPOSIT_HIDDEN_OFF: [&str; 7] = [
+        "statement.chainUid",
+        "statement.depositor",
+        "statement.label",
+        "statement.deliveryHash",
+        "transferProofHash",
+        "sigmaHash",
+        "depositProofHash",
     ];
+
+    /// ZAP-0084: the ragequit's signed words the call does not carry (the token reads `chainUid` and hashes the proof).
+    pub const RAGEQUIT_OFF: [&str; 2] = ["statement.chainUid", "proofHash"];
+
+    /// `args` given back the `off` words of `op` (signed, not on the wire), each a field or a dotted `a.b`.
+    pub fn with_off(args: &mut Value, op: &Value, off: &[&str]) {
+        for k in off {
+            let ptr = |p: &str| p.split('.').map(|x| format!("/{x}")).collect::<String>();
+            let (parent, leaf) = k
+                .rsplit_once('.')
+                .map_or(("".into(), *k), |(p, l)| (ptr(p), l));
+            if let Some(x) = op["args"].pointer(&ptr(k)) {
+                args.pointer_mut(&parent).expect("the parent object")[leaf] = x.clone();
+            }
+        }
+    }
 
     pub fn vectors() -> Value {
         // ua-mtx-merge T14: the regenerated rows (MD-7 as amended: 68 structs; T34: 76); the old ones are in the vectors' legacy place
@@ -2963,7 +3681,19 @@ pub mod testkit {
                     }
                 }
                 Tok::Field(n) => {
-                    args.insert(n.clone(), to_json(&ty_of(n), x));
+                    // a dotted `a.b` (ZAP-0084) lands in the object `args.a`
+                    let j = to_json(&field_type(&row.fields, n).unwrap(), x);
+                    let mut parts: Vec<&str> = n.split('.').collect();
+                    let last = parts.pop().unwrap();
+                    let mut at = &mut args;
+                    for k in parts {
+                        at = at
+                            .entry(k)
+                            .or_insert_with(|| json!({}))
+                            .as_object_mut()
+                            .unwrap();
+                    }
+                    at.insert(last.into(), j);
                 }
                 Tok::Extra(n, ty) => {
                     args.insert(n.clone(), to_json(ty, x));
@@ -3029,6 +3759,10 @@ pub mod testkit {
             (a["c"]["leaves"], a["c"]["ctCount"], a["c"]["pathless"]) =
                 (json!(2), json!(1), json!(false));
         }
+        if entry == "addPathList" {
+            // ARCH-POS-0033: page 0 of a one-page list (the sample's one page hash)
+            a["page"] = json!(0);
+        }
         for k in a
             .get_mut("nodeKeys")
             .and_then(Value::as_array_mut)
@@ -3060,6 +3794,10 @@ pub mod testkit {
             *n += 1;
             if let Some(el) = ty.strip_suffix("[]") {
                 return json!([sample(el, n)]);
+            }
+            if let Some((el, len)) = ty.strip_suffix(']').and_then(|t| t.split_once('[')) {
+                let len: usize = len.parse().unwrap();
+                return (0..len).map(|_| sample(el, n)).collect();
             }
             if let Some(f) = nested(ty) {
                 return Value::Object(f.iter().map(|(t, k)| (k.clone(), sample(t, n))).collect());
@@ -3193,9 +3931,20 @@ mod tests {
         // round 3zc (CTR-GOV-0030): -> (105, 139, 138), the router's `UASetMaxSupply`, `UASetMaxWrapSupply`
         // set-auditor (CTR-GOV-0031): -> (108, 143, 140), the router's `UASetAuditorKey`, `UASetAuditorUA` and the raw
         // `AuditorConsent` (two token domains, no entry); CTR-GOV-0033 Change: -> (109, 144, 141), the router's `UACancelNonceFor`
+        // CTR-GOV-0034: -> (111, 146, 143), the router's `UAPqzPoolExclude`, `UAZetherPoolExclude`
+        // zether-pool T17 (ZAP-0084): -> (112, 147, 144), `ZetherPoolDepositPublic` (one Zether domain in the vectors)
+        // zether-pool T18 (ZAP-0084): -> (113, 148, 145), `ZetherPoolDepositHidden`; T20: -> (114, 149, 146), `ZetherPoolRagequit`
+        // zether-pool T23 (ZAP-0084): -> (115, 150, 147), `ZetherPoolAspRoot`
+        // pqz-pool L2 T10 (PQP-0020): -> (116, 151, 148), `UAPqzPoolDepositHidden`
+        // pqz-tax C7: -> (122, 157, 154), the router's six ops of the confidential tax configuration
+        // zether-pool-tax P3 (ZPX-0003): -> (123, 158, 154), the context `ZetherPoolPayWithTaxCtx` (no entry)
         assert_eq!(
             (structs, domains, calldata),
-            (109, 144, 141),
+            // zether-tax Z13 (ZTX-0020): -> (124, 159, 155), `UAZetherPayWithTax`
+            // pqz-tax C9, C10: -> (126, 161, 156), `UAPqzPayWithTax` and the raw `PqzTaxAuth` (no entry)
+            // CTR-GOV-0038: -> (127, 162, 157), the router's `UASetRoleHolderLevel`
+            // ABS-0003 to ABS-0006: -> (135, 171, 164), the router's seven ops of the auditor list and the raw `AuditorListConsent` (both domains)
+            (135, 171, 164),
             "every row was walked (two creations and the approvals left out by vectors())"
         );
         // plan T32: 70 -> 78, the router's eight regulated controls; pay-meta-tax T42: -> 82, + UAPayWithTax, the two tax ops and
@@ -3209,11 +3958,17 @@ mod tests {
         // owner 2026-11-12: -> 107, `UACreateInstance`
         // the three-key model (CTR-PQZ-0041): -> 108, `PqzRollOver`; round 3zc (CTR-GOV-0030): -> 110, `UASetMaxSupply`,
         // `UASetMaxWrapSupply`; set-auditor (CTR-GOV-0031): -> 113, `UASetAuditorKey`, `UASetAuditorUA`, `AuditorConsent`
-        // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`
+        // CTR-GOV-0033 Change: -> 114, `UACancelNonceFor`; CTR-GOV-0034: -> 116, the two pool exclusions; zether-pool T17 (ZAP-0084):
+        // -> 117, `ZetherPoolDepositPublic`; zether-pool T18 (ZAP-0084): -> 118, `ZetherPoolDepositHidden`; T20: -> 119,
+        // `ZetherPoolRagequit`; T23: -> 120, `ZetherPoolAspRoot`; pqz-pool L2 T10 (PQP-0020): -> 121, `UAPqzPoolDepositHidden`
+        // pqz-tax C7: -> 127, the router's six ops of the confidential tax configuration; C9: -> 129, `UAPqzPayWithTax`,
+        // `PqzTaxAuth`
         assert_eq!(
             rows().iter().filter(|r| r.typed).count(),
-            114,
-            "109 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
+            // CTR-GOV-0038: 131 -> 132, `UASetRoleHolderLevel`; ABS-0003 to ABS-0006: 132 -> 140, the router's seven ops of the auditor
+            // list and `AuditorListConsent`
+            140, // zether-pool-tax P3 (ZPX-0003): 129 -> 130, `ZetherPoolPayWithTaxCtx`; zether-tax Z13: 130 -> 131, `UAZetherPayWithTax`
+            "135 vector rows, mtxPay, the two invalidations (DEX, token), the two named creations"
         );
         // T93: 18 -> 30, `PqChat`'s twelve writes; UA-7 P48: -> 31, `remove`; ua-mtx-liquidity L6: -> 32, the DEX's `mtxLiquidity`
         // (CTR-DEX-0030)
@@ -3221,12 +3976,78 @@ mod tests {
         // CTR-UA-0044 (TODO 3ze): -> 35, the registry's `updateMsig`; NODE-JOB-0029 (TODO 3zh MD-14): -> 36, the registry's `cacheExpandedKey`
         // bls-multi Task 10: -> 37, the registry's `registerBlsMulti`; PqVault plan V8 (CTR-PQV-0011): -> 45, `PqVault`'s eight writes;
         // chains-arweave T9: -> 46, `PqChatStore`'s `storeMessage` (contract kind `pqchatstore`); PqChat TreeKEM T4 (CTR-CHAT-0027):
-        // 46 -> 52, `PqChat`'s six tree writes
+        // 46 -> 52, `PqChat`'s six tree writes; ZAP-0054 (plan 2026-12-05-pqz-anonymity-l2 Task 25a): 52 -> 53, the registry's
+        // `setPaymentKemKey`; Task 25b: 53 -> 54, the registry's `setPaymentRequest`; zether-pool T19 (ZAP-0084): 54 -> 55, the
+        // Zether kinds' `mtxPoolWithdraw` (PERMISSIONLESS); zether-pool T22: 55 -> 56, `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // pqz-pool L2 T11 (PQP-0021): 56 -> 57, the PQZ kinds' `mtxPoolDepositComplete` (PERMISSIONLESS); T12 (PQP-0024):
+        // 57 -> 58, the PQZ kinds' `mtxPoolDepositPublic` (SIGNED in its arguments); T13 (PQP-0026): 58 -> 59, the PQZ kinds'
+        // `mtxPoolWithdraw` (PERMISSIONLESS); T14 (PQP-0027): 59 -> 60, the PQZ kinds' `mtxPoolWithdrawHidden` (PERMISSIONLESS);
+        // T15 (PQP-0028): 60 -> 62, the PQZ kinds' `mtxPoolWithdrawStepA`, `mtxPoolWithdrawStepB` (PERMISSIONLESS); T16
+        // (PQP-0029): 62 -> 63, the PQZ kinds' `mtxPoolLink` (PERMISSIONLESS); T17 (PQP-0030): 63 -> 64, the PQZ kinds'
+        // `mtxPoolRagequit` (SIGNED in its arguments); T19 (PQP-0038): 64 -> 65, the PQZ kinds' `mtxPoolPostAspRoot` (SIGNED
+        // in its arguments)
+        // public wraps A7 (PWR-0014): 65 -> 66, `OpenFactory`'s `createPublicWraps` (contract kind `open_factory`)
+        // pqz-tax PC3 (PPX-0040): 66 -> 67, the PQZ kinds' `mtxPoolPayWithTax` (PERMISSIONLESS, on 12 and 13)
         assert_eq!(
             rows().iter().filter(|r| !r.typed).count(),
-            52,
+            68, // zether-pool-tax P6 (ZPX-0013): 67 -> 68, the kinds 10 and 11's `mtxPoolPayWithTax` (PERMISSIONLESS)
             "the wallet's three flat builders are gone (MD-11 (a))"
         );
+    }
+
+    /// CTR-GOV-0034: the router's two pool exclusions, built from named fields (`path` 32 `PqzPoolDigest` objects, `siblings` 32
+    /// words), each row's struct hash, digest and calldata equal to `typed_ops.json`'s; fee mode `NONE` leaves `relayer` and
+    /// `feeRecipient` unbound, so the job with both non-zero signs the same digest (`MetaTxLib.canon`).
+    #[test]
+    fn gov_router_pool_exclude_rows() {
+        let v = vectors();
+        for (name, list, n) in [
+            ("UAPqzPoolExclude", "path", 32),
+            ("UAZetherPoolExclude", "siblings", 32),
+        ] {
+            let kind = "gov_router";
+            let (o, d) = (&v["ops"][name], &v["ops"][name]["domains"][kind]);
+            let row = row_of(name, kind);
+            assert_eq!(
+                row.type_string(),
+                o["typeString"].as_str().unwrap(),
+                "{name}"
+            );
+            let (env, args, sig) = split(row, name, kind, &v);
+            assert_eq!(
+                args[list].as_array().unwrap().len(),
+                n,
+                "{name}: the row's {list}"
+            );
+            let a = assemble(row, env.as_ref(), &args, sig.as_ref(), FEE).unwrap();
+            let h = a.struct_hash.unwrap();
+            assert_eq!(
+                format!("{h:#x}"),
+                o["structHash"].as_str().unwrap(),
+                "{name}"
+            );
+            let (chain_id, at, uid) = domain_of(d);
+            let digest = typed(kind, at, h).digest_on(chain_id, uid).unwrap();
+            assert_eq!(
+                format!("{digest:#x}"),
+                d["digest"].as_str().unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                alloy::hex::encode(&a.data),
+                &d["calldata"].as_str().unwrap()[2..],
+                "{name}"
+            );
+            let mut open = env.clone().unwrap();
+            open["relayer"] = json!(format!("0x{}", "ba".repeat(20)));
+            open["feeRecipient"] = json!(format!("0x{}", "bb".repeat(20)));
+            let b = assemble(row, Some(&open), &args, sig.as_ref(), FEE).unwrap();
+            assert_eq!(
+                b.struct_hash,
+                Some(h),
+                "{name}: an unbound relayer and fee recipient hash as 0"
+            );
+        }
     }
 
     /// Group 3g (KV-10): the rollover is one row per kind (Zether's form kept; the PQZ one with `keyVersion`, its EIP-712 struct
@@ -3420,7 +4241,7 @@ mod tests {
     #[test]
     fn pqz_fee_named() {
         let v = vectors();
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let plain = Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
             assert_eq!(
@@ -3481,7 +4302,7 @@ mod tests {
         let auth =
             json!({"keyData": "0x", "signature": format!("0x{}", "7e".repeat(65)), "members": []});
         let sub = json!({"pqzVerifierEpoch": 7, "validUntil": "1800000000", "auth": auth.clone()});
-        for name in PQZ_DEBITS {
+        for name in pqz_debits() {
             let good = op_of(name, "pqz", &v).unwrap();
             let row = row_of(name, "pqz");
             assert_eq!(
@@ -3718,8 +4539,20 @@ mod tests {
         );
     }
 
-    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 4 deps,
-    /// 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance` arrays of two lengths or over 256.
+    /// ZTX-0025: the node's cap is the factory's, read from the contract's source, both directions.
+    #[test]
+    fn env_max_deps_equals_factory() {
+        let src = include_str!("../../smartcontracts/evm/src/factory/ChainEnvCode.sol");
+        let n = src
+            .split_once("uint256 internal constant MAX_DEPS = ")
+            .and_then(|(_, r)| r.split_once(';'))
+            .and_then(|(n, _)| n.parse::<usize>().ok());
+        assert_eq!(n, Some(ENV_MAX_DEPS));
+    }
+
+    /// Round 3r (spec §5.4, Fable P3): the node refuses what the factory and the registry refuse: an `Env` of more than 7 deps
+    /// (the Zether taxed payment, ZTX-0025; was 5), 2 params or 32 libs, or libs and code hashes of two lengths; `UASetCompliance`
+    /// arrays of two lengths or over 256.
     #[test]
     fn admin_decode_bounds() {
         let a =
@@ -3731,11 +4564,11 @@ mod tests {
             format!("0x{:040x}", 0), "hedera": false, "deps": a(d), "params": h(p), "libs": a(l), "libCodeHashes": h(c)})
         };
         assert!(
-            parse("Env", &env(4, 2, 32, 32), "env").is_ok(),
+            parse("Env", &env(7, 2, 32, 32), "env").is_ok(),
             "the bounds themselves pass"
         );
         for (bad, what) in [
-            (env(5, 2, 1, 1), "deps"),
+            (env(8, 2, 1, 1), "deps"),
             (env(1, 3, 1, 1), "params"),
             (env(1, 1, 33, 33), "libs"),
             (env(1, 1, 2, 1), "libs"),
@@ -3998,21 +4831,26 @@ mod tests {
                 let base = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
                 let (env, args, sig) = op_from_calldata(row, &base.data);
                 assert_eq!(env.as_ref(), op.get("envelope"), "{name}");
-                let mut back = args.as_object().unwrap().clone();
+                let mut back = args.clone();
                 // signed, not on the wire (the token reads them): Zether's `accSeq` / `modeNonce`; the PQZ rollover's `rollSeq`,
-                // `rolled`, `entriesHash`, `chainUid` (CTR-PQZ-0041)
+                // `rolled`, `entriesHash`, `chainUid` (CTR-PQZ-0041); the pool's public deposit's `chainUid` and `deliveryHash` (the
+                // token hashes the delivery on the wire; ZAP-0084); the hidden deposit's seven (`DEPOSIT_HIDDEN_OFF`, ZAP-0084)
                 let off = if name == "PqzRollOver" {
                     &["rollSeq", "rolled", "entriesHash", "chainUid"][..]
+                } else if name == "ZetherPoolDepositPublic" {
+                    &["chainUid", "deliveryHash"][..]
+                } else if name == "ZetherPoolDepositHidden" {
+                    &DEPOSIT_HIDDEN_OFF[..]
+                } else if name == "ZetherPoolRagequit" {
+                    &RAGEQUIT_OFF[..]
+                } else if name == "ZetherPoolAspRoot" {
+                    &["chainUid"][..]
                 } else {
                     &["accSeq", "modeNonce"][..]
                 };
-                for (k, x) in op["args"].as_object().unwrap() {
-                    if off.contains(&k.as_str()) {
-                        back.insert(k.clone(), x.clone());
-                    }
-                }
+                with_off(&mut back, &op, off);
                 assert_eq!(
-                    Value::Object(back).to_string().to_lowercase(),
+                    back.to_string().to_lowercase(),
                     op["args"].to_string().to_lowercase(),
                     "{name} args from the bytes"
                 );
@@ -4040,10 +4878,17 @@ mod tests {
                     // a nudge the parser refuses (a mode bit) sends nothing
                     let Ok(m) = moved else { continue };
                     walked += 1;
-                    // signed, not on the wire: the token reads them (Zether's sequence words; the PQZ rollover's, CTR-PQZ-0041)
+                    // signed, not on the wire: the token reads them (Zether's sequence words; the PQZ rollover's, CTR-PQZ-0041; the
+                    // pool's public deposit's `chainUid`, ZAP-0084; the hidden deposit's `DEPOSIT_HIDDEN_OFF`)
                     let digest_only = matches!(
                         row.name,
-                        "ZetherRollOver" | "ZetherSetRollOverMode" | "PqzRollOver"
+                        "ZetherRollOver"
+                            | "ZetherSetRollOverMode"
+                            | "PqzRollOver"
+                            | "ZetherPoolDepositPublic"
+                            | "ZetherPoolDepositHidden"
+                            | "ZetherPoolRagequit"
+                            | "ZetherPoolAspRoot"
                     ) && m.data == base.data;
                     assert!(
                         digest_only
@@ -4055,6 +4900,33 @@ mod tests {
             }
         }
         assert!(walked > 1_200, "{walked}"); // 1,238 leaves over the 68 merged rows (ua-mtx-merge T14; 1,500 over the 112 before)
+    }
+
+    /// ZAP-0084: the hidden deposit's plan reads three members of its signed `statement` (`a.b` tokens) into the call, each at
+    /// its place, and a job without one is refused by its path; the signed words the call does not carry are
+    /// `DEPOSIT_HIDDEN_OFF` (`digest_and_calldata_cannot_diverge`, `job_api_explicit_json_roundtrip`).
+    #[test]
+    fn deposit_hidden_plan_reads_statement_members() {
+        let v = vectors();
+        let row = row_of("ZetherPoolDepositHidden", "zether");
+        let op = op_of("ZetherPoolDepositHidden", "zether", &v).unwrap();
+        let vals = call_values(row, &Op::parse(&op, FEE).unwrap().data).unwrap();
+        let st = &op["args"]["statement"];
+        for (i, ty, n) in [
+            (0, "ZetherMulti", "transfer"),
+            (2, "bytes32", "leaf"),
+            (6, "uint64", "validUntilBlock"),
+        ] {
+            assert_eq!(
+                vals[i],
+                parse(ty, &st[n], n).unwrap(),
+                "argument {i}: statement.{n}"
+            );
+            let mut o = op.clone();
+            o["args"]["statement"].as_object_mut().unwrap().remove(n);
+            let e = Op::parse(&o, FEE).unwrap_err().to_string();
+            assert!(e.contains(&format!("args.statement.{n}: missing")), "{e}");
+        }
     }
 
     /// Nested `msig` (spec 2026-11-02-msig-nested): a slot is `{index, members: [{index, sig}], sig}`. The old `keyData` and a list under an
@@ -4139,6 +5011,131 @@ mod tests {
             env!("CARGO_MANIFEST_DIR")
         );
         serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    /// ZAP-0054: `attrs.paymentKems` is a named list of `{family, version, kem, sig}`; an entry encodes as the `sol!` struct's, and
+    /// attrs without the field are refused by name (a registration job carries `"paymentKems": []` when it has no entry).
+    #[test]
+    fn ua_attrs_payment_kems_named() {
+        use crate::abi::IUARegistry::{KemKey, UAAttrs, UAPaymentKemAttr};
+        use alloy::primitives::{Bytes, B256};
+        let z = format!("{:#x}", B256::ZERO);
+        let ek = format!("0x{}", "ab".repeat(1568));
+        let mut j = json!({"pqzKey": "0x", "pqzPopHash": z, "kem": {"scheme": 0, "mlkemEk": "0x", "x25519": z},
+            "kemPkHash": z, "paymentKems": [{"family": 2, "version": "7", "kem": {"scheme": 1, "mlkemEk": ek,
+            "x25519": format!("{:#x}", B256::repeat_byte(3))}, "sig": {"keyData": "0x", "signature": "0xcd",
+            "members": [{"index": 1, "members": [{"index": 2, "sig": "0xef"}], "sig": "0x"}]}}]});
+        let kem0 = KemKey {
+            scheme: 0,
+            mlkemEk: Bytes::new(),
+            x25519: B256::ZERO,
+        };
+        let want = UAAttrs {
+            pqzKey: Bytes::new(),
+            pqzPopHash: B256::ZERO,
+            kem: kem0,
+            kemPkHash: B256::ZERO,
+            paymentKems: vec![UAPaymentKemAttr {
+                family: 2,
+                version: 7,
+                kem: KemKey {
+                    scheme: 1,
+                    mlkemEk: vec![0xab; 1568].into(),
+                    x25519: B256::repeat_byte(3),
+                },
+                sig: crate::abi::UASig {
+                    keyData: Bytes::new(),
+                    signature: vec![0xcd].into(),
+                    members: vec![crate::abi::MemberSig {
+                        index: 1,
+                        members: vec![crate::abi::InnerSig {
+                            index: 2,
+                            sig: vec![0xef].into(),
+                        }],
+                        sig: Bytes::new(),
+                    }],
+                },
+            }],
+        };
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+            alloy::sol_types::SolValue::abi_encode(&want)
+        );
+        let e = j["paymentKems"][0].clone();
+        // review B-2: 256 entries, the bound itself, decode (the registry refuses past one per listed family)
+        j["paymentKems"] = Value::Array(vec![e.clone(); 256]);
+        assert_eq!(
+            <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+                &parse("UAAttrs", &j, "attrs").unwrap().abi_encode()
+            )
+            .unwrap()
+            .paymentKems
+            .len(),
+            256
+        );
+        j["paymentKems"] = Value::Array(vec![e; 257]);
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: more than 256 entries"
+        );
+        j.as_object_mut().unwrap().remove("paymentKems");
+        assert_eq!(
+            parse("UAAttrs", &j, "attrs").unwrap_err().to_string(),
+            "BAD_PAYLOAD: attrs.paymentKems: missing"
+        );
+    }
+
+    /// Review C-3: payment_request.json's `mldsaRegistration` attrs (clientkeys' form, which ua-rs's `attrs_json` now
+    /// writes too: an entry's `uint64` version as decimal digits) parse as the registry's `UAAttrs`; the same entry
+    /// with `version` a JSON number is `BAD_PAYLOAD` (the node takes a number only up to 32 bits).
+    #[test]
+    fn ua_attrs_payment_kems_vector_row() {
+        use crate::abi::IUARegistry::UAAttrs;
+        let v: Value = serde_json::from_str(
+            &std::fs::read_to_string(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../smartcontracts/vectors/ua/payment_request.json"
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let mut j = v["mldsaRegistration"]["attrs"].clone();
+        let a = <UAAttrs as alloy::sol_types::SolValue>::abi_decode(
+            &parse("UAAttrs", &j, "attrs").unwrap().abi_encode(),
+        )
+        .unwrap();
+        assert_eq!(a.paymentKems.len(), 1);
+        assert_eq!((a.paymentKems[0].family, a.paymentKems[0].version), (2, 0));
+        j["paymentKems"][0]["version"] = json!(0);
+        assert!(parse("UAAttrs", &j, "attrs")
+            .unwrap_err()
+            .to_string()
+            .starts_with("BAD_PAYLOAD: attrs.paymentKems[0].version"));
+    }
+
+    /// Zether pool L3 Task 9 (plan review U-18; ZAP-0079's ABI-calldata row): portable.json's `registrationCalldata` rows,
+    /// the six registration entries with 0, 1 and 2 payment KEM entries, assembled from their named `args` byte for byte;
+    /// `UARegistered`'s topic 0 is the `sol!` event's.
+    #[test]
+    fn typed_registration_calldata_rows() {
+        use alloy::sol_types::SolEvent;
+        let p = ua_vectors("portable.json");
+        let rc = &p["registrationCalldata"];
+        let h = |v: &Value| alloy::hex::decode(v.as_str().unwrap()).unwrap();
+        let list = rc["rows"].as_array().unwrap();
+        assert_eq!(list.len(), 18);
+        for r in list {
+            let name = r["entry"].as_str().unwrap();
+            let row = rows().iter().find(|x| x.name == name).unwrap();
+            let mut args = r["args"].clone();
+            args.as_object_mut().unwrap().remove("entry");
+            let a = assemble(row, None, &args, None, None).unwrap();
+            assert_eq!(a.data, h(&r["calldata"]), "{name} {}", r["paymentKemCount"]);
+        }
+        assert_eq!(
+            crate::abi::IUARegistry::UARegistered::SIGNATURE_HASH.to_vec(),
+            h(&rc["uaRegistered"]["topic0"])
+        );
     }
 
     /// bls-multi Task 10 (spec 2026-11-19-bls12381-multi §2): `registerBlsMulti` from portable.json's named `args` builds the
@@ -4439,6 +5436,65 @@ mod tests {
             .starts_with("BAD_PAYLOAD: args.part: "));
     }
 
+    /// PWR-0014 (public wraps plan A7): the plain row `createPublicWraps {underlying, wrapKind}` on `open_factory` builds
+    /// `public_wraps.json`'s `calldata` column from the named fields; the job object of PWR-0014 parses as written (the target in
+    /// `op.token`, the job's own `validUntil`), and is refused by name with `args.target`, without `validUntil`, with `args` as
+    /// hex, a `wrapKind` above 1 (the `PublicWrapKind` numbers 0 / 1, never the token kind 3 / 5), or on another contract kind.
+    #[test]
+    fn create_public_wraps_row_builds_the_vector_calldata() {
+        let v: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/public_wraps.json"
+        ))
+        .unwrap();
+        let factory = v["factory"].as_str().unwrap();
+        let op = |c: &Value| {
+            json!({"entry": "createPublicWraps", "contract": "open_factory", "token": factory,
+                "validUntil": "4000000000", "args": {"underlying": c["underlying"], "wrapKind": c["wrap_kind"]}})
+        };
+        let calls = v["calls"].as_array().unwrap();
+        assert_eq!(calls.len(), 4);
+        for c in calls {
+            let p = Op::parse(&op(c), None).unwrap();
+            assert_eq!(
+                format!("0x{}", alloy::hex::encode(&p.data)),
+                c["calldata"].as_str().unwrap(),
+                "{c}"
+            );
+            assert_eq!(
+                format!("{:#x}", p.to),
+                factory.to_lowercase(),
+                "the target is op.token"
+            );
+        }
+        let err = |f: &dyn Fn(&mut Value)| {
+            let mut o = op(&calls[0]);
+            f(&mut o);
+            Op::parse(&o, None).unwrap_err().to_string()
+        };
+        let target = err(&|o| o["args"]["target"] = json!(factory));
+        assert!(target.starts_with("BAD_PAYLOAD"), "args.target: {target}");
+        let until = err(&|o| {
+            o.as_object_mut().unwrap().remove("validUntil");
+        });
+        assert!(until.contains("validUntil"), "no validUntil: {until}");
+        let hexed = err(&|o| o["args"] = json!(calls[0]["calldata"]));
+        assert!(
+            hexed.starts_with("HEX_ARGS_REFUSED"),
+            "args as hex: {hexed}"
+        );
+        for k in [2, 3, 5] {
+            let e = err(&|o| o["args"]["wrapKind"] = json!(k));
+            assert!(
+                e.starts_with("BAD_PAYLOAD: args.wrapKind"),
+                "wrapKind {k}: {e}"
+            );
+        }
+        for kind in ["factory", "token", "registry"] {
+            let e = err(&|o| o["contract"] = json!(kind));
+            assert!(e.starts_with("UNKNOWN_ENTRY"), "{kind}: {e}");
+        }
+    }
+
     /// The typed bytes a job builds are `abi.encode(MemberSig[])`, the stored form, nested too, and a blob that claims more than it holds
     /// is an error, not a walk: `abi_decode` follows the same two levels.
     #[test]
@@ -4519,8 +5575,10 @@ mod tests {
             .map(|r| r.0)
             .collect();
         // owner 2026-11-13: + UARenounceRole; round 3zb + 3zc: 24 -> 51 (the 25 rows of O5 / O6, the two cap setters);
-        // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`
-        assert_eq!(rows.len(), 53, "{rows:?}");
+        // set-auditor (CTR-GOV-0031): -> 53, `UASetAuditorKey`, `UASetAuditorUA`; CTR-GOV-0034: -> 55, the two pool exclusions; pqz-tax C7:
+        // -> 61, the six ops of the confidential tax configuration; CTR-GOV-0038: -> 62, `UASetRoleHolderLevel`;
+        // ABS-0003 to ABS-0006: -> 69, the seven ops of the auditor list
+        assert_eq!(rows.len(), 69, "{rows:?}");
         for op in rows {
             let good = op_of(op, "gov_router", &v).unwrap();
             Op::parse(&good, FEE).unwrap();
@@ -4691,6 +5749,97 @@ mod tests {
             "a hostile depth stops at the type's"
         );
         std::mem::forget(t); // serde_json's drop recurses over the 100,000 levels
+    }
+
+    /// Review C-5: the pool entries both confidential families now name, accepted before without `contract` as the Zether
+    /// rows they were alone: without it `ENTRY_AMBIGUOUS`, with either kind named that kind's row. The list is the table's.
+    #[test]
+    fn a_shared_pool_entry_names_its_contract() {
+        let kinds_of = |e: &str| -> BTreeSet<&str> {
+            let l = rows().iter().filter(|r| r.entry == e);
+            l.flat_map(|r| r.contracts.iter().copied()).collect()
+        };
+        let mut shared: Vec<&str> = rows().iter().map(|r| r.entry).collect();
+        // `mtxConfidentialPayWithTax` beside them: both families' taxed payment
+        let named = |e: &str| e.starts_with("mtxPool") || e == "mtxConfidentialPayWithTax";
+        shared.retain(|e| named(e) && kinds_of(e).len() == 2);
+        shared.sort();
+        shared.dedup();
+        assert_eq!(
+            shared,
+            [
+                "mtxConfidentialPayWithTax",
+                "mtxPoolDepositHidden",
+                "mtxPoolDepositPublic",
+                "mtxPoolPayWithTax",
+                "mtxPoolRagequit",
+                "mtxPoolWithdraw",
+                "mtxPoolWithdrawHidden",
+            ]
+        );
+        for e in shared {
+            let err = find(e, None, None).err().unwrap().to_string();
+            assert!(err.starts_with("ENTRY_AMBIGUOUS"), "{e}: {err}");
+            for k in ["zether", "pqz"] {
+                let (r, kind) = find(e, Some(k), None).unwrap();
+                assert_eq!((r.entry, kind, r.contracts), (e, k, &[k][..]), "{e}");
+            }
+        }
+    }
+
+    /// NODE-LANE-0009: an op with a field of another release is refused with the mark it still names; one that names two marks, or whose
+    /// mark hashes what this build does not know, is no reading. Neither says that there is no operation.
+    #[test]
+    fn a_refused_op_says_its_mark_or_that_it_has_no_reading() {
+        let v = vectors();
+        let further = |mut op: Value| {
+            op["args"]["further"] = json!("1");
+            op
+        };
+        let without = |mut op: Value, at: &str, k: &str| {
+            let o = op.pointer_mut(at).unwrap().as_object_mut().unwrap();
+            o.remove(k).unwrap();
+            op
+        };
+        let of = |name: &str, kind: &str| op_of(name, kind, &v).unwrap();
+        // both rows of the entry read: the envelope's lane, and the account's own count
+        let own = of("ZetherSetRollOverMode", "zether");
+        let mut both = of("UASetRollOverMode", "zether");
+        both["args"]["modeNonce"] = own["args"]["modeNonce"].clone();
+        both["args"]["mode"] = own["args"]["mode"].clone();
+        let two = without(both.clone(), "", "struct");
+        let fee = {
+            let sub = json!({"from": format!("{:#x}", B256::repeat_byte(1)), "payee": format!("{:#x}", B256::repeat_byte(2)),
+                "value": "1", "batch": "0", "nonce": "0", "validUntil": "1800000300", "relayer": format!("{:#x}", Address::ZERO)});
+            let token = format!("{:#x}", Address::repeat_byte(3));
+            json!({"entry": "mtxRelayFee", "contract": "token", "token": token, "args": sub, "call": further(of("UABurn", "token"))})
+        };
+        let mut nested = fee.clone();
+        nested["call"] = fee.clone();
+        let cancel = of("UACancelNonceFor", "gov_router");
+        let liquidity = json!({"entry": "mtxLiquidity", "contract": "dex",
+            "token": format!("{:#x}", Address::repeat_byte(4)), "args": {"p": {}, "interactions": []}});
+        for (op, marks) in [
+            (further(of("UABurn", "token")), 1),
+            (further(both), 1),
+            (further(own), 1),
+            (fee, 2),
+            (further(cancel.clone()), 1),
+            (two, 0),
+            (nested, 0),
+            (without(further(cancel), "/args", "target"), 0),
+            (further(of("UAWrapOrder", "token")), 0),
+            (liquidity, 0),
+        ] {
+            let e = Op::parse(&op, FEE).unwrap_err();
+            match e.downcast_ref::<OpRefused>() {
+                Some(r) => {
+                    let read = r.op.marks.len() + usize::from(r.op.meta().is_some());
+                    assert_eq!(read, marks, "{op}: {e:#}");
+                }
+                None => assert!(marks == 0 && e.is::<NoReading>(), "{op}: {e:#}"),
+            }
+        }
     }
 
     /// One change from a passing op, one named error each.
@@ -5021,7 +6170,15 @@ mod tests {
         let signed = 1_800_000_300u64;
         for (job, want) in [(signed + 100, signed), (signed - 100, signed - 100)] {
             op["validUntil"] = json!(job.to_string());
-            assert_eq!(Op::parse(&op, FEE).unwrap().valid_until, want, "{job}");
+            let p = Op::parse(&op, FEE).unwrap();
+            assert_eq!(p.valid_until, want, "{job}");
+            let bound = Some(Bound::Time(signed));
+            assert_eq!(p.enforced_until, bound, "{job}: what the chain enforces");
+            let (w, _) = crate::submit::work_of_op(Some(1), &op, FEE).unwrap();
+            assert_eq!(
+                (w.valid_until, w.envelope_until, w.enforced_until),
+                (want, want, bound)
+            );
         }
         op.as_object_mut().unwrap().remove("validUntil");
         assert_eq!(Op::parse(&op, FEE).unwrap().valid_until, signed);
@@ -5042,11 +6199,168 @@ mod tests {
         );
         let mut c = op_of("CancelUAOrder", "token", &v).unwrap();
         c["validUntil"] = json!((signed + 100).to_string());
+        let p = Op::parse(&c, FEE).unwrap();
         assert_eq!(
-            Op::parse(&c, FEE).unwrap().valid_until,
-            signed + 100,
+            (p.valid_until, p.enforced_until),
+            (signed + 100, None),
             "the chain enforces no deadline on a cancel"
         );
+    }
+
+    /// NODE-LANE-0009, class 2: bytes that sign a `validUntilBlock`, their own or a nested statement's, are judged on it as a
+    /// block number, beside their time where they sign one. The list of every such row: a new one is a decision.
+    #[test]
+    fn a_signed_block_number_is_a_deadline_in_blocks() {
+        fn named(ty: &str, n: &str) -> bool {
+            let of = |f: &Vec<(String, String)>| f.iter().any(|(t, n)| named(t, n));
+            n == "validUntilBlock" || nested(ty).is_some_and(of)
+        }
+        let mut plain: Vec<_> = rows().iter().filter(|r| !r.enveloped).collect();
+        plain.retain(|r| !r.entry.is_empty() && r.fields.iter().any(|(t, n)| named(t, n)));
+        let mut plain: Vec<_> = plain.iter().map(|r| r.entry).collect();
+        plain.sort();
+        plain.dedup();
+        assert_eq!(
+            plain,
+            [
+                "mtxPoolDepositComplete",
+                "mtxPoolDepositHidden",
+                "mtxPoolDepositPublic",
+                "mtxPoolLink",
+                "mtxPoolPayWithTax",
+                "mtxPoolPostAspRoot",
+                "mtxPoolRagequit",
+                "mtxPoolSetAspRoot",
+                "mtxPoolWithdraw",
+                "mtxPoolWithdrawHidden",
+                "mtxPoolWithdrawStepA",
+                "mtxPoolWithdrawStepB",
+                "mtxRollOverSigned",
+                "mtxSetRollOverMode",
+                "setPqzScopedKey",
+                "updateMsig",
+            ]
+        );
+        let v = vectors();
+        for name in [
+            "ZetherRollOver",
+            "ZetherPoolDepositPublic",
+            "ZetherPoolDepositHidden",
+            "ZetherPoolRagequit",
+            "ZetherPoolAspRoot",
+        ] {
+            let op = op_of(name, "zether", &v).unwrap();
+            let p = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{name}: {e:#}"));
+            let got = p.enforced_until;
+            assert!(
+                matches!(got, Some(Bound::Block(n)) if n > 0),
+                "{name}: {got:?}"
+            );
+        }
+        // a statement under an envelope: the first of the two
+        let op = op_of("UAZetherUnshield", "zether", &v).unwrap();
+        let got = Op::parse(&op, FEE).unwrap().enforced_until;
+        assert!(
+            matches!(got, Some(Bound::First { time, block }) if time > 0 && block > 0 && time != block),
+            "{got:?}"
+        );
+        let first = Bound::First { time: 9, block: 5 };
+        assert_eq!(
+            [(9, 5), (10, 5), (9, 6)].map(|(t, n)| first.past(t, n)),
+            [false, true, true]
+        );
+    }
+
+    /// NODE-LANE-0009: a DEX call of signed orders ends with its soonest order (`mtxHybrid`, one settlement), several settlements
+    /// or exchange plans with the last of them (the DEX settles those it can). The job's own deadline changes none.
+    #[test]
+    fn a_dex_call_ends_with_the_orders_it_carries() {
+        use crate::abi::ISCaaSDex as D;
+        let kat: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/evm/test/vectors/dex_order_kat.json"
+        ))
+        .unwrap();
+        let settle = alloy::hex::decode(kat["settle_calldata"].as_str().unwrap()).unwrap();
+        let one = D::mtxSettleCall::abi_decode(&settle).unwrap().s.remove(0);
+        // the maker signs `order` (shape 0), the taker `uaOrder` (shape 1); the other field's word is no deadline
+        let with = |maker: u64, taker: u64| {
+            let mut s = one.clone();
+            s.makers[0].order.validUntil = U256::from(maker);
+            s.makers[0].uaOrder.validUntil = U256::from(1);
+            s.taker.uaOrder.validUntil = U256::from(taker);
+            s.taker.order.validUntil = U256::from(1);
+            s
+        };
+        let until = |entry: &str, data: Vec<u8>| {
+            let (row, kind) = find(entry, Some("dex"), None).unwrap();
+            let (_, args, _) = op_from_calldata(row, &data);
+            let op = json!({"entry": entry, "contract": kind, "token": format!("{:#x}", Address::repeat_byte(1)),
+                "args": args, "validUntil": "50"});
+            let p = Op::parse(&op, FEE).unwrap_or_else(|e| panic!("{entry}: {e:#}"));
+            assert_eq!(p.valid_until, 50, "{entry}: the job's own");
+            p.enforced_until
+        };
+        for (s, want) in [
+            (vec![with(100, 300)], 100),
+            (vec![with(300, 100)], 100),
+            (vec![with(100, 300), with(400, 200)], 200),
+        ] {
+            let got = until("mtxSettle", D::mtxSettleCall { s }.abi_encode());
+            assert_eq!(got, Some(Bound::Time(want)));
+        }
+        let s = with(100, 300);
+        let p = crate::abi::HybridPlan {
+            r#ref: s.r#ref,
+            taker: s.taker,
+            makers: s.makers,
+            outsideSell: U256::ZERO,
+            outsideFloor: U256::ZERO,
+            extraTokens: vec![],
+        };
+        let data = D::mtxHybridCall {
+            p,
+            interactions: vec![],
+        };
+        assert_eq!(
+            until("mtxHybrid", data.abi_encode()),
+            Some(Bound::Time(100))
+        );
+        // an exchange plan's orders are pulled under the same check: the soonest ends it, the last of a batch's plans the batch
+        let raw = |k: &str| alloy::hex::decode(kat[k].as_str().unwrap()).unwrap();
+        let (one, xs) = {
+            let c = D::mtxExchangeCall::abi_decode(&raw("exchange_calldata")).unwrap();
+            (c.p, c.interactions)
+        };
+        let plan = |deadlines: &[u64]| {
+            let mut p = one.clone();
+            p.legs = deadlines
+                .iter()
+                .map(|t| {
+                    let mut leg = one.legs[0].clone();
+                    leg.order.validUntil = U256::from(if leg.shape == 0 { *t } else { 1 });
+                    leg.uaOrder.validUntil = U256::from(if leg.shape == 0 { 1 } else { *t });
+                    leg
+                })
+                .collect();
+            p
+        };
+        let single = D::mtxExchangeCall {
+            p: plan(&[300, 100]),
+            interactions: xs.clone(),
+        };
+        let mut via = D::mtxExchangeViaCall::abi_decode(&raw("exchange_via_calldata")).unwrap();
+        via.p = plan(&[100, 300]);
+        let batch = D::mtxExchangeBatchCall {
+            ps: vec![plan(&[100, 300]), plan(&[200, 400])],
+            interactions: vec![xs.clone(), xs],
+        };
+        for (entry, data, want) in [
+            ("mtxExchange", single.abi_encode(), 100),
+            ("mtxExchangeVia", via.abi_encode(), 100),
+            ("mtxExchangeBatch", batch.abi_encode(), 200),
+        ] {
+            assert_eq!(until(entry, data), Some(Bound::Time(want)), "{entry}");
+        }
     }
 
     /// `classify` compares what the chain emits: a payee fee lands as its payment's `MetaTransfer`, not the outer struct.
@@ -5220,6 +6534,124 @@ mod tests {
                 eight["config"]["legs"] = json!(vec![config["legs"][0].clone(); 8]);
                 assemble(row, Some(&env), &eight, Some(&sig), FEE).expect("control: eight legs");
             }
+        }
+    }
+
+    /// The vector's token creation as a job: the row, its envelope, its args with `config` replaced by `config`.
+    fn token_creation(config: Value) -> Result<Assembled> {
+        let raw: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/typed/typed_ops.json"
+        ))
+        .unwrap();
+        let o = &raw["ops"]["UACreateToken"];
+        let mut args = o["message"].as_object().unwrap().clone();
+        let mut env = Map::new();
+        for k in ["from"].into_iter().chain(ENV) {
+            env.insert(k.to_string(), args.remove(k).unwrap());
+        }
+        args.remove("initHash");
+        args.insert("config".into(), config);
+        let sig = json!({"keyData": "0x", "signature": o["domains"]["gov_router"]["signature"], "members": []});
+        assemble(
+            row_of("UACreateToken", "gov_router"),
+            Some(&Value::Object(env)),
+            &Value::Object(args),
+            Some(&sig),
+            FEE,
+        )
+    }
+
+    fn token_kat() -> (Value, Vec<u8>) {
+        let kat: Value = serde_json::from_str(include_str!(
+            "../../smartcontracts/vectors/factory/create_config.json"
+        ))
+        .unwrap();
+        let want = alloy::hex::decode(&kat["token"]["initArgs"].as_str().unwrap()[2..]).unwrap();
+        (kat["token"]["config"].clone(), want)
+    }
+
+    /// PQP-0001, ZAP-0001 (Part S, Task 3): `conf.pqzPool` and `conf.zetherPool` are named objects, every field by its name, after
+    /// `pqzOpening`; the vector's config (every pool field set) encodes to the forge-checked `initArgs` and reads back from the
+    /// calldata to the same named objects. A pool given as a tuple array or carrying an unknown field is refused by name.
+    #[test]
+    fn token_config_pool_objects_named() {
+        let (config, want) = token_kat();
+        let row = row_of("UACreateToken", "gov_router");
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "PqzPoolConfig").unwrap().1,
+            "uint8 mode,uint8 hashMatrix,uint8 hashKind,uint8 ragequitMode,uint8 associationMode,bytes32 aspUA,bool auditorLink,uint64[] denominations,uint64 maxFee"
+        );
+        assert_eq!(
+            NESTED.iter().find(|(n, _)| *n == "ZetherPoolConfig").unwrap().1,
+            "uint8 mode,uint64[] denominations,uint8 ragequitMode,bool auditorLink,uint8 associationMode,bytes32 aspUA,uint8 depositProofSystem"
+        );
+        assert!(NESTED
+            .iter()
+            .find(|(n, _)| *n == "ConfidentialConfig")
+            .unwrap()
+            .1
+            .ends_with(",bool pqzOpening,PqzPoolConfig pqzPool,ZetherPoolConfig zetherPool"));
+        let built = token_creation(config.clone()).unwrap();
+        let tys: Vec<String> = row.plan.iter().map(|t| tok_abi(t, &row.fields)).collect();
+        let call = DynSolType::parse(&format!("({})", tys.join(",")))
+            .unwrap()
+            .abi_decode_sequence(&built.data[4..])
+            .unwrap();
+        assert_eq!(
+            call.as_tuple().unwrap()[4].as_bytes(),
+            Some(&want[..]),
+            "initArgs = abi.encode(config)"
+        );
+        let (_, back, _) = op_from_calldata(row, &built.data);
+        for p in ["pqzPool", "zetherPool"] {
+            assert_eq!(
+                back["config"]["conf"][p], config["conf"][p],
+                "{p} reads back by name"
+            );
+        }
+        let refused = |f: &dyn Fn(&mut Value)| {
+            let mut c = config.clone();
+            f(&mut c);
+            token_creation(c).unwrap_err().to_string()
+        };
+        let e = refused(&|c| c["conf"]["pqzPool"] = json!([1, 2, 3, 1, 2, "0x00", true, [], "11"]));
+        assert!(e.contains("args.config.conf.pqzPool: not an object"), "{e}");
+        let e = refused(&|c| c["conf"]["zetherPool"]["hashKind"] = json!(1));
+        assert!(
+            e.contains("args.config.conf.zetherPool.hashKind: unknown field"),
+            "{e}"
+        );
+    }
+
+    /// PWR-0001's node half (Part S, Task 3): a config without `pqzPool`, `zetherPool` or either `mode` is refused by name, never
+    /// read as 0 (`DEFAULT`); the full-shape job is the control.
+    #[test]
+    fn token_config_without_mode_is_refused() {
+        let (config, _) = token_kat();
+        token_creation(config.clone()).expect("control: the full shape");
+        for (p, f) in [
+            ("pqzPool", None),
+            ("zetherPool", None),
+            ("pqzPool", Some("mode")),
+            ("zetherPool", Some("mode")),
+        ] {
+            let mut c = config.clone();
+            let conf = c["conf"].as_object_mut().unwrap();
+            let path = match f {
+                None => {
+                    conf.remove(p);
+                    format!("args.config.conf.{p}")
+                }
+                Some(k) => {
+                    conf[p].as_object_mut().unwrap().remove(k);
+                    format!("args.config.conf.{p}.{k}")
+                }
+            };
+            let e = token_creation(c).unwrap_err().to_string();
+            assert!(
+                e.starts_with("BAD_PAYLOAD") && e.contains(&format!("{path}: missing")),
+                "{path}: {e}"
+            );
         }
     }
 
@@ -5546,6 +6978,78 @@ mod tests {
         }
     }
 
+    /// PTX-0033, KV-7: the receivers of a taxed confidential payment whose key versions intake reads: the payee, the tax account
+    /// and a fee payee that is not 0, in that order; the auditor when its copy of the net amount is present.
+    #[test]
+    fn taxed_payment_parties() {
+        let v = vectors();
+        let mut op = op_of("UAPqzPayWithTax", "pqz", &v).unwrap();
+        let args = op["args"]["args"].clone();
+        let parties = |op: &Value| {
+            let t = Op::parse(op, FEE).unwrap().typed;
+            let p: Vec<String> = t.pqz_parties.iter().map(|w| format!("{w:#x}")).collect();
+            (p, t.pqz_auditor)
+        };
+        let of = |n: &str| args[n].as_str().unwrap().to_string();
+        let all = vec![of("payee"), of("taxAccount"), of("feePayee")];
+        assert_eq!(parties(&op), (all.clone(), true));
+        op["args"]["args"]["feePayee"] = json!(format!("{:#x}", B256::ZERO));
+        assert_eq!(parties(&op), (all[..2].to_vec(), true), "no fee leg");
+        op["args"]["args"]["vNetAuditor"] = json!("0x");
+        assert_eq!(parties(&op), (all[..2].to_vec(), false), "the auditor off");
+    }
+
+    /// ABS-0010, ABS-0012: a confidential transfer or taxed row of kind `kind` names its auditor (on PQZ the key version too) and
+    /// `auditorCheck` as fields of their own: the old shape is refused by name and nothing is filled in; a flag above 2 is refused
+    /// (ABS-0015). The rows are the table's own: every row with the flag, `n` of them.
+    fn auditor_job_shape(kind: &'static str, n: usize) {
+        let v = vectors();
+        let named: Vec<&Row> = rows()
+            .iter()
+            .filter(|r| !r.entry.is_empty() && r.contracts.contains(&kind))
+            .filter(|r| pos(&r.fields, "auditorCheck").is_some())
+            .collect();
+        assert_eq!(named.len(), n, "{kind}");
+        for row in named {
+            let good = op_of(row.name, kind, &v).unwrap();
+            Op::parse(&good, FEE).unwrap_or_else(|e| panic!("{}: {e:#}", row.name));
+            let mut fields = vec!["auditorUA", "auditorCheck"];
+            if kind == "pqz" {
+                fields.push("auditorKeyVersion");
+            }
+            for f in fields {
+                let mut old = good.clone();
+                old["args"].as_object_mut().unwrap().remove(f);
+                let e = Op::parse(&old, FEE).unwrap_err().to_string();
+                assert_eq!(e, format!("BAD_PAYLOAD: args.{f}: missing"), "{}", row.name);
+            }
+            for (flag, ok) in [(0, true), (1, true), (2, true), (3, false), (255, false)] {
+                let mut j = good.clone();
+                j["args"]["auditorCheck"] = json!(flag);
+                let r = Op::parse(&j, FEE).map(|_| ()).map_err(|e| e.to_string());
+                match ok {
+                    true => assert_eq!(r, Ok(()), "{}: {flag}", row.name),
+                    false => assert_eq!(
+                        r,
+                        Err("BAD_PAYLOAD: args.auditorCheck: 0, 1 or 2".into()),
+                        "{}: {flag}",
+                        row.name
+                    ),
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn auditor_job_shape_pqz() {
+        auditor_job_shape("pqz", 5);
+    }
+
+    #[test]
+    fn auditor_job_shape_zether() {
+        auditor_job_shape("zether", 4);
+    }
+
     /// pay-meta-tax T42 (spec §7.1, C2, Codex #1): `tax_job_signer_is_payer_distinct_payee`, `tax_job_outer_digest_is_job_id`: the
     /// `UAPayWithTax` row's signer is the payment's `from` (never the payee-fee fallback to `payment.to`), its job identity
     /// the outer struct (no inner lane hash); a payee fee keeps its payment's; the relay fee's router call carries the
@@ -5792,8 +7296,9 @@ mod tests {
         assert_eq!(n, 14);
         assert_eq!(
             format!("{:#x}", keccak256(th("PqChatSession"))),
-            // the path-less delta (C41, C43: `pathRefreshBound`, `confirmTag`): 0x7e832d4c…62d911 -> 0xb7d1fba0…298dfa
-            "0xb7d1fba0c3c10705c0296f7869a15d1fa7868c4319e81d78e69294fc7e298dfa"
+            // the path-less delta (C41, C43: `pathRefreshBound`, `confirmTag`): 0x7e832d4c…62d911 -> 0xb7d1fba0…298dfa;
+            // ARCH-POS-0033 (`uint16 treeLeaves`): -> 0x1b94b054…3d5651
+            "0x1b94b05479bea9f4f136288bde1b7da8db85ed5c03beebad36ea62c03a3d5651"
         );
         assert_eq!(
             format!("{:#x}", keccak256(th("PqTopic"))),
@@ -5832,6 +7337,14 @@ mod tests {
             )
         };
         let (list, ct, eid) = (rec("PathList"), rec("PathCt"), d["epochId"].clone());
+        // ARCH-POS-0033: the addD list is one page; its hash is the `PathList` row's struct hash
+        let page_hash = d["records"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["struct"] == "PathList")
+            .unwrap()["structHash"]
+            .clone();
         let key = v["keys"][0]["kemPk"].clone();
         let sig = json!({"keyData": "0x01", "signature": "0x02", "members": []});
         let job = |entry: &str, args: Value| {
@@ -5851,7 +7364,8 @@ mod tests {
                 "addPathList",
                 job(
                     "addPathList",
-                    json!({"epochId": eid, "ctTargets": list["ctTargets"], "ctHashes": list["ctHashes"]}),
+                    json!({"epochId": eid, "page": "0", "pageHashes": [page_hash], "ctTargets": list["ctTargets"],
+                        "ctHashes": list["ctHashes"]}),
                 ),
             ),
             (
@@ -5923,9 +7437,13 @@ mod tests {
                 r["structHash"].as_str().unwrap(),
                 "{s}"
             );
+            // ARCH-POS-0033: the row is one page (the addD list, under 128 entries); the commit's `ctListHash` is keccak of
+            // its one page hash (was the row's struct hash itself)
             if s == "PathList" {
+                let page: B256 = r["structHash"].as_str().unwrap().parse().unwrap();
                 assert_eq!(
-                    r["structHash"], d["records"][0]["record"]["ctListHash"],
+                    json!(format!("{:#x}", keccak256(page))),
+                    d["records"][0]["record"]["ctListHash"],
                     "the commit's ctListHash"
                 );
             }
@@ -5947,7 +7465,8 @@ mod tests {
             struct UASig { bytes keyData; bytes signature; MemberSig[] members; }
             function commit(PqChatCommit c, uint32[] ctTargets, bytes32[] ctHashes, bytes[] nodeKeys, PathCt[] cts, Wrap[] wraps,
                 UASig sig) external;
-            function addPathList(bytes32 epochId, uint32[] ctTargets, bytes32[] ctHashes) external;
+            function addPathList(bytes32 epochId, uint32 page, bytes32[] pageHashes, uint32[] ctTargets, bytes32[] ctHashes)
+                external;
             function addPathKeys(bytes32 epochId, bytes[] nodeKeys) external;
             function addPath(bytes32 epochId, uint32 firstCt, PathCt[] cts) external;
             function treeLeave(PqChatTreeLeave l, UASig sig) external;
@@ -5971,7 +7490,8 @@ mod tests {
             let forge = match entry {
                 // the path-less delta (C42, C43): 9575f9cb -> 1af1cd19 (`bool pathless`, `bytes32 confirmTag`)
                 "commit" => "1af1cd19",
-                "addPathList" => "0b9b356b",
+                // ARCH-POS-0033 (a page of the list): 0b9b356b -> af91bfb2
+                "addPathList" => "af91bfb2",
                 "addPathKeys" => "de142cf8",
                 "addPath" => "44889230",
                 "treeLeave" => "12a4e9ac",
@@ -6149,21 +7669,21 @@ mod tests {
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 513, 511, 9),
-            "c.leaves: above 512",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1025, 1023, 10),
+            "c.leaves: above 1024",
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 512, 511, 10),
-            "c.nodeKeyHashes: more than 9",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1024, 1023, 11),
+            "c.nodeKeyHashes: more than 10",
         );
         pair(
             "commit",
-            &|a| big(a, 512, 511, 9),
-            &|a| big(a, 512, 512, 9),
-            "ctTargets: more than 511",
+            &|a| big(a, 1024, 1023, 10),
+            &|a| big(a, 1024, 1024, 10),
+            "ctTargets: more than 1023",
         );
         let depth = "c: ctCount below leaves, at most depth(leaves) nodeKeyHashes";
         pair("commit", &|a| big(a, 4, 3, 2), &|a| big(a, 4, 3, 3), depth);
@@ -6255,29 +7775,73 @@ mod tests {
             a["ctTargets"] = Value::Array((0..n).map(|i| json!(i)).collect());
             a["ctHashes"] = hs(m);
         };
+        // ARCH-POS-0033: one page of at most 128 entries, at most ceil(1023 / 128) = 8 page hashes, `page` one of them, a page
+        // before the last full
         pair(
             "addPathList",
-            &|a| pl(a, 511, 511),
-            &|a| pl(a, 512, 512),
-            "ctTargets: more than 511",
+            &|a| pl(a, 128, 128),
+            &|a| pl(a, 129, 129),
+            "ctTargets: more than 128",
+        );
+        pair(
+            "addPathList",
+            &|a| pl(a, 128, 128),
+            &|a| pl(a, 128, 129),
+            "ctHashes: more than 128",
         );
         pair(
             "addPathList",
             &|a| pl(a, 1, 1),
             &|a| pl(a, 0, 0),
-            "ctTargets: 1 or more, one ctHashes each",
+            "ctTargets: 1 to 128, one ctHashes each",
         );
         pair(
             "addPathList",
             &|a| pl(a, 2, 2),
             &|a| pl(a, 2, 1),
-            "ctTargets: 1 or more, one ctHashes each",
+            "ctTargets: 1 to 128, one ctHashes each",
+        );
+        let pages = |a: &mut Value, page: usize, n: usize| {
+            a["page"] = json!(page.to_string());
+            a["pageHashes"] = hs(n);
+        };
+        pair(
+            "addPathList",
+            &|a| {
+                pages(a, 7, 8);
+                pl(a, 1, 1)
+            },
+            &|a| {
+                pages(a, 8, 9);
+                pl(a, 1, 1)
+            },
+            "pageHashes: more than 8",
+        );
+        let pos = "page: one of pageHashes, a page before the last of 128 entries";
+        pair("addPathList", &|a| pages(a, 0, 1), &|a| pages(a, 1, 1), pos);
+        pair(
+            "addPathList",
+            &|a| pages(a, 0, 1),
+            &|a| a["pageHashes"] = json!([]),
+            pos,
+        );
+        pair(
+            "addPathList",
+            &|a| {
+                pages(a, 0, 2);
+                pl(a, 128, 128)
+            },
+            &|a| {
+                pages(a, 0, 2);
+                pl(a, 127, 127)
+            },
+            pos,
         );
         pair(
             "addPathKeys",
-            &|a| a["nodeKeys"] = keys(9),
             &|a| a["nodeKeys"] = keys(10),
-            "nodeKeys: more than 9",
+            &|a| a["nodeKeys"] = keys(11),
+            "nodeKeys: more than 10",
         );
         let pk = "nodeKeys: 1 or more, each of 1601 bytes";
         pair(
@@ -6292,24 +7856,24 @@ mod tests {
             &|a| a["nodeKeys"][0] = b(1602),
             pk,
         );
-        let ap = "cts: firstCt plus the count at most 511";
+        let ap = "cts: firstCt plus the count at most 1023";
         pair(
             "addPath",
-            &|a| a["firstCt"] = json!(510),
-            &|a| a["firstCt"] = json!(511),
+            &|a| a["firstCt"] = json!(1022),
+            &|a| a["firstCt"] = json!(1023),
             ap,
         );
         pair(
             "addPath",
             &|a| {
                 a["firstCt"] = json!(0);
-                a["cts"] = cts(511)
+                a["cts"] = cts(1023)
             },
             &|a| {
                 a["firstCt"] = json!(0);
-                a["cts"] = cts(512)
+                a["cts"] = cts(1024)
             },
-            "cts: more than 511",
+            "cts: more than 1023",
         );
         pair(
             "addPath",
@@ -6332,13 +7896,18 @@ mod tests {
                     .collect(),
             )
         };
-        let leaves = TREE_LEAVES_MAX as usize;
-        let tree = |a: &mut Value| a["s"]["groupMode"] = json!(1);
+        // ARCH-POS-0033: a session of 512 (the size per session, `treeLeaves`)
+        let leaves = 512;
+        let tree = |a: &mut Value| {
+            a["s"]["groupMode"] = json!(1);
+            a["s"]["treeLeaves"] = json!(512)
+        };
         // mode 0 with the path-less fields at 0 (C41, C43), the sample's counter values refused there
         let flat = |a: &mut Value| {
             a["s"]["groupMode"] = json!(0);
             a["s"]["pathRefreshBound"] = json!("0");
-            a["s"]["confirmTag"] = json!(format!("0x{}", "00".repeat(32)))
+            a["s"]["confirmTag"] = json!(format!("0x{}", "00".repeat(32)));
+            a["s"]["treeLeaves"] = json!(0)
         };
         pair(
             "createSession",
@@ -6352,7 +7921,7 @@ mod tests {
                 a["s"]["members"] = members(leaves + 1);
                 a["s"]["wrapHashes"] = hs(leaves + 1)
             },
-            &format!("s.members: above {leaves} in a tree session"),
+            "s.members: above treeLeaves in a tree session",
         );
         pair(
             "createSession",
@@ -6406,7 +7975,7 @@ mod tests {
                 flat0(a);
                 a["s"]["pathRefreshBound"] = json!("1")
             },
-            "s: pathRefreshBound and confirmTag 0 in mode 0",
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
         );
         pair(
             "createSession",
@@ -6415,7 +7984,7 @@ mod tests {
                 flat0(a);
                 a["s"]["confirmTag"] = h(4)
             },
-            "s: pathRefreshBound and confirmTag 0 in mode 0",
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
         );
         pair(
             "createSession",
@@ -6427,7 +7996,62 @@ mod tests {
                 tree(a);
                 a["s"]["pathRefreshBound"] = json!("511")
             },
-            "s.pathRefreshBound: above 510 in a tree session",
+            "s.pathRefreshBound: above treeLeaves - 2 in a tree session",
+        );
+        // ARCH-POS-0033 (owner 2026-11-30): the size 512 or 1,024 in the tree modes 1 and 2, 0 in mode 0; the bound at most the
+        // size - 2; a mode-2 session as mode 1's
+        let size = |n: u64| {
+            move |a: &mut Value| {
+                tree(a);
+                a["s"]["treeLeaves"] = json!(n)
+            }
+        };
+        pair(
+            "createSession",
+            &size(1024),
+            &size(600),
+            "s.treeLeaves: 512 or 1024 in a tree session",
+        );
+        pair(
+            "createSession",
+            &size(512),
+            &size(0),
+            "s.treeLeaves: 512 or 1024 in a tree session",
+        );
+        pair(
+            "createSession",
+            &flat0,
+            &|a| {
+                flat0(a);
+                a["s"]["treeLeaves"] = json!(512)
+            },
+            "s: pathRefreshBound, confirmTag and treeLeaves 0 in mode 0",
+        );
+        pair(
+            "createSession",
+            &|a| {
+                size(1024)(a);
+                a["s"]["pathRefreshBound"] = json!("1022")
+            },
+            &|a| {
+                size(1024)(a);
+                a["s"]["pathRefreshBound"] = json!("1023")
+            },
+            "s.pathRefreshBound: above treeLeaves - 2 in a tree session",
+        );
+        pair(
+            "createSession",
+            &|a| {
+                tree(a);
+                a["s"]["groupMode"] = json!(2);
+                a["s"]["admins"] = hs(32)
+            },
+            &|a| {
+                tree(a);
+                a["s"]["groupMode"] = json!(2);
+                a["s"]["admins"] = hs(33)
+            },
+            "s.admins: above 32 in a tree session",
         );
         // the stateless part of the delta §5.1 items 2, 3 (C42, R19): a path-less commit of Adds only, no path, no Remove
         let pathless = |a: &mut Value| {
@@ -6542,6 +8166,7 @@ mod tests {
             ("commit", "nodeKeys"),
             ("commit", "cts"),
             ("addPathList", "ctHashes"),
+            ("addPathList", "pageHashes"),
             ("addPathKeys", "nodeKeys"),
             ("addPath", "cts"),
             ("treeLeave", "l"),

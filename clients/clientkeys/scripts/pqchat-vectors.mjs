@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 // Generates smartcontracts/vectors/pqchat/{records,keys,messages,topics,cards,tree}.json (UA-7 T4, P48; public topics PT1; plan group 3c T84;
-// tree.json: PqChat TreeKEM T1a, by src/pqchat-tree.js) by src/pqchat.js: typehashes, DS_C, ids, nonce scopes, typed and uaMessage digests, signed-record blobs, P14 refusals, wraps,
+// tree.json: PqChat TreeKEM T1a, by src/pqchat-tree.js; tree-secrets/: T1b, by scripts/tree-secrets-files.mjs) by src/pqchat.js: typehashes, DS_C, ids, nonce scopes, typed and uaMessage digests, signed-record blobs, P14 refusals, wraps,
 // sender chains, padding, the message, envelope, payload, sealedInfo and call keys. Every random input is fixed:
 // rnd(name, n) = the first n bytes of keccak256("scaas/pqchat/vectors/<name>/0") ‖ keccak256(".../<name>/1") ‖ …
 //   node scripts/pqchat-vectors.mjs [outDir]
-//   node scripts/pqchat-vectors.mjs --check     regenerate into a temporary directory; exit 1 unless every file is byte-identical
-import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync } from "node:fs";
+//   node scripts/pqchat-vectors.mjs --check     regenerate into a temporary directory; exit 1 unless every file is byte-identical and
+//                                               tree-secrets/ holds no other file
+import { mkdirSync, writeFileSync, readFileSync, mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as pc from "../src/pqchat.js";
 import * as ar from "../src/arweave.js";
 import * as tr from "../src/pqchat-tree.js";
 import * as fx from "./treekem-fixture.mjs";
+import * as ts from "./tree-secrets-files.mjs";
 import { ed25519, ED25519_TORSION_SUBGROUP } from "@noble/curves/ed25519.js";
 import { x25519 } from "@noble/curves/ed25519.js";
 import { pqKeygen, signUA } from "../src/pq.js";
@@ -163,6 +165,7 @@ const session = {
   // the path-less delta §3.1 (R18, C41, C43): mode 1's option and epoch 0's tag, both 0 in mode 0
   pathRefreshBound: 0,
   confirmTag: Z32,
+  treeLeaves: 0, // ARCH-POS-0033: the tree's size, 0 in mode 0
   admins: sorted([alice.ua, bob.ua]),
   members: members0,
   wrapHashes: wraps("session", K0, sid, sid, members0),
@@ -183,15 +186,23 @@ const session = {
 // CTR-CHAT-0025, CTR-CHAT-0026: the same session record with groupMode 1 (TreeKEM), the same struct and typehash; the release
 // with the tree module accepts the mode (2-255 are PqChatModeUnsupported)
 const treeTag = (n) => hex(rnd(`session/tree-confirm-tag/${n}`));
-const sessionTreeKem = { ...session, nonce: 12, groupMode: 1, pathRefreshBound: 20, confirmTag: treeTag(12) };
+const sessionTreeKem = {
+  ...session,
+  nonce: 12,
+  groupMode: 1,
+  pathRefreshBound: 20,
+  confirmTag: treeTag(12),
+  treeLeaves: 512,
+};
 // the path-less delta §3.1, §13 row 8: mode 1 with the bounds 0, 24 and 510 accepted; 511 and, in mode 0, a bound or a tag
 // refused (PqChatShape)
-const sessionBound = (nonce, groupMode, pathRefreshBound, confirmTag) => ({
+const sessionBound = (nonce, groupMode, pathRefreshBound, confirmTag, treeLeaves = groupMode === 0 ? 0 : 512) => ({
   ...session,
   nonce,
   groupMode,
   pathRefreshBound,
   confirmTag,
+  treeLeaves,
 });
 const boundRows = [
   ["sessionBound0", sessionBound(14, 1, 0, treeTag(14)), null],
@@ -200,10 +211,18 @@ const boundRows = [
   ["sessionBound511", sessionBound(17, 1, 511, treeTag(17)), "PqChatShape"],
   ["sessionMode0Bound1", sessionBound(18, 0, 1, Z32), "PqChatShape"],
   ["sessionMode0Tag", sessionBound(19, 0, 0, treeTag(19)), "PqChatShape"],
+  // ARCH-POS-0033 (owner 2026-11-30): the tree's size, 512 or 1,024 in modes 1 and 2 (the bound up to the size - 2), 0 in mode 0
+  ["sessionSize1024", sessionBound(22, 2, 1022, treeTag(22), 1024), null],
+  ["sessionSize1024Bound1023", sessionBound(23, 1, 1023, treeTag(23), 1024), "PqChatShape"],
+  ["sessionSize0Mode1", sessionBound(24, 1, 0, treeTag(24), 0), "PqChatShape"],
+  ["sessionSize256", sessionBound(25, 1, 0, treeTag(25), 256), "PqChatShape"],
+  ["sessionMode0Size512", sessionBound(26, 0, 0, Z32, 512), "PqChatShape"],
 ];
-// review C-5: a mode of the reserved range, signed, refused by name before anything else (2 and 3 are reserved values for
-// a possible off-chain deployment, nothing decided, CTR-CHAT-0025)
-const sessionMode2 = { ...session, nonce: 13, groupMode: 2 };
+// ARCH-POS-0033 (the CTR-CHAT-0025 Change of 2026-11-30): groupMode 2 is mode 1 plus path-less Adds, accepted; review C-5
+// moved: a mode of the reserved range (3 and 4 are reserved values for a possible off-chain deployment, nothing decided),
+// signed, refused by name before anything else
+const sessionMode2 = sessionBound(13, 2, 20, treeTag(13));
+const sessionMode3 = sessionBound(20, 3, 20, treeTag(20));
 
 const eid = hex(pc.epochId(sid, alice.ua, 8));
 const K1 = rnd("K/epoch-1");
@@ -286,8 +305,10 @@ const mk = pc.chainKeys(K1, sid, eid, alice.ua, DEVICE, 3).steps[2];
 
 // ------------------------------------------------------------------ files
 const WRITTEN = [];
+const TS = "tree-secrets";
 const write = (file, doc) => {
   WRITTEN.push(file);
+  mkdirSync(dirname(join(OUT, file)), { recursive: true });
   writeFileSync(join(OUT, file), `${jsonStringify(doc, (_, v) => (v instanceof Uint8Array ? hex(v) : v), 2)}\n`);
 };
 const typehashes = (names) =>
@@ -328,8 +349,9 @@ write("records.json", {
     'members strictly sorted by (ua, keyId), one wrap per entry (keys.json wraps "epoch-2/*"), the MemberKey type unchanged.' +
     " The group mode (owner 2026-11-23, CTR-CHAT-25): PqChatSession carries uint8 groupMode as its last field, 0 flat " +
     "wraps; sessionTreeKem is the session with groupMode 1 (TreeKEM), signed; the mode is accepted from the tree module on " +
-    "(CTR-CHAT-26), 2-255 refused (PqChatModeUnsupported); sessionMode2 is the session with groupMode 2, signed, and its " +
-    "error (PqChatModeUnsupported(2), checked before the lists, the signature and the nonce). The path-less delta " +
+    "(CTR-CHAT-26); sessionMode2 is the session with groupMode 2 (mode 1 plus path-less Adds, ARCH-POS-33), signed, " +
+    "accepted; 3-255 refused (PqChatModeUnsupported): sessionMode3 is the session with groupMode 3 (reserved), signed, and " +
+    "its error (PqChatModeUnsupported(3), checked before the lists, the signature and the nonce). The path-less delta " +
     "(docs/superpowers/specs/2026-11-25-treekem-pathless-add.md §3.1): PqChatSession ends with uint32 pathRefreshBound and " +
     "bytes32 confirmTag, both 0 in mode 0; sessionBound0, sessionBound24, sessionBound510 are mode-1 sessions accepted with " +
     "those bounds; sessionBound511, sessionMode0Bound1 and sessionMode0Tag are refused with their error (PqChatShape).",
@@ -366,11 +388,16 @@ write("records.json", {
     scope: pc.scopeSession(alice.ua),
     sig: sign(alice, "PqChatSession", sessionTreeKem),
   }),
-  sessionMode2: {
-    ...recordRow("PqChatSession", sessionMode2, alice, {
-      id: hex(pc.sessionId(alice.ua, 13)),
+  sessionMode2: recordRow("PqChatSession", sessionMode2, alice, {
+    id: hex(pc.sessionId(alice.ua, 13)),
+    scope: pc.scopeSession(alice.ua),
+    sig: sign(alice, "PqChatSession", sessionMode2),
+  }),
+  sessionMode3: {
+    ...recordRow("PqChatSession", sessionMode3, alice, {
+      id: hex(pc.sessionId(alice.ua, 20)),
       scope: pc.scopeSession(alice.ua),
-      sig: sign(alice, "PqChatSession", sessionMode2),
+      sig: sign(alice, "PqChatSession", sessionMode3),
     }),
     error: "PqChatModeUnsupported",
   },
@@ -429,7 +456,7 @@ write("keys.json", {
     "and dk; pkX = X25519(x25519Secret, 9); kemPk = 0x01 ‖ ek ‖ pkX (1,601 B); kemPkHash = keccak256(kemPk). p14: the check before " +
     'every encapsulation, run with p14.mlkemM and p14.x25519Secret; refusals by name: "wrong scheme byte" (kemPk[0] != 1), "wrong ' +
     'length" (not 1,601 B), "modulus check" (ByteEncode12(ByteDecode12(ek[0:1536])) != ek[0:1536], i.e. a 12-bit coefficient >= ' +
-    '3329; coefficients little-endian as FIPS 203), "all-zero X25519" (a low-order pkX: X25519(e, pkX) is all zero). wraps: (ctM, ' +
+    '3329; coefficients little-endian as FIPS 203), "pkX small order" (X25519(e, pkX) is all zero), as tree.json admission. wraps: (ctM, ' +
     "ssM) = ML-KEM-1024.Encaps(ek, m = mlkemM); E = X25519(x25519Secret, 9); ssX = X25519(x25519Secret, pkX); ss = SHA3-256(ssM ‖ " +
     'ssX ‖ E ‖ pkX ‖ "scaas.kem.1"); kek = HKDF-SHA-256(ikm ss, empty salt, info "scaas/pqchat/v1/wrap" ‖ sessionId ‖ epochId ‖ ' +
     "member ‖ u64be keyId ‖ 0x01 ‖ kemPkHash, 32 B); sealedKey = AES-256-GCM(kek, nonce 0^96, K, aad sessionId ‖ epochId ‖ member ‖ " +
@@ -480,14 +507,14 @@ write("keys.json", {
         }),
         error: "modulus check",
       },
-      { name: "refused: pkX = 0 (low order)", kemPk: variant((k) => k.fill(0, 1569)), error: "all-zero X25519" },
+      { name: "refused: pkX = 0 (low order)", kemPk: variant((k) => k.fill(0, 1569)), error: "pkX small order" },
       {
         name: "refused: pkX = 1 (low order)",
         kemPk: variant((k) => {
           k.fill(0, 1569);
           k[1569] = 1;
         }),
-        error: "all-zero X25519",
+        error: "pkX small order",
       },
     ],
   },
@@ -920,7 +947,9 @@ const named = (ns) => {
 };
 const treeRow = (t) => ({ ...tr.treeJson(t), nodeHashes: t.hash, treeHash: t.hash[tr.root(t.leaves)] });
 const trees = {};
-const cold = (name, ns) => (trees[name] = tr.coldTree(named(ns)));
+// the cold trees of these rows take path-less Adds (groupMode 2, ARCH-POS-0033); "cold 3, mode 1" does not, "cold 3 of 1,024" is
+// a session of 1,024 (its 8 changes a commit)
+const cold = (name, ns, pathless = true, size = 512) => (trees[name] = tr.coldTree(named(ns), 0, pathless, size));
 const coldRows = [
   ["cold 2", ["A", "B"]],
   ["cold 3", ["A", "B", "C"]],
@@ -928,7 +957,9 @@ const coldRows = [
   ["cold 6", ["A", "B", "C", "D", "E", "F"]],
   ["cold 8", ["A", "B", "C", "D", "E", "F", "G", "H"]],
   ["cold 4, two keys of C", ["A", "B", "C", "C2"]],
-].map(([name, ns]) => ({ name, members: ns, tree: treeRow(cold(name, ns)) }));
+  ["cold 3, mode 1", ["A", "B", "C"], false],
+  ["cold 3 of 1,024", ["A", "B", "C"], true, 1024],
+].map(([name, ns, pathless, size]) => ({ name, members: ns, tree: treeRow(cold(name, ns, pathless, size)) }));
 const nk = (row, n) => Array.from({ length: n }, (_, k) => hex(rnd(`tree/${row}/node-key-hash/${k}`)));
 const by = (n, leaf) => ({ author: treeKeys[n].ua, keyId: treeKeys[n].keyId, leaf });
 const asRemove = (n, leaf) => ({ leaf, ua: treeKeys[n].ua, keyId: treeKeys[n].keyId });
@@ -962,6 +993,15 @@ const commitRows = [
   commitRow("A adds F", "cold 5", "A", 0, [], [asAdd("F", 5)]),
   commitRow("growth 2 to 4", "cold 2", "B", 1, [], [asAdd("C", 2)]),
   commitRow("growth 8 to 16", "cold 8", "A", 0, [], [asAdd("I", 8)]),
+  // ARCH-POS-0033: a session of 1,024 takes 8 changes (its twin of 9 is a refusal row)
+  commitRow(
+    "eight changes in a session of 1,024",
+    "cold 3 of 1,024",
+    "A",
+    0,
+    [],
+    ["D", "E", "F", "G", "H", "I", "J", "A2"].map((n, i) => asAdd(n, 3 + i)),
+  ),
   commitRow("A commits", "cold 6", "A", 0),
   commitRow("C commits after A", "A commits", "C", 2),
   commitRow(
@@ -1064,6 +1104,19 @@ const treeRefusals = [
     "PqChatTreeTargets",
   ],
   ["path-less with no Add", "cold 3", { ...by("A", 0), pathless: true }, "PqChatShape"],
+  // ARCH-POS-0033: a path-less Add in a session without path-less Adds (groupMode 1); 9 changes in a session of 1,024
+  [
+    "path-less in mode 1",
+    "cold 3, mode 1",
+    { ...by("A", 0), pathless: true, adds: [asAdd("D", 3)] },
+    "PqChatTreePathRequired",
+  ],
+  [
+    "nine changes in a session of 1,024",
+    "cold 3 of 1,024",
+    { ...by("A", 0), adds: ["D", "E", "F", "G", "H", "I", "J", "A2", "C2"].map((n, i) => asAdd(n, 3 + i)) },
+    "PqChatShape",
+  ],
   [
     "path-less with a node key",
     "cold 3",
@@ -1144,17 +1197,28 @@ const le32 = (v) => {
 const uOf = (pkX) => pkX.reduceRight((a, b) => (a << 8n) | BigInt(b), 0n);
 const withPkX = (pkX) => concatBytes(baseKey.subarray(0, 1569), pkX);
 const nine = withPkX(le32(9n));
-const coeff = (c) => {
+const coeff = (c, pair = 0) => {
   const pk = baseKey.slice();
-  pk[1] = c & 255;
-  pk[2] = (pk[2] & 0xf0) | (c >> 8);
+  const o = 1 + 3 * pair;
+  pk[o] = c & 255;
+  pk[o + 1] = (pk[o + 1] & 0xf0) | (c >> 8);
   return pk;
 };
+const coeffHigh = (pair, c) => {
+  const pk = baseKey.slice();
+  const o = 1 + 3 * pair;
+  pk[o + 1] = (pk[o + 1] & 0x0f) | ((c & 15) << 4);
+  pk[o + 2] = c >> 4;
+  return pk;
+};
+const rhoFf = baseKey.slice().fill(0xff, 1537, 1569);
 const hi = baseKey.slice();
 hi[1600] |= 0x80;
 const P = tr.P25519;
 const admissionRefused = [
   ["a coefficient at 3,329", coeff(3329), "modulus check", "coefficient 3,328"],
+  ["a high coefficient at 3,329", coeffHigh(0, 3329), "modulus check", "high coefficient 3,328"],
+  ["the last pair's high coefficient at 3,329", coeffHigh(511, 3329), "modulus check", "base"],
   ["scheme byte 2", concatBytes(Uint8Array.of(2), baseKey.subarray(1)), "wrong scheme byte", "base"],
   ["1,600 bytes", baseKey.subarray(0, 1600), "wrong length", "base"],
   ["1,602 bytes", concatBytes(baseKey, Uint8Array.of(0)), "wrong length", "base"],
@@ -1173,6 +1237,9 @@ const admissionRefused = [
     "u = 9",
   ],
   ["the base key with bit 255 set", hi, "pkX bit 255", "base"],
+  // the bound, not one value of it, and every pair, not the ends
+  ["a coefficient at 4,095", coeff(4095), "modulus check", "coefficient 3,328"],
+  ["a middle pair's coefficient at 3,329", coeff(3329, 300), "modulus check", "base"],
 ].map(([name, kemPk, error, twin]) => {
   try {
     tr.admitKemKey(kemPk);
@@ -1186,6 +1253,10 @@ const admissionAccepted = [
   ["base", baseKey],
   ["u = 9", nine],
   ["coefficient 3,328", coeff(3328)],
+  ["high coefficient 3,328", coeffHigh(0, 3328)],
+  ["the last 32 B of ek all 0xff", rhoFf],
+  ["pk_X = 2", withPkX(le32(2n))],
+  ["pk_X = p - 2", withPkX(le32(P - 2n))],
 ].map(([name, kemPk]) => (tr.admitKemKey(kemPk), { name, kemPk: hex(kemPk), kemHash: hex(keccak_256(kemPk)) }));
 
 // fable-r3-2, R15: the base key's point shifted by a torsion point of order 4 and of order 8 is admitted, has another kemHash,
@@ -1241,6 +1312,7 @@ const tSession = {
   groupMode: 1,
   pathRefreshBound: 24,
   confirmTag: hex(rnd("tree/session/confirm-tag")),
+  treeLeaves: 512,
 };
 fx.assertSorted(tSession.members, "the digest session");
 const tSid = hex(pc.sessionId(tSession.creator, tSession.nonce));
@@ -1572,6 +1644,18 @@ write("tree.json", {
     removesHash: hex(tr.arrayHash("TreeRemove", tCommit.removes)),
     addsHash: hex(tr.arrayHash("TreeAdd", tCommit.adds)),
     emptyPathList: hex(tr.pathListHash([], [])),
+    // ARCH-POS-0033: a list of 300 entries in pages of 128 (128, 128, 44); `ctListHash` = keccak256 of `pageHashes`
+    pagedList: (() => {
+      const ctTargets = Array.from({ length: 300 }, (_, i) => 2 * i + 1);
+      const ctHashes = ctTargets.map((_, i) => hex(rnd(`tree/paged-list/${i}`)));
+      return {
+        pathPage: tr.PATH_PAGE,
+        ctTargets,
+        ctHashes,
+        pageHashes: tr.pathPageHashes(ctTargets, ctHashes).map(hex),
+        ctListHash: hex(tr.pathListHash(ctTargets, ctHashes)),
+      };
+    })(),
     records: [
       digestRow("PqChatCommit", tCommit),
       digestRow("PqChatTreeLeave", tLeave),
@@ -1583,7 +1667,7 @@ write("tree.json", {
     ],
   },
 });
-// ------------------------------------------------------------------ tree-secrets.json (PqChat TreeKEM, T1b; frozen)
+// ------------------------------------------------------------------ tree-secrets/ (PqChat TreeKEM, T1b; frozen)
 // Spec §5 (secrets), §10 (replay); plan T1b. The worlds are scripts/treekem-fixture.mjs's; src/treekem.js builds and replays.
 {
   const tk = fx.tk;
@@ -1837,7 +1921,9 @@ write("tree.json", {
   };
   if (new Set([pathless.twins.a.K, pathless.twins.b.K, pathless.twins.twin.K]).size !== 3) throw new Error("twins");
   if (pathless.twins.a.epochId !== pathless.twins.twin.epochId) throw new Error("twin id");
-  write("tree-secrets.json", {
+  // ARCH-POS-0041: the table as fixtures.json and one file per scenario and lie (scripts/tree-secrets-files.mjs); a file
+  // left from an earlier run goes first
+  const table = {
     description:
       COMMON.replace(/Sources: .*$/, "") +
       "PqChat TreeKEM secrets (frozen after T1b: a record or derivation change restarts every vector). Source: " +
@@ -1895,7 +1981,8 @@ write("tree.json", {
     scenarios,
     lies,
     pathless,
-  });
+  };
+  ts.replace(join(OUT, TS), table, (f, doc) => write(`${TS}/${f}`, doc));
 }
 console.log(
   `pqchat vectors: records, keys (${wrapRows.length} wraps), messages, topics, cards, tree, tree-secrets -> ${OUT}`,
@@ -1903,10 +1990,15 @@ console.log(
 
 if (CHECK) {
   const bad = WRITTEN.filter((f) => readFileSync(join(OUT, f), "utf8") !== readFileSync(join(REPO, f), "utf8"));
+  const files = (root) => readdirSync(join(root, TS), { recursive: true }).sort().join();
+  if (files(OUT) !== files(REPO)) bad.push(`${TS}/ (its file set)`);
   rmSync(OUT, { recursive: true, force: true });
   if (bad.length) {
     console.error(`pqchat-vectors.mjs --check: ${bad.join(", ")} differ`);
     process.exit(1);
   }
-  console.log(`pqchat-vectors.mjs --check: ok (${WRITTEN.join(", ")})`);
+  const n = WRITTEN.filter((f) => f.startsWith(`${TS}/`)).length;
+  console.log(
+    `pqchat-vectors.mjs --check: ok (${[...WRITTEN.filter((f) => !f.startsWith(`${TS}/`)), `${TS}/ (${n} files)`].join(", ")})`,
+  );
 }

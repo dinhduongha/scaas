@@ -132,7 +132,7 @@ contract UARegistryGroupsTest is UARegistryBase, GroupFixtures {
             assertEq(r.registeredAt, 5_000 + i);
             assertEq(pqzKey, address(0));
             assertEq(r.keyPtr.code, bytes.concat(hex"00", g.vk), "keyPtr = SSTORE2(vk)");
-            (, bytes memory kd,, bytes memory p,) = reg.registrationOf(g.ua);
+            (, bytes memory kd,, bytes memory p,) = UACall.registrationOf(address(reg), g.ua);
             assertEq(kd, g.keyData, "registrationOf: the whole key data");
             assertEq(p, g.pop);
             assertEq(reg.keyOwner(g.keyHash), g.ua);

@@ -47,6 +47,8 @@ struct Seam {
     signs: Mutex<u32>,
     quotes: Mutex<u32>,
     called: Mutex<Vec<Value>>,
+    /// review C-2-open: whether each prepared call named the record's signer (its gas rows then bound the regular gas)
+    named: Mutex<Vec<bool>>,
     /// each quote's arguments, each signing call's typed data and path (review B-1)
     quoted: Mutex<Vec<Value>>,
     signed: Mutex<Vec<(String, String)>>,
@@ -115,7 +117,9 @@ impl Net for Seam {
         _: &str,
         args: Value,
         payer: KeyRef,
+        signer: Option<KeyRef>,
     ) -> Result<AppCall, SdkError> {
+        self.named.lock().unwrap().push(signer.is_some());
         if std::mem::take(&mut *self.fail_call.lock().unwrap()) {
             return Err(SdkError::Argument);
         }
@@ -124,13 +128,24 @@ impl Net for Seam {
     }
     async fn quote(
         &self,
-        _: &str,
-        _: Addr,
-        _: &str,
+        chain: &str,
+        at: Addr,
+        sig: &str,
         args: Value,
-        _: KeyRef,
-        _: KeyRef,
+        payer: KeyRef,
+        signer: KeyRef,
     ) -> Result<AppQuote, SdkError> {
+        // the SDK's own check of the entry and its arguments, which comes before it looks for the chain: this world has none
+        let (entry, text) = (pqvault_core::entry(sig)?, args.to_string());
+        let real = self
+            .core
+            .quote_app_call(chain.into(), hex(&at.0), entry, text, payer, signer)
+            .await;
+        match real {
+            Err(SdkError::ChainUnknown) => {}
+            Err(e) => return Err(e),
+            Ok(_) => panic!("a quote without a chain"),
+        }
         *self.quotes.lock().unwrap() += 1;
         self.quoted.lock().unwrap().push(args);
         Ok(AppQuote {
@@ -236,6 +251,7 @@ async fn world() -> World {
         signs: Mutex::new(0),
         quotes: Mutex::new(0),
         called: Mutex::new(vec![]),
+        named: Mutex::new(vec![]),
         quoted: Mutex::new(vec![]),
         signed: Mutex::new(vec![]),
         fail_call: Mutex::new(false),
@@ -658,9 +674,52 @@ async fn nothing_is_signed_before_the_confirm() {
     let c = w.pv.confirm(p).await.unwrap();
     assert!(c.call.is_err(), "the call failed");
     assert_eq!(signs(&w), n + 1, "signed once");
+    let named = || w.seam.named.lock().unwrap().last().copied();
+    assert_eq!(
+        named(),
+        Some(true),
+        "C-2-open: a confirmed record's call names its signer"
+    );
     let again = w.pv.prepare_signed(&at(), &c.signed, &c.wraps, pay()).await;
     assert!(again.is_ok(), "the same signed record called again");
+    assert_eq!(
+        named(),
+        Some(false),
+        "C-2-open: a signed record called again names none"
+    );
     assert_eq!(signs(&w), n + 1, "no second signature");
+}
+
+/// A chain whose gas bounds nothing: the batches of an import are still sized so that the SDK takes each one's call
+/// (`quote_app_call` holds the arguments to 128 KiB), with room for its signature.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_batch_is_a_call_the_sdk_takes() {
+    let _one = ONE.lock().await;
+    let w = world().await;
+    let (off, vi, here) = (Passphrase::Off, info(), at());
+    let members = [key(w.a, 1)];
+    let pay = || w.payer.clone();
+    let mk =
+        w.pv.create_vault(&w.me, &vi, &members, &here, Mode::Portable, &off, pay());
+    let st = state(&w, &mk.await.unwrap());
+    let st = w.pv.verify(st).await.unwrap();
+    let u = w.pv.unlock(&w.me, st, &off).await.unwrap();
+    let mut note = Item::new("note");
+    note.set("title", Field::Plain(json!("n")))
+        .set("mediaType", Field::Plain(json!("text/plain")))
+        .set("body", Field::Plain(json!("x".repeat(3_000))));
+    let items = vec![note; 24];
+    let none = pqvault_core::ChainLimits {
+        max_gas: u64::MAX,
+        base_gas: 1,
+        item_gas: 1,
+        byte_gas: 1,
+    };
+    let all = w.pv.create_items(&u, &items, &none, pay()).await.unwrap();
+    let of = |b: &Prepared<BatchRecord>| b.record().items.len();
+    assert_eq!(all.iter().map(of).sum::<usize>(), items.len());
+    // more than one batch's worth, or nothing was sized here
+    assert!(all.len() > 1 && all.iter().any(|b| of(b) > 1));
 }
 
 /// CLI-PQV-0018 (owner 2026-11-27): after the confirm, the call is sent on that confirm only when the fresh quote's payer is

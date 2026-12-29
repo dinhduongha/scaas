@@ -1,0 +1,7 @@
+# r2-1b mutants at commit 829c362b8 (name | outcome | test)
+rest-without-its-retention | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test test_offchainRest_holdsTheChainGap
+retention-under-its-measure | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test test_offchainRest_holdsTheChainGap
+margin-under-its-figure | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/pqz/pool FOUNDRY_OUT=out/t-pqz/pool FOUNDRY_CACHE_PATH=cache/t-pqz/pool "$CAPPED" forge test --match-path test/pqz/pool/PqzPoolRest.t.sol --match-test test_offchainRest_holdsTheChainGap
+debit-without-its-retention | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryPqzBound.t.sol --match-test test_register_singleHolderBoundary_mldsa87
+debit-retention-under-its-measure | killed | smartcontracts/evm/script/pqz/at-set.sh mutants env FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/t-ua FOUNDRY_CACHE_PATH=cache/t-ua "$CAPPED" forge test --match-path test/ua/UARegistryPqzBound.t.sol --match-test test_debitBound_insideTheChainEdge
+5 mutants, 5 killed, 0 survived (0 killed elsewhere), 0 not loaded

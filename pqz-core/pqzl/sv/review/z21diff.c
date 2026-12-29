@@ -13,7 +13,8 @@
  *   z21diff [nseeds = 1] [jmax = 31] [mask = 63]  JSON lines (mask: 1 R_REG, 2 R_TX, 4 R_BURN, 8 R_DS, 16 R_DR,
  *                                             32 R_TX0, 64 << t the R_TXM shape TXD[t] of pqz_sv_diff.c: 64 (1, on),
  *                                             128 (2, on), 256 (4, on), 512 (8, on), 1024 .. 8192 the same off;
- *                                             then R_TXS, R_TXS0 at TXS_REL, TXS_REL + 1: 16384, 32768);
+ *                                             then R_TXS, R_TXS0 at TXS_REL, TXS_REL + 1: 16384, 32768;
+ *                                             65536 << f the form f = 4 S + 2 F + A of R_TX_TAX);
  *                                             exit 0 = no disagreement, no expectation mismatch, and both verdicts
  *                                             seen for every relation; PQZ_ARENA_MB as pqz_sv_diff
  */
@@ -33,6 +34,14 @@ extern int64_t pqz_poc_k, pqz_poc_z21sq, pqz_poc_z2sq;
 #include "pqz_dr_params.h"
 #include "pqz_ds_params.h"
 #include "pqz_reg_params.h"
+#include "pqz_tax000_params.h"
+#include "pqz_tax001_params.h"
+#include "pqz_tax010_params.h"
+#include "pqz_tax011_params.h"
+#include "pqz_tax100_params.h"
+#include "pqz_tax101_params.h"
+#include "pqz_tax110_params.h"
+#include "pqz_tax111_params.h"
 #include "pqz_tx0_params.h"
 #include "pqz_tx_params.h"
 #include "pqz_txm20_params.h"
@@ -48,12 +57,35 @@ extern int64_t pqz_poc_k, pqz_poc_z21sq, pqz_poc_z2sq;
 #include "pqz_txm16_params.h"
 #endif
 static const int_struct *const BSQL[] = {
-    pqz_reg_Bsq,   pqz_tx_Bsq,     pqz_burn_Bsq, pqz_ds_Bsq,  pqz_dr_Bsq,    pqz_tx0_Bsq,   pqz_tx_Bsq,
-    pqz_txm2_Bsq,  pqz_txm4_Bsq,   pqz_txm8_Bsq, pqz_tx0_Bsq, pqz_txm20_Bsq, pqz_txm40_Bsq, pqz_txm80_Bsq,
+    pqz_reg_Bsq,
+    pqz_tx_Bsq,
+    pqz_burn_Bsq,
+    pqz_ds_Bsq,
+    pqz_dr_Bsq,
+    pqz_tx0_Bsq,
+    pqz_tx_Bsq,
+    pqz_txm2_Bsq,
+    pqz_txm4_Bsq,
+    pqz_txm8_Bsq,
+    pqz_tx0_Bsq,
+    pqz_txm20_Bsq,
+    pqz_txm40_Bsq,
+    pqz_txm80_Bsq,
 #ifdef PQZ_TXM_OVERSIZE
-    pqz_txm16_Bsq, pqz_txm160_Bsq,
+    pqz_txm16_Bsq,
+    pqz_txm160_Bsq,
 #endif
-    pqz_txs_Bsq,   pqz_txs0_Bsq, /* TXS_REL: R_TXS, R_TXS0 */
+    pqz_txs_Bsq,
+    pqz_txs0_Bsq, /* TXS_REL: R_TXS, R_TXS0 */
+    /* TAX_REL0: the forms (S, F, A) of R_TX_TAX */
+    pqz_tax000_Bsq,
+    pqz_tax001_Bsq,
+    pqz_tax010_Bsq,
+    pqz_tax011_Bsq,
+    pqz_tax100_Bsq,
+    pqz_tax101_Bsq,
+    pqz_tax110_Bsq,
+    pqz_tax111_Bsq,
 };
 /* one Bsq per relation of pqz_sv_diff.c (a missing entry was a NULL read: the gate's SIGSEGV after R_TXS / R_TXS0) */
 _Static_assert(sizeof BSQL / sizeof BSQL[0] == NREL, "z21diff: one Bsq per relation");
@@ -80,6 +112,8 @@ int main(int argc, char **argv) {
     if (pqz_init(malloc(arena_bytes), arena_bytes) != 0)
         return 2;
     txm_tables();
+    if (!setup_tax())
+        return 2;
     make_reg(), make_tx(), make_burn(), make_disc();
     for (int t = 0; t < NTXD; t++)
         if (mask >> (6 + t) & 1)

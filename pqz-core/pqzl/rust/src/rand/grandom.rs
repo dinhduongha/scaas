@@ -73,9 +73,11 @@ fn gaussian155(st: &mut Rng, u: u64, s: u32) -> Result<i64, Error> {
 fn sample_i32(ret: &mut [i64], log2o: u32, seed: &[u8; 32], dom: u64) -> Result<(), Error> {
     let nb = log2o as usize;
     let outlen = (nb * ret.len()).div_ceil(8);
-    let mut out = Vec::new();
+    // the low log2o bits of every mask coefficient (early audit 2026-12-02, Codex PQL-3): cleared on drop
+    let mut out = crate::Wiped(Vec::new());
     out.try_reserve_exact(outlen).map_err(|_| Error::Memory)?;
     out.resize(outlen, 0);
+    crate::name_buf(&*out);
     let mut st = Rng::new(seed, dom);
     st.urandom(&mut out)?;
     for (i, r) in ret.iter_mut().enumerate() {

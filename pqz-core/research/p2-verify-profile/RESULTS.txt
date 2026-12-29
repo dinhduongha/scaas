@@ -1,0 +1,28 @@
+p2-verify-profile (research, 2026-12-09; UNAUDITED; scratch only, nothing committed). Host AMD Ryzen 5 7235HS, capped
+slot 1, load 1.3-2.9. Native Rust, release + lto fat + codegen-units 1 (the image's profile), n2304-kmax4096.
+Inputs: calib-n2304-kmax4096 corpus rows WITHDRAW-COMMIT A1C1L1U0 mds (proof 206,074 B) and p2 (219,176 B).
+
+Cause: p2 = Poseidon2 circ(2M4,M4,M4,M4) external layer needs R_F 14 vs the Cauchy MDS's R_F 10 (R_P 35 both):
+259 vs 195 S-boxes per permutation (+33%) -> circuit m 83 vs 65, triples 54 vs 42, linear constraints 22,746 vs
+17,434, factored comb terms 479,237 vs 393,029. Every stage scales with that; no p2-only slow path.
+Same-shape gap: native +20-22% p50; calibration pass 2 +21.5% p50 / +22.6% p99 (21.15/23.03 vs 25.70/28.24 ms).
+The "40%" compares the mds rows (each its own shape) with p2 rows all measured "via dearest" (one p2 input).
+
+Stages (p50 / p99 ms, n 300): see fine-final.txt (BASE vs P1b+P2), fine-stages-run1.txt (BASE).
+Prototypes (tree/, switches; patch prototype-P1-P1b-P2.patch):
+  P1  consts-pass permutation on [Fq;16] arrays (values kept, the builder state bit-identical): pass 6.5 -> 1.5 ms
+  P1b P1 without values (the verifier reads no value of the pass): pass 6.5 -> 0.5 ms
+  P2  four interleaved chains for eta powers and batch inversion (shared Ligero verifier): -1.1 ms per verify
+A/B (ab-run1.txt, 3 interleaved rounds x n 200): p2 whole p50 25.4-25.6 BASE -> 20.4-21.0 P1 -> 19.2-19.5 P1+P2 ->
+  18.2-18.4 P1b+P2; p99 28.1-29.5 -> 23.6-27.6 -> 22.6-23.4 -> 20.4-21.3.
+All honest pool rows (allops-run1.tsv, n 100): op 9 -22..-26% (P1+P2), -27..-30% (P1b+P2); op 10 -16..-19%;
+  ops 8/11/12-HID/14 -9..-12%; RAGEQUIT-PUB -22..-24%.
+Equality: consts-pass differential (bench diff): 5,130 statements (vectors, corpus, 20 fuzzed per distinct statement),
+  equal 4,828, no pass on both 302, different 0 (P1 incl. values; P1b rows/triples/forms/rhs). Verdicts (verdicts.sh):
+  2,044 rows (pool vectors 121, pool corpus, PQZH corpus) identical BASE / P1+P2 / P1b+P2 (101 valid, 735 invalid,
+  1,208 decode-reject; the 28 PQZL honest rows are sent to the PQZH verifier by this harness and refused in all three).
+Mutants (mutants.sh, mutants2.sh): rhs, partial rc (P1, P1b), first layer (P1b), lanes and powers (P2) killed;
+  partial-round mu on k (P1, P1b) equivalent (k is zero after the first full rounds); a values-only mutant changes the
+  pass digest, never a verdict.
+Not reachable by code: the linear test (own rows at each opened column, 10.4 ms p2 / 7.9 mds) is t x m x l x 4
+  widening multiplies, at about one per cycle; it scales with m.

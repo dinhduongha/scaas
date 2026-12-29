@@ -114,6 +114,7 @@ says so when it does not.
 | **Codex** (CLI, read-only sandbox, the model and effort of its config, no override; today GPT-6.2-astra, high) | all 35, **one after another** | credits are limited per window, so the units run in the fixed order of [Running order](#running-order), with the local ledger `scratchpad/ai-audit/LEDGER.md` so the run resumes after a credit stop |
 | **agy** (Gemini) | all 35, in parallel | the same prompts |
 | **Claude workflow** | all 35, in parallel | per unit: finders by lens, three refuters, each with a fresh context, on each finding, rounds until two add nothing, a completeness critic |
+| **Opus UltraCode** (Claude Opus; the model as the harness reports it, recorded in the ledger) | all 35, in parallel | one multi-agent workflow per unit, read-only, on the same prompts; report `scratchpad/ai-audit/results/<YYYYMMDD-HH>-opus-ultracode-<model>-<unit>.md` |
 | **Fable, a fresh agent** | adjudication and consolidation | every P0-P2 reported by one source checked against the frozen tree; it did not write the unit reports it judges |
 
 Same model family as the implementers: fresh context and refutation reduce that; Codex and agy are what is different.
@@ -158,7 +159,7 @@ it as not covered. `pqchat-core-confirm` was marked so and landed on `dev` on 20
 
 ## Running order
 
-**Fable, agy and Claude** run all 35 units in parallel after the tag. A cross-cutting unit run before its layer units has no
+**Fable, agy, Claude and Opus UltraCode** run all 35 units in parallel after the tag. A cross-cutting unit run before its layer units has no
 layer reports to read for leads; it is complete without them.
 
 **Codex** runs all 35 units in sequence: tier 1, then tiers 2, 3 and 4. Within a tier, a unit with a Fable P0 or P1 goes first;

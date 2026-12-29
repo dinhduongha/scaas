@@ -1,0 +1,18 @@
+PQZ anonymity spike R3: the pool hash per parameter set in Solidity
+command: cd smartcontracts/evm && PATH=<pinned foundry-1.9.0>/bin:$PATH ../../scripts/capped forge test --match-path 'test/research/pool/*' -vv
+`forge --version`: forge Version: 1.9.0; solc 0.8.38, Amsterdam, isolate = true; full log local (runs/r3-forge.log, git-ignored)
+harness: the shared PoolHashBase.sol bound per set by the generated PoolHash<TAG>.t.sol (a virtual internal call per hash and
+generic digest packing: n2048's figures here are 29 gas per permutation and ~70 k per insert above H1's direct harness,
+134,240 / 5,289,427-5,350,617, which stay the H1 measurement)
+
+step | commit | rc | counts
+gen_params --check (every PQZH set) | R3 step 1 | 0 | 9 files byte-identical (params, library, test per set)
+pool_kat check (n2048-kmax1024: unchanged by the per-set generator) | R3 step 1 | 0 | byte-identical
+cargo test --test hash, set-n2304-kmax4096 / set-n2560-kmax16384 | R3 step 1 | 0 | 4 passed each
+forge test/research/pool/* | R3 step 1 | 0 | 12 passed (4 per set: vectors, tree roots, gas)
+
+set | q | rounds (R_F, R_P) | S-boxes | permutation | compression | insert 1 | inserts 2-8
+n2304-kmax4096 | 61,275,424,977,257 | (10, 35) | 195 | 137641 | 141917 | 5529300 | 5467379-5508834
+n2048-kmax1024 | 2^42 - 215 | (10, 32) | 192 | 134269 | 138545 | 5421348 | 5359451-5400906
+n2560-kmax16384 | 2^50 - 42,310,535 | (10, 38) | 198 | 141013 | 145289 | 5637276 | 5575367-5616822
+n2816-kmax65536 | 2^54 - 327 | not generated: no PQZH at this set (set.toml pqzh = false), and gcd(3, q - 1) = 3 (x^3 is not a permutation) | - | - | - | - | -

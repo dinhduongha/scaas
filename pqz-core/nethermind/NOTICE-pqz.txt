@@ -12,9 +12,13 @@ OpenSSL: Apache-2.0 — their own notices are in the base image) plus three file
   libpqz_ffi.so           pqz-ffi (pqz-core/ffi): SCaaS code under the repository licence, the pqz-core C core with
                           the third-party code listed in NOTICE-pqz-core.txt (LaZer, MIT; Keccak public domain;
                           BearSSL notice), and the Rust crates of pqz-core/ffi/Cargo.lock (all MIT and/or Apache-2.0;
-                          list: pqz-core/nethermind/runs/*-image-licences.txt). No GMP, MPFR or HEXL code
-                          (checked on this very file by build-image.sh).
-  NOTICE-pqz.txt          this file; NOTICE-pqz-core.txt = pqz-core/NOTICE; LICENSE-lazer.txt = pqz-core/pqzl/lazer/LICENSE.
+                          list: pqz-core/nethermind/runs/*-image-licences.txt), among them falcon-rs and, by the
+                          feature fndsa-multi, Aerie and Akita (patched; NOTICE-pqz-core.txt). No GMP, MPFR or HEXL
+                          code (checked on this very file by build-image.sh).
+  NOTICE-pqz.txt          this file; NOTICE-pqz-core.txt = pqz-core/NOTICE; LICENSE-lazer.txt = pqz-core/pqzl/lazer/LICENSE;
+                          LICENSE-falcon-rs.txt = vendor/falcon-rs-0.4.0/LICENSE; LICENSE-aerie-MIT.txt,
+                          LICENSE-aerie-APACHE.txt, LICENSE-akita-MIT.txt, LICENSE-akita-APACHE.txt = the LICENSE-MIT and
+                          LICENSE-APACHE of vendor/aerie-49b6c21 and vendor/akita-e023b6a.
 
 The image is built locally from source (pqz-core/nethermind/build-image.sh) and is never pushed to a registry.
 Inventory and gate: docs/research/pqz-licence-inventory.md (G-LIC); written clearance is an owner step before any

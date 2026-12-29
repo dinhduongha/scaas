@@ -1,0 +1,16 @@
+# review2 mutants at commit 47dcabbe9 (name | outcome | test)
+c1-no-view | killed | "$CAPPED" cargo test -j 2 --lib -- pqz::tests::views_are_the_contracts --exact
+c1-no-view-on-the-lane | killed | "$CAPPED" cargo test -j 2 --lib -- submit::tests::every_debit_row_is_filled_on_an_offchain_token --exact
+c1-view-of-op-1 | killed | "$CAPPED" cargo test -j 2 --lib -- pqz::tests::views_are_the_contracts --exact
+c4-migration-again | killed | node --test clients/clientkeys/test/pqz-versions.test.js
+c4-any-payee | killed | node --test clients/clientkeys/test/pqz-versions.test.js
+c4-stale-deposit | killed | node --test clients/clientkeys/test/pqz-versions.test.js
+6 mutants, 6 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# review2 mutants at commit 47dcabbe9 (name | outcome | test)
+c2-pqz-open | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::op_door_refuses_a_pool_entry_without_an_envelope --exact
+c2-zether-open | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::op_door_refuses_a_pool_entry_without_an_envelope --exact
+c2-signed-debits-too | killed | "$CAPPED" cargo test -j 2 --lib -- gateway::tests::op_door_refuses_a_pool_entry_without_an_envelope --exact
+3 mutants, 3 killed, 0 survived (0 killed elsewhere), 0 not loaded
+# review2 mutants at commit 5a922369b (name | outcome | test)
+d2-label-once | killed | python3 -I pqz-core/nethermind/test_pool_ceilings.py PoolCeilings.test_solidity_hashes_in_execution
+1 mutants, 1 killed, 0 survived (0 killed elsewhere), 0 not loaded

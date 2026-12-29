@@ -400,8 +400,11 @@ an admin.** The runtime exposes no genesis hash (no syscall, no sysvar), so the 
 `deploy.sh` reads `solana genesis-hash --url <cluster>` and builds the program with `SCAAS_NETWORK` = that hash next to
 `SCAAS_PROGRAM_ID`; `initialize` loses its `network` argument and stores the constant; `deploy.sh` records `(program id,
 genesis hash)` in the deployments file and refuses to deploy a program id already recorded for another genesis. The
-chain profile's `chain_uid` ([NET-ALL-0022](README.md#NET-ALL-0022)) for Solana **is** the genesis hash as the RPC reports
-it, and the node keeps [NET-SOL-0010](#NET-SOL-0010) (RPC genesis == `chain_uid` == `Config.network`).
+program's network for Solana **is** the genesis hash as the RPC reports it, and the node keeps [NET-SOL-0010](#NET-SOL-0010)
+(RPC genesis == the chain profile's network == `Config.network`); the chain profile's `chain_uid` is
+[NET-ALL-0022](README.md#NET-ALL-0022)'s non-EVM word over that genesis hash, label `solana` (2026-12-02; BUILT in the SDK's
+chain profile, the genesis hash in `FamilyParams::Solana`, plan T7a; the program's `SCAAS_NETWORK` stays the genesis hash
+itself).
 
 Why: today
 `initialize(network, admin)` stores any 32 bytes (`account.rs:28-34`), so a Config initialised with another cluster's
@@ -692,12 +695,13 @@ row); LiteSVM: CU below the need ⇒ one retry at `max_cu`, then `reverted`.
 <a id="NET-SOL-0018"></a>**NET-SOL-0018** — **No disk journal on Solana: the durable nonce and the shared `recover_lane`
 suffice.** Every transaction of a lane uses the current nonce, so at most **one** transaction lands per nonce value; a
 rebuild after `Rejected` reuses the same nonce, so old and new bytes exclude each other. After a restart (bytes lost):
-`recover_lane` — transaction seen ⇒ close; nonce changed but no transaction ⇒ `queued`; nonce unchanged ⇒ wait until
-`valid_until + 30 s` ⇒ `dead` (the payer signs again). The nonce value at signing is in `outer_nonce`, so there is no local
-journal to move into the store ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)). Residual: old bytes (which never
-expire) could land **after** the job is `dead` while chain time is still `< valid_until` (Solana's Clock can drift from
-wall time); no double pay — the re-signed request uses **the same lane**, whose PDA stops the second op, and ingest closes
-the request by event. BUILT.
+the lane first advances its nonce, at every start ([NET-SOL-0031](#NET-SOL-0031)), so a transaction signed before can land no
+more; then transaction seen ⇒ close; no transaction ⇒ `queued`. No job is `dead` by the clock alone: past its deadline one
+read of the finalised chain ends it, which also reads the op's PDA
+([the families' expiry read](../node/submit-lanes.md#expiry-family-read)). A job in flight whose payload cannot be read ends
+`consumed` with `unknown:` once its transaction was unseen for ten minutes of the chain's time. The nonce value at signing is in
+`outer_nonce`, so there is no local journal to move into the store ([NODE-LANE-0019](../node/submit-lanes.md#NODE-LANE-0019)).
+BUILT; the expiry read and the end of an unreadable job are BUILT on branch `node-generic-lane` (UNAUDITED).
 
 <a id="NET-SOL-0031"></a>**NET-SOL-0031** — **On restart the Solana adapter advances each lane's nonce once, and errors are
 classed by instruction index.** `resend_journaled` advances the lane nonce once at start-up, so old bytes can never land
@@ -925,6 +929,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
 - **Pay-meta.** Instruction `relay_pay_meta(owner, args, salt, meta, auth)`: same accounts and signed `MetaOp` as `relay_pay`;
   requires `pay_ref == metaPayId(salt, meta)`, `lane == payLane(pay_ref)`, `nonce == 0` (else `PayMetaShape`), then `relay_pay`'s
   body; events `MetaTransactionExecuted`, `PaymentMeta`, `PaymentSettled`. Transaction size (1,232 B) bounds `meta`.
+- **Repeat payments of one `pay_ref`** (PLANNED, round `ua-solana`; owner 2026-12-16, owner: yes; re-review 7, PR-25; re-review 8, O:PR-28, O:PR-29). `relay_pay_meta` accepts, beside `lane == payLane(pay_ref)` (else `PayMetaShape`), a further payment on another lane at nonce 0 ([CTR-MTX-0010](../contracts/metatx.md#per-payment-lane)), so a payer may pay one `pay-request` several times; the first payment stays on `payLane(pay_ref)` at nonce 0, as built, and the round sets the family's chain-profile capability `pay_meta_any_lane`. Until then a second payment of one `pay_ref` is refused on chain (until the lane PDA is pruned). The change covers the contract, the node's Solana adapter (its pay-meta shape check) and the `clientkeys` and `ua-rs` builders. Test: a second-payment fixture, two payments of one `pay_ref`, the first on `payLane(pay_ref)` and the second on another lane, both at nonce 0 and both settled, beside one signed payment resent, settled once.
 - **Once-set is "until prune".** The once-check is the payer's lane PDA `[b"lane", Account, lane]`. A lane PDA may be pruned
   after `valid_until`, and then the payer can sign and settle the same `payId` / `ref` again (a new payment, as any pruned
   lane). A payee that needs once-forever must record the `payId` itself.
@@ -942,7 +947,7 @@ Spec `docs/superpowers/specs/2026-10-27-metatx-split-design.md` §6.2 / §7.2; r
   program as target (`RelayFeeShape`), any target account flagged signer (the router must lend no authority), and a
   non-executable target (`RelayTargetNoCode`).
 - **Open.** A passkey × passkey wrapper transaction against the 4,096-byte v1 limit is untested (it fails closed). The first
-  use of a lane costs rent: the node requires `min_lamports_value` to cover it (T17d `399e9e77`). `gen_vectors.py --check`
+  use of a lane costs rent: on a token whose rule converts, the fee at its `rate` must cover it (T17d `399e9e77`; [NODE-JOB-0037](../node/job-api.md#NODE-JOB-0037)). `gen_vectors.py --check`
   must still be run in the checkout that holds the Solana vector generator (the relay lines of `vectors.rs` were added by hand).
 - Commits: T11 `b2986c5b`, fixes `ed506b30`, `13251fc7`, `97bd66ec`.
 

@@ -150,7 +150,7 @@ const TRADE_TAG = 0x626d7472 // "bmtr": forward payload `trade_tag ^MetaOp ^Trad
 const CANCEL_TAG = 0x626d636c
 
 // Replay entries live at most two LANE_TTL windows: a MetaOp may not be valid further ahead (review M4).
-const LANE_TTL = 2592000 // 30 days — keep equal to fam_ton.LANE_TTL_S and ≤ Odoo LANE_HORIZON_S
+const LANE_TTL = 2592000 // 30 days — keep equal to scaas-node `LANE_TTL_S` (src/adapters/ton.rs)
 
 const AUTH_TONCONNECT = 0
 const AUTH_PASSKEY = 1

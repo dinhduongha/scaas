@@ -1,0 +1,10 @@
+# 1 mutants at commit 77ceec669 (name | outcome | test)
+node: a FROM by tag only | killed | python3 -I docker/test_bundle.py static
+node: another Rust digest | killed | python3 -I docker/test_bundle.py static
+node: the compiler check removed | killed | python3 -I docker/test_bundle.py static
+node: the vendor check removed | killed | python3 -I docker/test_bundle.py static
+node: USER removed | killed | python3 -I docker/test_bundle.py static
+node: the ignore file's * removed | killed | python3 -I docker/test_bundle.py static
+node: -j 2 removed | killed | python3 -I docker/test_bundle.py static
+build.sh: the memory cap removed from the build line | killed | python3 -I docker/test_bundle.py static
+8 mutants, 8 killed, 0 survived (0 killed elsewhere), 0 not loaded

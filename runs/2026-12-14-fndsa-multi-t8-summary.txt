@@ -1,0 +1,17 @@
+# fndsa512-multi L0/L1 Task 8: vectors and negatives (smartcontracts/vectors/fndsa-multi; generator fndsa-multi-vectors)
+step | rc | counts
+Step 1: the same input proved twice (N = 1, 9) | 0 | equal bytes: proving is deterministic; --check compares the proofs too
+red (readers before the generator) | 101 | tests/vectors.rs: 3 failed, "vectors.json: No such file or directory"
+unpatched/make.sh (pristine Aerie 49b6c21, fn-dsa signatures, kat-8's keys and message) | 0 | unpatched.json 135,587 B
+generator write | 0 | vectors.json 3,615,036 B: kat 4 (N = 1, 8, 9, 64), negative 16, prove 5; every refusal checked by the generator
+generator --check | 0 | byte-identical
+cargo test --release --features prove --test vectors | 0 | 3 passed (default features: 2 passed)
+forge test --match-path test/ua/FnDsaMultiVectors.t.sol | 0 | 2 passed
+forge test --match-path 'test/ua/*' (default set) | 0 | 72 suites, 1008 passed, 0 failed
+corpus (--corpus, k = 3 to 9, 33 draws each, the longest the long input) | 0 | 6:26 wall, max RSS 386,340 KB; not committed
+FNDSA_MULTI_CORPUS=... cargo test --release --test corpus -- --ignored | 0 | 1 passed: 7 x (32 + 1) valid; keys, messages, salts distinct; long body >= each
+corpus bodies (B, the 32 / the long one): k3 60166-60210 / 60211; k4 60346-60398 / 60400; k5 60497-60566 / 60586;
+k6 60679-60768 / 60770; k7 61040-61131 / 61141; k8 62814-62880 / 62886; k9 63079-63144 / 63146
+clippy --all-targets --features test-hooks -D warnings | 0 | fndsa-multi clean
+Note: the first corpus draft searched up to 256 extra draws for a body >= the longest of 32 and found none at k = 6;
+the generator now draws 33 and takes the longest as the long input.

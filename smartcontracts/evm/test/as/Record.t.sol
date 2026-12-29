@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {RegFixture} from "./helpers/RegFixture.sol";
+import {OrderState} from "./helpers/OrderState.sol";
 import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
 import {IGovernance} from "../../src/governance/IGovernance.sol";
 import {MetaTokenBase} from "../../src/metatx/MetaTokenBase.sol";
@@ -12,7 +13,7 @@ import {EnvKit} from "../helpers/EnvKit.sol";
 
 /// Plan T28 (regulated-kinds spec §3.1, §3.3 T4, T6, T8; RK-4, RK-5, F-02, F-17): `recordOrder`, the record-backed freeze,
 /// `revokeOrder`, and `RECORD` disabled, on kinds 8 and 9.
-contract RecordTest is RegFixture {
+contract RecordTest is RegFixture, OrderState {
     bytes32 a;
     bytes32 b;
 
@@ -47,7 +48,14 @@ contract RecordTest is RegFixture {
         }
     }
 
-    /// The rules of `recordOrder` (spec §3.3): both refs, two distinct ids neither 0 nor a pool nor the token, an amount or
+    /// PFS-0020, PFS-0021 on kinds 8 and 9; 10 to 13 in `confidential/`.
+    function test_orderFromState() public {
+        for (uint256 i; i < 2; ++i) {
+            _orderFromState(_r(_ks()[i]), compliance, issuer, a, b, REF);
+        }
+    }
+
+    /// The rules of `recordOrder` (spec §3.3): the order id, two distinct ids neither 0 nor a pool nor the token, an amount or
     /// a future freeze, the compliance role; a freeze-only order (`maxAmount` 0, `freezeUntil > now`) is the control.
     function test_recordOrderRefusals() public {
         for (uint256 i; i < 2; ++i) {
@@ -55,8 +63,8 @@ contract RecordTest is RegFixture {
             vm.startPrank(compliance);
             vm.expectRevert(IRegulatedToken.RefRequired.selector);
             _r(t).recordOrder(0, "doc", a, b, 1, 0, EnvKit.codeUidOf(t));
-            vm.expectRevert(IRegulatedToken.RefRequired.selector);
-            _r(t).recordOrder("o", 0, a, b, 1, 0, EnvKit.codeUidOf(t));
+            _r(t).recordOrder("no document", 0, a, b, 1, 0, EnvKit.codeUidOf(t)); // PFS-0021: none given
+            assertEq(_r(t).order(keccak256(abi.encode(bytes32("no document"), a, b))).subject, a);
             bytes32[4] memory bad = [bytes32(0), nid(MetaTxLib.UA_POOL), nid(MetaTxLib.SHIELD_POOL), nid(t)];
             for (uint256 k; k < 4; ++k) {
                 vm.expectRevert(abi.encodeWithSelector(IRegulatedToken.ForceTargetRefused.selector, bad[k]));

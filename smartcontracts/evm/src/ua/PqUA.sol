@@ -18,6 +18,17 @@ library PqUA {
 
     bytes32 internal constant MSG_TAG = keccak256("scaas.ua.msg.v1");
 
+    /// `probeOverhead` per kind (FP-6), measured in the pool L2 plan's Task U1 at the cap `DeployBase` installs: the least
+    /// overhead at which `verify` and `verifyPop`, each called with exactly the cap in a transaction of its own (cold
+    /// accounts), still answer both words from a backend that needs `cap − overhead`: `mldsa44` 9,971 at 200,000, `mldsa65`
+    /// 10,345 at 200,000, `mldsa87` 11,563 at 250,000, `fndsa512` 43,428 at 2,500,000, `fndsa1024` 86,692 at 5,250,000 (the
+    /// 1/64 EIP-150 keeps back dominates Falcon's); each plus 1,000, rounded up to a multiple of 1,000.
+    uint256 internal constant OVERHEAD_MLDSA44 = 11_000;
+    uint256 internal constant OVERHEAD_MLDSA65 = 12_000;
+    uint256 internal constant OVERHEAD_MLDSA87 = 13_000;
+    uint256 internal constant OVERHEAD_FNDSA512 = 45_000;
+    uint256 internal constant OVERHEAD_FNDSA1024 = 88_000;
+
     error PqUAUnknownKind(uint16 kind);
 
     /// The parts of an ML-DSA kind's expanded-key cache (owner 2026-11-15, CTR-UA-0023 / CTR-UA-0039 Q1): `mldsa44` 1 (20,544 B),
@@ -57,15 +68,47 @@ library PqUA {
 
     /// True iff `target` answers `valid` with exactly the 32-byte word 1 and `invalid` with exactly the word 0.
     function probe(address target, bytes memory valid, bytes memory invalid) internal view returns (bool) {
-        if (target == address(0)) return false;
-        return _answer(target, valid) == 1 && _answer(target, invalid) == 0;
+        return probe(target, valid, invalid, gasleft());
     }
 
-    /// The 32-byte answer of `target`, or 2 (neither 0 nor 1) on a failed call or any other returndata length.
-    function _answer(address target, bytes memory input) private view returns (uint256 w) {
+    /// `probe` with each of its two calls limited to `callGas` (fndsa-precompile spec FP-6: a verifier's constructor probes
+    /// its candidate under `probeGas`, so the gas of its kind's registry cap is part of its CREATE2 address).
+    function probe(address target, bytes memory valid, bytes memory invalid, uint256 callGas)
+        internal
+        view
+        returns (bool)
+    {
+        if (target == address(0)) return false;
+        return _answer(target, valid, callGas) == 1 && _answer(target, invalid, callGas) == 0;
+    }
+
+    /// FP-6 (§0 item 7 (c)), the cap in the address: the gas a precompile-backed verifier of `kind` probes its candidate
+    /// with, one function of the registry cap `cap` of that kind: the cap less the wrapper's own overhead
+    /// (`probeOverhead`). A backend that answers within it answers `verify` and `verifyPop` called with exactly `cap`
+    /// (`UAStore.capped`'s forwarding); `test/ua/FnDsaVectors.t.sol` and `test/ua/MlDsa.t.sol` (`test_cap_property`) pin
+    /// it at each cap `DeployBase` installs. Its Python twin: `script/pq_probe_gas.py`.
+    function probeGas(uint16 kind, uint256 cap) internal pure returns (uint256) {
+        return cap - probeOverhead(kind);
+    }
+
+    /// The wrapper's overhead of `kind` between the registry's call and its precompile call: the dispatch, the input's copy,
+    /// the cold account access and the 1/64 the call keeps back (EIP-150) at the kind's largest installed cap, measured
+    /// (pool L2 plan Task U1) and rounded up to a multiple of 1,000. A kind without a precompile path reverts.
+    function probeOverhead(uint16 kind) internal pure returns (uint256) {
+        if (kind == MLDSA44) return OVERHEAD_MLDSA44;
+        if (kind == MLDSA65) return OVERHEAD_MLDSA65;
+        if (kind == MLDSA87) return OVERHEAD_MLDSA87;
+        if (kind == FNDSA512) return OVERHEAD_FNDSA512;
+        if (kind == FNDSA1024) return OVERHEAD_FNDSA1024;
+        revert PqUAUnknownKind(kind);
+    }
+
+    /// The 32-byte answer of `target` to a call with at most `callGas`, or 2 (neither 0 nor 1) on a failed call or any other
+    /// returndata length.
+    function _answer(address target, bytes memory input, uint256 callGas) private view returns (uint256 w) {
         assembly ("memory-safe") {
             mstore(0, 2)
-            let ok := staticcall(gas(), target, add(input, 0x20), mload(input), 0, 0x20)
+            let ok := staticcall(callGas, target, add(input, 0x20), mload(input), 0, 0x20)
             w := mload(0)
             if iszero(and(ok, eq(returndatasize(), 0x20))) { w := 2 }
         }

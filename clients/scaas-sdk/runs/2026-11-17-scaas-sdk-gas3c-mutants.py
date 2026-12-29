@@ -12,7 +12,7 @@ from mutants_lib import main
 Q = "clients/scaas-sdk/src/op/quote.rs"
 G = "clients/scaas-sdk/src/op/gas.rs"
 C = "clients/scaas-sdk/src/config.rs"
-R = "clients/scaas-sdk/gas/reference.json"
+R = "clients/scaas-sdk/gas/reference"
 U = "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 --lib "
 W = (
     "cd clients/scaas-sdk && ../../scripts/capped cargo test --locked --offline -j2 "
@@ -31,9 +31,9 @@ MUTANTS = [
      U + "gas_table_extra_fields_parse"),
     # ruling 2: sig_bytes
     ("sig_bytes not added",
-     [(G, ".saturating_add(b.saturating_mul(per))", ".saturating_add(0)")],
+     [(G, "Some((gas.saturating_add(items(&v.per_item)?), v.sig_bytes))", "Some((gas.saturating_add(items(&v.per_item)?), 0))")],
      U + "gas_save_fee"),
-    ("sig_bytes at 16 gas a byte", [(G, "b.saturating_mul(per)", "b.saturating_mul(16)")],
+    ("sig_bytes at a quarter", [(G, "Some((gas.saturating_add(items(&v.per_item)?), v.sig_bytes))", "Some((gas.saturating_add(items(&v.per_item)?), v.sig_bytes / 4))")],
      U + "gas_save_fee"),
     ("parse: sig_bytes unbounded",
      [(C, "Some(b) => b.as_u64().filter(|b| *b <= GAS_SIG_BYTES_MAX)?,", "Some(b) => b.as_u64()?,")],
@@ -64,7 +64,7 @@ MUTANTS = [
      [(G, "return scaas_ua::in_native_space(&from).then_some(NATIVE_EVM);", "return Some(NATIVE_EVM);")],
      U + "attached_signature_kind"),
     ("attached: members ignored",
-     [(G, '        if !sig.get("members")?.as_array()?.is_empty() {\n            return None;\n        }\n', "")],
+     [(G, '        if !sig.get("members")?.as_array()?.is_empty() {\n            return Some(MSIG);\n        }\n', "")],
      U + "attached_signature_kind"),
     ("attached: the first accepted kind", [(G, ".find(|k| scaas_ua::ua_of(*k, &kd).ok() == Some(from))", ".find(|_| true)")],
      U + "attached_signature_kind"),

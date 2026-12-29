@@ -164,11 +164,38 @@ fn client_rows() {
             vec![0, 2]
         )
     );
+    let (ua, counter) = (
+        a::<32>(&ob["origin"]["fromUA"]),
+        n(&ob["origin"]["sendCounter"]),
+    );
+    assert_eq!(
+        blob.origin,
+        pqz3k::Origin::Balance {
+            from_ua: ua,
+            send_counter: counter
+        }
+    );
     assert_eq!(
         pqz3k::opening_blob(&d[..d.len() - 1], l),
         None,
         "one byte short"
     );
+    // PFS-0003: a blob of the built layout has no origin
+    let bare = [&d[..at("origin")], &d[d.len() - 1..]].concat();
+    assert_eq!(pqz3k::opening_blob(&bare, l), None, "no origin");
+    // PFS-0009: a merged shield's slot, its fields, and the word whole under the hash
+    let shield = |r: &Value| {
+        let s = pqz3k::slot_shield(&a(&r["slot"]));
+        s.map(|s| (s.amount, s.block, s.payers))
+    };
+    let (rows, m) = (&k["entries"]["rows"], &k["mergedShield"]);
+    assert_eq!(
+        [&rows[0], &rows[2], m].map(shield),
+        [None, Some((100, 9, 1)), Some((350, 9, 3))]
+    );
+    let hash = pqz3k::entry_hash(n(&m["index"]), &a(&m["slot"]), None);
+    assert_eq!(hash, a::<32>(&m["h"]));
+    assert_eq!(pqz3k::slot_shield(&[0; 32]), None);
 }
 
 #[test]
@@ -193,6 +220,102 @@ fn open_kem_seeds_and_leg_seeds_equal_pqz_ffi() {
             pqz3k::leg_seed(&a(&r["seed_enc"]), &a(&r["toUA"]), &a(&r["pk_t_keccak"])),
             a::<32>(&r["seed_leg"])
         );
+    }
+}
+
+/// MOK-0002: a held key's opening KEM seeds and keys equal pqz-ffi's rows at every set's file: both labels, two chains, two
+/// tokens, versions 0 and 1, pairwise distinct, and distinct from the single-key derivation of the same inputs.
+#[test]
+#[cfg(feature = "vectors")]
+fn held_open_kem_seeds_equal_pqz_ffi() {
+    for set in [
+        "",
+        "n2304-kmax4096/",
+        "n2560-kmax16384/",
+        "n2816-kmax65536/",
+    ] {
+        let o = load(&format!("pqz/{set}opening.json"));
+        let seed32: [u8; 32] = a(&o["held_seed32"]);
+        let twice: [u8; 64] = [seed32, seed32].concat().try_into().unwrap();
+        let mut seen = std::collections::HashSet::new();
+        for r in o["heldKemSeeds"].as_array().unwrap() {
+            let tok = b(&r["token"]);
+            let t: Option<[u8; 20]> = (!tok.is_empty()).then(|| tok.try_into().unwrap());
+            let (ua, cu, v) = (a(&r["ua"]), a(&r["chainUid"]), n(&r["version"]));
+            let got = pqz3k::held_open_kem_seed(&seed32, &ua, &cu, t.as_ref(), v);
+            assert_eq!(got.to_vec(), b(&r["openKemSeed"]), "{set}: {r}");
+            #[cfg(feature = "pqz")]
+            assert_eq!(
+                keccak256(&pqz_ffi::opening::open_kem_pk(&got)),
+                a::<32>(&r["kemPk_keccak"])
+            );
+            let single = pqz3k::open_kem_seed(&twice, &ua, &cu, t.as_ref(), v);
+            assert_ne!(*got, *single, "the single-key label");
+            seen.insert(got.to_vec());
+        }
+        assert_eq!(seen.len(), 12, "{set}: pairwise distinct");
+    }
+}
+
+/// The crate's sources under `src/<of>`.
+fn sources(of: &str) -> String {
+    fn read(d: &std::path::Path, all: &mut String) {
+        for e in std::fs::read_dir(d).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                read(&p, all);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                *all += &std::fs::read_to_string(p).unwrap();
+            }
+        }
+    }
+    let mut all = String::new();
+    let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    read(&src.join(of), &mut all);
+    all
+}
+
+/// The no-oracle table of the `msig` spec: a credit's bytes reach a key handle in the wallet's own read structure (`Credit`,
+/// `TaxCredit`, each with its `Reads`) only, these three entries alone give an outcome, and no container's purpose asks for one.
+#[test]
+fn no_entry_takes_foreign_credit_bytes() {
+    let all = sources("pqz3k") + include_str!("../src/pqz3k.rs");
+    let mut checks: Vec<_> = all
+        .split("pub fn ")
+        .skip(1)
+        .map(|f| f.split('{').next().unwrap())
+        .filter(|f| f.contains("Credit") || f.rsplit("->").next().unwrap().contains("Checked"))
+        .map(|f| f.split(['(', '<']).next().unwrap())
+        .collect();
+    checks.sort_unstable();
+    assert_eq!(checks, ["check", "check_entry", "check_tax"]);
+    for read in ["pub struct Credit<'a> {", "pub struct TaxCredit<'a> {"] {
+        let fields = all.split(read).nth(1).unwrap().split("\n}").next();
+        assert!(fields.unwrap().contains("pub reads: Reads,"), "{read}");
+    }
+    let mut purposes: Vec<_> = all
+        .split("\npub const PURPOSE_")
+        .skip(1)
+        .map(|p| p.split('"').nth(1).unwrap())
+        .collect();
+    purposes.sort_unstable();
+    let known = [
+        "scaas/pqz-debit/v1",
+        "scaas/pqz-record/v1",
+        "scaas/pqz-roll-over/v1",
+    ];
+    assert_eq!(purposes, known);
+}
+
+/// MOK-0002: each held label is written once in the crate's sources, in its one derivation.
+#[test]
+fn held_labels_used_once() {
+    let all = sources("");
+    for label in [
+        "scaas.kem.pqz-opening-held.1",
+        "scaas.kem.pqz-opening-held-token.1",
+    ] {
+        assert_eq!(all.matches(label).count(), 1, "{label}");
     }
 }
 
@@ -221,8 +344,54 @@ fn roll_over_struct_hash_equals_typed_ops() {
 
 // ------------------------------------------------------------------ the key handle (T21 O5 (b); spec §14.1, §14.18, §14.19)
 
+/// This binary's allocator: `during(size, f)` refuses every allocation of exactly `size` bytes while `f` runs (a null pointer,
+/// as an exhausted heap); off otherwise. Only the PQH-1 case arms it, in a child process of its own.
+#[cfg(feature = "pqz")]
+mod deny {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+
+    static SIZE: AtomicUsize = AtomicUsize::new(0);
+
+    pub fn during<R>(size: usize, f: impl FnOnce() -> R) -> R {
+        SIZE.store(size, Relaxed);
+        let r = f();
+        SIZE.store(0, Relaxed);
+        r
+    }
+
+    struct Deny;
+    unsafe impl GlobalAlloc for Deny {
+        unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+            match l.size() == SIZE.load(Relaxed) {
+                true => std::ptr::null_mut(),
+                false => unsafe { System.alloc(l) },
+            }
+        }
+        unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+            unsafe { System.dealloc(p, l) }
+        }
+    }
+
+    #[global_allocator]
+    static A: Deny = Deny;
+}
+
 #[cfg(feature = "pqz")]
 mod handle {
+    /// The backup of that key.
+    mod backup;
+    /// The handle's debits, their signature and the rollover's.
+    mod debit;
+    /// The key held for an `msig`'s record with the opening.
+    mod held;
+    /// A group's debits: the proposal and the cosigner's checks.
+    mod propose_debit;
+    /// A group's key record: its proposal, the rotation, the warnings about backups.
+    mod propose_record;
+    /// A group's rollover and its marks.
+    mod roll;
+
     use super::{a, b, bip39_seed, load, n};
     use pqz_ffi::opening::{self as op, AuditorOutcome, Party, Role};
     use pqz_ffi::pqzl;
@@ -280,6 +449,7 @@ mod handle {
             account: 0,
             index: 0,
             ua,
+            kind: 0x0130,
             chain_uid: cu,
             token,
             version,
@@ -291,7 +461,7 @@ mod handle {
     }
 
     /// The parts of an opening op 1 blob (lanes, unpacked) and its code `STOP ‖ salt ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖
-    /// P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖ be64 kv[0..n) ‖ u8(n)`.
+    /// P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖ be64 kv[0..n) ‖ origin ‖ u8(n)`, the origin (PFS-0003) `[0x0c; 32]`'s debit 9.
     struct Leg {
         u: Vec<u8>,
         v_t: Vec<u8>,
@@ -320,6 +490,7 @@ mod handle {
         for k in kv {
             d.extend(k.to_be_bytes());
         }
+        d.extend([&[0x0c; 32][..], &9u64.to_be_bytes(), &[1]].concat());
         d.push(kv.len() as u8);
         d
     }
@@ -343,8 +514,23 @@ mod handle {
         plant: Plant,
         salt: u8,
     ) -> Vec<u8> {
+        credit_to_key(h, &h.pk(), ua, cu, token, amount, plant, salt)
+    }
+
+    /// [`credit_to`] with `v_t` and the opening made for the key `pk` (the handle's own, or another).
+    #[allow(clippy::too_many_arguments)]
+    fn credit_to_key(
+        h: &PqzKeyHandle,
+        pk: &[u8],
+        ua: &[u8; 32],
+        cu: &[u8; 32],
+        token: &[u8; 20],
+        amount: u64,
+        plant: Plant,
+        salt: u8,
+    ) -> Vec<u8> {
         let kf = pqzl::keygen(&[0x46; 32]).unwrap();
-        let pk_t: Box<[u8; PK_BYTES]> = h.pk().into_boxed_slice().try_into().unwrap();
+        let pk_t: Box<[u8; PK_BYTES]> = pk.to_vec().into_boxed_slice().try_into().unwrap();
         let s = op::enc_split(
             &kf.pk,
             [2; 16],
@@ -354,6 +540,7 @@ mod handle {
             None,
             &[salt; 32],
         )
+        .unwrap()
         .unwrap();
         let mut v_t = s.leg.vs[0];
         if plant == Plant::CraftedV {
@@ -471,6 +658,170 @@ mod handle {
         }
     }
 
+    /// Early audit 2026-12-02, PQH-1: a check that did not run (out of memory inside pqz-ffi's PQZL core: [`super::deny`] refuses
+    /// the encryption's noise box, `Error::Memory`, pqz-ffi's `NodeFault`) is `Refused::Input(NOT_CHECKED)`, never
+    /// `Checked::Skip`, so `marks` never gets it. Controls: the honest credit accepted and a planted one skipped, before and after.
+    /// The denial is process-wide: the case runs in a child process of this test binary, alone.
+    #[test]
+    fn check_that_did_not_run_is_refused_not_skipped() {
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        const NAME: &str = "handle::check_that_did_not_run_is_refused_not_skipped";
+        if std::env::var_os("PQZ3K_FAULT_CHILD").is_none() {
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", NAME, "--test-threads", "1"])
+                .env("PQZ3K_FAULT_CHILD", "1")
+                .output()
+                .unwrap();
+            let so = String::from_utf8_lossy(&out.stdout);
+            assert!(
+                out.status.success() && so.contains("1 passed"),
+                "the child: {so}\n{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            return;
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
+        let bad = credit_to(&h, &ua, &cu, &t1, 0x99, Plant::CraftedV, 2);
+        let controls = || {
+            accepted(h.check(&credit(t1, 0, &good)), 0x1234);
+            assert!(matches!(
+                h.check(&credit(t1, 1, &bad)),
+                Ok(Checked::Skip(_))
+            ));
+        };
+        controls();
+        let r = super::deny::during(2 * pqzl::N, || {
+            [
+                h.check(&credit(t1, 0, &good)),
+                h.check(&credit(t1, 1, &bad)),
+            ]
+        });
+        for x in r {
+            assert_eq!(x.err(), Some(Refused::Input(pqz3k::NOT_CHECKED)), "PQH-1");
+        }
+        controls();
+    }
+
+    /// PPX-0062 requirement 2: a credit the op 1 check cannot parse is "not checked", never a skip a mark could be signed from. Each
+    /// guard alone, on a credit that is good but for it; a check that ran and failed is the skip beside them. No blob of a taxed
+    /// payment, by either route, has an op 1 blob's length at any set.
+    #[test]
+    fn pool_tax_unknown_blob_never_skips() {
+        // `(op 1, taxed by a balance, taxed from the pool)` for the packed lengths `U`, `V` of a set, the origin apart: its length
+        // is its kind's (PFS-0003), which a reader takes first
+        let lengths = |l: pqz3k::Layout| {
+            let (u, v, o) = (l.pkp, l.vp, op::OPENING);
+            let op1 = [1, 2].map(|n| 16 + 2 * u + (n + 1) * v + 32 + n * o + 33 + 8 * n);
+            let (mut main, mut pool) = (vec![], vec![]);
+            for (a, s) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let fee = 33 + u + (1 + a) * v + 8 * (1 + a) + s * o * (1 + a);
+                main.push(fee);
+                pool.push(fee);
+                // two envelopes with their versions, or the sealed reference
+                let e = if s == 0 { [0, 1688, 3376] } else { [0, 80, 80] };
+                for e in e {
+                    let n = 2 + a;
+                    let r = 16 + u + 2 * ((1 + a) * v + 32) + 32 + e;
+                    main.push(r + s * u + v + s * n * o + 33 + 8 * n);
+                    for f in [0, 1] {
+                        let n = n + f;
+                        let r = r + 44 + f * (32 + (1 + a) * v);
+                        pool.push(r + s * (2 + a) * o + 33 + 8 * n);
+                    }
+                }
+            }
+            (op1, main, pool)
+        };
+        let nearest = |(op1, taxed): (&[usize; 2], &[usize])| {
+            let gaps = op1
+                .iter()
+                .flat_map(|x| taxed.iter().map(move |t| x.abs_diff(*t)));
+            gaps.min().unwrap()
+        };
+        let mut pool_gap = usize::MAX;
+        for (n, bits) in [(2048, 42), (2304, 46), (2560, 50), (2816, 54)] {
+            let (op1, main, pool) = lengths(pqz3k::Layout::of(n, bits));
+            assert!(nearest((&op1, &main)) > 0, "n{n}: by a balance");
+            pool_gap = pool_gap.min(nearest((&op1, &pool)));
+        }
+        assert_eq!(pool_gap, 6876, "the spec's nearest pair (PPX-0062)");
+
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let good = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Honest, 1);
+        assert_eq!(good.len(), 1 + lengths(LAYOUT).0[0] + 41);
+        accepted(h.check(&credit(t1, 0, &good)), 0x1234);
+        let not_checked = |slot, code: &[u8], why: &str| {
+            let c = Credit {
+                slot,
+                reads: READF,
+                ..credit(t1, 0, code)
+            };
+            let x = h.check(&c);
+            assert!(matches!(x, Err(Refused::Input(_))), "{why}: {x:?}");
+        };
+        // the offsets: a fee blob's, a taxed payment's second leg
+        not_checked(slot_at(0, LAYOUT.pkp), &good, "u at 0");
+        let second = 16 + LAYOUT.pkp + LAYOUT.vp + 32;
+        not_checked(slot_at(16, second), &good, "v of another leg");
+        // the length: one more opening before the tail, the last byte still 1
+        let tail = good.len() - 41 - 41;
+        let mut long = good.clone();
+        long.splice(tail..tail, [0; op::OPENING]);
+        not_checked(SLOT, &long, "one opening more");
+        let mut n3 = good.clone();
+        *n3.last_mut().unwrap() = 3;
+        not_checked(SLOT, &n3, "three key versions");
+        for len in [0, 1, 2, 17, second, tail, good.len() - 1] {
+            not_checked(SLOT, &good[..len], "short");
+        }
+        // the origin (PFS-0003): the built layout, which had none, and a kind this reader does not know
+        let n = good.len();
+        let with = |origin: &[u8]| [&good[..n - 42], origin, &good[n - 1..]].concat();
+        not_checked(SLOT, &with(&[]), "no origin");
+        not_checked(
+            SLOT,
+            &with(&[&good[n - 42..n - 2], &[3]].concat()),
+            "kind 3",
+        );
+        // a pool payout's credit is this check's too
+        let paid = with(&[&[0x4e; 64][..], &[2]].concat());
+        accepted(h.check(&credit(t1, 0, &paid)), 0x1234);
+        let bad = credit_to(&h, &ua, &cu, &t1, 0x1234, Plant::Junk, 1);
+        let c = credit(t1, 0, &bad);
+        assert!(matches!(h.check(&c), Ok(Checked::Skip(_))), "it ran");
+    }
+
+    /// F-CPZ-1 (core-l0 T5d, the class control): a credit whose `v_t` and opening are made for a neighbour key `pk' = pk + δ`
+    /// (one coefficient moved by 1) is a skip: the handle checks against its own seed's `pk`, never one a caller gives. Control:
+    /// the same credit made for the handle's own `pk` is accepted.
+    #[test]
+    fn neighbour_key_credit_is_a_skip() {
+        if pqz_ffi::stmt::SET != "n2304-kmax4096" {
+            return; // pqz3k_kat.json's wallet (kat()) is of one set
+        }
+        let (_, w, ua, cu) = kat();
+        let t1 = [0xa1u8; 20];
+        let h = w.pqz_scoped_key(&scope(ua, cu, None, 0)).unwrap();
+        let own = h.pk();
+        let mut near = own.clone();
+        let c = u64::from_be_bytes(near[..8].try_into().unwrap());
+        near[..8].copy_from_slice(&((c + 1) % pqz_ffi::stmt::Q).to_be_bytes());
+        let good = credit_to_key(&h, &own, &ua, &cu, &t1, 0x42, Plant::Honest, 5);
+        accepted(h.check(&credit(t1, 0, &good)), 0x42);
+        let n = credit_to_key(&h, &near, &ua, &cu, &t1, 0x42, Plant::Honest, 6);
+        assert!(matches!(h.check(&credit(t1, 1, &n)), Ok(Checked::Skip(_))));
+    }
+
     /// pq_kat.json `pqzScopedSeeds` and pqz3k_kat.json `handles` through `Wallet::pqz_scoped_key` (the store derivation equals
     /// clientkeys' rows: the commitment and `keccak256(kemPk)`), and `ownTagOpening` through the debit's own-part gate (a release
     /// build opens the debit; the row's `P(u_f)` is no ciphertext of the key, so its balance is not asserted: the gate is).
@@ -489,6 +840,7 @@ mod handle {
                 account: n(&r["account"]) as u32,
                 index: n(&r["index"]) as u32,
                 ua: [0x11; 32],
+                kind: 0x0130,
                 chain_uid: a(&r["chainUid"]),
                 token: r.get("token").map(a::<20>),
                 version: n(&r["version"]),
@@ -530,6 +882,7 @@ mod handle {
                     pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 })
             };
             let ok = h.open_debit(&deb(token, last, own(&puf[..]), &[]));
@@ -646,6 +999,7 @@ mod handle {
                 pu: &puf,
                 pvf: &pvf,
                 own_tag: tag,
+                by_proof: None,
             });
             let w0 = win(SLOT);
             assert_eq!(
@@ -655,15 +1009,16 @@ mod handle {
             );
             assert_eq!(h.secret_loads(), 0, "the secret was never loaded");
             // a skip read from one node at an unfinalized block is no reason to mark (Fable P2-1)
-            assert_eq!(PqzKeyHandle::marks(&skips), Err(Refused::Unconfirmed));
-            let again: Vec<_> = skips
-                .iter()
-                .map(|s| pqz3k::Skip {
-                    reads: READF,
-                    ..s.clone()
-                })
-                .collect();
-            assert_eq!(PqzKeyHandle::marks(&again), Ok(vec![1]));
+            assert_eq!(h.marks(&skips), Err(Refused::Unconfirmed));
+            let c = Credit {
+                reads: READF,
+                ..credit(t1, 1, bad)
+            };
+            let Ok(Checked::Skip(s)) = h.check(&c) else {
+                panic!("a skip at a finalized block")
+            };
+            assert_eq!(h.marks(&[s.clone(), s.clone()]), Ok(vec![1]));
+            assert_eq!(other.marks(&[s]), Err(Refused::NotThisHandle));
             let wm = win(marked(SLOT));
             // the KAT's own part passes its tag but is no ciphertext of this key: that it opened is the seed's use (counted)
             let opens = |d: &Debit| {
@@ -705,16 +1060,19 @@ mod handle {
                 Some(Refused::EmptyDebit),
                 "nothing gated"
             );
+            // owner 2026-12-02 (final): no counter bound below 2^64; a counter at or above 2^32 reaches the tag check
             let mut far = deb(t1, last, own, &[]);
             far.last_debit = (1 << 32) + 1;
-            assert!(
-                matches!(h.open_debit(&far), Err(Refused::Input(_))),
-                "a counter at 2^32"
+            assert_eq!(
+                h.open_debit(&far).err(),
+                Some(Refused::OwnTag),
+                "a counter at 2^32: the tag is checked, not the width"
             );
-            far.last_debit = 1 << 32;
-            assert!(
-                !matches!(h.open_debit(&far), Err(Refused::Input(_))),
-                "control: counter 2^32 - 1 is no Input"
+            far.last_debit = u64::MAX;
+            assert_eq!(
+                h.open_debit(&far).err(),
+                Some(Refused::OwnTag),
+                "a counter at 2^64 - 2"
             );
             // owner 2026-11-16: a first debit of Trivial(shieldIn) alone
             let sh = Debit {
@@ -803,6 +1161,7 @@ mod handle {
             let short = Own {
                 pu: &puf[1..],
                 pvf: &pvf,
+                by_proof: None,
                 own_tag: tag,
             };
             assert!(
@@ -980,6 +1339,11 @@ mod handle {
                 matches!(h.prove_reg(&[0x77; 32]), Err(Refused::Input(_))),
                 "another build's proof system"
             );
+            // CTR-UA-0043 (core-l0 CPZ-5): PQZL only; the PQZH id, this build's too, is `Input`
+            assert!(
+                matches!(h.prove_reg(&pqz_ffi::PQZH_ID), Err(Refused::Input(_))),
+                "the PQZH id"
+            );
             assert_eq!(h.keygens(), 1);
         }
     }
@@ -1054,34 +1418,44 @@ mod handle {
     }
 
     /// T21 L82 for the handle: runs `op` on its own thread, paused (the `vectors` hook) where it holds its copy of the store's
-    /// secret, before it uses the copy; `lock()` from a second thread meanwhile must not return (a bounded wait, no loop) until
-    /// `op` ended. `op`'s result.
+    /// secret, before it uses the copy; `lock()` from a second thread meanwhile finds the lease and waits (its own hook: events,
+    /// no clock) until `op` ended. `op`'s result.
     #[cfg(feature = "vectors")]
     fn lock_during<R: Send>(w: &Wallet, op: impl FnOnce() -> R + Send) -> R {
+        lock_while(w, |paused, go| {
+            scaas_ua::wallet::vectors_pause_after_copy(move || {
+                paused.send(()).unwrap();
+                go.recv().unwrap();
+            });
+            op()
+        })
+    }
+
+    /// `op` on its own thread, which reports at a point of its leased use and goes on when told; `w` is locked meanwhile.
+    #[cfg(feature = "vectors")]
+    fn lock_while<R: Send>(
+        w: &Wallet,
+        op: impl FnOnce(std::sync::mpsc::Sender<()>, std::sync::mpsc::Receiver<()>) -> R + Send,
+    ) -> R {
         use std::sync::mpsc;
         let (in_tx, in_rx) = mpsc::channel();
         let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
+        let (lock_tx, lock_rx) = mpsc::channel();
         std::thread::scope(|s| {
-            let a = s.spawn(move || {
-                scaas_ua::wallet::vectors_pause_after_copy(move || {
-                    in_tx.send(()).unwrap();
-                    go_rx.recv().unwrap();
-                });
-                op()
-            });
-            in_rx.recv().expect("the operation reached no leased copy");
+            let a = s.spawn(move || op(in_tx, go_rx));
+            in_rx.recv().expect("the operation reached no such point");
             let locker = s.spawn(move || {
+                let waits = lock_tx.clone();
+                scaas_ua::wallet::vectors_before_lock_waits(move || waits.send("waits").unwrap());
                 w.lock();
-                locked_tx.send(()).unwrap();
+                lock_tx.send("returned").unwrap();
             });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
+            // read, not asserted here: a failed assert inside the scope would leave `op` waiting for `go` forever
+            let first = lock_rx.recv().unwrap();
             go_tx.send(()).unwrap();
             let r = a.join().unwrap();
             locker.join().unwrap();
-            assert!(!early, "lock() returned while the operation used its copy");
+            assert_eq!(first, "waits", "lock() returned during the use");
             r
         })
     }
@@ -1092,7 +1466,6 @@ mod handle {
     #[cfg(feature = "vectors")]
     #[test]
     fn lock_waits_for_a_leased_check_and_debit() {
-        use std::sync::mpsc;
         let (k, w, ua, cu) = kat();
         let vault = w.seal_vault(PASS, None).unwrap();
         let t1 = a::<20>(&k["ownTagOpening"][0]["token"]);
@@ -1108,32 +1481,13 @@ mod handle {
         let win = [we(t1, 0, SLOT, Some(&good), Some(&acc2))];
         let d = deb(t1, 0, None, &win);
         let want = h2.seed_commitment().unwrap();
-        let (in_tx, in_rx) = mpsc::channel();
-        let (go_tx, go_rx) = mpsc::channel::<()>();
-        let (locked_tx, locked_rx) = mpsc::channel();
-        let (early, r) = std::thread::scope(|s| {
-            let (h2, d) = (&h2, &d);
-            let op = s.spawn(move || {
-                h2.with_secret_debit(d, |seed, _t| {
-                    in_tx.send(()).unwrap(); // inside the closure: the seed in use
-                    go_rx.recv().unwrap();
-                    keccak256(seed)
-                })
-            });
-            in_rx.recv().expect("the closure ran");
-            let locker = s.spawn(|| {
-                w.lock();
-                locked_tx.send(()).unwrap();
-            });
-            let early = locked_rx
-                .recv_timeout(std::time::Duration::from_millis(500))
-                .is_ok();
-            go_tx.send(()).unwrap();
-            let r = op.join().unwrap();
-            locker.join().unwrap();
-            (early, r)
+        let r = lock_while(&w, |paused, go| {
+            h2.with_secret_debit(&d, |seed, _t| {
+                paused.send(()).unwrap(); // inside the closure: the seed in use
+                go.recv().unwrap();
+                keccak256(seed)
+            })
         });
-        assert!(!early, "lock() returned while the closure used the seed");
         assert_eq!(r, Ok(want));
         assert_eq!(h2.open_debit(&d).err(), Some(Refused::KeyRevoked));
     }
@@ -1151,7 +1505,8 @@ mod handle {
         let e = pqzl::enc(&[&pk], &[digits(1000)], &[0x31; 32]).unwrap();
         let (pu, pvf) = (op::pack(&e.u[..]), op::pack(&e.vs[0]));
         let seed32 = h.with_secret_keygen(|s| *s).unwrap();
-        let ctr = 4u32;
+        // owner 2026-12-02 (final): the counter is the 32-byte statement word, no bound below 2^64: counter 2^32 + 4
+        let ctr: u64 = (1 << 32) + 4;
         let k_tag = hkdf_sha256(&seed32, &[], b"PQZ/owntag/v1", 32).unwrap();
         let tag = hmac_sha256(
             &k_tag,
@@ -1159,7 +1514,7 @@ mod handle {
                 &cu[..],
                 &t1,
                 &ua,
-                &ctr.to_be_bytes(),
+                &[[0u8; 24].as_slice(), &ctr.to_be_bytes()].concat(),
                 &keccak256(&[&pu[..], &pvf[..]].concat()),
             ]
             .concat(),
@@ -1174,11 +1529,12 @@ mod handle {
             shield_in: 3,
             ..deb(
                 t1,
-                u64::from(ctr) + 1,
+                ctr + 1,
                 Some(Own {
                     pu: &pu,
                     pvf: &pvf,
                     own_tag: tag,
+                    by_proof: None,
                 }),
                 &win,
             )
@@ -1193,7 +1549,8 @@ mod handle {
                 own: Some(Own {
                     pu: &pu,
                     pvf: &pvf,
-                    own_tag: bad
+                    own_tag: bad,
+                    by_proof: None,
                 }),
                 ..d
             })
@@ -1277,6 +1634,7 @@ mod handle {
             Some(&ka.pk),
             &a(&r["seed_enc"]),
         )
+        .unwrap()
         .unwrap();
         assert_eq!(s.seed_leg, a::<32>(&r["seed_leg"]));
         assert_eq!(keccak256(&s.leg.u[..]), a::<32>(&r["u_keccak"]));
@@ -1310,11 +1668,12 @@ mod handle {
         }
     }
 
-    fn outcome_recipient(x: Option<[u8; 16]>) -> String {
-        x.map_or("skip".into(), |d| format!("accepted:{}", hex::encode(d)))
+    fn outcome_recipient(x: Result<Option<[u8; 16]>, pqz_ffi::NodeFault>) -> String {
+        x.expect("the check ran")
+            .map_or("skip".into(), |d| format!("accepted:{}", hex::encode(d)))
     }
-    fn outcome_auditor(x: AuditorOutcome) -> String {
-        match x {
+    fn outcome_auditor(x: Result<AuditorOutcome, pqz_ffi::NodeFault>) -> String {
+        match x.expect("the check ran") {
             AuditorOutcome::Read(d) => format!("read:{}", hex::encode(d)),
             AuditorOutcome::RecipientUnreadable => "recipient-unreadable".into(),
             AuditorOutcome::Unreadable => "unreadable".into(),
@@ -1382,7 +1741,7 @@ mod handle {
             "control"
         );
         let rejects = o["rejects"].as_array().unwrap();
-        assert!(rejects.len() >= 22);
+        assert!(rejects.len() >= 24);
         let mut seen = std::collections::BTreeSet::new();
         for r in rejects {
             let (field, v, case) = (
@@ -1391,6 +1750,15 @@ mod handle {
                 r["case"].as_str().unwrap(),
             );
             seen.insert(field);
+            if field == "auditor.pk" {
+                // core-l0 F-1: a handle row only (pqz-ffi takes the PK by its length, `&[u8; PK_BYTES]`)
+                assert!(
+                    r.get("recipient").is_none() && r.get("auditor").is_none(),
+                    "{case}"
+                );
+                assert_eq!(r["handle"], "Input", "{case}");
+                continue;
+            }
             let chain: [u8; 32];
             let e = match field {
                 "to.opening" => op::Credit {
@@ -1444,12 +1812,139 @@ mod handle {
             [
                 "auditor.kemPk",
                 "auditor.opening",
+                "auditor.pk",
                 "chainUid",
                 "to.kemPk",
                 "to.keyVersion",
                 "to.opening"
             ]
         );
+    }
+
+    /// opening.json's `tax` rows (spec 2026-12-22-pqz-taxed-payment PTX-0022; UNAUDITED): the group seeds computed here, and the
+    /// payment built again through pqz-ffi's seal guard from the row's inputs: the same `u`, `v` and sealed openings, each with
+    /// its reader's role and index.
+    #[test]
+    fn tax_openings_equal_the_rows() {
+        use op::Sealer;
+        use pqz_ffi::tax::{Party, Payment, Source};
+        use shake::{ExtendableOutput, Shake256, Update, XofReader};
+        let o = load(&format!("pqz/{}opening.json", set_dir()));
+        let rows = o["tax"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        // a pool's taxed payout (spec 2026-12-22-pqz-pool-taxed-payment PPX-0012), at a set with a pool
+        let pool = o["tax"]
+            .get("pool_rows")
+            .map_or(&[][..], |p| p.as_array().unwrap());
+        assert_eq!(
+            pool.len(),
+            if pqz_ffi::stmt::pool::HAS_POOL { 2 } else { 0 }
+        );
+        let digits = |x: u64| core::array::from_fn(|i| ((x >> (4 * i)) & 15) as u8);
+        for r in rows.iter().chain(pool) {
+            let of_pool = r.get("seed_pay").is_some();
+            let list =
+                |k: &str| -> Vec<Vec<u8>> { r[k].as_array().unwrap().iter().map(b).collect() };
+            let word = |x: &[u8]| -> [u8; 32] { x.try_into().unwrap() };
+            let key = |s: &[u8]| pqzl::keygen(&word(s)).unwrap().pk.clone();
+            let (seed_enc, uas) = (
+                a::<32>(&r[if of_pool { "seed_pay" } else { "seed_enc" }]),
+                list("uas"),
+            );
+            let mut pks: Vec<_> = list("leg_keys").iter().map(|k| key(k)).collect();
+            let mut who: Vec<[u8; 32]> = uas.iter().map(|x| word(x)).collect();
+            let m = pks.len();
+            for (g, js) in [(1u32, 0..2), (2, 2..m)] {
+                if js.is_empty() {
+                    continue;
+                }
+                let mut h = Shake256::default();
+                h.update(b"SCAAS-PQZ-ENC-TAXGRP-V1");
+                h.update(&seed_enc);
+                h.update(&g.to_be_bytes());
+                for j in js {
+                    h.update(&who[j]);
+                    h.update(&keccak256(&pks[j][..]));
+                }
+                let mut s = [0; 32];
+                h.finalize_xof().read(&mut s);
+                assert_eq!(s.to_vec(), list("seed_grp")[g as usize - 1], "group {g}");
+            }
+            let aud = r.get("auditorUA").is_some();
+            if aud {
+                pks.push(key(&b(&r["pk_a"])));
+                who.push(a(&r["auditorUA"]));
+            }
+            // each reader's opening KEM key and key version, by its own opening
+            let reader = |i: usize| {
+                let (role, leg) = if i < m { (0, i as u64) } else { (1, 1) };
+                let os = r["openings"].as_array().unwrap().iter();
+                os.clone()
+                    .find(|x| n(&x["role"]) == role && n(&x["leg"]) == leg)
+                    .map(|x| (op::open_kem_pk(&a(&x["openKemSeed"])), n(&x["keyVersion"])))
+                    .unwrap()
+            };
+            let kems: Vec<_> = (0..who.len()).map(reader).collect();
+            let party = |i: usize| Party {
+                ua: &who[i],
+                key_version: kems[i].1,
+                pk: &pks[i],
+                kem_pk: &kems[i].0,
+            };
+            let am = r["amounts"].as_array().unwrap();
+            let legs: Vec<_> = (0..m).map(|j| (party(j), digits(n(&am[j])))).collect();
+            let (nf, salt, own);
+            let source = if of_pool {
+                (nf, salt) = (a::<64>(&r["nullifier"]), a::<16>(&r["salt"]));
+                Source::Pool {
+                    nf: &nf,
+                    salt: &salt,
+                }
+            } else {
+                own = key(&b(&r["pk_f"]));
+                Source::Balance {
+                    pk_f: &own,
+                    d_f: digits(n(&r["new_balance"])),
+                }
+            };
+            let x = Sealer::new()
+                .build_tax(
+                    &seed_enc,
+                    &Payment {
+                        chain_uid: &a(&r["chainUid"]),
+                        token: &a(&r["token"]),
+                        split: true,
+                        source,
+                        legs: &legs,
+                        auditor: aud.then(|| party(m)),
+                        pay_id: &[0; 32],
+                        reference: None,
+                        envelopes: &[],
+                    },
+                )
+                .unwrap_or_else(|e| panic!("{}: {e:?}", r["case"]));
+            let us: Vec<_> = x
+                .enc
+                .groups
+                .iter()
+                .map(|g| keccak256(&g.u[..]).to_vec())
+                .collect();
+            assert_eq!(us, list("u_keccak"), "{}", r["case"]);
+            let vs = |v: &[[u8; 128]]| -> Vec<Vec<u8>> { v.iter().map(|x| x.to_vec()).collect() };
+            assert_eq!((vs(&x.enc.v), vs(&x.enc.v_a)), (list("v"), list("v_a")));
+            let got: Vec<_> = x
+                .openings
+                .iter()
+                .map(|o| (o.role as u64, o.leg as u64, o.bytes.clone()))
+                .collect();
+            let want: Vec<_> = r["openings"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|x| (n(&x["role"]), n(&x["leg"]), b(&x["opening"])))
+                .collect();
+            assert!(got == want, "{}: the openings", r["case"]);
+        }
     }
 
     /// The same rows through `PqzKeyHandle::check` (the handle of the row's recipient from its two secrets): every row whose
@@ -1470,6 +1965,7 @@ mod handle {
                     account: 0,
                     index: 0,
                     ua: x.to_ua,
+                    kind: 0x0130,
                     chain_uid: cu,
                     token: None,
                     version: v,
@@ -1521,6 +2017,32 @@ mod handle {
             matches!(check(&h, &x.leg, 0, short), Err(Refused::Input(_))),
             "an auditor key one byte short"
         );
+        // core-l0 CPZ-2: the auditor's opening KEM key is 1,601 bytes with scheme byte 1, else `Input` before the check (a
+        // skip that `marks` would sign); the full key accepts (above)
+        let mut scheme2 = x.kem_a.clone();
+        scheme2[0] = 2;
+        for (bad, case) in [
+            (vec![], "absent"),
+            (x.kem_a[1..].to_vec(), "one byte short"),
+            ([x.kem_a.as_slice(), &[0]].concat(), "one byte long"),
+            (scheme2, "scheme byte 2"),
+        ] {
+            let kem: &'static [u8] = Box::leak(bad.into_boxed_slice());
+            assert!(
+                matches!(check(&h, &x.leg, 0, aud(kem)), Err(Refused::Input(_))),
+                "the auditor's KEM key {case}"
+            );
+        }
+        // core-l0 A-3 / F-1: the auditor kemPk and pk rows carry the handle's outcome
+        assert!(
+            o["rejects"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|r| r.get("handle").is_some())
+                .count()
+                >= 6
+        );
         let mut ran = 0;
         for r in o["rejects"].as_array().unwrap() {
             let (field, v, case) = (
@@ -1550,6 +2072,15 @@ mod handle {
                 "auditor.kemPk" => {
                     check(&h, &x.leg, 0, aud(Box::leak(v.clone().into_boxed_slice())))
                 }
+                "auditor.pk" => check(
+                    &h,
+                    &x.leg,
+                    0,
+                    AuditorKeys {
+                        pk: Box::leak(v.clone().into_boxed_slice()),
+                        ..aud(kem_a)
+                    },
+                ),
                 "chainUid" => check(
                     &handle(v.clone().try_into().unwrap(), 0),
                     &x.leg,
@@ -1563,8 +2094,14 @@ mod handle {
                 _ => continue,
             };
             ran += 1;
+            // core-l0 A-3: a row that names the handle's outcome (a malformed auditor key of the audited leg) is Input
+            let input = r.get("handle").is_some_and(|h| {
+                assert_eq!(h, "Input", "{case}");
+                true
+            });
             match got {
-                Ok(Checked::Skip(_)) => assert_eq!(r["recipient"], "skip", "{case}"),
+                Ok(Checked::Skip(_)) if !input => assert_eq!(r["recipient"], "skip", "{case}"),
+                Err(Refused::Input(_)) if input => {}
                 Err(Refused::Input(_)) => assert_ne!(
                     v.len(),
                     pqz3k::OPENING,

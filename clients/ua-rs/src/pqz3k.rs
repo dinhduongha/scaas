@@ -81,9 +81,39 @@ vectors_pub! {
 /// only (T21 O5).
 fn open_kem_seed(seed: &[u8; 64], ua: &[u8; 32], chain_uid: &[u8; 32], token: Option<&[u8; 20]>, v: u64) -> Zeroizing<[u8; 96]> {
     let label: &[u8] = if token.is_some() { b"scaas.kem.pqz-opening-token.1" } else { b"scaas.kem.pqz-opening.1" };
-    let info = [label, ua, chain_uid, token.map_or(&[][..], |t| &t[..]), &v.to_be_bytes()].concat();
-    hkdf(b"scaas.ua.kem.v1", seed, &info)
+    kem_seed(seed, label, ua, chain_uid, token, v)
 }
+}
+
+#[cfg(feature = "wallet")]
+vectors_pub! {
+/// MOK-0002: the opening KEM seed of a key held for an `msig`, 96 bytes: K3-0006b's derivation from the group's `seed32` under two
+/// labels nothing else uses; `ua` the group's, `v` the record's version. `pub` under `vectors` only.
+fn held_open_kem_seed(seed32: &[u8; 32], ua: &[u8; 32], chain_uid: &[u8; 32], token: Option<&[u8; 20]>, v: u64) -> Zeroizing<[u8; 96]> {
+    let label: &[u8] = if token.is_some() { b"scaas.kem.pqz-opening-held-token.1" } else { b"scaas.kem.pqz-opening-held.1" };
+    kem_seed(seed32, label, ua, chain_uid, token, v)
+}
+}
+
+/// `HKDF-SHA256(ikm, salt = "scaas.ua.kem.v1", info = label ‖ ua ‖ chainUid ‖ [token] ‖ be64 v, L = 96)`.
+#[cfg(feature = "wallet")]
+fn kem_seed(
+    ikm: &[u8],
+    label: &[u8],
+    ua: &[u8; 32],
+    chain_uid: &[u8; 32],
+    token: Option<&[u8; 20]>,
+    v: u64,
+) -> Zeroizing<[u8; 96]> {
+    let info = [
+        label,
+        ua,
+        chain_uid,
+        token.map_or(&[][..], |t| &t[..]),
+        &v.to_be_bytes(),
+    ]
+    .concat();
+    hkdf(b"scaas.ua.kem.v1", ikm, &info)
 }
 
 /// K3-0004: `seed_leg = SHAKE256("SCAAS-PQZ-ENC-LEG-V1" ‖ seed_enc ‖ be4(0) ‖ toUA ‖ keccak256(pk_t))[0..32)`, `keccak256(pk_t)` given.
@@ -165,7 +195,7 @@ fn slot_block(slot: &[u8; 32]) -> u64 {
 pub fn slot_marked(slot: &[u8; 32]) -> bool {
     slot_block(slot) & SKIP != 0
 }
-/// The slot is a TRIVIAL entry (`vOff == 0`, no blob).
+/// The slot is a TRIVIAL entry (`vOff == 0`, no blob): a shield's.
 pub fn slot_trivial(slot: &[u8; 32]) -> bool {
     slot[22] == 0 && slot[23] == 0
 }
@@ -173,6 +203,27 @@ fn slot_unmarked(slot: &[u8; 32]) -> [u8; 32] {
     let mut s = *slot;
     s[24] &= 0x7f;
     s
+}
+
+/// A shield slot's amount, its block (0-based word fields, the mark read past) and how many records of payers stand under it
+/// (PFS-0009: `uOff` holds the number less one); `None` for a slot that names a blob, and for no slot.
+pub fn slot_shield(slot: &[u8; 32]) -> Option<ShieldSlot> {
+    if !slot_trivial(slot) || *slot == [0; 32] {
+        return None;
+    }
+    let be = |b: &[u8]| b.iter().fold(0u64, |a, x| a << 8 | u64::from(*x));
+    Some(ShieldSlot {
+        amount: be(&slot[12..20]),
+        block: slot_block(slot) & !SKIP,
+        payers: 1 + be(&slot[20..22]) as u32,
+    })
+}
+/// What a shield slot's word says ([`slot_shield`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShieldSlot {
+    pub amount: u64,
+    pub block: u64,
+    pub payers: u32,
 }
 
 /// CTR-PQZ-0041 `h(i) = keccak256(abi.encode(i, slot with the mark cleared, keccak256(code) or 0 for a TRIVIAL entry))`, `code` the
@@ -207,8 +258,51 @@ impl Layout {
     }
 }
 
+/// The payment a stored blob is of (PFS-0003), the field before the blob's count byte: `body ‖ kind(1)`. Every blob with a
+/// reader's key version has one. The payment's reference is recomputed from it (`Origin::entry_ref`, feature `pqz`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Origin {
+    /// Kind 1, a payment from a balance, `fromUA(32) ‖ be8(sendCounter)`: the counter before its increment.
+    Balance {
+        from_ua: [u8; 32],
+        send_counter: u64,
+    },
+    /// Kind 2, a payout of the pool: the spend's nullifier.
+    Pool { nullifier: [u64; 8] },
+}
+
+impl Origin {
+    /// The origin `d` ends with and what stands before it. `None` for another kind, and for a body longer than `d`.
+    pub(crate) fn split(d: &[u8]) -> Option<(&[u8], Self)> {
+        let (kind, d) = d.split_last()?;
+        match kind {
+            1 => {
+                let (d, counter) = d.split_last_chunk()?;
+                let (d, from_ua) = d.split_last_chunk()?;
+                let send_counter = u64::from_be_bytes(*counter);
+                Some((
+                    d,
+                    Self::Balance {
+                        from_ua: *from_ua,
+                        send_counter,
+                    },
+                ))
+            }
+            2 => {
+                let (d, body) = d.split_last_chunk::<64>()?;
+                let mut nullifier = [0; 8];
+                for (w, b) in nullifier.iter_mut().zip(body.as_chunks().0) {
+                    *w = u64::from_be_bytes(*b);
+                }
+                Some((d, Self::Pool { nullifier }))
+            }
+            _ => None,
+        }
+    }
+}
+
 /// An opening token's op 1 blob (CTR-PQZ-0040): `salt(16) ‖ P(u) ‖ P(v_t) ‖ [P(v_a)] ‖ toUA ‖ P(u_f) ‖ P(v_f) ‖ O_t ‖ [O_a] ‖ ownTag ‖
-/// be64 kv[0..n) ‖ u8(n)`, `n` 1 (no auditor) or 2; `kv[0]` the recipient's key version, `kv[1]` the auditor's.
+/// be64 kv[0..n) ‖ origin ‖ u8(n)`, `n` 1 (no auditor) or 2; `kv[0]` the recipient's key version, `kv[1]` the auditor's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OpeningBlob<'a> {
     pub salt: &'a [u8],
@@ -222,13 +316,16 @@ pub struct OpeningBlob<'a> {
     pub o_a: Option<&'a [u8]>,
     pub own_tag: [u8; 32],
     pub kv: Vec<u64>,
+    pub origin: Origin,
 }
 
-/// The fields of an opening blob's data (the code after its STOP byte); `None` for any other length or `n`.
+/// The fields of an opening blob's data (the code after its STOP byte); `None` for any other length, `n` or origin.
 pub fn opening_blob(data: &[u8], l: Layout) -> Option<OpeningBlob<'_>> {
-    let n = *data.last()? as usize;
+    let (n, data) = data.split_last()?;
+    let n = usize::from(*n);
+    let (data, origin) = Origin::split(data)?;
     if n != 1 && n != 2
-        || data.len() != 16 + 2 * l.pkp + (n + 1) * l.vp + 32 + n * OPENING + 33 + 8 * n
+        || data.len() != 16 + 2 * l.pkp + (n + 1) * l.vp + 32 + n * OPENING + 32 + 8 * n
     {
         return None;
     }
@@ -259,6 +356,7 @@ pub fn opening_blob(data: &[u8], l: Layout) -> Option<OpeningBlob<'_>> {
         o_a,
         own_tag,
         kv,
+        origin,
     })
 }
 
@@ -281,15 +379,16 @@ pub fn opening_aad(
     .concat()
 }
 
-/// CTR-PQZ-0034 / K3-0002 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
-/// keccak256(P(u) ‖ P(v_f)))`, `K = HKDF-SHA256(ikm = seed32, salt = ∅, info = "PQZ/owntag/v1")`.
+/// CTR-PQZ-0034 / K3-0002 (with the opening: over `u_f`): `ownTag = HMAC-SHA256(K, chainUid ‖ token ‖ fromUA ‖ sendCounter ‖
+/// keccak256(P(u) ‖ P(v_f)))`, `K = HKDF-SHA256(ikm = seed32, salt = ∅, info = "PQZ/owntag/v1")`, `sendCounter` the 32-byte
+/// statement word (owner 2026-12-02: no width conversion, no bound).
 #[cfg(feature = "pqz")]
 fn own_tag(
     seed32: &[u8; 32],
     chain_uid: &[u8; 32],
     token: &[u8; 20],
     from_ua: &[u8; 32],
-    send_counter: u32,
+    send_counter: u64,
     pu: &[u8],
     pvf: &[u8],
 ) -> [u8; 32] {
@@ -298,7 +397,7 @@ fn own_tag(
         &chain_uid[..],
         token,
         from_ua,
-        &send_counter.to_be_bytes(),
+        &[[0u8; 24].as_slice(), &send_counter.to_be_bytes()].concat(),
         &keccak(&[pu, pvf]),
     ]
     .concat();
@@ -348,6 +447,18 @@ pub fn scoped_key_digest(
         pqz_key_hash,
     ]))
 }
+/// The message a scoped key's `R_REG` proof is over: `uaMessage(0x0142, PURPOSE_PQZ_SCOPED_KEY, scoped_key_digest(..))`.
+pub fn scoped_reg_message(
+    ua: &[u8; 32],
+    key_class: u8,
+    chain_uid: &[u8; 32],
+    token: &[u8; 20],
+    version: u64,
+    pqz_key_hash: &[u8; 32],
+) -> Result<[u8; 32], crate::UAError> {
+    let digest = scoped_key_digest(ua, key_class, chain_uid, token, version, pqz_key_hash);
+    crate::ua_message(crate::PQZ_SCHEME, &purpose_pqz_scoped_key(), &digest)
+}
 /// typed(`UAPqzScopedKeyRecord`): what `setPqzScopedKey`'s `sig` signs, as `uaMessage(kind, PURPOSE_PQZ_SCOPED_KEY, ·)`;
 /// `open_kem_hash = keccak256(kemPk)` of the opening KEM key, 0 without one.
 #[allow(clippy::too_many_arguments)]
@@ -382,3 +493,7 @@ pub fn scoped_key_record_digest(
 mod handle;
 #[cfg(feature = "pqz")]
 pub use handle::*;
+#[cfg(feature = "pqz")]
+mod reader;
+#[cfg(feature = "pqz")]
+pub use reader::{ReaderKeys, ReaderRecord};

@@ -453,7 +453,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     /// old one (with the disabled c) on none.
     function test_updateDisableAppend() public {
         bytes32 ua = _eoa3(r);
-        (, bytes memory key0,, bytes memory pop0,) = r.registrationOf(ua);
+        (, bytes memory key0,, bytes memory pop0,) = UACall.registrationOf(address(r), ua);
         Up memory u = _next(r, ua);
         _set(u, c, false);
         _append(u, d, true);
@@ -472,7 +472,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         uint16 ic = _idx(now_, c);
         assertFalse(r.memberAccepted(ua, ic), "a disabled slot does not count");
         assertFalse(r.memberAccepted(ua, 3), "an appended slot has not accepted");
-        (, bytes memory key1,, bytes memory pop1,) = r.registrationOf(ua);
+        (, bytes memory key1,, bytes memory pop1,) = UACall.registrationOf(address(r), ua);
         assertEq(key1, key0, "registrationOf keeps the first structure");
         assertEq(pop1, pop0);
         assertEq(UAKinds.uaOf(UAKinds.MSIG, key1), ua, "MM-1: the id is the first structure's");
@@ -675,7 +675,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
     function test_history_msigAtEveryVersion() public {
         assertEq(IUARegistry.msigAt.selector, bytes4(0x7006bbe1));
         bytes32 ua = _eoa3(r);
-        (, bytes memory key0,,,) = r.registrationOf(ua);
+        (, bytes memory key0,,,) = UACall.registrationOf(address(r), ua);
         IUARegistry.MsigStructure memory st0 = UACall.structure(key0);
 
         Up memory u1 = _next(r, ua);
@@ -1134,7 +1134,7 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
 
     /// Row 12's debit bound: caps chosen from this set's `PQZ_DEBIT_MIN_GAS` so that 2-of-3 passes and 3-of-3 does not.
     function test_refusedDebitBound() public {
-        uint256 room = uint256(txCap) - PqzSet.PQZ_DEBIT_MIN_GAS; // what the authorization may take
+        uint256 room = uint256(txCap) - PqzSet.PQZ_DEBIT_MIN_GAS - PqzSet.PQZ_DEBIT_RETENTION_GAS; // what the authorization may take
         uint64 cap = uint64(room * 63 / 64 / 3 + 50_000); // three such signers exceed it; two do not
         UARegistry x =
             _deploy(REG_X, keccak256("chain x"), address(0), false, 3 * cap + 300_000, address(0), true, _cfgsMl(cap));
@@ -1541,8 +1541,10 @@ contract UARegistryMsigUpdateTest is UARegistryBase {
         uint256 g = vm.lastCallGas().gasTotalUsed;
         emit log_named_uint("setPqzKey regular gas, 22,528 B key, 2 mldsa65 members", g);
         emit log_named_uint("its state gas (the block's)", uint256(int256(vm.lastCallGas().gasStateUsed)));
-        // the key's calldata at the EIP-7976 floor: 64 gas a byte where the measured run paid 16
-        assertLe(g + 48 * key.length, UARegistryRegLib.PQZ_KEY_WRITE_GAS, "PQZ_KEY_WRITE_GAS");
+        // the key's calldata at the EIP-7976 floor, 64 gas a byte where the standard path pays 16; the rotation list's append
+        // (CTR-UA-0078, `PqzRotationLists.t.sol` `test_gas_append`: 22,439 measured), which a transaction at its floor does not show;
+        // 2,048 for an `msig`'s version tag
+        assertLe(g + 48 * key.length + 22_500 + 2_048, UARegistryRegLib.PQZ_KEY_WRITE_GAS, "PQZ_KEY_WRITE_GAS");
     }
 
     /// The hot path: `requireAuthorized` of a 2-of-3 EOA `msig`, never updated and updated (the blob read replaces the registration

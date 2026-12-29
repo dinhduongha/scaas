@@ -1,0 +1,15 @@
+# fndsa512-multi L0/L1 Task 15 (re-review R1-4): the final-tree suites, after the last code edit of the re-review fixes
+# (ca4547b2c). be8bf8611 (Task 16, docs and pqz-core/NOTICE only) landed during the run: no file a suite reads moved.
+# run-tests.sh per set as ci.yml's nethermind-plugin job: the set's libpqz_ffi.so (pqz-ffi --release
+# --no-default-features --features pqzl-rust,set-<set>,fndsa-multi; the default set with its default features), its
+# fault-hook library and corpora (corpus.py, --pool where the set has pool vectors). The libraries are host builds, not
+# the Dockerfile's reviewed ones: the suite's "sha256 loaded ... NOT equal" line is expected (the pins are
+# runs/2026-12-14-fndsa-multi-t15-pins-summary.txt's). Skips are the set's own (default-set-only tests; n2816-kmax65536
+# has no pool and no PQZH). Not timing runs.
+step | commit | rc | counts
+add-schedule.py --check | ca4547b2c | 0 | ok
+backends.sh tests (cargo test --release, without and with test-hooks) | ca4547b2c | 0 | 25 test binaries, 66 passed, 0 failed, 2 ignored
+run-tests.sh n2304-kmax4096 | ca4547b2c | 0 | 160 total, 160 passed, 0 failed
+run-tests.sh n2048-kmax1024 | ca4547b2c | 0 | 160 total, 157 passed, 0 failed, 3 skipped
+run-tests.sh n2560-kmax16384 | ca4547b2c | 0 | 160 total, 157 passed, 0 failed, 3 skipped
+run-tests.sh n2816-kmax65536 | ca4547b2c | 0 | 160 total, 131 passed, 0 failed, 29 skipped

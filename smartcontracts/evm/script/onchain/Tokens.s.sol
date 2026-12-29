@@ -233,9 +233,25 @@ contract Tokens is OnchainBase {
         (c.name, c.symbol, c.decimals) = (string.concat("Onchain ", _label(kind)), sym, 6);
         c.admin = _pad(a1);
         if (_zether(kind)) {
-            c.conf = IFactoryToken.ConfidentialConfig(
-                "", 10_000, uint256(1) << 40, 2, 0, 0, 0, 0, 0, false, 0, 0, 0, false, false
-            );
+            c.conf = IFactoryToken.ConfidentialConfig({
+                auditorKey: "",
+                shieldScale: 10_000,
+                maxShielded: uint256(1) << 40,
+                confidentialFee: 2,
+                disclosureMode: 0,
+                auditorMode: 0,
+                minDecoyFee: 0,
+                pqzVerifyMode: 0,
+                pqzVerifierUA: 0,
+                pqzVerifierFixed: false,
+                proofStore: 0,
+                verifierFee: 0,
+                verifierFeeMax: 0,
+                pqzOwnKey: false,
+                pqzOpening: false,
+                pqzPool: IFactoryToken.PqzPoolConfig(0, 0, 0, 0, 0, bytes32(0), false, new uint64[](0), 0),
+                zetherPool: IFactoryToken.ZetherPoolConfig(0, new uint64[](0), 0, false, 0, bytes32(0), 0)
+            });
         }
     }
 
@@ -753,7 +769,14 @@ contract Tokens is OnchainBase {
     }
 
     function _govEnd(NormalToken n) internal {
+        bytes32 wl = IMetaTx(address(n)).chainUid();
+        // CTR-GOV-0038: a raise at once, the lower at once too (grantDelay and the factory's notice 0)
+        vm.broadcast(k1);
+        n.setRoleHolderLevel(1, wl);
+        (uint8 level,,) = n.roleHolderLevel();
+        require(level == 1, "role-holder level 1");
         vm.startBroadcast(k1);
+        n.setRoleHolderLevel(0, wl);
         if (_regulated(k)) {
             // MINTABLE stays (the MissingRole negative on kind 8); KYC off (`_regDisabled`; grantDelay 0: at once), the holders
             // revoked

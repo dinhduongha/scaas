@@ -46,6 +46,7 @@ terminator.
 20. [Vectors](#20-vectors)
 21. [Interfaces](#21-interfaces)
 22. [Keys and families](#22-keys-and-families)
+23. [Anonymity pool (`zetherPool`)](#23-anonymity-pool-zetherpool)
 
 ## 1. Scope
 
@@ -93,6 +94,11 @@ frozen byte-exact in this file. Classical Zether runs on BLS12-381 only ([CTR-ZT
 <a id="CTR-ZTH-0026"></a>**CTR-ZTH-0026** — **`MAX_TOTAL_SHIELDED` stays 2^54** (owner): the hard cap of every token's
 `maxDecryptableShielded`. Every balance of every account is `≤ totalShielded ≤ maxDecryptableShielded ≤ 2^54 < 2^64`,
 so a valid balance is always provable and decryptable by BSGS up to 2^54.
+
+The pool's sink `H_pool` is the one exception (the Zether anonymity design, [ZAP-0014](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0014); BUILT, the pool's L2 plan
+Tasks 18 and 27, `10aa11043`, `8e3ee3ee5`; UNAUDITED): a hidden deposit credits it and nothing ever debits it (the sink
+never proves), so "every balance ≤ `totalShielded`" excepts it; `totalShielded` and `balanceOf(SHIELD_POOL) ==
+totalShielded·shieldScale` are held by the pool's ledger invariant (`PoolInvariant.t.sol`).
 
 <a id="shieldscale"></a>
 <a id="CTR-ZTH-0004"></a>**CTR-ZTH-0004** — **`shieldScale` = raw underlying units per shielded unit** (as in the code's
@@ -220,7 +226,7 @@ BLS12-381 — RFC 9380: `gen(label, index) = hash_to_curve(msg, DST)`, suite **`
 `msg = u8(len(label)) ‖ label ‖ be4(index)` and `DST = "SCAAS-ZETHER-GEN-V1_BLS12381G1_XMD:SHA-256_SSWU_RO_"`
 (Solidity: `HashToCurve.hashToG1` — `expand_message_xmd` + `MAP_FP_TO_G1` ×2 + G1ADD; arkworks:
 `MapToCurveBasedHasher<G1Projective, DefaultFieldHasher<Sha256,128>, WBMap<g1::Config>>`). Vectors:
-`smartcontracts/test/vectors/zether/generators_{bn254,bls12381}.json`.
+`smartcontracts/evm/test/vectors/zether/generators_bls12381.json` (`generators_bn254.json` beside it is legacy, §20).
 
 ## 5. Hash-to-scalar and the Fiat-Shamir transcript
 
@@ -294,7 +300,7 @@ for every Zether token. The escrow invariant (`underlying held ≥ totalSupply()
 funds — two direct calls, or one gasless `mtxBatch` of `mtxExecute(wrap)` and `mtxExecute(mtxShield)`; an EOA holding a
 SCaaS underlying wraps by signature (`mtxWrap`, [CTR-TOK-0020](token-wrappers.md#CTR-TOK-0020)), then funds. Without it, an
 EOA holding a SCaaS underlying could not shield at all (it cannot approve, [CTR-TOK-0001](token-wrappers.md#CTR-TOK-0001)).
-A UA shields from its UA balance through `uaExecute(mtxShield)` ([CTR-ZTH-0051](#CTR-ZTH-0051); the `mtxShield` part BUILT in UA-6 Task 4, the other self-calls SPECIFIED, UA-5c).
+A UA shields from its UA balance through `uaExecute(mtxShield)` ([CTR-ZTH-0051](#CTR-ZTH-0051); the `mtxShield` part BUILT in UA-6 Task 4, the other self-calls BUILT, UA-5c: `test/zether/ZetherUA5c.t.sol`).
 - **transfer:** the sender proves over `acc`. Effect:
 
 ```
@@ -362,13 +368,13 @@ point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-
 
 | Offset | Len | Field |
 |---|---|---|
-| 0 | 32 | `opTag` — transfer: `keccak256("SCAAS-ZETHER-OP-TRANSFER-V1")`, burn: `keccak256("SCAAS-ZETHER-OP-BURN-V1")` |
+| 0 | 32 | `opTag` — transfer: `keccak256("SCAAS-ZETHER-OP-TRANSFER-V1")`, burn: `keccak256("SCAAS-ZETHER-OP-BURN-V1")`; the pool deposit's transfer leg (multi format): `keccak256("SCAAS-ZETHER-OP-POOL-DEPOSIT-V1/HASH")` or `…/BUNDLE` by the token's disclosure mode (§23, BUILT) |
 | 32 | 32 | `proofSystemId` |
 | 64 | 32 | `chainId` |
 | 96 | 32 | `chainUid` (the token's `chainUid()`, [CTR-ZTH-0036](#CTR-ZTH-0036)) |
 | 128 | 32 | token address (12 zero bytes ‖ 20 bytes) |
 | 160 | 32 | `bindingTag` — `keccak256("ZTX_V1_DIRECT")` or `keccak256("ZTX_V1_RELAYED")` |
-| 192 | 32 | `envelopeBinding` (header word 6) — DIRECT: 0, except a direct `mtxUnshieldUnwrap`, where it is `unwrapBinding(u, minOut)` (`keccak256(abi.encode(keccak256("SCAAS-ZETHER-UNWRAP-V1"), u, minOut))`, [CTR-ZTH-0034](#CTR-ZTH-0034)); RELAYED: the [envelope binding](#envelope-binding) (the UA envelope's under `uaExecute`, [CTR-ZTH-0051](#CTR-ZTH-0051)) |
+| 192 | 32 | `envelopeBinding` (header word 6) — DIRECT: 0, except a direct `mtxUnshieldUnwrap`, where it is `unwrapBinding(u, minOut)` (`keccak256(abi.encode(keccak256("SCAAS-ZETHER-UNWRAP-V1"), u, minOut))`, [CTR-ZTH-0034](#CTR-ZTH-0034)); RELAYED: the [envelope binding](#envelope-binding) (the UA envelope's under `uaExecute`, [CTR-ZTH-0051](#CTR-ZTH-0051)); the pool deposit's transfer leg: DIRECT with the deposit's statement digest `D` ([CTR-ZTH-0006](#CTR-ZTH-0006)) |
 | 224 | 32 | `sendCounter` |
 | 256 | 32 | `accSeq` |
 | 288 | 32 | `fee` (inner fee, shielded units) |
@@ -378,6 +384,9 @@ point. Header (common to every op, `chainUid` at offset 96, [CTR-ZTH-0036](#CTR-
 | 416 | 32 | `salt` — 16 zero bytes ‖ the build salt of [CTR-ZTH-0030](#CTR-ZTH-0030) (burn = 0; offsets 416/448: controller ruling, pending the owner) |
 | 448 | 32 | `memoHash` — `keccak256(memo)` on commit-reveal ([CTR-ZTH-0050](#CTR-ZTH-0050)), else 0 |
 | 480 | 32 | `validUntilBlock` — the payload's word 2, every op ([expiry](#valid-until)) |
+
+The prover takes `chainId` and `validUntilBlock` below 2^64 and refuses a statement with either word above (`word does not
+fit uint64`); this is a prover rule, not consensus: the contract's words are `uint256`.
 
 <a id="valid-until"></a>**Expiry (part of [CTR-ZTH-0003](#CTR-ZTH-0003)): every Zether debit carries `validUntilBlock`; the token refuses it once
 `block.number > validUntilBlock` (`TransferExpired(uint256 validUntilBlock)`)** (review C0-9, controller proposal (1) under
@@ -392,8 +401,8 @@ Wallets set it a short horizon ahead (the PQZ client's value); `type(uint64).max
 the statement header (above), the envelope binding ([CTR-ZTH-0006](#CTR-ZTH-0006)), the disclosure challenge
 ([disclosure](#disclosure)), the rollover digest `ZETHER_ROLLOVER_V1` and the mode digest
 `ZETHER_SET_ROLLOVER_MODE_V1` ([rollover](#rollover)) and `entryRef` (`SCAAS-ZETHER-ENTRY-V1`). `chainUid` is the
-implementation's constructor immutable, exposed as `chainUid()` and equal to the chain's genesis hash
-([CTR-GEN-0005](README.md#CTR-GEN-0005)).
+implementation's constructor immutable, exposed as `chainUid()` and equal to the chain's `chain_uid`
+([CTR-GEN-0005](README.md#CTR-GEN-0005); derived from the genesis hash and the chain id from 2026-12-02, BUILT).
 
 Without it a re-created chain restarts `modeNonce`, `accSeq`, `sendCounter` and
 block numbers, so a captured mode or rollover signature, a proof or a disclosure would verify there; `entryRef` gains
@@ -414,8 +423,9 @@ in [Multi-recipient transfer](#multi-recipient).
 
 `fee = confidentialFee()` if `beneficiary ≠ 0`, else `0` (a fixed fee per token, never a function of `v`). Since plan 5h the beneficiary
 fee is **not** a confidential credit (before, the effect was `pend_ben.C += [fee]G`, `pendingSeq_ben++`): the library returns the `fee` it debited from `totalShielded` and the token pays exactly that
-from `SHIELD_POOL` to the beneficiary's public UA-ledger balance (spendable at once, visible on `UATransfer`); a fee needs a
-registered, UA-ledger-enabled beneficiary. The relation is unchanged (`fee` was already public in the statement). This is the
+from `SHIELD_POOL` to the beneficiary's public balance (spendable at once, visible on `UATransfer` for a derived UA); the
+beneficiary is any UA under an unshield's recipient rule ([CTR-ZTH-0005](#CTR-ZTH-0005)'s Change of 2026-12-08, built
+`45ace4a1b`). The relation is unchanged (`fee` was already public in the statement). This is the
 `txFee` of [CTR-PQZ-0006](pq-zero-knowledge.md#CTR-PQZ-0006). The multi-recipient format adds the sender's per-leg
 **`decoyFee`** `d` (owner 2026-10-20, as PQZ op 7; built in the 5h final fix wave): there `fee = txFee + M · d` (§ CTR-ZTH-0037);
 the single format never pays one.
@@ -426,7 +436,14 @@ the single format never pays one.
 
 Witness: `x, v, s, b' = b − v − fee, γ_v, γ_b`. Bulletproof commitments: `V_v = [v]G + [γ_v]Hb`, `V_b = [b']G +
 [γ_b]Hb`. The prover builds `C_out = [v]G + [s]Y_t`, `D_out = [s]G`, `C_deb = [v]G + [s]Y_f`, `C_aud = [v]G + [s]Y_a`
-(shared `s`; `O` when the auditor is off). Nonces `k_x, k_v, k_s, k_b, k_gv, k_gb` are **hedged** (`k = H(x ‖ msg ‖ 32 byte CSPRNG)` then mod r) — a repeated nonce reveals `x`.
+(shared `s`; `O` when the auditor is off). Nonces `k_x, k_v, k_s, k_b, k_gv, k_gb` are **hedged** — a repeated nonce reveals `x`.
+Derivation (prover, not consensus; `clients/zether-prover/src/nonce.rs`; the proof bytes in the vectors depend on it):
+`seed = SHA-512("ZETHER-NONCE-v1" ‖ be8(len(secrets)) ‖ secrets ‖ rng32)`, `rng32` 32 bytes from the CSPRNG, and
+`k_i = SHA-512(seed ‖ be8(i))` read big-endian mod r, for `i = 1, 2, …` in draw order. Here `secrets` = the 32-byte
+encodings of `x, v, s, b', γ_v, γ_b` ‖ the statement bytes of §7 (header, then the 9 points); the draw order is
+`k_x, k_v, k_s, k_b, k_gv, k_gb`, then from the same seed the Bulletproof of `v` and then that of `b'`, each drawing
+`α, ρ, τ1, τ2`, then `s_L` and `s_R` (n each). `γ_v, γ_b` are drawn before, in that order, from their own seed with
+`secrets` = `x` ‖ the statement bytes.
 
 ```
 A_y   = [k_x]G
@@ -796,7 +813,7 @@ flowchart LR
     H -->|yes| O["SENDER_S / SENDER_CP openings"]
 ```
 
-**PQZ.** The PQZ encryption is already multi-recipient with shared randomness ([CTR-PQZ-0004](pq-zero-knowledge.md#CTR-PQZ-0004)); an extra recipient there costs a full `u ‖ v_j` credit at rollover ([CTR-PQZ-0011](pq-zero-knowledge.md#CTR-PQZ-0011)), and no PQZ multi-recipient proof exists yet. The storage and auditor modes, the salt and the sender memo carry over ([CTR-PQZ-0023](pq-zero-knowledge.md#CTR-PQZ-0023), [CTR-PQZ-0024](pq-zero-knowledge.md#CTR-PQZ-0024)).
+**PQZ.** The PQZ encryption is already multi-recipient with shared randomness ([CTR-PQZ-0004](pq-zero-knowledge.md#CTR-PQZ-0004)); an extra recipient there costs a full `u ‖ v_j` credit at rollover ([CTR-PQZ-0011](pq-zero-knowledge.md#CTR-PQZ-0011)), and the PQZ multi-recipient proof is op 7's `R_TXM` (BUILT, [CTR-PQZ-0026](pq-zero-knowledge.md#CTR-PQZ-0026)). The storage and auditor modes, the salt and the sender memo carry over ([CTR-PQZ-0023](pq-zero-knowledge.md#CTR-PQZ-0023), [CTR-PQZ-0024](pq-zero-knowledge.md#CTR-PQZ-0024)).
 
 ## 12. Meta-transaction envelope and replay protection
 
@@ -843,6 +860,13 @@ transcript differs ⇒ revert; putting the proof into another envelope (other `f
 binding differs ⇒ revert; another token / another chain ⇒ the header differs ⇒ revert; a replay after execution ⇒
 `sendCounter`/`accSeq`/the envelope nonce have advanced ⇒ revert.
 
+**The pool deposit's binding (the Zether anonymity design, overview §2; BUILT, the pool's L2 plan Tasks 2 and 18,
+`00ede9496`, `10aa11043`; UNAUDITED).** The transfer leg of `mtxPoolDepositHidden` is proved with `bindingTag =
+ZTX_V1_DIRECT` and `envelopeBinding` = the deposit's statement digest `D` ([ZAP-0015](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0015) (7)), not 0: the deposit is a direct
+call whose authority is the depositor's typed signature, and `D` binds the leg to that deposit (its label, entry and
+delivery), so the leg cannot be lifted into a plain transfer entry nor a plain transfer's proof into a deposit
+([ZAP-0005](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0005)'s invariant; `PoolDepositHidden.t.sol`'s copied-pair negatives on both transfer entries).
+
 <a id="direct-calls"></a>
 <a id="CTR-ZTH-0034"></a>**CTR-ZTH-0034** — **Zether runs through the generic self-call** (owner). `mtxExecute` with `m.data` =
 the real calldata of an allowlisted Zether function
@@ -872,6 +896,12 @@ signer's signature: the envelope signer (on `mtxExecute`, the address `m.from` t
 units through `mtxUnshield`; the relayer cannot (amount and recipient stay bound), and the signer is the holder's own choice, so there is no new attacker. Binding `u` and `minOut` when relayed
 is an open question (controller ruling, pending the owner).
 
+**No pool entry relays through the self-call** (the Zether anonymity design, [ZAP-0084](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0084); BUILT, the pool's L2
+plan Tasks 17–26; UNAUDITED): every pool entry is a direct call (a signed deposit by anyone with the depositor's
+signature, a withdraw or ragequit by anyone with the proof), none is on `mtxSelectors()` or `_uaAllowed`, none is
+batchable; `poolExclude` relays only as the router's `mtxZetherPoolExclude` ([CTR-GOV-0034](../decisions/CTR-GOV-0034.md)).
+Tested both ways against `selector_audit/` and the node's rows (`PoolViews.t.sol` `test_noPoolSelectorOnAllowLists`).
+
 <a id="direct-transfer"></a>
 <a id="CTR-ZTH-0013"></a>**CTR-ZTH-0013** — **A direct call carries no outer fee.** The caller (`msg.sender`) pays its own
 gas, statement `ZTX_V1_DIRECT`, `envelopeBinding = 0`; the outer fee lives only in the envelope:
@@ -899,10 +929,22 @@ guarantees `amount + fee < 2^65 < r`, no alias mod `r`.
 <a id="fees"></a>
 <a id="CTR-ZTH-0005"></a>**CTR-ZTH-0005** — **Two fee layers.** The **inner** fee is a public scalar `fee` in the statement,
 subtracted homomorphically `C_acc − [fee]G` and paid, since plan 5h, from `SHIELD_POOL` to the public UA-ledger balance of the
-`beneficiary` UA (a registered account; before 5h it was credited as `[fee]G` to its `pending`); it is fixed per token (`confidentialFee`), independent of `v`. The
+`beneficiary` UA (any UA under an unshield's recipient rule, the Change below; before 5h it was credited as `[fee]G` to its `pending`); it is fixed per token (`confidentialFee`), independent of `v`. The
 **outer** fee is paid from the token's **public** ERC-20 balance (`wrap`/`unwrap` the underlying 1:1). Three
 combinations serve different cases: inner only (a relayer that holds a confidential account), outer only (a relayer
 paid in the public balance), or a direct call with neither.
+
+**Change (owner 2026-12-08; BUILT, the Zether pool L2 plan's Task 35, `45ace4a1b`).** The beneficiary of the inner fee
+takes **any UA, the native id of an address included**, under the recipient rule of an unshield
+([CTR-ZTH-0051](#CTR-ZTH-0051); controller call 2026-12-08, the owner may override: the existing rule, no new one). A
+zero beneficiary pays no fee. A padded address that is neither pool, or a registered SIGNING derived UA, is paid
+`fee · shieldScale` from `SHIELD_POOL` on its public balance; a registered Zether UA is such a UA, so it is paid as
+before. Anything else is refused with the unshield's own errors: `SHIELD_POOL` `ShieldPoolNotPayable`, `UA_POOL`
+`UAPoolNotPayable`, the token itself `TransferToSelf` (also with a fee of 0, where nothing moves), a derived UA that is not a registered SIGNING UA by the ledger's
+one receiver rule. The check that the beneficiary is registered as `zether-bls12381` (`AccountNotRegistered`)
+guarded the confidential credit of before plan 5h, which no longer exists, and leaves. Nothing else moves: `fee`
+stays `confidentialFee()` and public in the statement; the relation, the statement bytes and the `proofSystemId`s
+are unchanged. Tests: `test/zether/ZetherFeeBeneficiary.t.sol`, and the unshield-unwrap's in `ZetherWrapped.t.sol`.
 
 <a id="fixed-fee"></a>
 <a id="CTR-ZTH-0007"></a>**CTR-ZTH-0007** — **Fees are flexible for public tokens and fixed for confidential ones** (owner).
@@ -1110,7 +1152,7 @@ fixtures (`test/vectors/zether/s3/weak-fs/`).
 `j` is in the challenge for every kind (single format: `j = 0`); the disclosure vectors changed with it. Since `…/v3`
 (review C0-1) a multi-recipient leg's auditor copy is under its own `t_j`, so an `AUDITOR` opening of leg `j` uses
 `D_aud_j` as its base and opens that leg alone (with the shared `s` one opening gave `[s]Y_a` and so every leg);
-`transferCiphertext` returns `C_out ‖ D_out ‖ C_aud ‖ D_aud`. The challenge also absorbs the statement points (review C0-4, above). The nonce `k` is hedged (`H(secret ‖ statement ‖ rng)`): a repeated `k` over two openings reveals the secret. The prover's `verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`); `chainUid` built in P3.
+`transferCiphertext` returns `C_out ‖ D_out ‖ C_aud ‖ D_aud`. The challenge also absorbs the statement points (review C0-4, above). The nonce `k` is hedged (`H(secret ‖ statement ‖ rng)`, the statement being the challenge preimage before `A1`: `pre ‖ G ‖ K ‖ B ‖ M`): a repeated `k` over two openings reveals the secret. The prover's `verify_opening` mirrors `ZetherDisclosure` (`open_sender_cp` builds `SENDER_CP`); `chainUid` built in P3.
 
 Additional checks: `amount < 2^n_v = 2^64` (otherwise `amount + r` would also "pass", because `[amount]G` depends only on `amount mod r`; `2^64 < r`, so each `[amount]G` has exactly one valid `amount`), `z < r`, `e ≠ 0`; `A1`, `A2` go into the same MSM (subgroup check on BLS12-381). The auditor reads exactly the per-transfer `C_aud_j` and never anyone's `acc`/`pending` (encrypted under the owners' keys). Disclosure is irrevocable once an opening is handed over (the sender's `s` opens only this transfer, [CTR-ZTH-0030](#CTR-ZTH-0030)).
 
@@ -1135,12 +1177,12 @@ empty under FULL or OPTIONAL and never set under NONE.
 <a id="threshold-auditor"></a>
 <a id="CTR-ZTH-0041"></a>**CTR-ZTH-0041** — **The auditor key should be a k-of-n threshold key** (owner), e.g. company, audit firm and regulator: `Y_a` stays one public key and `x_a` is split off chain by a DKG, so decrypting or an `AUDITOR` opening needs k parties (FULL and OPTIONAL tokens). No contract change; the prover/CLI protocol follows with [CTR-ZTH-0029](#CTR-ZTH-0029).
 
-**Change (owner 2026-11-17; SPECIFIED).** Re-sharing the threshold key off chain, `Y_a` unchanged, stays the way to change
+**Change (owner 2026-11-17; BUILT: [CTR-ZTH-0095](#CTR-ZTH-0095), `test/zether/ZetherAuditor.t.sol`).** Re-sharing the threshold key off chain, `Y_a` unchanged, stays the way to change
 the auditing parties without a new key. A new key is set on chain only under bit 32 `AUDITOR` ([CTR-ZTH-0095](#CTR-ZTH-0095));
 the "no setter" Change of the same day ([decisions.md](../decisions/CTR-ZTH-0041.md)) is replaced.
 
 <a id="sender-randomness"></a>
-<a id="CTR-ZTH-0030"></a>**CTR-ZTH-0030** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, built in P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 fresh random bytes per build, published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract (beyond the memo's copy, [CTR-ZTH-0050](#CTR-ZTH-0050)); the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-0050](#CTR-ZTH-0050)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) `seed_zether` is the account's confidential key `x` (the IKM is `be32(x)`, 32 bytes big-endian, and HKDF-Extract runs without a salt, i.e. 32 zero bytes, here and for the memo key of [CTR-ZTH-0050](#CTR-ZTH-0050); controller ruling, pending the owner); `clients/zether-prover/src/zether.rs` `derive_s`.
+<a id="CTR-ZTH-0030"></a>**CTR-ZTH-0030** — **The sender randomness `s` is derived from the seed and a published salt, not stored** (owner; salt form 2026-10-11, built in P3b): `s = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "ZTX/s/v2" ‖ chainUid ‖ token(20) ‖ fromUA ‖ be32(sendCounter) ‖ salt, L = 64)`, where `salt` = 16 bytes per build, hedged like the proof nonces (owner 2026-12-02, early audit CZT-2): `salt = SHA-512("ZETHER-SALT-v1" ‖ be8(|x ‖ ctx|) ‖ x ‖ ctx ‖ rng16 ‖ be8(i))[..16]`, `x` = `be32(x)`, `ctx` the build as the prover holds it before the salt (binding tag and word, `be8` of `chainId`, `sendCounter`, `accSeq`, `fee`, `validUntilBlock`, `beneficiary`, `acc`'s `C ‖ D`, `Y_a`, then `Y_tj ‖ be8(v_j)` per leg), `rng16` 16 fresh random bytes and `i` the draw (prover `salt_context`, `draw_salt`), so a stuck or repeated RNG repeats a salt (and `s`, every `t_j`, the memo key) only for a byte-identical build; published with the transfer (statement header and payload, hence in the event, the stored record `R`, the commitment and the no-bundle calldata) and not checked by the contract (beyond the memo's copy, [CTR-ZTH-0050](#CTR-ZTH-0050)); the prover re-draws on `s = 0` (`OKM mod r` and the re-draw: controller ruling, pending the owner). The sender rebuilds `s` from its seed and the published salt, and opens the transfer from storage alone through the memo ([CTR-ZTH-0050](#CTR-ZTH-0050)). Why the salt: the counter-only form (`"ZTX/s/v1" ‖ chainId ‖ tokenAddress ‖ fromUA ‖ sendCounter`) reuses `s` on a retry at the same counter, and `C_aud₁ − C_aud₂ = [v₁ − v₂]G` leaks the amount difference (failed-transaction calldata is public); mixing the amounts into `s` made the sender remember amounts. (An earlier rule "the client must store every `s`" is superseded.) `seed_zether` is the account's confidential key `x` (the IKM is `be32(x)`, 32 bytes big-endian, and HKDF-Extract runs without a salt, i.e. 32 zero bytes, here and for the memo key of [CTR-ZTH-0050](#CTR-ZTH-0050); controller ruling, pending the owner); `clients/zether-prover/src/zether.rs` `derive_s`.
 
 **The auditor randomness `t_j` of an audited multi-recipient leg** (review C0-1, owner ruling 2026-10-27 option (ii),
 `…/v3`; built in review2 T3): `t_j = OKM mod r`, `OKM = HKDF-SHA256(seed_zether, info = "SCAAS-ZETHER-AUD-T-V1" ‖
@@ -1305,6 +1347,11 @@ list these selectors; the Zether roll-overs (all four) and PQZ's `mtxRollOver` a
 `setRollOverMode`, …; no compatibility shims, all chains are test chains); the two underlying paths emit `Shielded` / `Unshielded` only, since
 nothing is minted or burnt on the user's balance (controller ruling, pending the owner).
 
+**The pool entries and views (the Zether anonymity design; BUILT on branch `zether-pool-l2`, UNAUDITED)** are
+`IZetherPool`'s, inherited by `IZetherToken` and declared on the faces of kinds 2, 3, 10 and 11 (`poolExclude` and
+`poolAssocRoots` on 10 and 11 only), each a forwarder into the kind's body module O ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030));
+none is on the relay allow-lists ([CTR-ZTH-0034](#CTR-ZTH-0034)). §23.
+
 <a id="ua-public-side"></a>
 <a id="CTR-ZTH-0051"></a>**CTR-ZTH-0051** — **The public side from and to the UA ledger, and `SHIELD_POOL`** (owner 2026-10-13,
 [CTR-UA-0027](accounts.md#CTR-UA-0027); pool: owner 2026-10-20, plan 5h D19). The confidential account is the Zether UA itself (CTR-UA-0014, CTR-UA-0016), which is also a SIGNING UA on the UA
@@ -1362,6 +1409,10 @@ stateless instance, as `ZetherDisclosure` ([CTR-ZTH-0043](#CTR-ZTH-0043)); it re
 nothing else. **Built (P3)**; every view takes `envelopeBinding` (`transferStatement` too: a multi-recipient transfer
 relays), and `unshieldUnwrapStatement` / `unwrapBinding` serve `mtxUnshieldUnwrap` (controller ruling, pending the owner).
 
+It also serves `poolDepositStatement` (the Zether anonymity design, overview §2, [ZAP-0015](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0015) (7); BUILT, the pool's
+L2 plan Tasks 2 and 18; UNAUDITED): the pool deposit's transfer statement, the pool `opTag` of the token's mode, the one
+receiver key `H_pool` (`poolSink()`), the binding `D` ([CTR-ZTH-0006](#CTR-ZTH-0006)) and no decoy floor.
+
 <a id="CTR-ZTH-0047"></a>**CTR-ZTH-0047** — **Regulated flags are refused on confidential kinds** (owner, T11). The flags
 valid on `NORMAL_ZETHER` / `WRAPPED_ZETHER` are `PAYABLE`, `RESCUABLE`; `MINTABLE` / `BURNABLE` or `BURNER` (`NORMAL_ZETHER`);
 `MINTABLE` as a hybrid, `RATE_ADJUSTABLE` / `WRAP_DISABLEABLE`, `SUPPLY_CAP_ADJUSTABLE` (`WRAPPED_ZETHER`) ([CTR-TOK-0022](token-wrappers.md#CTR-TOK-0022);
@@ -1373,7 +1424,13 @@ holder that wants to destroy units unshields to itself and burns under the role 
 flags 5–9 (`FREEZE`, `FORCE`, `PAUSE`, `ALLOWLIST`, `DENYLIST`) are refused at creation (`FeatureInvalidForKind`; the token
 validates, not the factory) ([CTR-AS-0017](asset-suite.md#CTR-AS-0017)). This is the built state, not a permanent rule: the
 regulated confidential kinds (enum ids 10 `NORMAL_ZETHER_REGULATED`, 11 `WRAPPED_ZETHER_REGULATED`, off until published)
-follow [CTR-GOV-0017](../decisions/CTR-GOV-0017.md); SPECIFIED, not built.
+follow [CTR-GOV-0017](../decisions/CTR-GOV-0017.md); BUILT (`src/regulated/NormalZetherRegulatedToken.sol`, `WrappedZetherRegulatedToken.sol`; `test/as/confidential/Zether*.t.sol`).
+
+The pool property on kinds 10 and 11 (the Zether anonymity design, [ZAP-0002](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0002), [ZAP-0022](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0022), [ZAP-0025](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0025); BUILT,
+the pool's L2 plan Tasks 20, 24 and 27, `fa85e41f6`, `da5801d3b`, `8e3ee3ee5`; UNAUDITED) requires neither `PAUSE` nor
+`FREEZE`; under `PAUSE` deposits and withdraws are refused while a ragequit stays open and is paid without the receiver
+check `R` (a [CTR-GOV-0017](../decisions/CTR-GOV-0017.md) addition, owner 2026-11-30); `poolExclude` exists on 10 and 11 only
+(`PoolRegulatedMatrix.t.sol`).
 
 <a id="precompile-gas"></a>
 <a id="CTR-ZTH-0015"></a>**CTR-ZTH-0015** — **The verifier forwards `gas()` to the precompiles** (it does not pin the
@@ -1402,6 +1459,33 @@ passes EIP-2537 (`DEPLOY_ZETHER` refuses such a chain before deploying anything)
 refuse a point outside the subgroup ([§9.1](#merged-check)). Never on Hedera (`ZetherLayer` refuses a
 Hedera env; `DEPLOY_ZETHER` refuses a Hedera deploy; the Hedera registry gets no `zether-bls12381`; regression test
 `test/zether/ZetherNoEip2537.t.sol`).
+
+<a id="zether-no-eip2537"></a>**Change (owner 2026-12-21, [ARCH-POS-0046](../decisions/ARCH-POS-0046.md); the
+contracts' refusals and the registry's kind predicate BUILT as above; the name `ZETHER_NO_EIP2537` BUILT on branch
+`pq-kind-path`, `1a14b4d1c` (`script/DeployBase.sol`; `test/ua/UADeploy.t.sol`'s
+`test_kp17_zether_no_eip2537_named` and `test_probeFailureDisables`); UNAUDITED;
+[spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §7).** An EVM chain without EIP-2537
+refuses classical Zether, and no software BLS12-381 verify is built for it: the owner's confirmation under
+[ARCH-POS-0018](../decisions/ARCH-POS-0018.md), for every such chain alike. It covers the UA kind `zether-bls12381`
+(`0x0141`), every Zether token kind and the Zether pool; the other BLS12-381 kinds keep their own rules, and a
+`zether-<family>` on another family's own host functions is not touched.
+
+- **The fork gate comes first.** Every EVM deploy target runs Amsterdam, whose fork carries EIP-2537, and the deploy
+  checks it on the live chain before anything is sent, `FORK_NO_EIP2537`
+  ([NET-EVM-0006](../networks/evm.md#fork-live-gate)'s Change of 2026-12-21). `ZETHER_NO_EIP2537` is the
+  Zether-specific name beside it, for a forge run that still meets a failing probe.
+- **Derived from the live probe.** A chain has EIP-2537 for this rule when `UAPrecompileProbe` passes on it. No list
+  names chains or kinds, and no deploy code reads the profile's `eip2537`, which stays a record.
+- **At the deploy.** `DEPLOY_ZETHER` where the probe does not pass is refused by name, `ZETHER_NO_EIP2537`, before
+  any registry, factory or Zether transaction of the forge run; it replaced the unnamed message built before. The
+  chain step's own creations may already be on chain by then.
+- **The kind follows the same probe (BUILT).** A generation-1 registry holds `zether-bls12381` exactly where the probe
+  passes, `_checkGen1Kinds` requires it under the same result, and only the `DEPLOY_ZETHER` step calls
+  `setTokenKindEnabled` for a Zether token kind. A registry deploy without `DEPLOY_ZETHER` asks for no Zether and is
+  not refused by this name.
+- **The contracts stay the authority.** The deploy checks are extra guards. On a chain without the precompiles the
+  verifier's constructor reverts and a token's `initialize` reverts `VerifierUnsupportedOnThisChain`, whoever enabled
+  the kind (`test/zether/ZetherNoEip2537.t.sol`).
 
 - `OpenFactory.tokenKindEnabled(NORMAL_ZETHER / WRAPPED_ZETHER)` starts `false`; `setTokenKindEnabled` (registrar) is the
   generic gate of every kind (plan 5g-Z2): enabling the Zether kinds is an admin act per chain; creating a `*_ZETHER`
@@ -1465,6 +1549,21 @@ recorded the label stays **UNAUDITED** and client screens show the warning
 ([README](README.md#production-gates-unaudited)); the curve is decided, BLS12-381 only ([CTR-ZTH-0032](#CTR-ZTH-0032)), the
 bn254 line is legacy (`smartcontracts/evm/legacy/ua6/`); gas optimization continues ([§19](#gas-measured)).
 
+- **The pool verifier set (the Zether anonymity design, [ZAP-0009](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0009); BUILT on branch `zether-pool-l2`, the pool's L2
+  plan Tasks 7–11, 9 (`646587132`), 13 (`a63aa2af4`) and 14 (`bacf66124`); UNAUDITED).** A Zether release with the
+  pool property carries a fifth dependency, `deps[ENV_ZETHER_POOL]` (index 4, [CTR-TOK-0029](token-wrappers.md#CTR-TOK-0029)):
+  `ZetherPoolVerifier`, the PLONK / KZG verifier with the commit-and-prove column, its support probe (`isSupportedOnThisChain`,
+  `probeGas`) and the linked key libraries `ZetherPoolKeys` (`ZetherPoolKeysPart0`–`2`, circuits 0–18, generated from the
+  EIP-4844 2^15 sub-transcript `POOL_TRANSCRIPT_SHA256` names). The token's `initialize` recomputes `sha256(keyBytes(id))`
+  for its keys and compares it with `POOL_KEY_DIGESTS(id)` (`PoolKeyDigest`), so the token, not the library's report, is the
+  check. The release's transfer verifier also accepts the two pool deposit `opTag`s (§7); relation, transcript and
+  `proofSystemIdMulti` are unchanged. The deploy publishes the set as `deps[4]` of kinds 2, 3, 10 and 11
+  (`DeployBase._deployZether`, JSON `zether_pool_verifier_set`) after refusing a set that is not the release's: its
+  transcript and, per circuit, `sha256(keyBytes)` and `POOL_KEY_DIGESTS` against the deploy's own pins
+  (`POOL_RELEASE_KEY_DIGESTS`, equal to `keys-release.json`), else `PoolKeyDigest(circuitId)`; and, before anything of the
+  stack is sent, the fit check of the measured pool rows ([§23](#23-anonymity-pool-zetherpool)). BUILT on the branch (the
+  plan's Task 31, `efbcbdb77`; tests `test/zether/ZetherDeploy.t.sol`); the anvil e2e of the release is SPECIFIED.
+
 ## 17. Client decryption and limits
 
 <a id="client-decryption"></a>
@@ -1484,11 +1583,17 @@ a late credit, an unrecorded own spend), the last verified value is the anchor a
 anchor is refused.
 
 Only when the difference also exceeds the bound does the wallet ask for `zether-read-balance` (native,
-`--table-bits` default 24, 20–27, refuses without enough RAM; it reads `acc` through an RPC `eth_call` — the URL through
-curl's stdin (`-q`, ignoring `~/.curlrc`), result `"verified": false` (`"source": "rpc"`), `true` when it matches a `--ct`
-from a second source — or only a pasted ciphertext (`"verified": null`, `"source": "pasted"`); the key only through a
-piped stdin, a terminal is refused, it never leaves the machine). The API accepts numbers `> 2^53 − 1` only as decimal
-strings and returns amounts as strings (beyond JavaScript's `2^53`).
+`--table-bits` default 24, 20–27, refuses without enough RAM; the key only through a piped stdin, a terminal is refused,
+it never leaves the machine). It decrypts only a ciphertext it rebuilt itself from storage words it read as a reading
+layer meeting the requirements of §4.2 of the spec linked below, or reads the holder's own sealed balance-cache box
+(`--cache-box`). `--rpc` takes the nodes the holder names ([ARCH-POS-0015](../decisions/ARCH-POS-0015.md)): failover in the order given by default, or with `--rpc-agree`
+a strict majority returning the same complete read at one block; the URL and body go to curl on its stdin. With `--rpc`
+as well, the cached balance is used only when it checks against the rebuilt `acc` (`accSeq` and `[b]G == C − [x]D`),
+else the rebuilt `acc` is searched by BSGS. A pasted ciphertext (`--ct`) exists only in a build with the test feature
+`hazmat`. The output carries `"source": "rpc"`, `"source": "cache"` (the box alone, no chain read) or `"source": "cache+rpc"`
+(`"source": "pasted"` only under `hazmat`). The reading-layer requirements and the cache box are defined in the
+[no-decryption-oracle spec](../superpowers/specs/2026-11-06-no-decryption-oracle.md) §4.2 and §4.7. The API accepts
+numbers `> 2^53 − 1` only as decimal strings and returns amounts as strings (beyond JavaScript's `2^53`).
 
 | `table_bits` | Memory | Table build (once) | Worst-case search to 2^54 (desktop) |
 |---|---|---|---|
@@ -1502,15 +1607,21 @@ These times are **estimates** from ≈ 0.35 µs per step on a desktop (Android �
 `zether-prover`); the number of search steps is 2^(bound_bits − table_bits), entries 16 bytes.
 
 <a id="balance-cache-key"></a>
-<a id="CTR-ZTH-0024"></a>**CTR-ZTH-0024** — **The client balance-cache key includes the chain**: `chainId:ua:token` (the
-built key is `ua:token`, `clients/clientkeys/src/zether.js:218`); with chain identity it becomes `chain_uid` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)). Test:
+<a id="CTR-ZTH-0024"></a>**CTR-ZTH-0024** — **The client balance-cache key includes the chain**: `chainId:ua:token`; with chain
+identity it becomes `chain_uid` ([NET-ALL-0022](../networks/README.md#NET-ALL-0022)). **Not built:** the built key is
+`ua:token`, in three places that change together as one task: `clients/clientkeys` (`keyOf` in `src/zether.js`, the
+entries `sealBalanceCache` seals), `clients/zether-prover` (`state.rs`, the cache box a command opens) and the reader
+`zether-read-balance` (`--cache-box`); the owner schedules that change separately (2026-12-02). Test:
 two chains with the same token address do not make each other `staleSeq`. The client implementation is
 [CLI-SGN-0010](../clients/signers-clientkeys.md#CLI-SGN-0010).
 
 <a id="schnorr-export"></a>
-<a id="CTR-ZTH-0025"></a>**CTR-ZTH-0025** — **The public `schnorrSign` export takes no caller-chosen nonce `k`** (the built
-`schnorrSign(curve, x, msg, k)` exports `k`); the fixed-`k` path remains only in a test export (vectors). Test: the
-public export does not accept `k`.
+<a id="CTR-ZTH-0025"></a>**CTR-ZTH-0025** — **The public `schnorrSign` export takes no caller-chosen nonce `k`**: it is
+`schnorrSign(curve, x, msg)` and throws on a fourth argument (BUILT, `clients/clientkeys/src/zether.js`; before
+2026-12-05 it was `schnorrSign(curve, x, msg, k)`). The fixed-`k` path is `schnorrSignVectorNonce(curve, x, msg, k)` in
+the vector tooling only (`clients/clientkeys/scripts/zether-vector-nonce.mjs`, read by the vector test and generator; not
+in `src/` and not in the shipped keys bundle; core-l0 audit cx F-6, F-10, D-17). Test: the public export does not
+accept `k`.
 
 <a id="limits"></a>
 
@@ -1692,7 +1803,7 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
 </details>
 
 - **Per extra recipient** (slope M = 1 → 8, auditor on): bn254 Compact ≈ 1.57 M, BUNDLE ≈ 1.71 M (NONE ≈ 1.53 M, retired);
-  BLS12-381 Compact ≈ 1.84 M, BUNDLE ≈ 2.16 M (NONE ≈ 1.80 M, retired) — against ≈ 3.35 M / 3.97 M for another separate transfer.
+  BLS12-381 Compact ≈ 0.75 M, BUNDLE ≈ 0.97 M of regular gas (2026-12-28) — against ≈ 3.35 M / 2.70 M for another separate transfer.
 - **What P3b added** (against P3): the commit-reveal memo +72 k at M = 1, +274 k at M = 8 (either curve: storage); the
   salt in a stored `R` +26 k (one slot); the 480-byte header and the salt in calldata ≈ +3 k.
 - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-0042](#CTR-ZTH-0042)).
@@ -1715,7 +1826,7 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
 
   The record adds ≈ 13–16 k REGULAR gas (the CREATE; the BLS12-381 rows of the prover's table are measured with it,
   `HASH_RECORD_GAS` = 17,000 rides on the legacy bn254 rows only) and ≈ 1.19 M (M = 1) to 8.04 M (M = 8) STATE gas (≈ 1,560–1,810 per stored byte of `R`, the new data contract included): state gas is not
-  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 40 M, §19 above). Auditor out, M = 1 / 8:
+  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 60 M, §19 above). Auditor out, M = 1 / 8:
   regular 3,573,473 → 3,586,271 / 15,034,712 → 15,050,840, state 2,056,320 → 3,245,130 / 10,477,440 → 18,520,650. BUNDLE
   is unchanged (its `bytes` was already state). Commit-reveal is still the cheaper form in regular gas, and now the dearer
   one only by its memo in state gas at small `M`; the cost buys the ciphertext rule (the receiver and the auditor no
@@ -1730,73 +1841,103 @@ BUNDLE token (the `NONE` form, `mtxConfidentialTransferNoBundle`, is retired: re
   (refund 58,080), `register` of a Zether UA 205,514 / 1,545,300, wrap-shield 246,991 / 1,077,120. The regular gas is
   within ~2 % of the "auditor out" rows below (8,493,722 and 5,479,837: every leg fresh, a beneficiary); the state gas is
   lower by the legs already credited.
-- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3), re-measured 2026-10-27 on the `…/v3` code (controller; CTR-ZTH-0034):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic 21,000, the calldata floor, execution); EIP-8037 state gas (new slots 97,920 each, code 1,530 per byte: every recipient's first credit, the SSTORE2 record) comes on top, so the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from the prover's table. Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`, run log `smartcontracts/evm/runs/2026-10-27-zether-gas-v3.txt`): each call its own transaction (forge `isolate`: cold accounts and slots, calldata floor EIP-7623 / EIP-7976), inner fee paid, every account's first credit, limit 2^24 + 40 M; `vm.lastCallGas()` reports the regular gas (`gasTotalUsed`) and the state gas (`gasStateUsed`) apart. Forge gas is deterministic. The prover's `gas_limits` hold the REGULAR column (BLS12-381), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772 gas; 16,609,444), naming the cheaper forms that fit (controller ruling, pending the owner). Forge does not enforce the regular cap on a transaction above it, so `test_edge_*` settles every form's largest `M` (direct and relayed, auditor on and out) at 2^24 + 40 M and asserts its reported regular gas is within the cap less the margin. The 1/64 holdbacks of the clone → implementation → `ZetherLib` → verifier frames (and `mtxExecute`'s two more) fall on the verifier call, which comes early; the binding constraint is the total, so the margin is the only allowance for them. **State gas has no field in the prover API**: wallets take the gas limit from `eth_estimateGas`; the state column below is the figure to expect (it grows ≈ 2.15 M per recipient, 97,920 per slot, and is ≈ 1.2 × the regular gas at M = 8). Largest `M` (direct / relayed), regular gas at that `M` and at `M + 1`, and the state gas at `M`:
+- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3), re-measured 2026-12-28 at `52b4de116` (the later `911ca85a4` moves a transfer by hundreds of gas at most, no `M` with it) with every transfer's origin and credit references in state (PFS-0001, PFS-0002; CTR-ZTH-0034; before, 2026-12-26, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt`):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic 21,000, the calldata floor, execution); EIP-8037 state gas (new slots 97,920 each, code 1,530 per byte: every recipient's first credit, the SSTORE2 record) comes on top, so the transaction's gas LIMIT is larger and comes from `eth_estimateGas`, never from the prover's table. Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=true`, run log `smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt`): each call its own transaction (forge `isolate`: cold accounts and slots, calldata floor EIP-7623 / EIP-7976), inner fee paid, every account's first credit, limit 2^24 + 60 M; `vm.lastCallGas()` reports the regular gas (`gasTotalUsed`) and the state gas (`gasStateUsed`) apart. Forge gas is deterministic. The prover's `gas_limits` hold the REGULAR column (BLS12-381), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772 gas; 16,609,444), naming the cheaper forms that fit (controller ruling, pending the owner). Forge does not enforce the regular cap on a transaction above it, so `test_edge_*` settles every form's largest `M` (direct and relayed, auditor on and out) at 2^24 + 60 M and asserts its reported regular gas is within the cap less the margin. The 1/64 holdbacks of the clone → implementation → `ZetherLib` → verifier frames (and `mtxExecute`'s two more) fall on the verifier call, which comes early; the binding constraint is the total, so the margin is the only allowance for them. **State gas has no field in the prover API and its table does not hold it**: a transfer the prover builds may still be over the block gas limit (regular + state), which the SDK checks against the block's limit ([CLI-SDK-0042](../clients/scaas-sdk.md#CLI-SDK-0042)) and any other sender by `eth_estimateGas`, which gives the gas limit too; the state column below is the figure to expect (it grows ≈ 2.3 M per recipient, a bundle with the auditor ≈ 3.1 M; 97,920 per slot). Sixteen recipients are the statement's own bound (`MAX_RECIPIENTS`), so a form that fits there has no `M + 1`. The bundle with the auditor stops at 14, direct and relayed: at 15 it takes 16,650,761 and 16,812,229, over the cap less the margin by 41,317 and 202,785. Largest `M` (direct / relayed), regular gas at that `M` and at `M + 1`, and the state gas at `M`:
 
 | Curve | Form | Aud. | max `M` | regular at max | regular at max + 1 | state at max |
 |---|---|---|---|---|---|---|
-| BLS12-381 | Compact | on | 8 / 8 | 15,746,755 / 15,845,170 | 17,478,898 / 17,582,157 | 18,520,650 / 18,716,490 |
-| BLS12-381 | Compact | out | 8 / 8 | 15,050,888 / 15,149,411 | 16,690,653 / 16,793,840 | 18,520,650 / 18,716,490 |
-| BLS12-381 | BUNDLE | on | 7 / 7 | 15,539,766 / 15,633,050 | 17,493,789 / 17,591,776 | 22,032,000 / 22,227,840 |
-| BLS12-381 | BUNDLE | out | 8 / 8 | 16,157,755 / 16,255,778 | 17,941,923 / 18,044,925 | 18,800,640 / 18,996,480 |
+| BLS12-381 | Compact | on | 16 / 16 | 14,173,578 / 14,344,535 | — / — | 37,615,050 / 37,810,890 |
+| BLS12-381 | Compact | out | 16 / 16 | 13,948,497 / 14,119,854 | — / — | 37,615,050 / 37,810,890 |
+| BLS12-381 | BUNDLE | on | 14 / 14 | 15,622,911 / 15,776,567 | 16,650,761 / 16,812,229 | 44,749,440 / 44,945,280 |
+| BLS12-381 | BUNDLE | out | 16 / 16 | 16,180,347 / 16,349,783 | — / — | 38,482,560 / 38,678,400 |
 
-Before (Osaka minimum gas limits, predating `…/v3` and the regular / state split; not comparable gas-for-gas): Compact on 7 / 7, out 8 / 7, BUNDLE on 6 / 6, out 7 / 6. The largest total transaction (regular + state) is BUNDLE with the auditor, M = 7, relayed: 15.6 M + 22.2 M = 37.9 M. Per `M`, regular and state gas:
+**The SDK's own check** ([CLI-SDK-0042](../clients/scaas-sdk.md#CLI-SDK-0042)) holds the quote's figure, without a margin, to the caps before the proof. With the reference rows, a regular cap of 2^24 and a block gas limit of 60,000,000 it refuses no transfer up to the rows' largest measured count, 16 legs, in either form; the prover's table above still refuses a BUNDLE with the auditor past 14.
 
-<details><summary>Per-<code>M</code> regular and state gas, BLS12-381 (2026-10-27)</summary>
+Before, of 2026-12-26 (no origin, no index): the same but BUNDLE with the auditor 15 / 14; a transfer now takes 27 k more regular gas at `M` = 1 and ≈ 12.5 k more per further recipient, and 195,840 + 97,920 per further recipient more state gas. Of 2026-10-27: Compact 8 / 8 with or without the auditor, BUNDLE on 7 / 7, out 8 / 8 (Osaka minimum gas limits, before the regular / state split, not comparable gas-for-gas: Compact on 7 / 7, out 8 / 7, BUNDLE on 6 / 6, out 7 / 6). The largest total transaction (regular + state) is BUNDLE with the auditor, M = 14, relayed: 15.8 M + 44.9 M = 60.7 M. Per `M`, regular and state gas:
+
+<details><summary>Per-<code>M</code> regular and state gas, BLS12-381 (2026-12-28)</summary>
 
 **Compact, auditor on** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,668,948 | 3,245,130 | 3,739,409 | 3,440,970 |
-| 2 | 5,395,844 | 5,497,290 | 5,469,533 | 5,693,130 |
-| 3 | 7,112,613 | 7,651,530 | 7,189,978 | 7,847,370 |
-| 4 | 8,832,001 | 9,805,770 | 8,913,154 | 10,001,610 |
-| 5 | 10,553,767 | 11,960,010 | 10,638,882 | 12,155,850 |
-| 6 | 12,280,288 | 14,114,250 | 12,369,693 | 14,310,090 |
-| 7 | 14,017,143 | 16,366,410 | 14,110,830 | 16,562,250 |
-| 8 | 15,746,755 | 18,520,650 | 15,845,170 | 18,716,490 |
-| 9 | 17,478,898 | 20,674,890 | 17,582,157 | 20,870,730 |
+| 1 | 2,626,065 | 3,440,970 | 2,705,673 | 3,636,810 |
+| 2 | 3,362,110 | 5,791,050 | 3,445,757 | 5,986,890 |
+| 3 | 4,091,796 | 8,043,210 | 4,179,691 | 8,239,050 |
+| 4 | 4,827,420 | 10,295,370 | 4,920,076 | 10,491,210 |
+| 5 | 5,569,033 | 12,547,530 | 5,666,842 | 12,743,370 |
+| 6 | 6,318,842 | 14,799,690 | 6,421,651 | 14,995,530 |
+| 7 | 7,082,300 | 17,149,770 | 7,190,699 | 17,345,610 |
+| 8 | 7,842,312 | 19,401,930 | 7,956,706 | 19,597,770 |
+| 9 | 8,607,984 | 21,654,090 | 8,728,478 | 21,849,930 |
+| 10 | 9,392,184 | 24,004,170 | 9,518,973 | 24,200,010 |
+| 11 | 10,170,612 | 26,256,330 | 10,303,962 | 26,452,170 |
+| 12 | 10,955,834 | 28,508,490 | 11,096,064 | 28,704,330 |
+| 13 | 11,747,167 | 30,760,650 | 11,894,660 | 30,956,490 |
+| 14 | 12,557,351 | 33,110,730 | 12,712,242 | 33,306,570 |
+| 15 | 13,361,937 | 35,362,890 | 13,524,745 | 35,558,730 |
+| 16 | 14,173,578 | 37,615,050 | 14,344,535 | 37,810,890 |
 
 **Compact, auditor out** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,586,211 | 3,245,130 | 3,656,636 | 3,440,970 |
-| 2 | 5,229,117 | 5,497,290 | 5,302,974 | 5,693,130 |
-| 3 | 6,860,942 | 7,651,530 | 6,938,139 | 7,847,370 |
-| 4 | 8,493,722 | 9,805,770 | 8,574,923 | 10,001,610 |
-| 5 | 10,128,010 | 11,960,010 | 10,213,185 | 12,155,850 |
-| 6 | 11,765,713 | 14,114,250 | 11,854,974 | 14,310,090 |
-| 7 | 13,412,496 | 16,366,410 | 13,506,363 | 16,562,250 |
-| 8 | 15,050,888 | 18,520,650 | 15,149,411 | 18,716,490 |
-| 9 | 16,690,653 | 20,674,890 | 16,793,840 | 20,870,730 |
+| 1 | 2,615,376 | 3,440,970 | 2,695,030 | 3,636,810 |
+| 2 | 3,342,939 | 5,791,050 | 3,426,935 | 5,986,890 |
+| 3 | 4,063,490 | 8,043,210 | 4,151,797 | 8,239,050 |
+| 4 | 4,789,327 | 10,295,370 | 4,882,171 | 10,491,210 |
+| 5 | 5,520,060 | 12,547,530 | 5,617,857 | 12,743,370 |
+| 6 | 6,257,954 | 14,799,690 | 6,361,175 | 14,995,530 |
+| 7 | 7,008,896 | 17,149,770 | 7,117,651 | 17,345,610 |
+| 8 | 7,755,211 | 19,401,930 | 7,870,062 | 19,597,770 |
+| 9 | 8,506,597 | 21,654,090 | 8,627,302 | 21,849,930 |
+| 10 | 9,275,921 | 24,004,170 | 9,402,866 | 24,200,010 |
+| 11 | 10,038,223 | 26,256,330 | 10,171,951 | 26,452,170 |
+| 12 | 10,806,704 | 28,508,490 | 10,947,270 | 28,704,330 |
+| 13 | 11,580,310 | 30,760,650 | 11,728,038 | 30,956,490 |
+| 14 | 12,371,841 | 33,110,730 | 12,527,093 | 33,306,570 |
+| 15 | 13,157,027 | 35,362,890 | 13,320,299 | 35,558,730 |
+| 16 | 13,948,497 | 37,615,050 | 14,119,854 | 37,810,890 |
 
 **BUNDLE, auditor on** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,866,396 | 3,818,880 | 3,936,711 | 4,014,720 |
-| 2 | 5,806,396 | 6,854,400 | 5,880,167 | 7,050,240 |
-| 3 | 7,748,737 | 9,889,920 | 7,825,701 | 10,085,760 |
-| 4 | 9,693,084 | 12,925,440 | 9,773,852 | 13,121,280 |
-| 5 | 11,639,701 | 15,960,960 | 11,724,153 | 16,156,800 |
-| 6 | 13,588,563 | 18,996,480 | 13,677,358 | 19,192,320 |
-| 7 | 15,539,766 | 22,032,000 | 15,633,050 | 22,227,840 |
-| 8 | 17,493,789 | 25,067,520 | 17,591,776 | 25,263,360 |
+| 1 | 2,822,981 | 4,014,720 | 2,902,334 | 4,210,560 |
+| 2 | 3,772,216 | 7,148,160 | 3,855,590 | 7,344,000 |
+| 3 | 4,726,774 | 10,281,600 | 4,814,670 | 10,477,440 |
+| 4 | 5,687,386 | 13,415,040 | 5,779,740 | 13,610,880 |
+| 5 | 6,653,399 | 16,548,480 | 6,750,666 | 16,744,320 |
+| 6 | 7,625,855 | 19,681,920 | 7,728,139 | 19,877,760 |
+| 7 | 8,603,912 | 22,815,360 | 8,711,835 | 23,011,200 |
+| 8 | 9,588,215 | 25,948,800 | 9,701,881 | 26,144,640 |
+| 9 | 10,578,422 | 29,082,240 | 10,697,840 | 29,278,080 |
+| 10 | 11,574,514 | 32,215,680 | 11,700,678 | 32,411,520 |
+| 11 | 12,577,143 | 35,349,120 | 12,709,664 | 35,544,960 |
+| 12 | 13,586,111 | 38,482,560 | 13,725,229 | 38,678,400 |
+| 13 | 14,601,441 | 41,616,000 | 14,747,620 | 41,811,840 |
+| 14 | 15,622,911 | 44,749,440 | 15,776,567 | 44,945,280 |
+| 15 | 16,650,761 | 47,882,880 | 16,812,229 | 48,078,720 |
 
 **BUNDLE, auditor out** (regular / state gas; `M` past the cap less the margin, 16,609,444, is refused):
 
 | `M` | direct regular | direct state | relayed regular | relayed state |
 |---|---|---|---|---|
-| 1 | 3,703,599 | 3,035,520 | 3,774,010 | 3,231,360 |
-| 2 | 5,479,837 | 5,287,680 | 5,553,524 | 5,483,520 |
-| 3 | 7,256,826 | 7,539,840 | 7,333,778 | 7,735,680 |
-| 4 | 9,034,673 | 9,792,000 | 9,115,525 | 9,987,840 |
-| 5 | 10,813,764 | 12,044,160 | 10,898,552 | 12,240,000 |
-| 6 | 12,593,845 | 14,296,320 | 12,682,676 | 14,492,160 |
-| 7 | 14,375,144 | 16,548,480 | 14,468,428 | 16,744,320 |
-| 8 | 16,157,755 | 18,800,640 | 16,255,778 | 18,996,480 |
-| 9 | 17,941,923 | 21,052,800 | 18,044,925 | 21,248,640 |
+| 1 | 2,732,232 | 3,231,360 | 2,811,811 | 3,427,200 |
+| 2 | 3,593,141 | 5,581,440 | 3,676,803 | 5,777,280 |
+| 3 | 4,458,711 | 7,931,520 | 4,546,610 | 8,127,360 |
+| 4 | 5,329,060 | 10,281,600 | 5,421,672 | 10,477,440 |
+| 5 | 6,204,253 | 12,631,680 | 6,301,852 | 12,827,520 |
+| 6 | 7,084,803 | 14,981,760 | 7,187,471 | 15,177,600 |
+| 7 | 7,970,347 | 17,331,840 | 8,078,478 | 17,527,680 |
+| 8 | 8,861,173 | 19,681,920 | 8,975,051 | 19,877,760 |
+| 9 | 9,757,049 | 22,032,000 | 9,876,804 | 22,227,840 |
+| 10 | 10,658,098 | 24,382,080 | 10,784,531 | 24,577,920 |
+| 11 | 11,564,913 | 26,732,160 | 11,697,421 | 26,928,000 |
+| 12 | 12,477,176 | 29,082,240 | 12,616,430 | 29,278,080 |
+| 13 | 13,394,262 | 31,432,320 | 13,541,003 | 31,628,160 |
+| 14 | 14,317,364 | 33,782,400 | 14,470,965 | 33,978,240 |
+| 15 | 15,245,919 | 36,132,480 | 15,407,589 | 36,328,320 |
+| 16 | 16,180,347 | 38,482,560 | 16,349,783 | 38,678,400 |
 
 </details>
 
@@ -1814,7 +1955,7 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 </details>
 
 - **Per extra recipient** (slope M = 1 → 8, auditor on): bn254 Compact ≈ 1.57 M, BUNDLE ≈ 1.71 M (NONE ≈ 1.53 M, retired);
-  BLS12-381 Compact ≈ 1.84 M, BUNDLE ≈ 2.16 M (NONE ≈ 1.80 M, retired) — against ≈ 3.35 M / 3.97 M for another separate transfer.
+  BLS12-381 Compact ≈ 0.75 M, BUNDLE ≈ 0.97 M of regular gas (2026-12-28) — against ≈ 3.35 M / 2.70 M for another separate transfer.
 - **What P3b added** (against P3): the commit-reveal memo +72 k at M = 1, +274 k at M = 8 (either curve: storage); the
   salt in a stored `R` +26 k (one slot); the 480-byte header and the salt in calldata ≈ +3 k.
 - **The auditor scan:** the multi cells carry ≈ 1 k per leg for the `C_aud` scan that picks `Y_a` ([CTR-ZTH-0042](#CTR-ZTH-0042)).
@@ -1837,21 +1978,15 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 
   The record adds ≈ 13–16 k REGULAR gas (the CREATE; the BLS12-381 rows of the prover's table are measured with it,
   `HASH_RECORD_GAS` = 17,000 rides on the legacy bn254 rows only) and ≈ 1.19 M (M = 1) to 8.04 M (M = 8) STATE gas (≈ 1,560–1,810 per stored byte of `R`, the new data contract included): state gas is not
-  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 40 M, §19 above). Auditor out, M = 1 / 8:
+  counted against the 2^24 cap, but a sender's gas limit must cover it (`ZetherGasLimit` `test_edge_*` settle every largest `M` at 2^24 + 60 M, §19 above). Auditor out, M = 1 / 8:
   regular 3,573,473 → 3,586,271 / 15,034,712 → 15,050,840, state 2,056,320 → 3,245,130 / 10,477,440 → 18,520,650. BUNDLE
   is unchanged (its `bytes` was already state). Commit-reveal is still the cheaper form in regular gas, and now the dearer
   one only by its memo in state gas at small `M`; the cost buys the ciphertext rule (the receiver and the auditor no
   longer depend on logs or calldata).
 - **Leaving the auditor out** (OPTIONAL only) saves E6 per leg (bn254 ≈ 27–28 k, BLS12-381 ≈ 41–45 k) and, where the
   record is stored, the zero `C_aud` words: single −68 k / −122 k, BUNDLE M = 8 −405 k / −1.0 M (bn254 / BLS12-381).
-- **EIP-7825 under Amsterdam (EIP-8037, EIP-7976; review C3-3):** 2^24 = 16,777,216 caps a transaction's REGULAR gas (intrinsic, calldata floor, execution); state gas (new slots 97,920 each, code 1,530 per byte) comes on top, so the gas LIMIT is larger and comes from `eth_estimateGas`. The largest admitted cells need 21.4 M to 34.3 M in total (BLS12-381, `ZetherGasLimit` `test_edge_*` settle at a 36 M limit). The per-`M` columns below were measured on Osaka (one gas dimension) before the audited `…/v3` legs; read them as the bound on a transfer's REGULAR gas (the safe side: a cell one past an edge may fit under Amsterdam and is still refused); a re-measurement with a regular / state split is a gas run on the owner's go. The cells above are gas used; a transaction needs a higher limit. The clone runs clone → implementation → `ZetherLib` → verifier, and frames that hold back 1/64 of their gas (EIP-150) put the gas needed ≈ 3 % above the gas used (cold); `mtxExecute` adds the envelope and two more such frames (≈ 6 %). Measured (`ZetherGasLimit.t.sol`, `ZETHER_GAS_PROBE=1`): each call its own transaction (forge `isolate`: cold accounts and slots, 21,000 + calldata with the calldata floor: EIP-7623, EIP-7976 under Amsterdam), binary search on the gas limit, inner fee paid, every account's first credit. The prover keeps these limits per `M` (`gas_limits`), takes the relayed column when the request carries an `envelopeBinding`, and refuses a build over the cap less a 1 % margin (167,772), naming the cheaper forms that fit (controller ruling, pending the owner); `test_edge_*` sends every largest `M` at a limit of 36 M (the regular cap 2^24 is the EVM's, inside it). Largest `M`, and the minimum gas limit at that `M` and at `M + 1`, direct / relayed:
-
-| Curve | Form | Aud. | max `M` | limit at max | limit at max + 1 |
-|---|---|---|---|---|---|
-| BLS12-381 | Compact | on | 7 / 7 | 15,076,920 / 15,615,982 | 16,924,647 / 17,525,754 |
-| BLS12-381 | Compact | out | 8 / 7 | 16,563,056 / 15,290,789 | 18,365,576 / 17,153,058 |
-| BLS12-381 | BUNDLE | on | 6 / 6 | 15,188,797 / 15,728,743 | 17,372,899 / 17,985,178 |
-| BLS12-381 | BUNDLE | out | 7 / 6 | 16,482,217 / 14,941,807 | 18,539,733 / 17,066,376 |
+- **EIP-7825 under Amsterdam:** the largest `M` of each form and the regular and state gas per `M` are above (re-measured 2026-12-28); the rows before the
+  regular / state split are kept for bn254 alone.
 
 <details><summary>Legacy bn254 rows (minimum gas limits as measured on Osaka before UA-6; <code>legacy/ua6/</code>; not re-measured: no bn254 verifier is deployed any more, and the prover keeps them with its <code>HASH_RECORD_GAS</code> stop-gap on compact)</summary>
 
@@ -1868,8 +2003,8 @@ Before (Osaka minimum gas limits, predating `…/v3` and the regular / state spl
 - **Prover** (release `zether-cli proveTransferMulti`, one process per call; median of 3 on the SCaaS testnet host, AMD
   Ryzen 5 7235HS): bn254 single 74 ms, M = 1/2/4/8 = 75 / 114 / 181 / 322 ms; BLS12-381 single 162 ms, M = 1/2/4/8 =
   159 / 231 / 361 / 660 ms.
-- **After the metatx split (T8, measured 2026-10-27, `ZETHER_GAS_PROBE=1`, `smartcontracts/evm/runs/2026-10-27-metatx-split-zether-probe.txt`):** the direct rows are unchanged to the gas; the relayed BLS12-381 rows rose by +8.2 k to +8.7 k (M=1 3,739,409 to 3,747,629; M=8 15,845,170 to 15,853,660; M=9 17,582,157 to 17,590,811; no auditor M=1 3,656,636 to 3,664,904, M=9 16,793,840 to 16,802,362), 0.05 to 0.22 %, inside the 1 % margin (167,772 gas). No row crosses CAP - MARGIN = 16,609,444, so every `max_recipients` is unchanged and the table rows were not re-pinned; the relayed rows above are now that much below the measured figures (still inside `GAS_MARGIN`).
-- **`uaExecute` relay (review C3-2):** the relayed column is the `mtxExecute` one; `_uaAuthorize` adds the UA signer kind's verify cap on top (`fndsa512` 2.5 M, `mldsa65` 5.95 M on a chain without the precompile, `mldsa87` 0.25 M on its precompile, a provisional estimate, [CTR-UA-0039](accounts.md#CTR-UA-0039); `fndsa1024` 5.25 M, provisional, [CTR-UA-0040](accounts.md#CTR-UA-0040); [accounts.md](accounts.md)). ESTIMATES from those caps, not measured with the audited `…/v3` legs (a gas run on the owner's go). The prover **requires** `uaSigner` on every relayed `proveTransferMulti` (`"ecdsa"` = the `mtxExecute` envelope, adds 0; `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"ed25519"` | `"p256"` | `"webauthn-p256"` = `uaExecute` with that kind's gen-1 cap from [accounts.md](accounts.md) verify-cap table, lines 1440-1455: 2.5 M / 5.95 M / 4.25 M / 1.4 M / 0.21 M / 0.4 M / 0.4 M, estimates), or a numeric `uaSignerGas` for any other kind (an `msig`: Σ of its members' caps) and refuses a relayed build without it; it counts the kind's cap: BLS12-381 compact with the auditor at M = 7 is 15.6 M relayed and about 18.1 M through an `fndsa512` UA, so it is refused. A chain with a precompile verifies for far less: the cap is a documented over-estimate there (no per-chain logic). CTR-ZTH-0038 / §19 cover the `mtxExecute` path only.
+- **After the metatx split (T8, measured 2026-10-27, `ZETHER_GAS_PROBE=1`, `smartcontracts/evm/runs/2026-10-27-metatx-split-zether-probe.txt`):** the direct rows are unchanged to the gas; the relayed BLS12-381 rows rose by +8.2 k to +8.7 k (M=1 3,739,409 to 3,747,629; M=8 15,845,170 to 15,853,660; M=9 17,582,157 to 17,590,811; no auditor M=1 3,656,636 to 3,664,904, M=9 16,793,840 to 16,802,362), 0.05 to 0.22 %, inside the 1 % margin (167,772 gas). No row crosses CAP - MARGIN = 16,609,444, so every `max_recipients` is unchanged and the table rows were not re-pinned; the relayed rows of that day were that much below the measured figures (inside `GAS_MARGIN`); the re-measurement of 2026-12-26 above holds it.
+- **`uaExecute` relay (review C3-2):** the relayed column is the `mtxExecute` one; `_uaAuthorize` adds the UA signer kind's verify cap on top (`fndsa512` 2.5 M, `mldsa65` 5.95 M on a chain without the precompile, `mldsa87` 0.25 M on its precompile, a provisional estimate, [CTR-UA-0039](accounts.md#CTR-UA-0039); `fndsa1024` 5.25 M, provisional, [CTR-UA-0040](accounts.md#CTR-UA-0040); [accounts.md](accounts.md)). ESTIMATES from those caps, not measured with the audited `…/v3` legs (a gas run on the owner's go). The prover **requires** `uaSigner` on every relayed `proveTransferMulti` (`"ecdsa"` = the `mtxExecute` envelope, adds 0; `"fndsa512"` | `"mldsa65"` | `"mldsa44"` | `"slhdsa128s"` | `"ed25519"` | `"p256"` | `"webauthn-p256"` = `uaExecute` with that kind's gen-1 cap from [accounts.md](accounts.md) verify-cap table, lines 1440-1455: 2.5 M / 5.95 M / 4.25 M / 1.4 M / 0.21 M / 0.4 M / 0.4 M, estimates), or a numeric `uaSignerGas` for any other kind (an `msig`: Σ of its members' caps) and refuses a relayed build without it; it counts the kind's cap: a BLS12-381 bundle with the auditor at M = 14 is 15.6 M relayed and about 18.1 M through an `fndsa512` UA, so it is refused. A chain with a precompile verifies for far less: the cap is a documented over-estimate there (no per-chain logic). CTR-ZTH-0038 / §19 cover the `mtxExecute` path only.
 
 **(b) Disclosure** (`ZetherDisclosure.verifyTransferAmount`, `test_gasDisclose*`): an on-chain call from a contract
 (`Escrow3P.measure`: `token.disclosure()`, then `gasleft()` around the call), every opening true, on the real leg
@@ -1906,7 +2041,7 @@ measurement with `R` passed in).
   (the commitment, the memo + calldata) was the cheaper on-chain check at large `M`; now `R` is one SSTORE2 data contract read with EXTCODECOPY (M = 8: 94.5 k against BUNDLE's 438.8 k). Off chain (`eth_call`) every kind is free.
 
 **Sizes** (`forge build --sizes`, runtime bytes, optimizer 200 runs; the ceiling is 65,536 B under Amsterdam, EIP-7954, with
-`size-baseline.json` as a ratchet):
+`size-baseline/` as a ratchet):
 
 | Contract | Before [CTR-ZTH-0094](#CTR-ZTH-0094) (main `db9f9d86`) | After (branch `zether-lib`) |
 |---|---|---|
@@ -1948,27 +2083,40 @@ storage (one merged MSM is built, [CTR-ZTH-0053](#CTR-ZTH-0053), not re-measured
 
 Common format: JSON, numbers as hex strings `0x…` (32-byte scalars, points in the encoding above), bytes as `0x…`.
 
-Exported by the contracts (`smartcontracts/test/vectors/zether/`):
+Exported by the contracts (`smartcontracts/evm/test/vectors/zether/`, written by `kat.py` there):
 
-- `generators_bn254.json`, `generators_bls12381.json`: `{ "curve", "proofSystemId", "h", "U", "G": [64], "H": [64],
-  "blobKeccak" }`.
+- `generators_bls12381.json`: `{ "curve", "proofSystemId", "h", "U", "G": [64], "H": [64], "blobKeccak" }`.
 - `transcript.json`: `{ "cases": [ { "ops": [ {"absorb": label, "data": hex} | {"challenge": label, "curve": c} … ],
   "states": [st after each op], "challenges": [scalar] } ] }` + `hashToScalar` cases `{seed, bn254, bls12381}`.
-- `schnorr_{bn254,bls12381}.json`: `{ "x", "Y", "msg", "k", "R", "e", "z", "sig" }`.
+- `schnorr_bls12381.json`: `{ "x", "Y", "msg", "k", "R", "e", "z", "sig" }`.
+- `curve_misc.json`: `{ "blsNonSubgroup", "bn254G2Sk", "bn254G2Pk" }`.
+- **Legacy (bn254):** `generators_bn254.json`, `schnorr_bn254.json` and the `bn254` cases of `transcript.json`; the prover
+  reads them only under its feature `bn254` (default off; bn254 left the contracts in UA-6).
 
-Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcontracts/test/vectors/zether/s3/`):
+Exported by the prover (`clients/zether-prover/vectors/`, copied into `smartcontracts/evm/test/vectors/zether/s3/`):
 
-- `transfer_{bn254,bls12381}.json`: `{ "curve", "statement", "proof", "payload", "witness":
+- `transfer_bls12381.json`: `{ "curve", "statement", "proof", "payload", "witness":
   {"x","v","s","b","bPrime","gammaV","gammaB"}, "expect": true }` — the statement as above with any chainId/token (the
-  verifier reads them only through the transcript).
-- `burn_{bn254,bls12381}.json`: as above, witness `{"x","b","amount","bPrime","gammaB"}`.
-- `transfer_multi_{curve}.json`: as `transfer`, plus `"mode"`, `"bundles"`, `"memo"`, witness `"v"`, `"t"` (the auditor
-  randomness per leg, review C0-1), `"gammaV"` lists.
-- `schnorr_{curve}.json` (cross-checked with the contracts' own), `disclosure_{curve}.json`:
+  verifier reads them only through the transcript); `transfer_noaud_bls12381.json` the same with the auditor off.
+- `burn_bls12381.json`: as above, witness `{"x","b","amount","bPrime","gammaB"}`.
+- `transfer_multi_bls12381.json`: as `transfer`, plus `"mode"`, `"bundles"`, `"memo"`, witness `"v"`, `"t"` (the auditor
+  randomness per leg, review C0-1), `"gammaV"` lists; `transfer_multi_noaud_bls12381.json` the same with the auditor off.
+- `schnorr_bls12381.json` (cross-checked with the contracts' own), `disclosure_bls12381.json`:
   `{ "entryRef","chainId","token","amount","kind","Yt","Cout","Dout","Ya","Caud","Daud","opening" }` (`Daud` = `D_aud_j`;
   the single format's is `D_out`).
+- `transcript_s3.json` (`{ "cases" }`), `envelope.json`, `r33_keys.json`, `r33_inputs.json` (the key derivation of §22
+  and the registration PoP).
 - `v2/`: the last `…/v2` transfer, multi-recipient and burn vectors, kept so that the `…/v3` verifiers' refusal of them is
   tested (`ZetherS3Vectors.test_v2ProofRefused`, the prover's `v2_vectors_refused`).
+- `legacy/` (backup of superseded vectors, not current): `ua6/` holds the bn254 transfer, multi-recipient, burn,
+  disclosure and Schnorr vectors (feature `bn254`, default off), beside `ua8/` and `typed-signing/`; the contracts'
+  `s3/legacy/` holds `ua8/` and `typed-signing/` only. The contracts' `s3/weak-fs/` holds the refusal fixtures of §14. The prover's `s2/` is its copy
+  of the contracts' `kat.py` files (`tests/s2_crosscheck.rs`).
+
+In `smartcontracts/vectors/zether/` (cross-language rows): `state.json` (storage words of a token, written by
+`test/zether/ZetherStateVectors.t.sol`; its `epochs` section holds the shared auditor's entries and a listed auditor's) and
+`auditor_pop.json` (the auditor's proofs of possession over `AuditorConsent` and `AuditorListConsent`, and the binding word of
+a direct payment that names its auditor; written by `zether-cli auditor-pop`).
 
 The contracts check: a correct vector ⇒ `verifyTransfer/verifyBurn == true`; flipping any bit of proof/statement ⇒
 `false` or revert. Since `n_v = 64` the transfer/disclosure vectors carry a balance of `2^44 + 10^6` and an amount of
@@ -2009,6 +2157,9 @@ interface IZetherToken is IERC20MetaTx {  // target; built (P3): standalone, the
     function disclosure() external view returns (ITransferDisclosure);   // implementation immutable (CTR-ZTH-0043)
     function transferEntry(bytes32 entryRef) external view returns (bytes memory R);   // R from state (inline or SSTORE2), empty if unknown
     function transferMemo(bytes32 entryRef) external view returns (bytes memory);       // commit-reveal sender memo (CTR-ZTH-0050)
+    function creditAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 ref); // PFS-0001, PFS-0007: the `entryRef` of the transfer, or the nullifier of the pool payout, behind a credit (`entryOrigin` has a sender, or `poolNullifier` a kind); 0 for a shield
+    function shieldAt(ZetherTypes.UA account, uint64 pendingSeq) external view returns (bytes32 payer, uint64 amount, uint64 blockNumber); // PFS-0008: a shield's record; 0 for a transfer
+    function entryOrigin(bytes32 entryRef) external view returns (bytes32 fromUA, uint64 counter); // PFS-0002: who paid, at which counter
     function totalShielded() external view returns (uint256);
     function registered(ZetherTypes.UA account) external view returns (bool);
     function accountState(ZetherTypes.UA account) external view returns (AccountState memory);
@@ -2075,6 +2226,9 @@ Keys: the confidential key `x` is derived from the same 24-word seed on a separa
 `m/12381/<coin>/<account>/7`; bn254 EIP-2333-style with salt `"SCAAS-ZETHER-BN254-v1"` on `m/254/<coin>/<account>/7`;
 `<use> = 8` reserved for viewing/disclosure keys; `x` never equals a signing scalar of the same seed and never leaves the
 device (the client seals it with `sealConfKey`, [CLI-SGN-0010](../clients/signers-clientkeys.md#CLI-SGN-0010)). Relayers never need `x`.
+An import also accepts a checksum-valid English BIP-39 mnemonic of 12 to 21 words and flags it as a short seed (the warning
+to move funds to a 24-word seed; `seed_from_mnemonic_warned` in `clients/zether-prover/src/keys.rs`), per Q-K15 of the
+[SDK spec](../superpowers/specs/2026-11-17-scaas-sdk.md) §25 (owner 2026-11-17).
 
 <a id="families"></a>Families: classical Zether is EVM-only in v1 (bn254 or BLS12-381 precompiles). Confidential
 intents are not carried on the mesh (`W = 0` and single-flight per sender need their own design); neither are PQ
@@ -2089,3 +2243,50 @@ Zether envelopes (`metatx`/`ua_metatx` jobs naming a PQ Zether token are never e
 | Sui | Groth16 path: [networks/sui.md](../networks/sui.md#limitations) |
 | Aptos | Ristretto255, native `confidential_asset`: [networks/aptos.md](../networks/aptos.md#limitations) |
 | Solana | Token-2022 ConfidentialTransfer: [networks/solana.md](../networks/solana.md#limitations) |
+
+## 23. Anonymity pool (`zetherPool`)
+
+**Status: BUILT on branch `zether-pool-l2` (the Zether anonymity design's L2 plan, `superpowers/plans/2026-12-05-zether-anonymity-l2.md`,
+Tasks 1–27, 31 (Step 0, Step 1) and 35, Task 32's measurable rows, and Task 18's follow-up,
+[ZAP-0010's sender counter](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0010)), UNAUDITED; the
+release's anvil e2e (Task 31 Steps 2–4), the integrated-maximum gas row, the on-chain group (Task 36) and the auditor's
+reader of that counter ([ZAP-0074](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#deposit-auditor-read)) are SPECIFIED.** The rules are the spec's ([L2 contract](../superpowers/specs/2026-11-30-zether-anonymity-contract.md), ZAP-0001 … ZAP-0085; the
+[overview](../superpowers/specs/2026-11-30-zether-anonymity.md)); this section names what is built and where, and restates
+no rule.
+
+- **The property** (`ConfidentialConfig.zetherPool`, `IFactoryToken.ZetherPoolConfig`, [CTR-TOK-0025](token-wrappers.md#CTR-TOK-0025);
+  [ZAP-0001](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0001) … [ZAP-0003](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0003)): on kinds 2, 3, 10 and 11; `mode` `DEFAULT`, `CUSTOM` or `OFF`, resolved at `initialize`
+  against the release's pool verifier set and its probe; `poolOn()` and `poolConfig()` answer the result. `CUSTOM` with
+  `depositProofSystem = 1` (LegoGroth16, PLANNED) reverts `DepositProofSystemNotBuilt()`.
+- **State:** the ERC-7201 namespace `scaas.zether.pool` (`ZetherPoolStore`, pinned in `test/v2/layout/namespaces.json`;
+  [ZAP-0004](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0004)): the note tree and its root ring, the association tree under `CHAIN_DERIVED`, the ASP roots under `NAMED_ASP`,
+  the deposit records by label, the nullifiers, the spend log, the delivery records (SSTORE2, [ZAP-0011](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0011), [ZAP-0055](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0055)),
+  the hidden credits and the auditor links. Every ciphertext and record stays in state ([ZAP-0005](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0005), [ZAP-0011](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0011), [ZAP-0013](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0013)).
+- **Code:** the entries and views run in the kind's body module O ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030), group id
+  13), which calls the linked libraries `ZetherPoolLib` (deposits, views, trees, derivations, the Σ links and opening PoKs),
+  `ZetherPoolSpendLib` (the withdraws and the ragequit; split from `ZetherPoolLib` by flow, `da4a8e8c2`) and `PoseidonBls`
+  (one call per tree update); the pool verifier set is the release's fifth env dependency ([CTR-ZTH-0020](#CTR-ZTH-0020)).
+- **Entries** ([ZAP-0084](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0084): direct calls only, [CTR-ZTH-0034](#CTR-ZTH-0034)): `mtxPoolDepositPublic`, `mtxPoolDepositHidden`
+  (its transfer leg under the pool `opTag`, §7), `mtxPoolWithdraw` (legs `PUBLIC` and `ZETHER`), `mtxPoolWithdrawHidden`,
+  `mtxPoolRagequit`, `mtxPoolSetAspRoot` (`NAMED_ASP`), `poolExclude` (`CHAIN_DERIVED`, kinds 10 and 11; relayed by the
+  router's `mtxZetherPoolExclude`). **Views** ([ZAP-0066](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0066)): `poolOn`, `poolConfig`, `poolSink`, `poolId`, `poolDeposit`,
+  `poolNonce`, `poolLeaves`, `poolNextIndex`, `poolRoots`, `poolDepositCount`, `poolDeliveries`, `poolDeliveryCount`,
+  `poolNullifier`, `poolCredit`, `poolAuditorLink`, `poolAspRoots`, `poolAssocRoots`, `poolDeposits`, `poolSpends`; pages
+  of at most 100 (`PageTooLarge`).
+- **Tests:** `smartcontracts/evm/test/zether/pool/` (one file per entry and per verifier part, the ledger invariant
+  `PoolInvariant.t.sol`, the regulated matrix `PoolRegulatedMatrix.t.sol`), the token against the router release
+  (`test/governance/GovRouterZetherPool.t.sol`), the vectors `smartcontracts/vectors/zether-pool/`; mutant records
+  `smartcontracts/evm/runs/2026-12-05-zether-pool-l2-<task>-mutants.txt`.
+- **Deploy and gas (BUILT):** the release deploy with the digest refusal and the fit check (Task 31 Step 1, §16's pool
+  verifier set); the release-key entry proofs `zether-pool-vectors release <entry>` (Task 31 Step 0); the measured rows
+  of ZAP-0080's table, regular and state apart, in `test/vectors/sdk_gas/ZetherToken.json` (`zether_mtxPool*`,
+  `zether_poolExclude_direct`, `zether_createToken_fresh_pool`, each with its `_calldata` byte count;
+  `runs/2026-12-05-zether-pool-l2-gas.txt`). The deploy's fit check is on the whole transaction: regular + the intrinsic
+  15,000 + 64 a calldata byte within 2^24, and that + state within the block gas limit, on the creation row (1,903,191
+  regular + 166,808 for 2,372 bytes = 2,069,999, + 3,390,480 state = 5,460,479) and the largest entry row (the token's
+  first hidden `CREATOR` deposit with a delivery: 8,683,833 regular + 824,216 for 12,644 bytes = 9,508,049, + 11,762,640
+  state = 21,270,689); `ZetherDeploy.t.sol` checks every pool row on its own and that this row is the largest of both sums.
+- **Not built here:** the release's anvil e2e (Task 31 Steps 2–4); the integrated-maximum row ([ZAP-0048](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0048),
+  `circuitId` 15: no proof table yet), the `pendC`-only credit and the worst root scan rows, the relayed
+  `mtxZetherPoolExclude` on a real token, and the SDK reference rows (no SDK entry point yet); the on-chain group (Task 36), the
+  prover's wall-clock figures (the owner's run), every non-EVM family ([ZAP-0072](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0072), PLANNED).

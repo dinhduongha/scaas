@@ -12,12 +12,15 @@ import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {UAMetaTxBase, UAMetaTxBaseCore} from "../../src/metatx/UAMetaTxBase.sol";
 import {GovernanceLib} from "../../src/governance/GovernanceLib.sol";
 import {RegulatedLib} from "../../src/regulated/RegulatedLib.sol";
-import {IRegulatedToken} from "../../src/regulated/IRegulatedToken.sol";
+import {IRegulatedToken, IConfidentialTax} from "../../src/regulated/IRegulatedToken.sol";
 import {PqzCore} from "../../src/pqz/PqzCore.sol";
 import {ZetherLib} from "../../src/zether/ZetherLib.sol";
+import {ZetherPoolStore} from "../../src/zether/pool/ZetherPoolStore.sol";
 import {UAAdmin} from "../../src/governance/UAAdmin.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {IZetherVerifier} from "../../src/zether/IZetherVerifier.sol";
+import {PqzPoolStore} from "../../src/pqz/pool/PqzPoolStore.sol";
+import {UAStore} from "../../src/ua/UAStore.sol";
 
 library NamespaceProbeIds {
     bytes32 internal constant U = 0xcafe00000000000000000000000000000000000000000000000000000000a11a;
@@ -29,6 +32,28 @@ library NamespaceProbeIds {
             b = bytes.concat(b, keccak256(abi.encode(len, j)));
         }
         assembly ("memory-safe") { mstore(b, len) }
+    }
+}
+
+/// Writes the fields of the registry's `UAStore.Layout` that `uaStore` pins, through the source's own accessor. Element 0 of
+/// every array is written too, so a row's element 1 is held to its stride.
+contract UAStoreRowsProbe {
+    bytes32 internal constant U = NamespaceProbeIds.U;
+    address internal constant T = address(uint160(uint256(NamespaceProbeIds.V)));
+
+    function poke() external {
+        UAStore.Layout storage s = UAStore.layout();
+        (s.records[U].kind, s.records[U].registeredAt) = (0x71, 0x72);
+        (s.records[U].keyPtr, s.records[U].index) = (address(0x73), 0x74);
+        s.reg[U] = [address(0x75), address(0x76)];
+        s.accepted[U] = 0x77;
+        s.payKem[U][1][7] = [address(0x78), address(0x79)];
+        s.payKemHash[U][1][7] = bytes32(uint256(0x7a));
+        s.payKemList[U][1] = [uint256(0x7b), 0x7c];
+        s.payReq[U][1][T].push().kemVersion = 0x7d;
+        UAStore.PayReq storage q = s.payReq[U][1][T].push();
+        (q.kemVersion, q.k, q.sig) = (0x7e, 0x7f, address(0x80));
+        (q.aK[0], q.aK[1], q.kemPkHash) = (bytes32(uint256(0x81)), bytes32(uint256(0x82)), bytes32(uint256(0x83)));
     }
 }
 
@@ -52,6 +77,7 @@ contract NamespaceProbe is UAMetaTxBase {
         (g.features, g.lockedFeatures, g.admin) = (0x81, 0x82, U);
         (g.grantDelay, g.adminGeneration) = (0x83, 0x84);
         (g.pendingAdmin, g.lastProposedAt, g.rescueTo) = (V, 0x85, B);
+        (g.holderLevel, g.pendingLevel, g.levelEta) = (0x8d, 0x8e, 0x8f); // CTR-GOV-0038: bytes 20-30 of slot 4
         g.roles[1][U] = 2;
         (g.counts[1].holders, g.counts[1].roots) = (0x86, 0x87);
         (g.grants[1][U].grantorEpoch, g.grants[1][U].barred, g.grants[1][U].grantor) = (0x8c, true, V);
@@ -60,7 +86,7 @@ contract NamespaceProbe is UAMetaTxBase {
         WrappedLib.WrappedStorage storage w = WrappedLib.$();
         WrappedLib.Leg storage l = w.legs[1];
         (l.token, l.decimals, l.wrapEnabled, l.adjustable, l.capped) = (A, 0x91, true, true, true);
-        (l.num, l.den, l.reserve) = (0x92, 0x93, 0x94);
+        (l.num, l.den, l.reserve, l.disableReason) = (0x92, 0x93, 0x94, bytes32(uint256(0x3d)));
         w.legIndex[A] = 0x95;
         w.pending = WrappedLib.PendingRate(0x96, 0x97, 0x98, 0x99);
         (w.legCount, w.rateDelay, w.maxRateStepBps, w.maxSupply) = (0x9a, 0x9b, 0x9c, 0x9d);
@@ -70,6 +96,7 @@ contract NamespaceProbe is UAMetaTxBase {
         w.pendingMaxSupply = WrappedLib.CapChange(0xa4, 0xa5, 0xa6);
         w.pendingMaxWrapSupply = WrappedLib.CapChange(0xa7, 0xa8, 0xa9);
         _pokeWrapLimit();
+        _pokeZetherPool();
         _ua().balance[bytes32(uint256(0xa1))] = 0xa2;
         _ua().cancelUsed[bytes32(uint256(0xa3))] = true;
         MtxPipelineLib._mtxStorage().nonce[bytes32(uint256(0xb1))][2] = 0xb2;
@@ -80,11 +107,33 @@ contract NamespaceProbe is UAMetaTxBase {
         RegulatedLib.RegulatedStorage storage r = RegulatedLib.$();
         (r.complianceRegistry, r.controls, r.pausedUntil) = (B, 0xc1, 0xc2);
         (r.requiredFlags, r.deniedFlags, r.pauseCooldownUntil, r.termsHash) = (0xc3, 0xc4, 0xc5, bytes32(uint256(0xc6)));
-        r.freezes[U] = IRegulatedToken.FreezeState(0xc7, 0xc8, 0xc9, true, V);
-        r.orders[U] = IRegulatedToken.OrderRecord(V, U, 0xca, true, 0xcb, 0xcc);
+        r.freezes[U] = RegulatedLib.FreezeRecord(0xc7, 0xc8, 0xc9, true, 0x3e, V, bytes32(uint256(0x3f)));
+        (r.pauseAct, r.pauseRef, r.operatorRefs[U]) = (0x40, bytes32(uint256(0x41)), bytes32(uint256(0x42)));
+        r.orders[U] = IRegulatedToken.OrderRecord(
+            V, U, 0xca, true, 0xcb, 0xcc, bytes32(uint256(0x38)), bytes32(uint256(0x39)), bytes32(uint256(0x3a))
+        );
         // pay-meta-tax T39 (spec §6.2): +5 `taxRecipient`, +6 `TaxRate`
-        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf));
+        (r.taxRecipient, r.taxRate) = (bytes32(uint256(0xc0)), IRegulatedToken.TaxRate(0xbd, 0xbe, 0xbf, 0x3b));
         r.listFlags[U] = 0xce; // round 3s (spec 2026-11-10-token-lists.md §4.1, §8): +7 `listFlags`, appended
+        // the taxed confidential payment (PTX-0005 to PTX-0008): +8 .. +12, appended
+        r.taxClasses[3] = RegulatedLib.TaxClassState(
+            IConfidentialTax.TaxTerms(0x21, 0x22, 0x23, 0x24, 0x25),
+            IConfidentialTax.TaxTerms(0x26, 0x27, 0x28, 0x29, 0x2a),
+            0x2b,
+            0x2c,
+            0x3c
+        );
+        (r.usedTaxClasses, r.minAmt, r.pendingMinAmt, r.minAmtEta) = (0x2d, 0x2e, 0x2f, 0x30);
+        (r.feeRateLo, r.feeFloor, r.pendingFeeRateLo, r.pendingFeeFloor, r.feeFloorsEta) =
+        (0x31, 0x32, 0x33, 0x34, 0x35);
+        r.defaultTaxAccount = bytes32(uint256(0x36));
+        r.taxAccounts[U] = bytes32(uint256(0x37));
+        // the versions of the tax words (PFS-0013): the numbers in free bytes, +13 .. +16 appended
+        (r.minAmtVersion, r.feeFloorsVersion) = (0x3d, 0x3e);
+        r.taxClassRows[3][5] = RegulatedLib.ClassRow(0x3f, 0x40, 0x41, 0x42, 0x43, 0x44);
+        r.minAmtRows[5] = RegulatedLib.MinAmtRow(0x45, 0x46);
+        r.feeFloorsRows[5] = RegulatedLib.FeeFloorsRow(0x47, 0x48, 0x49);
+        r.taxRateRows[5] = RegulatedLib.TaxRateRow(0x4a, 0x4b);
         // plan T19c (no-decryption-oracle spec §4.4, §4.7): `scaas.pqz` and `scaas.zether`, read by `ua-rs` from the pin
         PqzCore.PqzStorage storage q = PqzCore.$();
         (q.pqz, q.disclosureMode, q.auditorMode, q.verifier) =
@@ -112,8 +161,31 @@ contract NamespaceProbe is UAMetaTxBase {
         // set-auditor A4 (spec §6, CTR-PQZ-0043): the epoch at byte 26 of slot 0, the proposal in slot 22's free bytes and after
         (q.auditorEpoch, q.auditorEta, q.auditorProposerRoleEpoch) = (0xa1a1, 0xa1a2, 0xa1a3);
         (q.auditorProposer, q.pendingAuditorUA) = (bytes32(uint256(0xa1a4)), bytes32(uint256(0xa1a5)));
-        (q.auditorUAs[7], q.entryAuditorEpoch[V]) = (bytes32(uint256(0xa1a6)), 0xa1a7);
-        q.entryPtr[V] = A;
+        (q.auditorUAs[7], q.entryAuditorMeta[V]) = (bytes32(uint256(0xa1a6)), PqzCore.AuditorMeta(0xa1a7, 2, true));
+        // the taxed payment (PTX-0034): the blobs' records and the fee of the landing, appended
+        q.taxedBlobs[A] = PqzCore.TaxedRecord(
+            PqzCore.TaxedBlob(B, 0xa1a8, 0x0c, 2, true, true, true, true, true, true), bytes32(uint256(0xa1ab))
+        );
+        q.verifierFeeVersion = 0xa1a9;
+        q.verifierFeeRows[7] = PqzCore.VerifierFeeRow(0xa1aa, 0xa1b6, 0xa1b7);
+        // the auditor by sender (ABS-0003, ABS-0004, ABS-0008): byte 30 of slot 0, the meta word in place, the rest appended
+        q.auditorList = true;
+        q.listedAuditors[U] = PqzCore.ListedAuditor(true, true, 0xa1ac, 0xa1ad);
+        (q.auditorKeyOwner[V], q.uaAuditors[U]) = (bytes32(uint256(0xa1ae)), bytes32(uint256(0xa1af)));
+        (q.uaGroups[U], q.groupAuditors[7]) = (0xa1b0, bytes32(uint256(0xa1b1)));
+        q.entryAuditorUA[V] = bytes32(uint256(0xa1b2));
+        // PFS-0009, PFS-0031
+        q.shieldPayers[U][7][9][2] = PqzCore.ShieldRecord(B, 0xa1b9);
+        q.shieldPayerUAs[U][7][9][2] = bytes32(uint256(0xa1ba));
+        q.verifierUAs[7] = bytes32(uint256(0xa1bb));
+        q.entryPtr[V] = PqzCore.EntryPtr({
+            blob: A,
+            verifierFeeVersion: 0xa1b8,
+            publicFee: true,
+            termsVersion: 0xa1b3,
+            minAmtVersion: 0xa1b4,
+            feeFloorsVersion: 0xa1b5
+        });
         (q.memos[V], q.memos[U]) = (NamespaceProbeIds.blob(58), NamespaceProbeIds.blob(21));
         ZetherLib.ZetherStorage storage z = ZetherLib.$();
         (z.verifier, z.disclosureMode, z.auditorMode) =
@@ -126,12 +198,67 @@ contract NamespaceProbe is UAMetaTxBase {
         (za.accSeq, za.pendingSeq, za.lastRolledPendingSeq, za.sendCounter) = (0xf8, 0xf9, 0xfa, 0xfb);
         (za.modeNonce, za.mode) = (0xfc, ZetherTypes.RollOverMode.OWNER_ONLY);
         z.entries[V] = NamespaceProbeIds.blob(200);
-        z.entryPtrs[V] = B;
+        z.entryPtrs[V] =
+            ZetherLib.EntryPtr({ptr: B, termsVersion: 0xf9ae, minAmtVersion: 0xf9af, feeFloorsVersion: 0xf9b0});
         (z.memos[V], z.memos[U]) = (NamespaceProbeIds.blob(33), NamespaceProbeIds.blob(20));
         // set-auditor A2 (spec §6, CTR-ZTH-0095): the epoch at byte 22 of slot 0, the proposal and the history appended
         (z.auditorEpoch, z.auditorEta, z.auditorProposerRoleEpoch) = (0xf9a1, 0xf9a2, 0xf9a3);
         (z.auditorProposer, z.pendingAuditorKeyHash) = (bytes32(uint256(0xf9a4)), bytes32(uint256(0xf9a5)));
-        (z.auditorKeys[7], z.entryAuditorEpoch[V]) = (NamespaceProbeIds.blob(129), 0xf9a6);
+        z.auditorKeys[7] = NamespaceProbeIds.blob(129);
+        // the auditor list (ABS-0003, ABS-0004, ABS-0008): the entry's word grew above the epoch, the rest appended
+        (z.auditorList, z.entryAuditorMeta[V]) = (true, ZetherLib.AuditorMeta(0xf9a6, 2, true));
+        z.listedAuditors[V] = ZetherLib.ListedAuditor(true, 0xf9a9, NamespaceProbeIds.blob(123));
+        (z.uaAuditors[U], z.uaGroups[U]) = (bytes32(uint256(0xf9aa)), 0xf9ab);
+        (z.groupAuditors[7], z.entryAuditorUA[V]) = (bytes32(uint256(0xf9ac)), bytes32(uint256(0xf9ad)));
+        // the taxed payment (ZTX-0023): the record and the credit index, appended
+        z.entryRecords[V] = ZetherLib.EntryRecord(A, 0xf9, 0xfa, 0xf9a7, U, bytes32(uint256(0xf9a8)));
+        z.creditRefs[ZetherTypes.UA.wrap(U)][3] = V;
+        z.shieldRecords[ZetherTypes.UA.wrap(U)][5] = ZetherLib.ShieldRecord(A, 0xf9b1, 0xf9b2, bytes32(uint256(0xf9b3)));
+    }
+
+    /// zether-pool L2 Task 4 (ZAP-0004): every field of `scaas.zether.pool`, a mapping at the probe's keys.
+    function _pokeZetherPool() internal {
+        ZetherPoolStore.Layout storage z = ZetherPoolStore.$();
+        (z.poolOn, z.ragequitMode, z.auditorLink, z.associationMode, z.depositProofSystem) =
+        (true, 0x11, true, 0x12, 0x13);
+        (z.aspUA, z.poolId, z.sinkKey) = (U, 0x14, NamespaceProbeIds.blob(128));
+        for (uint256 i; i < 3; ++i) {
+            z.denominations.push(uint64(i + 1));
+        }
+        (z.nextIndex, z.rootCount, z.spendCount, z.deliveryCount) = (0x15, 0x16, 0x17, 0x18);
+        (z.frontier[0], z.frontier[31], z.roots[0], z.roots[29]) =
+        (bytes32(uint256(0x19)), bytes32(uint256(0x1a)), bytes32(uint256(0x1b)), bytes32(uint256(0x1c)));
+        (z.leaves[uint256(U)], z.nullifiers[V], z.withdrawMemos[V]) =
+        (bytes32(uint256(0x1d)), 0x1e, bytes32(uint256(0x1f)));
+        z.spends[uint256(U)] = bytes32(uint256(0x20));
+        z.deposits[V] = ZetherPoolStore.Deposit(
+            U, bytes32(uint256(0x21)), 0x22, 0x23, 2, true, 0x3132333435363738, bytes32(uint256(0x43))
+        );
+        z.depositLabels.push(bytes32(uint256(0x31)));
+        z.depositLabels.push(bytes32(uint256(0x32)));
+        z.poolNonce[U] = 0x24;
+        z.deliveries[uint256(U)] = ZetherPoolStore.Delivery(0x25, A);
+        (z.assocFrontier[0], z.assocFrontier[31], z.assocRoots[0], z.assocRoots[29]) =
+        (bytes32(uint256(0x26)), bytes32(uint256(0x27)), bytes32(uint256(0x28)), bytes32(uint256(0x29)));
+        (z.assocEpoch, z.assocWindow, z.aspSeq) = (0x2a, 0x2b, 0x2c);
+        (z.aspRoots[0], z.aspRoots[29]) = (bytes32(uint256(0x2d)), bytes32(uint256(0x2e)));
+        z.auditorLinks[V] = ZetherPoolStore.AuditorLink(B, 0x2f);
+        z.poolCredits[V] = ZetherPoolStore.Credit(A, 0x30, NamespaceProbeIds.blob(640));
+        // ZPX-0012: the two appended maps
+        z.poolTaxCredits[V] = ZetherPoolStore.TaxCredit(B, 0x33);
+        z.poolTaxRecords[V] = ZetherPoolStore.TaxRecord(
+            0x34,
+            0x35,
+            A,
+            0x39,
+            0x3a,
+            0x3b,
+            U,
+            V,
+            bytes32(uint256(0x36)),
+            bytes32(uint256(0x37)),
+            bytes24(uint192(0x38))
+        );
     }
 
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit`, leg 1's two config words and two token-wide window words by
@@ -164,6 +291,107 @@ contract AdminProbe is UAAdmin {
     function poke() external {
         AdminStorage storage s = _adminStorage();
         (s.admin, s.pendingAdmin, s.adminGeneration) = (NamespaceProbeIds.U, NamespaceProbeIds.V, 0x12345678);
+    }
+}
+
+/// Writes the PQZ pool's fields (`scaas.pqz.pool`, PQP-0004, PQP-0009) through `PqzPoolStore.layout()`.
+contract PqzPoolProbe {
+    bytes32 internal constant U = NamespaceProbeIds.U;
+
+    function poke() external {
+        PqzPoolStore.Layout storage l = PqzPoolStore.layout();
+        PqzPoolStore.Deposit storage d = l.deposits[7];
+        PqzPoolStore.Spend storage sp = l.spends[U];
+        PqzPoolStore.StepA storage a = l.stepA[U];
+        PqzPoolStore.Delivery storage dl = l.deliveries[7];
+        PqzPoolStore.Link storage k = l.links[U];
+        l.notes.nextIndex = 0x51;
+        l.notes.reservedLeaves = 0x52;
+        l.notes.rootCount = 0x53;
+        l.notes.frontier[0].w0 = 0x54;
+        l.notes.frontier[31].w1 = 0x55;
+        l.notes.roots[0].w0 = 0x56;
+        l.notes.roots[29].w1 = 0x57;
+        l.notes.leaves[7].w1 = 0x58;
+        l.depositCount = 0x59;
+        l.deliveryCount = 0x5a;
+        l.assocEpoch = 0x5b;
+        l.aspSeq = 0x5c;
+        d.depositor = U;
+        d.entryRef = bytes32(uint256(0x61));
+        d.commitment.w0 = 0x62;
+        d.commitment.w1 = 0x63;
+        d.salt = bytes16(uint128(0x64));
+        d.sendCounter = 0x65;
+        d.keyVersion = 0x66;
+        d.denomination = 0x67;
+        d.leafIndex = 0x68;
+        d.source = 2;
+        d.status = 1;
+        d.excluded = true;
+        d.excludeRef = bytes32(uint256(0x44));
+        l.depositsOf[U].push(1);
+        l.depositsOf[U].push(2);
+        l.depositsOf[U].push(3);
+        sp.outBlob = address(0xB0B);
+        sp.auditorEpoch = 0x71;
+        sp.w = 0x72;
+        sp.salt = bytes16(uint128(0x73));
+        sp.fee = 0x74;
+        sp.changeIndex = 0x75;
+        sp.kind = 3;
+        sp.vMemo[0] = 0x76;
+        sp.vMemo[1] = 0x77;
+        sp.recipient = bytes32(uint256(0x78));
+        sp.feeRecipient = bytes32(uint256(0x79));
+        a.cw.w0 = 0x81;
+        a.cw.w1 = 0x82;
+        a.recipient = bytes32(uint256(0x83));
+        a.wMemo = bytes8(uint64(0x84));
+        a.feeB = 0x85;
+        a.auditorEpoch = 0x86;
+        a.consumed = true;
+        l.completedDeposit.push(1);
+        l.completedDeposit.push(2);
+        l.spendKey.push(U);
+        for (uint8 i = 1; i <= 4; ++i) {
+            l.spendEvent.push(i);
+        }
+        dl.leafIndex = 0x91;
+        dl.depositNo = 0x92;
+        dl.pointer = address(0xC0C);
+        k.linkCommit.w0 = 0xa1;
+        k.linkCommit.w1 = 0xa2;
+        k.blob = address(0xD0D);
+        k.feeL = 0xa3;
+        k.auditorEpoch = 0xa4;
+        k.linked = true;
+        k.keyVersion = 0xa5;
+        (k.pqzVerifierEpoch, k.proofHash) = (0xa6, bytes32(uint256(0xa7)));
+        l.assoc.nextIndex = 0xb1;
+        l.assoc.frontier[0].w0 = 0xb2;
+        l.assoc.roots[0].w0 = 0xb3;
+        l.assoc.leaves[7].w0 = 0xb4;
+        l.assocNodes[3][5].w1 = 0xb5;
+        l.aspRoots[0].w0 = 0xb6;
+        l.aspRoots[29].w1 = 0xb7;
+        l.pi[0] = 0xc1;
+        l.pi[5] = 0xc2;
+        l.config.mode = 1;
+        (l.config.hashMatrix, l.config.hashKind, l.config.ragequitMode) = (0xe6, 0xe7, 0xe8); // review B-5
+        l.config.associationMode = 2;
+        l.config.aspUA = U;
+        l.config.auditorLink = true;
+        l.config.denominations.push(0xd1);
+        l.config.denominations.push(0xd2);
+        l.config.maxFee = 0xd3;
+        l.on = true;
+        l.sinkPointer = address(0xe1);
+        l.withdrawForm = 2;
+        l.assocStep = 1;
+        l.psid = bytes32(uint256(0xe2));
+        PqzPoolStore.SinkCredit storage sc = l.sinkCredit[7];
+        (sc.blob, sc.uOff, sc.vOff, sc.consumed) = (address(0xe3), 0xe4, 0xe5, true);
     }
 }
 
@@ -200,6 +428,65 @@ contract LayoutTest is V2Fixture {
         _pin("SCaaSDex", "SCaaSDex"); // its state lives in `scaas.dex`
         _pin("SCaaSDexLiquidityModule", "SCaaSDexLiquidityModule"); // the DEX's layout (M6): none of its own
         _pin("GovernanceRouter", "GovernanceRouter"); // no state of its own: nonces in `scaas.metatx`, the pair transient
+        // PWR-0018 (a): the index struct keeps its five maps at the slots they had as variables (`_rec` 8, which the Zether
+        // state vectors read, then the four after it); recorded on the factory before the move
+        _pinFlat("OpenFactory", "OpenFactory");
+    }
+
+    /// A pin being read: its three lists, the next row, the artifact, the contract's name.
+    struct Flat {
+        string[] l;
+        string[] s;
+        uint256[] o;
+        uint256 k;
+        string art;
+        string name;
+    }
+
+    /// As `_pin`, with a top-level struct flattened into its members, each at the struct's slot plus its own: the pin
+    /// names the members where the variables were, so a struct declared in their place leaves it unchanged.
+    function _pinFlat(string memory file, string memory name) internal view {
+        string memory pin = vm.readFile(string.concat("./test/v2/layout/", name, ".json"));
+        Flat memory p = Flat(
+            pin.readStringArray(".labels"),
+            pin.readStringArray(".slots"),
+            pin.readUintArray(".offsets"),
+            0,
+            vm.readFile(string.concat("./", vm.envOr("FOUNDRY_OUT", string("out")), "/", file, ".sol/", name, ".json")),
+            name
+        );
+        for (uint256 i; vm.keyExistsJson(p.art, string.concat(".storageLayout.storage[", vm.toString(i), "]")); ++i) {
+            string memory e = string.concat(".storageLayout.storage[", vm.toString(i), "]");
+            string memory t = p.art.readString(string.concat(e, ".type"));
+            if (!_isStruct(t)) {
+                _flatEq(p, e, 0);
+                continue;
+            }
+            uint256 base = vm.parseUint(p.art.readString(string.concat(e, ".slot")));
+            string memory m = string.concat(".storageLayout.types['", t, "'].members");
+            for (uint256 j; vm.keyExistsJson(p.art, string.concat(m, "[", vm.toString(j), "]")); ++j) {
+                _flatEq(p, string.concat(m, "[", vm.toString(j), "]"), base);
+            }
+        }
+        assertEq(p.k, p.l.length, string.concat(name, ": fewer variables than the pin"));
+    }
+
+    function _flatEq(Flat memory p, string memory e, uint256 base) internal pure {
+        assertLt(p.k, p.l.length, string.concat(p.name, ": a variable appended past the pin"));
+        assertEq(p.art.readString(string.concat(e, ".label")), p.l[p.k], p.name);
+        assertEq(vm.toString(base + vm.parseUint(p.art.readString(string.concat(e, ".slot")))), p.s[p.k], p.name);
+        assertEq(p.art.readUint(string.concat(e, ".offset")), p.o[p.k], p.name);
+        ++p.k;
+    }
+
+    function _isStruct(string memory t) internal pure returns (bool) {
+        bytes memory b = bytes(t);
+        bytes memory p = "t_struct(";
+        if (b.length < p.length) return false;
+        for (uint256 i; i < p.length; ++i) {
+            if (b[i] != p[i]) return false;
+        }
+        return true;
     }
 
     /// One field of a namespace: its label, the keys of the mapping it sits in (0 = none; `k2` the inner key), the value
@@ -230,7 +517,7 @@ contract LayoutTest is V2Fixture {
         _ns(address(p), "token", "scaas.token", f);
         uint256 u = uint256(NamespaceProbeIds.U);
         uint256 v = uint256(NamespaceProbeIds.V);
-        f = new F[](19);
+        f = new F[](22);
         f[0] = F("features", 0, 0, 0x81, 32);
         f[1] = F("lockedFeatures", 0, 0, 0x82, 32);
         f[2] = F("admin", 0, 0, u, 32);
@@ -250,6 +537,9 @@ contract LayoutTest is V2Fixture {
         f[16] = F("pending[1][A].proposer", 1, u, v, 32);
         f[17] = F("pending[1][A].commit", 1, u, 0x8b, 32);
         f[18] = F("rescueTo", 0, 0, b, 20);
+        f[19] = F("holderLevel", 0, 0, 0x8d, 1);
+        f[20] = F("pendingLevel", 0, 0, 0x8e, 1);
+        f[21] = F("levelEta", 0, 0, 0x8f, 8);
         _ns(address(p), "governance", "scaas.governance", f);
         f = new F[](14);
         f[0] = F("legs[1].token", 1, 0, a, 20);
@@ -279,6 +569,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingMaxWrapSupply.value", 0, 0, 0xa7, 32));
         f = _more(f, F("pendingMaxWrapSupply.eta", 0, 0, 0xa8, 8));
         f = _more(f, F("pendingMaxWrapSupply.generation", 0, 0, 0xa9, 4));
+        f = _more(f, F("legs[1].disableReason", 1, 0, 0x3d, 32)); // PFS-0023: appended
         _ns(address(p), "underlying", "scaas.underlying", f);
         _wrapLimitPinned(address(p), u);
         f = new F[](2);
@@ -313,6 +604,7 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("taxRate.pendingPpm", 0, 0, 0xbe, 4));
         f = _more(f, F("taxRate.eta", 0, 0, 0xbf, 8));
         f = _more(f, F("listFlags[A]", u, 0, 0xce, 1)); // round 3s: appended, slots +0..+6 unmoved
+        f = _fromStatePinned(_confTaxPinned(f, u), u);
         _ns(address(p), "regulated", "scaas.regulated", f);
         // plan T19c: a `bytes` row's value is its length; a `mapping` row's `k2` is the key of the struct member's mapping
         f = new F[](29);
@@ -373,7 +665,44 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("auditorProposer", 0, 0, 0xa1a4, 32));
         f = _more(f, F("pendingAuditorUA", 0, 0, 0xa1a5, 32));
         f = _more(f, F("auditorUAs[E]", 7, 0, 0xa1a6, 32));
-        f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xa1a7, 4));
+        f = _more(f, F("entryAuditorMeta[V].epoch", v, 0, 0xa1a7, 4));
+        f = _more(f, F("taxedBlobs[A].other", a, 0, b, 20));
+        f = _more(f, F("taxedBlobs[A].auditorEpoch", a, 0, 0xa1a8, 4));
+        f = _more(f, F("taxedBlobs[A].taxClass", a, 0, 0x0c, 1));
+        f = _more(f, F("taxedBlobs[A].part", a, 0, 2, 1));
+        f = _more(f, F("taxedBlobs[A].opening", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].auditorOn", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].feeLeg", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].envelope0", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].envelope1", a, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].sealedRef", a, 0, 1, 1));
+        f = _more(f, F("verifierFeeRows[E].fee", 7, 0, 0xa1aa, 8));
+        f = _more(f, F("verifierFeeRows[E].fromBlock", 7, 0, 0xa1b6, 8));
+        f = _more(f, F("verifierFeeRows[E].inForceFrom", 7, 0, 0xa1b7, 8));
+        f = _more(f, F("auditorList", 0, 0, 1, 1));
+        f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
+        f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
+        f = _more(f, F("taxedBlobs[A].auditorUA", a, 0, 0xa1ab, 32));
+        f = _more(f, F("listedAuditors[U].enrolled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].enabled", u, 0, 1, 1));
+        f = _more(f, F("listedAuditors[U].eta", u, 0, 0xa1ac, 8));
+        f = _more(f, F("listedAuditors[U].keyVersion", u, 0, 0xa1ad, 8));
+        f = _more(f, F("auditorKeyOwner[V]", v, 0, 0xa1ae, 32));
+        f = _more(f, F("uaAuditors[U]", u, 0, 0xa1af, 32));
+        f = _more(f, F("uaGroups[U]", u, 0, 0xa1b0, 4));
+        f = _more(f, F("groupAuditors[E]", 7, 0, 0xa1b1, 32));
+        f = _more(f, F("entryAuditorUA[V]", v, 0, 0xa1b2, 32));
+        // payment from state (PFS-0009, PFS-0011, PFS-0015, PFS-0031): free bytes and appended words
+        f = _more(f, F("verifierFeeVersion", 0, 0, 0xa1a9, 2));
+        f = _more(f, F("entryPtr[V].termsVersion", v, 0, 0xa1b3, 2));
+        f = _more(f, F("entryPtr[V].minAmtVersion", v, 0, 0xa1b4, 2));
+        f = _more(f, F("entryPtr[V].feeFloorsVersion", v, 0, 0xa1b5, 2));
+        f = _more(f, F("entryPtr[V].verifierFeeVersion", v, 0, 0xa1b8, 2));
+        f = _more(f, F("entryPtr[V].publicFee", v, 0, 1, 1));
+        f = _more(f, F("shieldPayers[U][7][9][2].payer", u, 9, b, 20));
+        f = _more(f, F("shieldPayers[U][7][9][2].amount", u, 9, 0xa1b9, 8));
+        f = _more(f, F("shieldPayerUAs[U][7][9][2]", u, 9, 0xa1ba, 32));
+        f = _more(f, F("verifierUAs[E]", 7, 0, 0xa1bb, 32));
         _ns(address(p), "pqz", "scaas.pqz", f);
         f = new F[](25);
         f[0] = F("verifier", 0, 0, a, 20);
@@ -408,7 +737,96 @@ contract LayoutTest is V2Fixture {
         f = _more(f, F("pendingAuditorKeyHash", 0, 0, 0xf9a5, 32));
         f = _more(f, F("auditorKeys[E]", 7, 0, 129, 32));
         f = _more(f, F("entryAuditorEpoch[V]", v, 0, 0xf9a6, 4));
+        f = _more(f, F("entryRecords[V].envelopes", v, 0, a, 20));
+        f = _more(f, F("entryRecords[V].taxClass", v, 0, 0xf9, 1));
+        f = _more(f, F("entryRecords[V].flags", v, 0, 0xfa, 1));
+        f = _more(f, F("entryRecords[V].sendCounter", v, 0, 0xf9a7, 8));
+        f = _more(f, F("entryRecords[V].fromUA", v, 0, u, 32));
+        f = _more(f, F("entryRecords[V].payId", v, 0, 0xf9a8, 32));
+        f = _more(f, F("creditRefs[U][3]", u, 3, v, 32));
+        f = _more(f, F("auditorList", 0, 0, 1, 1));
+        f = _more(f, F("entryAuditorMeta[V].auditorCheck", v, 0, 2, 1));
+        f = _more(f, F("entryAuditorMeta[V].shared", v, 0, 1, 1));
+        f = _more(f, F("listedAuditors[V].enabled", v, 0, 1, 1));
+        f = _more(f, F("listedAuditors[V].eta", v, 0, 0xf9a9, 8));
+        f = _more(f, F("listedAuditors[V].key", v, 0, 123, 32));
+        f = _more(f, F("uaAuditors[U]", u, 0, 0xf9aa, 32));
+        f = _more(f, F("uaGroups[U]", u, 0, 0xf9ab, 4));
+        f = _more(f, F("groupAuditors[G]", 7, 0, 0xf9ac, 32));
+        f = _more(f, F("entryAuditorUA[V]", v, 0, 0xf9ad, 32));
+        // payment from state (PFS-0008, PFS-0011): free bytes and an appended map
+        f = _more(f, F("entryPtrs[V].termsVersion", v, 0, 0xf9ae, 2));
+        f = _more(f, F("entryPtrs[V].minAmtVersion", v, 0, 0xf9af, 2));
+        f = _more(f, F("entryPtrs[V].feeFloorsVersion", v, 0, 0xf9b0, 2));
+        f = _more(f, F("shieldRecords[U][5].payer", u, 5, a, 20));
+        f = _more(f, F("shieldRecords[U][5].amount", u, 5, 0xf9b1, 7));
+        f = _more(f, F("shieldRecords[U][5].blockNumber", u, 5, 0xf9b2, 5));
+        f = _more(f, F("shieldRecords[U][5].payerUA", u, 5, 0xf9b3, 32));
         _ns(address(p), "zether", "scaas.zether", f);
+        // zether-pool L2 Task 4 (ZAP-0004): `scaas.zether.pool`, every field
+        f = new F[](45);
+        f[0] = F("poolOn", 0, 0, 1, 1);
+        f[1] = F("ragequitMode", 0, 0, 0x11, 1);
+        f[2] = F("auditorLink", 0, 0, 1, 1);
+        f[3] = F("associationMode", 0, 0, 0x12, 1);
+        f[4] = F("depositProofSystem", 0, 0, 0x13, 1);
+        f[5] = F("aspUA", 0, 0, u, 32);
+        f[6] = F("denominations.length", 0, 0, 3, 32);
+        f[7] = F("poolId", 0, 0, 0x14, 32);
+        f[8] = F("sinkKey", 0, 0, 128, 32);
+        f[9] = F("nextIndex", 0, 0, 0x15, 8);
+        f[10] = F("rootCount", 0, 0, 0x16, 8);
+        f[11] = F("spendCount", 0, 0, 0x17, 8);
+        f[12] = F("deliveryCount", 0, 0, 0x18, 8);
+        f[13] = F("frontier[0]", 0, 0, 0x19, 32);
+        f[14] = F("frontier[31]", 0, 0, 0x1a, 32);
+        f[15] = F("roots[0]", 0, 0, 0x1b, 32);
+        f[16] = F("roots[29]", 0, 0, 0x1c, 32);
+        f[17] = F("leaves[U]", u, 0, 0x1d, 32);
+        f[18] = F("nullifiers[V]", v, 0, 0x1e, 32);
+        f[19] = F("withdrawMemos[V]", v, 0, 0x1f, 32);
+        f[20] = F("spends[U]", u, 0, 0x20, 32);
+        f[21] = F("deposits[V].depositor", v, 0, u, 32);
+        f[22] = F("deposits[V].ref", v, 0, 0x21, 32);
+        f[23] = F("deposits[V].leafIndex", v, 0, 0x22, 4);
+        f[24] = F("deposits[V].depositIndex", v, 0, 0x23, 4);
+        f[25] = F("deposits[V].source", v, 0, 2, 1);
+        f[26] = F("deposits[V].excluded", v, 0, 1, 1);
+        f[27] = F("depositLabels.length", 0, 0, 2, 32);
+        f[28] = F("poolNonce[U]", u, 0, 0x24, 8);
+        f[29] = F("deliveries[U].leafIndex", u, 0, 0x25, 4);
+        f[30] = F("deliveries[U].pointer", u, 0, a, 20);
+        f[31] = F("assocFrontier[0]", 0, 0, 0x26, 32);
+        f[32] = F("assocFrontier[31]", 0, 0, 0x27, 32);
+        f[33] = F("assocRoots[0]", 0, 0, 0x28, 32);
+        f[34] = F("assocRoots[29]", 0, 0, 0x29, 32);
+        f[35] = F("assocEpoch", 0, 0, 0x2a, 4);
+        f[36] = F("assocWindow", 0, 0, 0x2b, 4);
+        f[37] = F("aspSeq", 0, 0, 0x2c, 8);
+        f[38] = F("aspRoots[0]", 0, 0, 0x2d, 32);
+        f[39] = F("aspRoots[29]", 0, 0, 0x2e, 32);
+        f[40] = F("auditorLinks[V].pointer", v, 0, b, 20);
+        f[41] = F("auditorLinks[V].keyEpoch", v, 0, 0x2f, 4);
+        f[42] = F("poolCredits[V].pointer", v, 0, a, 20);
+        f[43] = F("poolCredits[V].keyEpoch", v, 0, 0x30, 4);
+        f[44] = F("poolCredits[V].record", v, 0, 640, 32);
+        f = _more(f, F("deposits[V].sendCounter", v, 0, 0x3132333435363738, 8));
+        f = _more(f, F("poolTaxCredits[V].pointer", v, 0, b, 20));
+        f = _more(f, F("poolTaxCredits[V].keyEpoch", v, 0, 0x33, 4));
+        f = _more(f, F("poolTaxRecords[V].taxClass", v, 0, 0x34, 1));
+        f = _more(f, F("poolTaxRecords[V].flags", v, 0, 0x35, 1));
+        f = _more(f, F("poolTaxRecords[V].envelopes", v, 0, a, 20));
+        f = _more(f, F("poolTaxRecords[V].payee", v, 0, u, 32));
+        f = _more(f, F("poolTaxRecords[V].taxAccount", v, 0, v, 32));
+        f = _more(f, F("poolTaxRecords[V].feePayee", v, 0, 0x36, 32));
+        f = _more(f, F("poolTaxRecords[V].payId", v, 0, 0x37, 32));
+        f = _more(f, F("poolTaxRecords[V].splitMemo", v, 0, 0x38, 24));
+        // payment from state (PFS-0011, PFS-0023): appended, and free bytes
+        f = _more(f, F("deposits[V].excludeRef", v, 0, 0x43, 32));
+        f = _more(f, F("poolTaxRecords[V].termsVersion", v, 0, 0x39, 2));
+        f = _more(f, F("poolTaxRecords[V].minAmtVersion", v, 0, 0x3a, 2));
+        f = _more(f, F("poolTaxRecords[V].feeFloorsVersion", v, 0, 0x3b, 2));
+        _ns(address(p), "zetherPool", "scaas.zether.pool", f);
         AdminProbe ap = new AdminProbe();
         ap.poke();
         f = new F[](3);
@@ -461,6 +879,39 @@ contract LayoutTest is V2Fixture {
         return (uint256(vm.load(p, bytes32(s))) >> (8 * pin.readUintArray(".payRecords.bytes")[i])) & mask;
     }
 
+    /// ZAP-0056 / ZAP-0054: `uaStore` in the pin, the rows of the registry's `UAStore.Layout` a client reads as words: each one
+    /// written through `UAStore.layout()`, then read where the row says it is.
+    function test_uaStoreSlotsArePinned() public {
+        UAStoreRowsProbe p = new UAStoreRowsProbe();
+        p.poke();
+        string memory pin = vm.readFile("./test/v2/layout/namespaces.json");
+        assertEq(pin.readString(".uaStore.id"), "UAStore.Layout");
+        assertEq(pin.readBytes32(".uaStore.root"), bytes32(0), "the registry's first slot");
+        string[] memory labels = pin.readStringArray(".uaStore.labels");
+        uint8[19] memory want =
+            [0x71, 0x72, 0x73, 0x74, 2, 0x76, 0x77, 2, 0x79, 0x7a, 2, 0x7c, 2, 0x7e, 0x7f, 0x80, 0x81, 0x82, 0x83];
+        assertEq(labels.length, want.length, "uaStore rows");
+        for (uint256 i; i < want.length; ++i) {
+            assertEq(_uaStoreAt(address(p), pin, i), want[i], labels[i]);
+        }
+    }
+
+    /// Row `i` of `uaStore`: the word its keys, index and inner slot lead to, shifted to `bytes`, `widths` bytes wide.
+    function _uaStoreAt(address p, string memory pin, uint256 i) internal view returns (uint256) {
+        uint256 keys = pin.readUintArray(".uaStore.keys")[i];
+        uint256 s = uint256(keccak256(abi.encode(NamespaceProbeIds.U, pin.readUintArray(".uaStore.slots")[i])));
+        if (keys > 1) s = uint256(keccak256(abi.encode(uint256(1), s)));
+        if (keys == 3) s = uint256(keccak256(abi.encode(uint256(7), s)));
+        if (keys == 4) s = uint256(keccak256(abi.encode(address(uint160(uint256(NamespaceProbeIds.V))), s)));
+        if (keccak256(bytes(pin.readStringArray(".uaStore.encodings")[i])) == keccak256("array")) {
+            s = uint256(keccak256(abi.encode(s))) + pin.readUintArray(".uaStore.stride")[i]
+                * pin.readUintArray(".uaStore.index")[i];
+        }
+        uint256 width = pin.readUintArray(".uaStore.widths")[i];
+        uint256 word = uint256(vm.load(p, bytes32(s + pin.readUintArray(".uaStore.inner")[i])));
+        return (word >> (8 * pin.readUintArray(".uaStore.bytes")[i])) & (type(uint256).max >> (256 - 8 * width));
+    }
+
     /// Group 3l (wrap limits spec §5, R26): `scaas.wraplimit` at the probe's keys (leg 1, `U`).
     function _wrapLimitPinned(address p, uint256 u) internal {
         string[16] memory cfg = [
@@ -509,6 +960,64 @@ contract LayoutTest is V2Fixture {
         _ns(p, "wrapLimit", "scaas.wraplimit", f);
     }
 
+    /// The taxed confidential payment's fields of `scaas.regulated` (PTX-0005 to PTX-0008), appended: +0..+7 unmoved.
+    function _confTaxPinned(F[] memory f, uint256 u) internal pure returns (F[] memory) {
+        f = _more(f, F("taxClasses[3].terms.mode", 3, 0, 0x21, 1));
+        f = _more(f, F("taxClasses[3].terms.taxRateLo", 3, 0, 0x22, 4));
+        f = _more(f, F("taxClasses[3].terms.taxFloor", 3, 0, 0x23, 8));
+        f = _more(f, F("taxClasses[3].terms.taxRateHi", 3, 0, 0x24, 4));
+        f = _more(f, F("taxClasses[3].terms.taxCap", 3, 0, 0x25, 8));
+        f = _more(f, F("taxClasses[3].pending.mode", 3, 0, 0x26, 1));
+        f = _more(f, F("taxClasses[3].pending.taxRateLo", 3, 0, 0x27, 4));
+        f = _more(f, F("taxClasses[3].pending.taxFloor", 3, 0, 0x28, 8));
+        f = _more(f, F("taxClasses[3].pending.taxRateHi", 3, 0, 0x29, 4));
+        f = _more(f, F("taxClasses[3].pending.taxCap", 3, 0, 0x2a, 8));
+        f = _more(f, F("taxClasses[3].eta", 3, 0, 0x2b, 8));
+        f = _more(f, F("taxClasses[3].retiresAt", 3, 0, 0x2c, 8));
+        f = _more(f, F("usedTaxClasses", 0, 0, 0x2d, 4));
+        f = _more(f, F("minAmt", 0, 0, 0x2e, 8));
+        f = _more(f, F("pendingMinAmt", 0, 0, 0x2f, 8));
+        f = _more(f, F("minAmtEta", 0, 0, 0x30, 8));
+        f = _more(f, F("feeRateLo", 0, 0, 0x31, 4));
+        f = _more(f, F("feeFloor", 0, 0, 0x32, 8));
+        f = _more(f, F("pendingFeeRateLo", 0, 0, 0x33, 4));
+        f = _more(f, F("pendingFeeFloor", 0, 0, 0x34, 8));
+        f = _more(f, F("feeFloorsEta", 0, 0, 0x35, 8));
+        f = _more(f, F("defaultTaxAccount", 0, 0, 0x36, 32));
+        f = _more(f, F("taxAccounts[A]", u, 0, 0x37, 32));
+        return f;
+    }
+
+    /// PFS-0010, PFS-0013, PFS-0014, PFS-0020, PFS-0023: free bytes and appended words, no row above moved.
+    function _fromStatePinned(F[] memory f, uint256 u) internal pure returns (F[] memory) {
+        f = _more(f, F("pauseAct", 0, 0, 0x40, 1));
+        f = _more(f, F("pauseRef", 0, 0, 0x41, 32));
+        f = _more(f, F("operatorRefs[A]", u, 0, 0x42, 32));
+        f = _more(f, F("freezes[A].refAct", u, 0, 0x3e, 1));
+        f = _more(f, F("freezes[A].ref", u, 0, 0x3f, 32));
+        f = _more(f, F("orders[A].orderId", u, 0, 0x38, 32));
+        f = _more(f, F("orders[A].documentHash", u, 0, 0x39, 32));
+        f = _more(f, F("orders[A].reasonRef", u, 0, 0x3a, 32));
+        f = _more(f, F("taxRate.version", 0, 0, 0x3b, 2));
+        f = _more(f, F("taxClasses[3].version", 3, 0, 0x3c, 2));
+        f = _more(f, F("minAmtVersion", 0, 0, 0x3d, 2));
+        f = _more(f, F("feeFloorsVersion", 0, 0, 0x3e, 2));
+        f = _more(f, F("taxClassRows[3][5].mode", 3, 5, 0x3f, 1));
+        f = _more(f, F("taxClassRows[3][5].taxRateLo", 3, 5, 0x40, 4));
+        f = _more(f, F("taxClassRows[3][5].taxFloor", 3, 5, 0x41, 8));
+        f = _more(f, F("taxClassRows[3][5].taxRateHi", 3, 5, 0x42, 4));
+        f = _more(f, F("taxClassRows[3][5].taxCap", 3, 5, 0x43, 8));
+        f = _more(f, F("taxClassRows[3][5].inForceFrom", 3, 5, 0x44, 6));
+        f = _more(f, F("minAmtRows[5].minAmt", 5, 0, 0x45, 8));
+        f = _more(f, F("minAmtRows[5].inForceFrom", 5, 0, 0x46, 8));
+        f = _more(f, F("feeFloorsRows[5].feeRateLo", 5, 0, 0x47, 4));
+        f = _more(f, F("feeFloorsRows[5].feeFloor", 5, 0, 0x48, 8));
+        f = _more(f, F("feeFloorsRows[5].inForceFrom", 5, 0, 0x49, 8));
+        f = _more(f, F("taxRateRows[5].ratePpm", 5, 0, 0x4a, 4));
+        f = _more(f, F("taxRateRows[5].inForceFrom", 5, 0, 0x4b, 8));
+        return f;
+    }
+
     function _more(F[] memory f, F memory x) internal pure returns (F[] memory g) {
         g = new F[](f.length + 1);
         for (uint256 i; i < f.length; ++i) {
@@ -541,7 +1050,11 @@ contract LayoutTest is V2Fixture {
         q.ver = vm.keyExistsJson(pin, string.concat(k, ".keyVersions"))
             ? pin.readUintArray(string.concat(k, ".keyVersions"))
             : new uint256[](f.length);
+        q.last = vm.keyExistsJson(pin, string.concat(k, ".lastKeys"))
+            ? pin.readUintArray(string.concat(k, ".lastKeys"))
+            : new uint256[](f.length);
         assertEq(q.ver.length, f.length, id);
+        assertEq(q.last.length, f.length, id);
         if (vm.keyExistsJson(pin, string.concat(k, ".encodings"))) {
             q.enc = pin.readStringArray(string.concat(k, ".encodings"));
             uint256[] memory widths = pin.readUintArray(string.concat(k, ".widths"));
@@ -562,6 +1075,7 @@ contract LayoutTest is V2Fixture {
         uint256[] at;
         string[] enc;
         uint256[] ver; // group 3g: `keyVersions`, the version key hashed after the first key (0 = none)
+        uint256[] last; // PFS-0009: `lastKeys`, a fourth key, hashed after `k2` (0 = none)
     }
 
     function _field(address p, uint256 root, Pin memory q, uint256 i, F memory f, string memory id) internal view {
@@ -571,6 +1085,7 @@ contract LayoutTest is V2Fixture {
         if (f.k1 != 0 || f.k2 != 0) s = uint256(keccak256(abi.encode(f.k1, s)));
         if (q.ver[i] != 0) s = uint256(keccak256(abi.encode(q.ver[i], s)));
         if (f.k2 != 0 && !member) s = uint256(keccak256(abi.encode(f.k2, s)));
+        if (q.last[i] != 0) s = uint256(keccak256(abi.encode(q.last[i], s)));
         s += q.inner[i];
         if (member) s = uint256(keccak256(abi.encode(f.k2, s)));
         uint256 word = uint256(vm.load(p, bytes32(s)));
@@ -599,6 +1114,113 @@ contract LayoutTest is V2Fixture {
 
     /// Thứ indexer thật sự đọc (ERC-7201 `scaas.underlying`): chân i ở `keccak256(i ‖ NS)`: `token`, `+ 1` `num ‖ den`,
     /// `+ 2` `reserve`; `legCount` là byte thấp của `NS + 3`.
+    /// PQP-0004: the pool's namespace is ERC-7201 of `scaas.pqz.pool`, the store's constant
+    function test_namespaceSlotIsPinned() public pure {
+        bytes32 root = keccak256(abi.encode(uint256(keccak256("scaas.pqz.pool")) - 1)) & ~bytes32(uint256(0xff));
+        assertEq(PqzPoolStore.SLOT, root);
+    }
+
+    /// PQP-0004, PQP-0009: every field of `scaas.pqz.pool` at its pinned slot, inner slot, byte and width (the JSON
+    /// row `pqzPool`), read with `vm.load` after a write through `PqzPoolStore.layout()`
+    function test_layoutIsPinned() public {
+        PqzPoolProbe p = new PqzPoolProbe();
+        p.poke();
+        uint256 u = uint256(NamespaceProbeIds.U);
+        F[] memory f = new F[](83);
+        f[0] = F("notes.nextIndex", 0, 0, 0x51, 8);
+        f[1] = F("notes.reservedLeaves", 0, 0, 0x52, 8);
+        f[2] = F("notes.rootCount", 0, 0, 0x53, 8);
+        f[3] = F("notes.frontier[0].w0", 0, 0, 0x54, 32);
+        f[4] = F("notes.frontier[31].w1", 0, 0, 0x55, 32);
+        f[5] = F("notes.roots[0].w0", 0, 0, 0x56, 32);
+        f[6] = F("notes.roots[29].w1", 0, 0, 0x57, 32);
+        f[7] = F("notes.leaves[7].w1", 7, 0, 0x58, 32);
+        f[8] = F("depositCount", 0, 0, 0x59, 8);
+        f[9] = F("deliveryCount", 0, 0, 0x5a, 8);
+        f[10] = F("assocEpoch", 0, 0, 0x5b, 8);
+        f[11] = F("aspSeq", 0, 0, 0x5c, 8);
+        f[12] = F("deposits[7].depositor", 7, 0, u, 32);
+        f[13] = F("deposits[7].entryRef", 7, 0, 0x61, 32);
+        f[14] = F("deposits[7].commitment.w0", 7, 0, 0x62, 32);
+        f[15] = F("deposits[7].commitment.w1", 7, 0, 0x63, 32);
+        f[16] = F("deposits[7].salt", 7, 0, 0x64, 16);
+        f[17] = F("deposits[7].sendCounter", 7, 0, 0x65, 8);
+        f[18] = F("deposits[7].keyVersion", 7, 0, 0x66, 8);
+        f[19] = F("deposits[7].denomination", 7, 0, 0x67, 8);
+        f[20] = F("deposits[7].leafIndex", 7, 0, 0x68, 4);
+        f[21] = F("deposits[7].source", 7, 0, 0x2, 1);
+        f[22] = F("deposits[7].status", 7, 0, 0x1, 1);
+        f[23] = F("deposits[7].excluded", 7, 0, 0x1, 1);
+        f[24] = F("depositsOf[U].length", u, 0, 0x3, 32);
+        f[25] = F("spends[U].outBlob", u, 0, 0xb0b, 20);
+        f[26] = F("spends[U].auditorEpoch", u, 0, 0x71, 4);
+        f[27] = F("spends[U].w", u, 0, 0x72, 8);
+        f[28] = F("spends[U].salt", u, 0, 0x73, 16);
+        f[29] = F("spends[U].fee", u, 0, 0x74, 8);
+        f[30] = F("spends[U].changeIndex", u, 0, 0x75, 4);
+        f[31] = F("spends[U].kind", u, 0, 0x3, 1);
+        f[32] = F("spends[U].vMemo[0]", u, 0, 0x76, 8);
+        f[33] = F("spends[U].vMemo[1]", u, 0, 0x77, 8);
+        f[34] = F("spends[U].recipient", u, 0, 0x78, 32);
+        f[35] = F("spends[U].feeRecipient", u, 0, 0x79, 32);
+        f[36] = F("stepA[U].cw.w0", u, 0, 0x81, 32);
+        f[37] = F("stepA[U].cw.w1", u, 0, 0x82, 32);
+        f[38] = F("stepA[U].recipient", u, 0, 0x83, 32);
+        f[39] = F("stepA[U].wMemo", u, 0, 0x84, 8);
+        f[40] = F("stepA[U].feeB", u, 0, 0x85, 8);
+        f[41] = F("stepA[U].auditorEpoch", u, 0, 0x86, 4);
+        f[42] = F("stepA[U].consumed", u, 0, 0x1, 1);
+        f[43] = F("completedDeposit.length", 0, 0, 0x2, 32);
+        f[44] = F("spendKey.length", 0, 0, 0x1, 32);
+        f[45] = F("spendEvent.length", 0, 0, 0x4, 32);
+        f[46] = F("deliveries[7].leafIndex", 7, 0, 0x91, 4);
+        f[47] = F("deliveries[7].depositNo", 7, 0, 0x92, 8);
+        f[48] = F("deliveries[7].pointer", 7, 0, 0xc0c, 20);
+        f[49] = F("links[U].linkCommit.w0", u, 0, 0xa1, 32);
+        f[50] = F("links[U].linkCommit.w1", u, 0, 0xa2, 32);
+        f[51] = F("links[U].blob", u, 0, 0xd0d, 20);
+        f[52] = F("links[U].feeL", u, 0, 0xa3, 8);
+        f[53] = F("links[U].auditorEpoch", u, 0, 0xa4, 4);
+        f[54] = F("links[U].linked", u, 0, 0x1, 1);
+        f[55] = F("links[U].keyVersion", u, 0, 0xa5, 8);
+        f[56] = F("assoc.nextIndex", 0, 0, 0xb1, 8);
+        f[57] = F("assoc.frontier[0].w0", 0, 0, 0xb2, 32);
+        f[58] = F("assoc.roots[0].w0", 0, 0, 0xb3, 32);
+        f[59] = F("assoc.leaves[7].w0", 7, 0, 0xb4, 32);
+        f[60] = F("assocNodes[3][5].w1", 3, 5, 0xb5, 32);
+        f[61] = F("aspRoots[0].w0", 0, 0, 0xb6, 32);
+        f[62] = F("aspRoots[29].w1", 0, 0, 0xb7, 32);
+        f[63] = F("pi[0]", 0, 0, 0xc1, 8);
+        f[64] = F("pi[5]", 0, 0, 0xc2, 8);
+        // pqz-pool L2 Task 6 (PQP-0001, PQP-0002): the field as created and the resolved answer, appended
+        f[65] = F("config.mode", 0, 0, 0x1, 1);
+        f[66] = F("config.associationMode", 0, 0, 0x2, 1);
+        f[67] = F("config.aspUA", 0, 0, u, 32);
+        f[68] = F("config.auditorLink", 0, 0, 0x1, 1);
+        f[69] = F("config.denominations.length", 0, 0, 0x2, 32);
+        f[70] = F("config.maxFee", 0, 0, 0xd3, 8);
+        f[71] = F("on", 0, 0, 0x1, 1);
+        // pqz-pool L2 Task 7 (PQP-0003, PQP-0005): what `initialize` fixes on a pool token, appended
+        f[72] = F("sinkPointer", 0, 0, 0xe1, 20);
+        f[73] = F("withdrawForm", 0, 0, 0x2, 1);
+        f[74] = F("assocStep", 0, 0, 0x1, 1);
+        f[75] = F("psid", 0, 0, 0xe2, 32);
+        // pqz-pool L2 Task 10 (PQP-0005): the sink records, appended
+        f[76] = F("sinkCredit[7].blob", 7, 0, 0xe3, 20);
+        f[77] = F("sinkCredit[7].uOff", 7, 0, 0xe4, 2);
+        f[78] = F("sinkCredit[7].vOff", 7, 0, 0xe5, 2);
+        f[79] = F("sinkCredit[7].consumed", 7, 0, 0x1, 1);
+        // the three bytes between `mode` and `associationMode` (review B-5), appended
+        f[80] = F("config.hashMatrix", 0, 0, 0xe6, 1);
+        f[81] = F("config.hashKind", 0, 0, 0xe7, 1);
+        f[82] = F("config.ragequitMode", 0, 0, 0xe8, 1);
+        // payment from state (PFS-0023, PFS-0031): appended, and free bytes
+        f = _more(f, F("deposits[7].excludeRef", 7, 0, 0x44, 32));
+        f = _more(f, F("links[U].pqzVerifierEpoch", u, 0, 0xa6, 4));
+        f = _more(f, F("links[U].proofHash", u, 0, 0xa7, 32));
+        _ns(address(p), "pqzPool", "scaas.pqz.pool", f);
+    }
+
     function test_reserveSlotIsWhereIndexersReadIt() public {
         MockERC20 u = new MockERC20("U", "U", 6);
         WrappedToken t = _single(address(u), 6, 3, 7, _fixedRate());
@@ -607,7 +1229,8 @@ contract LayoutTest is V2Fixture {
         t.wrap(1_000);
         bytes32 NS = 0x38d6f7edefffa65376a58a6aced8a2c86698d3a0b5d15a785f69ed89d0cd1000;
         bytes32 leg0 = keccak256(abi.encode(uint256(0), NS));
-        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 1_000);
+        // the reserve holds `used` = ceil(floor(1000*3/7)*7/3) = 999 (CTR-TOK-0004 Change, owner 2026-12-04)
+        assertEq(uint256(vm.load(address(t), bytes32(uint256(leg0) + 2))), 999);
         uint256 b = uint256(vm.load(address(t), bytes32(uint256(leg0) + 1)));
         assertEq(b & type(uint96).max, 3);
         assertEq(b >> 96, 7);

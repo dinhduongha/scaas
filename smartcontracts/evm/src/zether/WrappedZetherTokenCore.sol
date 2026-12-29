@@ -68,10 +68,6 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         return GovernanceBits.WRAPPED_ROLES | GovernanceBits.AUDITOR_BITS;
     }
 
-    function _contractOnlyBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
-        return GovernanceBits.WRAPPED_CONTRACT_ONLY;
-    }
-
     /// @dev `WrappedToken`'s scalars (bit 27, group 3l R27), restated for the second base.
     function _scalarBits() internal pure virtual override(MetaTokenBase, WrappedTokenCore) returns (uint256) {
         return WrappedTokenCore._scalarBits();
@@ -81,9 +77,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
     function _init(IFactoryToken.TokenConfig memory) internal override(MetaTokenBase, WrappedTokenCore) {}
 
     function _initRaw(bytes calldata initArgs) internal virtual override {
-        ZetherWrappedLib.init(
-            initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits(), _contractOnlyBits()
-        );
+        ZetherWrappedLib.init(initArgs, _transferVerifier(), _registry(), kind(), _validBits(), _roleBits());
     }
 
     // ------------------------------------------------------------------ wrap-shield / unshield-unwrap (CTR-ZTH-0045)
@@ -98,7 +92,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
             WrappedLib.wrap(WrappedLib.indexOf(underlying), amountIn, m, msg.value, totalSupply(), toUA);
         uint256 scale = ZetherLib.$().shieldScale;
         if (minted % scale != 0) revert IZetherToken.AmountNotScaled(minted, scale);
-        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), minted / scale, _registry(), m);
+        ZetherLib.shield(ZetherTypes.UA.wrap(toUA), minted / scale, _registry(), MetaTxLib.pad(m));
         _poolMove(bytes32(0), MetaTxLib.pad(MetaTxLib.SHIELD_POOL), minted); // D19: minted to the pool
     }
 
@@ -133,6 +127,7 @@ abstract contract WrappedZetherTokenCore is WrappedTokenCore, ZetherLayer {
         proof;
         _regZetherSender(b.yFrom);
         _regName(b.beneficiaryUA);
+        _requireBeneficiary(b.beneficiaryUA);
         uint256 i = WrappedLib.indexOf(x.underlying);
         // a derived recipient: the leg's `transferToUA` checks it
         if (UAKinds.inNativeSpace(x.recipient)) _requirePayee(address(uint160(uint256(x.recipient))));

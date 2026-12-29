@@ -1,10 +1,10 @@
 mutant | test that went red | rc
-audit-row-missing-11 | guard::tests::allow_lists_equal_the_selector_audit_both_directions, guard::tests::regulated_kinds_rows_equal_contract_11 | 101
+audit-row-missing-11 | guard::tests::allow_lists_equal_the_selector_audit_both_directions, guard::tests::regulated_kinds_rows_equal_contract_11 (rerun 2026-12-06 on the split selector_audit/, review X-13; the 26 adapters::algorand tests also red failed reading smartcontracts/algorand/out, not built in that worktree, independent of the mutant) | 101
 node-row-missing | guard::tests::allow_lists_equal_the_selector_audit_both_directions, guard::tests::guard_allows_every_named_entry_only, submit::tests::job_api_explicit_json_roundtrip, typed::tests::digest_and_calldata_cannot_diverge, typed::tests::router_control_rows, typed::tests::typed_ops_kat_every_entry | 101
 frozen-as-dead | abi::tests::regulated_refusals_are_named, submit::tests::frozen_revert_is_refusal_not_dead | 101
 e2e-frozen-as-dead | regulated_transfer_refused_frozen | 101
 market-not-halted | dex::venue::tests::market_halts_on_paused_and_reopens | 101
-audit-control-signed-9 | guard::tests::allow_lists_equal_the_selector_audit_both_directions, guard::tests::regulated_kinds_rows_equal_contract_9 | 101
+audit-control-signed-9 | guard::tests::allow_lists_equal_the_selector_audit_both_directions, guard::tests::regulated_kinds_rows_equal_contract_9 (rerun 2026-12-06 on the split selector_audit/, review X-13; the 26 adapters::algorand tests also red failed reading smartcontracts/algorand/out, not built in that worktree, independent of the mutant) | 101
 router-control-on-token | guard::tests::allow_lists_equal_the_selector_audit_both_directions, typed::tests::router_control_rows, typed::tests::router_ops_are_named_and_refuse_hex | 101
 sol-ua-allowed-extended-12 | guard::tests::regulated_kinds_rows_equal_contract_12 | 101
 registry-unavailable-dead | abi::tests::regulated_refusals_are_named, submit::tests::registry_unavailable_is_refusal | 101

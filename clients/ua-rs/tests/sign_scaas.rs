@@ -37,7 +37,8 @@ fn row(name: &str, kind: &str) -> Row {
         contract: hexb(&d["domain"]["verifyingContract"]).try_into().unwrap(),
         chain_id: d["domain"]["chainId"].as_str().unwrap().parse().unwrap(),
         uid: hexb(&d["domain"]["salt"]).try_into().unwrap(),
-        message: o["message"].clone(),
+        // a consent names its token: the domain's own message, else the op's
+        message: d.get("message").unwrap_or(&o["message"]).clone(),
         digest: hexb(&d["digest"]),
         signature: hexb(&d["signature"]),
     }
@@ -99,6 +100,69 @@ fn native_key_signs_the_rows_digest() {
         sign_scaas(&n, &td, op(&r, "UACancelNonce", &other)).unwrap_err(),
         Error::PolicyRefused
     );
+}
+
+/// Review S-6 (zether-pool L2): the token checks the four pool structs through the registry under `zether-pool`
+/// (`requireAuthorized`), so a native key's bare-digest signature is refused on chain; `sign_scaas` refuses them for a native
+/// key (`Argument`, nothing signed) as it refuses `AuditorConsent`. zether-pool L3 Task 16 (U-6) moved the UA key's row:
+/// old, a UA key signed each under `zether-pool`; new, a UA key is refused too (only the pool's checked calls sign them), and
+/// `ua_sig` refuses the pool's purpose. The control: the same keys sign `UACancelNonce`.
+#[test]
+fn native_key_refuses_the_pool_structs() {
+    let (_w, n) = native();
+    let w = Wallet::from_mnemonic(WORDS, "").unwrap();
+    let key = w.ua_key(0x0101, 0, 0).unwrap();
+    for name in [
+        "ZetherPoolDepositPublic",
+        "ZetherPoolDepositHidden",
+        "ZetherPoolRagequit",
+        "ZetherPoolAspRoot",
+    ] {
+        let r = row(name, "zether");
+        let td = scaas_typed_data(
+            name,
+            Some("SCaaS ZetherToken"),
+            &r.contract,
+            r.chain_id,
+            &r.uid,
+            &r.message,
+        )
+        .unwrap();
+        assert_eq!(td.digest().unwrap().to_vec(), r.digest, "{name}");
+        assert_eq!(
+            sign_scaas(&n, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a native key"
+        );
+        assert_eq!(
+            ua_sig(
+                &key,
+                None,
+                &purpose_tag("zether-pool").unwrap(),
+                &td.digest().unwrap(),
+            )
+            .unwrap_err(),
+            Error::Argument,
+            "{name}: ua_sig under zether-pool"
+        );
+        assert_eq!(
+            sign_scaas(&key, &td, op(&r, name, &r.message)).unwrap_err(),
+            Error::Argument,
+            "{name}: a UA key"
+        );
+    }
+    let r = row("UACancelNonce", "token");
+    let td = scaas_typed_data(
+        "UACancelNonce",
+        Some("SCaaS MetaToken"),
+        &r.contract,
+        r.chain_id,
+        &r.uid,
+        &r.message,
+    )
+    .unwrap();
+    assert!(sign_scaas(&n, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
+    assert!(sign_scaas(&key, &td, op(&r, "UACancelNonce", &r.message)).is_ok());
 }
 
 #[test]
@@ -177,6 +241,8 @@ fn owner_statements_sign_under_their_contract_purpose() {
         // P-T16-1: the debit's `pqzAuth` (`PqzCore.requireHolder`, `PURPOSE_ZETHER_AUTH`)
         ("PqzAuth", "pqz", "zether-auth"),
         ("AuditorConsent", "pqz", "auditor-consent"),
+        ("AuditorListConsent", "pqz", "auditor-consent"),
+        ("AuditorListConsent", "zether", "auditor-consent"),
     ] {
         let r = row(name, kind);
         let dn = ops()["ops"][name]["domains"][kind]["domain"]["name"]

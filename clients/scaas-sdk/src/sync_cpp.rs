@@ -66,14 +66,27 @@ pub(crate) fn block<T: Send + 'static>(
         return Err(SdkError::Internal);
     }
     let h = sdk.rt.as_ref().ok_or(SdkError::Internal)?.handle.clone();
+    block_on(&h, cancel, sdk.spawn(f))
+}
+
+/// Blocks the foreign thread on `spawned` (a task's join) within runtime `h`: `Internal` on a runtime thread, `Cancelled` at
+/// once when `cancel` fires (the task goes on). [`block`]'s, and the user profile objects' (`crate::profile_binding`).
+pub(crate) fn block_on<T>(
+    h: &tokio::runtime::Handle,
+    cancel: Option<Arc<CancelToken>>,
+    spawned: impl Future<Output = Result<T, SdkError>>,
+) -> Result<T, SdkError> {
+    if tokio::runtime::Handle::try_current().is_ok() {
+        return Err(SdkError::Internal);
+    }
     h.block_on(async move {
         match cancel {
             Some(c) => tokio::select! {
                 biased;
                 () = c.cancelled() => Err(SdkError::Cancelled),
-                r = sdk.spawn(f) => r,
+                r = spawned => r,
             },
-            None => sdk.spawn(f).await,
+            None => spawned.await,
         }
     })
 }
@@ -179,6 +192,11 @@ impl SecureStore for StoreAdapter {
 
 struct AuthAdapter(Arc<dyn SyncAuthenticator>);
 
+/// The app's sync authenticator as the SDK's (the user profiles' opening too).
+pub(crate) fn authenticator(a: Arc<dyn SyncAuthenticator>) -> Arc<dyn Authenticator> {
+    Arc::new(AuthAdapter(a))
+}
+
 #[async_trait]
 impl Authenticator for AuthAdapter {
     async fn create_passkey(
@@ -243,7 +261,7 @@ pub fn open_blocking(
     if tokio::runtime::Handle::try_current().is_ok() {
         return Err(SdkError::Internal);
     }
-    let auth = authenticator.map(|a| Arc::new(AuthAdapter(a)) as Arc<dyn Authenticator>);
+    let auth = authenticator.map(self::authenticator);
     let config = config.sdk_config(Arc::new(StoreAdapter(store)), auth)?;
     // the opening's keystore read needs a runtime before the SDK's own exists: a current-thread one for that call
     let rt = tokio::runtime::Builder::new_current_thread()

@@ -40,9 +40,31 @@ pub fn cast(args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_string()
 }
 
+/// The chain's `chain_uid` at `rpc` (NET-ALL-0022): the word its block 0 hash and chain id derive (`scaas_ua::chain_uid`).
+pub fn chain_uid_at(rpc: &str) -> String {
+    let g = cast(&["block", "0", "--field", "hash", "--rpc-url", rpc]);
+    let id: u64 = cast(&["chain-id", "--rpc-url", rpc]).parse().unwrap();
+    let g: Vec<u8> = (0..32)
+        .map(|i| u8::from_str_radix(&g[2 + 2 * i..4 + 2 * i], 16).unwrap())
+        .collect();
+    let w = scaas_ua::chain_uid(&g.try_into().unwrap(), id);
+    format!(
+        "0x{}",
+        w.iter().map(|x| format!("{x:02x}")).collect::<String>()
+    )
+}
+
 /// An `anvil` (stopped on drop) on a port the OS gave as free, ready to answer as chain 31337 while the child is alive; its
 /// URL. Never a computed port: another node of the machine (another agent's `anvil`, the testnet stack) is never asked.
+/// The hardfork: [`hardfork`]; then the live fork gate ([`fork_gate`]), before any broadcast.
 pub async fn anvil() -> (Anvil, String) {
+    anvil_on(&hardfork())
+        .await
+        .unwrap_or_else(|e| panic!("{e}"))
+}
+
+/// As [`anvil`] at `fork`: a gate's refusal is Err(its line and the deploy key's nonce), the anvil stopped.
+pub async fn anvil_on(fork: &str) -> Result<(Anvil, String), String> {
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .and_then(|l| l.local_addr())
         .expect("a free port")
@@ -54,7 +76,7 @@ pub async fn anvil() -> (Anvil, String) {
                 "--chain-id",
                 "31337",
                 "--hardfork",
-                "amsterdam",
+                fork,
                 "--gas-limit",
                 "200000000",
                 "--code-size-limit",
@@ -83,17 +105,69 @@ pub async fn anvil() -> (Anvil, String) {
                 a.0.try_wait().expect("anvil's state").is_none(),
                 "the node on {port} is not this anvil"
             );
-            return (a, rpc);
+            fork_gate(&rpc)?;
+            return Ok((a, rpc));
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("anvil on {port} never answered as chain 31337");
 }
 
+/// The anvil's hardfork: `SCAAS_TEST_HARDFORK` (test code only, so the refusal case can run), else amsterdam.
+pub fn hardfork() -> String {
+    std::env::var("SCAAS_TEST_HARDFORK").unwrap_or_else(|_| "amsterdam".into())
+}
+
+/// The live fork gate (spec 2026-12-21-pq-kind-path KP-23, review V-8) on `rpc`, after its anvil is up and before the
+/// harness's first broadcast: `smartcontracts/evm/script/fork_live_gate.py` from the deploy key's address, `--out out`
+/// (the probe built into the out directory the harness's `forge script` uses; the anvil's chain id and block 0 hash read
+/// from it). Ok(the pass line), or Err(the refusal line and the deploy key's nonce on that anvil). One gate at a time in
+/// a test binary (the probe's build writes one out directory).
+pub fn fork_gate(rpc: &str) -> Result<String, String> {
+    static GATE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = GATE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let o = Command::new("python3")
+        .current_dir(sc())
+        .args([
+            "-I",
+            "script/fork_live_gate.py",
+            rpc,
+            "--from",
+            DEPLOYER_ADDRESS,
+            "--out",
+            "out",
+        ])
+        .output()
+        .map_err(|e| format!("[fork-gate] FAIL python3: {e}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let line = text
+        .lines()
+        .find(|l| l.contains("[fork-gate]"))
+        .unwrap_or(text.trim())
+        .to_string();
+    if o.status.success() {
+        return Ok(line);
+    }
+    let nonce = Command::new("cast")
+        .args(["nonce", "--rpc-url", rpc, DEPLOYER_ADDRESS])
+        .output()
+        .map(|n| String::from_utf8_lossy(&n.stdout).trim().to_string())
+        .unwrap_or_else(|e| format!("unread ({e})"));
+    Err(format!("{line}; the deploy key's nonce: {nonce}"))
+}
+
+/// One forge that sends at a time: [`deploy`]'s, [`create_contract`]'s.
+static FORGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The contracts' own `script/Deploy.s.sol` on `rpc` with `env`; its book (`deployments/<name>.json`, removed after reading).
 /// One `forge script` at a time: the tests run in parallel, and forge's broadcast cache of a chain id takes a lock.
 pub fn deploy(rpc: &str, name: &str, env: &[(&str, &str)]) -> serde_json::Value {
-    static FORGE: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _one = FORGE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -126,6 +200,30 @@ pub fn deploy(rpc: &str, name: &str, env: &[(&str, &str)]) -> serde_json::Value 
     dep
 }
 
+/// A contract of the tests' own, `what` as `<path>:<name>`, that the deployer creates over `args` on `rpc`, an [`anvil`]'s, whose
+/// gate it passed; its address.
+pub fn create_contract(rpc: &str, what: &str, args: &[&str]) -> String {
+    let _one = FORGE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let out = Command::new("forge")
+        .current_dir(sc())
+        .env("FOUNDRY_PROFILE", "scaas-testnet")
+        .args(["create", "--broadcast", "--json", "--rpc-url", rpc])
+        .args(["--private-key", DEPLOYER, what, "--constructor-args"])
+        .args(args)
+        .output()
+        .expect("forge in PATH");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = String::from_utf8(out.stdout).unwrap();
+    let out: serde_json::Value = serde_json::from_str(&out[out.find('{').unwrap()..]).unwrap();
+    out["deployedTo"].as_str().unwrap().to_ascii_lowercase()
+}
+
 /// The seed's EVM key 0 (the token holder, the payer), funded with 10 ether.
 pub fn funded_holder(rpc: &str) -> String {
     let holder = Wallet::from_mnemonic(REPO, "")
@@ -143,4 +241,30 @@ pub fn funded_holder(rpc: &str) -> String {
         "0x8ac7230489e80000",
     ]);
     holder
+}
+
+/// A confidential token the deployer makes at `factory`, its supply the `holder`'s, of `[kind, features, admin, issuer, zetherPool, regulated]`.
+pub fn zether_token_of(rpc: &str, factory: &str, holder: &str, of: [&str; 6]) -> String {
+    let [kind, features, admin, issuer, pool, reg] = of;
+    let z = format!("0x{}", "00".repeat(32));
+    let a = format!("0x{}", "00".repeat(20));
+    let cfg = format!(
+        "(Zether e2e,zE2E,6,{features},0,{admin},({z},{z},{z},{issuer},{z},{z}),1000000,{holder},[],(0,0),\
+         (0x,1,1099511627776,0,0,0,0,0,{z},false,0,0,0,false,false,(0,0,0,0,0,{z},false,[],0),\
+         {pool}),0,{a},0,0,{reg})"
+    );
+    let init = cast(&[
+        "abi-encode",
+        "f((string,string,uint8,uint256,uint256,bytes32,(bytes32,bytes32,bytes32,bytes32,bytes32,bytes32),uint256,address,\
+         (address,uint256,uint256)[],(uint32,uint16),(bytes,uint256,uint256,uint256,uint8,uint8,uint256,uint8,bytes32,bool,\
+         uint8,uint64,uint64,bool,bool,(uint8,uint8,uint8,uint8,uint8,bytes32,bool,uint64[],uint64),\
+         (uint8,uint64[],uint8,bool,uint8,bytes32,uint8)),uint64,address,uint256,uint256,(address,uint64,uint64,bytes32,bytes32)))",
+        &cfg,
+    ]);
+    let sig = "createToken(uint8,uint64,bytes,bytes32)";
+    let salt = format!("0x{}", "5a".repeat(32));
+    let base = ["--rpc-url", rpc, factory, sig, kind, "1", &init, &salt];
+    let t = cast(&[&["call", "--from", DEPLOYER_ADDRESS][..], &base[..]].concat());
+    cast(&[&["send", "--private-key", DEPLOYER][..], &base[..]].concat());
+    format!("0x{}", &t[t.len() - 40..]).to_ascii_lowercase()
 }

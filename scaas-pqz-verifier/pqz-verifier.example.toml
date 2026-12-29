@@ -1,5 +1,5 @@
-# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the keystore's path
-# and the NAME of the environment variable that holds its password.
+# scaas-pqz-verifier: the reference PQZ verifier (off-chain), 3f spec §11.2. No secret in this file: the key's kind, the
+# keystore's path and the NAMES of the environment variables that hold its password or name the seed file.
 
 # the HTTP listener: POST /v1/pqz-verdict, POST /v1/pqz-verdict/probe
 bind = "127.0.0.1:8547"
@@ -20,12 +20,35 @@ rpc_policy = "failover"
 chain_id = 22779
 chain_uid = "0x0000000000000000000000000000000000000000000000000000000000000000"
 registry = "0x0000000000000000000000000000000000000000"
-# the registry's generation (1 or 2): the version of its EIP-712 domain
+# the registry's generation (1 to 16, CTR-UA-0070): the version of its EIP-712 domain
 registry_generation = 1
 
-# the verifier's own key (a native EOA verifier UA): an encrypted JSON keystore, never a lane key, never the node's
-keystore = "/etc/scaas-pqz-verifier/verifier.json"
-keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
+# the verifier's own key, never a lane key, never the node's; its kind (VS-0014): "mldsa65" (the default) or "mldsa44";
+# "secp256k1" (today's native key) is refused in normal mode and starts only with allow_non_post_quantum_key = true
+# (tests and the control only); any other kind is refused
+key_kind = "mldsa65"
+# allow_non_post_quantum_key = false
+# local tests only: read the seed from the plain variable <mnemonic_env> (a setting of its own)
+# allow_seed_in_variable = false
+# exactly one key source: (a) an encrypted JSON keystore (its 32 bytes the ML-DSA seed xi, or the secp256k1 secret),
+# or (b) a BIP-39 seed of 24 words in the secret file the variable <mnemonic_env>_FILE names (here
+# SCAAS_PQZ_VERIFIER_MNEMONIC_FILE; the same file rules as the password file below; a seed in the plain variable
+# <mnemonic_env> is refused), derived by the UA PQ rule at account / index (0 / 0 by default), empty BIP-39 passphrase.
+# Both sources, or neither, is refused. The seed is made for this role only: never a person's wallet seed, never the
+# node's lane mnemonic. Before a token names the verifier, cache its expanded key where the chain needs it, then register
+# its UA (README, "Before a token names the verifier"); the service refuses to start until then
+# Here (b), the operator's path today; (a) is PLANNED for operators (no tool writes an ML-DSA keystore yet, README).
+# account / index apply to (b) only: with (a) a non-zero value is refused
+mnemonic_env = "SCAAS_PQZ_VERIFIER_MNEMONIC"
+account = 0
+index = 0
+# keystore = "/etc/scaas-pqz-verifier/verifier.json"
+# (a)'s password: the bytes of this variable, or of the file the variable <name>_FILE names (here
+# SCAAS_PQZ_VERIFIER_PASSWORD_FILE), exactly, nothing trimmed: write the file without a trailing newline. One of the
+# two only (both set is refused). The service checks the file (a regular file, links followed, of 1 to 1024 bytes, no
+# group or other permission bit, else it does not start); its owner is the operator's to set: chmod 0400, owned by the
+# service's user
+# keystore_password_env = "SCAAS_PQZ_VERIFIER_PASSWORD"
 # validUntil = now + valid_minutes (1..=60)
 valid_minutes = 5
 # proofs verified at once; requests in flight (>= concurrency; more: BUSY); requests per client address per minute
@@ -33,7 +56,77 @@ concurrency = 2
 queue = 16
 rate_per_minute = 60
 
+# The request with its subject's authentication, POST /v1/pqz-verify (BUILT, UNAUDITED).
+# the entries this service answers, any other is OP_NOT_SERVED. For tokens with an anonymity pool add the pool's nine:
+# "mtxPoolDepositHidden", "mtxPoolDepositComplete", "mtxPoolWithdraw", "mtxPoolWithdrawStepA", "mtxPoolWithdrawHidden",
+# "mtxPoolWithdrawStepB", "mtxPoolRagequit", "mtxPoolLink", "mtxPoolPayWithTax"; a build of a set without a pool stops at them
+entries = [
+  "mtxConfidentialTransferSingle",
+  "mtxConfidentialTransferSingleCompact",
+  "mtxConfidentialTransfer",
+  "mtxConfidentialTransferCompact",
+  "mtxConfidentialPayWithTax",
+  "mtxUnshield",
+  "mtxUnshieldUnwrap",
+  "verifyTransferAmount",
+]
+# a request's expiresAt is at most this far ahead (default 600)
+request_max_secs = 600
+# required, 60 to 3600: a verdict's validUntil, which the request asks for, is at most this far ahead. A client keeps a
+# margin (180 s by default) between a verdict's end and its use, so leave it room
+valid_max_secs = 1200
+# required, at least 7856: the longest single signature a request may carry (a WebAuthn assertion may be longer)
+sig_max = 7856
+# an answer waits this long for the result, then says pending (default 2000)
+sync_wait_ms = 2000
+# a result is kept this long past the later of the request's two expiries (default 86400)
+result_keep_secs = 86400
+# required: the signer's record store, one SQLite file on a disk that outlives the process. Every endpoint of one signer uses
+# the same file: it holds each request's one answer, and which UA each PQZ key was accepted for
+record_store = "/var/lib/scaas-pqz-verifier/records.sqlite"
+# required: how many PQZ keys the store holds. Nothing is evicted and a restart frees nothing: at the bound a request that
+# names a new key is KEY_RECORD_FULL and one that names known keys still passes; raise it to go on (about 100 B a key)
+key_claims_max = 1000000
+# required, whether or not a mailbox is configured: how many request rows of one listing of a store are read; the rows over it
+# wait until earlier ones expire or are deleted
+list_max = 100
+# the pause between two passes over one store, and between two passes of the records' own work (default 2000)
+poll_ms = 2000
+
+# what the signer keeps (VS-0027), public data only, in the record store's file; each on by default, none required, and nothing kept
+# decides an answer. No backup, no warning, no guarantee: an item may be dropped or lost.
+# the kind and the public signing key of each UA it served
+# keep_signing_keys = true
+# each public PQZ key that passed its check, so that a restart does not check its registration proof again
+# keep_pqz_keys = true
+# the public KEM keys of each UA it served
+# keep_kem_keys = true
+# the arguments and the proof of each request it answered valid, a disclosure's never. A pool link's proof is served to whoever names
+# the link and the proof's hash; no other item is served, and no key
+# keep_proofs = true
+# the most bytes of all kept keys together (default 256 MiB: 12,103 UAs at 22,178 B) and of all kept proofs together (default 4 GiB:
+# at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items.
+# A disk smaller than both bounds fills, and then requests end VERIFIER_FAULT: size it for both, or lower them
+# keep_keys_bytes = 268435456
+# keep_proofs_bytes = 4294967296
+
 # the PQZ release (implementation) address of each token this verifier serves -> its parameter set; this build
 # verifies one set only (pqz-ffi's feature), and a release of another set is refused at start
 [releases]
 "0x0000000000000000000000000000000000000000" = "n2304-kmax4096"
+
+# the msig verifier this signer is a member of (VS-0050), none by default: a request naming it is answered with this signer's part.
+# An msig that serves keys the chain does not index needs a threshold above half its total weight
+# [msig]
+# ua = "0x0000000000000000000000000000000000000000000000000000000000000000"
+# index = 0
+# the registry that holds the msig and its generation, where they are not the ones above
+# registry = "0x0000000000000000000000000000000000000000"
+# registry_generation = 1
+
+# the mailbox (VS-0030), none by default: stores whose request rows this service answers, beside its direct routes. The name is
+# yours and stays: the record store keeps it for what it still owes the store. The one adapter built is `dir`: rows as files in a
+# directory that processes of this machine share, its permissions its only credentials
+# [mailbox.local]
+# adapter = "dir"
+# path = "/var/lib/scaas-pqz-mailbox"

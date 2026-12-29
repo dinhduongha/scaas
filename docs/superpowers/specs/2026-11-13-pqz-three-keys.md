@@ -109,9 +109,10 @@ class 1 is byte for byte today's rule. `HKDF-SHA256(ikm = BIP-39 seed, salt = "s
   Only the class-1 key stays chain-independent.
 - An `msig` operator draws each class and version fresh (CLI-SGN-0049's rule).
 - Derived only in the key worker; vault leaf `vault:pqz:<class>:<account>:<index>[:<chainUid>[:<token>]]:<v>` (class 2 the chain, class 3 the chain and token).
-- **`ownTag` on an opening token's op 1 covers `u_f`** (review C-1): `HMAC(K, chainUid ‖ token ‖ fromUA ‖ be32(sendCounter) ‖
+- **`ownTag` on an opening token's op 1 covers `u_f`** (review C-1): `HMAC(K, chainUid ‖ token ‖ fromUA ‖ sendCounter(32) ‖
   keccak256(P(u_f) ‖ P(v_f)))`, the ciphertext the holder later decrypts, not the leg's `u`. Burn, refresh and unwrap
-  keep `u′`; with the opening off CTR-PQZ-0034 stays as it is. KAT row in `pq_kat.json`.
+  keep `u′`; with the opening off CTR-PQZ-0034 stays as it is. KAT row in `pq_kat.json`. (`sendCounter(32)`: the full 32-byte statement word, owner
+  2026-12-02, final, [CTR-PQZ-0034's Change](../../decisions/CTR-PQZ-0034.md); was `be32`.)
 - `seed_enc` (CTR-PQZ-0019), the memo key (CTR-PQZ-0023) and `ownTag`'s key `K` (CTR-PQZ-0034) keep their formulas with
   `pqzKeySeed` = the seed of the token's class and version. They already bind `chainUid` and `token`.
 - A wallet never loads a class-1 or class-2 secret into a code path that handles a class-3 token's ciphertexts (the
@@ -122,6 +123,10 @@ class 1 is byte for byte today's rule. `HKDF-SHA256(ikm = BIP-39 seed, salt = "s
 <a id="K3-0003"></a>**K3-0003 — Scoped PQZ key records.** A new record space in `UARegistry` (a new registry generation;
 nothing deployed is upgraded), beside the unchanged class-1 records: `(ua, scope, version)` with
 `scope = address(0)` for class 2 and `scope = token` for class 3.
+
+**Change (owner 2026-12-23; BUILT in the contract, UNAUDITED): the rotation list of a scope.** Each scope's record space has an
+append-only list of the UAs whose current word it wrote, appended at each version-0 store and each write of `current`
+([CTR-UA-0078](../../contracts/accounts.md#CTR-UA-0078)).
 
 - **Write.** `setPqzScopedKey(bytes32 ua, address scope, uint64 version, bytes pqzKey, bytes32 pqzPopHash,
   KemKey openKem, uint64 validUntilBlock, UASig sig)` (`openKem` present exactly when the record carries an opening KEM key, see below; the complete entry point, pinned
@@ -291,7 +296,8 @@ version:
 
 `(ek, dk) = ML-KEM-1024.KeyGen_internal(d = openKemSeed[0:32], z = openKemSeed[32:64])`, `sk_X = openKemSeed[64:96]`,
 `kemPk = 0x01 ‖ ek ‖ X25519(sk_X, 9)`. Derived only in the key worker beside the PQZ seed of the same record, one
-vault leaf per version; never given to chat code. An `msig` operator draws it fresh with the PQZ key. KAT rows in
+vault leaf per version; never given to chat code. An `msig` operator draws it fresh with the PQZ key (replaced, SPECIFIED: derived from
+the group's drawn `seed32` under labels of its own, [MOK-0002](2026-12-23-pqz-msig-opening-keys.md#MOK-0002)). KAT rows in
 `pq_kat.json` (both classes, two chains, two tokens, versions 0 and 1). Restore test: mnemonic only → the openings
 to versions 0 and 1 open, on a class-2 and on a class-3 opening token. The chat KEM key and its derivation are not
 part of this spec.
