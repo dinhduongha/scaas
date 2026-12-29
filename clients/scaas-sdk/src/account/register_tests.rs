@@ -955,9 +955,10 @@ fn reference_rows_cover_every_registry_write() {
 }
 
 /// A P-256 kind's own check in a registration or a payment KEM write, of a verifier on Solidity: the table's `solidity` row, dearer
-/// by the checks the row holds (two entries: two); the chain's own row answers first, as measured there; no other kind's row changes.
+/// by the checks the row holds (two entries: two), and ML-DSA-87's, its chat KEM key's too, of a verifier without a precompile: the
+/// `cache` row; the chain's own row answers first, as measured there; no other kind's row changes.
 #[test]
-fn a_registrations_p256_check_is_quoted_by_its_verifiers_path() {
+fn a_registrys_own_check_is_quoted_by_its_verifiers_path() {
     let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
     let opt = [crate::op::gas::REFERENCE.to_string()];
     let none = crate::GasRows::default();
@@ -972,14 +973,22 @@ fn a_registrations_p256_check_is_quoted_by_its_verifiers_path() {
         let is = |v: &&crate::GasVerify| v.line.path.as_deref() == path && v.line.depth == 0;
         of.find(is).unwrap().gas
     };
-    for (k, register) in [(0x0100, "registerWebAuthn"), (0x0101, "register")] {
-        let more = verify(k, Some("solidity")) - verify(k, None);
+    for (k, register, path) in [
+        (0x0100, "registerWebAuthn", "solidity"),
+        (0x0101, "register", "solidity"),
+        (0x0134, "register", "cache"),
+    ] {
+        let more = verify(k, Some(path)) - verify(k, None);
         for (entry, kind, checks) in [
+            ("setKemKey", "kem", 1),
             (register, "ua", 1),
             ("register", "payment-kem-one", 1),
             ("register", "payment-kem-two", 2),
             ("setPaymentKemKey", "payment-kem", 1),
         ] {
+            if kind == "kem" && k != 0x0134 {
+                continue; // no P-256 kind holds one
+            }
             let kind = format!("{kind}-{k:#06x}");
             let (hard, soft) = (fig(&none, entry, &kind, all), fig(&none, entry, &kind, &[]));
             let (gas, regular) = (soft.gas - hard.gas, soft.regular - hard.regular);
@@ -998,12 +1007,14 @@ fn a_registrations_p256_check_is_quoted_by_its_verifiers_path() {
             // the chain's own row of the path read before its row of none, on that path alone
             let mut both = crate::GasRows::default();
             both.base.push(row(entry, &kind, 9_000, 8_000));
-            let soft = format!("{kind}-solidity");
+            let soft = format!("{kind}-{path}");
             both.base.push(row(entry, &soft, 9_500, 8_500));
             let of = [all, &[]].map(|on| fig(&both, entry, &kind, on).gas);
             assert_eq!(of[1] - of[0], 500, "{kind}");
         }
     }
+    // ML-DSA-87's parts are written on its cached path alone, each within the 2^24 a transaction may hold
+    assert!(fig(&none, "cacheExpandedKey", "ua-0x0134", &[]).regular < 1 << 24);
     let other = |on| fig(&none, "register", "ua-0x0102", on);
     assert_eq!(other(all), other(&[]));
 }

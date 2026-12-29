@@ -1278,10 +1278,13 @@ verifier deployed on a chain that gains it later still runs Solidity, and is quo
 `solidity` row, never the reference table's row of no path (BUILT, UNAUDITED, `line::precompiled`;
 `op::tests::pq_verify_path_is_read_per_kind`, `a_p256_quote_reads_the_verifiers_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
 WebAuthn assertion of ua-rs's longest size whose client data is mostly origin is above the kind's cap of 400,000 on Solidity: the
-registry refuses it there, and the row stands at the cap. A base row that holds such a kind's own check (`register` and
+registry refuses it there, and the row stands at the cap. A base row that holds the kind's own check (`register` and
 `registerWebAuthn` of the two kinds, their payment KEM entries and `setPaymentKemKey`) has a second one, `<kind>-solidity`, chosen by the
-same answer (`account::register::tests::a_registrations_p256_check_is_quoted_by_its_verifiers_path`), as is the registration that stands
-for a slot's check of a kind without a verify row (`a_slot_without_a_verify_row_by_its_registration`). A `resend` by the holder's own
+same answer, as is the registration that stands for a slot's check of a kind without a verify row
+(`a_slot_without_a_verify_row_by_its_registration`). ML-DSA-87's base rows (`setKemKey` and `cacheExpandedKey` too) have `<kind>-cache`,
+where its verifier names no precompile: there a registration with a payment KEM entry, 17,680,457 regular gas with one and 26,530,314
+with two, does not fit a cap of 2^24, so the review takes the entries out of it, each a `setPaymentKemKey` of its own. ML-DSA-44's and -65's one row is
+the cached path's, the dearer (`account::register::tests::a_registrys_own_check_is_quoted_by_its_verifiers_path`). A `resend` by the holder's own
 account quotes a taxed payment by the figure of its first quote, the sum of its rows or its form's row, which the operation's row
 keeps (`a_taxed_payments_resend_keeps_its_own_figure`, `ztax_resend_keeps_its_own_figure`). Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks

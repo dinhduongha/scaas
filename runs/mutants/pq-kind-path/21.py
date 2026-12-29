@@ -14,7 +14,11 @@ TASKS["21"] = [
     ),
     (
         "v1-read-pair-unchecked",
-        [(_PV, "    if pair is not None and (r[", "    if False and (r[")],
+        # both halves of the read's check (R1-E-7, R2-E-8 split it); one half each: 21b, 21c
+        [
+            (_PV, "        if cid != pair[0]:", "        if False:"),
+            (_PV, "        if block0 != pair[1].lower():\n", "        if False:\n"),
+        ],
         py("test_pq_verifiers.py", "run_bound_to_gated_pair"),
         "in run_bound_to_gated_pair",
     ),
@@ -157,8 +161,8 @@ TASKS["21"] = [
     (
         "p3-d4-forge-genesis-unchecked",
         [("smartcontracts/evm/script/DeployBase.sol",
-          '        if (bytes(j).length != 0 && vm.keyExistsJson(j, ".genesisHash")) {\n',
-          '        if (false) {\n')],
+          "        if (bytes(j).length != 0) {\n",  # moved by R1-D-11, whose row (21b) keeps the length
+          "        if (false) {\n")],
         "cd smartcontracts/evm && FOUNDRY_TEST=test/ua FOUNDRY_OUT=out/mutants-pkp ../../scripts/capped forge test "
         "--match-path test/ua/UADeploy.t.sol --match-test test_kp2_profile_genesis_in_forge",
         "[FAIL",

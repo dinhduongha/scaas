@@ -612,8 +612,8 @@ pub(super) fn shape_by(entry: &str, args: &Value, kind: Option<u16>) -> GasShape
 }
 
 /// The gas table's figure of `shape` on `chain` for `len` bytes of calldata ([`crate::op::gas::registry_gas`]: the intrinsic
-/// cost, the calldata, the margin on the data-dependent parts only); `None` without every row. A slot's verify row, and a
-/// P-256 kind's own check in a base row, on the chain's verify path (review X-1).
+/// cost, the calldata, the margin on the data-dependent parts only); `None` without every row. A slot's verify row, and the
+/// own check of a P-256 kind or of ML-DSA-87 in a base row, on the chain's verify path (review X-1).
 pub(super) async fn step_figure(
     sdk: &Sdk,
     chain: &str,
@@ -623,7 +623,7 @@ pub(super) async fn step_figure(
     let c = sdk.chain(chain)?;
     let (_, _, pool) = evm(sdk, chain)?;
     let mut kinds = shape.signers.clone();
-    let own = |(_, kind): &(String, String)| crate::op::gas::p256_row(kind);
+    let own = |(_, kind): &(String, String)| crate::op::gas::twin_row(kind);
     kinds.extend(shape.rows.iter().filter_map(own));
     let precompiled =
         crate::line::precompiled(&pool, c.chain_profile.registry.as_deref(), &kinds).await;
