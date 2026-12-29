@@ -419,16 +419,19 @@ fn the_other_reads_answer_by_name() {
     );
 }
 
-/// The load of the reference string says on stderr what it does, a line as it advances, and its answer is the one it had.
-#[test]
-fn the_reference_load_says_how_far_it_is() {
-    use std::io::{Read as _, Write as _};
+/// The reference string's bytes.
+fn reference() -> Vec<u8> {
     let file = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../smartcontracts/vectors/zether-pool/srs/eip4844-2p15.json"
     );
-    let bytes = std::fs::read(file).unwrap();
-    let (size, sha) = (bytes.len(), hex(&scaas_ua::sha256(&bytes)));
+    std::fs::read(file).unwrap()
+}
+
+/// A source of `bytes`, slow, asked once: the first `parts` fifths of them, then it hangs up.
+fn source(bytes: Vec<u8>, parts: usize) -> (String, std::thread::JoinHandle<()>) {
+    use std::io::{Read as _, Write as _};
+    let size = bytes.len();
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
     let serve = std::thread::spawn(move || {
@@ -437,11 +440,20 @@ fn the_reference_load_says_how_far_it_is() {
         let head =
             format!("HTTP/1.1 200 OK\r\ncontent-length: {size}\r\nconnection: close\r\n\r\n");
         c.write_all(head.as_bytes()).unwrap();
-        for part in bytes.chunks(size.div_ceil(5)) {
+        for part in bytes.chunks(size.div_ceil(5)).take(parts) {
             c.write_all(part).unwrap();
             std::thread::sleep(std::time::Duration::from_millis(500));
         }
     });
+    (url, serve)
+}
+
+/// The load of the reference string says on stderr what it does, a line as it advances, and its answer is the one it had.
+#[test]
+fn the_reference_load_says_how_far_it_is() {
+    let bytes = reference();
+    let (size, sha) = (bytes.len(), hex(&scaas_ua::sha256(&bytes)));
+    let (url, serve) = source(bytes, 5);
     let w = World::with("rd-load", |p| {
         p["zether_pool"] = json!({"transcript": [{"url": url}], "transcript_sha256": sha, "valid_blocks": [64, 128]});
     });
@@ -465,6 +477,26 @@ fn the_reference_load_says_how_far_it_is() {
     );
     assert!((3..=13).contains(&told.len()), "{told:?}");
     assert!(!said.contains("another source"), "one source: {told:?}");
+}
+
+/// A source that breaks off: the load goes on at the next one and says so, once.
+#[test]
+fn the_reference_load_says_another_source() {
+    let bytes = reference();
+    let sha = hex(&scaas_ua::sha256(&bytes));
+    let (first, broke) = source(bytes.clone(), 2);
+    let (second, whole) = source(bytes, 5);
+    let w = World::with("rd-load-2", |p| {
+        p["zether_pool"] = json!({"transcript": [{"url": first}, {"url": second}], "transcript_sha256": sha,
+            "valid_blocks": [64, 128]});
+    });
+    let o = pool_cmd(&w, "load-reference", &["--chain", "local"]);
+    broke.join().unwrap();
+    whole.join().unwrap();
+    assert_eq!(only(&o), json!({"ok": true}), "{}", err(&o));
+    let said = err(&o);
+    let anew = said.matches(", another source").count();
+    assert_eq!(anew, 1, "the second source is said once: {said}");
 }
 
 /// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its Zether payment KEM version 1 published: its UA.

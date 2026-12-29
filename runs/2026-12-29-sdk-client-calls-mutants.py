@@ -236,6 +236,12 @@ TASKS["REFERENCE"] = [
         _LOAD,
         "the size asks nothing",
     ),
+    (
+        "another-source-not-told",
+        [(CLI, "        let anew = now.start != told.start && now.start > before + 1;", "        let anew = now.start < before;")],
+        cli("read_tests::the_reference_load_says_another_source"),
+        "the second source is said once",
+    ),
 ]
 
 QR = "clients/scaas-qr/src/"
