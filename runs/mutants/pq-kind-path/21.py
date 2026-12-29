@@ -142,8 +142,8 @@ TASKS["21"] = [
     (
         "p3-s4-precompiled-for-unread",
         [("clients/scaas-sdk/src/op/gas.rs",
-          "    Ok(crate::line::precompiled(&pool, chain_profile.registry.as_deref(), &kinds).await)\n",
-          "    let _ = (pool, kinds);\n    Ok(crate::line::PQ_VERIFY.to_vec())\n")],
+          "    crate::line::checked_by(&c, &pool, &kinds).await\n",
+          "    let _ = (c, pool, kinds);\n    Ok(crate::line::PQ_VERIFY.to_vec())\n")],
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --lib",
         "test result: FAILED",
     ),

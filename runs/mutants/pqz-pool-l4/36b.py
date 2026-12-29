@@ -10,6 +10,9 @@ _GEN36 = "clients/scaas-sdk/gas/generate.py"
 _SOL36 = "smartcontracts/evm/test/gas/SdkGasPoolPqzTax.t.sol"
 _LAST = "op::gas::tests::the_pqz_debits_measured_last_are_quoted"
 _EXACT = "op::gas::tests::a_multi_transfers_figure_is_its_measurement_at_each_count"
+_L36 = "clients/scaas-sdk/src/line.rs"
+_ONCE = "op::tests::p256verify_is_asked_once_a_chain"
+_P256 = "op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row"
 _COVER = "op::gas::tests::reference_table_covers_every_quotable_key"
 _WHOLE = "tax::fit::tests::tax_fit_is_a_transactions"
 _FORMS = "tax_quote_is_over_the_forms_rows"
@@ -56,5 +59,9 @@ TASKS["36b"] = [
     # a check on the registry's cached key
     _gen36("a-cached-check-without-its-path", "_sig_bytes\"], \"path\": path})", "_sig_bytes\"]})", "AssertionError"),
     _gen36("a-cached-check-not-measured-passes", "                raise SystemExit(f\"no measurement {d}\")\n", "                continue\n", "AssertionError"),
+    # a P-256 check without P256VERIFY
+    _m36b("the-probes-answer-ignored", _L36, "        if *asked.await? {\n", "        if *asked.await? || true {\n", _ONCE),
+    _m36b("a-failed-probe-kept", _L36, "pool.call_tx(tx, at).await.map_err(sim)?;", "pool.call_tx(tx, at).await.unwrap_or_default();", _ONCE),
+    _m36b("the-precompiles-row-off-the-precompile", _G36, "(0, true) => Some(crate::config::GAS_SOLIDITY_PATH),", "(0, true) => None,", _P256),
     _gen36("a-band-first-measured-elsewhere-passes", "first != 2 * tops[key]", "first < tops[key]", "AssertionError"),
 ]

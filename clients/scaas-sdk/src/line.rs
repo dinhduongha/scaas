@@ -108,7 +108,7 @@ async fn view<C: SolCall>(
     C::abi_decode_returns(&out).map_err(|_| SdkError::AbiMismatch)
 }
 
-pub(crate) use crate::config::FNDSA;
+pub(crate) use crate::config::{FNDSA, P256};
 
 /// The PQ verify kinds whose verifier may name a precompile (spec 2026-12-21-pq-kind-path KP-13): mldsa44, mldsa65, mldsa87
 /// (their cached path without one) and the [`FNDSA`] kinds (Solidity without one).
@@ -144,6 +144,47 @@ pub(crate) async fn precompiled(pool: &EvmPool, registry: Option<&str>, kinds: &
         }
     }
     on
+}
+
+/// Every kind that a precompile may check.
+#[cfg(test)]
+pub(crate) const BY_PRECOMPILE: [u16; 7] = [0x0100, 0x0101, 0x0130, 0x0131, 0x0132, 0x0134, 0x0135];
+/// P256VERIFY (RIP-7212, EIP-7951).
+const P256VERIFY: Address =
+    alloy::primitives::address!("0x0000000000000000000000000000000000000100");
+/// `h ‖ r ‖ s ‖ x ‖ y` of the one fixed signature the deployed verifiers probe it with (`P256Precompile`): a constant of the
+/// contracts under the private key 1, so the read names no user and no operation.
+const P256_PROBE: [u8; 160] = alloy::primitives::hex!(
+    "8708b9c1b15ea4b9eceaf938fc2b0ac2f8643b92d02c9c9d202a540a97c0f1e9"
+    "b73892af0c08dbba796b57346b43b924c690fa3c5e70a70904ce3285b2f4ca89"
+    "6da50c09d4911f559acd8c1bfbdb1e82b16a9ed0f53ed7f9ed3e56e1d793bef1"
+    "6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296"
+    "4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5"
+);
+
+/// The kinds of `kinds` that the chain `c` checks by a precompile: [`precompiled`]'s, and both [`P256`] kinds where one of them is asked
+/// and the chain has P256VERIFY (the word 1 for [`P256_PROBE`]; anything else is a chain without it). That is asked once a chain while the
+/// SDK is open. A read that fails is the quote's failure, never the cheaper row, and is asked again.
+pub(crate) async fn checked_by(
+    c: &crate::Chain,
+    pool: &EvmPool,
+    kinds: &[u16],
+) -> Result<Vec<u16>, SdkError> {
+    let mut on = precompiled(pool, c.chain_profile.registry.as_deref(), kinds).await;
+    if kinds.iter().any(|k| P256.contains(k)) {
+        let asked = c.p256.get_or_try_init(|| async {
+            let tx = TransactionRequest::default()
+                .with_to(P256VERIFY)
+                .with_input(P256_PROBE);
+            let at = alloy::eips::BlockNumberOrTag::Pending;
+            let out = pool.call_tx(tx, at).await.map_err(sim)?;
+            Ok::<_, SdkError>(out.as_ref() == U256::ONE.to_be_bytes::<32>())
+        });
+        if *asked.await? {
+            on.extend(P256);
+        }
+    }
+    Ok(on)
 }
 
 /// The target of a registration of `kind` on the bound `registry` (§12): `kindHome(kind)`. `RegistrationKindDisabled`

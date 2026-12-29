@@ -1209,7 +1209,7 @@ caller's. `pqchat_entry_hash(PqTopicEntry)` and `pqchat_edit_hash(PqTopicEdit)` 
 <a id="pq-kind-path"></a>**A chain may put its PQ verify kinds on different paths** (owner 2026-12-21,
 [ARCH-POS-0044](../decisions/ARCH-POS-0044.md)'s Change of that day; BUILT on branch `pq-kind-path`, `b97546413`
 (`op::gas::tests::mldsa_path_per_kind`, `falcon_path_per_kind`,
-`solidity_path_parses_only_as_a_falcon_verifier_path`, `op::tests::pq_verify_path_is_read_per_kind`,
+`solidity_path_parses_only_as_a_verifier_path`, `op::tests::pq_verify_path_is_read_per_kind`,
 `precompiled_for_reads_the_signer_and_the_attached_kind`, `tests/evm_chain_profiles.rs`'s
 `a_declared_path_is_not_read_from_the_profile`); UNAUDITED;
 [spec](../superpowers/specs/2026-12-21-pq-kind-path.md) §5 and §7). The SDK takes no path from a chain profile: it
@@ -1229,7 +1229,16 @@ measured `precompile` row (the spec's KP-14). Such a row of a chain's own ML-DSA
 path (or is keyed by the registry): under `own` a `cache` row of no registry is never read, and the quote falls to
 the estimate, the safe side. The reads are sequential: an attached signature of unknown kind reads all five kinds,
 two `eth_call`s each, at the quote, `signed_quote` and `requoted` alike; bounded, slow only on a remote node
-(review S-5). Before this round one
+(review S-5). **A P-256 kind** (`webauthn-p256`, `p256`) is a fact of the chain, not of the registry's kinds: its verifier runs
+P256VERIFY (0x100) where the chain has it, else OpenZeppelin's Solidity check. When a P-256 signer, `msig` slot or attached signature is
+first quoted on a chain, the SDK makes one `eth_call` to 0x100 with the fixed vector of the contracts' own probe, which names no
+user: the word 1 is a chain with it, any other answer one without. An answer is kept by chain while the SDK is open; a read that
+fails is not, and fails the quote. Without it the quote takes the kind's `solidity` row, never the row of no path; the chain's own rows
+answer first, as measured (BUILT, UNAUDITED, `line::checked_by`; `op::tests::p256verify_is_asked_once_a_chain`,
+`a_p256_quote_reads_the_chains_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
+WebAuthn assertion of ua-rs's longest size whose client data is mostly origin is above the kind's cap of 400,000 on Solidity: the
+registry refuses it there, and the row stands at the cap. The verifiers fix their path at their deployment: on a chain that gains 0x100
+later they stay on Solidity and the SDK's read does not see it. Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
 EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
 shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).

@@ -19,7 +19,7 @@ def _failed(test):
 _READ = "op::tests::pq_verify_path_is_read_per_kind"
 _ML = "op::gas::tests::mldsa_path_per_kind"
 _FN = "op::gas::tests::falcon_path_per_kind"
-_PARSE = "op::gas::tests::solidity_path_parses_only_as_a_falcon_verifier_path"
+_PARSE = "op::gas::tests::solidity_path_parses_only_as_a_verifier_path"
 TASKS["16"] = [
     (
         # the read's single answer: one kind off its precompile puts every kind off
@@ -82,7 +82,9 @@ TASKS["16"] = [
     (
         # `solidity` parsed on any row
         "solidity-anywhere",
-        [(_CFG, '''                && !(FNDSA.contains(&row.signer) && row.line.depth == 0 && !row.line.write)''', '''                && false''')],
+        [(_CFG, '''                && !([FNDSA, P256].concat().contains(&row.signer)
+                    && row.line.depth == 0
+                    && !row.line.write)''', '''                && false''')],
         _sdk(_PARSE),
         _failed(_PARSE),
     ),

@@ -95,7 +95,7 @@ TASKS["36a"] = [
     _m36a("one-check-counted-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas, bytes.saturating_mul(2))", _TWICE),
     _m36a("one-signatures-bytes-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas.saturating_mul(2), bytes)", _TWICE),
     _m36a("the-signers-kind-for-anothers-signature", _OG, "            tables,\n            k,\n            op.registry,\n", "            tables,\n            if k > 0 { signer } else { k },\n            op.registry,\n", "op::gas::tests::gas_second_signature"),
-    _m36a("the-precompiles-row-in-software", _OG, "(!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 0).then_some(CACHE_PATH)", "(!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 9).then_some(CACHE_PATH)", _TWICE),
+    _m36a("the-precompiles-row-in-software", _OG, "        _ => Some(CACHE_PATH),\n", "        _ => None,\n", _TWICE),
     _m36a("the-submit-counts-one-signatures-bytes", _OG, "own_checks((0, one), statement).1", "own_checks((0, one), statement.filter(|s| *s)).1", _TWICE),
     _unshield("a-step-ones-own-checks-after-its-proof", _HD6, "    f.step_one((sdk, &chain_profile), (0, kind), own_step, &later)?;\n", "    let _ = own_step;\n", "confidential_pqz_pool", "a_step_one_whose_two_checks_pass_the_cap_is_not_proved"),
     _m36a("an-estimate-loses-a-half-it-never-had", _OQ, "        _ => asked,\n", "        _ => super::gas::without_margin(asked),\n", _FG + "a_figure_without_a_half_is_held_whole"),

@@ -394,9 +394,8 @@ pub(crate) struct OpGas<'a> {
     /// the registry the operation's contract binds (spec 2026-11-19-registry-verify-only-kinds §12: the chain profile's
     /// `registry`), whose verify rows a table answers first ([`verify_row`]); `None`: no registry's rows
     pub registry: Option<&'a str>,
-    /// the PQ verify kinds whose verifier on the registry names a precompile ([`crate::line::precompiled`], per kind, KP-13):
-    /// any other ML-DSA signer's verify row is a `cache` row only (review X-1), any other Falcon signer's a `solidity` row
-    /// ([`verify_row`])
+    /// the kinds the chain checks by a precompile ([`crate::line::checked_by`], per kind, KP-13): any other ML-DSA signer's verify row
+    /// is a `cache` row only (review X-1), any other Falcon or P-256 signer's a `solidity` row ([`verify_row`])
     pub precompiled: &'a [u16],
     /// the kind of every slot that signs where an `msig` signs, an inner `msig`'s own slots beside it ([`msig_part`]); empty: another signer
     pub slots: &'a [u16],
@@ -421,13 +420,13 @@ impl OpGas<'_> {
         attached_slots: &[],
         holder: false,
         registry: None,
-        precompiled: &crate::line::PQ_VERIFY,
+        precompiled: &crate::line::BY_PRECOMPILE,
         slots: &[],
     };
 }
 
-/// [`crate::line::precompiled`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too, and by those of an attached `msig` signature) and carrying the attached signature that
-/// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind read).
+/// [`crate::line::checked_by`] on `chain_profile` for a quote signed by `signer` (an `msig`: by its `slots` too, and by those of an attached `msig` signature) and carrying the attached signature that
+/// `extra` and `message` name ([`attached_kind`]; one of unknown kind may be any accepted kind: every PQ verify kind and the P-256 ones read).
 pub(crate) async fn precompiled_for(
     sdk: &crate::Sdk,
     chain_profile: &crate::ChainProfile,
@@ -439,14 +438,14 @@ pub(crate) async fn precompiled_for(
     let mut kinds = [&[signer], slots].concat();
     match attached_kind(extra, message) {
         Some(Some(k)) => kinds.push(k),
-        Some(None) => kinds.extend(crate::line::PQ_VERIFY),
+        Some(None) => kinds.extend([&crate::line::PQ_VERIFY[..], &crate::line::P256].concat()),
         None => {}
     }
-    if !kinds.iter().any(|k| crate::line::PQ_VERIFY.contains(k)) {
-        return Ok(Vec::new());
-    }
-    let (_, _, pool) = super::evm(sdk, &chain_profile.key)?;
-    Ok(crate::line::precompiled(&pool, chain_profile.registry.as_deref(), &kinds).await)
+    let (c, (_, _, pool)) = (
+        sdk.chain(&chain_profile.key)?,
+        super::evm(sdk, &chain_profile.key)?,
+    );
+    crate::line::checked_by(&c, &pool, &kinds).await
 }
 
 /// The verify row of signer kind `signer` in `rows` for a quote bound to `registry` (spec 2026-11-19-registry-verify-only-kinds
@@ -458,7 +457,8 @@ pub(crate) async fn precompiled_for(
 /// signer whose verifier names none (wave-2 review X-1; ARCH-POS-0018: checked in software, on the registry's cached path)
 /// takes its `cache` rows only, the row of no registry a `cache` row of depth 0; the reference table's ML-DSA rows of no path
 /// assume the precompile (their `stand_in`) and answer only where it is; `own` (the chain profile's own rows, measured on that
-/// chain) takes them as they are. A Falcon signer (A-6): a row's verifier path is read at depth 0 only, `precompile` or
+/// chain) takes them as they are. A P-256 signer on a chain without P256VERIFY likewise takes the `solidity` rows only, or a row keyed
+/// by `registry`, measured through it. A Falcon signer (A-6): a row's verifier path is read at depth 0 only, `precompile` or
 /// `solidity` (a row without one is a `solidity` row); a deeper row's path is the line's, never read as the verifier's. On
 /// Solidity it takes no `precompile` row; on a precompile it takes its `precompile` rows where one answers the quote (keyed
 /// by `registry` or of no registry), else its `solidity` rows, today's answer. That fall-back is safe only while the
@@ -472,8 +472,13 @@ pub(crate) fn verify_row<'r>(
     precompile: bool,
     own: bool,
 ) -> Option<&'r GasVerify> {
-    let cache =
-        (!precompile && !own && scaas_ua::mldsa_cache::parts(signer) > 0).then_some(CACHE_PATH);
+    let p256 = crate::line::P256.contains(&signer);
+    let soft = match (scaas_ua::mldsa_cache::parts(signer), p256) {
+        (0, false) => None,
+        (0, true) => Some(crate::config::GAS_SOLIDITY_PATH),
+        _ => Some(CACHE_PATH),
+    };
+    let soft = soft.filter(|_| !precompile && !own);
     let falcon = crate::line::FNDSA.contains(&signer);
     let bound = |v: &GasVerify| {
         registry.is_some_and(|b| {
@@ -495,7 +500,7 @@ pub(crate) fn verify_row<'r>(
             .clone()
             .any(|v| on_pre(v) && (v.line.registry.is_none() || bound(v)));
     let of = all
-        .filter(move |v| cache.is_none() || v.line.path.as_deref() == cache)
+        .filter(move |v| soft.is_none() || v.line.path.as_deref() == soft || p256 && bound(v))
         .filter(move |v| !falcon || v.line.depth > 0 || on_pre(v) == want);
     let keyed = of
         .clone()
@@ -508,7 +513,7 @@ pub(crate) fn verify_row<'r>(
             .filter(|v| {
                 v.line.registry.is_none()
                     && v.line.depth == 0
-                    && (falcon || v.line.path.as_deref() == cache)
+                    && (falcon || v.line.path.as_deref() == soft)
             })
             .max_by_key(|v| v.gas.saturating_add(v.margin))
     })
@@ -4001,7 +4006,7 @@ mod tests {
                 0x0101,
                 &[],
                 None,
-                &crate::line::PQ_VERIFY,
+                &crate::line::BY_PRECOMPILE,
                 from.as_ref(),
                 500,
                 None,
@@ -4850,6 +4855,45 @@ mod tests {
         );
     }
 
+    /// A P-256 kind on a chain without P256VERIFY takes its Solidity row, for a signer and for an `msig` slot, never the precompile's
+    /// (the cheaper); a chain's own row of no path and a row keyed by the bound registry answer first, as measured there.
+    #[test]
+    fn a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row() {
+        let t = GasTable::parse(reference_file()).unwrap();
+        for k in crate::line::P256 {
+            let at = |path: Option<&str>| {
+                let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
+                let is =
+                    |v: &&crate::GasVerify| v.line.path.as_deref() == path && v.line.depth == 0;
+                of.find(is).unwrap().gas
+            };
+            let (hard, soft) = (at(None), at(Some("solidity")));
+            assert!(soft > hard + 150_000, "{k:#06x}: {hard}, {soft}");
+            let on = |pre| verify_row(&t.rows, k, None, pre, false).unwrap().gas;
+            assert_eq!((on(true), on(false)), (hard, soft), "{k:#06x}");
+            let slot = |by: &[u16]| {
+                let (unknown, empty) = (std::cell::Cell::new(false), GasRows::default());
+                let (opt_in, t) = ([REFERENCE.to_string()], std::slice::from_ref(&t));
+                let g = msig_part(&empty, &opt_in, t, &[1, k], None, by, &unknown);
+                g.unwrap().0 .0
+            };
+            assert_eq!(
+                slot(&[]) - slot(&crate::line::P256),
+                soft - hard,
+                "{k:#06x}"
+            );
+            let mut own = verify_only(77_000);
+            own.verify[0].signer = k;
+            assert_eq!(verify_row(&own, k, None, false, true).unwrap().gas, 77_000);
+            assert!(verify_row(&own, k, None, false, false).is_none());
+            own.verify[0].line.registry = Some(REG_A.into());
+            assert_eq!(
+                verify_row(&own, k, Some(REG_A), false, false).unwrap().gas,
+                77_000
+            );
+        }
+    }
+
     /// ARCH-POS-0018: an ML-DSA kind has a row a path, each named: off its precompile the quote takes the registry's cached check,
     /// never the precompile's (the cheaper) and never the `uncached` one, which no registry accepts, not even as the only row left.
     #[test]
@@ -4870,15 +4914,17 @@ mod tests {
         assert!(verify_row(&rows, 0x0131, None, false, false).is_none());
     }
 
-    /// KP-13: the parser reads `solidity` only as a Falcon verifier's path (depth 0, never a write row); `precompile` stays
+    /// KP-13: the parser reads `solidity` only as a Falcon or a P-256 verifier's path (depth 0, never a write row); `precompile` stays
     /// the line's and the verifier's, told apart by depth.
     #[test]
-    fn solidity_path_parses_only_as_a_falcon_verifier_path() {
+    fn solidity_path_parses_only_as_a_verifier_path() {
         let row = |signer: u64, extra: &str| {
             v(signer, 1_000, 900).replace(r#""sig_bytes":0"#, &format!(r#""sig_bytes":0{extra}"#))
         };
         for ok in [
             row(0x0132, r#","path":"solidity""#),
+            row(0x0100, r#","path":"solidity""#),
+            row(0x0101, r#","path":"solidity""#),
             row(
                 0x0135,
                 r#","path":"solidity","registry":"0x5ca00000000000000000000000000000000000a2""#,
@@ -4889,7 +4935,8 @@ mod tests {
         }
         for bad in [
             row(0x0131, r#","path":"solidity""#),
-            row(0x0101, r#","path":"solidity""#),
+            row(0x0102, r#","path":"solidity""#),
+            row(0x0101, r#","path":"solidity","depth":1"#),
             row(0x0132, r#","path":"solidity","depth":1"#),
             row(0x0132, r#","path":"solidity","write":true"#),
         ] {

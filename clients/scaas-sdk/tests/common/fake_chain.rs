@@ -500,6 +500,9 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                 .find(|(t, d, _)| *t == to && data.starts_with(d.as_str()))
             {
                 ok(json!(out))
+            } else if to == P256VERIFY && !c.call_revert {
+                // the chain has the precompile unless a test answers for it
+                ok(json!(format!("0x{:064x}", 1)))
             } else if data.starts_with(&sel("mtxNonce(bytes32,uint256)"))
                 || data.starts_with(&sel("mtxNonce(address,uint256)"))
                 || data.starts_with(&sel("mtxNonceFor(address,bytes32,uint256)"))
@@ -885,6 +888,9 @@ pub async fn serve(c: Fake) -> String {
     });
     url
 }
+
+#[allow(dead_code)] // the quotes' suites only
+pub const P256VERIFY: &str = "0x0000000000000000000000000000000000000100";
 
 /// The registry a contract's env names where no test names one.
 const REGISTRY: &str = "0x5ca00000000000000000000000000000000000f1";

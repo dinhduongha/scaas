@@ -1466,6 +1466,22 @@
       "path": "uncached"
     },
     {
+      "signer": 256,
+      "gas": 406000,
+      "measured": 405609,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0100_solidity_delta",
+      "sig_bytes": 1344,
+      "path": "solidity"
+    },
+    {
+      "signer": 257,
+      "gas": 266000,
+      "measured": 265709,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#verify_0x0101_solidity_delta",
+      "sig_bytes": 128,
+      "path": "solidity"
+    },
+    {
       "signer": 257,
       "gas": 27000,
       "measured": 26108,

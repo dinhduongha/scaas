@@ -622,8 +622,7 @@ pub(super) async fn step_figure(
 ) -> Result<Option<Figure>, SdkError> {
     let c = sdk.chain(chain)?;
     let (_, _, pool) = evm(sdk, chain)?;
-    let precompiled =
-        crate::line::precompiled(&pool, c.chain_profile.registry.as_deref(), &shape.signers).await;
+    let precompiled = crate::line::checked_by(&c, &pool, &shape.signers).await?;
     crate::op::gas::registry_gas(
         &c.chain_profile.gas,
         &c.chain_profile.gas_opt_in,
