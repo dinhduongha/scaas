@@ -488,6 +488,24 @@ pub(super) struct Sent {
     pub paid: Vec<String>,
 }
 
+impl Sent {
+    /// Whether an attempt of the payment `name` from a balance may still land: whatever the pool pays for it could be paid twice
+    /// (OPL-0010, 2b).
+    pub(super) fn balance_open(&self, name: &str) -> bool {
+        let mut own = self.rows.iter().filter(|x| x.pays(name));
+        own.any(|x| x.pqz_pool.is_none() && x.may_land())
+    }
+
+    /// The attempts of the payment `name` from a balance that landed, or whose nonce is spent and no landing of them was seen.
+    pub(super) fn balance_paid(&self, name: &str) -> Vec<&str> {
+        let own = self.rows.iter().filter(|x| x.pays(name));
+        let over = |x: &&state::Row| {
+            x.pqz_pool.is_none() && matches!(x.state.as_str(), "landed" | "consumed")
+        };
+        own.filter(over).map(|x| x.op.as_str()).collect()
+    }
+}
+
 /// The payment `name`'s operations looked at; `write`: noted on the rows, which a review alone does (OPL-0010, 3).
 pub(super) async fn sent(sdk: &Arc<Sdk>, name: &str, write: bool) -> Result<Sent, SdkError> {
     let (rows, ..) = state::rows_and_past(sdk, name, None).await?;

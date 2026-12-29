@@ -588,6 +588,85 @@ async fn pool_tax_resplit_prompt() {
     ready(p.next(p.on(&nf)).await.unwrap());
 }
 
+/// PPX-0030: a raise of the least amount announced and not in force is shown with its value and its time. The controls: none, and one
+/// in force by the read. A record written before it was kept opens and knows of none.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_announced_raise_of_the_least_amount_is_shown() {
+    let p = Paying::new(FITS).await;
+    let now = p.w.node.c.lock().unwrap().timestamp;
+    for (pending, eta, want) in [(0, 0, false), (50u64, now + 1_000, true), (50, now, false)] {
+        let min = (0u64, pending, eta, 1u16).abi_encode();
+        p.answer(TOKEN, confMinAmtCall {}, min);
+        let r = PqzAnonTaxPay {
+            payment: format!("until {want} {eta}"),
+            ..p.ask()
+        };
+        let f = p.review(r).await.unwrap().fields();
+        let seen = |n: &str| shown(&f, n);
+        let of = |v: u64| want.then(|| v.to_string());
+        assert_eq!(seen("payment.minAmtAnnounced"), of(pending), "at {eta}");
+        assert_eq!(seen("payment.minAmtChangesAt"), of(eta), "at {eta}");
+    }
+    let mut ask = p.ask();
+    ask.payment = "older".into();
+    let r = p.review(ask).await.unwrap();
+    let held = r.ready.lock().unwrap();
+    let Some(Ready::StepA(a)) = held.as_ref() else {
+        panic!("a step A")
+    };
+    let mut old = serde_json::to_value(&a.bound.record.read).unwrap();
+    assert!(old
+        .as_object_mut()
+        .unwrap()
+        .remove("min_announced")
+        .is_some());
+    let old: Read = serde_json::from_value(old).unwrap();
+    assert_eq!(old.min_announced, None);
+}
+
+/// PPX-0030: the hidden fee is shown as an amount and as a share of the whole amount paid, rounded up.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_hidden_fee_is_shown_as_a_share() {
+    let p = Paying::new(FITS).await;
+    let r = p.review(p.ask()).await.unwrap();
+    assert_eq!(shown(&r.fields(), "payment.hiddenFeePpm"), Some("0".into()));
+    let held = r.ready.lock().unwrap();
+    let Some(Ready::StepA(a)) = held.as_ref() else {
+        panic!("a step A")
+    };
+    // no fee stands beside the own account: the values as a relayer's payment has them
+    let mut s = a.prepared.shown().clone();
+    (s.hidden_fee, s.total) = (3, NET + DUE + 3);
+    let f = fields(&s, &a.step.terms, &a.bound.record.read, &[], FEW).unwrap();
+    assert_eq!(shown(&f, "payment.hiddenFee"), Some("3".into()));
+    let ppm = shown(&f, "payment.hiddenFeePpm");
+    assert_eq!(ppm, Some("26549".into()), "3 of 113");
+}
+
+/// PPX-0050: a step B shown again counts against the caller's own threshold, given at the review; none: 10.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_shown_again_keeps_the_threshold() {
+    for (least, want) in [(None, Some("2".to_owned())), (Some(2), None)] {
+        let mut p = Paying::new(FITS).await;
+        p.class(0, 200_000);
+        p.w.sim.paid(V, false, (1, 7));
+        p.w.land();
+        p.w.scan().await;
+        let mut ask = p.ask();
+        ask.least_deposits = least;
+        let r = p.review(ask).await.unwrap();
+        assert_eq!(shown(&r.fields(), "deposits.feasible"), want, "{least:?}");
+        let a = p.pay(r, false).await.unwrap();
+        let nf = p.land(&a).await;
+        let other = PqzAnonTaxContinue {
+            terms: Some(terms(NET + 5, DUE - 5)),
+            ..p.on(&nf)
+        };
+        let r = anew(p.next(other).await.unwrap());
+        assert_eq!(shown(&r.fields(), "deposits.feasible"), want, "{least:?}");
+    }
+}
+
 /// PPX-0013: a seller's key the scan saw replaced makes the kept read serve no more: nothing is rebuilt before the person saw the new
 /// one, and then the payment is shown again.
 #[tokio::test(flavor = "multi_thread")]
@@ -1032,6 +1111,144 @@ async fn pool_tax_paid_names_the_landed_attempt_alone() {
         let mut want = want;
         want.sort_unstable();
         assert_eq!(named, want, "a pool attempt: {pool}");
+    }
+}
+
+/// The name `order-7`'s operations go by.
+async fn payment_name(p: &Paying) -> String {
+    let seed = p.w.sdk.open_seed(&p.w.r.seed).unwrap();
+    let ua = word32(&p.w.r.ua).unwrap();
+    let of = ("local", &TOKEN.into_array());
+    let kept = place(&p.w.sdk, (&seed, ua), ("order-7", &OTHER), of).await;
+    kept.unwrap().0.name
+}
+
+/// A payment of `name` that left from a balance, its nonce above the ones the token has seen.
+fn from_balance(name: &str, state: &str, until: u64) -> state::Row {
+    let r = json!({"op": "balance", "chain": "local", "entry": "mtxConfidentialPayWithTax", "struct": "PqzTaxAuth", "kind": "pqz",
+        "contract": low(TOKEN), "from": hex(&OWNER_UA), "batch": "0", "nonce": "77", "valid_until": until,
+        "digest": hex(&[0xd7; 32]), "op_json": null, "calldata": "0x", "path": "gateway", "from_block": 0, "state": state,
+        "detail": "", "relayer_bound": false, "payment": name});
+    serde_json::from_value(r).unwrap()
+}
+
+/// A block's time no test reaches.
+const LATER: u64 = 1 << 40;
+
+/// OPL-0010, 2b and 2c: an attempt of the payment from a balance that may land refuses the review, as does one whose nonce is spent
+/// with no landing seen. The controls bind nothing: one the look finds expired, and one from the pool whose note another call spent.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_review_sees_the_attempts_from_a_balance() {
+    let p = Paying::new(FITS).await;
+    let name = payment_name(&p).await;
+    for (state, until, want) in [
+        ("sent", LATER, "LaneCommitted"),
+        ("consumed", LATER, "PaymentNonceSpent"),
+        ("sent", 1, "ok"),
+    ] {
+        let row = from_balance(&name, state, until);
+        state::force(&p.w.sdk, &row).await.unwrap();
+        assert_eq!(code(p.review(p.ask()).await), want, "{state} until {until}");
+        assert_eq!(p.proofs(), 0);
+    }
+    let ended = state::row(&p.w.sdk, "balance").await.unwrap();
+    assert_eq!(ended.state, "expired", "written as ended");
+    let a = p.pay(p.review(p.ask()).await.unwrap(), true).await.unwrap();
+    let mut other = from_balance(&name, "consumed", LATER);
+    (other.op, other.pqz_pool) = ("pool".into(), a.t.pqz_pool.get().cloned());
+    state::force(&p.w.sdk, &other).await.unwrap();
+    assert_eq!(code(p.review(p.ask()).await), "ok", "a note is no nonce");
+}
+
+/// OPL-0010, 3: a payment sent from a balance between the review and the submit of step A makes that step A stale: nothing of it is
+/// written. The control is the same row of no payment.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_a_is_stale_after_a_payment_from_a_balance() {
+    let p = Paying::new(FITS).await;
+    let r = p.review(p.ask()).await.unwrap();
+    let name = payment_name(&p).await;
+    let mut row = from_balance(&name, "sent", LATER);
+    state::force(&p.w.sdk, &row).await.unwrap();
+    let a = p.pay(r, true).await.unwrap();
+    let mut own = from_balance(&name, "signed", LATER);
+    (own.op, own.pqz_pool) = ("pool".into(), a.t.pqz_pool.get().cloned());
+    let paying = a.t.paying.get();
+    let put = state::put_new(&p.w.sdk, &own, None, paying).await;
+    assert_eq!(code(put), "PreparedStale");
+    assert!(state::row(&p.w.sdk, "pool").await.is_err());
+    row.payment = None;
+    state::force(&p.w.sdk, &row).await.unwrap();
+    let put = state::put_new(&p.w.sdk, &own, None, paying).await;
+    assert_eq!(code(put), "ok");
+}
+
+/// OPL-0010, 2b after step A: the seller's step B, taxed or not, waits while a payment from a balance may still land. The control is
+/// the same one expired.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_waits_for_a_payment_from_a_balance() {
+    let (p, nf) = Paying::stepped(FITS).await;
+    let name = payment_name(&p).await;
+    for (until, want) in [(LATER, "LaneCommitted"), (1, "ok")] {
+        let row = from_balance(&name, "sent", until);
+        state::force(&p.w.sdk, &row).await.unwrap();
+        for untaxed in [false, true] {
+            let by = untaxed.then(|| PqzAnonOwedBy::Own {
+                account: hex(&LANE),
+                linked: true,
+                fee_recipient: None,
+            });
+            let r = PqzAnonTaxContinue {
+                untaxed,
+                by,
+                ..p.on(&nf)
+            };
+            let before = p.proofs();
+            assert_eq!(code(p.next(r).await), want, "untaxed: {untaxed}");
+            assert_eq!(p.proofs() > before, want == "ok", "untaxed: {untaxed}");
+        }
+    }
+}
+
+/// OPL-0010, 2c after step A: a payment from a balance that landed, or whose nonce is spent, does not hold the seller's step B, for the
+/// amount would be stranded: it is named before the person confirms, and the taxed one is asked again. The control is an expired one.
+#[tokio::test(flavor = "multi_thread")]
+async fn pool_tax_step_b_names_a_payment_from_a_balance() {
+    let (p, nf) = Paying::stepped(FITS).await;
+    let name = payment_name(&p).await;
+    let says = "this payment may already have been paid from a balance (balance): pay the seller now as well, or leave the amount in step A";
+    for (state, warned) in [("consumed", true), ("landed", true), ("expired", false)] {
+        let row = from_balance(&name, state, LATER);
+        state::force(&p.w.sdk, &row).await.unwrap();
+        let before = p.proofs();
+        let taxed = p.next(p.on(&nf)).await.unwrap();
+        assert_eq!(
+            matches!(taxed, PqzAnonTaxNext::Confirm(_)),
+            warned,
+            "taxed, {state}"
+        );
+        if warned {
+            let r = anew(taxed);
+            assert_eq!(
+                shown(&r.fields(), "warning.paid").as_deref(),
+                Some(says),
+                "{state}"
+            );
+            assert_eq!(p.proofs(), before, "nothing before the confirmation");
+            assert_eq!(code(p.pay(r, true).await), "ok", "not stranded, {state}");
+        }
+        let own = PqzAnonOwedBy::Own {
+            account: hex(&LANE),
+            linked: true,
+            fee_recipient: None,
+        };
+        let r = PqzAnonTaxContinue {
+            untaxed: true,
+            by: Some(own),
+            ..p.on(&nf)
+        };
+        let b = ready(p.next(r).await.unwrap());
+        let said = shown(&b.review(), "warning.paid");
+        assert_eq!(said.as_deref(), warned.then_some(says), "untaxed, {state}");
     }
 }
 

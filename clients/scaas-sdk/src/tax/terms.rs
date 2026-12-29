@@ -27,12 +27,13 @@ pub(crate) async fn classes(
     Ok(announced(pool, at, token).await?.0)
 }
 
-/// [`classes`], and by class the time of the first change announced and not in force yet: its new words' or its retirement's.
+/// [`classes`], by class the time of the first change announced and not in force yet, its new words' or its retirement's, and the
+/// time of the block they were read at.
 pub(crate) async fn announced(
     pool: &EvmPool,
     at: &At,
     token: Address,
-) -> Result<(Vec<TaxClassView>, Vec<(u8, u64)>), ReadError> {
+) -> Result<(Vec<TaxClassView>, Vec<(u8, u64)>, u64), ReadError> {
     let now = pool.timestamp_at(at).await?;
     let all = view_at(pool, at, token, confTaxClassesCall {}).await?;
     let mut ids: Vec<u8> = all.iter().map(|c| c.taxClass).collect();
@@ -50,7 +51,7 @@ pub(crate) async fn announced(
         .iter()
         .map(|c| view(c.taxClass, c.retiresAt != 0 && now >= c.retiresAt, &c.terms))
         .collect();
-    Ok((all, coming))
+    Ok((all, coming, now))
 }
 
 fn view(id: u8, retired: bool, t: &TaxTerms) -> TaxClassView {

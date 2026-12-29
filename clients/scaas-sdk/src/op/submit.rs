@@ -983,6 +983,10 @@ impl Op {
                     _ => true,
                 };
                 check_quote(&sdk, None, &quote).await?;
+                // whether or not a verdict stands beside it
+                if matches!(quote.path, SubmitPath::Gateway) && !row.op_json.is_null() {
+                    pool_door::resendable(&sdk, &row).await?;
+                }
                 if row.verdict.is_some() {
                     let mut read = row.clone();
                     let turn =
@@ -998,7 +1002,6 @@ impl Op {
                 let mut signed = None;
                 match (&quote.path, row.path.as_str()) {
                     (SubmitPath::Gateway, _) if !row.op_json.is_null() => {
-                        pool_door::resendable(&sdk, &row).await?;
                         row.path = "gateway".into()
                     }
                     (SubmitPath::SelfRelay { .. }, "self") if same => {

@@ -124,6 +124,10 @@ pub(crate) struct Kept {
     /// `(class, time)` of a change of it announced and not in force at the read
     #[serde(default)]
     pub announced: Vec<(u8, u64)>,
+    /// a raise of `min_amt` announced and not in force at the read, with its time; none, as in a record written before it was kept:
+    /// none is known
+    #[serde(default)]
+    pub min_announced: Option<(u64, u64)>,
     pub min_amt: u64,
     fee_rate_lo: u32,
     fee_floor: u64,
@@ -282,7 +286,7 @@ async fn fetch(
     } else {
         word(pool, at, token, &ns("auditorUA")).await?
     };
-    let (classes, announced) = announced(pool, at, token).await?;
+    let (classes, announced, now) = announced(pool, at, token).await?;
     let min = view_at(pool, at, token, confMinAmtCall {}).await?;
     let floors = view_at(pool, at, token, confFeeFloorsCall {}).await?;
     // PTX-0043's batch: every seller by one order that names none of them as the payee, and below every account's keys by one too
@@ -339,6 +343,7 @@ async fn fetch(
         proof_store: small("proofStore")?,
         classes,
         announced,
+        min_announced: (min.eta > now).then_some((min.pendingMinAmt, min.eta)),
         min_amt: min.minAmt,
         fee_rate_lo: floors.feeRateLo,
         fee_floor: floors.feeFloor,

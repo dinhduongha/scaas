@@ -748,8 +748,15 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   what was kept, with no question and no read that names a party.
   - What is no longer what was confirmed (another split, a key the scan saw replaced, another auditor when step A landed) is shown
     again and waits: `pqz_anon_tax_reread`, `pqz_anon_tax_confirm`. The untaxed step B is built on the person's word alone.
+  - An attempt of the payment from a balance binds it ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010),
+    2): while one may land the review, and after step A the step B of either kind, are `LaneCommitted`; the link, which pays nobody,
+    is not held. One whose nonce is spent with no landing seen is `PaymentNonceSpent` at the review; after step A
+    it, or one that landed, is named in `warning.paid` before the step B of either kind, which is asked for anew.
   - `pqz_anon_withdraw_owed` refuses a payment that this wallet's row knows as a taxed one. Without a row of its step A (a restored
     wallet, a pruned one) it builds the plain step B and says so: `warning.origin_unknown`, it may pay the seller without tax.
+  - It shows a raise of the least amount already announced with its time (`payment.minAmtAnnounced`, `payment.minAmtChangesAt`), as
+    a change of the class, and the hidden fee also as millionths of the whole amount (`payment.hiddenFeePpm`). A record kept before
+    the raise was in it knows of none.
   - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
     confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
   - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).

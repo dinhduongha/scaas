@@ -255,6 +255,9 @@ pub(crate) struct Step {
     until: u64,
     /// none: a restore, no number is given
     deposits: Option<Candidates>,
+    /// [`PqzAnonTaxPay::least_deposits`], for a step B that is shown again
+    #[serde(default)]
+    least_deposits: Option<u64>,
 }
 
 /// The confirmed sender of the taxed step B.
@@ -629,6 +632,12 @@ fn feasible(f: PqzPoolTaxFeasible, few: u64) -> (Option<ReviewField>, String) {
     }
 }
 
+/// The hidden fee's share of the whole amount paid, in millionths, never below what it is.
+fn share(s: &PqzPoolTaxShown) -> u128 {
+    let fee = u128::from(s.hidden_fee) * 1_000_000;
+    fee.div_ceil(u128::from(s.total).max(1))
+}
+
 /// Everything the person confirms.
 fn fields(
     s: &PqzPoolTaxShown,
@@ -654,6 +663,7 @@ fn fields(
         line("payment.taxRateHi", &w.rate_hi.to_string()),
         line("payment.taxCap", &w.cap.to_string()),
         line("payment.hiddenFee", &s.hidden_fee.to_string()),
+        line("payment.hiddenFeePpm", &share(s).to_string()),
         line("payment.feeB", &s.fee_b.to_string()),
         line("payment.total", &s.total.to_string()),
     ];
@@ -672,6 +682,10 @@ fn fields(
     let coming = read.announced.iter().find(|(c, _)| *c == s.class.id);
     if let Some((_, at)) = coming {
         out.push(line("payment.taxClassChangesAt", &at.to_string()));
+    }
+    if let Some((least, at)) = read.min_announced {
+        out.push(line("payment.minAmtAnnounced", &least.to_string()));
+        out.push(line("payment.minAmtChangesAt", &at.to_string()));
     }
     let readers = s.pay_no_readers.iter();
     out.extend(readers.map(|ua| line("payment.payNoReader", &hex(ua))));
@@ -816,6 +830,14 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
     let lost = slot.was.is_some() && kept.is_none();
     let before = sent(sdk, &slot.name, true).await?;
     told_of(&before.paid, &r.paid_confirmed)?;
+    // a balance's nonce is spent and no landing of it was seen: nobody can say that it was not paid. A note another attempt spent
+    // is no such nonce, and one from the pool that may land is looked at below, against this note
+    if before.all.spent() {
+        return Err(SdkError::PaymentNonceSpent);
+    }
+    if before.balance_open(&slot.name) {
+        return Err(SdkError::LaneCommitted);
+    }
     let to = (r.scan.chain.as_str(), r.scan.token.as_str());
     let name = slot.name.clone();
     let stale = |s: &[String]| refused(&before.rows, &name, s);
@@ -948,6 +970,7 @@ async fn review(sdk: &Arc<Sdk>, r: PqzAnonTaxPay) -> Result<Arc<PqzAnonTaxReview
         },
         until,
         deposits: Some(deposits),
+        least_deposits: r.least_deposits,
     };
     let one_deposit = asks(shown);
     let past = before.past;
@@ -1102,20 +1125,17 @@ fn certain(read: &Read, terms: &Terms) -> u64 {
     terms.fee.map_or(0, |f| f.1.min(least))
 }
 
+/// What the person must know before the seller's step B where the payment `name` left from a balance too, and that one is over: refusing
+/// would strand the amount, which step A holds for the seller alone. `None`: none did, or it can never have paid.
+fn twice(before: &Sent, name: &str) -> Option<ReviewField> {
+    let ops = before.balance_paid(name).join(", ");
+    (!ops.is_empty()).then(|| {
+        let v = format!("this payment may already have been paid from a balance ({ops}): pay the seller now as well, or leave the amount in step A");
+        line("warning.paid", &v)
+    })
+}
+
 async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, SdkError> {
-    if r.untaxed {
-        let by = r.by.unwrap_or(PqzAnonOwedBy::Relayer);
-        let o = owed(
-            sdk,
-            r.scan,
-            r.nullifier,
-            by,
-            r.valid_blocks,
-            Finish::Untaxed,
-        )
-        .await?;
-        return Ok(PqzAnonTaxNext::Owed(o));
-    }
     if let Some(by) = &r.by {
         displayed(by)?;
     }
@@ -1127,6 +1147,16 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let payee = word32(&r.payee)?;
     let of = (r.scan.chain.as_str(), &at.token);
     let (mut slot, kept) = place(sdk, (&seed, ua), (&r.payment, &payee), of).await?;
+    if r.untaxed {
+        let by = r.by.unwrap_or(PqzAnonOwedBy::Relayer);
+        let before = sent(sdk, &slot.name, true).await?;
+        let finish = Finish::Untaxed {
+            balance_open: before.balance_open(&slot.name),
+            twice: twice(&before, &slot.name),
+        };
+        let o = owed(sdk, r.scan, r.nullifier, by, r.valid_blocks, finish).await?;
+        return Ok(PqzAnonTaxNext::Owed(o));
+    }
     let nf = r.nullifier.to_ascii_lowercase();
     let key = nullifier_key(&unhex(&nf)?);
     let h = spend_handle(sdk, &r.scan)?;
@@ -1195,6 +1225,10 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let current = |ua: &W| st.keys.version(ua);
 
     let before = sent(sdk, &slot.name, true).await?;
+    // step A landed, and the person was told so and paid from a balance too: the seller's step B waits for its end
+    if before.balance_open(&slot.name) {
+        return Err(SdkError::LaneCommitted);
+    }
     let step = kept.as_ref().and_then(|k| k.pool.as_ref());
     let step = step.and_then(|p| p.steps.iter().find(|s| s.salt == salt));
     let step = step.cloned();
@@ -1365,12 +1399,17 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let shown = prepared.shown();
     let now = words(shown)?;
     let same = step.as_ref().is_some_and(|s| s.shown == now);
-    let mut out = fields(shown, &terms, &record.read, &[], FEW)?;
+    let least = step.as_ref().and_then(|s| s.least_deposits);
+    let few = least.unwrap_or(FEW);
+    let mut out = fields(shown, &terms, &record.read, &[], few)?;
     if by.door.is_none() && by.relayer != [0; 20] {
         out.extend(Way::Own(Address::from(by.relayer)).lines(
             "this account sends it: the chain shows it beside the withdrawal's record, whose recipient is public, for good",
         ));
     }
+    let twice = twice(&before, &slot.name);
+    let same = same && twice.is_none();
+    out.extend(twice);
     let one_deposit = asks(shown);
     let place = Place {
         group: tries.as_ref().map(|t| t.id.clone()),
@@ -1390,6 +1429,7 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
             shown: now,
             until,
             deposits: candidates,
+            least_deposits: least,
         },
         bound: Bound {
             record,
@@ -1426,8 +1466,9 @@ impl Confidential {
     /// A withdraw's refusals ([`Self::pqz_anon_withdraw`]); the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
     /// `Qr…`); `TX_EXCEEDS_CHAIN_LIMIT` with what fits; `GasUnquoted`: the chain's rows do not price the payment's form, and after step A
     /// nothing takes the amount back; `PayIdPaid` until the person saw the operations it names; `TaxReadUnconfirmed`: a new read waits, or a
-    /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note
-    /// may still land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
+    /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note,
+    /// or an attempt of it from a balance, may still land; `PaymentNonceSpent`: the nonce of one from a balance is spent and it was not
+    /// seen to land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
     pub async fn pqz_anon_tax_review(
         &self,
         req: PqzAnonTaxPay,
@@ -1459,7 +1500,8 @@ impl Confidential {
     /// `TaxReadUnconfirmed`: the kept read does not serve (another auditor in force when step A landed, a key the scan saw replaced, a
     /// refusal that names a value): [`Self::pqz_anon_tax_reread`], then this call again; or nothing kept says what was confirmed: this
     /// call with `terms`. `NoFreeRelayer`: the confirmed relayer holds an attempt that can still land, with the block after it; `by` names
-    /// another sender, which is shown first. `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
+    /// another sender, which is shown first. `LaneCommitted`: the step B, taxed or not, waits while an attempt of the payment from a
+    /// balance may still land; one that landed, or whose nonce is spent, is shown by name before the step B (`warning.paid`). `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
     /// not the amount step A holds (`POOL_TAX_SUM`).
     pub async fn pqz_anon_tax_continue(
         &self,
