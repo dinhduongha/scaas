@@ -166,7 +166,7 @@ DELEGATECALL, `this`, `msg.sender`, return data, reentrancy guards, the `LinkClo
 routing; every entry declared in the ABI.
 
 **The form the size probe chose** (Task 0; `runs/2026-12-29-second-auditor-probes-summary.txt` on branch
-`second-auditor-probes`, `03399c386`; both schemes): the writes stand in the twins' modules; the new plain
+`second-auditor-probes`, `5495bc670`, and in `dev` with the probes' results; both schemes): the writes stand in the twins' modules; the new plain
 views, the new statement views and the disclosure check are declared forwarders from the face to a linked
 library; no new body module; every face and module stays under its line. With it:
 
@@ -188,12 +188,27 @@ library; no new body module; every face and module stays under its line. With it
   build and do not move by it; `size-baseline/` moves, old → new, in the commit.
 - **The Zether pool libraries leave kind 11's face**: on via-IR they would enter the face's compile unit and do
   not compile there. The pool's bodies move to a layer that module O alone inherits, with hooks to the token; no
-  transcript byte changes; a test holds the literal of the Poseidon modulus equal to the library's. The pins this
-  moves (the pool entries' gas, a creation's, the public-wrap reserve's next rounded figure, one opcode pin of the
-  link closure's module scan) are listed in the probe's record and move old → new in the task's commit; the
-  module scan must again read every module after the changed one.
-- **Open, being measured:** the way module A reaches the pool library's init. This plan states none until the
-  measurement is in.
+  transcript byte changes; a test holds the literal of the Poseidon modulus equal to the library's.
+- **Module A reaches the pool library by a direct linked call.** The init's pool part is the hook `_initPool`,
+  whose default reverts; module A alone overrides it with the ordinary linked call of the pool library's init, at
+  the point where the token library's init ended before. No address or selector is passed as an argument (the
+  earlier form that did is not taken), and the token library keeps no DELEGATECALL. Required: every storage write
+  of a creation with a pool equal to today's in slot, value and order on kinds 2, 3, 10 and 11; a wrong token
+  configuration, a wrong pool configuration and both together revert as today (the probe tried these three pairs
+  and no other: the task tries the rest); a test of its own that the hook is reached from module A's `initialize`
+  alone and that the default reverts on every other module (the probe held this by reading).
+- **The pins it moves**, old → new in the task's commit, each listed in the probe's record: the pool entries' gas
+  (44 to 579 more an entry), a creation with a pool (8,305 more), and the public-wrap reserve, 7,866,000 →
+  7,877,000 (the wrap's creation measured at 6,301,175, × 1.25, rounded up to 1,000).
+- **The link-closure scan learns the stack.** Today it takes the last 20-byte constant before a DELEGATECALL in
+  code order, which the new layout makes a constant that never reaches the call, so it flags one site in each of
+  the four O modules whose targets are all linked libraries. The scan must follow the stack to each DELEGATECALL
+  through the whole control flow and require **every possible target** to be in the closure; an unresolved jump or
+  a target that is a run-time value is a refusal. The probe's script does this for the four O modules
+  (`runs/second-auditor-probes/delegate_targets.py` on that branch: no unresolved jump, 26, 26, 32 and 32 sites);
+  the task brings it into the test for every module and reads the scan to its end again. Positive control: the
+  earlier form, whose target was an argument, is refused. Mutant: a target outside the closure on one branch of a
+  shared call site.
 - **Not measured by the probe:** the size of the library that holds the real bodies (the probe's were
   placeholders); the contract task measures it against its line first.
 
