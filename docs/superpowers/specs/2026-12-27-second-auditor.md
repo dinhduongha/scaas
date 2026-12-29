@@ -832,7 +832,10 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
   gains a member; what the payer signs is SAU-0031's and holds the same fields whichever side of the struct they
   are passed on; the statement view takes the same shape as its entry; the node builds the call from named
   fields as for any entry, and its row names the moved fields as members. Not for one entry alone: one rule for
-  every entry and family, so that a later compiler or a later field does not need a ruling each. Tests: for each
+  every entry and family. **The shape is fixed once**: at the commit that names the moved fields an entry's shape is
+  settled and pinned by its selector and by the type string of its arguments; a later compiler, set or field never
+  derives it again, and a change of a pinned shape is a change of the interface with its own ruling, new vectors in
+  every client and the node's row. Tests: for each
   entry, every parameter of its twin is present exactly once, flat or as a member, with the twin's name and
   type; the type string of what is signed (SAU-0031) is pinned and does not name the argument's struct; a value
   given both flat and as a member has no entry.

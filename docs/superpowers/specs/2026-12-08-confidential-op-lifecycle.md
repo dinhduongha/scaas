@@ -670,8 +670,8 @@ make an operation land that should not.
 
 **Change (controller call 2026-12-29, the owner may override; SPECIFIED; as built `live` reads `/args/validUntilBlock`
 alone, and a row whose proof's last block passed stays in flight until its envelope's `validUntil`).** (1) **The last
-block is read from the operation's own message, for every class**: in the arguments of a debit and of a hidden
-deposit's step 1; at the top of the struct of a public deposit, a step 2, a withdraw, a step A, a step B, a link
+block is read from the operation's own message, for every class**: in the arguments of a debit, of a hidden
+deposit's step 1 and of the first write of a scoped key's registration (`setPqzScopedKey`); at the top of the struct of a public deposit, a step 2, a withdraw, a step A, a step B, a link
 and a taxed pool payout; in the signed operation of a ragequit. A row of a class whose place is not known to the
 reader is a fault by name, never "no last block". (2) **A row ends at the earliest of its deadlines, by two thresholds.** Where an operation holds a proof with a
 last block and an envelope with a `validUntil`: **(a) by the head, nothing new leaves**: once the head's number is

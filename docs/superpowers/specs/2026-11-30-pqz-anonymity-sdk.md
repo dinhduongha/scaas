@@ -1505,8 +1505,15 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    answer). A `200` or a `202` is "taken": the result is then fetched from that endpoint and no store is written
    meanwhile. **Taken is bounded:** a taken request with no result that passes the expected verdict 60 s later, by
    the head's time, counts as that endpoint's failure; the request goes to the next endpoint and, after the last
-   one, to the signer's stores, in this request and in each renewal anew. An endpoint that answers that it does not
-   serve the request counts as failed at once. Once a row is on a store, PQP-0105's 60 s step stands as written.
+   one, to the signer's stores. **A renewal goes on where the last request stopped**: it starts at the path the
+   last request had reached (the next endpoint, or the stores), never at the first endpoint again, so a short
+   lifetime with several endpoints still reaches the store; a path that gave a valid result is the first asked
+   next time. An endpoint that answers that it does not serve the request counts as failed at once. **What the
+   row records for this**, per signer: each endpoint and each store by its name in the chain profile, never by
+   its place in a session's list; for an endpoint the head's time of its `202`; for a store its put. **A put is
+   recorded before it is made**: after a kill between the two, a recorded put that never happened costs one read
+   that finds nothing, while a put made and not recorded would never be read, its result lost and, once the
+   request has expired, a handed class asked for a new signature. Once a row is on a store, PQP-0105's 60 s step stands as written.
    **A store is read only where the row records a put on it** (where the profile names stores alone for a signer,
    the put comes first): no round and no restart asks a store for a request that was never put there. A read by the
    writer and the `requestId` would show the store's operator the reader's network address and an id that anyone
@@ -1536,9 +1543,13 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    in the round and after a restart of a row that records no put; every endpoint silent: the store written, then
    an endpoint's late `200` and the store's result both present: one verdict used, one landing; a `202`, then
    "pending" for more than 60 s: the next endpoint asked, then the store written, one landing; every endpoint
-   blocked on a profile without stores: nothing put, the row waits and is renewed; a profile of stores alone lands
+   blocked on a profile without stores: nothing put, the row waits and is renewed; a kill after the put's record
+   and before the put: the store read once, empty, and the row goes on; a kill after the put: the result read
+   from the store and used; a restart with another order of endpoints in the profile: the `202`'s endpoint found
+   by its name; a lifetime shorter than the endpoints' turns: the store reached over two renewals; a profile of stores alone lands
    through the store; a signer with neither refused before the proof. Mutants: the store written while an endpoint
-   answers; a store read without a put; a taken request never passed over; a `202` treated as silence at once.
+   answers; a store read without a put; a taken request never passed over; a `202` treated as silence at once; the put
+   recorded after it is made; a renewal that starts at the first endpoint; a path kept by its place in the list.
 4. **A request another party signs: the signer sets the times, the sender checks them** (PQP-0104 stands and is
    widened from step 2 to every handed request; code: `P/handoff.rs` as built for step 2, `P/ask.rs` for the other
    classes and for the sender's check). A request under `requestSig` is signed by the party VS-0003 names. Where
@@ -1584,8 +1595,12 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
    and after each round; for an `msig` verifier the verified parts, kept under the digest of the verdict they sign,
    so that a renewal with another digest starts an empty list. After a restart the row is fetched by `requestId`
    from every path it was sent on (an endpoint that took it, a store it records a put on) before anything is
-   asked, and no second request of one operation is made while the first lives. Tests and mutants: the plan's
-   Task 5 (a kill between each two writes of the row, one request and one landing; `second-request-while-one-lives`,
+   asked. **A restart makes no request that the row already holds**: it asks anew only where the row holds no live
+   request of the operation. A further request beside a live one is made only in the cases PQP-0105 and PQP-0100
+   require (times a signer found too long, a result that fits no answer, the store's 60 s step), and the row
+   keeps each of them while a verdict over it can be used, as built. Tests and mutants: the plan's
+   Task 5 (a kill between each two writes of the row, one request and one landing; a replacement of PQP-0100 or
+   PQP-0105 still made beside a live request; `restart-asks-anew-over-a-kept-request`,
    `request-id-read-from-the-row`) and Task 4 (`parts-of-two-requests-assembled`).
 6. **The last moment is the operation's own.** [OPL-0003](2026-12-08-confidential-op-lifecycle.md#OPL-0003)'s
    Change of 2026-12-29 holds it: the last block is read from where each class's message keeps it, and a proof
@@ -1626,8 +1641,11 @@ adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/con
      (iv) **an `msig` on the chain's shared scope** is refused by name before the proof is made, as the registry
      refuses it (`UAPqzHolder`). Anyone sends either write, with no fee; the node carries both. **The quote:** the
      gas table has no row of either entry today (the plan's Task 15 lists them, with and without the opening KEM
-     key, per set); until it has, a self-relay is quoted by the estimate of the entry's unsigned form with its
-     margin (CLI-SDK-0030), and `GasUnquoted` where no estimate can be made; never by another entry's row.
+     key, per set); until it has (controller call 2026-12-29), **the registration goes relayed**: both writes are relayable with
+     any fee, 0 included, a relayed operation needs no figure of the client, and the node carries both; **a
+     self-relay of either write is refused `GasUnquoted`**, by name and with nothing sent, never quoted by another
+     entry's row or by an estimate (the first write's signature check is its last check, so its unsigned form
+     reverts and gives no figure). The self-relay opens with Task 15's rows.
    Tests: each debit, the balance and the received read on a token whose scoped record holds the class's key as the
    registry stores it (never the registry-class key written into the scoped record by the test); the registry key
    offered on such a token refused before a proof; a request without the acceptance refused, with it served (the

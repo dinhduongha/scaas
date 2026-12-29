@@ -181,8 +181,8 @@ mode, so on an `OFFCHAIN` token it is quoted with the precompile's cost and with
   and the taxed payment on the `offchain` path** (a transfer to one and to several payees, a burn, an unwrap, a
   refresh); and, found by Task 1's review, not in the record: **the scoped registration**, `setPqzScopedKey` and
   `storePqzScopedPop`, each with and without the opening KEM key, per set (`UARegistry.json` has `storePqzPop`
-  alone). Whether a roll-over's rows (`mtxRollOver`, `mtxRollOverSigned`, present) are of the `offchain` path is
-  read by Task 15. Present, 16 rows: `mtxPoolDepositHidden` 2 (`U0`, `U1`), `mtxPoolDepositComplete` 1 (`mds`,
+  alone). Of the roll-over, PQZ has `mtxRollOver` (2 rows) and no row of `mtxRollOverSigned`: that entry is measured
+  without the holder's `ownerSig` check, which the quote adds by the holder's kind (CLI-SDK-0009). Present, 16 rows: `mtxPoolDepositHidden` 2 (`U0`, `U1`), `mtxPoolDepositComplete` 1 (`mds`,
   association step 0), `mtxPoolDepositPublic` 1, `mtxPoolWithdraw` 8 (`A` and `L` each 0 and 1, `mds` and `p2`, no
   auditor's copy), `mtxPoolWithdrawStepA` 2 and `mtxPoolWithdrawStepB` 2 (`mds`). The software check of an ML-DSA
   verdict has its rows already (`UARegistry.json`, the three ML-DSA kinds, paths `cache` and `uncached`).
@@ -318,7 +318,7 @@ when every endpoint is silent, and when one answers `202` and then nothing for 6
 profile without stores puts nothing; a credential's value, or a place that carries one, is refused at load.
 
 - [ ] **Steps 1–4**, **Step 5:** mutants `store-written-while-an-endpoint-answers`, `store-read-without-a-put`,
-  `taken-never-passed-over`, `credential-by-value`. **Step 6:**
+  `taken-never-passed-over`, `put-recorded-after-the-put`, `renewal-from-the-first-endpoint`, `credential-by-value`. **Step 6:**
   commit.
 
 ### Task 4: `requestSig` for every class, and its renewal
@@ -350,7 +350,8 @@ digest are never in one list.
 
 **Required.** The flow section's "Expiry and resume" and "What is kept", for every class. In particular: the last block
 of a spend, a step B and a ragequit is read from their own message; `resume` after a `202` fetches by `requestId` before
-it asks; a restart never leaves two live requests of one operation; the two thresholds of OPL-0003's Change: nothing
+it asks; a restart makes no request the row already holds (the replacements PQP-0100 and PQP-0105 require stay);
+the row names each endpoint and store by its name, with the time of a `202`, and records a put before it is made; the two thresholds of OPL-0003's Change: nothing
 is asked or sent once the head is at the last block, and the row ends once a final block is past it (a burn so ends
 then, not at its envelope's end), never before.
 
@@ -360,7 +361,7 @@ endpoint's late `200`: one verdict used, one landing; **one shared test over the
 chain, proof-system id, statement hash, proof hash, epoch, `validUntil`), each changed alone and `validUntil` passed at
 the send, for one entry of every class: nothing is sent.
 
-- [ ] **Steps 1–4**, **Step 5:** mutants `resume-asks-past-the-last-block`, `row-ended-at-the-head`, `second-request-while-one-lives`,
+- [ ] **Steps 1–4**, **Step 5:** mutants `resume-asks-past-the-last-block`, `row-ended-at-the-head`, `restart-asks-anew-over-a-kept-request`,
   `request-id-read-from-the-row`, `verdict-of-another-token`, `verdict-of-another-epoch`,
   `verdict-past-valid-until-sent`, `two-verdicts-two-landings`. **Step 6:** commit.
 
@@ -439,7 +440,9 @@ received reads open, hold and name the key of the token's own scope where the to
 through the holder key of Task 6a; **the holder's acceptance of that key's exposure is a named field of each request
 that opens it**, naming the chain and the token, shown before the confirm, with no default and never from the CLI's
 configuration or environment; the balance and received reads follow ARCH-POS-0015's rule for a read that feeds a
-decryption; the public roll-over is shown by a test on such a token; `PqzOpeningUnsupported` is no longer answered for that
+decryption; the taxed payment takes the request route as the other debits do (its `pqzAuth` authenticates its
+request; today `P/ask.rs` leaves it `at-send`), committed at its request; the public roll-over is shown by a test on
+such a token; `PqzOpeningUnsupported` is no longer answered for that
 class, and `LegKeyMismatch` only where the record on chain differs. **Tests:** each call on a token whose scoped
 record holds the token's own key as the registry stores it (the tests that write the registry-class key into the
 scoped record are corrected, old and new named in the commit); each without the acceptance refused by name before a
@@ -456,8 +459,10 @@ the record's write and its proof of possession (`setPqzScopedKey`, `storePqzScop
 where the class has one; reviewed, quoted from the gas table and confirmed write by write as a registration is; the
 quote makes no signer call and puts no signature on the wire (CLI-SDK-0030); for an own key without the opening the
 review carries the acceptance of Task 12; the version, the restart between the two writes, the first write's last
-block and the `msig` refusal as PQP-0143 point 7 states them; until Task 15 has the two entries' rows a self-relay is
-quoted by the estimate of the unsigned form, so Task 16 can register through the CLI. **Tests:** the writes land on the chain double and the debit that follows
+block and the `msig` refusal as PQP-0143 point 7 states them; until Task 15 has the two entries' rows the registration
+goes relayed (fee 0 included) and a self-relay of either write is `GasUnquoted` by name; Task 16 registers through
+the relay, and its self-relay row waits for Task 15. **Tests:** a self-relay of either write refused `GasUnquoted` with
+nothing sent, the relayed one landing; the writes land on the chain double and the debit that follows
 lands with the record they wrote; a key hash the registry has used refused by the registry's name; the quote
 makes no signer call (a recorder); the command's output equal to the call's. **Mutants:**
 `scoped-pop-of-another-scope`, `registration-signed-before-the-review`, `shared-scope-written-as-the-tokens`,
@@ -506,7 +511,8 @@ the commit. No duration is recorded.
 ### Task 16: The local run on the chain without the precompile (22781)
 
 **Required.** `local-chain.sh scaas-testnet-noprecompile` up; an `OFFCHAIN` pool token of its own key and one of the
-opening; the service started by its README's recipe; then through the CLI alone: a public deposit, a hidden deposit with
+opening; the service started by its README's recipe; the holders' scoped keys registered by Task 12a's command
+through the relay; then through the CLI alone: a public deposit, a hidden deposit with
 its step 2, a public withdraw, a two-step withdraw with its link, a ragequit, a taxed pool payment, a plain transfer, a
 burn and a taxed payment, each once directly and once through a `dir` store, and a roll-over (it and the public
 deposit ask no verdict and run once). A refusal
