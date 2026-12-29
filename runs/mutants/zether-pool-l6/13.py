@@ -69,7 +69,7 @@ TASKS["13"] = [
     ("pool-approval-reuse", [(_CUSTODY, "    let (family, bytes) = export(id)?;\n", "    let (family, bytes) = export(id)?;\n    TABLE.with(|t| {\n        let (export, kem_pk) = (id.to_owned(), kem_pk.to_vec());\n        t.borrow_mut().held.insert(approval.to_owned(), (family, Held::Approval { export, kem_pk }))\n    });\n")], _EXPORTER, "a second seal"),
     ("pool-session-copyable-read", _copy_call("secret_read", "into: &Uint8Array)", ("?;", "into.fill(0, 0, 32);\n        return Ok(32);")), _HANDLES, "a live session: read"),
     ("pool-session-copyable-write", _copy_call("secret_write", "bytes: &mut [u8])", (";", "return Ok(());")), _HANDLES, "a live session: write"),
-    ("pool-session-reuse-success", _kept_when("is_ok"), _WATCHER, "a retry after it"),
+    ("pool-session-reuse-success", _kept_when("is_ok"), _WATCHER, "a spent session opens nothing"),
     ("pool-session-reuse-failure", _kept_when("is_err"), _WATCHER, "a changed tag: the valid seal after it"),
     ("pool-session-reuse-oversize", [(_ENTRY, _END, f"    if (!({_OVER})) sdk.pool_receive_end(session);\n")], _WATCHER, "one byte over the bound: the valid seal after it"),
     ("pool-session-reuse-length", [(_ENTRY, _END, f"    if ({_OVER}) sdk.pool_receive_end(session);\n")], _WATCHER, "mlkemCt one byte short: the valid seal after it"),
@@ -81,8 +81,8 @@ TASKS["13"] = [
         (_JS, "custody::open(session, version, scheme, mlkem_ct, x25519_eph, ciphertext)", "custody::open(session, version, scheme, mlkem_ct, &x25519_eph.to_vec(), ciphertext)"),
     ], _GLUE, "x25519_eph is not copied by the glue"),
     ("pool-loader-gives-the-exports", [(_ENTRY, "  await load(input);\n", "  return load(input);\n")], _ALIAS, "the loader gives nothing"),
-    # a copy of the opened key that nothing wipes, and a release that drops the handle's name alone
-    ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(family.purpose(), &[], &sealed)?;\n    core::mem::forget(opened.to_vec());\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
+    # a copy of the opened key that nothing wipes (`black_box`: the compiler drops one nothing reads), and a release that drops the handle's name alone
+    ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(family.purpose(), &[], &sealed)?;\n    core::mem::forget(core::hint::black_box(opened.to_vec()));\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
     ("pool-export-kept", [(_CUSTODY, "TABLE.with(|t| t.borrow_mut().held.remove(id).is_some())", "TABLE.with(|t| {\n        let v = t.borrow_mut().held.remove(id);\n        let held = v.is_some();\n        core::mem::forget(v);\n        held\n    })")], _WIPED, "the released export"),
     # the incoming key `o`, a hash's output, left where its word was written out
     ("pool-hash-word-left-on-the-heap", [("clients/zether-prover/pool/src/tree.rs", "&zeroize::Zeroizing::new(f.into_bigint().to_bytes_be())", "&f.into_bigint().to_bytes_be()")], _WIPED, "the released export"),
