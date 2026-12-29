@@ -814,9 +814,8 @@ named input: a listed relayer with its fees as shown or the caller's own figures
 with the person's choice of the link; "the relayer and fee as the caller's override" above reads so. Public or hidden
 is the payout's form in the same call. Another relayer is not a second call of the withdraw: `pqz_anon_withdraw_next`
 takes the operation's id and prepares its next attempt, for a relayer the caller names or for the next of the list
-that holds no job of it and no attempt of it that can still land (after Task 27 one it refused at its intake among
-them: until then the code frees such a relayer at once, and this task's test of the list gone round moves with Task
-27, old → new), the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
+that holds no job of it and no attempt of it that can still land (one it refused at its intake among
+them: built in `77e0cc64c`, with which this task's test of the list gone round moved), the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
 holds one; `Argument`: a job of it read `dead`, it ended, or a chosen change the new fees do not leave, where `op
 revise` is the path; `WalletLocked`: the wallet's pool was not opened in this session). Where the text above says "a
 rebuild for another relayer", read that call's command. `pqz_anon_withdraw_state` tells the withdraw over all its
