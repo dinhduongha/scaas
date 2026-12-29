@@ -3181,9 +3181,7 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
         | "request"
         | "publish_request" => vec![entry],
         "request_auth" => vec![step_two],
-        "ragequit_sign" => vec![exit],
-        // one link's evidence; a whole export holds one a link
-        "audit_import" => vec![link],
+        // the exit's handoff and a link's item go by a file, below
         _ => vec![],
     };
     each_pool_call_is_held(&pqz_pool_calls(), &single);
@@ -3191,10 +3189,20 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     assert!(link + 4_096 < OUTPUT_MAX, "{link}");
     // the exit's handoff as the owner's command prints it, beside its other fields
     assert!(exit + 4_096 < OUTPUT_MAX, "{exit}");
+    // the command that takes each has a file form, which holds as much as a command prints (`config.rs` `RECORD_MAX`)
+    let c = commands();
+    for (of, name) in [("ragequit-sign", "handoff"), ("audit-import", "item")] {
+        let is = |x: &&Value| x["command"] == format!("confidential pqz-anon-{of}");
+        let x = c["commands"].as_array().unwrap().iter().find(is).unwrap();
+        let flags = x["flags"].as_array().unwrap();
+        assert!(flags.contains(&format!("{name}_file").into()), "{of}");
+    }
 }
 
-/// The excluded pool calls whose reason no ordinary call has: one never offered, and the two that run inside the link's command.
-const OWN_REASONS: [&str; 3] = [
+/// The excluded pool calls whose reason no ordinary call has: one never offered, one for a submitter no command serves, and the two
+/// that run inside the link's command.
+const OWN_REASONS: [&str; 4] = [
+    "Confidential::pqz_anon_request_auth",
     "Confidential::pqz_anon_replay",
     "PqzAnonLinkReview::fields",
     "PqzAnonLinkReview::prove",
@@ -3533,7 +3541,7 @@ fn a_command_that_asks_in_one_case_says_when() {
         }
     }
     assert!(said.contains(&"confidential pqz-anon-tax-review"));
-    assert_eq!(said.len(), 3, "{said:?}");
+    assert_eq!(said.len(), 4, "{said:?}");
 }
 
 /// A value of `T` with every field at its zero (false, 0, "", empty, absent, an enum's first variant): a signing command
@@ -4892,7 +4900,8 @@ fn amount_flags_name_the_process_list() {
             // the amounts the pool hides; a withdraw's own amount is public
             "zether_anon_deposit_hidden" => vec!["amount"],
             "pqz_anon_deposit_hidden" => vec!["amount", "group"],
-            "zether_anon_ragequit_sign" => vec!["handoff"],
+            "zether_anon_ragequit_sign" | "pqz_anon_ragequit_sign" => vec!["handoff"],
+            "pqz_anon_audit_import" => vec!["item"],
             "zether_anon_withdraw_hidden" | "pqz_anon_withdraw" => vec!["amount", "change"],
             "zether_anon_withdraw" => vec!["change"],
             // a hidden exit states no amount on the chain
@@ -4941,7 +4950,7 @@ fn amount_flags_name_the_process_list() {
             noted += 1;
         }
     }
-    assert_eq!(noted, 41);
+    assert_eq!(noted, 43);
 }
 
 #[cfg(feature = "dev-chain-profiles")]

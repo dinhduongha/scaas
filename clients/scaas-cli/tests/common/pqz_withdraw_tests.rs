@@ -491,6 +491,27 @@ fn a_landed_pqz_link_is_proved_again_when_asked() {
     }
     assert_ne!(items[0]["links"][0]["proof"], items[1]["links"][0]["proof"]);
     assert_eq!((p.posts(), p.sent()), (vec![2], 0));
+    // the audit takes the item by its file, its links as they are: the SDK refuses the same link given twice. What a verified link
+    // reads is the SDK's own test (`audit_world_tests.rs`)
+    let import = |item: &str| {
+        let r = json!({"signer": {"Ua": {"seed": p.w.seed, "kind": MLDSA65, "account": 0, "index": 0}}, "chain": "local",
+            "token": TOKEN, "from_block": 1, "item_file": item});
+        asked(&p.w, "audit-import", &r, "")
+    };
+    let mut twice = items[0].clone();
+    twice["links"] = json!([items[0]["links"][0], items[0]["links"][0]]);
+    let at = seen(&p);
+    none(
+        &import(&p.w.file("twice", &twice.to_string(), 0o600)),
+        "Argument",
+    );
+    assert_eq!(seen(&p), at, "a node asked over an item that is refused");
+    let o = import(&file);
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(
+        lines(&o).pop().unwrap()["spends"].as_array().unwrap().len(),
+        1
+    );
 
     // read by a profile that has not read it yet: under an auditor the scan does not hold, a state and no item
     let [one, two] = before;

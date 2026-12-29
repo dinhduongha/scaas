@@ -244,9 +244,16 @@ fn a_pqz_account_not_chosen_at_the_prompt_is_refused_first() {
     };
     let account = [("own_account", json!(own))];
     let steps = |s: &str| [("payer", payer(&p)), ("own_steps", json!(s))];
+    let word = json!(hex(&[7; 32]));
+    let handoff = json!({"chain_uid": word, "token": TOKEN, "depositor": word, "deposit_no": 0, "leaf_index": 0, "nullifier": nf,
+        "payout": 1, "amount": "1", "key_version": 0, "salt": hex(&[7; 16]), "openings_hash": word, "valid_until_block": FAR,
+        "proof": "0x00"});
+    let handed = json!({"scan": p.req(), "key": key(&p.w), "value": "1",
+        "handoff_file": p.w.file("handoff", &handoff.to_string(), 0o600)});
     let mut all = spends(&by_own(&own)).to_vec();
     all.extend([
         ("ragequit", with(&exit(&p, false), &account)),
+        ("ragequit-sign", with(&handed, &account)),
         ("deposit-hidden", with(&hidden(&p), &steps("One"))),
         ("deposit-hidden", with(&hidden(&p), &steps("Both"))),
         (

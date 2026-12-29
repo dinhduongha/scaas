@@ -68,7 +68,8 @@ fn a_pqz_exit_is_asked_and_a_refused_one_starts_no_other() {
 }
 
 /// The owner's half of a cooperative exit: the two terms are shown before a proof is made, a no leaves none, other terms than the
-/// deposit's are refused, and a yes prints the handoff of just those terms. Nothing is sent: the depositor signs it.
+/// deposit's are refused, and a yes prints the handoff of just those terms, nothing sent. The depositor signs it from its file: one
+/// changed by a byte is refused by name, a no posts nothing and a yes posts it once.
 #[test]
 fn a_cooperative_pqz_exit_proves_the_terms_it_shows() {
     let (w, s) = taking("pqz-ex-two", &[EXIT]);
@@ -100,9 +101,32 @@ fn a_cooperative_pqz_exit_proves_the_terms_it_shows() {
     assert_eq!(code(&o), "Ok", "{}", err(&o));
     let h = lines(&o).pop().unwrap();
     assert_eq!((&h["depositor"], &h["amount"]), terms);
-    assert!(h["proof"].as_str().unwrap().len() > 2);
-    let c = w.chain.lock().unwrap();
-    assert_eq!((c.bodies.len(), c.sent.len()), (0, 0));
+    let proof = h["proof"].as_str().unwrap();
+    assert!(proof.len() > 2);
+    {
+        let c = w.chain.lock().unwrap();
+        assert_eq!((c.bodies.len(), c.sent.len()), (0, 0));
+    }
+    only(&asked(&w, "scan", &json!({"req": scan(&w, MLDSA65)}), ""));
+    let sign = |h: &Value, a: &str| {
+        let r = json!({"scan": scan(&w, MLDSA65), "key": key(&w), "value": V.to_string(),
+            "handoff_file": w.file("handoff", &h.to_string(), 0o600)});
+        asked(&w, "ragequit-sign", &r, a)
+    };
+    let mut bad = h.clone();
+    let last = if proof.ends_with('0') { "1" } else { "0" };
+    bad["proof"] = format!("{}{last}", &proof[..proof.len() - 1]).into();
+    let o = sign(&bad, "y\n");
+    assert_eq!(code(&o), "HandoffMismatch", "{}", err(&o));
+    assert_eq!(out(&o), "", "asked of a handoff that fails");
+    let o = sign(&h, "n\n");
+    assert_eq!(code(&o), "NotConfirmed", "{}", err(&o));
+    let review = lines(&o)[0]["review"].clone();
+    assert_eq!(row(&review, "value"), V.to_string());
+    assert_eq!(posts(&w), 0, "posted without a yes");
+    let o = sign(&h, "y\n");
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    assert_eq!(posts(&w), 1);
 }
 
 /// The payer's opening made once more for its payee: asked first, a no reads nothing and a yes asks no node and sends nothing. Before the

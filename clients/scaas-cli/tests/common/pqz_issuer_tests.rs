@@ -182,8 +182,37 @@ fn an_audit_names_what_it_did_not_read() {
     let before = w.asked();
     let o = asked(&w, "audit-export", &r, "");
     assert_eq!(code(&o), "Ok", "{}", err(&o));
-    assert_eq!(lines(&o).pop().unwrap()["links"], json!([]));
+    let kept = lines(&o).pop().unwrap();
+    assert_eq!(kept["links"], json!([]));
     assert_eq!(w.asked(), before, "the export asked a node");
+    // an export goes back in by its file: the read is the scan's, and another version is refused by name with nothing asked
+    let import = |item: &Value, more: &[(&str, &str)]| {
+        let mut r = r.clone();
+        r["item_file"] = json!(w.file("item", &item.to_string(), 0o600));
+        more.iter().for_each(|(k, v)| r[*k] = json!(v));
+        asked(&w, "audit-import", &r, "")
+    };
+    let o = import(&kept, &[]);
+    assert_eq!(code(&o), "Ok", "{}", err(&o));
+    let again = lines(&o).pop().unwrap();
+    assert_eq!(
+        (&again["deposits"], &again["spends"]),
+        (&v["deposits"], &v["spends"])
+    );
+    let mut other = kept.clone();
+    other["v"] = json!(1);
+    let before = w.asked();
+    let o = import(&other, &[]);
+    assert_eq!(code(&o), "AuditExportVersion", "{}", err(&o));
+    assert_eq!(w.asked(), before, "a node asked over another version");
+    // from stdin no terminal can confirm: refused before the item is read where the flag makes it ask, and only there
+    let from_stdin = |accept: &str| {
+        let mut r = r.clone();
+        (r["item_file"], r["accept_token_key_exposure"]) = (json!("-"), json!(accept));
+        code(&asked(&w, "audit-import", &r, &kept.to_string()))
+    };
+    assert_eq!(from_stdin("true"), "NoTerminal");
+    assert_eq!(from_stdin("false"), "Ok");
 }
 
 /// ABS-0017, CTR-PQZ-0037: the auditor's key of a token with its own key and no opening is exposed to the token's verifier. Without

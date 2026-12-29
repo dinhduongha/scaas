@@ -354,18 +354,9 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "Sdk::verify_at",
         "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
-    // the PQZ pool's three inputs that hold a proof (§28.9 "Two fixed limits"; `tests/cli.rs` computes each)
     (
         "Confidential::pqz_anon_request_auth",
-        "the submitter's handoff with its proof is above one argument's limit (question 3 of §28.12)",
-    ),
-    (
-        "Confidential::pqz_anon_ragequit_sign",
-        "the owner's handoff with its proof is above one argument's limit (question 3 of §28.12)",
-    ),
-    (
-        "Confidential::pqz_anon_audit_import",
-        "an export with one link's proof is above one argument's limit (question 3 of §28.12)",
+        "signs for a submitter that holds step 2 of the user's own deposit, and no command here hands one a step 2 or takes what it kept (the PQZ pool's L6 plan, Task 16)",
     ),
     (
         "Confidential::pqz_anon_replay",
@@ -398,6 +389,8 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential pqz-anon-custody-check", &["req"]),
     ("confidential pqz-anon-tax-review", &["req"]),
     ("confidential pqz-anon-tax-continue", &["req"]),
+    ("confidential pqz-anon-ragequit-sign", &["handoff"]),
+    ("confidential pqz-anon-audit-import", &["item"]),
     ("confidential prepare-pqz-tax-payment", &["pay"]),
     ("confidential pqz-tax-fit", &["pay"]),
     ("confidential pqz-invoice-offer", &["invoice"]),
@@ -428,6 +421,7 @@ pub const OWN: &[(&str, &[&str])] = &[
         &["own_link"],
     ),
     ("confidential pqz-anon-ragequit", &["own_link"]),
+    ("confidential pqz-anon-ragequit-sign", &["own_link"]),
 ];
 
 /// The other flags whose value names a payment, or an amount the pool hides.
@@ -479,6 +473,7 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential pqz-anon-view-import-opening", false),
     // a taxed payment's reference, on a token with the opening
     ("confidential pqz-anon-audit-scan", false),
+    ("confidential pqz-anon-audit-import", false),
     ("confidential pqz-audit-read", false),
     ("confidential pqz-tax-received", true),
     ("confidential pqz-tax-sent", true),
@@ -549,6 +544,7 @@ const ASKS: &[(&str, Option<&str>, &str)] = &[
         "asks when `by` in the request is an account of the user's own",
     ),
     ("confidential pqz-anon-audit-scan", EXPOSURE, EXPOSED),
+    ("confidential pqz-anon-audit-import", EXPOSURE, EXPOSED),
     ("confidential pqz-audit-read", EXPOSURE, EXPOSED),
 ];
 
@@ -1655,6 +1651,10 @@ calls! { cx;
         cx.ask(json!({"cooperative_exit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks": r.valid_blocks}), "nothing was proved")?;
         js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)
     };
+    "confidential pqz-anon-ragequit-sign" "Confidential::pqz_anon_ragequit_sign" (mut r: PqzAnonRagequitSign) @op => {
+        r.own_link = cx.own_link(r.own_account.as_ref(), "an exit").await?;
+        sdk(cx)?.confidential().pqz_anon_ragequit_sign(r).await?
+    };
     // the auditor's reads of the PQZ pool, by its own UA key
     // left out, the exposure of a token's own key is not accepted: the SDK's refusal by name; given, it is asked in words (ABS-0017)
     "confidential pqz-anon-audit-scan" "Confidential::pqz_anon_audit_scan"
@@ -1662,6 +1662,13 @@ calls! { cx;
         let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
         let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure };
         js(sdk(cx)?.confidential().pqz_anon_audit_scan(r).await?)
+    };
+    // an item of `pqz-anon-link-proof`, or an export, as its file holds it: the SDK checks each link before it keeps one
+    "confidential pqz-anon-audit-import" "Confidential::pqz_anon_audit_import"
+        {signer: KeyRef, chain: String, token: String, from_block: u64, accept_token_key_exposure: Option<bool>, item: Value} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_anon_audit_import(r, serde_json::to_vec(&item)?).await?)
     };
     // the SDK's bytes are JSON; public data
     // it uses no key of the token: the scan alone takes the acceptance
