@@ -53,6 +53,8 @@
 # - 1 and 2 closed: ua-c, ua-py, ua-cxx, ua-qt, ua-cs, ua-go and ua-dart-frb read the eight role-1 records of each set through
 #   `poolTypedCustodyDeposit` (its struct hash and message), and all of them but ua-qt's QML file read `chainNotes` through the
 #   test-only library's `chain` (ua-qt's build runs ua-cxx's reader of it). In the tests that read the custody and derivation rows.
+# - 3 closed: each of the ten commands takes a valid body by name in ua-rs/tests/pqz_pool_{surface,deposit,verdict_assembly}.rs
+#   (edccbf5b8), and one field at a time renamed or left out is refused.
 # - 5 closed: ua-dart builds `PqzPoolPayWithTax`; its reader reads every ctx row (72 at n2048-kmax1024, 74 at the other two sets).
 ua-c | poolTypedData | tests/test_vectors.py::PqzPool.test_typed_rows, test_typed_ops_and_payment_rows | pqz-pool/<set>/{typed,auth,typed-signer}.json signed, poolSigned, ctx; typed/typed_ops.json ops.UAPqzPoolDepositHidden
 ua-c | poolTypedExclude | tests/test_vectors.py::PqzPool.test_typed_ops_and_payment_rows | typed/typed_ops.json ops.UAPqzPoolExclude

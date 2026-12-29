@@ -43,7 +43,7 @@ command, or one per line in a session. Where the CLI sits among the client crate
 `prepared-order`, `seed-backup`, `keystore`, `ua-line`, `signed-op-blob`, `registration-blob`, `subscription`, `subject-key`,
 `msig-structure`, `op-state`, `gas-table`, `import-review`), and `profile` for the calls of `UserProfiles` and `UserProfile`; the
 call is the SDK call's name with `-` for `_` (`Wallet::prepare_pay` is `wallet prepare-pay`, `UserProfile::set_passphrase` is
-`profile set-passphrase`, owner 2026-11-28). As at the Zether pool's L6 Task 22 there are 485
+`profile set-passphrase`, owner 2026-11-28). There are 552
 commands; `scaas commands` (no data directory needed) lists
 each one with its SDK call, its flags, its secret descriptors and its confirm class, and the SDK calls without a command with
 their reason. One table in `src/calls.rs` produces the dispatch, that list and the flags.
@@ -81,7 +81,7 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   lists them, §5); `delete-locked --unreadable true` is the word that the locked profile's data cannot be opened and is lost
   (without it `ConfirmationMissing`); `delete --unbacked true` also deletes seeds without a backup (`delete-preview` counts
   them).
-- **Confirm classes.** `op` (174 commands): the call returns an operation object (a prepared operation, registry writes, a
+- **Confirm classes.** `op` (175 commands): the call returns an operation object (a prepared operation, registry writes, a
   DEX order, a native send quote); the command quotes it, prints the review and the quote, asks, submits and waits up to 30 s
   for the send's state. A registration is shown whole
   before its first signature, then each write is quoted, shown and asked once the write before it landed; a pool receive's
@@ -89,13 +89,14 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   step's own code, `WriteNotLanded` for a write that is not on chain. `sign` (82 commands): the command signs with a held key or submits (submits and resends, hand-offs,
   `msig` member signatures, BLS parts, consents, the rescue vault, app and PqChat records, DEX place and cancel-all, seed
   removal, and the root's `profile rebuild-index` and `purge-tombstones`, review E-9) and asks before the SDK call. None
-  (294 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
+  (295 commands): no signature, no submit; the few of them that ask in one case say when under `asks` of `scaas commands`. The answer is `y` or `yes`; anything
   else is `NotConfirmed`, nothing signed or sent. `--yes` answers for a script, never for a seed's reveal (§4).
 - **An answer that holds a salt** (`confidential zether-tax-invoice`, `zether-tax-credits`, `zether-tax-sent`,
   `zether-tax-review`, `zether-anon-tax-review`, `zether-tax-invoice-check`, and the pool's lists, whose received payment's
   line holds the reference it opened: `zether-anon-scan`, `-replay`, `-notes`, `-view-scan`, `-view-notes`; on a PQZ token
-  `pqz-anon-scan`, `-notes`, `-import-opening`, `-view-scan`, `-view-notes`, `-view-import-opening`, `-audit-scan`, `pqz-audit-read`,
-  `prepare-pqz-tax-payment`, `pqz-anon-tax-review`, `pqz-anon-tax-continue`, `pqz-tax-received`, `pqz-tax-sent`) goes
+  `pqz-anon-scan`, `-notes`, `-import-opening`, `-view-scan`, `-view-notes`, `-view-import-opening`, `-audit-scan`, `-audit-import`,
+  `pqz-audit-read`, `prepare-pqz-tax-payment`, `pqz-anon-tax-review`, `pqz-anon-tax-continue`, in a session
+  `prepared review` and `pqz-anon-tax-review fields`, and `pqz-tax-received`, `pqz-tax-sent`) goes
   whole to `--out-file <path>`, a new file of mode `0600` (an existing path or a symlink is `Argument` before anything is
   asked), or to stdout by `--stdout`; with neither the first three and the last two are `Argument`, and the others are
   printed without the salt and saying that there is one, as every confirm
@@ -140,10 +141,12 @@ their reason. One table in `src/calls.rs` produces the dispatch, that list and t
   [the spec](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#link-again)): `pqz-anon-link-proof --nullifier <the spend's>` prints
   what the item shows of whoever hands it over, asks, and proves only then. The item goes to `--out-file <path>`, a new file of mode
   `0600`, or to stdout by `--stdout`, and with neither the command is `Argument` before anything is asked; the CLI sends it nowhere.
-  `{"link": "Waits"}`, no file made: the auditor's key is not read yet, run it again later. `pqz_anon_replay` has no command: it is
-  never offered (`EXCLUDED`).
+  `{"link": "Waits"}`, no file made: the auditor's key is not read yet, run it again later. The auditor takes the item, or an export
+  of at most 1 MiB, with `pqz-anon-audit-import --item-file <path>`. `pqz_anon_replay` has no command: it is never offered (`EXCLUDED`).
 - **An exit from a PQZ pool** (BUILT): `pqz-anon-ragequit --value` is the note's value as the user confirmed it, which the SDK holds
-  to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`).
+  to the note before it proves; another is `Argument`. The flag is one the process list shows (`scaas commands`). A cooperative
+  exit is the owner's `pqz-anon-ragequit-prove`, whose answer the depositor signs by `pqz-anon-ragequit-sign --handoff-file <path>`,
+  a file its owner alone can open.
 - **A payment with tax from a PQZ pool** (BUILT in a session;
   [PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)) is two transactions and one word.
   `confidential pqz-anon-tax-review` (its request by `--req-file`, `by` naming who sends) proves nothing and returns the
