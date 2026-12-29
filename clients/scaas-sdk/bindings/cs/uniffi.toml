@@ -14,3 +14,6 @@
 
 [bindings.csharp.rename."scaas_sdk::confidential::pool_custody"]
 "ZetherAnonCustodyRecord.Request.kem_version" = "kem_version_value"
+
+[bindings.csharp.rename."scaas_sdk::confidential::pqz_pool::custody"]
+"PqzAnonCustodyRecord.Request.kem_version" = "kem_version_value"
