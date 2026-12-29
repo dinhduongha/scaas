@@ -7,6 +7,8 @@ import {UARegistry} from "../../src/ua/UARegistry.sol";
 import {UAKinds} from "../../src/ua/UAKinds.sol";
 import {MldsaVerifier} from "../../src/ua/MlDsa.sol";
 import {PqUA} from "../../src/ua/PqUA.sol";
+import {WebAuthnP256Verifier} from "../../src/ua/verifiers/WebAuthnP256Verifier.sol";
+import {P256Verifier} from "../../src/ua/verifiers/P256Verifier.sol";
 import {PqzKeyVerifier} from "../../src/pqz/PqzKeyVerifier.sol";
 import {PqzSet} from "../../src/pqz/PqzSet.sol";
 import {GasBurner} from "../pqz/PqzStateGas.t.sol";
@@ -44,6 +46,8 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
     uint64 internal constant CAP_PQZ_MLWE = 4_500_000; // `DeployBase`'s `CAP_PQZ_MLWE`
     uint256 internal constant SG_METER_CALL = 3_038; // `SdkGasMetered`'s, held there by `_meterControl`
     uint256[4] internal SG_MSIG_N = [uint256(2), 4, 8, 16];
+    /// the registry's P-256 kinds on OpenZeppelin's Solidity check, as on a chain without 0x100
+    bool internal sgSoft;
 
     SdkGasMeter internal meter;
     /// the set's self-test `R_REG` key and proof (`statement_register.json`, `proof_pqzl.json`): a canonical PQZ key and its proof
@@ -119,8 +123,22 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         return string(abi.encodePacked("0x", h[k >> 12], h[(k >> 8) & 15], h[(k >> 4) & 15], h[k & 15]));
     }
 
-    function _ua(uint16 kind) internal pure returns (string memory) {
-        return string.concat("ua-", _hex4(kind));
+    function _ua(uint16 kind) internal view returns (string memory) {
+        return string.concat("ua-", _path(kind));
+    }
+
+    /// `kind` as a row names it: a P-256 kind checked in Solidity by its path too (`sgSoft`).
+    function _path(uint16 kind) internal view returns (string memory) {
+        return string.concat(_hex4(kind), sgSoft ? "-solidity" : "");
+    }
+
+    /// The gas of `kind`'s dearest accepted check, its vector's `real`: `_worst` more, and WebAuthn's in Solidity the kind's cap, as
+    /// its verify row (`SdkGasVerifyTest._waRest`).
+    function _dearest(uint16 kind, uint256 real) internal view returns (uint256) {
+        if (!sgSoft) return real + _worst(kind);
+        uint256 cap = reg.verifyCap(kind);
+        assertLt(real + _worst(kind), cap, "the check fits the kind's cap");
+        return kind == 0x0100 ? cap : real + _worst(kind);
     }
 
     /// The call `cd` by the relayer through the meter (`SdkGasMetered`): its regular and state gas, nothing pinned.
@@ -152,9 +170,11 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
 
     /// What a kind's forced worst case adds over its vector signature's check, as the verify rows measured it: ed25519 and
     /// SLH-DSA-128s `verify_<kind>_worst_extra`, FN-DSA `verify_<kind>_varied_extra`, WebAuthn its check at ua-rs's assertion
-    /// cap (`verify_0x0100_cap_row` + `verify_0x0100_origin_extra`) less its vector's (`verify_0x0100_vector`); else 0.
+    /// cap (`verify_0x0100_cap_row` + `verify_0x0100_origin_extra`) less its vector's (`verify_0x0100_vector`), P-256 in Solidity
+    /// `verify_0x0101_solidity_worst_extra`; else 0.
     function _worst(uint16 kind) internal view returns (uint256) {
         if (!_sgPinned()) return 0;
+        if (sgSoft) return kind == 0x0101 ? _read("verify_0x0101_solidity_worst_extra") : 0;
         if (kind == 0x0102 || kind == 0x0133) return _read(string.concat("verify_", _hex4(kind), "_worst_extra"));
         if (kind == 0x0132 || kind == 0x0135) return _read(string.concat("verify_", _hex4(kind), "_varied_extra"));
         if (kind == 0x0100) {
@@ -207,7 +227,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
             _row(
                 _k(_ua(kind), entry, "fresh", "vector"),
                 _registerCd(kind, k, _none(), _longest(kind, pop), ""),
-                real - bare + _worst(kind)
+                _dearest(kind, real - bare)
             );
             vm.clearMockedCalls();
         } else {
@@ -257,6 +277,32 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
             ++rows;
         }
         assertEq(rows, 16, "0x0100 - 0x0108, 0x0141, 0x0130 - 0x0135");
+    }
+
+    /// The registrations and payment KEM writes of the P-256 kinds where the chain has no 0x100: the same rows, their kind named
+    /// `<kind>-solidity`, on verifiers whose probe finds none. Each holds one check, two entries two.
+    function test_sdkGas_registerP256Solidity() public {
+        vm.mockCall(address(0x100), bytes(""), bytes(""));
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](2);
+        c[0] = UARegistry.KindConfig(UAKinds.WEBAUTHN_P256, address(new WebAuthnP256Verifier()), 400_000, false, 0);
+        c[1] = UARegistry.KindConfig(UAKinds.P256, address(new P256Verifier()), 400_000, false, 0);
+        vm.clearMockedCalls();
+        reg = UARegistry(address(0x5CA50F8));
+        _sgDeployRegistry(address(reg), chainUidA, c);
+        sgSoft = true;
+        string memory sj = vm.readFile("../vectors/ua/signatures.json");
+        IUARegistry.KemKey memory kem = this.sgKem("mldsa87");
+        for (uint256 i; i < 2; ++i) {
+            assertFalse(P256Verifier(c[i].verifier).PRECOMPILE(), "the Solidity path");
+            string memory r = string.concat(".derived[", vm.toString(i), "].");
+            assertEq(vm.parseJsonUint(sj, string.concat(r, "kind")), c[i].kind, "0x0100, 0x0101");
+            _kindRow(
+                c[i].kind,
+                vm.parseJsonBytes(sj, string.concat(r, "keyData")),
+                vm.parseJsonBytes(sj, string.concat(r, "pop.sig"))
+            );
+            _payKemKind(sj, r, kem);
+        }
     }
 
     /// The full KEM key of the registration blob `name` (`registration_blobs.json`), in a frame of its own (a 1 MB file).
@@ -461,12 +507,12 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         vm.mockCall(reg.verifierOf(h.kind), bytes(""), abi.encode(uint256(1)));
         (uint256 r0, uint256 s0) = _run(cd);
         assertGt(real, r0, "the check costs");
-        h.verify = real - r0 + _worst(h.kind);
+        h.verify = _dearest(h.kind, real - r0);
         uint256 held = vm.snapshotState();
         for (uint8 f = 1; f <= 2; ++f) {
             _row(
                 _k(
-                    string.concat("payment-kem-", _hex4(h.kind)),
+                    string.concat("payment-kem-", _path(h.kind)),
                     "setPaymentKemKey",
                     "fresh",
                     string.concat("family", vm.toString(f))
@@ -505,7 +551,7 @@ contract SdkGasRegistryTest is SdkGasRows, UARegistryBase, PqzMock {
         assertEq(reg.paymentKemCount(h.ua, n), 1, "the entry published");
         _pinSplit(
             _k(
-                string.concat(n == 1 ? "payment-kem-one-" : "payment-kem-two-", _hex4(h.kind)),
+                string.concat(n == 1 ? "payment-kem-one-" : "payment-kem-two-", _path(h.kind)),
                 "register",
                 "fresh",
                 "vector"

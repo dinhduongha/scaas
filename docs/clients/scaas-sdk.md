@@ -1237,8 +1237,11 @@ fails is not, and fails the quote. Without it the quote takes the kind's `solidi
 answer first, as measured (BUILT, UNAUDITED, `line::checked_by`; `op::tests::p256verify_is_asked_once_a_chain`,
 `a_p256_quote_reads_the_chains_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
 WebAuthn assertion of ua-rs's longest size whose client data is mostly origin is above the kind's cap of 400,000 on Solidity: the
-registry refuses it there, and the row stands at the cap. The verifiers fix their path at their deployment: on a chain that gains 0x100
-later they stay on Solidity and the SDK's read does not see it. Before this round one
+registry refuses it there, and the row stands at the cap. A base row that holds such a kind's own check (`register` and
+`registerWebAuthn` of the two kinds, their payment KEM entries and `setPaymentKemKey`) has a second one, `<kind>-solidity`, chosen by the
+same answer (`account::register::tests::a_registrations_p256_check_is_quoted_by_the_chains_path`). A verifier fixes its path at its
+deployment: on a chain that gains 0x100 later it keeps the Solidity cost, the SDK's read does not see it, and the chain's own rows must
+say so. Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
 EIP-2537 ([NET-EVM-0006](../networks/evm.md#fork-live-gate)), so the chain profile gains no field, and a failed call
 shows the contract's revert ([ARCH-POS-0046](../decisions/ARCH-POS-0046.md)).

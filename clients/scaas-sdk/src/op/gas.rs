@@ -324,6 +324,25 @@ fn data_dependent_row(kind: &str) -> bool {
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
+/// The P-256 kind whose own check a registry write's base row `kind` holds: what a caller of [`registry_gas`] asks the chain's
+/// P256VERIFY for ([`crate::line::checked_by`]).
+pub(crate) fn p256_row(kind: &str) -> Option<u16> {
+    let of = |k: &u16| kind.ends_with(&format!("-{k:#06x}"));
+    crate::line::P256.into_iter().find(of)
+}
+
+/// The name of the base row `(entry, kind)` on the chain's path: a row that holds a P-256 check ([`p256_row`]) is, without P256VERIFY,
+/// the chain's own, as measured there, else `<kind>-solidity`.
+fn kind_on_path(chain: &GasRows, entry: &str, kind: &str, precompiled: &[u16]) -> String {
+    let own = |b: &crate::GasBase| b.key() == (entry, kind, true);
+    match p256_row(kind) {
+        Some(k) if !precompiled.contains(&k) && !chain.base.iter().any(own) => {
+            format!("{kind}-{}", crate::config::GAS_SOLIDITY_PATH)
+        }
+        _ => kind.to_owned(),
+    }
+}
+
 /// One part's figure and source, in the lookup order: the chain's rows → the module tables opted in (chain profile order) → the
 /// reference table if opted in; `find` reads the part's row of a table.
 fn part<T>(
@@ -1000,8 +1019,8 @@ pub(crate) fn base_gas(
 /// on the data: a base row of a [`DATA_DEPENDENT`] kind and a slot's verify row of one (a counted row is quoted only up to
 /// its measured count, M18). `None` when any row is missing: the write is then quoted by the node's estimate alone, whole.
 /// The regular figure ([`TxGas::regular`]): the base rows' regular parts, a verify row whole, at most the gas; the sources the first row's and the
-/// first slot's. `precompiled`: the slots' kinds whose verifier names a precompile, a slot's row read on its own path
-/// ([`verify_row`]).
+/// first slot's. `precompiled`: the kinds the chain checks by a precompile, a slot's row and a base row that holds a check read on
+/// their own path ([`verify_row`], [`kind_on_path`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn registry_gas(
     chain: &GasRows,
@@ -1022,6 +1041,7 @@ pub(crate) fn registry_gas(
         }
     };
     for (entry, kind) in rows {
+        let kind = &kind_on_path(chain, entry, kind, precompiled);
         let Some((x, y, from)) = base_gas(chain, opt_in, tables, entry, kind, members)? else {
             return Ok(None);
         };
