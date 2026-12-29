@@ -66,7 +66,7 @@ TASKS["19-0"] = [
         "stdin-input-answers-the-confirm",
         [
             (_MAIN, "            cx.stdin_record = true;\n", ""),
-            (_MAIN, "if calls::confirms(&line.cmd) && !cx.g.yes {", "if cx.stdin_record && !cx.g.yes {"),
+            (_MAIN, "if calls::may_ask(&line.cmd, &line.map) && !cx.g.yes {", "if cx.stdin_record && !cx.g.yes {"),
         ],
         _S,
         "stdin, no terminal",

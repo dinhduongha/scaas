@@ -34,8 +34,8 @@ TASKS["10"] = [
             (_CALLS, "from_block: u64, accept_token_key_exposure: Option<bool>}", "from_block: Option<u64>, accept_token_key_exposure: Option<bool>}"),
             (
                 _CALLS,
-                "from_block, accept_token_key_exposure };\n        js(sdk",
-                "from_block: from_block.unwrap_or(1), accept_token_key_exposure };\n        js(sdk",
+                "from_block, accept_token_key_exposure };\n        js(sdk(cx)?.confidential().pqz_anon_audit_scan(",
+                "from_block: from_block.unwrap_or(1), accept_token_key_exposure };\n        js(sdk(cx)?.confidential().pqz_anon_audit_scan(",
             ),
         ],
         _AUDIT,

@@ -3,26 +3,26 @@
 _T = f"{CLI}/tests/cli.rs"
 _S = f"{CLI}/src/calls.rs"
 _L = cli_test("the_limits_decide_the_excluded_pqz_pool_calls")
-_ROW = '''    (
-        "Confidential::pqz_anon_audit_import",
-        "an export with one link's proof is above one argument's limit (question 3 of §28.12)",
+_AT = '''    (
+        "Confidential::pqz_anon_request_auth",
+'''
+_LIMIT = '''    (
+        "Confidential::pqz_anon_availability",
+        "its value is above one argument's limit (question 3 of §28.12)",
     ),
 '''
 TASKS["3"] = [
     (
-        # the row dropped, and a command in its place
+        # a command for the call whose value no argument carries; its row stays, which `OWN_REASONS` asks for by name
         "limit-row-dropped",
-        [
-            (_S, _ROW, ""),
-            (_S, '"Confidential::zether_anon_audit_scan"', '"Confidential::pqz_anon_audit_import"'),
-        ],
+        [(_S, '"Confidential::zether_anon_audit_scan"', '"Confidential::pqz_anon_request_auth"')],
         _L,
-        "Confidential::pqz_anon_audit_import: a command, and a value of it cannot pass",
+        "Confidential::pqz_anon_request_auth: a command, and a value of it cannot pass",
     ),
     (
         # a call whose values pass, excluded by the limit
         "limit-row-unneeded",
-        [(_S, _ROW, _ROW + _ROW.replace("audit_import", "availability"))],
+        [(_S, _AT, _LIMIT + _AT)],
         _L,
         "Confidential::pqz_anon_availability: excluded by the limit, and every value passes",
     ),
