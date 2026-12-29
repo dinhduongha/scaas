@@ -164,7 +164,8 @@ async fn complete(
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
-        .await?;
+        .await?
+        .checked(f.check((sdk, &chain_profile))?)?;
     let reads = routed(sdk, reads, (&req.chain, &at.token, STEP_TWO), sends).await?;
     super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---

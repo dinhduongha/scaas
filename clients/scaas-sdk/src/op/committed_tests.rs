@@ -93,7 +93,16 @@ fn result(r: &Value, id: &W, no: Option<&str>) -> Value {
 
 /// An SDK whose token is `OFFCHAIN` under `NATIVE` at epoch 7, that verifier's store configured.
 async fn offchain() -> (T, Arc<Shelf>) {
-    let t = setup(1, |p, _| p.registry = Some(OTHER.into())).await;
+    offchain_on(|_| {}).await
+}
+
+/// [`offchain`] on the chain profile that `edit` makes.
+async fn offchain_on(edit: impl FnOnce(&mut ChainProfile)) -> (T, Arc<Shelf>) {
+    let t = setup(1, |p, _| {
+        p.registry = Some(OTHER.into());
+        edit(p);
+    })
+    .await;
     let sel = |s: &str| fake_chain::keccak_hex(s.as_bytes())[..10].to_owned();
     {
         let mut c = t.chain.lock().unwrap();
@@ -178,6 +187,14 @@ async fn burn_until(
     let b = alloy::primitives::U256::from(batch);
     let lane = (d.contract, from.as_slice(), b, None);
     let r = Op::reads(&t.sdk, "local", "pqz", &d.signer, Some(lane)).await?;
+    // as the debit's own prepare reads them; one the lane holds is never quoted anew
+    let r = match r.committed.is_empty() {
+        true => {
+            let r = r.with_quote(&t.sdk, "local", &d.signer, d.contract).await?;
+            r.with_check(&t.sdk, "local", &d.contract).await?
+        }
+        false => r,
+    };
     Op::build(&t.sdk, d, None, r, Some(verdict))
 }
 

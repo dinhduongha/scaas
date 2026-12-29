@@ -394,7 +394,8 @@ pub(super) async fn owed(
     let reads = Op::reads(sdk, &r.chain, "pqz", &unsigned, None)
         .await?
         .with_quote(sdk, &r.chain, &unsigned, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     // the fee recipient the person names by its registry record, whatever the fee (PQP-0116); a relayer's is its gateway's own
     if let PqzAnonOwedBy::Anyone {
         fee_recipient: Some(to),

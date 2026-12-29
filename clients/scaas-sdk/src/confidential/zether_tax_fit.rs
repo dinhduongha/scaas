@@ -125,6 +125,7 @@ impl TaxForm {
             precompiled,
             variant: None,
             sum: None,
+            check: gas::Check::None,
             slots: &[],
         };
         let key = (

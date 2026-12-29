@@ -1254,6 +1254,7 @@ impl Wallet {
                         members: None,
                         slots: vec![],
                         sum: None,
+                        check: Default::default(),
                         variants: vec![],
                         ended_at: None,
                         fact: None,

@@ -436,6 +436,7 @@ impl Taxed<'_> {
         let opening = self.read.class().opening();
         TaxForm {
             opening,
+            offchain: modes.offchain,
             hidden_fee: self.terms.fee.is_some(),
             audited: modes.audited,
             envelopes: match self.terms.seal {
@@ -497,11 +498,9 @@ impl Taxed<'_> {
         let t = tables(c, &l.precompiled, fit.verdict(c)?);
         let f = self.form(fit, modes);
         let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, &f)?;
-        let ((regular, whole), from) = sum.ok_or(SdkError::GasUnquoted)?;
+        let sum = sum.ok_or(SdkError::GasUnquoted)?;
         crate::tax::fit::fits(&t, &f, l.regular, l.block)?;
-        let v = t.verdict.0;
-        let sum = (regular.saturating_add(v), whole.saturating_add(v));
-        reads.quoted_over(Some((sum, from)))
+        reads.quoted_over(Some(sum))
     }
 
     /// The deposits that may have funded a spend made now, from the pages at hand and never from a read made for it.
@@ -1288,7 +1287,8 @@ async fn next(sdk: &Arc<Sdk>, r: PqzAnonTaxContinue) -> Result<PqzAnonTaxNext, S
     let mut reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     let tries = tries_of(sdk, (&r.scan.chain, &at.token), key).await?;
     // --- no request from here ---
     // of a note of this wallet's own

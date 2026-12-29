@@ -18,6 +18,7 @@ use super::spend::{modes_of, origin, prove, reader, units, verdict, word};
 use super::tip::Tip;
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
+use crate::op::gas::Check;
 use crate::op::pool_door::{chosen, reviewed, routed, ConfirmPayerLink, Way};
 use crate::op::{addr20, evm, final_block, hex, KeyRef, Op, Prepared};
 use crate::{Sdk, SdkError};
@@ -277,6 +278,8 @@ struct Front<'a> {
     from: super::facts::From,
     pages: Kept<'a>,
     st: State,
+    /// what the verdict of the exit adds to it
+    check: Check,
 }
 
 /// `by`: the depositor, who signs the exit and with whose signature a verdict is asked; none: the owner's half, whose depositor the pages
@@ -320,6 +323,7 @@ async fn front<'a>(
         from,
         pages,
         st,
+        check: fit.check((sdk, &chain_profile))?,
     })
 }
 
@@ -530,11 +534,12 @@ async fn reads_of(
     sdk: &Arc<Sdk>,
     chain: &str,
     key: &KeyRef,
-    token: [u8; 20],
+    (token, check): ([u8; 20], Check),
     own: Option<Address>,
 ) -> Result<crate::op::Reads, SdkError> {
     let r = Op::reads(sdk, chain, "pqz", key, None).await?;
     let r = r.with_quote(sdk, chain, key, token).await?;
+    let r = r.checked(check)?;
     routed(sdk, r, (chain, &token, "mtxPoolRagequit"), own).await
 }
 
@@ -549,7 +554,7 @@ async fn ragequit(sdk: &Arc<Sdk>, r: PqzAnonRagequit) -> Result<Arc<Prepared>, S
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let f = front(sdk, &r.scan, &on, (r.hidden, Some(&by))).await?;
-    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, (f.at.token, f.check), own).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let until = f.tip.head.number.checked_add(r.valid_blocks);
     let until = until.ok_or(SdkError::Argument)?;
@@ -608,7 +613,7 @@ async fn ragequit_sign(sdk: &Arc<Sdk>, r: PqzAnonRagequitSign) -> Result<Arc<Pre
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
     let f = front(sdk, &r.scan, &on, (false, Some(&by))).await?;
-    let reads = reads_of(sdk, &r.scan.chain, &r.key, f.at.token, own).await?;
+    let reads = reads_of(sdk, &r.scan.chain, &r.key, (f.at.token, f.check), own).await?;
     // --- no read from here: nothing of the handoff was asked of a node ---
     let modes = modes_of(&f.t);
     let handoff = r.handoff.parts()?;

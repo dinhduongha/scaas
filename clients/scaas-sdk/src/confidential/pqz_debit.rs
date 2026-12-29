@@ -562,7 +562,10 @@ impl super::Confidential {
                     }
                     _ => (reads, vec![]),
                 };
-                let reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
+                let mut reads = reads.with_quote(&sdk, &d.chain, &d.signer, t).await?;
+                if offchain {
+                    reads = reads.with_check(&sdk, &d.chain, &t).await?;
+                }
                 // CLI-SDK-0042: an operation no block takes is refused before the decryption and the proof
                 let mut shape = json!({"mode": e.mode, "fee": e.fee});
                 match &d.form {

@@ -929,7 +929,8 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
             .iter()
             .flat_map(|e| {
                 [true, false].map(|fresh| scaas_sdk::GasBase {
-                    variant: None,
+                    // CLI-SDK-0009: the row of the token's own path answers, no other
+                    variant: offchain.then(|| "path=offchain".into()),
                     per_item_also: None,
                     entry: (*e).into(),
                     kind: "pqz".into(),
@@ -944,14 +945,17 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
                 })
             })
             .collect(),
-        verify: vec![scaas_sdk::GasVerify {
-            line: Default::default(),
-            signer: KIND,
-            gas: 0,
-            sig_bytes: 0,
-            margin: 0,
-            per_item: None,
-        }],
+        // the holders' kind and the verifier's
+        verify: [KIND, 0x0108]
+            .map(|signer| scaas_sdk::GasVerify {
+                line: Default::default(),
+                signer,
+                gas: 0,
+                sig_bytes: 0,
+                margin: 0,
+                per_item: None,
+            })
+            .to_vec(),
     });
     (c, pr)
 }
@@ -998,6 +1002,7 @@ async fn debit_on(
             );
         }
         name_verifier(&c, 7);
+        verifier_read(&c, &verifier_key(7).1);
         c.lock().unwrap().verdict_fn = Some(verifier_answers);
     }
     (s, seed, c, a, b, store)
@@ -1977,7 +1982,7 @@ async fn offchain_holder_key_need_not_be_proven() {
 
 /// `rows` with the transaction row at Ethereum's figures (T26 B2-1: the SDK carries no gas figure; a test's table does).
 fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
-    rows.base.push(scaas_sdk::GasBase {
+    let tx = scaas_sdk::GasBase {
         variant: None,
         per_item_also: None,
         entry: "transaction".into(),
@@ -1993,7 +1998,19 @@ fn with_tx(mut rows: scaas_sdk::GasRows) -> scaas_sdk::GasRows {
         ua_extra: None,
         per_item: None,
         regular: None,
+    };
+    // the check of a verdict is held to the chain's limits, a new slot's gas among them
+    rows.base.push(scaas_sdk::GasBase {
+        entry: "transaction.standard".into(),
+        per_item: Some(scaas_sdk::GasPerItem {
+            item: "slots".into(),
+            gas: 0,
+            regular: None,
+            measured_max: None,
+        }),
+        ..tx.clone()
     });
+    rows.base.push(tx);
     rows
 }
 

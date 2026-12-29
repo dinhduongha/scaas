@@ -1127,7 +1127,7 @@ async fn payment_name(p: &Paying) -> String {
 fn from_balance(name: &str, state: &str, until: u64) -> state::Row {
     let r = json!({"op": "balance", "chain": "local", "entry": "mtxConfidentialPayWithTax", "struct": "PqzTaxAuth", "kind": "pqz",
         "contract": low(TOKEN), "from": hex(&OWNER_UA), "batch": "0", "nonce": "77", "valid_until": until,
-        "digest": hex(&[0xd7; 32]), "op_json": null, "calldata": "0x", "path": "gateway", "from_block": 0, "state": state,
+        "digest": hex(&[0xd7; 32]), "message": {"args": {"validUntilBlock": LATER.to_string()}}, "op_json": null, "calldata": "0x", "path": "gateway", "from_block": 0, "state": state,
         "detail": "", "relayer_bound": false, "payment": name});
     serde_json::from_value(r).unwrap()
 }

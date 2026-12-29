@@ -285,7 +285,14 @@ the opening, the hidden fee, the auditor's copy) and a row a part a payment may 
 quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for both, UNAUDITED; from the pool it is
 the taxed step B's). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
 another kind adds its own kind's verify row. A kind with no row on the chain's path is `GasUnquoted`; for a hidden deposit both
-checks are held to the caps before step 1's proof. By default the total cap is the block gas limit as the
+checks are held to the caps before step 1's proof. **On an `OFFCHAIN` token** (the decision's Change of 2026-12-29; BUILT for the
+pool's entries, the plain debits and the taxed payment, `src/op/gas.rs` `Check`, `src/confidential/pqz_pool/availability.rs`
+`a_debit_is_its_paths_row_and_its_verifiers_check`, UNAUDITED) the figure is the entry's own row on the path `offchain` and the check of
+the verdict: the verify row of the verifier's kind, of an `msig` its row at the slots that sign with each slot's, the dearest
+verdict the verifier's signers may give; the `PRECOMPILE` row never answers. No row of the path, or none of the check, is
+`GasUnquoted`, and a roll-over adds no check, since it asks no verdict. **The reference table has the path's rows for the pool's measured
+entries alone:** until the plain debits' are measured (the landing plan's Task 15), a self-relay of one on an `OFFCHAIN`
+token is `GasUnquoted` there, and a gateway takes it with the gas reported as unquoted. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
 `Limits::max_gas` pins it (wave-2 review E-3; the money bound, `max_cost`, is the configuration's). `max_fee_per_gas` and
 `max_cost` are 1 to 78 ASCII digits, else `Argument` where the `Sdk` and a user profile's settings open (review E-1: a user profile's cap

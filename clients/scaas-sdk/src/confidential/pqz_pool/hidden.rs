@@ -270,7 +270,8 @@ async fn ready<'a>(
     let reads = reads
         .held_by(held.over(w.block))
         .with_quote(sdk, &r.chain, &r.key, at.token)
-        .await?;
+        .await?
+        .checked(f.check((sdk, &chain_profile))?)?;
     let reads = match one {
         Some(a) => reads.by(Way::Own(a)),
         None => reads,

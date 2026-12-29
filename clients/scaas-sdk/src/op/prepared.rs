@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! Prepare and review (spec §13.1, CLI-SDK-0008): the typed data and its check built by `scaas-ua` from a module's named fields,
 //! kept in the SDK's table as an opaque [`Prepared`]; nothing is signed here.
+#[cfg(feature = "pqz")]
+use super::gas::Check;
 use super::{dec, evm, hex, lane_nonce, KeyRef, Op};
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
@@ -701,7 +703,7 @@ pub(crate) struct Reads {
     listing: Option<Vec<u32>>,
     /// the operations past their commitment point that keep this one back (OPL-0005): the confidential ones on its lane and
     /// nonce, and those of its account ([`Self::held_by`])
-    committed: Vec<super::state::Row>,
+    pub(super) committed: Vec<super::state::Row>,
     /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
     lane: Option<([u8; 32], U256)>,
 }
@@ -801,7 +803,11 @@ impl Reads {
             registry: chain_profile.registry.as_deref(),
             tables: &sdk.gas_tables,
             precompiled: &l.precompiled,
-            verdict: (0, 0),
+            verdict: match self.quote.as_ref().ok_or(SdkError::Internal)?.check {
+                Check::None => (0, 0),
+                Check::Unquoted => return Err(SdkError::GasUnquoted),
+                Check::Of { gas, bytes } => (gas, bytes),
+            },
         };
         crate::tax::fit::fits(&t, f, l.regular, l.block)?;
         self.quoted_over(crate::tax::fit::execution(
@@ -814,6 +820,27 @@ impl Reads {
     pub(crate) fn quoted_over(&mut self, sum: Option<super::gas::Sum>) -> Result<(), SdkError> {
         self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
         Ok(())
+    }
+
+    /// The quote with what the check of the operation's verdict adds ([`Check`]).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn checked(mut self, check: Check) -> Result<Self, SdkError> {
+        self.quote.as_mut().ok_or(SdkError::Internal)?.check = check;
+        Ok(self)
+    }
+
+    /// [`Self::checked`] of a debit of an `OFFCHAIN` token, whose verifier is read here: before anything is decrypted.
+    #[cfg(feature = "pqz")]
+    pub(crate) async fn with_check(
+        self,
+        sdk: &Sdk,
+        chain: &str,
+        token: &[u8; 20],
+    ) -> Result<Self, SdkError> {
+        let limit = self.quote.as_ref().ok_or(SdkError::Internal)?.block();
+        let of = crate::confidential::pqz_pool::availability::check(sdk, chain, token, limit);
+        let check = of.await?;
+        self.checked(check)
     }
 
     #[cfg(any(feature = "pqz", feature = "zether"))]
@@ -885,6 +912,7 @@ impl Reads {
             &l.precompiled,
             variants,
             None,
+            q.check,
         );
         match f {
             Ok(Some(f)) => {

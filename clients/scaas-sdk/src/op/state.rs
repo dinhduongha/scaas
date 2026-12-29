@@ -78,6 +78,9 @@ pub(crate) struct Row {
     /// `resend` to quote it the same; a pool entry's row holds its own
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sum: Option<super::row::Sum>,
+    /// what the check of its verdict adds, for the same `resend`
+    #[serde(default, skip_serializing_if = "super::row::Check::is_none")]
+    pub check: super::row::Check,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<String>,
     /// when the row became terminal, on the SDK's clock (unix seconds): kept `Limits::state_retention_secs` after it

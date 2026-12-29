@@ -469,7 +469,8 @@ pub(super) async fn draft(
     let reads = Op::reads(sdk, &r.scan.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
-        .await?;
+        .await?
+        .checked(fit.check((sdk, &chain_profile))?)?;
     // --- and nothing asked from here ---
     let mut said_of = vec![];
     if let (Some(x), Some(v)) = (taxed, &verifier) {

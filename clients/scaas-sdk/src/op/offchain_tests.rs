@@ -790,3 +790,94 @@ async fn a_verdict_past_its_time_is_not_sent() {
         assert_eq!(d.posts(), 2, "{entry}");
     }
 }
+
+// ---------------------------------------------------------------- CLI-SDK-0009's Change: the row of the token's own path, and its verdict's check
+
+/// The chain's rows with the burn's own on an `OFFCHAIN` token, of `gas`: figures of this test.
+fn own_row(p: &mut ChainProfile, gas: u64) {
+    let mut row = p
+        .gas
+        .base
+        .iter()
+        .find(|b| b.key() == ("mtxUnshield", "pqz", true));
+    let row = row.take().unwrap().clone();
+    p.gas.base.push(crate::GasBase {
+        variant: Some(gas::OFFCHAIN.into()),
+        gas,
+        ..row
+    });
+    // a transaction's other row, at the same prices, with what a new slot costs: a verdict's check is held to the chain's limits
+    let tx = gas::tx_row();
+    p.gas.base.push(crate::GasBase {
+        entry: "transaction.standard".into(),
+        per_item: Some(crate::GasPerItem {
+            item: "slots".into(),
+            gas: 0,
+            regular: None,
+            measured_max: None,
+        }),
+        ..tx
+    });
+}
+
+/// A burn's own transaction is quoted by the path's row and the check of the verdict its verifier gives; without either there is no
+/// figure and nothing is sent, and a `PRECOMPILE` row never answers. The gateway takes it all the same. What was quoted holds what is
+/// sent, the verdict's calldata too, and stands on the row for a later `resend`.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_burns_own_transaction_is_quoted_on_its_path() {
+    let own = |t: &T| SubmitPath::SelfRelay { payer: payer(t) };
+    let quote = async |t: &T| {
+        let p = burn(t, 7, true).await.unwrap();
+        (t.sdk.op().quote(p.clone(), own(t)).await, p)
+    };
+    let (t, _) = offchain().await;
+    let (q, p) = quote(&t).await;
+    assert_eq!(code(q), "GasUnquoted", "the other path's row alone");
+    let g = t.sdk.op().quote(p, SubmitPath::Gateway).await.unwrap();
+    assert_eq!(g.gas, None);
+    // the verifier's kind without a row
+    let (t, _) = offchain_on(|p| {
+        own_row(p, 900_000);
+        p.gas.verify.retain(|v| v.signer != gas::NATIVE_EVM);
+    })
+    .await;
+    assert_eq!(code(quote(&t).await.0), "GasUnquoted", "no check's row");
+    assert!(t.chain.lock().unwrap().sent.is_empty());
+
+    let check = 50_000;
+    let (t, shelf) = offchain_on(|p| {
+        own_row(p, 900_000);
+        for v in &mut p.gas.verify {
+            if v.signer == gas::NATIVE_EVM {
+                v.gas = check;
+            } else {
+                v.sig_bytes = 128;
+            }
+        }
+    })
+    .await;
+    let (q, p) = quote(&t).await;
+    let q = q.unwrap();
+    let len = submit::unsigned(&p).unwrap().calldata.len() as u64 + 2 * 128 + 96;
+    // the test's transaction row: 21,000 and 64 a byte on either side; the holder's own two checks cost their calldata alone here
+    let whole = 21_000 + 64 * len + 900_000 + check;
+    assert_eq!(q.gas, Some(gas::with_margin(whole)));
+    let op = t.sdk.op().submit(p, q.clone()).await.unwrap();
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!(
+        row.check,
+        gas::Check::Of {
+            gas: check,
+            bytes: 96
+        }
+    );
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    sent_txs(&t, 1).await;
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    assert_eq!(
+        row.gas_limit,
+        Some(q.gas_limit),
+        "nothing grew that was not counted"
+    );
+}

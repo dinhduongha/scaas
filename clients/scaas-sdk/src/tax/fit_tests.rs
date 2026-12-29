@@ -70,6 +70,7 @@ fn chain() -> GasRows {
 
 const FULL: TaxForm = TaxForm {
     opening: true,
+    offchain: true,
     hidden_fee: true,
     audited: true,
     envelopes: 0,
@@ -182,6 +183,7 @@ fn tax_fit_missing_rows() {
     let mut p = chain();
     let plain = TaxForm {
         opening: false,
+        offchain: false,
         hidden_fee: false,
         audited: true,
         reference: false,
@@ -270,6 +272,7 @@ fn forms() -> impl Iterator<Item = TaxForm> {
         let (opening, hidden_fee, audited, reference) = bits(n);
         (0..=2).map(move |envelopes| TaxForm {
             opening,
+            offchain: opening,
             hidden_fee,
             audited,
             reference,

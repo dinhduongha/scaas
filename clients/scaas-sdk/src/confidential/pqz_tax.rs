@@ -691,6 +691,10 @@ async fn before_proof(
         reads = reads.opened();
     }
     let mut reads = reads.with_quote(sdk, &r.chain, &r.signer, t).await?;
+    let offchain = super::pqz::field(&words.slot0, "pqzVerifyMode") == 1;
+    if offchain {
+        reads = reads.with_check(sdk, &r.chain, &t).await?;
+    }
     let audited = match record.read.auditor_mode {
         0 => false,
         2 => r.audited,
@@ -699,6 +703,7 @@ async fn before_proof(
     let account = |k: &str, f: &dyn Fn(&Value) -> u64| words.words.get(k).map_or(0, f);
     let form = crate::tax::fit::TaxForm {
         opening: false,
+        offchain,
         hidden_fee: fee.is_some(),
         audited,
         envelopes: ask.envelopes.iter().map(|b| u8::from(*b)).sum(),

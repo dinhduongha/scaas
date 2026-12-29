@@ -5,7 +5,7 @@
 //! above the total cap ([`above_caps`], ARCH-POS-0033) `GasAboveTxCap`; a payer that is an EIP-7702 designator `PayerDelegated`.
 //! The total cap's default is the block gas limit as the answering endpoint reports it (wave-2 review E-3): `strict_majority`
 //! or a `Limits::max_gas` pins it; the money caps are the configuration's.
-use super::gas::{Figure, GasFrom, GasSources, MSIG};
+use super::gas::{Check, Figure, GasFrom, GasSources, MSIG};
 use super::prepared::{envelope, Prepared};
 use super::{evm, key, sim, KeyRef, Op};
 use crate::{Sdk, SdkError};
@@ -528,6 +528,8 @@ pub(crate) struct QuoteInputs {
     pub(super) slots: Vec<u16>,
     /// the execution of an operation whose gas is a sum of rows ([`super::gas::OpGas::sum`]), set once its form is known
     pub(super) sum: Option<super::gas::Sum>,
+    /// what the check of its verdict adds, on an `OFFCHAIN` token
+    pub(super) check: Check,
     block_limit: u64,
     base_fee: bool,
     fees: (u128, u128),
@@ -582,6 +584,7 @@ pub(crate) async fn quote_inputs(
         signer,
         slots,
         sum: None,
+        check: Check::None,
         block_limit: block.limit,
         base_fee: block.base_fee.is_some(),
         fees: (fees.max_fee_per_gas, fees.max_priority_fee_per_gas),
@@ -601,6 +604,12 @@ pub(crate) struct Limits {
 }
 
 impl QuoteInputs {
+    /// The block gas limit of this read.
+    #[cfg(feature = "pqz")]
+    pub(super) fn block(&self) -> u64 {
+        self.block_limit
+    }
+
     /// The limits of this read, the chain profile's and the SDK's own regular cap with them.
     #[cfg(any(feature = "pqz", feature = "zether"))]
     pub(crate) fn limits(&self, sdk: &Sdk, chain_profile: &crate::ChainProfile) -> Limits {
@@ -793,7 +802,7 @@ pub(crate) fn fee_of(name: &str, message: &serde_json::Value) -> Result<String, 
 
 /// The gas figure of an operation's key `(entry, domain kind, signer kind, fresh lane)` on `chain_profile`'s tables, with what it
 /// reads of the operation (`extra`, `message`: ruling B, rulings 1-4, I1, PR A review finding 4) and its relayer `fee`, its
-/// calldata `len`, a group signer's `members`, an `msig`'s `slots` ([`msig_slots`]) and an attached one's ([`attached_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]) or over the `sum` of rows its prepare made; shared by the quote and a gateway row's self-relay `resend`
+/// calldata `len`, a group signer's `members`, an `msig`'s `slots` ([`msig_slots`]) and an attached one's ([`attached_slots`]), over the rows of `variants` ([`super::gas::quoted_over`]) or over the `sum` of rows its prepare made, with the `check` of its verdict; shared by the quote and a gateway row's self-relay `resend`
 /// (PR A review, finding 2).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn figure(
@@ -811,10 +820,19 @@ pub(crate) fn figure(
     precompiled: &[u16],
     variants: &[String],
     sum: Option<&super::gas::Sum>,
+    check: Check,
 ) -> Result<Option<Figure>, SdkError> {
+    // a debit's row is its path's; a pool entry's variant and a taxed payment's sum name theirs
+    let path = [super::gas::OFFCHAIN.to_owned()];
+    let variants = match check {
+        Check::None => variants,
+        _ if sum.is_some() || !variants.is_empty() => variants,
+        _ => &path,
+    };
     let op = super::gas::OpGas {
         variant: None,
         sum,
+        check,
         len: &|input| super::gas::input_len(extra, message, input),
         // I1: the count a per-item part names; a group signer's n (bls-multi plan Task 17: `members`, from its key data)
         count: &|item| match (item, members) {
@@ -858,14 +876,14 @@ pub(crate) fn figure(
 /// never below `q`'s (`q` itself when nothing grew); a whole figure above `Limits::max_gas` `SignedGasAboveCap`, one above the
 /// regular or the total cap ([`above_caps`]) `GasAboveTxCap` (PR A review, finding 3: as `self_relay` checks it), a cost above the
 /// caps `FeeAboveCap`. `q`'s own whole figure is read back from its `gas`, never from its gas limit, which a cap may have cut.
-/// `statement`: the operation's ([`super::gas::statement`]). `own`: the operation's own figure at the signed calldata where the
+/// `statement` and `check`: the operation's ([`super::gas::statement`], [`Check`]). `own`: the operation's own figure at the signed calldata where the
 /// caller recomputed it (a gateway row's `resend`, PR A review finding 2): the larger of it and `q`'s, so a quote of another entry,
 /// kind or lane state never lowers it.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn signed_quote(
     sdk: &Sdk,
     chain: &str,
-    (signer, statement): (u16, Option<bool>),
+    (signer, statement, check): (u16, Option<bool>, Check),
     slots: &[u16],
     unsigned: usize,
     q: &SubmitQuote,
@@ -908,7 +926,7 @@ pub(crate) async fn signed_quote(
         &precompiled,
         q.gas_from.as_ref(),
         unsigned,
-        statement,
+        (statement, check),
     );
     let tx = super::gas::tx_gas(
         &c.chain_profile.gas,
@@ -1088,6 +1106,7 @@ impl Op {
                     &precompiled,
                     variants.map_or(&[], Vec::as_slice),
                     offline.and_then(|o| o.sum.as_ref()),
+                    offline.map_or(Check::None, |o| o.check),
                 )?;
                 let gateway = || SubmitQuote {
                     path: SubmitPath::Gateway,
@@ -1164,6 +1183,7 @@ mod quote_inputs_tests {
             signer: 0,
             slots: Vec::new(),
             sum: None,
+            check: super::Check::None,
             block_limit: 0,
             base_fee: true,
             fees: (0, 0),
