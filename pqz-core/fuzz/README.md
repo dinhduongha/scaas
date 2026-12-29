@@ -24,7 +24,7 @@ flowchart LR
   D --> L["PQZL: Rust core (pqzl)"]
   D --> H["PQZH: Ligero (Rust)"]
   O --> G["sampled: generic PQZL verifier"]
-  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 1 GiB<br/>verdict and test_mutate = Rust"]
+  O --> X["mode pqzl-diff: C core, ASan + UBSan<br/>verify-only arena 2 GiB<br/>verdict and test_mutate = Rust"]
   O --> C["codecs: parse ⇒ encode = input"]
 ```
 
@@ -77,7 +77,7 @@ The common oracle is in `src/lib.rs`. A violation aborts, which libFuzzer report
 - **Verdict.** `…01` exactly for the unmodified honest inputs, the set's self-test hash for `06 00000000` (e.g.
   `d6c01fbc…` at `n2304-kmax4096`; every set: `../ffi/README.md`, "Self-test"), and `…00` for everything else. A modified input that verifies is a wrong accept or a malleable encoding.
 - **Arena bound (mode `pqzl-diff`; the Rust core has no arena).** The C core runs on the verify-only arena, as in a
-  long-running node: `ARENA_SMALL` = 1 GiB since op 16 (512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
+  long-running node: `ARENA_SMALL` = 2 GiB since ops 18 and 19 (1 GiB from op 16, 512 MiB from P6-ANON S3, 144 MiB in the P6e campaigns below). A warm-up pass
   first builds the keys and tables of every form and every multi-recipient shape. The arena's high-water mark must
   then stay ≤ `ARENA_SMALL` / 1.5, the margin the arena was sized with: 682 MiB = 715,827,882 B now, 341 MiB from P6-ANON S3,
   96 MiB in the P6e campaigns. The run prints the maximum seen, because the peak depends on the input (`STATUS.md` Open 2).
@@ -241,9 +241,8 @@ What `run.sh` does:
 1. **Corpus.** It fuzzes on a work corpus (`pqz-core/build/fuzz/work/<target>/`, kept between runs) plus the
    committed `corpus/<target>/`, the regression inputs `regress/<target>/` and the run-time seeds. When the honest
    inputs change, the work corpus is dropped: it would hold valid proofs the oracle does not know.
-2. **Limits.** `-rss_limit_mb=3072 -malloc_limit_mb=1536` (since P6-ANON S5, when the differential's generic verifier
-   ran on the C core and reserved `ARENA_BIG`, 1 GiB, in one malloc, which the old `-malloc_limit_mb=1024` reported
-   as an out-of-memory error). `scripts/capped` caps the job at 4 GB.
+2. **Limits.** `-rss_limit_mb=3072 -malloc_limit_mb=3584`: each C arena is one malloc, and the larger, `ARENA_BIG`, is 3,192 MiB;
+   libFuzzer reports a malloc over the limit as an out-of-memory error. `scripts/capped` caps the job at 3 GB of used memory.
 3. **Merge.** It merges the work corpus into a minimal covering set and commits its inputs of ≤ 512 B to
    `corpus/<target>/`. That is all of `mutate` and `codec`; the large `precompile` inputs stay in the work corpus and
    are rebuilt from the honest inputs.
