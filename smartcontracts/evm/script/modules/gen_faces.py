@@ -694,7 +694,13 @@ LIB_VIEWS = set(
 
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
-    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k) + (ZPOOL if ZTH(k) else ()))]
+    out = [
+        HDR
+        + "\n"
+        + imports(
+            k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k) + (ZPOOL if ZTH(k) else ())
+        )
+    ]
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
@@ -722,7 +728,7 @@ def modules(k):
 /// @title {k}{g}: the body module {g} of {k} ({GROUP_DOC[g]}; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
 ///        storage only its core's (M6). UNAUDITED.
-contract {k}{g} is {k}Core{', ZetherPoolLayer' if g == 'O' and ZTH(k) else ''} {{
+contract {k}{g} is {k}Core{", ZetherPoolLayer" if g == "O" and ZTH(k) else ""} {{
     /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
     constructor(address factory_, bytes memory args) {k}Core(factory_, args) {{}}
 
