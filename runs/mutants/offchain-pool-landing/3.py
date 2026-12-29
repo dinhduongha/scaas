@@ -55,7 +55,7 @@ TASKS["3"] = [
     ),
     (
         "renewal-from-the-first-endpoint",
-        [(f"{POOL}/ask.rs", "l.goes_on_behind(behind.unwrap_or_default());", "let _ = &behind;\n                    let _ = &mut l;")],
+        [(f"{POOL}/ask.rs", "l.goes_on_behind(std::mem::take(&mut self.behind));", "let _ = (&mut l, std::mem::take(&mut self.behind));")],
         sdk("a_renewal_goes_on_behind_the_endpoints_that_failed"),
         "a_renewal_goes_on_behind_the_endpoints_that_failed",
     ),

@@ -19,8 +19,8 @@ use scaas_rpc::verify::{self, PqzOutcome, PqzResult, PqzVerdictFields, VerifyAns
 use scaas_rpc::verify::{VerifyClient, VerifyStore};
 use scaas_rpc::Purpose;
 use scaas_ua::facade::pqz_pool::{
-    assemble_verdict, pqz_request_abi, pqz_request_id, pqz_request_row_abi, PqzPoolDomain,
-    PqzPoolVerifiedProof,
+    assemble_verdict, pqz_request_abi, pqz_request_id, pqz_request_row_abi,
+    verify_request_typed_data, PqzPoolDomain, PqzPoolVerifiedProof, PqzPoolVerifyClass,
 };
 use scaas_ua::ua_portable::{MemberSig, MsigAt, MsigStructure, UASig};
 use serde::{Deserialize, Serialize};
@@ -507,6 +507,10 @@ impl Verdict {
         json!({"token": hex(&self.token), "chainId": self.chain_id, "proofSystemId": hex(&self.psid),
             "statementHash": hex(&self.statement_hash), "proofHash": hex(&self.proof_hash),
             "pqzVerifierEpoch": self.epoch, "validUntil": self.valid_until.to_string()})
+    }
+
+    pub(super) fn valid_until(&self) -> u64 {
+        self.valid_until
     }
 
     fn digest(&self, chain_uid: &W) -> Result<W, SdkError> {
@@ -1179,37 +1183,90 @@ impl On<'_> {
     ) -> Result<bool, SdkError> {
         let digest = life.expected.digest(&self.domain.chain_uid)?;
         let purpose = scaas_ua::purpose_tag("pqz-verdict").map_err(|_| SdkError::Internal)?;
-        let member = |m: &MemberSig| Member {
-            index: m.index,
-            members: vec![],
-            sig: m.sig.clone().into(),
-        };
-        let auth = Sig {
-            keyData: sig.key_data.clone().into(),
-            signature: sig.signature.clone().into(),
-            members: sig.members.iter().map(member).collect(),
-        };
-        let call = requireAuthorizedCall {
-            ua: life.verifier.into(),
-            purposeTag: purpose.into(),
-            digest: digest.into(),
-            auth,
-        };
-        let data = call.abi_encode();
-        let latest = scaas_rpc::pool::BlockChoice::Latest;
-        let ask = |pool: Arc<scaas_rpc::evm::EvmPool>, at, line: Line| {
-            let data = data.clone();
-            async move {
-                match pool.call_at(&at, line.bound(), data.into()).await {
-                    Ok(_) => Ok(true),
-                    Err(ReadError::Revert { .. }) => Ok(false),
-                    Err(e) => Err(e),
-                }
-            }
-        };
-        let (ok, _) = read_line(sdk, chain, latest, Purpose::Plain, ask).await?;
-        Ok(ok)
+        let auth = sig_of(&sig_json(sig)).ok_or(SdkError::Internal)?;
+        required((sdk, chain), &life.verifier, (purpose, digest), auth).await
     }
+
+    /// Whether the chain takes the `requestSig` of `life` as `subject`'s over the whole request, its times, statement and proof among it
+    /// (VS-0006).
+    pub(super) async fn asked_by(
+        &self,
+        chain: (&Sdk, &str),
+        life: &Life,
+        subject: &W,
+    ) -> Result<bool, SdkError> {
+        let Some(auth) = life.request.get("requestSig").and_then(sig_of) else {
+            return Ok(false);
+        };
+        let r = &life.request;
+        let class = match class(&life.entry)? {
+            Renewal::Depositor => PqzPoolVerifyClass::NoteIn,
+            _ => PqzPoolVerifyClass::NoteOut,
+        };
+        let digest = verify_request_typed_data(self.domain, class, &life.id, r)?.digest()?;
+        let purpose = scaas_ua::pqz_verify_request_purpose_tag();
+        required(chain, subject, (purpose, digest), auth).await
+    }
+}
+
+/// A `UASig` in its named form, as the registry's call takes it; `None`: it is none.
+fn sig_of(v: &Value) -> Option<Sig> {
+    let bytes = |v: &Value, k: &str| {
+        let b = crate::text::unhex(&v.get(k)?.as_str()?.to_ascii_lowercase());
+        Some(Bytes::from(b.ok()?))
+    };
+    let index = |v: &Value| v.get("index")?.as_u64()?.try_into().ok();
+    let list = |v: &Value| match v.get("members") {
+        None => Some(vec![]),
+        Some(l) => l.as_array().cloned(),
+    };
+    let inner = |v: &Value| {
+        Some(Inner {
+            index: index(v)?,
+            sig: bytes(v, "sig")?,
+        })
+    };
+    let member = |v: &Value| {
+        Some(Member {
+            index: index(v)?,
+            members: list(v)?.iter().map(inner).collect::<Option<_>>()?,
+            sig: bytes(v, "sig")?,
+        })
+    };
+    Some(Sig {
+        keyData: bytes(v, "keyData")?,
+        signature: bytes(v, "signature")?,
+        members: list(v)?.iter().map(member).collect::<Option<_>>()?,
+    })
+}
+
+/// Whether the bound registry takes `auth` as `ua`'s over `digest` under `purpose`, at the latest block.
+async fn required(
+    (sdk, chain): (&Sdk, &str),
+    ua: &W,
+    (purpose, digest): (W, W),
+    auth: Sig,
+) -> Result<bool, SdkError> {
+    let call = requireAuthorizedCall {
+        ua: (*ua).into(),
+        purposeTag: purpose.into(),
+        digest: digest.into(),
+        auth,
+    };
+    let data = call.abi_encode();
+    let latest = scaas_rpc::pool::BlockChoice::Latest;
+    let ask = |pool: Arc<scaas_rpc::evm::EvmPool>, at, line: Line| {
+        let data = data.clone();
+        async move {
+            match pool.call_at(&at, line.bound(), data.into()).await {
+                Ok(_) => Ok(true),
+                Err(ReadError::Revert { .. }) => Ok(false),
+                Err(e) => Err(e),
+            }
+        }
+    };
+    let (ok, _) = read_line(sdk, chain, latest, Purpose::Plain, ask).await?;
+    Ok(ok)
 }
 
 /// VS-0003's classes by who renews them (PQP-0104).

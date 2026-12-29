@@ -1068,4 +1068,4 @@ impl Confidential {
 
 #[cfg(all(test, feature = "vectors"))]
 #[path = "spend_tests.rs"]
-mod tests;
+pub(super) mod tests;

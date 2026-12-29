@@ -218,7 +218,7 @@ impl<'a> At<'a> {
     }
 }
 
-fn reader<'a>(
+pub(super) fn reader<'a>(
     c: &ChainProfile,
     pool: &'a EvmPool,
     token: [u8; 20],

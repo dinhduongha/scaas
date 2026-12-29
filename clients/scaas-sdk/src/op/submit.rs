@@ -24,6 +24,10 @@ use super::quote::{
 };
 use super::state::{self, Row};
 use super::{dec, evm, hex, key, lane_nonce, unhex, InFlight, Op, OpState};
+#[cfg(feature = "pqz")]
+use crate::confidential::pqz_pool::{ask::Ask, auth::PqzAnonPayoutHandoff};
+#[cfg(feature = "pqz")]
+use crate::confidential::PqzAnonRequestAuth;
 use crate::{Sdk, SdkError};
 use alloy::primitives::{Address, U256};
 use scaas_rpc::evm::BroadcastOutcome;
@@ -86,25 +90,28 @@ pub(crate) fn sig_json(p: &Prepared, key_data: &[u8], signature: &[u8]) -> Resul
     })
 }
 
+/// The call of the struct `name` on `to`: an entry no key signs is its arguments `extra` alone.
+fn built(
+    (name, kind): (&str, &str),
+    to: &[u8; 20],
+    message: &Value,
+    extra: &Value,
+    sig: &Value,
+) -> Result<Built, SdkError> {
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
+    if super::prepared::unsigned_entry_of(name).is_some() {
+        let unsigned = scaas_ua::wallet::entries::unsigned_entry;
+        return Ok(unsigned(name, to, extra)?);
+    }
+    Ok(entry(name, kind, to, message, extra, sig)?)
+}
+
 pub(crate) fn build(p: &Prepared, sig: &Value, extra: &Value) -> Result<Built, SdkError> {
     if p.t.ids {
         return Ok(transfer_on_ids(p.t.kind, &p.t.contract, &p.t.message, sig)?);
     }
-    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
-    if super::prepared::unsigned_entry_of(p.t.name).is_some() {
-        let to = p.t.entry_contract();
-        return Ok(scaas_ua::wallet::entries::unsigned_entry(
-            p.t.name, &to, extra,
-        )?);
-    }
-    let mut b = entry(
-        p.t.name,
-        p.t.kind,
-        &p.t.entry_contract(),
-        &p.t.message,
-        extra,
-        sig,
-    )?;
+    let of = (p.t.name, p.t.kind);
+    let mut b = built(of, &p.t.entry_contract(), &p.t.message, extra, sig)?;
     // a relay fee's job carries the call it pays for (job-api's relay-fee job; owner 2026-11-19, ruling F)
     if let Some((op, calldata)) = &p.t.relay_call {
         let call = Built {
@@ -875,33 +882,7 @@ impl Op {
                     {
                         // an `OFFCHAIN` debit: its verdict asked again while it is unexpired when none is attached, or the
                         // attached one expired or is of a past epoch (core-l0 E-1, G-4); refused, the row stays unsent
-                        let mut row = row;
-                        if row.verdict.is_some() {
-                            // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
-                            if !live(&sdk, &row).await.unwrap_or(false) {
-                                continue;
-                            }
-                            let mut read = row.clone();
-                            let turn = match ensure(&sdk, &mut row, &mut read, false).await {
-                                Ok(turn) => turn,
-                                Err(e) => {
-                                    if awaiting(&read) {
-                                        let _ = pending_refused(&sdk, &mut row, &e).await;
-                                    } else {
-                                        // OPL-0008: a Ready row stays Ready, the reason recorded
-                                        let why = moved(&row);
-                                        row.refusal = Some(why.unwrap_or_else(|| e.code().into()));
-                                        let _ = state::put_held(&sdk, &row, &read).await;
-                                    }
-                                    continue;
-                                }
-                            };
-                            if !keep(&sdk, &row, &read, turn).await.unwrap_or(false) {
-                                continue;
-                            }
-                        }
-                        send(&sdk, row).await;
-                        n += 1;
+                        n += u32::from(resumed(&sdk, row).await);
                     }
                 }
                 Ok(n)
@@ -1193,6 +1174,69 @@ async fn live(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
     Ok(time < row.valid_until && vub.is_none_or(|b| number < b))
 }
 
+/// [`Op::resume`] of one row; `false`: not sent.
+async fn resumed(sdk: &Arc<Sdk>, mut row: Row) -> bool {
+    if row.verdict.is_some() {
+        // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
+        if !live(sdk, &row).await.unwrap_or(false) {
+            return false;
+        }
+        let mut read = row.clone();
+        let turn = match ensure(sdk, &mut row, &mut read, false).await {
+            Ok(turn) => turn,
+            Err(e) => {
+                if awaiting(&read) {
+                    let _ = pending_refused(sdk, &mut row, &e).await;
+                } else {
+                    // OPL-0008: a Ready row stays Ready, the reason recorded
+                    let why = moved(&row);
+                    row.refusal = Some(why.unwrap_or_else(|| e.code().into()));
+                    let _ = state::put_held(sdk, &row, &read).await;
+                }
+                return false;
+            }
+        };
+        if !keep(sdk, &row, &read, turn).await.unwrap_or(false) {
+            return false;
+        }
+    }
+    send(sdk, row).await;
+    true
+}
+
+/// The Committed row of `op` that waits for its verdict, and its asking as it stands; `Argument`: another row.
+#[cfg(feature = "pqz")]
+async fn waiting(sdk: &Sdk, op: &str) -> Result<(Row, Ask), SdkError> {
+    let row = state::row(sdk, op).await?;
+    if row.state != "signed" || !row.at_request() || !awaiting(&row) {
+        return Err(SdkError::Argument);
+    }
+    let pending = row.verdict.as_ref().ok_or(SdkError::Internal)?;
+    let a = Ask::load(sdk, &row.chain, pending).await?;
+    Ok((row, a))
+}
+
+/// What the recipient that `op` waits for signs (PQP-0143 point 4).
+#[cfg(feature = "pqz")]
+pub(crate) async fn handoff_of(sdk: &Sdk, op: &str) -> Result<PqzAnonPayoutHandoff, SdkError> {
+    waiting(sdk, op).await?.1.handoff(sdk, op)
+}
+
+/// The recipient's signature on the row of `op`, written before its request leaves, then [`resumed`].
+#[cfg(feature = "pqz")]
+pub(crate) async fn attach_auth(
+    sdk: &Arc<Sdk>,
+    op: &str,
+    auth: &PqzAnonRequestAuth,
+) -> Result<(), SdkError> {
+    let (mut row, mut a) = waiting(sdk, op).await?;
+    a.attach(sdk, auth).await?;
+    let (mut read, mut copy) = (row.clone(), row.clone());
+    keep_asked(sdk, a.kept()?, [&mut row, &mut copy], &mut read).await?;
+    resumed(sdk, row).await;
+    Ok(())
+}
+
 /// Whether `row` waits for its verdict: an `OFFCHAIN` debit written ahead with no verdict attached (core-l0 G-1, codex G-2):
 /// its signed bytes have left the SDK to no endpoint.
 fn awaiting(row: &Row) -> bool {
@@ -1329,9 +1373,7 @@ async fn ensure<'a>(
 #[cfg(feature = "pqz")]
 async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Value, SdkError> {
     let pending = read.verdict.as_ref().ok_or(SdkError::Internal)?;
-    let mut a =
-        crate::confidential::pqz_pool::ask::Ask::open(sdk, &read.chain, &read.message, pending)
-            .await?;
+    let mut a = Ask::open(sdk, &read.chain, &read.message, pending).await?;
     keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;
     let mut v = a.round(sdk).await;
     keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;
@@ -1340,7 +1382,7 @@ async fn ask(sdk: &Sdk, r: &mut Row, row: &mut Row, read: &mut Row) -> Result<Va
         v = a.put(sdk).await;
         keep_asked(sdk, a.kept()?, [r, row], read).await?;
     }
-    v?.ok_or(SdkError::VerdictRefused)
+    v?.ok_or_else(|| a.unanswered())
 }
 
 /// `asked` on the stored row of `read`, and on its copies `of`; a statement found moved is the row's refusal from then on.
@@ -1392,14 +1434,8 @@ fn attach(row: &mut Row, v: Value) -> Result<(), SdkError> {
         .ok_or(SdkError::Internal)?
         .insert("pqzVerdict".into(), v.clone());
     let to = super::addr20(&row.contract)?;
-    let b = entry(
-        &row.name,
-        &row.kind,
-        &to,
-        &row.message,
-        &extra,
-        part("sig")?,
-    )?;
+    let of = (row.name.as_str(), row.kind.as_str());
+    let b = built(of, &to, &row.message, &extra, part("sig")?)?;
     row.op_json = b.op.unwrap_or(Value::Null);
     row.calldata = hex(&b.calldata);
     row.verdict

@@ -359,6 +359,18 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "signs for a submitter that holds step 2 of the user's own deposit, and no command here hands one a step 2 or takes what it kept (the PQZ pool's L6 plan, Task 16)",
     ),
     (
+        "Confidential::pqz_anon_payout_handoff",
+        "a payout whose recipient signs the verifier request waits for the command that hands it over (the OFFCHAIN landing plan, Task 14)",
+    ),
+    (
+        "Confidential::pqz_anon_payout_auth",
+        "the recipient's half of the same command (the OFFCHAIN landing plan, Task 14)",
+    ),
+    (
+        "Confidential::pqz_anon_payout_attach",
+        "the spender's half of the same command (the OFFCHAIN landing plan, Task 14)",
+    ),
+    (
         "Confidential::pqz_anon_replay",
         "the user's own reread of the pool from its first record: never offered (the PQZ pool's L6 plan, Task 29)",
     ),

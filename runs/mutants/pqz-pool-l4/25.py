@@ -32,8 +32,8 @@ TASKS["25"] = [
     _t25(
         "request-leaves-before-its-row",
         _U,
-        "    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;\n    let v = a.round(sdk).await;",
-        "    let v = a.round(sdk).await;",
+        "    keep_asked(sdk, a.kept()?, [&mut *r, &mut *row], read).await?;\n    let mut v = a.round(sdk).await;",
+        "    let mut v = a.round(sdk).await;",
         "at_request_row_written_committed_before_the_request_leaves",
     ),
     _t25(

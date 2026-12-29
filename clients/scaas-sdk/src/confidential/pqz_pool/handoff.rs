@@ -10,7 +10,7 @@ use super::lines::Words;
 use super::pages::{token_json, Reader, HIDDEN, SUNK};
 use super::price::max_proof;
 use super::scan::{spend_handle, On, PqzAnonScanRequest};
-use super::verifier::{read, request, times, About, Times, Verified};
+use super::verifier::{read, request, times, About, Side, Times, Verified};
 use crate::op::{evm, hex, unhex, KeyRef};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
@@ -20,8 +20,8 @@ use serde_json::{json, Map, Value};
 /// Op 8, step 2's relation.
 const NOTE_IN: u8 = 8;
 /// VS-0004's defaults and its longest `valid_max_secs`: what a signer named without its own, or with longer ones, is taken at.
-const REQUEST_MAX: u64 = 600;
-const VALID_MAX: u64 = 3_600;
+pub(super) const REQUEST_MAX: u64 = 600;
+pub(super) const VALID_MAX: u64 = 3_600;
 
 /// Longer than op 8's statement at any set: `scaas-ua` holds it to its own length.
 pub(super) const STATEMENT_MAX: usize = 1 << 20;
@@ -114,6 +114,41 @@ pub(super) fn within(
     })
 }
 
+/// A handed statement and proof, each within its bound (`max`, the relation's) before it is parsed, and of the hash handed with it.
+/// `ProofNotValid`: a proof that is none; `HandoffMismatch`: another statement or hash.
+pub(super) fn opened(
+    (statement, proof): (&str, &str),
+    (statement_hash, proof_hash): (&str, &str),
+    max: Option<usize>,
+) -> Result<(Vec<u8>, Vec<u8>), SdkError> {
+    if max.is_none_or(|m| proof.len() / 2 > m.saturating_add(1)) {
+        return Err(SdkError::ProofNotValid);
+    }
+    if statement.len() > 2 * STATEMENT_MAX + 2 {
+        return Err(SdkError::HandoffMismatch);
+    }
+    let bytes = |s: &str, e: SdkError| unhex(&s.to_ascii_lowercase()).map_err(|_| e);
+    let statement = bytes(statement, SdkError::HandoffMismatch)?;
+    let proof = bytes(proof, SdkError::ProofNotValid)?;
+    let hashes = [scaas_ua::keccak256(&statement), scaas_ua::keccak256(&proof)];
+    match hashes == [handed::<32>(statement_hash)?, handed(proof_hash)?] {
+        true => Ok((statement, proof)),
+        false => Err(SdkError::HandoffMismatch),
+    }
+}
+
+/// The terms of the request of `a` as `scaas-ua` compares them before it signs; a step 2 adds its deposit.
+pub(super) fn shown(class: &str, a: &About, side: &Side, t: Times, links: bool) -> Value {
+    json!({"class": class, "entry": a.entry, "token": hex(&a.token), "verifier": hex(&side.ua), "epoch": side.epoch,
+        "expiresAt": t.expires_at, "verdictValidUntil": t.valid_until, "statementHash": hex(&scaas_ua::keccak256(&a.statement)),
+        "proofHash": hex(&scaas_ua::keccak256(&a.proof)), "linksRecipient": links, "amountInClear": false})
+}
+
+/// The domain a native account signs a request in.
+pub(super) fn registry(d: &scaas_ua::Domain) -> Value {
+    json!({"generation": d.generation, "chainId": d.chain_id, "registry": hex(&d.registry), "chainUid": hex(&d.chain_uid)})
+}
+
 /// The five fields for the job of `h`, over the pool `on` reads.
 pub(crate) async fn request_auth(
     on: &On<'_>,
@@ -156,19 +191,8 @@ pub(crate) async fn request_auth(
         ..Modes::default()
     };
     let max = max_proof(Entry::DepositComplete, &modes);
-    if max.is_none_or(|m| h.proof.len() / 2 > m.saturating_add(1)) {
-        return Err(SdkError::ProofNotValid);
-    }
-    if h.statement.len() > 2 * STATEMENT_MAX + 2 {
-        return Err(SdkError::HandoffMismatch);
-    }
-    let bytes = |s: &str, e: SdkError| unhex(&s.to_ascii_lowercase()).map_err(|_| e);
-    let statement = bytes(&h.statement, SdkError::HandoffMismatch)?;
-    let proof = bytes(&h.proof, SdkError::ProofNotValid)?;
-    let hashes = [scaas_ua::keccak256(&statement), scaas_ua::keccak256(&proof)];
-    if hashes != [handed::<32>(&h.statement_hash)?, handed(&h.proof_hash)?] {
-        return Err(SdkError::HandoffMismatch);
-    }
+    let hashes = (h.statement_hash.as_str(), h.proof_hash.as_str());
+    let (statement, proof) = opened((h.statement.as_str(), h.proof.as_str()), hashes, max)?;
     let leaf = handed::<64>(&h.leaf)?;
 
     let (side, line) = read(sdk, on.chain, &hex(&on.token)).await?;
@@ -197,17 +221,14 @@ pub(crate) async fn request_auth(
     };
     let (of, key) = w.step_one(h.deposit_no).await?;
     let d = line.domain(None, chain_id, on.chain_uid);
-    let shown = json!({"class": "poolNoteIn", "entry": about.entry, "token": hex(&on.token), "verifier": hex(&side.ua),
-        "epoch": side.epoch, "expiresAt": t.expires_at, "verdictValidUntil": t.valid_until,
-        "statementHash": h.statement_hash.to_ascii_lowercase(), "proofHash": h.proof_hash.to_ascii_lowercase(),
-        "deposit": {"depositNo": h.deposit_no, "leaf": hex(&leaf)}, "linksRecipient": false, "amountInClear": false});
+    let mut shown = shown("poolNoteIn", &about, &side, t, false);
+    let deposit = json!({"depositNo": h.deposit_no, "leaf": hex(&leaf)});
+    super::door::set(&mut shown, "deposit", deposit)?;
     let body = json!({"domain": {"contract": hex(&on.token), "chainId": chain_id, "chainUid": hex(&on.chain_uid)},
         "token": token, "request": request(&about, &side, t), "of": {"noteIn": of},
         "verifier": {"ua": hex(&side.ua), "epoch": side.epoch, "now": head, "requestMaxSecs": REQUEST_MAX,
             "validMaxSecs": VALID_MAX, "readsAgreed": true},
-        "shown": shown, "by": {"ua": 0},
-        "registry": {"generation": d.generation, "chainId": d.chain_id, "registry": hex(&d.registry),
-            "chainUid": hex(&d.chain_uid)}});
+        "shown": shown, "by": {"ua": 0}, "registry": registry(&d)});
     let signer = sdk
         .open_seed(seed)?
         .wallet

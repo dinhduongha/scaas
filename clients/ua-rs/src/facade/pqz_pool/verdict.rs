@@ -615,12 +615,14 @@ pub enum PqzPoolVerifyOf<'a> {
         step_a: PqzPoolRecordWords<4>,
     },
     /// The auditor link: the nullifier record's five words and the link record's first four; its fifth, the proof's hash (PFS-0031), is
-    /// written by the call this request is for.
+    /// written by the call this request is for. `step_a`: the step-A record's four words where the nullifier's record names no recipient,
+    /// as a step A leaves it (VS-0003), and there alone.
     Link {
         rules: PqzPoolRules,
         auditor: PqzPoolReaderKey<'a>,
         spend: PqzPoolRecordWords<5>,
         link: PqzPoolRecordWords<4>,
+        step_a: Option<PqzPoolRecordWords<4>>,
     },
     /// A disclosure of a pool payout's leg.
     Disclose(PqzPoolPayoutWords<'a>),
@@ -764,12 +766,18 @@ impl PqzPoolVerifyOf<'_> {
                     auditor,
                     spend,
                     link,
+                    step_a,
                 },
             ) => {
                 rules.check(None)?;
                 let (l, packed) = (arg("l")?, arg("link")?);
                 let nf = nf(l)?;
-                let recipient = landed(&spend.of(&nf, POOL_SPENDS)?[3])?;
+                let spent = spend.of(&nf, POOL_SPENDS)?[3];
+                let recipient = match step_a {
+                    None => landed(&spent)?,
+                    Some(a) if spent == [0; 32] => landed(&a.of(&nf, POOL_STEP_A)?[2])?,
+                    Some(_) => return Err(Error::Argument),
+                };
                 let [c0, c1, ..] = link.of(&nf, POOL_LINKS)?;
                 key_on_record(
                     rules.key_scope,

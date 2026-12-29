@@ -1475,7 +1475,7 @@ that arrives later on the store for the old digest used; the valid proof handed 
 verified and signed; the seven-field digest, and a result that verifies under another verifier refused.
 
 <a id="PQP-0143"></a>**PQP-0143 — The landing of `OFFCHAIN` tokens through the SDK: the rules that were missing**
-(controller calls 2026-12-29 where the rules above are silent, the owner may override each; points 2 and 3 BUILT, UNAUDITED, the rest SPECIFIED;
+(controller calls 2026-12-29 where the rules above are silent, the owner may override each; points 2 and 3 BUILT, UNAUDITED, and point 4 but for a taxed payout; the rest SPECIFIED;
 the [landing plan](../plans/2026-12-29-offchain-pool-landing.md) and its entry record). Each point names the rule it
 adds to or changes and the code that follows; `P/` is `clients/scaas-sdk/src/confidential/pqz_pool/`, `O/` is
 `clients/scaas-sdk/src/op/`.

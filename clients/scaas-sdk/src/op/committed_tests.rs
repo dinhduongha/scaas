@@ -81,7 +81,11 @@ fn result(r: &Value, id: &W, no: Option<&str>) -> Value {
         v["refusal"] = json!({"error": no, "code": no, "detail": "why"});
         return json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v});
     }
-    v["pqzVerdict"] = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": hex(&[0x9c; 32]),
+    // the pool's own relations are of its own proof system; step 1 is op 1's
+    let entry = r["op"]["entry"].as_str().unwrap();
+    let pool = entry.starts_with("mtxPool") && entry != "mtxPoolDepositHidden";
+    let psid = hex(&[if pool { 0x1a } else { 0x9c }; 32]);
+    v["pqzVerdict"] = json!({"token": r["token"], "chainId": r["chainId"], "proofSystemId": psid,
         "statementHash": of("statement"), "proofHash": of("proof"), "pqzVerifierEpoch": r["pqzVerifierEpoch"],
         "validUntil": r["verdictValidUntil"]});
     json!({"v": 1, "requestId": v["requestId"], "writer": v["writer"], "expiresAt": "1800090000", "result": v})
@@ -788,3 +792,6 @@ async fn a_profile_of_a_store_alone_lands_through_the_directory() {
     bodies(&t, 1).await;
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[path = "offchain_tests.rs"]
+mod offchain;

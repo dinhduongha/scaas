@@ -166,6 +166,7 @@ const POOL_ROOT: W =
 const SINK_CREDIT: u64 = 332;
 /// `spends`' and `links`' slots there, each by a nullifier key.
 const SPENDS: u64 = 129;
+const STEPS_A: u64 = 130;
 const LINKS: u64 = 135;
 
 /// A pool element's 64 bytes.
@@ -187,6 +188,16 @@ pub(crate) fn spend_slot(key: &W) -> W {
 
 pub(crate) fn link_slot(key: &W) -> W {
     map_slot(key, &add(&POOL_ROOT, LINKS))
+}
+
+/// What the chain says of a pool payout not landed yet: the parts a verifier request's statement is rebuilt from (`of`, as
+/// `poolSignVerifyRequest` takes them), and the two parties that may sign it (VS-0003).
+#[derive(Clone, Debug)]
+pub(crate) struct Payout {
+    pub of: Value,
+    /// the struct's relayer as its native id; zero: none is bound
+    pub relayer: W,
+    pub recipient: W,
 }
 
 /// A hidden deposit's step-1 credit: its word as its page's read found it, and the UA of its entry's auditor.
@@ -580,6 +591,21 @@ async fn rings(pool: &EvmPool, at: &At, token: Address) -> Result<Head, ReadErro
     })
 }
 
+/// The records of [`Reader::payout`]: each by its name, its first slot and its words.
+type Records = Vec<(&'static str, (W, Vec<W>))>;
+
+#[derive(Clone, PartialEq)]
+struct Read {
+    rules: Value,
+    records: Records,
+    to: Option<(W, super::keys::Current)>,
+    auditor: Option<(W, super::keys::Current)>,
+}
+
+fn epoch_of(b: &[u8]) -> u64 {
+    b.iter().fold(0, |a, b| (a << 8) | u64::from(*b))
+}
+
 impl Reader<'_> {
     /// The rings at the head, one node's answer for all of them. The answer names no label and no leaf.
     pub(crate) async fn head(&self) -> Result<Head, SdkError> {
@@ -688,6 +714,116 @@ impl Reader<'_> {
             })
         });
         Ok(a.await?.value)
+    }
+
+    /// [`Payout`] of the entry `entry` with its call's `args`, read at the head. `Argument`: another entry; `HandoffMismatch`: arguments
+    /// without the entry's struct, or a step B or a link of a spend the chain has no recipient of.
+    pub(crate) async fn payout(&self, entry: &str, args: &Value) -> Result<Payout, SdkError> {
+        let (name, op) = match entry {
+            "mtxPoolWithdraw" | "mtxPoolWithdrawStepA" => ("withdraw", "w"),
+            "mtxPoolWithdrawStepB" => ("stepB", "b"),
+            "mtxPoolLink" => ("link", "l"),
+            _ => return Err(SdkError::Argument),
+        };
+        let no = |_| SdkError::HandoffMismatch;
+        let op = args.get(op).ok_or(SdkError::HandoffMismatch)?;
+        let of = |k: &str| super::withdraw::field(op, k).map_err(no);
+        let key = super::withdraw::nullifier_key(&of("nullifier")?);
+        let relayer: [u8; 20] = of("relayer")?
+            .try_into()
+            .map_err(|_| SdkError::HandoffMismatch)?;
+        let (pool, token) = (self.pool, self.token);
+        let a = pool.read_at_block(BlockChoice::Latest, PURPOSE, |at| async move {
+            let at = &at;
+            let (config, slot0, space) = match self.config(at).await? {
+                Ok(c) => c,
+                Err(r) => return Ok(Err(r)),
+            };
+            let form = view_at(pool, at, token, poolWithdrawFormCall {}).await?;
+            let on = field(&slot0, "auditorMode") != 0;
+            let rules = json!({"creator": config.ragequitMode == CREATOR, "association": config.associationMode != 0,
+                "auditorLink": config.auditorLink, "withdrawForm": form, "auditor": on, "opening": space.opening,
+                "keyScope": space.number(), "readsAgreed": true});
+            let words = |map: u64, n: u64| async move {
+                let slot = map_slot(&key, &add(&POOL_ROOT, map));
+                let all = each(0..n, |i| async move { word(pool, at, token, &add(&slot, i)).await });
+                Ok::<_, ReadError>((slot, all.await?))
+            };
+            let mut read = Read {
+                rules,
+                records: vec![],
+                to: None,
+                auditor: None,
+            };
+            if name == "withdraw" {
+                return Ok(Ok(read));
+            }
+            let step_a = words(STEPS_A, 4).await?;
+            let to = step_a.1.get(2).copied().unwrap_or_default();
+            // the epoch whose auditor the payout is encrypted to, as the record holds it
+            let epoch = match name {
+                "stepB" => {
+                    read.to = super::keys::current(pool, at, &space, to).await?.map(|k| (to, k));
+                    let w = step_a.1.get(3).copied().unwrap_or_default();
+                    read.records = vec![("stepA", step_a)];
+                    w.get(12..16).map(epoch_of)
+                }
+                _ => {
+                    let link = words(LINKS, 4).await?;
+                    let w = link.1.get(2).copied().unwrap_or_default();
+                    let spend = words(SPENDS, 5).await?;
+                    // a step A leaves the recipient to its own record (VS-0003)
+                    if spend.1.get(3) == Some(&[0; 32]) {
+                        read.records.push(("stepA", step_a));
+                    }
+                    read.records.extend([("link", link), ("spend", spend)]);
+                    w.get(..4).map(epoch_of)
+                }
+            };
+            if on {
+                let epoch = epoch.unwrap_or_default();
+                let slot = match epoch == field(&slot0, "auditorEpoch") {
+                    true => ns("auditorUA"),
+                    false => map_slot(&be(epoch), &ns("auditorUAs[E]")),
+                };
+                let ua = word(pool, at, token, &slot).await?;
+                read.auditor = super::keys::current(pool, at, &space, ua).await?.map(|k| (ua, k));
+            }
+            Ok(Ok(read))
+        });
+        let read = a.await?.value?;
+        let mut of = json!({"rules": read.rules});
+        let mut recipient = None;
+        for (k, (slot, words)) in &read.records {
+            let l: Vec<String> = words.iter().map(|w| hex(w)).collect();
+            super::door::set(&mut of, k, json!({"slot": hex(slot), "words": l}))?;
+            let at = match *k {
+                "stepA" => 2,
+                "spend" => 3,
+                _ => continue,
+            };
+            let named = words.get(at).copied().filter(|w| *w != [0; 32]);
+            recipient = recipient.or(named);
+        }
+        for (k, who) in [("to", &read.to), ("auditor", &read.auditor)] {
+            if let Some((ua, key)) = who {
+                super::door::set(&mut of, k, super::spend::reader(ua, key)?)?;
+            }
+        }
+        let recipient = match name {
+            "withdraw" => super::withdraw::field(op, "recipient")
+                .map_err(no)?
+                .try_into()
+                .ok(),
+            _ => recipient,
+        };
+        let mut named = json!({});
+        super::door::set(&mut named, name, of)?;
+        Ok(Payout {
+            of: named,
+            relayer: crate::confidential::words::pad(&relayer),
+            recipient: recipient.ok_or(SdkError::HandoffMismatch)?,
+        })
     }
 
     /// The token at `at`'s block: catalogued, of this chain, its pool on; its modes, the word of its disclosure, and where it reads

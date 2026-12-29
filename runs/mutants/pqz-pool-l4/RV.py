@@ -32,8 +32,8 @@ TASKS["RV"] = [
     _rv(
         "V-3-ended-signers-stores-unread",
         _K,
-        "            if a.state == State::Held {\n                continue;",
-        "            if matches!(a.state, State::Held | State::Ended) {\n                continue;",
+        "            if a.state == State::Held {\n                return;",
+        "            if matches!(a.state, State::Held | State::Ended) {\n                return;",
         "a_part_on_the_store_after_the_endpoints_refusal_wins",
     ),
     _rv(
@@ -46,8 +46,15 @@ TASKS["RV"] = [
     _rv(
         "S-2c-lost-answer-never-fetched",
         _K,
-        "_ if a.posted => c.fetch(n, &self.id).await,",
-        "_ if a.posted && open => c.fetch(n, &self.id).await,",
+        "direct.filter(|_| self.waits(i, name))",
+        "direct.filter(|_| self.waits(i, name) && head < self.expires_at)",
+        "a_lost_answer_is_fetched_after_the_expiry",
+    ),
+    _rv(
+        "S-2c-lost-post-not-kept",
+        _K,
+        "a.sent.insert(name.clone(), None);",
+        "a.sent.remove(&name);",
         "a_lost_answer_is_fetched_after_the_expiry",
     ),
     _rv_rpc(

@@ -90,6 +90,8 @@ pub use pqz_pool::audit::{
     PqzAnonAuditSpend,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_pool::auth::PqzAnonPayoutHandoff;
+#[cfg(feature = "pqz")]
 pub use pqz_pool::availability::PqzAnonAvailability;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::complete::PqzAnonStepTwo;

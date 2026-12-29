@@ -957,6 +957,7 @@ impl Spends {
                     auditor: reader(AUD, &self.pk[1], None, &self.plain[1]),
                     spend: self.spend_words,
                     link: self.link_words,
+                    step_a: None,
                 };
                 return (q, of);
             }
@@ -1519,6 +1520,44 @@ fn step_b_and_link_recipient_read_from_the_record() {
             ask(&s.t, &q, &of, &VERIFIER, &shown(&q), &p.to).is_ok(),
             "control: {entry}"
         );
+    }
+}
+
+/// A step A leaves the recipient of its nullifier's record zero: its link's is the step-A record's (VS-0003), of the same nullifier, and
+/// no other link has one.
+#[test]
+fn a_step_as_link_takes_its_recipient_from_the_step_a_record() {
+    let (s, p) = (spends(), Party::new());
+    let (to, other) = (ua_of(&p.to), ua_of(&p.other));
+    let slot = pool_record_slot(&nf_key(&digest(&s.link.0["nullifier"])), 130);
+    let at = |slot, recipient| PqzPoolRecordWords {
+        slot,
+        words: [[0; 32], [0; 32], recipient, [0; 32]],
+    };
+    let link = |by: Word, spent: Word, a: Option<PqzPoolRecordWords<4>>| {
+        let (q, mut of) = s.of("mtxPoolLink", by);
+        if let PqzPoolVerifyOf::Link { spend, step_a, .. } = &mut of {
+            spend.words[3] = spent;
+            *step_a = a;
+        }
+        (q, of)
+    };
+    let (q, of) = link(to, [0; 32], Some(at(slot, to)));
+    assert!(ask(&s.t, &q, &of, &VERIFIER, &shown(&q), &p.to).is_ok());
+    let (q, of) = link(p.relayer_id(), [0; 32], Some(at(slot, to)));
+    assert!(ask(&s.t, &q, &of, &VERIFIER, &shown(&q), &p.eoa).is_ok());
+
+    let mut foreign = slot;
+    foreign[0] ^= 1;
+    for (what, spent, a) in [
+        ("the step-A record is not named", [0; 32], None),
+        ("another recipient", [0; 32], Some(at(slot, other))),
+        ("no step A there", [0; 32], Some(at(slot, [0; 32]))),
+        ("another nullifier's", [0; 32], Some(at(foreign, to))),
+        ("beside a record that names one", to, Some(at(slot, to))),
+    ] {
+        let (q, of) = link(to, spent, a);
+        no(what, &q, &of, &p.to);
     }
 }
 

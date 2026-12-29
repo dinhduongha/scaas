@@ -3172,7 +3172,7 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     };
     let entry = serde_json::to_string(&largest).unwrap().len() + 1;
     let (step_two, exit) = (proof_text("NOTE-IN"), proof_text("RAGEQUIT-PUB"));
-    let link = proof_text("LINK");
+    let (link, payout) = (proof_text("LINK"), proof_text("WITHDRAW"));
     println!("a dedication {entry} B; a submitter's handoff {step_two} B; an exit's {exit} B; a link's evidence {link} B");
     let single = |call: &str| match call.trim_start_matches("Confidential::pqz_anon_") {
         "dedications_confirm"
@@ -3181,6 +3181,7 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
         | "request"
         | "publish_request" => vec![entry],
         "request_auth" => vec![step_two],
+        "payout_auth" => vec![payout],
         // the exit's handoff and a link's item go by a file, below
         _ => vec![],
     };
@@ -3199,9 +3200,12 @@ fn the_limits_decide_the_excluded_pqz_pool_calls() {
     }
 }
 
-/// The excluded pool calls whose reason no ordinary call has: one never offered, one for a submitter no command serves, and the two
-/// that run inside the link's command.
-const OWN_REASONS: [&str; 4] = [
+/// The excluded pool calls whose reason no ordinary call has: one never offered, one for a submitter no command serves, the three of a
+/// payout's handed request, whose command follows, and the two that run inside the link's command.
+const OWN_REASONS: [&str; 7] = [
+    "Confidential::pqz_anon_payout_attach",
+    "Confidential::pqz_anon_payout_auth",
+    "Confidential::pqz_anon_payout_handoff",
     "Confidential::pqz_anon_request_auth",
     "Confidential::pqz_anon_replay",
     "PqzAnonLinkReview::fields",
@@ -3383,6 +3387,8 @@ const PQZ_POOL_CONFIRMS: &[(&str, &str)] = &[
     ("Confidential::pqz_anon_deposit_public", "op"),
     ("Confidential::pqz_anon_deposit_public_propose", "sign"),
     ("Confidential::pqz_anon_link_proof", "sign"),
+    ("Confidential::pqz_anon_payout_attach", "sign"),
+    ("Confidential::pqz_anon_payout_auth", "sign"),
     ("Confidential::pqz_anon_publish_kem", "op"),
     ("Confidential::pqz_anon_publish_request", "op"),
     ("Confidential::pqz_anon_ragequit", "op"),
@@ -3416,6 +3422,7 @@ const PQZ_POOL_READS: &[&str] = &[
     "Confidential::pqz_anon_import_opening",
     "Confidential::pqz_anon_notes",
     "Confidential::pqz_anon_payee_terms",
+    "Confidential::pqz_anon_payout_handoff",
     "Confidential::pqz_anon_published_request",
     "Confidential::pqz_anon_receive_owed",
     "Confidential::pqz_anon_receive_quote",

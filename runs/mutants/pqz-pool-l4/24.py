@@ -12,7 +12,7 @@ TASKS["24"] = [
     _m(
         'handoff-proof-verified-before-the-bound',
         _D + "handoff.rs",
-        '    if max.is_none_or(|m| h.proof.len() / 2 > m.saturating_add(1)) {',
+        '    if max.is_none_or(|m| proof.len() / 2 > m.saturating_add(1)) {',
         '    if max.is_none() {',
         'handoff::tests::a_handed_proof_that_fails_gets_no_signature_and_is_checked_once',
     ),

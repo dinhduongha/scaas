@@ -839,6 +839,7 @@ but the rules both share (the payment KEM record, the published request, a group
   alone, `pqz_request_abi` encodes the whole request in VS-0007's binary form. Of `poolSignVerifyRequest`'s refusals, `HandoffMismatch`
   is a statement its entry and the records do not rebuild, `ProofNotValid` the proof; a term that is not the one shown (another
   deposit or leaf among them) is `PolicyRefused`, and a verifier that could not run is `Internal`, which says nothing of the proof.
+  A link of a step A names its recipient by the step-A record (`of.link.stepA`, its four words): that nullifier's own record holds none.
 - **The cooperative exit's handoff** ([PQP-0116](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0116),
   [OPL-0001](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0001)): `poolSignRagequitHandoff` takes the owner's `op` and
   `proof` and the depositor's reads (`token`, `creator`, `leaf`, `readsAgreed`), no statement: it rebuilds op 12's, verifies the proof

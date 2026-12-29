@@ -264,6 +264,11 @@ fn profile_codes_appended() {
         // CLI-SDK-0041, spec §7.1
         "MsigDexFormRefused",
         "ReceiverKindNotAccepted",
+        // ABS-0017
+        "TokenKeyExposureNotAccepted",
+        // PQP-0143
+        "RequestAuthDue",
+        "RequestAuthRefused",
     ];
     let at = OWN_CODES.iter().position(|c| *c == "Cancelled").unwrap();
     assert_eq!(&OWN_CODES[at + 1..at + 1 + new.len()], &new[..]);

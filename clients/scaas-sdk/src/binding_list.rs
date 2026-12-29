@@ -253,6 +253,9 @@ macro_rules! binding_list {
                 #[cfg(feature = "pqz")] async pqz_anon_link_proof / pqz_anon_link_proof_blocking (req: PqzAnonScanRequest, nullifier: String) -> PqzAnonLinkAgain;
                 #[cfg(feature = "pqz")] async pqz_anon_notes / pqz_anon_notes_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
                 #[cfg(feature = "pqz")] async pqz_anon_payee_terms / pqz_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_attach / pqz_anon_payout_attach_blocking (op: String, auth: PqzAnonRequestAuth) -> ();
+                #[cfg(feature = "pqz")] async pqz_anon_payout_auth / pqz_anon_payout_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonPayoutHandoff) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_payout_handoff / pqz_anon_payout_handoff_blocking (op: String) -> PqzAnonPayoutHandoff;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_kem / pqz_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
                 #[cfg(feature = "pqz")] async pqz_anon_publish_request / pqz_anon_publish_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
                 #[cfg(feature = "pqz")] async pqz_anon_published_request / pqz_anon_published_request_blocking (chain: String, payee: String, token: String) -> String;

@@ -487,6 +487,15 @@ that needs a verdict is refused `SignerPathUnconfigured` before anything is buil
 the verifier's threshold, or the chain takes no verdict of theirs; a hidden deposit's step 1 is `AnonDepositUnavailable` then), and a plain debit that would have been `at-request`
 stays `at-send`, its review carrying `commitment.reason` `signer-path-unconfigured`. A build that does not know the field refuses a chain
 profile that carries it: ship it only with builds that do.
+**Who signs a request** ([PQP-0104](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#PQP-0104), PQP-0143 point 4; BUILT, UNAUDITED,
+`src/confidential/pqz_pool/auth.rs`; the calls that build the spends follow with the landing plan's Tasks 7 to 11): a debit, step 1 and a
+ragequit by their own `pqzAuth` / `poolAuth`; every other pool operation by a `requestSig` of the party VS-0003 names, the first request and
+each renewal alike, over the same statement and proof. The SDK signs with the struct's `relayer` where that is the caller's own account, else
+with the recipient's key where the caller holds it. A payout whose recipient is someone else waits: its state is Committed and its refusal
+`RequestAuthDue`. `pqz_anon_payout_handoff` gives what the recipient signs, `pqz_anon_payout_auth` is the recipient's own call (it rebuilds the
+statement from the chain, verifies the proof and sets the times), and `pqz_anon_payout_attach` checks what came back at the sender's own head:
+`RequestAuthRefused`, with nothing asked, where the times, the verifier, the last block or the signature do not hold. A request that expired with
+no verdict is `RequestAuthDue` again, over the same proof. A taxed pool payment's request is signed for no one yet (Task 11).
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.
@@ -1406,7 +1415,7 @@ code of a send outcome, never final ([CLI-RPC-0008](scaas-rpc.md#CLI-RPC-0008)).
 by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `KeystoreRollback`, `AccountUnverified`, `SeedUnknown`,
 `SeedExists`, `AccountExists`, `LabelTaken`, `ConfirmationMissing`, `VaultPassphraseWeak`, `DerivationPassphraseShort`, `OriginSignature`,
 `AuthenticatorRefused`, `ChainProfileMismatch`, `FeatureMissing`, `PreparedStale`, `PreparedUnknown`, `OpaqueCallRefused`, `FeeAboveCap`,
-`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
+`GasAboveTxCap`, `GasUnquoted`, `PayerDelegated`, `SubmitPathNone`, `VerdictRefused`, `RequestAuthDue`, `RequestAuthRefused`, `TxTypeRefused`, `RawDigestRefused`, `AppDomainRefused`,
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `ReceiverKindNotAccepted`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`,
 `RegistrationKemMissing`, `RegistrationPqzKeyInUse`,

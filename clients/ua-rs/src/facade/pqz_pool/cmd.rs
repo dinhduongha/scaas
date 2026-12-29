@@ -1636,13 +1636,17 @@ fn sign_verify(f: &F<'_>, h: &PqzPoolHandles<'_>, own: Option<&PqzPoolSpend>) ->
             }
         }
         ("link", v) => {
-            let x = of(v, &["rules", "auditor", "spend", "link"])?;
+            let x = of(v, &["rules", "auditor", "spend", "link", "stepA"])?;
             key = reader_key(x.v("auditor")?)?;
             PqzPoolVerifyOf::Link {
                 rules: rules(&x)?,
                 auditor: key.get(),
                 spend: record_words(&x, "spend")?,
                 link: record_words(&x, "link")?,
+                step_a: x
+                    .opt("stepA")
+                    .map(|_| record_words(&x, "stepA"))
+                    .transpose()?,
             }
         }
         (_, v) => {

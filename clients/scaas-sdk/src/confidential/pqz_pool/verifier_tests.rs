@@ -1622,3 +1622,58 @@ fn a_head_at_the_end_of_time_leaves_none() {
     }
     assert_eq!(draw(u64::MAX - 100), None);
 }
+
+/// VS-0003, PQP-0104: the request of every class that its party authenticates by `requestSig`, as this client builds it, is clientkeys'
+/// row: its `requestId` and the digest that party signs.
+#[test]
+fn each_class_asks_the_request_of_its_row() {
+    use super::super::fixture::{arr, vectors, SET};
+    use scaas_ua::facade::pqz_pool::PqzPoolVerifyClass::{NoteIn, NoteOut};
+    let f = vectors(&format!("pqz-pool/{SET}/typed-signer.json"));
+    let mut seen = vec![];
+    for r in f["verifyRequests"].as_array().unwrap() {
+        if r["class"] == "disclose" {
+            continue;
+        }
+        let (name, q) = (r["name"].as_str().unwrap(), &r["request"]);
+        let mut named = q["op"].as_object().unwrap().clone();
+        let entry = named.remove("entry").unwrap();
+        let bytes = |k: &str| crate::op::unhex(q[k].as_str().unwrap()).unwrap();
+        let time = |k: &str| q[k].as_str().unwrap().parse().unwrap();
+        let about = About {
+            chain_id: q["chainId"].as_u64().unwrap(),
+            token: arr(&q["token"]),
+            entry: ENTRIES.iter().find(|e| entry == **e).unwrap(),
+            args: named.remove("args").unwrap(),
+            named,
+            statement: bytes("statement"),
+            proof: bytes("proof"),
+            subject: arr(&q["subject"]),
+        };
+        let mut side = Quorum::new(1, &[1], 0, 1).side;
+        side.ua = arr(&q["verifier"]);
+        side.epoch = q["pqzVerifierEpoch"].as_u64().unwrap() as u32;
+        let t = Times {
+            expires_at: time("expiresAt"),
+            valid_until: time("verdictValidUntil"),
+        };
+        let built = request(&about, &side, t);
+        let id = pqz_request_id(&built).unwrap();
+        assert_eq!(id, arr::<32>(&r["requestId"]), "{name}");
+        let of = PqzPoolDomain {
+            contract: arr(&r["domain"]["contract"]),
+            chain_id: r["domain"]["chainId"].as_u64().unwrap(),
+            chain_uid: arr(&r["domain"]["chainUid"]),
+        };
+        let (class_, by) = match entry == "mtxPoolDepositComplete" {
+            true => (NoteIn, Renewal::Depositor),
+            false => (NoteOut, Renewal::RelayerOrRecipient),
+        };
+        let td = verify_request_typed_data(&of, class_, &id, &built).unwrap();
+        assert_eq!(td.digest().unwrap(), arr::<32>(&r["digest"]), "{name}");
+        assert_eq!(class(about.entry).unwrap(), by, "{name}");
+        seen.push(about.entry);
+    }
+    seen.dedup();
+    assert_eq!(seen.len(), 6, "{seen:?}");
+}

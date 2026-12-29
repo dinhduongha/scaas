@@ -374,6 +374,13 @@ own_codes! {
     /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
     /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
     TokenKeyExposureNotAccepted,
+    /// PQP-0143 point 4: the operation waits for its payout recipient's signature of the verifier request
+    /// (`pqz_anon_payout_handoff`): none was attached yet, or the one attached expired with no verdict. Nothing was asked
+    RequestAuthDue,
+    /// PQP-0143 point 4: the recipient's signature handed for the verifier request is not one this device sends: its times passed or are
+    /// beyond the signers' caps, the operation's last block is not ahead, or it is not the recipient's over this statement and proof.
+    /// Nothing was asked and nothing sent: the recipient signs again, no proof is made again
+    RequestAuthRefused,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).
