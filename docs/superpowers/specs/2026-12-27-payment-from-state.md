@@ -1,6 +1,8 @@
 # A payment is found from contract state
 
-**Status:** SPECIFIED, nothing built. Date 2026-12-27. The rules PFS-0001 to PFS-0031 are defined here. Ruling:
+**Status:** BUILT, UNAUDITED, on the EVM (the contracts, `zether-prover`, `ua-rs`, `clientkeys`, the SDK with its CLI, the
+verifier service and the node, as [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md) lists them; in `dev`); no other chain
+family has a credit or a record the rule speaks of yet (§8). Date 2026-12-27. The rules PFS-0001 to PFS-0031 are defined here. Ruling:
 [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md) (owner 2026-12-27). Plan:
 [2026-12-27-payment-from-state.md](../plans/2026-12-27-payment-from-state.md). What the owner ruled and what is a
 controller call the owner may override is listed in §1; what is left as built, with its cost, in §7.
@@ -756,6 +758,8 @@ verifier's verdict, so the auditor's reader verifies the proof itself before its
   chain is allowed, for a proof only, never a ciphertext (F7).
 - **Who keeps it:** the auditor decides what it keeps, and so does every operator (of a node, a relayer, a verifier
   service). Nothing binds any of them to keep a proof.
+- **A proof made again** (["A landed link proved again"](2026-11-30-pqz-anonymity-sdk.md#link-again)) comes in this
+  form with one item that names neither the auditor's UA nor its key version: both are read from the record in state.
 - **One more source, an option:** a verifier service whose operator turned its link proof store on
   ([VS-0027](2026-11-30-pqz-verifier-service.md#VS-0027)). The auditor's reader may ask the services the caller
   configured: one unsigned request a link, by token, the link's state key and the proof hash of its record (PFS-0031),

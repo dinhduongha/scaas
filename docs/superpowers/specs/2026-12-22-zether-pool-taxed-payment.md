@@ -578,7 +578,7 @@ envelope and memo in state; every reader from state.**
   public in a job (a relayer's check) and never a wallet's recovery** (ZAP-0066): a read keyed by a wallet's own
   nullifier tells the node which taxed purchases, each with a public seller, are that client's (ZAP-0099), which
   is the buyer this route hides.
-  **Changed (owner 2026-12-27; SPECIFIED, nothing built):** each credited leg writes the receiver's credit index with
+  **Changed (owner 2026-12-27; BUILT with the payment-from-state round, UNAUDITED ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md))):** each credited leg writes the receiver's credit index with
   the nullifier, so a receiver finds a pool payment from its own credits and "no index keyed by a receiver's UA" no
   longer holds ([PFS-0007](2026-12-27-payment-from-state.md#PFS-0007),
   [ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). The word shows nothing this record does not: the record names

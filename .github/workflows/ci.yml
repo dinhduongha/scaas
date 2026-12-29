@@ -1808,7 +1808,7 @@ jobs:
               --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
-              --test pqz_pool_lease --test pqz_pool_surface
+              --test pqz_pool_lease --test pqz_pool_resend --test pqz_pool_surface
           - cell: pqz-n2048-vectors
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2048-kmax1024,mlock,fam-evm,vectors
             tests: >-
@@ -1818,7 +1818,7 @@ jobs:
               --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
-              --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_lease --test pqz_pool_resend --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
               --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
               --test tax_build --test pqz_sealer
           # pqz-pool L3 Task 24: the pool's third set, every pool test (fam-evm: the typed and custody rows need it)
@@ -1830,7 +1830,7 @@ jobs:
               --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
-              --test pqz_pool_lease --test pqz_pool_surface
+              --test pqz_pool_lease --test pqz_pool_resend --test pqz_pool_surface
           - cell: pqz-n2560-vectors
             features: --no-default-features --features wallet,zether,pqz,pqz-set-n2560-kmax16384,mlock,fam-evm,vectors
             tests: >-
@@ -1839,7 +1839,7 @@ jobs:
               --test pqz_pool_deposit --test pqz_pool_withdraw --test pqz_pool_scan --test pqz_pool_import
               --test pqz_pool_recover --test pqz_pool_link --test pqz_pool_tree --test pqz_pool_custody
               --test pqz_pool_typed --test pqz_pool_verify_request --test pqz_pool_verdict_assembly
-              --test pqz_pool_lease --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
+              --test pqz_pool_lease --test pqz_pool_resend --test pqz_pool_surface --test pqz_pool_delivery --test pqz_pool_opening
               --test pqz_pool_tax_build --test pqz_pool_tax_confirm --test pqz_pool_tax_read
               --test tax_build --test pqz_sealer
           # the set with no pool: it builds, and every pool command answers PqzSetMismatch (no fam-*: pqz without a family)

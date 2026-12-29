@@ -271,7 +271,7 @@ if (a.fn === 'args') {
 } else console.log(a.fn === 'verify' ? P.verifyUA(a.name, h('pk'), h('purpose'), h('digest'), h('sig')) : B.hex(a.fn === 'typed' ? E.hashTypedData(E.OP_BUILDERS[(a.op === 'UARollOver' ? 'uaPqzRollOver' : a.op.replace(/^UA/, 'ua').replace(/^[A-Z]/, (c) => c.toLowerCase())) + 'TypedData'](a.at))
   : a.fn === 'msig' ? U.encodeMsig(a.threshold, a.members)
   : a.fn === 'reg' ? U.pqzRegMessage({ ...o, kind: a.kind })
-  : a.fn === 'paykem' ? (await import(process.argv[1] + '/src/payment-request.js')).paymentKemRecordDigest({ ua: o.ua, family: a.family, version: a.version, kemPk: o.kemPk })
+  : a.fn === 'paykem' ? (await import(process.argv[1] + '/src/payment-request.js')).paymentKemRecordDigest({ ua: a.ua, family: a.family, version: a.version, kemPk: a.kemPk })
   : a.fn === 'kem' ? U.kemRecordMessage(a.kind, { ua: o.ua, version: a.kemVersion, kemPk: o.kemPk })
   : a.fn === 'keyreg' ? U.uaMessage(0x0142, U.PQZ_KEY_TAG, U.pqzKeyDigest({ ua: o.ua, pqzKeyHash: U.keyHashOf(0x0142, o.pqzKey) }))
   : a.fn === 'keyrec' ? U.pqzKeyRecordMessage(a.kind, { ua: o.ua, pqzKey: o.pqzKey, pqzPopHash: h('pqzPopHash') }).message

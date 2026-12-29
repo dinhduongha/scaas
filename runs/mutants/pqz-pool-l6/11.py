@@ -31,7 +31,7 @@ TASKS["11"] = [
             )
         ],
         _ENDS,
-        'v["Consumed"].is_object()',
+        '{"Landed":{"basis"',
     ),
     (
         "op-waiting-reason-as-end",

@@ -13,6 +13,10 @@ A crate's integration test file (CRATE_TESTS) and a vector subdirectory whose re
 exactly those jobs; every other one keeps the wide rule (every family, and every job that reads `smartcontracts/vectors/`
 or `smartcontracts/`).
 
+The jobs over `smartcontracts/evm/` that are not forge's (EVM_CLIENTS) leave out the EVM test files that none of their code
+reads: EVM_UNREAD lists them, and the self-check computes from the code itself that none is read. A path not listed there
+starts every one of these jobs.
+
 A group is forced on, whatever the paths, by a pull-request label `ci-full-<group>` / `ci-full` (env LABELS, a JSON list)
 or by a manual run (workflow_dispatch, env FULL = the chosen `ci-full-<group>` / `ci-full`); such a manual run has no
 diff, so it runs only that group plus `docs`. A manual run with FULL = `auto` diffs the branch from the merge base of
@@ -20,9 +24,12 @@ env DISPATCH_BASE (default `origin/dev`, fetched from origin if absent) and HEAD
 base that does not resolve runs every job.
 """
 
+import collections
 import fnmatch
+import functools
 import json
 import os
+import re
 import subprocess
 
 # Each on-chain family: its own directory, the shared build/test scripts and the cross-language vectors.
@@ -104,7 +111,20 @@ JOBS = {
     + RT,
     # the reference PQZ verifier (off-chain, its own binary): its crate, scaas-rpc, pqz-ffi / pqz-offchain and what they build
     # (owner 2026-11-28: its dependency policy runs in CI)
-    "scaas-pqz-verifier": ["scaas-pqz-verifier/", "clients/scaas-rpc/", "smartcontracts/vectors/pqz/"] + UARS,
+    # its tests hold its errors and its typed structs to the contracts' sources, and a slot to the pinned layout
+    "scaas-pqz-verifier": [
+        "scaas-pqz-verifier/",
+        "clients/scaas-rpc/",
+        "smartcontracts/vectors/pqz/",
+        "smartcontracts/evm/src/confidential/IConfidentialToken.sol",
+        "smartcontracts/evm/src/pqz/IPqzTaxedPayment.sol",
+        "smartcontracts/evm/src/pqz/IPqzToken.sol",
+        "smartcontracts/evm/src/pqz/pool/",
+        "smartcontracts/evm/src/ua/IUARegistry.sol",
+        "smartcontracts/evm/src/ua/UAKinds.sol",
+        "smartcontracts/evm/test/v2/layout/",
+    ]
+    + UARS,
     "docs": [""],
     "clientkeys": ["clients/clientkeys/", "smartcontracts/", "scaas-node/src/"] + VENDOR,
     # the directories the pqz job builds and tests (pqzl, ffi, stmt, pqzh/ligero, params, fuzz); pqz-core/nethermind/ (chain
@@ -239,6 +259,8 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        # the storage layout its slot tests are pinned to
+        "smartcontracts/evm/test/v2/layout/namespaces.json",
         # the forge measurement its gas tests read (sampled_end_to_end_check, the BLS-multi rows) and the rule table the
         # reference generator splits by (gas/generate.py --check, ARCH-POS-0041)
         "smartcontracts/evm/test/vectors/sdk_gas/",
@@ -259,6 +281,7 @@ JOBS = {
         "clients/zether-prover/",
         "clients/scaas-ct/",
         "smartcontracts/vectors/",
+        "smartcontracts/evm/test/v2/layout/namespaces.json",
     ]
     + PROFILE
     + QR
@@ -468,6 +491,61 @@ CRATE_TESTS = {
 }
 
 
+# EVM test files a client's or the node's job does not read (owner 2026-12-29: a change of the gas pins started ua-rs's cells
+# and the node): (directory, the jobs it no longer starts, the files under it that one of them does read). `evm_reads` below
+# holds the list to the code at every run; what is not listed keeps the prefix rule of JOBS.
+EVM_CLIENTS = ("ua-rs", "ua-go", "ua-dart", "zether-prover", "node", "clientkeys")
+# script/DeployBase.sol, which the node's e2e runs, reads these two pin files before it sends a creation
+_DEPLOYS = ("node",)
+_NO_DEPLOY = tuple(j for j in EVM_CLIENTS if j not in _DEPLOYS)
+EVM_UNREAD = [
+    *(
+        (f"smartcontracts/evm/test/{d}/", EVM_CLIENTS, ())
+        for d in (
+            "as/invariant",
+            "common",
+            "confidential",
+            "factory",
+            "fork",
+            "gas",
+            "gas8037",
+            "metatx/helpers",
+            "modules",
+            "pqchat",
+            "pqvault",
+            "pqz/invariant",
+            "pqz/pool",
+            "pqzh",
+            "research/pool",
+            "vectors/pqz-pool-bounds",
+            "wrap",
+            "zether/pool/harness",
+        )
+    ),
+    ("smartcontracts/evm/test/as/confidential/", EVM_CLIENTS, ("ZetherRegFixture.sol",)),
+    ("smartcontracts/evm/test/governance/", EVM_CLIENTS, ("GovRouterTypehash.t.sol",)),
+    ("smartcontracts/evm/test/zether/pool/", EVM_CLIENTS, ("PoolWithdrawTaxGas.t.sol",)),
+    ("smartcontracts/evm/test/vectors/pqz-pool-gas/", _NO_DEPLOY, ()),
+    ("smartcontracts/evm/test/vectors/sdk_gas/", _NO_DEPLOY, ()),
+    ("smartcontracts/evm/test/vectors/sdk_gas/", _DEPLOYS, ("ZetherToken.json",)),
+]
+
+
+# The jobs that name the EVM files they read one by one in JOBS, and the crate whose tests read them (the crates under it have
+# jobs of their own). The self-check computes the reads of the tests CI runs; an #[ignore]d test is a local gate.
+EVM_NAMED = {
+    "scaas-pqz-verifier": "scaas-pqz-verifier/",
+    "scaas-cli": "clients/scaas-cli/",
+    "pqchat-core": "clients/pqchat-core/",
+    "pqvault-core": "clients/pqvault-core/",
+}
+
+
+def evm_unread(p):
+    """The jobs that EVM_UNREAD says do not read `p`."""
+    return {j for d, js, but in EVM_UNREAD if p.startswith(d) and p[len(d) :] not in but for j in js}
+
+
 # Markdown a job reads (fndsa-precompile FP-15): the vendoring records of falcon-rs, pqz-ffi's path dependency, whose
 # core group the pqz job installs and checks; Aerie's, whose tables of allowed lock differences aerie_lock_check.py reads
 # (CTR-PQZ-0049, in the pqz job's fndsa512-multi step); matched before the Markdown rule
@@ -513,7 +591,9 @@ def needed(paths, forced=()):
         job: paths is None
         or job in on
         or job in read
-        or any(p.startswith(x) for p in (paths if job == "docs" else code) for x in prefixes)
+        or any(
+            p.startswith(x) and job not in evm_unread(p) for p in (paths if job == "docs" else code) for x in prefixes
+        )
         for job, prefixes in JOBS.items()
     }
 
@@ -558,6 +638,170 @@ def bind_cells(paths, forced=(), langs=None):
         elif any(p.startswith(x) for x in BIND_SHARED):
             on |= set(langs)
     return [lang for lang in langs if lang in on]
+
+
+# --- what a job of EVM_CLIENTS reads of smartcontracts/evm, computed from its code (the self-check of EVM_UNREAD) ---
+EVM = "smartcontracts/evm/"
+# the code a job builds or runs; a Python or shell script counts where a step, a script or a program that starts one names it
+EVM_ROOTS = (".rs", ".go", ".dart", ".js", ".mjs", ".ts", ".c", ".h")
+EVM_SCRIPTS = (".py", ".sh", ".mjs")
+_COMMENT = re.compile(r"\s*(//|#(?!!?\[)|\*|/\*)")
+_IN_EVM = re.compile(r"(?<![\w-])((?:test|script|src)/[\w./-]*|(?<=evm/)(?:test|script|src)(?![\w-]))")
+_IMPORT = re.compile(r"""(?:from|import)\s+["'](\.[^"']+)["']""")
+_SCRIPT = re.compile(r"[\w./-]*[\w-]\.(?:sh|py|mjs)(?![\w.])")
+_STARTS = re.compile(r"Command::new|exec\.Command|execFile|spawn|Process\.run|subprocess")
+_FORGE = re.compile(r"""["'`]forge["'`]|\bforge (?:build|test|script|create)\b""")
+_WALKS = re.compile(r"rglob|os\.walk|\bwalk_?dir|filepath\.Walk|WalkDir|recursive: ?true|ls-files")
+_TEST = re.compile(r"#\[(?:tokio::)?test\b")
+_RS_FILE = re.compile(r"""(?:#\[path = |\binclude!\(\s*)"([^"]+\.rs)\"""")
+_JOB_DIR = re.compile(r"(?:clients|pqz-core|scaas-[\w-]+)(?:/[\w-]+)*")
+
+
+class EvmReads:
+    """The files of smartcontracts/evm/ that a job's code names, wider rather than narrower: a path with test/, script/ or
+    src/ in it (a directory: its files, and everything under it in code that walks directories), what a named Solidity file
+    imports and names in turn, a test's .sol by its file name alone, a directory of test/vectors/ by its name as a part of a
+    path, another file by its name and its directory's. Lines that are comments are left out."""
+
+    def __init__(self, root="."):
+        out = subprocess.run(["git", "ls-files", "-z"], cwd=root, check=True, capture_output=True, text=True).stdout
+        self.root, self.files = root, set(filter(None, out.split("\0")))
+        self.evm = {f[len(EVM) :] for f in self.files if f.startswith(EVM)}
+        self.dirs, self.under, self.scripts = (collections.defaultdict(set) for _ in range(3))
+        for f in self.files:
+            for d in self._parents(f):
+                self.dirs[d].add(f)
+            if f.endswith(EVM_SCRIPTS) and "mutant" not in f:  # a mutant runner names every test; no such job runs one
+                self.scripts[os.path.basename(f)].add(f)
+        for f in self.evm:
+            for d in self._parents(f):
+                self.under[d].add(f)
+        with open(os.path.join(root, ".github/workflows/ci.yml")) as f:
+            jobs = f.read().split("\njobs:\n")[1]
+        self.steps = dict(re.findall(r"^  ([\w-]+):\n((?:(?:    .*)?\n)+)", jobs, re.MULTILINE))
+        self.look = functools.lru_cache(None)(self._look)
+
+    @staticmethod
+    def _parents(f):
+        while f := os.path.dirname(f):
+            yield f
+
+    def _look(self, p):
+        with open(os.path.join(self.root, p), errors="replace") as f:
+            text = f.read()
+        if p.endswith(".sol"):
+            up = os.path.dirname(p[len(EVM) :])
+            text += "\n" + "\n".join(os.path.normpath(os.path.join(up, i)) for i in _IMPORT.findall(text))
+        return self.scan(text, script=p.endswith(EVM_SCRIPTS))
+
+    def scan(self, text, script=False, step=False):
+        """(the text without its comments, the scripts it runs, the paths in evm/ it names, it runs forge, it walks)"""
+        s = "\n".join(line for line in text.split("\n") if not _COMMENT.match(line))
+        runs, ran = script or step or bool(_STARTS.search(s)), set()
+        for t in set(_SCRIPT.findall(s)) if runs else ():
+            t = re.sub(r"^(\.{0,2}/)+", "", t)
+            same = self.scripts.get(os.path.basename(t), set())
+            # a step runs in some directory; code names a script from the root
+            ran |= {f for f in same if f"/{f}".endswith(f"/{t}")} if step else {t} & same
+        return (
+            s,
+            ran,
+            {x.rstrip("./") for x in _IN_EVM.findall(s)},
+            runs and bool(_FORGE.search(s)),
+            bool(_WALKS.search(s)),
+        )
+
+    def of(self, job, more=""):
+        """The files job's code names; `more`: a text taken as one more of its sources (the self-check's)."""
+        steps = self.scan(self.steps[job], step=True)
+        for line in steps[0].split("\n"):
+            assert not re.search(r"\bforge (build|test)\b", line) or ".sol" in line, f"{job} builds all of evm: {line}"
+        own = [p for p in JOBS[job] if not p.startswith("smartcontracts/")]
+        own += [f"{d}/" for d in set(_JOB_DIR.findall(steps[0])) if d in self.dirs and d not in ("clients", "pqz-core")]
+        skip = ("/legacy/", "/runs/", "/research/")
+        src = [f for f in self.files if f.startswith(tuple(own)) and f.endswith(EVM_ROOTS)]
+        queue = [steps, self.scan(more)] + [self.look(f) for f in src if not any(x in f"/{f}" for x in skip)]
+        got, ran, texts = set(), set(), []
+        while queue:
+            s, scripts, paths, builds, walks = queue.pop()
+            texts.append(s)
+            queue += [self.look(f) for f in scripts - ran]
+            ran |= scripts
+            for x in paths:
+                if x in self.evm:
+                    if x not in got and x.endswith((".sol", *EVM_SCRIPTS)):
+                        queue.append(self.look(EVM + x))
+                    got.add(x)
+                elif x in self.under and ("/" in x or walks):
+                    hit = {f for f in self.under[x] if walks or os.path.dirname(f) == x}
+                    queue += [self.look(EVM + f) for f in hit - got if builds and f.endswith(".sol")]
+                    got |= hit
+        s = "\n".join(texts)
+        words, vectors = set(re.findall(r"[\w.-]+", s)), "test/vectors/"
+        # a directory of vectors as a part of a path; followed by one file's name it is that file, taken above
+        named = {
+            d
+            for d in {f.split("/")[2] for f in self.under[vectors[:-1]] if f.count("/") > 2}
+            if re.search(rf"""["'`/]{re.escape(d)}(?:["'`]|/(?![\w-]+\.\w+["'`]))""", s)
+        }
+        for f in self.under["test"] - got:
+            d, name = os.path.split(f)
+            if name.endswith(".sol"):
+                hit = name in words
+            elif f.startswith(vectors) and f.count("/") > 2:
+                hit = f.split("/")[2] in named
+            else:
+                hit = name in words and os.path.basename(d) in words
+            if hit:
+                got.add(f)
+        return {EVM + f for f in got}
+
+    def live(self, job, more=""):
+        """The files of smartcontracts/evm/ that the tests CI runs in the crate of EVM_NAMED[job] name; `more` as in `of`. A
+        file whose tests are all ignored is out, and one without a test that starts forge: the job has no forge."""
+        assert "foundry" not in self.steps[job], f"{job} has forge: its #[ignore]d tests may run"
+        queue = [
+            f
+            for f in self.files
+            if f.startswith(EVM_NAMED.get(job, f"clients/{job}/")) and f.endswith(".rs") and "/runs/" not in f
+        ]
+        seen, helpers, texts = set(queue), set(), [(True, more)]
+        while queue:
+            f = queue.pop()
+            s, _, _, builds, _ = self.look(f)
+            tests, ignored = len(_TEST.findall(s)), s.count("#[ignore")
+            if not tests and builds:
+                helpers.add(os.path.basename(f)[: -len(".rs")])
+                continue
+            if tests and tests == ignored:
+                continue
+            texts.append((tests > 0, s))
+            for x in _RS_FILE.findall(s):  # a module or a text of another crate
+                x = os.path.normpath(os.path.join(os.path.dirname(f), x))
+                if x in self.files and x not in seen:
+                    seen.add(x)
+                    queue.append(x)
+        got = set()
+        for has_test, s in texts:
+            for h in helpers:  # else what the helper reads would be read by a test that runs
+                assert not (has_test and re.search(rf"\b(?:common|super)::{h}\b", s)), f"{job}: a live test uses {h}"
+            for x in {x.rstrip("./") for x in _IN_EVM.findall(s)} | set(re.findall(r"(?<=evm/)release-data", s)):
+                if x in self.evm:
+                    got.add(x)
+                elif "/" in x:
+                    got |= {f for f in self.under.get(x, ()) if os.path.dirname(f) == x}
+                else:  # src alone: with a file's path below it, or a directory's, as a string of its own
+                    for f in self.under.get(x, ()):
+                        below = os.path.splitext(f[len(x) + 1 :])[0]
+                        d = os.path.dirname(below)
+                        if re.search(rf"""["/]{re.escape(below)}(?:\.\w+)?"|/{re.escape(d or chr(0))}/?\"""", s):
+                            got.add(f)
+        return {EVM + f for f in got}
+
+
+def evm_unread_wrong(job, reads, files):
+    """The files EVM_UNREAD says `job` does not read and `reads` holds."""
+    return sorted(f for f in files if job in evm_unread(f) and f in reads)
 
 
 def main():
@@ -1028,6 +1272,62 @@ if __name__ == "__main__":
     # scripts and contracts), no client job over the vectors
     sor = on(["smartcontracts/soroban/contracts/x/src/lib.rs"])
     assert sor == {"docs", "contract-soroban", "node", "clientkeys", "ua-rs"}, sor
+    # EVM_UNREAD: no listed file is read by the jobs it is listed for, by their own code as it is now
+    evm = EvmReads(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for job in EVM_CLIENTS:
+        assert any(x == "smartcontracts/" or x == EVM for x in JOBS[job]), job
+        wrong = evm_unread_wrong(job, evm.of(job), evm.files)
+        assert not wrong, f"{job} reads what EVM_UNREAD says it does not: {wrong[:5]}"
+    for d, js, but in EVM_UNREAD:  # an entry names files that are there, and only the listed jobs
+        assert set(js) <= set(EVM_CLIENTS) and any(f.startswith(d) for f in evm.files), d
+        assert all(d + f in evm.files for f in but), (d, but)
+    # EVM_NAMED: what a live test of the crate reads starts its job, and no prefix is there without a reader
+    for job in EVM_NAMED:
+        reads = evm.live(job)
+        wrong = sorted(f for f in reads if not needed([f])[job])
+        assert not wrong, f"{job} reads EVM files that JOBS does not name for it: {wrong[:5]}"
+        for x in JOBS[job]:
+            assert not x.startswith(EVM) or any(f.startswith(x) for f in reads), f"{job}: nothing reads {x}"
+        for text in (
+            'include_str!("../../../smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json")',
+            'let src = format!("{DIR}../../evm/src"); read(format!("{src}/dex/SCaaSDex.sol"))',
+            'read_dir(root.join("smartcontracts/evm/test/vectors/selector_audit/"))',
+        ):
+            assert any(not needed([f])[job] for f in evm.live(job, text)), (job, text)
+    assert f"{EVM}src/pqz/pool/IPqzPool.sol" in evm.live("scaas-pqz-verifier")
+    assert not evm.live("pqchat-core") | evm.live("pqvault-core")  # their chain tests are ignored: local gates
+    assert not needed([f"{EVM}src/dex/SCaaSDex.sol"])["scaas-pqz-verifier"]
+    # scaas-sdk: its reads below test/ only (`src/` is its own directory there; its Python generator reads the others)
+    assert all(needed([f])["scaas-sdk"] for f in evm.live("scaas-sdk") if f.startswith(f"{EVM}test/"))
+    # its controls: a reader the scan must see, in each way a job names a file, and the readers it does see today
+    zt, pg = f"{EVM}test/vectors/sdk_gas/ZetherToken.json", f"{EVM}test/vectors/pqz-pool-gas/n2304-kmax4096.json"
+    assert {zt, pg} <= evm.of("node") and not needed([f"{EVM}test/vectors/sdk_gas/UARegistry.json"])["node"]
+    assert f"{EVM}test/liquidity/DexLiquidityMldsa.t.sol" in evm.of("clientkeys")
+    assert f"{EVM}test/zether/ZetherProverCross.t.sol" in evm.of("zether-prover")
+    for text in (
+        'include_str!("../../../smartcontracts/evm/test/vectors/sdk_gas/UARegistry.json")',
+        'let d = evm.join("test").join("vectors").join("sdk_gas"); read(d.join(format!("{name}.json")))',
+        'os.ReadFile("../../smartcontracts/evm/test/vectors/sdk_gas/" + name + ".json")',
+        'Command::new("forge").args(["build", "test/gas/SdkGasRegistry.t.sol"])',
+        'read(&format!("{sc}/out/SdkGasRegistry.t.sol/SdkGasRegistry.json"))',
+        'for f in walkdir("../../smartcontracts/evm/test") {}',
+    ):
+        assert evm_unread_wrong("ua-dart", evm.of("ua-dart", text), evm.files), text
+    assert not evm_unread_wrong("ua-dart", evm.of("ua-dart", '// "test/gas/SdkGasRegistry.t.sol"'), evm.files)
+    gas = needed([f"{EVM}test/gas/SdkGasOps.sol", f"{EVM}test/pqz/pool/PqzPoolPins.sol"])
+    assert {j for j, r in gas.items() if r} == {"docs", "contract-evm", "contract-evm-pins"}, gas
+    assert needed([zt])["node"] and needed([zt])["scaas-sdk"] and not needed([zt])["ua-rs"]
+    assert needed([pg])["node"] and not needed([pg])["clientkeys"]
+    # closed: a path nobody listed, a kept file, the contracts and the build's own files start them all
+    for p in (
+        "test/new-dir/A.t.sol",
+        "test/vectors/new.json",
+        "test/zether/pool/PoolWithdrawTaxGas.t.sol",
+        "test/gasx/A.sol",
+    ):
+        assert all(needed([EVM + p])[j] for j in EVM_CLIENTS), p
+    for p in ("src/ua/UAKinds.sol", "script/DeployBase.sol", "foundry.toml", "test/ua/UAStoreLayout.t.sol"):
+        assert all(needed([EVM + p])[j] for j in EVM_CLIENTS), p
     # a manual run with full=auto: the branch's diff from merge-base(base, HEAD), as a pull request would select
     import tempfile
 
