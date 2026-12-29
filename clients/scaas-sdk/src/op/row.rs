@@ -1,12 +1,33 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! What a row of `sdk.state` keeps of a pool entry and of a payment that may be built again, and what the store itself asks of it.
-//! Every build that reads the item compiles this, one without `evm` too: a row is read whole or not at all, so a field that a build
+//! What a row of `sdk.state` keeps of a pool entry, of a payment that may be built again and of a sum of gas rows, and what the
+//! store itself asks of it. Every build that reads the item compiles this, one without `evm` too: a row is read whole or not at all, so a field that a build
 //! has not would make an item another build wrote unreadable. No chain type here. The door ([`super::pool_door`]) and the
 //! rebuild ([`super::rebuild`]), of the build with `evm`, use these. UNAUDITED.
 #![cfg_attr(not(feature = "zether-anon"), allow(dead_code))]
 use super::state::Row;
 use crate::text::hex;
 use serde::{Deserialize, Serialize};
+
+/// Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
+/// the chain.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+pub enum GasFrom {
+    /// a row of the chain profile, measured on that chain
+    Chain,
+    /// a row of the named module table, the chain profile having opted in
+    Module(String),
+    /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
+    Reference,
+    /// the figure the app passed on the call
+    App,
+    /// a native send's own estimate (`eth_estimateGas`, a plain transfer's too)
+    Estimate,
+}
+
+/// An execution `(regular, regular + state)` and the coarsest source among its rows.
+pub(crate) type Sum = ((u64, u64), GasFrom);
 
 /// What a taxed payment's fees count at a gateway that announces its relayer and its hidden-fee account, in token base units,
 /// decimal.
