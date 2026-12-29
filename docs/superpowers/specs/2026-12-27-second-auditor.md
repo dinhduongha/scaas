@@ -235,6 +235,14 @@ C_aud2_j = [v_j]G + [t_j]Y_c                         (new: C's copy, the leg's o
 - **Proof.** One more commitment `A_aud2_j = [k_vj]G + [k_tj]Y_c` per leg and one more verifier line
   `E6″_j: [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j`, sharing `z_vj` and `z_tj` with E6_j and E6′_j. No new
   response scalar. With `A = 0` the lines E6_j are skipped and E6′_j and E6″_j stay.
+- **The place of E6″ in the merged check** (the core's reading, confirmed 2026-12-29). In every relation of this
+  spec that has it (`Z_TX2` per leg, `Z_TX_TAX2` on leg 0) E6″_j stands right after E6′_j and before E7_j. The lines
+  that are present take consecutive powers of the fold's `ρ` in that order, as built: a skipped E6_j leaves no gap.
+  This is sound because `ρ` is drawn after the statement, every commitment and every response are absorbed, and
+  which lines are present is a function of the statement alone (`Y_a = O`), which the same transcript holds: a
+  prover cannot choose the set of lines after seeing `ρ`, and no two present lines share a power. Tests: the
+  vectors' fold weights in both forms; a verifier that gives E6″_j the power of E6′_j, or that leaves a gap, fails
+  the vector (mutants).
 - **Proof layout and transcript.** The built multi proof with `A_aud2_j` after `A_Daud_j` in each leg:
   `V_b A_y A_D A_deb A_bal A_Vb (V_vj A_out_j A_aud_j A_Daud_j A_aud2_j A_Vvj)_j z_x z_s z_b z_gb (z_vj z_gvj z_tj)_j
   BP…`. `T.absorb("statement", statement)`; `T.absorb("sigma.commit", V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj
@@ -271,6 +279,14 @@ k·C_2 = (1 − k)[v_j]G` with no secret.
 - **The verifier refuses**, beside the built checks, `Y_c = O`, `Y_c = Y_f`, `Y_c = Y_tj` for any `j`, `Y_c = Y_a`,
   `C_aud2_j = O`, `D_aud_j = O`, and two legs sharing `C_aud2` or `D_aud`. The token refuses the same on UAs first
   ([SAU-0004](#SAU-0004)).
+- **With the state's copy absent the token's shared auditor may be the one named as C** (the core's reading,
+  confirmed 2026-12-29; it is [SAU-0006](#SAU-0006)'s rule and SAU-0004 step 4's "with `A = 1`"). With `A = 0` the
+  statement's `Y_a` is `O`, so `Y_c = Y_a` compares against `O` and is covered by `Y_c = O`; the token's shared key
+  is not read for the comparison and `Y_c` may equal it. Nothing is lost: the refusal guards two copies under one
+  `t_j`, and with `A = 0` a leg has one copy under `t_j`, C's. The verifier takes `A` from the statement's `Y_a`
+  alone, never from a flag beside it, so a statement with `Y_a ≠ O` always runs the comparison. Tests: on an
+  `OPTIONAL` token with the copy left out and on a `NONE` token, the shared auditor's UA as C lands; the same UA as
+  C with `A = 1` and the shared auditor as the state's is `SecondAuditorAsParty` (the control).
 
 <a id="SAU-0012"></a>**SAU-0012 — The taxed payment with C, `Z_TX_TAX2`.** `Z_TX_TAX`
 ([ZTX-0010](2026-12-22-zether-taxed-payment.md#ZTX-0010)) with `Y_c` in the statement and one copy `C_aud2_0 =
@@ -321,13 +337,22 @@ its twin. The circuit, its public inputs' shape, the eight hidden-withdraw circu
   `zV_0` is the response L2_0, L5 and L6_0 use, so C's copy holds the `N` that enters the sum and the range proofs.
 - **Transcript.** Init string `"SCAAS-ZETHER-POOL-TAXCREDIT-AUD2-V1"`; ZPX-0004's absorbs in their order with `Y_c`
   (G1) and `secondAuditorUA` (bytes32) after `keyEpoch`, `cA2_0` after `dA0`, and `a7` after `a4_0`; `a5` stays last.
-  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands at
-  L4_0's place plus one, after L3_0 when L4_0 is skipped, and takes the fold weight of that place; the fork that
+  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands
+  right after L4_0, and right after L3_0 when L4_0 is skipped. The lines that are present take consecutive powers of
+  `ρ` in their order, as the built `_link` gives them: a skipped L4_0 leaves no gap, and L7 then has the power L4_0
+  would have had (the core's reading, confirmed 2026-12-29). That is sound for the reason SAU-0010 gives for E6″:
+  `ρ` comes from the transcript after `e`, the responses and the range proofs, and whether L4_0 is present follows
+  from `cA_0`, which is absorbed. The fork that
   weights the equations absorbs the same responses. One transcript row of the vectors is the form without the state's
   copies, its fold weights included. The range proofs' list, predicates and widths are ZPX-0005's; their bytes are
   new, since they run on this transcript.
 - **`ctx`** is ZPX-0003's construction over `ZetherPoolPayWithTaxSecondAuditorCtx`: the twin's members with the
   entry's struct, which holds the twin's fields and `secondAuditorUA`, and `creditHash` over the credit with `cA2_0`.
+  **The credit's order** (the core's reading, confirmed 2026-12-29): `creditHash = keccak256(abi.encode(credit))` as
+  built, the credit being the twin's struct whose leg 0 is a leg type of its own with `cA2` right after `dA` and
+  before `v` (`c`, `cA`, `dA`, `cA2`, `v`), the order the transcript absorbs them in; legs 1 and 2 keep the built
+  leg type. Every member is a point of fixed length, so the encoding is injective and 128 B longer than the twin's,
+  and it enters a `ctx` of another type string: no credit of the twin hashes to a `ctx` of this entry.
   `payId` is the twin's word. The auditor link and the opening proof of `cCpW` take this digest, so neither is copied
   from a plain or a taxed withdraw of the same note.
 - **Keys.** The verifier refuses, beside the twin's checks, `Y_c = O`, `Y_c` equal to `Y_0`, `Y_1`, `Y_2` or `Y_a`,
