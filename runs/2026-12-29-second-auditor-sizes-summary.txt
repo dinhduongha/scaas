@@ -1,0 +1,100 @@
+# Second auditor, PQZ: the sizes of every form, their rows and blocks, and the read (docs/superpowers/plans/2026-12-27-second-auditor.md,
+# Task 0, its last three parts). UNAUDITED. No relation was built and no gas probe was run. Tree: 79bb4c000.
+#
+# Method, lattice forms: the size, MSIS and rounding steps of pqz-core/pqzl/params/codegen/lnp-tbox-codegen.sage evaluated in Python
+# on each form's shape. Control: on the 96 built specs (24 relations, 4 sets) it returns the committed headers' proof size, kmsis, D and gamma, 0 mismatches.
+# "expected" is the codegen figure times 0.9565: the committed vectors measure 0.956 to 0.957 of it on every form above 70 KB.
+# P1's records (e-s1.txt) and P2 / P3's measured proofs replace these figures.
+
+## 1. Forms past a limit of our own code
+MAX_PROOF 98,304 B: R_TXM2 with M = 8, A = 1 at three sets; MAX_INPUT 524,288 B: none (largest: 483,237, R_TXM2 M = 8, A = 1, n2816-kmax65536)
+set | groups | codegen proof B | expected B | over MAX_PROOF by (expected)
+n2048-kmax1024 | 8 | 140,460 | 134,300 | 36,000
+n2560-kmax16384 | 4 | 109,260 | 104,500 | 6,200
+n2816-kmax65536 | 4 | 118,784 | 113,600 | 15,300
+# within MAX_PROOF but near it: n2304-kmax4096 R_TXM2 M = 8, A = 1 (expected 96,200, room 2,100: the codegen figure alone is over);
+# n2816-kmax65536 R_TX_TAX2 S = 1, F = 1, A = 1 (expected 95,700, room 2,600). No form is dropped, no limit raised.
+
+## 2. Lattice forms: codegen proof B / expected B; statement B
+form | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+R_TXM2 M=1 A=0 | 44,638 / 42,700; 83,104 | 48,724 / 46,600; 93,344 | 52,624 / 50,300; 103,584 | 57,260 / 54,800; 113,824
+R_TXM2 M=1 A=1 | 44,990 / 43,000; 99,616 | 49,076 / 46,900; 111,904 | 52,976 / 50,700; 124,192 | 57,612 / 55,100; 136,480
+R_TXM2 M=2 A=0 | 45,518 / 43,500; 99,744 | 49,604 / 47,400; 112,032 | 53,504 / 51,200; 124,320 | 60,214 / 57,600; 136,608
+R_TXM2 M=2 A=1 | 59,794 / 57,200; 132,768 | 50,308 / 48,100; 130,720 | 56,098 / 53,700; 145,056 | 60,950 / 58,300; 159,392
+R_TXM2 M=4 A=0 | 60,898 / 58,200; 149,408 | 66,750 / 63,800; 167,840 | 57,202 / 54,700; 165,792 | 62,054 / 59,400; 182,176
+R_TXM2 M=4 A=1 | 86,890 / 83,100; 199,072 | 68,222 / 65,300; 186,784 | 73,762 / 70,600; 207,264 | 80,480 / 77,000; 227,744
+R_TXM2 M=8 A=0 | 89,098 / 85,200; 248,736 | 83,984 / 80,300; 261,024 | 76,002 / 72,700; 269,216 | 82,720 / 79,100; 295,840
+R_TXM2 M=8 A=1 | 140,460 / 134,300; 331,680 OVER MAX_PROOF | 100,544 / 96,200; 298,912 | 109,260 / 104,500; 331,680 OVER MAX_PROOF | 118,784 / 113,600; 364,448 OVER MAX_PROOF
+R_TXS2 A=0 | 58,138 / 55,600; 99,488 | 63,990 / 61,200; 111,776 | 69,530 / 66,500; 124,064 | 76,248 / 72,900; 136,352
+R_TXS2 A=1 | 58,506 / 56,000; 116,000 | 64,358 / 61,600; 130,336 | 69,898 / 66,900; 144,672 | 76,616 / 73,300; 159,008
+R_TX_TAX2 S=0 F=0 A=0 | 48,334 / 46,200; 99,968 | 52,596 / 50,300; 112,256 | 56,320 / 53,900; 124,544 | 61,132 / 58,500; 136,832
+R_TX_TAX2 S=0 F=0 A=1 | 62,738 / 60,000; 132,992 | 53,300 / 51,000; 130,944 | 59,042 / 56,500; 145,280 | 64,078 / 61,300; 159,616
+R_TX_TAX2 S=0 F=1 A=0 | 64,210 / 61,400; 132,864 | 70,062 / 67,000; 149,248 | 75,602 / 72,300; 165,632 | 82,320 / 78,700; 182,016
+R_TX_TAX2 S=0 F=1 A=1 | 65,314 / 62,500; 149,632 | 71,350 / 68,200; 168,064 | 76,706 / 73,400; 186,496 | 83,424 / 79,800; 204,928
+R_TX_TAX2 S=1 F=0 A=0 | 62,002 / 59,300; 116,352 | 68,038 / 65,100; 130,688 | 73,394 / 70,200; 145,024 | 80,296 / 76,800; 159,360
+R_TX_TAX2 S=1 F=0 A=1 | 62,738 / 60,000; 132,992 | 68,774 / 65,800; 149,376 | 74,130 / 70,900; 165,760 | 81,032 / 77,500; 182,144
+R_TX_TAX2 S=1 F=1 A=0 | 76,354 / 73,000; 149,248 | 83,584 / 79,900; 167,680 | 90,858 / 86,900; 186,112 | 98,912 / 94,600; 204,544
+R_TX_TAX2 S=1 F=1 A=1 | 77,458 / 74,100; 166,016 | 84,688 / 81,000; 186,496 | 91,994 / 88,000; 206,976 | 100,016 / 95,700; 227,456
+
+largest input, 5 + statement + codegen proof: n2048-kmax1024 472,145; n2304-kmax4096 399,461; n2560-kmax16384 440,945; n2816-kmax65536 483,237
+
+## 3. Pool forms (Ligero): proof B, from the built twin's bound to that bound and three rows more; statement B. MAX_PROOF_PQZH 327,680
+# C's copy adds to the twin's circuit 16 noise values, their ranges and squares, one norm slack and 16 ring rows on the wires the twin
+# has; the state's copy, the same addition, costs the built forms 0 or 1 row (726, 720 and 854 B a row). A split shape is taken from
+# NOTE-OUT-TAX-FEE2. The larger hash matrix. n2816-kmax65536 has no pool. P4 and P4t replace the range by the built circuit's row count.
+form | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384
+op 20 A=0 | 191,184 to 193,362; 49,712 | 206,248 to 208,408; 55,856 | 231,676 to 234,238; 62,000
+op 21 A=0 (C=1, the larger) | 228,210 to 230,388; 49,880 | 238,648 to 240,808; 56,024 | 277,792 to 280,354; 62,168
+op 20 A=1 | 191,184 to 193,362; 66,224 | 206,248 to 208,408; 74,416 | 231,676 to 234,238; 82,608
+op 21 A=1 (C=1, the larger) | 228,210 to 230,388; 66,392 | 239,368 to 241,528; 74,584 | 277,792 to 280,354; 82,776
+op 22 TAX A=0 | 192,636 to 194,814; 66,608 | 207,688 to 209,848; 74,800 | 233,384 to 235,946; 82,992
+op 22 FEE A=0 | 193,362 to 195,540; 83,120 | 208,408 to 210,568; 93,360 | 234,238 to 236,800; 103,600
+op 22 FEE2 A=0 | 236,196 to 238,374; 99,504 | 248,728 to 250,888; 111,792 | 296,580 to 299,142; 124,080
+op 22 TAX A=1 | 192,636 to 194,814; 83,248 | 207,688 to 209,848; 93,488 | 233,384 to 235,946; 103,728
+op 22 FEE2 A=1 | 236,922 to 239,100; 116,272 | 249,448 to 251,608; 130,608 | 297,434 to 299,996; 144,944
+op 22 SPLIT A=1 | 236,922 to 239,100; 99,632 | no form | no form
+op 22 FEE-SPLIT A=1 | 236,922 to 239,100; 116,272 | no form | no form
+op 22 FEE A=1 | no form | no form | 235,092 to 237,654; 124,464
+# largest input: 355,377 / 382,221 / 444,945 B. Every pool form is inside both limits.
+
+## 4. Lattice forms: groups / R_q-linear rows / evaluation equations / binary polynomials / exact norm blocks / m1 (slack polynomials aside)
+form | n2048-kmax1024 | n2304-kmax4096 | n2560-kmax16384 | n2816-kmax65536
+R_TXM2 M=1 A=0 | 1 / 64 / 80 / 15 / 7 / 146 | 1 / 72 / 80 / 16 / 7 / 163 | 1 / 80 / 80 / 18 / 7 / 181 | 1 / 88 / 80 / 19 / 7 / 198
+R_TXM2 M=1 A=1 | 1 / 64 / 96 / 15 / 8 / 147 | 1 / 72 / 96 / 16 / 8 / 164 | 1 / 80 / 96 / 18 / 8 / 182 | 1 / 88 / 96 / 19 / 8 / 199
+R_TXM2 M=2 A=0 | 1 / 64 / 112 / 16 / 9 / 149 | 1 / 72 / 112 / 17 / 9 / 166 | 1 / 80 / 112 / 19 / 9 / 184 | 1 / 88 / 112 / 20 / 9 / 201
+R_TXM2 M=2 A=1 | 2 / 96 / 144 / 16 / 13 / 215 | 1 / 72 / 144 / 17 / 11 / 168 | 1 / 80 / 144 / 19 / 11 / 186 | 1 / 88 / 144 / 20 / 11 / 203
+R_TXM2 M=4 A=0 | 2 / 96 / 176 / 18 / 15 / 219 | 2 / 108 / 176 / 19 / 15 / 244 | 1 / 80 / 176 / 21 / 13 / 190 | 1 / 88 / 176 / 22 / 13 / 207
+R_TXM2 M=4 A=1 | 4 / 160 / 240 / 18 / 23 / 351 | 2 / 108 / 240 / 19 / 19 / 248 | 2 / 120 / 240 / 21 / 19 / 274 | 2 / 132 / 240 / 22 / 19 / 299
+R_TXM2 M=8 A=0 | 4 / 160 / 304 / 22 / 27 / 359 | 3 / 144 / 304 / 23 / 25 / 328 | 2 / 120 / 304 / 25 / 23 / 282 | 2 / 132 / 304 / 26 / 23 / 307
+R_TXM2 M=8 A=1 | 8 / 288 / 432 / 22 / 43 / 623 | 4 / 180 / 432 / 23 / 35 / 408 | 4 / 200 / 432 / 25 / 35 / 450 | 4 / 220 / 432 / 26 / 35 / 491
+R_TXS2 A=0 | 2 / 96 / 80 / 15 / 9 / 210 | 2 / 108 / 80 / 16 / 9 / 235 | 2 / 120 / 80 / 18 / 9 / 261 | 2 / 132 / 80 / 19 / 9 / 286
+R_TXS2 A=1 | 2 / 96 / 96 / 15 / 10 / 211 | 2 / 108 / 96 / 16 / 10 / 236 | 2 / 120 / 96 / 18 / 10 / 262 | 2 / 132 / 96 / 19 / 10 / 287
+R_TX_TAX2 S=0 F=0 A=0 | 1 / 64 / 156 / 34 / 8 / 166 | 1 / 72 / 156 / 36 / 8 / 184 | 1 / 80 / 156 / 37 / 8 / 201 | 1 / 88 / 156 / 39 / 8 / 219
+R_TX_TAX2 S=0 F=0 A=1 | 2 / 96 / 188 / 34 / 12 / 232 | 1 / 72 / 188 / 36 / 10 / 186 | 1 / 80 / 188 / 37 / 10 / 203 | 1 / 88 / 188 / 39 / 10 / 221
+R_TX_TAX2 S=0 F=1 A=0 | 2 / 96 / 194 / 44 / 11 / 241 | 2 / 108 / 194 / 45 / 11 / 266 | 2 / 120 / 194 / 47 / 11 / 292 | 2 / 132 / 194 / 48 / 11 / 317
+R_TX_TAX2 S=0 F=1 A=1 | 2 / 96 / 242 / 44 / 14 / 244 | 2 / 108 / 242 / 45 / 14 / 269 | 2 / 120 / 242 / 47 / 14 / 295 | 2 / 132 / 242 / 48 / 14 / 320
+R_TX_TAX2 S=1 F=0 A=0 | 2 / 96 / 156 / 34 / 10 / 230 | 2 / 108 / 156 / 36 / 10 / 256 | 2 / 120 / 156 / 37 / 10 / 281 | 2 / 132 / 156 / 39 / 10 / 307
+R_TX_TAX2 S=1 F=0 A=1 | 2 / 96 / 188 / 34 / 12 / 232 | 2 / 108 / 188 / 36 / 12 / 258 | 2 / 120 / 188 / 37 / 12 / 283 | 2 / 132 / 188 / 39 / 12 / 309
+R_TX_TAX2 S=1 F=1 A=0 | 3 / 128 / 194 / 44 / 13 / 305 | 3 / 144 / 194 / 45 / 13 / 338 | 3 / 160 / 194 / 47 / 13 / 372 | 3 / 176 / 194 / 48 / 13 / 405
+R_TX_TAX2 S=1 F=1 A=1 | 3 / 128 / 242 / 44 / 16 / 308 | 3 / 144 / 242 / 45 / 16 / 341 | 3 / 160 / 242 / 47 / 16 / 375 | 3 / 176 / 242 / 48 / 16 / 408
+largest | 8 / 288 / 432 / 44 / 43 / 623 | 4 / 180 / 432 / 45 / 35 / 408 | 4 / 200 / 432 / 47 / 35 / 450 | 4 / 220 / 432 / 48 / 35 / 491
+built capacity (Rust shape_ok, C MAXG, NTXQ, NTXE, NBIN, NZ) | 4 / 160 / 304 / 44 / 27 | 3 / 144 / 304 / 45 / 25 | 3 / 160 / 304 / 47 / 25 | 3 / 176 / 304 / 48 / 25
+# first capacity passed, only by R_TXM2 M = 8, A = 1: at n2048-kmax1024 groups (8 of 4), then equations (432 of 304) and blocks (43 of 27);
+# at the other sets groups (4 of 3), equations (432 of 304), blocks (35 of 25). R_TXM2 M = 4, A = 1 and every taxed form fit.
+# The specialised verifiers' product capacity (SVPR, 2 + 2 M = 18) is passed by the same form: M + 1 + A M + M + 1 = 26.
+# The evaluation sum bound of the specialised verifiers, (products + binary polynomials) * 64 * 512 <= 2^22, holds: (26 + 48) of 128.
+
+## 5. The read, no build
+question | answer | where
+does a built path that writes reach a stored entry through its pointer mapping after the landing (SAU-0038) | none, on either scheme | below
+PQZ entryPtr, taxedBlobs | read by views and the disclosure statement only | PqzCore._discLeg, _taxedLeg, _bundleOf, ciphertextHash; PqzLayer._pqzEntryBlobBody, _transferEntryBody; PqzTaxLib.blobRecord, entryRecord; PqzPoolTaxLib.entryR
+PQZ debit, burn, rollover, prepareAcc, signed rollover | read a slot's blob address and two offsets, or the account's (accBlob, accU, accV), and extcodecopy at them: no ref, no length, no tail | PqzCore._accOf, _window; PqzCt.loadBlob, addBlob, addBlobEO
+PQZ tail readers rOf, _vfOf | called on a landed blob by the two transfer-entry views, ciphertextHash and _bundleOf only | PqzCore, PqzLayer
+Zether entries, entryPtrs, memos, entryRecords, creditRefs | written at the landing; read by views | ZetherLayer._transferEntryBody and its neighbours, ZetherTaxLib, ZetherAuditorLib
+forced transfer, freeze and the regulated layer's hooks | act on accounts, freeze records and public amounts; none takes an entry's ref | regulated/RegulatedLib, RegulatedBase; PqzBurnLib
+test 1's list of built paths that must reach an entry with C | empty | -
+built step B, taxed step B on nullifier kind 4 (SAU-0033) | PoolStepAUnknown: both require kind 3 before anything else | PqzPoolWithdrawLib.checkStepB, PqzPoolTaxLib._checkRecord
+built link on kind 4 | takes the recipient from the nullifier record's own field for every kind but 3; reads neither kind nor the step-A record elsewhere | PqzPoolWithdrawLib.checkLink, spendLink
+spend tests | kind != 0 at every spend: one nullifier set | PqzPoolWithdrawLib (three), PqzPoolExitLib
+spend-log view | returns kind and event as numbers, any value; the step-A record it returns is the built mapping's, empty for kind 4 | PqzPoolViewLib
+clients that refuse an unknown value | ua-rs refuses a page with a kind outside 1 to 3; the SDK's scan stops at an event it does not know | clients/ua-rs/src/facade/pqz_pool/recover.rs:338; clients/scaas-sdk/src/confidential/pqz_pool/tax.rs spend_event
