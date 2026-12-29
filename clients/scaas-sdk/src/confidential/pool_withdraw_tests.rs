@@ -571,7 +571,8 @@ async fn withdraw_lands_on_each_leg() {
         assert_eq!(got.is_ok(), (w, root) == (30, s.at), "{w} {root}");
         assert_eq!(s.proofs() - before, u32::from(got.is_ok()));
         let asked = serde_json::to_string(&log(&s.d.r.c)).unwrap();
-        assert!(!asked.contains(&label[2..]), "a read keyed by the label");
+        let named = fake_chain::left_in(&asked, &label);
+        assert!(!named, "a read keyed by the label");
         let n = (log(&s.d.r.c).len(), gateway_asked(&s.d.g));
         traces.push((token_slots(&s.d.r.c, &token), n));
         made.extend(got.ok());

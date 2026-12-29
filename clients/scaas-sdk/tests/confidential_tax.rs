@@ -16,7 +16,7 @@ mod pqz_world;
 #[path = "common/tax_world.rs"]
 mod tax_world;
 
-use fake_chain::{uid, CHAIN_ID};
+use fake_chain::{left_in, uid, CHAIN_ID};
 use pqz_world::*;
 use scaas_sdk::confidential::{
     PqzReceivedRequest, PqzTaxInvoiceRequest, PqzTaxPay, PqzTaxPayment, PqzTaxSeal,
@@ -844,9 +844,7 @@ async fn tax_seller_issues_its_invoice() {
     let asked = json!(log(node)[from..]).to_string().to_lowercase();
     assert!(asked.contains(&TOKEN[2..]), "the control: the token");
     for x in [&a.salt, &b.salt, &a.pay_no, &hx(&ua(0)), &hx(&ua(1))] {
-        // a storage slot goes out without its leading zeros
-        let digits = x[2..].trim_start_matches('0');
-        assert!(!asked.contains(digits), "a field of the invoice asked");
+        assert!(!left_in(&asked, x), "a field of the invoice asked");
     }
     // what a buyer's calls say of it, and its payment
     let checked = cf.pqz_tax_invoice_check("local".into(), hx(&ua(1)), i.clone());
@@ -861,6 +859,21 @@ async fn tax_seller_issues_its_invoice() {
         ..to_issue(&w)
     };
     assert_eq!(cf.pqz_tax_invoice(r).await.unwrap().signed, None);
+}
+
+/// The helper every "no request names it" test stands on: each form a value goes out in, and one that is not it.
+#[test]
+fn a_value_in_a_request_is_seen_in_every_form() {
+    let v = format!("0x0012{}", "Ab".repeat(30));
+    let digits = v[2..].to_lowercase();
+    for asked in [
+        json!(["0xc1", format!("0x{digits}")]),
+        json!([format!("0x{}", digits.trim_start_matches('0'))]),
+        json!([{"data": format!("0x6352211e{}{digits}01", "00".repeat(32))}]),
+    ] {
+        assert!(left_in(&asked.to_string(), &v), "{asked}");
+    }
+    assert!(!left_in(&json!(["0x12", "ab".repeat(29)]).to_string(), &v));
 }
 
 /// Each refusal of the seller's invoice beside one that is made: the buyer's own names, by the buyer's own code.
