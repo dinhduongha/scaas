@@ -8,6 +8,7 @@ use std::future::Future;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use alloy::primitives::{keccak256, Address, B256};
 use alloy::sol_types::SolValue;
@@ -18,7 +19,9 @@ use crate::chain::{Block, Chain};
 use crate::checks::node_fault;
 use crate::lean::Request;
 use crate::records::{int, Db};
-use crate::{agree_at, read_at, refuse, At, Config, Pass, Plan, Pool, Proven, Refusal, CACHE_MAX};
+use crate::{
+    agree_at, read_at, refuse, At, Config, Pass, Plan, Pool, Proven, Refusal, RpcPolicy, CACHE_MAX,
+};
 
 /// `at` is where an item begins in the row of all bytes its table ever took: the order the items were kept in. A table loses its
 /// oldest items alone, so the bytes it holds run from its first `at` to its last item's end, and no statement sums them.
@@ -67,6 +70,8 @@ const PQZ_POOL: u8 = 2;
 /// An endpoint reads the views of a UA it serves again after so many seconds.
 const AGAIN: u64 = 24 * 60 * 60;
 
+/// How long a request waits for the store to say whether a key is kept.
+const LOOKUP: Duration = Duration::from_secs(1);
 /// How much keeping goes on at once; what comes on top is not kept.
 const AT_ONCE: u32 = 64;
 
@@ -80,6 +85,8 @@ pub(crate) struct Kept {
     /// the chain the kept keys are of, in the id of each: a scoped key's proof is over a message that names it, and another chain under the
     /// same addresses may give the same record
     chain_uid: B256,
+    /// `rpc_policy`: whether a majority gave the reads a PQZ key passed by, or one node
+    strict: bool,
     signing_keys: bool,
     kem_keys: bool,
     /// when the views of a UA were read, by this endpoint and since its start alone: a time is in no item
@@ -97,6 +104,7 @@ impl Kept {
             keys: cfg.keep_keys_bytes,
             pqz_keys: cfg.keep_pqz_keys,
             chain_uid: cfg.chain_uid,
+            strict: cfg.rpc_policy == RpcPolicy::StrictMajority,
             signing_keys: cfg.keep_signing_keys,
             kem_keys: cfg.keep_kem_keys,
             ..Self::at(&cfg.record_store)
@@ -111,6 +119,7 @@ impl Kept {
             keys: 0,
             pqz_keys: false,
             chain_uid: B256::ZERO,
+            strict: false,
             signing_keys: false,
             kem_keys: false,
             read: Mutex::default(),
@@ -176,12 +185,12 @@ impl Kept {
     pub fn pqz_key(self: &Arc<Self>, id: &[u8], record: &Proven, pk: &[u8]) {
         if self.pqz_keys {
             let item = pqz_item(record, pk);
-            self.keep(&KEYS, self.key_id(PQZ_KEY, id), item, self.keys);
+            self.keep(&KEYS, self.pqz_id(id, record), item, self.keys);
         }
     }
 
     /// Whether `pk`, the bytes in hand, are kept under `id` and `record`: the fact that they passed before, and nothing else. A fault is
-    /// none.
+    /// none, and so is a store that does not answer within [`LOOKUP`].
     pub async fn has_pqz_key(&self, id: &[u8], record: &Proven, pk: &[u8]) -> bool {
         if !self.pqz_keys {
             return false;
@@ -189,11 +198,13 @@ impl Kept {
         let there = async {
             let there =
                 sqlx::query_scalar("SELECT count(*) FROM kept_keys WHERE id = ? AND item = ?")
-                    .bind(self.key_id(PQZ_KEY, id))
+                    .bind(self.pqz_id(id, record))
                     .bind(pqz_item(record, pk));
             there.fetch_one(self.db.get().await?).await
         };
-        let there: sqlx::Result<i64> = there.await;
+        let there = tokio::time::timeout(LOOKUP, there).await;
+        let there = there.map_err(anyhow::Error::from);
+        let there: anyhow::Result<i64> = there.and_then(|n| Ok(n?));
         there.unwrap_or_else(|e| {
             tracing::warn!("a kept key is not read: {e:#}");
             0
@@ -241,6 +252,15 @@ impl Kept {
             }
             Ok(())
         });
+    }
+
+    /// The id of a PQZ key: `of`, then what it passed under: the policy of its reads, for one node may lie on the message the proof is
+    /// over; its record's pointer and `pqzPopHash`, so that a version stored again stands beside the first. The signing and KEM keys have
+    /// no policy in theirs: nothing reads them back.
+    fn pqz_id(&self, of: &[u8], record: &Proven) -> Vec<u8> {
+        let strict = [self.strict as u8];
+        let id = [of, &strict, &record.ptr[..], &record.pop_hash[..]];
+        self.key_id(PQZ_KEY, &id.concat())
     }
 
     fn key_id(&self, kind: u8, of: &[u8]) -> Vec<u8> {
@@ -399,4 +419,40 @@ impl Pass for KeysOf {
 /// `UAKinds.kemPk`: `scheme ‖ mlkemEk ‖ x25519`.
 fn kem_item(k: &KemKey) -> Vec<u8> {
     [&[k.scheme], &k.mlkemEk[..], &k.x25519[..]].concat()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A store that gives no connection holds the lookup of a request for its time limit, not for the pool's own 30 s, and is a miss.
+    #[tokio::test]
+    async fn held_store_is_a_miss_within_the_limit() {
+        let dir = std::env::temp_dir().join(format!("pqzv-{}-held", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let kept = Arc::new(Kept {
+            keys: 1000,
+            pqz_keys: true,
+            ..Kept::at(&dir.join("records.sqlite"))
+        });
+        let record = Proven {
+            ptr: Address::repeat_byte(1),
+            pop_hash: B256::repeat_byte(2),
+        };
+        kept.pqz_key(b"id", &record, b"key");
+        kept.settled().await;
+        assert!(kept.has_pqz_key(b"id", &record, b"key").await);
+        let pool = kept.db.get().await.unwrap();
+        let mut held = vec![];
+        for _ in 0..pool.options().get_max_connections() {
+            held.push(pool.acquire().await.unwrap());
+        }
+        let start = std::time::Instant::now();
+        assert!(!kept.has_pqz_key(b"id", &record, b"key").await);
+        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+        drop(held);
+        assert!(kept.has_pqz_key(b"id", &record, b"key").await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

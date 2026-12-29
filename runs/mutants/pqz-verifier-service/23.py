@@ -4,8 +4,14 @@
 _KEPT, _LIB, _CHECKS = (f"{SVC}/src/{f}.rs" for f in ("kept", "lib", "checks"))
 _OF = "KeyOf { ua, scope: scope.map(|s| s.at), version, h }"
 _NONE = "Proven { ptr: Address::ZERO, pop_hash: B256::ZERO }"
-# an item found by its key alone, whatever its record's words
-_ANY = (_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND ? IS NOT NULL")
+# an id without the policy, the record's pointer or its proof's hash; an item found by its key alone, whatever its record's words
+_ID = "[of, &strict, &record.ptr[..], &record.pop_hash[..]]"
+_NO_PTR = (_KEPT, _ID, "[of, &strict, &record.pop_hash[..]]")
+_NO_POP = (_KEPT, _ID, "[of, &strict, &record.ptr[..]]")
+_ANY = [
+    (_KEPT, _ID, "[of, &strict]"),
+    (_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND ? IS NOT NULL"),
+]
 _EARLY = (
     f"if self.strict.is_none() && self.kept.has_pqz_key(&self.key_id(&{_OF}), &{_NONE}, pk).await "
     f"{{ return Ok(({_NONE}, true)); }}\n        "
@@ -16,6 +22,7 @@ _LEAN, _RESTART = (
     "record_that_left_or_changed_is_no_hit_on_a_lean_route",
     "kept_key_spares_its_reads_and_its_check_after_a_restart",
 )
+_AGAIN = "a_registrys_own_key_stands_by_its_record"
 
 
 def _m(name, edits, test):
@@ -23,15 +30,15 @@ def _m(name, edits, test):
 
 
 TASKS["23"] = [
-    _m("hit-skips-the-version-record", [_ANY, (_LIB, _RECORD, _EARLY + _RECORD)], _LEAN),
+    _m("hit-skips-the-version-record", [*_ANY, (_LIB, _RECORD, _EARLY + _RECORD)], _LEAN),
     _m(
         "hit-with-another-pop-hash",
-        [(_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND substr(item, 1, 20) = substr(?, 1, 20)")],
+        [_NO_POP, (_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND substr(item, 1, 20) = substr(?, 1, 20)")],
         _LEAN,
     ),
     _m(
         "hit-with-another-pointer",
-        [(_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND substr(item, 21) = substr(?, 21)")],
+        [_NO_PTR, (_KEPT, "WHERE id = ? AND item = ?", "WHERE id = ? AND substr(item, 21) = substr(?, 21)")],
         _LEAN,
     ),
     _m(
@@ -63,7 +70,7 @@ TASKS["23"] = [
         [(_LIB, _OWNER + "\n            .await?;", _OWNER + "\n            .await.unwrap_or_default();")],
         "owner_or_record_unread_is_no_hit",
     ),
-    _m("hit-skips-key-owner", [_ANY, (_LIB, _OWNER, _EARLY + _OWNER)], "kept_key_another_ua_owns_is_refused"),
+    _m("hit-skips-key-owner", [*_ANY, (_LIB, _OWNER, _EARLY + _OWNER)], "kept_key_another_ua_owns_is_refused"),
     _m(
         "hit-skips-a-read-under-majority",
         [(_LIB, "if passed && self.strict.is_none() {", "if passed {")],
@@ -95,7 +102,7 @@ TASKS["23"] = [
                 _KEPT,
                 "old.execute(&mut *tx).await?;",
                 "if old.execute(&mut *tx).await?.rows_affected() > 0 {\n                "
-                'sqlx::raw_sql("DELETE FROM claims WHERE key NOT IN (SELECT substr(id, 62) FROM kept_keys)")'
+                'sqlx::raw_sql("DELETE FROM claims WHERE key NOT IN (SELECT substr(id, 62, 32) FROM kept_keys)")'
                 ".execute(&mut *tx).await?;\n            }",
             )
         ],
@@ -127,7 +134,20 @@ TASKS["23"] = [
     ),
     _m(
         "kept-route-hit-by-another-record",
-        [_ANY],
+        _ANY,
         "record_that_left_or_changed_is_no_hit_on_the_kept_route",
+    ),
+    _m(
+        "one-nodes-word-is-a-majoritys",
+        [(_KEPT, _ID, "[of, &record.ptr[..], &record.pop_hash[..]]")],
+        "key_kept_on_one_nodes_word_is_no_hit_for_a_majority",
+    ),
+    ("version-at-another-pointer-is-not-kept-beside", [_NO_PTR], svc("--lib", _AGAIN), _AGAIN),
+    ("version-by-another-proof-is-not-kept-beside", [_NO_POP], svc("--lib", _AGAIN), _AGAIN),
+    (
+        "lookup-without-its-time-limit",
+        [(_KEPT, "LOOKUP: Duration = Duration::from_secs(1)", "LOOKUP: Duration = Duration::from_secs(60)")],
+        svc("--lib", "held_store_is_a_miss_within_the_limit"),
+        "held_store_is_a_miss_within_the_limit",
     ),
 ]

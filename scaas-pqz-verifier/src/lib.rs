@@ -2739,7 +2739,9 @@ mod tests {
                     (r.ptr, r.pop_hash, false).abi_encode().into()
                 }
                 IUARegistry::pqzPopOfCall::SELECTOR | IUARegistry::pqzScopedPopOfCall::SELECTOR => {
-                    Bytes::from_static(b"pop").abi_encode().into()
+                    let again = r.pop_hash == keccak256(b"again");
+                    let pop: &[u8] = if again { b"again" } else { b"pop" };
+                    Bytes::from_static(pop).abi_encode().into()
                 }
                 _ => vec![0; 32].into(),
             })
@@ -2823,17 +2825,26 @@ mod tests {
             pop_hash: B256::ZERO,
             ..good
         };
+        for (record, end) in [
+            (absent, (Err("KEY_NOT_STORED"), 2, 0)),
+            (hash, (Err("POP_HASH"), 4, 0)),
+        ] {
+            assert_eq!(ask(&start(), record).await, end, "from the item");
+            assert_eq!(ask(&first, record).await, end, "from memory");
+        }
+        // the version stored again, at another pointer or with another proof: checked once, and kept beside the first
         let pointer = Proven {
             ptr: Address::repeat_byte(2),
             ..good
         };
-        for (record, end) in [
-            (absent, (Err("KEY_NOT_STORED"), 2, 0)),
-            (hash, (Err("POP_HASH"), 4, 0)),
-            (pointer, (Ok(()), 6, 1)),
-        ] {
-            assert_eq!(ask(&start(), record).await, end, "from the item");
-            assert_eq!(ask(&first, record).await, end, "from memory");
+        let proof = Proven {
+            pop_hash: keccak256(b"again"),
+            ..good
+        };
+        for record in [pointer, proof] {
+            assert_eq!(ask(&start(), record).await, (Ok(()), 6, 1));
+            assert_eq!(ask(&start(), record).await, (Ok(()), 2, 0), "beside");
+            assert_eq!(ask(&start(), good).await, (Ok(()), 2, 0), "the first");
         }
         // the same record on another chain, whose name a scoped key's proof is over: an item of the first is none of the second
         let token = Scope {

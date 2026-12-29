@@ -208,6 +208,8 @@ pub struct World {
     /// the pointer a version's record gives where it is not [`ptr`]'s; no code stands there
     pub moved: HashMap<(B256, u64), Address>,
     pub owner: HashMap<B256, B256>,
+    /// the chain a scoped key's digest names in place of the one asked for (nodes that lie on it)
+    pub other_chain: Option<B256>,
     /// `uaMessage(0x0142, purpose, digest)` answers set by a test (the real `R_REG` row's message)
     pub message: HashMap<(B256, B256), B256>,
     /// what `pqzEntryBlob` answers
@@ -689,7 +691,7 @@ impl Chain for Fake {
                     None => R::pqzScopedKeyAtReturn { ptr: Address::ZERO, pqzPopHash: B256::ZERO, proven: false },
                 },
                 R::pqzScopedPopOfCall => |c| Bytes::from(at(c.ua, c.version).pop),
-                R::pqzScopedKeyDigestCall => |c| tagged("scoped", (c.ua, u16::from(c.keyClass), c.chainUid, c.token, c.version, c.pqzKeyHash)
+                R::pqzScopedKeyDigestCall => |c| tagged("scoped", (c.ua, u16::from(c.keyClass), w.other_chain.unwrap_or(c.chainUid), c.token, c.version, c.pqzKeyHash)
                     .abi_encode()),
                 R::pqzKeySigOfCall => |c| Bytes::from(at(c.ua, c.version).sig),
                 R::keyOwnerCall => |c| w.lie.get(&node).copied().or(w.owner.get(&c.keyHash).copied()).unwrap_or_default(),

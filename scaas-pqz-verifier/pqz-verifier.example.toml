@@ -105,7 +105,8 @@ poll_ms = 2000
 # the link and the proof's hash; no other item is served, and no key
 # keep_proofs = true
 # the most bytes of all kept keys together (default 256 MiB: 12,103 UAs at 22,178 B) and of all kept proofs together (default 4 GiB:
-# at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items
+# at least 9,959 of the longest items, 431,232 B each); a full store drops its oldest items.
+# A disk smaller than both bounds fills, and then requests end VERIFIER_FAULT: size it for both, or lower them
 # keep_keys_bytes = 268435456
 # keep_proofs_bytes = 4294967296
 

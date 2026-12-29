@@ -439,15 +439,18 @@ async fn kept_key_spares_its_reads_and_its_check_after_a_restart() {
         let scope = if own { TOKEN } else { Address::ZERO };
         let items = PARTIES.iter().enumerate().map(|(i, ua)| {
             let pk = &st[640 + i * PK..][..PK];
+            let pop = keccak256([i as u8 + 1; 8]);
             let id = [
                 &[2],
                 &ua[..],
                 &scope[..],
                 &[0; 8],
                 &pqz_key_hash(pk)[..],
+                &[strict as u8],
+                &ptr(*ua, 0)[..],
+                &pop[..],
                 &CHAIN_UID[..],
             ];
-            let pop = keccak256([i as u8 + 1; 8]);
             (id.concat(), [&ptr(*ua, 0)[..], &pop[..], pk].concat())
         });
         let mut want: Vec<_> = items.filter(|_| on).collect();
@@ -609,6 +612,44 @@ async fn record_that_left_or_changed_is_no_hit_on_the_kept_route() {
             assert_refused(&verdict(&known, &q).await, code);
         }
     }
+}
+
+/// What one node's word let pass is nothing to a signer that asks a majority: that node named another chain in the digest, and the stored
+/// proof was made for that chain.
+#[tokio::test]
+async fn key_kept_on_one_nodes_word_is_no_hit_for_a_majority() {
+    let other = B256::repeat_byte(0xcc);
+    let (q, w, config) = payment(false);
+    let h = pqz_key_hash(&bytes(&q["statement"])[640..][..PK]);
+    let digest = (A, 2u16, other, Address::ZERO, 0u64, h).abi_encode();
+    let purpose = keccak256("scaas.ua.purpose.pqz-scoped-key.v1");
+    let digest = tagged("scoped", digest);
+    let message = tagged("message", (0x0142u16, purpose, digest).abi_encode());
+    let end = |dir: &Arc<Dir>, mut w: World, config: &str| {
+        change(&mut w, A, "another proof");
+        let pqz: Pqz = Arc::new(move |i: &[u8]| {
+            let a_s = i[0] == stmt::OP_REGISTER && i.ends_with(&BAD);
+            let valid = !a_s || has(i, &message[..]);
+            Ok(if valid { VALID } else { INVALID })
+        });
+        Lean::at(dir, w, pqz, config, signer(), |s| s)
+    };
+    let invalid = Some("POP_INVALID".to_string());
+    let honest = end(&Arc::new(Dir::new()), payment(false).1, &config);
+    assert_eq!(honest.answer(&nth(&q, 0)).await.err(), invalid);
+    let dir = Arc::new(Dir::new());
+    let lying = World {
+        other_chain: Some(other),
+        ..w
+    };
+    let l = end(&dir, lying, &config);
+    l.answer(&nth(&q, 1)).await.unwrap();
+    l.svc.settled().await;
+    let items = kept(&dir, KEYS).await;
+    assert!(items.iter().any(|r| r.0[1..33] == A[..]));
+    let (_, w, strict) = payment(true);
+    let l = end(&dir, w, &strict);
+    assert_eq!(l.answer(&nth(&q, 2)).await.err(), invalid);
 }
 
 /// Whose a key is stays the registry's word and the claims', whatever is kept of it.
