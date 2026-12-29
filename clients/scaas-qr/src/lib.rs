@@ -17,7 +17,7 @@ mod parts;
 mod request;
 mod text;
 
-pub use parts::{Member, NestedMember, Payload, PayoutKeys, PayeeSignature, UaSig};
+pub use parts::{Member, NestedMember, PayeeSignature, Payload, PayoutKeys, UaSig};
 pub use request::{Bundle, ChainPair, Meta, PayRequest, Payment, Pool, TokenAmount, TokenPolicy};
 pub use text::{part_from_uri, part_to_uri, ChainKey, ChainKeys};
 

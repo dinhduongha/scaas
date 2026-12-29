@@ -64,7 +64,10 @@ fn unhex32(s: &str) -> Result<[u8; 32], QrError> {
         _ => b - b'a' + 10,
     };
     let v: Vec<u8> = match h.len() {
-        64 => h.as_bytes().chunks(2).map(|c| c.iter().fold(0, |a, b| a << 4 | digit(b))),
+        64 => h
+            .as_bytes()
+            .chunks(2)
+            .map(|c| c.iter().fold(0, |a, b| a << 4 | digit(b))),
         _ => return Err(QrError::Malformed),
     }
     .collect();
@@ -249,11 +252,7 @@ impl Payload {
         let word = |name: &str| get(name).map(unhex32).transpose();
         let uint = |name: &str| get(name).map(digits).transpose();
         let raw = |name: &str| {
-            let b = |v: &str| {
-                URL_SAFE_NO_PAD
-                    .decode(v)
-                    .map_err(|_| QrError::NotCanonical)
-            };
+            let b = |v: &str| URL_SAFE_NO_PAD.decode(v).map_err(|_| QrError::NotCanonical);
             get(name).map(b).transpose()
         };
         let small = |name: &str| crate::request::small::<u8>(uint(name)?);

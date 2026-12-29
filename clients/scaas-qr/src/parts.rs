@@ -221,13 +221,14 @@ fn join(frames: Vec<Frame>, count: u32) -> Result<Result<Vec<u8>, u32>, QrError>
     let Some((len, crc)) = first.filter(|_| missing == 0) else {
         return Ok(Err(missing));
     };
-    let mut object = held.into_iter().flatten().map(|f| f.data).fold(
-        Vec::with_capacity(len),
-        |mut o, d| {
-            o.extend_from_slice(&d);
-            o
-        },
-    );
+    let mut object =
+        held.into_iter()
+            .flatten()
+            .map(|f| f.data)
+            .fold(Vec::with_capacity(len), |mut o, d| {
+                o.extend_from_slice(&d);
+                o
+            });
     if object.iter().skip(len).any(|b| *b != 0) {
         return Err(QrError::NotCanonical);
     }
@@ -368,7 +369,10 @@ impl Info {
                 if n > SIG_PARTS.into() {
                     return Err(QrError::TooLarge);
                 }
-                Some((digest, u32::try_from(n).ok().filter(|n| *n > 0).ok_or(need)?))
+                Some((
+                    digest,
+                    u32::try_from(n).ok().filter(|n| *n > 0).ok_or(need)?,
+                ))
             }
         };
         sigs.end()?;

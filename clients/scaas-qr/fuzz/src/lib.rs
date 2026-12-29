@@ -41,11 +41,15 @@ fn twice<T: PartialEq>(f: impl Fn() -> Result<T, QrError>) -> Option<T> {
 
 /// What was accepted reads back from each of its own forms.
 fn whole(p: &Payload) {
-    let parts = p.parts(DATA).unwrap_or_else(|_| die("an accepted payload has no parts"));
+    let parts = p
+        .parts(DATA)
+        .unwrap_or_else(|_| die("an accepted payload has no parts"));
     if Payload::from_parts(&parts).as_ref() != Ok(p) {
         die("its parts are another payload");
     }
-    let text = p.to_text(DATA).unwrap_or_else(|_| die("an accepted payload has no text"));
+    let text = p
+        .to_text(DATA)
+        .unwrap_or_else(|_| die("an accepted payload has no text"));
     if Payload::from_text(&text).as_ref() != Ok(p) {
         die("its text is another payload");
     }
@@ -73,7 +77,9 @@ fn one(data: &[u8]) {
         }
         // several, cut where each begins
         1 => {
-            let at: Vec<usize> = (0..rest.len()).filter(|i| rest[*i..].starts_with(JOINT)).collect();
+            let at: Vec<usize> = (0..rest.len())
+                .filter(|i| rest[*i..].starts_with(JOINT))
+                .collect();
             let ends = at.iter().skip(1).copied().chain([rest.len()]);
             let parts: Vec<&[u8]> = at.iter().zip(ends).map(|(a, b)| &rest[*a..b]).collect();
             if let Some(p) = twice(|| Payload::from_parts(&parts)) {

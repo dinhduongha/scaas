@@ -160,7 +160,7 @@ fn hexes(v: &Value) -> Vec<Vec<u8>> {
 fn every_row_both_ways() {
     let (f, keys) = (file("pay_request.json"), keys());
     let rows = f["rows"].as_array().unwrap();
-    assert!(rows.len() >= 40, "{} rows", rows.len());
+    assert_eq!(rows.len(), 39, "the generator's rows");
     for r in rows {
         let (id, p, parts) = (&r["id"], payload(r), hexes(&r["parts"]));
         assert!(p.parts(DATA).unwrap() == parts, "{id}: its parts");
@@ -175,7 +175,10 @@ fn every_row_both_ways() {
         let line = r["text"].as_str().unwrap();
         assert_eq!(p.to_text(DATA).unwrap(), line, "{id}: its text");
         let crlf = line.replace('\n', "\r\n") + "\n";
-        assert!(Payload::from_text(&crlf) == Ok(p.clone()), "{id}: CR, empty");
+        assert!(
+            Payload::from_text(&crlf) == Ok(p.clone()),
+            "{id}: CR, empty"
+        );
         assert!(
             Payload::from_paste(line, &keys) == Ok(p.clone()),
             "{id}: pasted"

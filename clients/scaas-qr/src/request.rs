@@ -468,8 +468,7 @@ fn meta(mut f: Fields) -> Result<Meta, QrError> {
         salt: f.word("salt")?.ok_or(need)?,
         pay_no: f.word("pay_no")?.ok_or(need)?,
         save: f.bool("save")?.ok_or(need)?,
-        schema: u8::try_from(f.uint("schema")?.ok_or(need)?)
-            .map_err(|_| QrError::SchemaRefused)?,
+        schema: u8::try_from(f.uint("schema")?.ok_or(need)?).map_err(|_| QrError::SchemaRefused)?,
         body: f.bytes("body")?.ok_or(need)?,
     };
     f.end()?;
