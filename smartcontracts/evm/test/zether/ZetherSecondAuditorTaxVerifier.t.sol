@@ -492,7 +492,7 @@ contract ZetherSecondAuditorTaxVerifierTest is Aud2Vectors {
                 ++folds;
             }
         }
-        assertGt(folds, 26, "every row of sigma, rule, shift and wrap, and more of second");
+        assertEq(folds, 33, "7 of second, every row of sigma, rule, shift and wrap");
     }
 
     /// A point outside the group in the place of `C_aud2_0`, which no refusal by the bytes names: the one MSM reverts.

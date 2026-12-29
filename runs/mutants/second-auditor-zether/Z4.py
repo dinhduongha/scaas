@@ -108,7 +108,7 @@ TASKS["Z4"] = [
     ("tx-e5-dropped", _tx(_E5, ""), _neg1, "E5: money from nothing: ACCEPTED"),
     ("tx-e7-dropped", _tx("        F.eq(x, [F.SLOT_G, F.SLOT_HB, a, a + (second ? 5 : 4)], [zv, k.z[5 + 3 * j], nc, r1], 4);\n", ""), _neg1, "E7_0: V_v not opened: ACCEPTED"),
     ("tx-e8-dropped", _tx("        F.eq(x, [F.SLOT_G, F.SLOT_HB, a, a + 5], [z[2], z[3], nc, r1], 4);\n", ""), _neg1, "E8: V_b not opened: ACCEPTED"),
-    ("tx-alias-response", _shared("            if (z[i] >= R) return (z, false);\n", ""), _enc1, "z + r"),
+    ("tx-alias-response", _shared("            if (z[i] >= R) return (z, false);\n", ""), _enc1, "arithmetic underflow or overflow"),  # E5's `R - z_x` on the first response
     ("tx-recipients-any", _tx("m == 0 || m > MAX_RECIPIENTS ||", "m == 0 ||"), forge(_T1, "test_aud2_mostRecipients"), "M = 17"),
     ("tx-proof-length-any", _tx("        if (pr.length != (6 + 6 * m) * P + (4 + 3 * m) * 32 + (m + 1) * (16 * P + 160)) return 0;\n", ""), _enc1, "a byte more"),
     # ---- Z_TX_TAX2
