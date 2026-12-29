@@ -14,9 +14,19 @@ TestCase {
     function init() { errs = [] }
     function cleanup() { verify(errs.length === 0, errs.join("\n")) }
 
+    // JSON with sorted keys: two values compare by their JSON
+    function canon(v) {
+        if (v === undefined)
+            return "null"
+        if (Array.isArray(v))
+            return "[" + v.map(canon).join(",") + "]"
+        if (v !== null && typeof v === "object")
+            return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
+        return JSON.stringify(v)
+    }
     function eq(got, want, ctx) {
-        if (JSON.stringify(got) !== JSON.stringify(want))
-            errs.push(ctx + ": got " + JSON.stringify(got) + ", want " + JSON.stringify(want))
+        if (canon(got) !== canon(want))
+            errs.push(ctx + ": got " + canon(got) + ", want " + canon(want))
     }
     // a file by its text: a number of 16 digits or more kept as its digits (u64 exact)
     function rows(name) {
