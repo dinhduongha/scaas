@@ -79,3 +79,8 @@ n2816-kmax65536 | aud2t111 | 424 | 1,790,110,688 | 1,849,474,816 | 1.0332
 n2048-kmax1024 aud2m81, Rust's proof (134,034 B): the C specialised verifier accepts it, peak 79,433,152 B; the C reference verifier needs over 3 GiB
 too. pqzl-c refuses the prover and the reference verifier of this one form by name (ffi/tests/arena_refusal.rs); every other form fits at every set.
 C prover beside Rust on it: pqzl tests/aud2.rs aud2_c_core_proves_the_largest_form (ignored by default; a step of CI's pqz job), not run yet
+
+# the verify-only arena (ARENA_SMALL) with every relation's keys and tables loaded, pqz-ffi tests/tax_arena.rs, backend pqzl-c: at least 1.5 x (CTR-PQZ-0010)
+set | relations | peak B | margin in 1 GiB | margin in 2 GiB (now)
+n2048-kmax1024 | 42 | 1,068,615,760 | 1.00: under the rule | 2.01
+n2816-kmax65536 | 42 | 1,100,704,096 | does not fit: the process stopped | 1.95

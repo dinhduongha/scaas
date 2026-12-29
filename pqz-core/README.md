@@ -77,7 +77,7 @@ gas per relation"; [ffi/README.md](ffi/README.md), "Arenas"):
 | Largest proof of any form / limit | 80,289 B (`R_TXM` M = 8, auditor) / 98,304 B | bound 296,248 B (`R_TXM` M = 4, auditor) / 327,680 B |
 | One relayed transfer on chain (calldata; regular / state gas) | 70,020 B; 9.17 M / 21.44 M | 274,948 B; 17.61 M regular, **over** the 2^24 per-transaction cap |
 | C prover memory (arena peak, native) | 380 MB | — |
-| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 1 GiB area, peak 397.9 MB with every form the precompile serves loaded | — |
+| Memory inside the node's precompile | Rust backend (the default): no arena; C backend: one 2 GiB area, peak 397.9 MB with every form the precompile serves loaded | — |
 | Time to create / verify a proof | not yet measured at the current ids; plan 5h Task 9 | the same |
 | Security rests on | lattice problems (MSIS / MLWE) | hash functions only |
 
@@ -193,7 +193,7 @@ split relation `R_TXS` / `R_TXS0` of opening tokens;
     libpqz, built by `build.rs` with `pqzl/build.sh`'s flags (the oracle: its self-test does not build every relation's
     specialised-verifier tables first, the Rust backend's does; `OP_SELFTEST` in pq-zero-knowledge.md, cx A-4). One
     process-wide lock and one worker thread with a
-    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 1 GiB
+    16 MiB stack serve either backend. The Rust backend has no arena. The C backend uses fixed memory areas: 2 GiB
     for verifying, one for proving and the generic verifier (`set.toml` `[pqzl_c] prove_arena_mib`: 3,192 MiB at
     every set, owner 2026-12-24),
     and one 512 MiB area on wasm32 ([ffi/README.md](ffi/README.md), "Arenas").
@@ -589,7 +589,7 @@ Built shapes, auditor on (auditor off is a little smaller and faster). Run: the 
   `pqz-ffi`'s Rust backend (the default) wasm32 proves M = 8 too (owner 2026-10-18: raised if
   the measurement is enough, decisions.md CTR-PQZ-0009; [pqzl/rust/README.md](pqzl/rust/README.md#the-wasm32-op-7-limit-owner-2026-10-18-if-it-is-enough-raise-it)).
   C core native proving uses 343 MiB at M = 4 and 664 MiB at M = 8. PQZH proving needs ≤ 44 MB native and ≤ 49 MiB wasm32.
-- The C core's verify arena (512 MiB at S3, 1 GiB since op 16) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
+- The C core's verify arena (512 MiB at S3, 2 GiB since ops 18 and 19) holds every multi-recipient shape's keys and tables with a 2× margin (§5.3).
 - One transfer to 4 recipients (M = 4, auditor on) instead of 4 single transfers: about 3.5× fewer bytes and 3.5× less
   verify time (PQZH, pqzh-ligero.md §15.3).
 

@@ -114,7 +114,9 @@ core keeps its arena, base mark, sticky error and SV tables in global variables.
 **Arenas (C backend only; STATUS.md Open 2).** The C core works in one fixed memory area (an *arena*), allocated
 once:
 
-- `ARENA_SMALL`, 1 GiB (native; 512 MiB until op 16), verify only: the precompile path. The taxed payment `R_TX_TAX` raised
+- `ARENA_SMALL`, 2 GiB (native; 1 GiB until ops 18 and 19, 512 MiB until op 16), verify only: the precompile path. The forms with
+  the second auditor raised it by the same rule, at least 1.5 × the peak with every relation's keys and tables loaded (42 of them:
+  1,068,615,760 B at n2048-kmax1024, 1,100,704,096 B at n2816-kmax65536: 2.01 × and 1.95 ×; `tests/tax_arena.rs`). Before them, the taxed payment `R_TX_TAX` raised
   it (controller 2026-12-23, [CTR-PQZ-0010](../../docs/decisions/CTR-PQZ-0010.md)'s Change): with every form and op 7 shape and the four
   taxed forms the precompile serves, the peak at n2304-kmax4096 is 397,900,752 B, 1.35 × in 512 MiB; with all eight taxed
   forms 530,738,352 B, 2.02 × in 1 GiB (`tests/tax_arena.rs` asserts ≥ 1.5 ×). The 512 MiB before was sized when the multi-recipient transfer was added (owner
