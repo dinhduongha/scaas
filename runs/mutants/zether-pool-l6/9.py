@@ -13,9 +13,9 @@ _EXPORT = _vk("an_export_writes_its_key_to_a_new_file_alone")
 _ASK = '        cx.ask(shown, "no key was exported")?;\n'
 _ROW = "{scope: ZetherAnonViewScope, file: Option<String>}"
 _SOURCE = '        let source = cx.key_source("view-key", file)?;\n'
-_NOTICE = "        let notice = format!("
+_NOTICE = "        let c = sdk(cx)?.confidential();\n        let notice = c.zether_anon_view_key_import_notice(scope.clone())?;\n"
 _READ = "        let key = source.read(scaas_ua::wallet::POOL_VIEW_KEY_MAX)?;\n"
-_TOLD = "a shared or a full key\", scope.ua);\n        // `told` is this answer\n        let told = cx.ask("
+_TOLD = _NOTICE + "        // `told` is this answer\n        let told = cx.ask("
 _ZERO = """                    self.stdin_record = true;
                     if !self.g.yes {
                         terminal()?;
