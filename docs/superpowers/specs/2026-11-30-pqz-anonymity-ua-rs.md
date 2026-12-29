@@ -60,6 +60,94 @@ seed is used for any encryption, sealing or proof. On a mismatch the command ret
 else: no ciphertext, no opening and no proof. This holds on every token form, and after a restart of the wallet
 too, when the value comes from the kept record and not from the build that made the commitment.
 
+<a id="PQP-0142"></a>**PQP-0142 — One holder key for the three key classes** (controller call 2026-12-29, the owner may
+override; SPECIFIED, nothing built; the entry record of the `OFFCHAIN` landing,
+`runs/2026-12-29-offchain-pool-landing-entry.txt` §3, found three handles that each serve a part). `ua-rs` has one way
+to hold the PQZ key a token reads, for the three classes of
+[CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037): the registry key (`PRECOMPILE`), the token's own key
+(`OFFCHAIN`, the opening off or on) and the key shared by a chain's shared-key tokens (`OFFCHAIN`, always with the
+opening). Every operation that uses the holder's PQZ key takes that one kind of key: a transfer to one and to several
+payees, a burn, an unwrap, a refresh, a roll-over, a taxed payment, the balance, the received credit, the memo, the
+decoys, the proof of possession of its own record (R_REG), the link's and the auditor's reads, and the pool's step 1,
+step 2 and the request that step 1's `pqzAuth` authenticates. This rule states what must hold and how it is tested;
+names and signatures are the build's.
+
+**What a held key is.**
+- It names its class, its scope (none for the registry key; the token for a token's own key; the chain's shared scope
+  for the shared key), its chain, its version and the hash of its public key, and with the opening its opening KEM
+  key. These are fixed when it is derived and no call changes them.
+- Each class has its own derivation from the seed, so no two classes, no two tokens and no two chains give one key:
+  a key derived for one `(class, chain, scope)` never equals one derived for another. The registry refuses a scoped
+  key whose hash it has used; that is a second guard, not the first.
+- It holds no secret bytes outside the secret store, as every handle of `ua-rs`
+  ([CLI-UAL-0009](../../clients/ua-libraries.md#CLI-UAL-0009)).
+
+**The separation of keys.** No key is accepted under another class, scope, chain or token.
+- Every operation is given what the token says of itself (its verify mode, `pqzOwnKey`, `pqzOpening`, its address and
+  chain) and compares it with the held key before any secret is used: the class the token reads, the scope, the
+  chain. A difference is a refusal by name with nothing proved, signed, decrypted or sealed. So the registry key is
+  refused on every `OFFCHAIN` token, a scoped key on every `PRECOMPILE` token, one token's key on another token, the
+  shared key on an own-key token and the reverse, and a key of one chain on another.
+- The statement an operation builds names the held key's own public key and version; the caller passes no key bytes
+  for the holder's side. What the chain then holds for that holder (its record at the token's scope) is compared by
+  the caller of `ua-rs` as today (`LegKeyMismatch`), which stays a second check.
+- One list says which operation exists for which class, and it is the list the tests run: a cell is an operation that
+  works or a refusal by one name (several payees on an opening token, which the contract reverts `OpUnsupported`; a class
+  without an opening KEM key asked for an opening). No operation has a copy per class: the class is a value the one
+  implementation branches on where the relation differs (split randomness, the sealed openings, the proof-system id).
+
+**No new decryption** ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)). The gates each class has today hold for
+every operation that is added to it, the pool's steps among them:
+- **A key with the opening** never applies its PQZ secret to a credit someone else made. A credit is taken only
+  through the holder check (the opening is opened with the KEM key, the leg is derived again, encrypted again and
+  compared, [CLI-SGN-0051](../../clients/signers-clientkeys.md#CLI-SGN-0051)); one that fails is skipped by its mark,
+  and the public reaction to a failed credit (the mark, the roll-over, the next debit) is the same whatever the
+  ciphertext held. The balance of such a key is the sum of what passed, never a decryption.
+- **A token's own key without the opening** decrypts only where the holder's acceptance of that key's exposure is
+  given with the call, as a named value of that call and of that token (CTR-PQZ-0037: the token's verifier can learn
+  that token's key from the holder's public reactions). Without it every call that would decrypt a credit, a balance
+  or a memo is refused by name before the secret is used. The acceptance is never stored as "given for every token",
+  never implied by a configuration and never made by `ua-rs` or the SDK for the holder.
+- **The registry key** is unchanged: the chain proved every credit.
+- **The pool's steps add no reader.** Step 1 is a debit to the sink, whose key reads nothing, and takes the balance
+  by the class's gate above. Step 2 opens nothing with the holder's PQZ secret: it rebuilds what the wallet itself
+  encrypted in step 1 from the seed and proves over it. Neither returns, logs or signs a value that depends on a
+  ciphertext another party chose, and a refusal's name does not depend on a decrypted value.
+
+**Tests** (each a required build test; the vectors by `smartcontracts/vectors/`, every reader the same rows).
+- The matrix: every operation of the list for every class, from the one list: the working cells produce a proof the
+  class's verifier accepts (`pqz-offchain` for the two scoped classes) and the statement the token's view builds;
+  each refused cell by its one name. A cell added to the code and not to the list, or the reverse, is red.
+- Cross use, each refused by name before a proof, a signature or a decryption, with a recorder of secret operations
+  that stays empty: the registry key on an `OFFCHAIN` token; a token's own key on another token of the same holder
+  and chain; on the same token address of another chain; the shared key on an own-key token; an own key on a
+  shared-key token; a key with the opening on a token without it and the reverse. The control for each: the right
+  key lands the same operation.
+- Derivation: over the vectors' seeds, the keys of the three classes, of two tokens and of two chains are pairwise
+  different, and a version stored again gives the key of its version.
+- The opening class: a credit whose opening does not open, whose opening opens to another leg, and whose ciphertext
+  was altered, each skipped with the same mark and the same next statement as the others; none changes the balance;
+  the PQZ secret's recorder is empty for all three. Step 1 from a balance that holds such a credit spends what passed
+  and no more.
+- The own key without the opening: each decrypting call without the acceptance refused by name, the recorder empty;
+  with the acceptance for another token refused the same way; with it for this token, served.
+- The pool: step 1, step 2 and the request under step 1's `pqzAuth` for each of the three classes against the
+  shared vector rows, and a step 2 whose step-1 credit is not the wallet's own (another commitment) refused with
+  nothing proved.
+- The rows that `PqzScopedKeyUnsupported` and `PqzOpeningUnsupported` answer for the pool's deposit today move to
+  the working cells; each name stays only where the list names it.
+
+**Mutants** (each killed by a test above): the class comparison dropped; the scope compared by the token's address
+without the chain; the acceptance read from a stored flag; the acceptance of one token taken for another; a failed
+opening answered with another mark than a failed ciphertext; step 2 reading the sink credit with the holder's PQZ
+secret; the registry key's derivation used for a scoped class.
+
+**What follows in the code.** `ua-rs`: the three handles of today (the registry-class key, the token's own key, the
+`pqz3k` handle) become this one, with the operations each lacks; no built vector moves for an operation a class has
+today, and the new cells get rows by the generator. The SDK's debits, reads and pool calls take it
+([PQP-0143](2026-11-30-pqz-anonymity-sdk.md#PQP-0143)). The second auditor's client task builds on it and adds no
+class of its own.
+
 ## 14. Seed derivations (part of §14; SPECIFIED)
 
 <a id="PQP-0090"></a>**PQP-0090 — Seed derivations** (`ua-rs`, the one signer; `clientkeys` for the vectors; bytes in the
