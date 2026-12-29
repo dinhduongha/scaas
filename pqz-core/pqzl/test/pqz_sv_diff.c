@@ -140,6 +140,7 @@ static void be8(uint8_t *p, uint64_t v) {
 }
 #define TAX_KEY key_t_
 #include "pqz_aud2_fx.h"
+#include "pqz_stack.h"
 #include "pqz_tax_fx.h"
 static void txm_tables(void) {
     for (int t = 0; t < NTXD; t++) {
@@ -695,16 +696,16 @@ static int bad_length_before_keys(void) {
         uint8_t op;
         size_t len;
         uint8_t m, a, id; /* id: 1 PQZL_AUD2_ID, 2 PQZL_AUD2_SPLIT_ID, whose cap is PQZ_MAX_PROOF_AUD2 */
-    } C[] = {{PQZ_OP_REGISTER, PQZ_REG_STMT_BYTES, 0, 0},
-             {PQZ_OP_TRANSFER, PQZ_TX_STMT_BYTES, 0, 1},
-             {PQZ_OP_TRANSFER, PQZ_TX0_STMT_BYTES, 0, 0},
-             {PQZ_OP_BURN, PQZ_BURN_STMT_BYTES, 0, 0},
-             {PQZ_OP_DISCLOSE_SENDER, PQZ_DISC_STMT_BYTES, 0, 0},
-             {PQZ_OP_DISCLOSE_RECEIVER, PQZ_DISC_STMT_BYTES, 0, 0},
-             {PQZ_OP_TRANSFER_MULTI, PQZ_TXM_STMT_BYTES(2, 1), 2, 1},
-             {PQZ_OP_TRANSFER, PQZ_TXS_STMT_BYTES, 0, 1},
-             {PQZ_OP_TRANSFER, PQZ_TXS0_STMT_BYTES, 0, 0},
-             {PQZ_OP_TRANSFER_TAX, PQZ_TAX000_STMT, 0, 0},
+    } C[] = {{PQZ_OP_REGISTER, PQZ_REG_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_TRANSFER, PQZ_TX_STMT_BYTES, 0, 1, 0},
+             {PQZ_OP_TRANSFER, PQZ_TX0_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_BURN, PQZ_BURN_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_DISCLOSE_SENDER, PQZ_DISC_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_DISCLOSE_RECEIVER, PQZ_DISC_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_TRANSFER_MULTI, PQZ_TXM_STMT_BYTES(2, 1), 2, 1, 0},
+             {PQZ_OP_TRANSFER, PQZ_TXS_STMT_BYTES, 0, 1, 0},
+             {PQZ_OP_TRANSFER, PQZ_TXS0_STMT_BYTES, 0, 0, 0},
+             {PQZ_OP_TRANSFER_TAX, PQZ_TAX000_STMT, 0, 0, 0},
              {PQZ_OP_TRANSFER_AUD2, AUD2X[0].stmt, 1, 0, 1},
              {PQZ_OP_TRANSFER_AUD2, AUD2X[8].stmt, 0, 0, 2},
              {PQZ_OP_TRANSFER_TAX_AUD2, AUD2X[10].stmt, 0, 0, 1}};
@@ -756,6 +757,8 @@ int main(int argc, char **argv) {
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);
     int fails = 0;
+    if (pqz_stack_16m() != 0)
+        return 1;
 
     xs = 0x243F6A8885A308D3ULL ^ (seed * 0x9E3779B97F4A7C15ULL);
     if (pqz_init(arena, arena_bytes) != 0) {

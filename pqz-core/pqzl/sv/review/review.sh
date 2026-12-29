@@ -110,7 +110,7 @@ case "${1:-}" in
         # holds one half's keys)
         rc=0
         for m in ${4:-16777215 4398029733888}; do
-            PQZ_ARENA_MB=${PQZ_ARENA_MB:-3072} $B/z21diff "${2:-1}" "${3:-31}" "$m" || rc=1
+            PQZ_ARENA_MB=${PQZ_ARENA_MB:-6144} $B/z21diff "${2:-1}" "${3:-31}" "$m" || rc=1
         done
         exit $rc
         ;;

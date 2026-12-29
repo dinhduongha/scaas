@@ -21,13 +21,11 @@
 #include "pqz.h"
 
 #ifndef PQZ_WASM
+#include "pqz_stack.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-#ifdef PQZ_TXM_OVERSIZE
-#include <sys/resource.h>
-#endif
 #else
 void *memcpy(void *d, const void *s, size_t n);
 void *memset(void *d, int c, size_t n);
@@ -974,20 +972,8 @@ int main(int argc, char **argv) {
     int np = argc > 1 ? atoi(argv[1]) : 10, nv = argc > 2 ? atoi(argv[2]) : 100, fails = 0;
     const unsigned long long rels = argc > 3 ? strtoull(argv[3], NULL, 10) : 63;
     const int checks = argc > 4 ? atoi(argv[4]) : 0;
-#ifdef PQZ_TXM_OVERSIZE
-    /* R_TXM16 takes up to 12.4 MiB of stack, over the usual 8 MiB limit; 16 MiB as pqz-ffi's worker. The main thread
-     grows to the limit in force, so no re-exec */
-    const rlim_t stack_bytes = (rlim_t)16 << 20;
-    struct rlimit rl = {0, 0};
-    getrlimit(RLIMIT_STACK, &rl);
-    if (rl.rlim_cur < stack_bytes) {
-        rl.rlim_cur = stack_bytes;
-        if (setrlimit(RLIMIT_STACK, &rl) != 0) {
-            printf("{\"error\": \"stack limit\"}\n");
-            return 1;
-        }
-    }
-#endif
+    if (pqz_stack_16m() != 0)
+        return 1;
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     void *arena = malloc(arena_bytes);

@@ -84,3 +84,12 @@ C prover beside Rust on it: pqzl tests/aud2.rs aud2_c_core_proves_the_largest_fo
 set | relations | peak B | margin in 1 GiB | margin in 2 GiB (now)
 n2048-kmax1024 | 42 | 1,068,615,760 | 1.00: under the rule | 2.01
 n2816-kmax65536 | 42 | 1,100,704,096 | does not fit: the process stopped | 1.95
+
+# the C core's stack: __schwartz_zippel_accumulate_z3 holds two matrices of lambda * nex * d * 72 B (lambda 4, d 64; nex of the set's
+# header), the largest form each time R_TXM2 M = 8, A = 1; pqz-ffi's worker and the oracle's thread have 16 MiB
+set | nex x 4 x 64 x 72 B | measured (VmStk, one proof)
+n2048-kmax1024 | 11.71 MiB | not run (the C prover's arena)
+n2304-kmax4096 | 7.79 MiB | 8,404 kB: over the 8 MiB main stack, pqz_sv_diff stopped there
+n2560-kmax16384 | 8.53 MiB | not measured
+n2816-kmax65536 | 9.25 MiB | not measured
+the native test programs (test/pqz_stack.h), ct.sh and the C core's wasm32 build have 16 MiB now

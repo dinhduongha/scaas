@@ -99,6 +99,8 @@ int main(int argc, char **argv) {
         argc > 3 ? strtoull(argv[3], NULL, 10) : 63; /* one relation per process keeps an ASan malloc build small */
     long cases = 0, dis = 0, mis = 0, err = 0, acc[NREL] = {0}, rej[NREL] = {0};
     double closest = 1e9;
+    if (pqz_stack_16m() != 0)
+        return 1;
     const char *amb = getenv("PQZ_ARENA_MB");
     const size_t arena_bytes = amb != NULL ? (size_t)atoi(amb) << 20 : ARENA_BYTES;
     xs = 0x5A21D1FF00000001ULL;

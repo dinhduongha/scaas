@@ -168,7 +168,9 @@ def ids(name):
     no longer matches its set fails here"""
     t = load(name)
     k, L = t["n"] // 64, (t["q"] - 1).bit_length()
-    out = {s: t[f"{s}_id"] for s in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split", "pqzl_aud2", "pqzl_aud2_split")}
+    out = {
+        s: t[f"{s}_id"] for s in ("pqzl", "pqzl_split", "pqzl_tax", "pqzl_tax_split", "pqzl_aud2", "pqzl_aud2_split")
+    }
     for s in out:
         assert f"/mlwe-d64k{k}-q{L}l4/" in out[s], f"{name}: {s}_id {out[s]} does not name d64k{k}-q{L}"
     assert out["pqzl_split"].rsplit("/", 1)[1].startswith("split-"), (
@@ -404,7 +406,9 @@ OPENING_ONLY = {N2048: ("aud2t101", "aud2t111", "NOTE-OUT-TAX-AUD2-A0C0L0U1", "N
 def s_aud2(name):
     """legs per randomness group of a transfer with both auditors (SAU-0021): 48 hints a leg inside the set's 32 S_AUD"""
     t = load(name)
-    assert t["s_aud2"] >= 1 and 48 * t["s_aud2"] <= 32 * t["s_aud"], f"{name}: s_aud2 {t['s_aud2']}: over 32 s_aud hints"
+    assert t["s_aud2"] >= 1 and 48 * t["s_aud2"] <= 32 * t["s_aud"], (
+        f"{name}: s_aud2 {t['s_aud2']}: over 32 s_aud hints"
+    )
     return t["s_aud2"]
 
 
@@ -419,7 +423,9 @@ def aud2_forms(name):
         head = 640 + (32 if op == 18 else 384)  # the header, then payId or the rule block
         stmt = head + pk * (3 + legs + A + groups) + 128 * (2 + legs * (1 + A) + c)
         out.append(
-            dict(rel=rel, op=op, code=code, S=S, F=F, A=A, legs=legs, place=place, groups=groups, own=own, c=c, stmt=stmt)
+            dict(
+                rel=rel, op=op, code=code, S=S, F=F, A=A, legs=legs, place=place, groups=groups, own=own, c=c, stmt=stmt
+            )
         )
 
     for lg, A in itertools.product(range(4), (0, 1)):
@@ -576,9 +582,7 @@ def pool_tax_aud2_layouts(name):
         body = [("pi", 48), ("cw", 64)] + [(x, 32) for x in TAX_BLOCK]
         body += [(x, PK) for x in ("pk_payee", "pk_tax", "pk_fee")[: len(legs)]] + [("pk_a", PK)] * U + [("pk_c", PK)]
         body += [(x, PK) for x in ("u_1", "u_2")[: len(groups)]]
-        body += [
-            x for j in legs for x in [(f"v_{j}", V)] + [(f"v_a{j}", V)] * U + ([("v_cN", V)] if j == "N" else [])
-        ]
+        body += [x for j in legs for x in [(f"v_{j}", V)] + [(f"v_a{j}", V)] * U + ([("v_cN", V)] if j == "N" else [])]
         out.append([f"SCAAS-PQZ-OP-POOL-{nm}-{flags}-V1", with_offsets(body)])
     return out
 
@@ -974,7 +978,9 @@ def c_text(name):
         out.append(f"#define PQZ_PROOF_SYSTEM_{k.upper()}_ID {c_bytes(h)}")
     out.append(f"#define PQZ_MAX_PROOF_AUD2 {aud2_max_proof(name)} /* MAX_PROOF of these two ids (owner 2026-12-29) */")
     for op, pre in AUD2_OPS.items():
-        out.append(f'/* op {op}\'s opTag = keccak256("{pre}") */\n#define PQZ_OP{op}_TAG {c_bytes(keccak256(pre.encode()))}')
+        out.append(
+            f'/* op {op}\'s opTag = keccak256("{pre}") */\n#define PQZ_OP{op}_TAG {c_bytes(keccak256(pre.encode()))}'
+        )
     out.append(
         "/* the forms, X (relation, op, code, S, F, A, legs, C's copies, groups, v_f's group, the legs' groups, the legs' windows,\n"
         "   statement bytes); a leg's group and window are the hex digit of its index, leg 0 the lowest */\n"
@@ -986,7 +992,9 @@ def c_text(name):
             for f in aud2_forms(name)
         )
     )
-    out.append("/* what the arrays hold: the largest of the set's generated debit relations */\n#ifdef PQZ_TXM_OVERSIZE")
+    out.append(
+        "/* what the arrays hold: the largest of the set's generated debit relations */\n#ifdef PQZ_TXM_OVERSIZE"
+    )
     for big in (True, False):
         out += [f"#define PQZ_CAP_{k} {v} /* {doc} */" for (k, doc), v in zip(CAPS, capacities(name, big))]
         out.append("#else" if big else "#endif")
@@ -1992,7 +2000,7 @@ def wiring():
         f'    public const string PoolIdMds = "{pool_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolIdP2 = "{pool_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
         f'    public const string PoolTaxIdMds = "{pool_tax_ids(s)["mds"][1].hex() if pool_ids(s) else ""}", PoolTaxIdP2 = "{pool_tax_ids(s)["p2"][1].hex() if pool_ids(s) else ""}";\n'
         f'    public const string PqzlAud2Id = "{ids(s)["pqzl_aud2"][1].hex()}";\n'
-        f'    public const int PqzlAud2MaxProof = {aud2_max_proof(s)};\n'
+        f"    public const int PqzlAud2MaxProof = {aud2_max_proof(s)};\n"
         + "".join(
             f'    public const string Pool{k}Id{m.capitalize()} = "{x(s)[m][1].hex() if pool_ids(s) else ""}";\n'
             for k, x in (("Aud2", pool_aud2_ids), ("TaxAud2", pool_tax_aud2_ids))
@@ -2665,7 +2673,9 @@ def aud2_selfcheck():
         assert two == (["aud2t001", "aud2t011"] if s == N2048 else []), f"aud2: {s}: the two-group forms {two}"
         for f in forms:
             n = "%d%d%d" % (f["S"], f["F"], f["A"])
-            if f["op"] == 19:  # the twin's length with pk_c and v_c, and one u more in a two-group form without the fee leg
+            if (
+                f["op"] == 19
+            ):  # the twin's length with pk_c and v_c, and one u more in a two-group form without the fee leg
                 add = 128 + 8 * load(s)["n"] * (2 if f["rel"] in two and not f["F"] else 1)
                 assert f["stmt"] == tax_len((f["S"], f["F"], f["A"]), 8 * load(s)["n"]) + add, f"aud2: {s} {n}"
         # every debit relation's spec has the shape the capacities are computed from, and the capacities hold it
@@ -2698,9 +2708,7 @@ def pool_selfcheck():
     """pqz-pool L0 Task 4 (PQP-0051, Codex C-3): the pool ids, their digest rows and HAS_POOL"""
     import copy
 
-    every = {h for s in sets() for _, h in stmt_ids(s).values()} | {
-        bytes.fromhex(h) for h in RETIRED.values() if h
-    }
+    every = {h for s in sets() for _, h in stmt_ids(s).values()} | {bytes.fromhex(h) for h in RETIRED.values() if h}
     seen = set()
     for s in sets():
         t = load(s)

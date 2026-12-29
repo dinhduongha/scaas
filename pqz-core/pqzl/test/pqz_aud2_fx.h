@@ -2,10 +2,12 @@
  * The honest statements of the payments with the second auditor (ops 18 and 19; pqz.h) for the bench and the differential
  * test: the Rust bench's `aud2_build` (rust/src/bench.rs), the same test RNG state and order, so the same proofs. A taxed form
  * has pqz_tax_fx.h's amounts and rule block, a form of op 18 one real leg (the last, 123,456); public fee 7, balance 1,000,000.
- * The forms are pqz_set.h's PQZ_AUD2_FORMS. Included after pqz_tax_fx.h (tax_word, TAX_KEY). UNAUDITED.
+ * The forms are pqz_set.h's PQZ_AUD2_FORMS. It takes tax_word and TAX_KEY from pqz_tax_fx.h. UNAUDITED.
  */
 #ifndef PQZ_AUD2_FX_H
 #define PQZ_AUD2_FX_H
+
+#include "pqz_tax_fx.h"
 
 typedef struct {
     const char *name;

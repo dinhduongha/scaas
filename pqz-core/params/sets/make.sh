@@ -37,7 +37,8 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 CORE=$(cd "$HERE/../.." && pwd)
 REPO=$(cd "$CORE/.." && pwd)
 CAP="$REPO/scripts/capped"
-[ -z "${CAPPED_SCOPE:-}" ] || CAP=env # already inside capped: the steps run in its slot, a second one would wait for it
+# already inside capped: the steps run in its slot, a second one would wait for it
+[ -z "${CAPPED_SCOPE:-}" ] || CAP=env
 IMG=sagemath/sagemath@sha256:4f5589eb6c565949a006f8665de2876b8414410daf5ac554f4434a15d4f3d528 # tag 10.7
 [ $# -ge 2 ] || {
     sed -n '2,27p' "$0"
