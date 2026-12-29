@@ -378,6 +378,38 @@ async fn a_handed_signature_is_checked_by_the_sender() {
     );
 }
 
+/// The recipient's signature is on the row before anything is asked with it: where the node falls silent right after the check, nothing is
+/// asked, and the next resume asks with that signature, the recipient not again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_handed_signature_is_on_the_row_before_it_is_used() {
+    let (t, shelf) = offchain().await;
+    let op = sent(&t, WITHDRAW, 1_000_000).await;
+    let h = handoff(&t, &op).await;
+    let (a, digest) = answer(&h, (minute(&t, 5), minute(&t, 10)), PROOF);
+    takes(&t, Some(digest));
+    let checks = t.chain.lock().unwrap().on_rpc.take().unwrap();
+    let checked = AtomicBool::new(false);
+    t.chain.lock().unwrap().on_rpc = Some(Arc::new(move |m, q| {
+        // the check's own read confirms its block by the number; the next one asks for the head
+        if checked.load(SeqCst) && q["method"] == "eth_blockNumber" {
+            return Some(json!({"error": {"code": -32000, "message": "busy"}}));
+        }
+        let tag = hex(&scaas_ua::pqz_verify_request_purpose_tag());
+        let data = q["params"][0]["input"].as_str().unwrap_or_default();
+        checked.fetch_or(data.contains(&tag[2..]), SeqCst);
+        checks(m, q)
+    }));
+    assert_eq!(attach(&t, &op, &a).await, "Ok");
+    assert!(shelf.put.lock().unwrap().is_empty(), "nothing asked");
+    t.chain.lock().unwrap().on_rpc = None;
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+    let sig: Value = serde_json::from_str(&a.request_sig).unwrap();
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), 1);
+    assert_eq!(put[0].0["request"]["requestSig"], sig);
+}
+
 /// Caps that leave no minute after the request's end: a new verdict may end with it (R1-20), which the test above refuses under wider ones.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_verdict_ends_with_its_request_under_tight_caps_alone() {

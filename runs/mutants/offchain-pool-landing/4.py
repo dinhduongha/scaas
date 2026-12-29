@@ -46,6 +46,20 @@ TASKS["4"] = [
         "a_new_verdict_ends_with_its_request_under_tight_caps_alone",
     ),
     (
+        "handed-signature-kept-in-memory-alone",
+        [
+            (
+                f"{SDK}/src/op/submit.rs",
+                "    keep_asked(sdk, a.kept()?, [&mut row, &mut copy], &mut read).await?;\n    resumed(sdk, row).await;",
+                "    let kept = a.kept()?;\n    for r in [&mut row, &mut copy, &mut read] {\n"
+                '        let v = r.verdict.as_mut().and_then(Value::as_object_mut);\n        v.map(|v| v.insert("asked".into(), kept.clone()));\n    }\n'
+                "    resumed(sdk, row).await;",
+            )
+        ],
+        sdk("a_handed_signature_is_on_the_row_before_it_is_used"),
+        "a_handed_signature_is_on_the_row_before_it_is_used",
+    ),
+    (
         "late-handoff-asked",
         [(f"{POOL}/ask.rs", "expires > head && expires <= head.saturating_add(least.0),", "expires <= head.saturating_add(least.0),")],
         sdk("a_handed_signature_is_checked_by_the_sender"),

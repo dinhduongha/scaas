@@ -191,14 +191,8 @@ const COMMITTED: OpState = OpState::InFlight {
     detail: InFlight::VerdictCommitted,
 };
 
-/// The row is on disk, Committed and with the request it is about to send, when that request leaves; it holds its lane from then on.
-#[tokio::test(flavor = "multi_thread")]
-async fn at_request_row_written_committed_before_the_request_leaves() {
-    let (t, shelf) = offchain().await;
-    let op = submitted(&t, true).await;
-    let put = shelf.put.lock().unwrap().clone();
-    assert_eq!(put.len(), 1, "one request, to the one store");
-    let (row, state) = &put[0];
+/// `sdk.state` as `state`, taken when `request` arrived, holds `op` Committed with that request: the row's request.
+fn written(state: &Value, op: &str, request: &Value) -> Value {
     let held = &state["ops"][0];
     assert_eq!(held["op"], op);
     assert_eq!(
@@ -207,9 +201,39 @@ async fn at_request_row_written_committed_before_the_request_leaves() {
         "written before it leaves"
     );
     let life = &held["verdict"]["asked"]["lives"][0];
-    for k in ["expiresAt", "verdictValidUntil", "pqzAuth", "subject"] {
-        assert_eq!(life["request"][k], row["request"][k], "{k}");
+    for k in ["expiresAt", "verdictValidUntil", "subject"] {
+        assert!(request[k].is_string(), "{k}");
+        assert_eq!(life["request"][k], request[k], "{k}");
     }
+    for k in ["pqzAuth", "poolAuth", "requestSig"] {
+        assert_eq!(life["request"].get(k), request.get(k), "{k}");
+    }
+    life.clone()
+}
+
+/// The row is on disk, Committed and with the request it is about to send, when that request leaves, to an endpoint and to a store; it
+/// holds its lane from then on.
+#[tokio::test(flavor = "multi_thread")]
+async fn at_request_row_written_committed_before_the_request_leaves() {
+    // the first request of all leaves inside the round, to the signer's endpoint
+    let (t, shelf, d) = Direct::world(true).await;
+    *d.no.lock().unwrap() = Some("PENDING");
+    let op = submitted(&t, true).await;
+    let (request, state) = (
+        d.seen.lock().unwrap()[0].clone(),
+        d.rows.lock().unwrap()[0].clone(),
+    );
+    assert!(request["pqzAuth"].is_object());
+    let life = written(&state, &op, &request);
+    assert_eq!(life["asked"][0]["puts"], json!({}), "no store is due");
+    assert_eq!((d.posts(), shelf.put.lock().unwrap().len()), (1, 0));
+
+    let (t, shelf) = offchain().await;
+    let op = submitted(&t, true).await;
+    let put = shelf.put.lock().unwrap().clone();
+    assert_eq!(put.len(), 1, "one request, to the one store");
+    let (row, state) = &put[0];
+    let life = written(state, &op, &row["request"]);
     assert!(life["request"].get("proof").is_none(), "the proof once");
     let put = &life["asked"][0]["puts"]["shelf"];
     assert_eq!(put["made"], false, "the put on the row before it is made");
@@ -344,6 +368,8 @@ struct Direct {
     /// a field of its verdict, changed
     edit: Mutex<Option<(String, Value)>>,
     seen: Mutex<Vec<Value>>,
+    /// `sdk.state` as each of them arrived
+    rows: Mutex<Vec<Value>>,
 }
 
 impl Direct {
@@ -354,13 +380,17 @@ impl Direct {
             no: Mutex::new(Some("STATEMENT_MISMATCH")),
             edit: Mutex::default(),
             seen: Mutex::default(),
+            rows: Mutex::default(),
         });
-        let of = d.clone();
+        let (of, disk) = (d.clone(), t.store.clone());
         let answer = move |m: &str, path: &str, body: &[u8]| {
             let r = match m {
                 "POST" => {
                     let r: Value = serde_json::from_slice(body).unwrap();
                     of.seen.lock().unwrap().push(r.clone());
+                    let now = disk.puts.lock().unwrap().last().cloned();
+                    let now = serde_json::from_slice(&now.unwrap()).unwrap();
+                    of.rows.lock().unwrap().push(now);
                     r
                 }
                 _ => {
