@@ -56,7 +56,72 @@ fn scan_finds_received_notes() {
     assert!(s.notes.is_empty() && s.kept.is_empty());
 }
 
-/// What a scan clears of the stack grows by the note, a few 32 KiB each: another's delivery two (the version's seed, its
+/// Zeroes the stack below its caller, or with `mark` leaves it non-zero.
+#[cfg(target_os = "linux")]
+#[inline(never)]
+fn stack_below(mark: u8) {
+    std::hint::black_box(&[mark; 128 * 1024]);
+}
+
+/// ML-KEM goes some 55 to 60 KiB down in a scan and in a payment KEM key: nothing of it is left there. The dead stack as the kernel
+/// sees it, from 8 KiB below this test (the frames that return after the clear) to 96, but for addresses of code: each clear leaves the
+/// return address of its own `memset` under what it cleared. A release build's figures alone: a debug build's own frames go deeper.
+#[cfg(target_os = "linux")]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "a release build's depths: cargo test --release"
+)]
+#[test]
+fn a_scan_and_a_kem_key_leave_nothing_on_the_stack() {
+    use std::os::unix::fs::FileExt;
+    let test = || {
+        let mem = std::fs::File::open("/proc/self/mem").unwrap();
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        let code: Vec<_> = maps
+            .lines()
+            .filter(|l| l.contains(" r-xp "))
+            .map(|l| {
+                let (from, to) = l.split_once(' ').unwrap().0.split_once('-').unwrap();
+                let at = |x| usize::from_str_radix(x, 16).unwrap();
+                at(from)..at(to)
+            })
+            .collect();
+        let mut below = vec![0u8; 88 * 1024];
+        let mut left = || {
+            let here = 0u8;
+            let here = std::ptr::from_ref(std::hint::black_box(&here)) as usize & !7;
+            mem.read_exact_at(&mut below, (here - 96 * 1024) as u64)
+                .unwrap();
+            // the deepest word that is neither zero nor an address of code, in bytes below here
+            below
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|w| u64::from_le_bytes(*w) as usize)
+                .position(|w| w != 0 && !code.iter().any(|c| c.contains(&w)))
+                .map(|at| 96 * 1024 - 8 * at)
+        };
+        let mut w = world();
+        w.pay(1, 1, false);
+        let (l, d, v) = (w.hist.leaves(), w.hist.deposits(), w.versions());
+        let pages = w.hist.pages(&l, &d, &v, &[], false);
+        let other = Wallet::generate().unwrap().0;
+        stack_below(0xa7);
+        assert_eq!(left(), Some(96 * 1024), "the control: a dead frame is seen");
+        let scan = || assert_eq!(w.payee.pool_scan(&pages).unwrap().notes.len(), 1);
+        let key = || drop(other.payment_kem_key([3; 32], 2, 9).unwrap());
+        let uses: [(&str, &dyn Fn()); 2] = [("a scan", &scan), ("a KEM key", &key)];
+        for (name, of) in uses {
+            stack_below(0);
+            of();
+            assert_eq!(left(), None, "after {name}");
+        }
+    };
+    let big = std::thread::Builder::new().stack_size(8 << 20);
+    big.spawn(test).unwrap().join().unwrap();
+}
+
+/// What a scan clears of the stack grows by the note, a few 64 KiB each: another's delivery two (the version's seed, its
 /// decapsulation), an own one those of its rebuild and entry too.
 #[cfg(feature = "vectors")]
 #[test]

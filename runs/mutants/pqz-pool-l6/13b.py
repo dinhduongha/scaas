@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 # Task 13, a released view key leaves nothing (CLI-UAL-0009, CLI-UAL-0010, CLI-SDK-0002): the stack cleared after a use of a secret, an
-# export that keeps no slot, an imported key wiped with its handle. The browser's rows build both wasm packages.
+# export that keeps no slot, an imported key wiped with its handle. The browser's row is 13js.py's.
 _STORE = "clients/ua-rs/src/wallet/store.rs"
 _SLOT = "clients/ua-rs/src/facade/pqz_pool/slot.rs"
 _VAULT = "clients/ua-rs/src/wallet/vault.rs"
@@ -12,7 +12,6 @@ def _ua(args):
     return cargo_test("clients/ua-rs", f"--no-default-features {args}", _F)
 
 
-_LEFT = f"cd {SDK}/bindings/js && CARGO_INCREMENTAL=0 bash run.sh --test-name-pattern='pqz: a released handle leaves no view key'"
 _KEEPS = _ua("--test pqz_pool_viewkey an_export_keeps_no_slot")
 _DROPPED = _ua("--test pqz_pool_viewkey a_dropped_import_is_wiped")
 _FORGET = _ua("--lib a_forgotten_secret_is_zero_dead")
@@ -21,16 +20,11 @@ _FITS = _ua("--lib a_clear_that_would_not_fit_takes_less")
 # release: a debug build keeps a write nothing reads
 _PLACES = _ua("--release --lib the_dead_stack_is_cleared_at_a_use")
 _WAYS = _ua("--release --lib the_dead_stack_is_cleared_after_each_way_into_a_wallet")
+_DEEP = _ua("--release --test pqz_pool_scan a_scan_and_a_kem_key_leave_nothing_on_the_stack")
 _OWNER = _ua("--test pqz_pool_lease a_secret_is_reached_through_the_helper_alone")
 
 TASKS["13b"] = [
     # 1. what outlives lock(): the dead frames of the crates below
-    (
-        "stack-left",
-        [(_STORE, "    match clear_size(lock, room()) {", "    match clear_size(lock, 0) {")],
-        _LEFT,
-        "a released handle leaves no view key",
-    ),
     ("use-not-cleared", [(_STORE, "    clear_stack(false);\n    r\n", "    r\n")], _PLACES, "after a use: with"),
     (
         "lease-end-not-cleared",
@@ -58,10 +52,16 @@ TASKS["13b"] = [
         "after a use: with",
     ),
     (
+        "clear-of-32-kib",
+        [(_STORE, "const AT_USE: usize = 64 * 1024;", "const AT_USE: usize = 32 * 1024;")],
+        _DEEP,
+        "after a scan",
+    ),
+    (
         "clear-that-does-not-fit",
         [(_STORE, "    } else if room >= AT_USE + SPARE {", "    } else if room >= AT_USE {")],
         _FITS,
-        "false 36863",
+        "false 69631",
     ),
     # 2. the export through a view slot, as it was
     (
