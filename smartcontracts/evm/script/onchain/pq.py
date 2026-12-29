@@ -164,10 +164,15 @@ def bal_ua(tok, who):
     return u(E.call(tok, E.cd("balanceOfUA(bytes32)", ["w"], who)))
 
 
+# the gas of an eth_call here: over the dearest entry asked, the taxed payment with a fee leg, an auditor and an envelope
+# (56.6 M regular + state, PqzTaxGas.t.sol, whose own bound this is), and under the block limit of the test chains
+CALL_GAS = 100_000_000
+
+
 def neg(frm, to, data, want, what):
     """A negative by eth_call: refused with `want` (hex): an error's whole data, or its selector alone."""
     try:
-        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
+        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(CALL_GAS)}, "latest"])
         got = "ran"
     except RuntimeError as e:
         got = str(e)
@@ -192,7 +197,7 @@ def lands(frm, to, data, what):
     """The positive control of the negatives built from one call: the call unchanged answers on the same node, asked as
     `neg` asks them, never sent. Its record names no selector: an eth_call is no call of the entry."""
     try:
-        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(50_000_000)}, "latest"])
+        _rpc0("eth_call", [{"from": frm, "to": to, "data": "0x" + data.hex(), "gas": hex(CALL_GAS)}, "latest"])
         got = ""
     except RuntimeError as e:
         got = f" (got {str(e)[:160]})"

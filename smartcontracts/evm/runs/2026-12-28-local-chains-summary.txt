@@ -1,0 +1,42 @@
+The on-chain run (script/onchain/matrix.sh) on the two local test chains, its first time there: 22781
+scaas-testnet-noprecompile (stock node, no PQ precompile) and 22780 scaas-testnet-pre (the PQZ and ML-DSA precompiles).
+Contracts of dev at f0ece7959; the commits below change scripts only. Set n2304-kmax4096. UNAUDITED contracts. Test keys only.
+Full logs and records are local. One chain up at a time; one matrix.sh call per group; t sends, n refusals, r reads and calls;
+peak = the step's own memory; head = the chain's block when the group started, on the state the groups above it left.
+
+chain | group | commit | rc | counts | time, peak | head
+22781 | deploy | 6f8875625 | 0 | t 151 | 375 s, 1,828 MiB | 14 (clean)
+22781 | pqzpool | 6f8875625 | 1 | t 202/202, n 110/110, r 160/160: all as expected, red by two lines of the script, fixed in 0076cc4e3 | 2,352 s, 312 MiB | after the deploy
+22781 | pqoff | 0076cc4e3 | 0 | t 293/293, n 29/29, r 1/1 | 3,116 s, 227 MiB | 575
+22781 | verifiers | 558b8c82f | 0 | r 83/83, n 90/90 | 5 s, 18 MiB | 1202
+22781 | pqzpool, whole again | 558b8c82f | 0 | t 201/201, n 110/110, r 160/160 (the sink key contract is at a fixed address, there since run 1: one send fewer) | 2,327 s, 298 MiB | 1208
+22781 | tokens | 558b8c82f | 1 | t 227, then cut: the host firewall dropped the packets to the node for 7 s; run again below | 2,291 s, 460 MiB | 1677
+22781 | tokens, whole again | 558b8c82f | 0 | t 552/552, n 13/13 | 5,563 s, 507 MiB | 2164
+22781 | gov | 558b8c82f | 0 | t 172/172, n 29/29, r 1/1 | 1,731 s, 450 MiB | 3279
+22781 | dex | 558b8c82f | 0 | t 121/121, n 16/16, r 1/1 | 1,219 s, 453 MiB | 3627
+22781 | liquidity | 558b8c82f | 0 | t 23/23, n 6/6 | 239 s, 461 MiB | 3873
+22781 | misc | 558b8c82f | 0 | t 108/108, n 30/30 | 1,090 s, 749 MiB | 3922
+22781 | zether | 558b8c82f | 0 | t 320/320, n 40/40, r 140/140 | 3,272 s, 711 MiB | 4141
+22781 | zetherpool | 558b8c82f | 0 | t 246/246, n 115/115, r 86/86 | 2,992 s, 791 MiB | 4797
+22781 | publicwraps | 558b8c82f | 0 | t 17/17, n 5/5 | 192 s, 602 MiB | 5397
+22781 | mldsaalt | 558b8c82f | 0 | t 40/40, n 5/5 | 40 s, 554 MiB | 5437
+22781 | pqchat | 558b8c82f | 0 | t 69/69, n 20/20, r 16/16 | 726 s, 607 MiB | 5446
+22781 | rescue | 558b8c82f | 0 | t 25/25, n 6/6 | 255 s, 438 MiB | 5592
+22781 | pqzkeys | 558b8c82f | 0 | t 436/436, n 3/3 | 4,386 s, 619 MiB | 5644
+22781 | wraplimits | 558b8c82f | - | stopped by hand after 54 sends; no result, run again below | - | 6522
+22781 | wraplimits, setup and p1 to p4 | a84573b29 | 0 | t 132/132, n 51/51; p5 and p6 (the decay 12 h and 24 h after p2) NOT RUN | 2,678 s, 642 MiB | 6703
+22781 | views | a84573b29 | 0 | 30,742 views called with zero arguments: 18,215 answered, 12,527 reverted. A coverage count: this step has no red for a revert | 74 s, 26 MiB | 7241
+22780 | deploy | 0076cc4e3 | 0 | t 152 | 1,576 s, 683 MiB | 6 (clean)
+22780 | pq | 0076cc4e3 | 1 | t 265/265, n 10/10, then stopped by the script at the taxed rows | 2,761 s, 294 MiB | 322
+22780 | pq, its taxed rows alone | 249daa25c | 0 | 135 records, 0 failed (kinds 12, 13, 4, 5) | - | 1098
+22780 | pqoff | 249daa25c | 0 | t 274/274, n 28/28, r 1/1 | 2,914 s, 220 MiB | 1311
+22780 | pqzpool | 249daa25c | 1 | t 629/629, n 441/441, r 718/718; one check red: the cache pass ran on the precompile wrappers (script) | 7,858 s, 428 MiB | 1897
+22780 | pqzpool, its cache pass alone | 558b8c82f | 0 | t 163/163, n 26/26, r 30/30 | 1,799 s | after pqzpool
+22780 | pqzpublicwraps | 558b8c82f | 0 | t 121/121 | 1,320 s, 216 MiB | 3833
+
+Containers of a chain, both nodes together: 0.8 to 1.1 GB on 22781, 1.3 to 1.7 GB on 22780.
+
+The whole matrix did not run on 22780: by the owner's word (2026-12-29) the matrix of the chain with the precompiles runs on the
+SCaaS testnet, at its reset. Not shown here, so first seen there: pq green in one call (its rows before the taxed ones and its
+taxed rows were green in two runs), pqzpool green in one call (its two passes were green in two runs), and every other group on
+22780.
