@@ -934,7 +934,7 @@ async fn tax_offer_reads_after_the_check() {
             &[
                 (2, terms(100_000, 0, 100_000, 0), false),
                 (3, terms(100_000, 0, 100_000, 0), true),
-                (1, terms(50_000, 0, 150_000, 0), false),
+                (1, terms(100_000, 0, 100_000, 0), false),
                 (4, terms(80_000, 0, 80_000, 0), true),
             ],
         );
@@ -2231,6 +2231,7 @@ fn tax_debug_shows_no_amount_and_no_reference() {
         price: Some("70000".into()),
         price_fixed: true,
         signed: false,
+        retired: vec![],
     };
     let compared = TaxSellerMatch {
         paid: false,

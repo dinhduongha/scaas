@@ -11,8 +11,7 @@ use super::zether_received::walk;
 use super::zether_tax::{num, w32};
 use crate::op::{evm, hex};
 use crate::tax::invoice::{
-    request, CheckedInvoice, InvoiceOffer, InvoiceReference, IssuedInvoice,
-    TaxInvoice,
+    request, CheckedInvoice, InvoiceOffer, InvoiceReference, IssuedInvoice, TaxInvoice,
 };
 use crate::tax::TaxLanding;
 use crate::{Sdk, SdkError};

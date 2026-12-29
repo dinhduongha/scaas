@@ -2087,11 +2087,13 @@ async fn ztax_offer_reads_after_the_check() {
     let check = |i: &IssuedInvoice, buyer: u32| {
         api.zether_tax_invoice_check("local".into(), hex(&ua(buyer)), i.clone())
     };
-    let offer = |i: &IssuedInvoice| {
-        api.zether_invoice_offer("local".into(), hex(&ua(BUYER)), i.clone())
-    };
+    let offer =
+        |i: &IssuedInvoice| api.zether_invoice_offer("local".into(), hex(&ua(BUYER)), i.clone());
     let set = |rows: &[(u8, u32, bool)]| {
-        let rows: Vec<_> = rows.iter().map(|(i, r, x)| (*i, terms_of(*r), *x)).collect();
+        let rows: Vec<_> = rows
+            .iter()
+            .map(|(i, r, x)| (*i, terms_of(*r), *x))
+            .collect();
         t.all(|c| set_classes(c, &rows));
     };
     let with = |f: &dyn Fn(&mut TaxInvoice)| {
@@ -2119,7 +2121,12 @@ async fn ztax_offer_reads_after_the_check() {
     }
     assert_eq!(t.requests(|_| true), 0, "nothing asked");
     // several classes, a retired one apart, in the token's order; nothing chosen
-    set(&[(2, 100_000, false), (3, 100_000, true), (1, 100_000, false), (4, 80_000, false)]);
+    set(&[
+        (2, 100_000, false),
+        (3, 100_000, true),
+        (1, 100_000, false),
+        (4, 80_000, false),
+    ]);
     // the first offer's may hold the session's own
     offer(&good).await.unwrap();
     t.forget();

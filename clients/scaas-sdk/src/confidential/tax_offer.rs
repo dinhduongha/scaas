@@ -138,7 +138,10 @@ pub(super) fn sign(
     invoice: TaxInvoice,
 ) -> Result<IssuedInvoice, SdkError> {
     let (chain_profile, chain_id, _) = evm(sdk, chain)?;
-    if !invoice.chain_uid.eq_ignore_ascii_case(&chain_profile.chain_uid) {
+    if !invoice
+        .chain_uid
+        .eq_ignore_ascii_case(&chain_profile.chain_uid)
+    {
         return Err(SdkError::QrTokenNotAllowed);
     }
     let q = request(&invoice, chain_id)?;
@@ -155,7 +158,6 @@ pub(super) fn sign(
         }
         #[cfg(feature = "pqz")]
         InvoiceSigner::Holder { key } => {
-            use scaas_ua::wallet::Signer as _;
             let (_, seed, account, index) = super::pqz::holder_ua(sdk, key)?;
             let KeyRef::Ua { kind, .. } = key else {
                 return Err(SdkError::Argument);

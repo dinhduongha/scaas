@@ -20,7 +20,10 @@ pub async fn fetch(
     let mut last = None;
     for i in 0..list.len() {
         told(i, 0);
-        match http.get_exact(list, i, None, len, None, |n| told(i, n)).await {
+        match http
+            .get_exact(list, i, None, len, None, |n| told(i, n))
+            .await
+        {
             Ok((b, h)) if h == *sha256 => return Ok(b),
             Ok(_) => {
                 tracing::warn!(endpoint = i, len, "file: another content; next source");

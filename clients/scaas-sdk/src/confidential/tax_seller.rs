@@ -78,7 +78,12 @@ async fn invoice(sdk: &Sdk, r: PqzTaxInvoiceRequest) -> Result<IssuedInvoice, Sd
     formed.map_err(|_| SdkError::QrMalformed)?;
     super::tax_offer::sold(sdk, &r.chain, &invoice, &TAX_KINDS).await?;
     match r.sign {
-        true => sign(sdk, &r.chain, &InvoiceSigner::Holder { key: r.signer }, invoice),
+        true => sign(
+            sdk,
+            &r.chain,
+            &InvoiceSigner::Holder { key: r.signer },
+            invoice,
+        ),
         false => Ok(IssuedInvoice {
             invoice,
             signed: None,
