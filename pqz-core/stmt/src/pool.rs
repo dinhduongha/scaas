@@ -1582,11 +1582,13 @@ mod tests {
         }
         for (i, x) in r.iter().enumerate() {
             assert!(!r[..i].contains(x), "row {i} repeated");
-            // op 17 under the tax pool ids only, every other op under the pool ids (PPX-0011)
-            let ids = if x.0 == OP_POOL_NOTE_OUT_TAX {
-                [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2]
-            } else {
-                [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2]
+            // op 17 under the tax pool ids only (PPX-0011), ops 20 to 22 under their own (SAU-0025), every other op under the
+            // pool ids
+            let ids = match x.0 {
+                17 => [PQZH_POOL_TAX_ID_MDS, PQZH_POOL_TAX_ID_P2],
+                20 | 21 => [PQZH_POOL_AUD2_ID_MDS, PQZH_POOL_AUD2_ID_P2],
+                22 => [PQZH_POOL_TAX_AUD2_ID_MDS, PQZH_POOL_TAX_AUD2_ID_P2],
+                _ => [PQZH_POOL_ID_MDS, PQZH_POOL_ID_P2],
             };
             assert!(ids.contains(&x.1), "row {i}: its op's ids");
         }
