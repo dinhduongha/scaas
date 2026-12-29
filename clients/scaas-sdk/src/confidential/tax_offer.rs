@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! What a seller's invoice comes to before anything of it is paid, one code for the two families (PTX-0015, CLI-SDK-0046,
-//! CLI-SDK-0047): the check that asks nothing, the offer behind it, the seller's own invoice under the buyer's rules and its
-//! payee's signature.
+//! CLI-SDK-0047): the check that asks nothing, the offer behind it, the seller's own invoice under the buyer's rules (its fields
+//! for both families, the token's terms for a PQZ token alone) and its payee's signature.
 //!
 //! The one read here names the token and nothing else of the invoice, and is made only for an invoice that passed the check. The
 //! token is the payee's word: a payee who names it in one invoice alone, and watches a node this wallet reads from, learns

@@ -315,8 +315,9 @@ impl super::Confidential {
 
     /// The seller's invoice of its account's UA: the price, the tax as a rate or an amount, a reference under a fresh salt. It
     /// states no class. It claims no check. Signed with the account's Zether key
-    /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. `QrMalformed`: fields
-    /// no invoice has.
+    /// where asked: an invoice without a signature is as good, the buyer's wallet shows that it is not signed. It refuses what
+    /// [`Self::zether_tax_invoice_check`] would of the fields, signed or not: `QrMalformed`, `QrExpired`. It asks no node, so the
+    /// token's own terms are not looked at here.
     pub async fn zether_tax_invoice(
         &self,
         r: ZetherTaxInvoiceRequest,
@@ -339,6 +340,7 @@ impl super::Confidential {
                     reference,
                     valid_until: r.valid_until,
                 };
+                crate::tax::invoice::fields(&invoice, sdk.now())?;
                 let formed = request(&invoice, chain_id)?.digest();
                 formed.map_err(|_| SdkError::QrMalformed)?;
                 if !r.sign {

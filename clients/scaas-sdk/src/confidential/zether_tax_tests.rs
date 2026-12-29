@@ -2007,6 +2007,19 @@ async fn ztax_invoice_signature_wallet_only() {
         valid_until: Some(now() + 60),
         sign: true,
     };
+    // what every buyer's wallet refuses is not made, with a signature or without
+    for sign in [true, false] {
+        let made = |f: fn(&mut ZetherTaxInvoiceRequest)| {
+            let mut q = ZetherTaxInvoiceRequest { sign, ..q.clone() };
+            f(&mut q);
+            api.zether_tax_invoice(q)
+        };
+        let late = made(|q| q.valid_until = Some(now() - 1)).await;
+        assert_eq!(code(late), "QrExpired", "a seller's late invoice, {sign}");
+        let rate = made(|q| q.tax_rate_ppm = Some(1_000_001)).await;
+        assert_eq!(code(rate), "QrMalformed", "over the whole price, {sign}");
+        assert!(made(|_| ()).await.is_ok(), "the control");
+    }
     let i = api.zether_tax_invoice(q.clone()).await.unwrap();
     assert_eq!(i.invoice.to, hex(&ua(SELLER)));
     t.forget();
