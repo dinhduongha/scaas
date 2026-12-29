@@ -1577,6 +1577,10 @@ public protocol AdminProtocol: AnyObject, Sendable {
     
     func powerSentences(bit: UInt16) async throws  -> [String]
     
+    func pqzAnonExclude(req: PqzAnonExclude) async throws  -> AnonExclusion
+    
+    func pqzAnonPostAspRoot(req: PqzAnonPostAspRoot) async throws  -> Prepared
+    
     func signPqzAuditorConsent(req: AuditorConsent) async throws  -> String
     
     func signRescueVault(req: RescueVault) async throws  -> SignedRescue
@@ -3041,6 +3045,40 @@ open func powerSentences(bit: UInt16)async throws  -> [String]  {
         )
 }
     
+open func pqzAnonExclude(req: PqzAnonExclude)async throws  -> AnonExclusion  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonExclude_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonExclusion_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonPostAspRoot(req: PqzAnonPostAspRoot)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonPostAspRoot_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
 open func signPqzAuditorConsent(req: AuditorConsent)async throws  -> String  {
     return
         try  await uniffiRustCallAsync(
@@ -3395,6 +3433,117 @@ public func FfiConverterTypeAnonReceive_lower(_ value: AnonReceive) -> UInt64 {
  */
 public protocol ConfidentialProtocol: AnyObject, Sendable {
     
+    func pqzAnonAuditExport(req: PqzAnonAuditRequest) async throws  -> Data
+    
+    func pqzAnonAuditImport(req: PqzAnonAuditRequest, exported: Data) async throws  -> PqzAnonAudit
+    
+    func pqzAnonAuditScan(req: PqzAnonAuditRequest) async throws  -> PqzAnonAudit
+    
+    func pqzAnonAvailability(chain: String, token: String) async throws  -> PqzAnonAvailability
+    
+    func pqzAnonCustodyAttest(req: PqzAnonCustodyAttest, from: PqzAnonViewKey?) async throws  -> PqzAnonCustodyAttested
+    
+    func pqzAnonCustodyCheck(req: PqzAnonCustodyCheck, from: PqzAnonViewKey?) async throws  -> PqzAnonCustody
+    
+    func pqzAnonDedicationsConfirm(req: AnonReceiveRequest, entries: [AnonDedication]) async throws  -> PqzAnonVersions
+    
+    func pqzAnonDepositComplete(req: PqzAnonScanRequest, depositNo: UInt64, validUntilBlock: UInt64, ownAccount: String?, ownLink: ConfirmPayerLink?) async throws  -> PqzAnonStepTwo
+    
+    func pqzAnonDepositHidden(req: PqzAnonDepositHidden) async throws  -> Prepared
+    
+    func pqzAnonDepositHiddenPropose(req: PqzAnonDepositHidden, told: Bool, from: PqzAnonViewKey?) async throws  -> PqzAnonGroupDepositHidden
+    
+    func pqzAnonDepositPublic(req: PqzAnonDepositPublic) async throws  -> Prepared
+    
+    func pqzAnonDepositPublicPropose(req: PqzAnonDepositPublic, told: Bool, from: PqzAnonViewKey?) async throws  -> PqzAnonGroupDepositPublic
+    
+    func pqzAnonImportOpening(req: PqzAnonScanRequest, opening: String) async throws  -> PqzAnonNote
+    
+    func pqzAnonLinkProof(req: PqzAnonScanRequest, nullifier: String) async throws  -> PqzAnonLinkAgain
+    
+    func pqzAnonNotes(req: PqzAnonScanRequest) async throws  -> PqzAnonNotes
+    
+    func pqzAnonPayeeTerms(chain: String, token: String, payee: AnonPayee) async throws  -> AnonPayeeTerms
+    
+    func pqzAnonPublishKem(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func pqzAnonPublishRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func pqzAnonPublishedRequest(chain: String, payee: String, token: String) async throws  -> String
+    
+    func pqzAnonRagequit(req: PqzAnonRagequit) async throws  -> Prepared
+    
+    func pqzAnonRagequitProve(req: PqzAnonRagequitProve) async throws  -> PqzAnonRagequitHandoff
+    
+    func pqzAnonRagequitSign(req: PqzAnonRagequitSign) async throws  -> Prepared
+    
+    func pqzAnonReceiveNext(req: AnonReceiveRequest, group: String) async throws  -> AnonReceive?
+    
+    func pqzAnonReceiveOwed(req: AnonReceiveRequest) async throws  -> [AnonOwed]
+    
+    func pqzAnonReceiveQuote(plan: AnonReceive) async throws  -> SubmitQuote?
+    
+    func pqzAnonReceiveResume(req: AnonReceiveRequest, group: String) async throws  -> AnonReceived?
+    
+    func pqzAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms: [AnonReceiveTerm]) async throws  -> AnonReceived
+    
+    func pqzAnonReplay(req: PqzAnonScanRequest) async throws  -> PqzAnonNotes
+    
+    func pqzAnonRequest(req: AnonReceiveRequest) async throws  -> AnonReceive
+    
+    func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff) async throws  -> PqzAnonRequestAuth
+    
+    func pqzAnonResendOpening(req: PqzAnonScanRequest, at: PqzAnonNoteId) async throws  -> String
+    
+    func pqzAnonScan(req: PqzAnonScanRequest) async throws  -> PqzAnonNotes
+    
+    func pqzAnonTaxConfirm(scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String) async throws 
+    
+    func pqzAnonTaxContinue(req: PqzAnonTaxContinue) async throws  -> PqzAnonTaxNext
+    
+    func pqzAnonTaxPay(review: PqzAnonTaxReview, oneDeposit: Bool) async throws  -> Prepared
+    
+    func pqzAnonTaxReread(scan: PqzAnonScanRequest, payment: String, payee: String, feePayee: String?) async throws  -> PqzTaxReread
+    
+    func pqzAnonTaxReview(req: PqzAnonTaxPay) async throws  -> PqzAnonTaxReview
+    
+    func pqzAnonVersions(req: AnonReceiveRequest) async throws  -> PqzAnonVersions
+    
+    func pqzAnonViewDedicationsConfirm(view: PqzAnonViewKey, entries: [AnonDedication]) async throws 
+    
+    func pqzAnonViewImportOpening(view: PqzAnonViewKey, token: String, opening: String) async throws  -> PqzAnonNote
+    
+    func pqzAnonViewKeyCheckConfirm(view: PqzAnonViewKey, check: String) async throws 
+    
+    func pqzAnonViewKeyExport(scope: PqzAnonViewScope, from: PqzAnonViewKey?, check: String) async throws  -> SecretBytes
+    
+    func pqzAnonViewKeyImport(bytes: SecretBytes, scope: PqzAnonViewScope, told: Bool) async throws  -> PqzAnonViewKey
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+    func pqzAnonViewKeyImportNotice(scope: PqzAnonViewScope) throws  -> String
+    
+    func pqzAnonViewKeyTerms(scope: PqzAnonViewScope, from: PqzAnonViewKey?) async throws  -> PqzAnonViewExport
+    
+    func pqzAnonViewNotes(view: PqzAnonViewKey, token: String) async throws  -> PqzAnonNotes
+    
+    func pqzAnonViewRequest(view: PqzAnonViewKey, token: String, version: UInt64, k: UInt32?, hiddenPayout: Bool) async throws  -> String
+    
+    func pqzAnonViewScan(view: PqzAnonViewKey, token: String, asp: PqzAnonAspLists?) async throws  -> PqzAnonNotes
+    
+    func pqzAnonWithdraw(req: PqzAnonWithdraw) async throws  -> Prepared
+    
+    func pqzAnonWithdrawNext(op: String, by: PqzAnonCarrier?) async throws  -> Prepared
+    
+    func pqzAnonWithdrawOwed(req: PqzAnonScanRequest, nullifier: String, by: PqzAnonOwedBy, validBlocks: UInt64) async throws  -> PqzAnonOwed
+    
+    func pqzAnonWithdrawRelayers(req: PqzAnonScanRequest, hidden: Bool) async throws  -> [PqzAnonRelayer]
+    
+    func pqzAnonWithdrawState(op: String) async throws  -> PqzAnonWithdrawState
+    
+    func pqzAuditRead(r: PqzAuditReadRequest) async throws  -> PqzAuditRead
+    
     func pqzBalance(r: PqzBalanceRequest) async throws  -> PqzBalance
     
     func pqzBalanceAll(r: PqzBalanceRequest) async throws  -> PqzBalanceAll
@@ -3635,6 +3784,919 @@ open class Confidential: ConfidentialProtocol, @unchecked Sendable {
 
     
 
+    
+open func pqzAnonAuditExport(req: PqzAnonAuditRequest)async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonAuditRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonAuditImport(req: PqzAnonAuditRequest, exported: Data)async throws  -> PqzAnonAudit  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonAuditRequest_lower(req),FfiConverterData.lower(exported)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonAudit_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonAuditScan(req: PqzAnonAuditRequest)async throws  -> PqzAnonAudit  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonAuditRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonAudit_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonAvailability(chain: String, token: String)async throws  -> PqzAnonAvailability  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonAvailability_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonCustodyAttest(req: PqzAnonCustodyAttest, from: PqzAnonViewKey?)async throws  -> PqzAnonCustodyAttested  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonCustodyAttest_lower(req),FfiConverterOptionTypePqzAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonCustodyAttested_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonCustodyCheck(req: PqzAnonCustodyCheck, from: PqzAnonViewKey?)async throws  -> PqzAnonCustody  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonCustodyCheck_lower(req),FfiConverterOptionTypePqzAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonCustody_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDedicationsConfirm(req: AnonReceiveRequest, entries: [AnonDedication])async throws  -> PqzAnonVersions  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterSequenceTypeAnonDedication.lower(entries)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonVersions_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDepositComplete(req: PqzAnonScanRequest, depositNo: UInt64, validUntilBlock: UInt64, ownAccount: String?, ownLink: ConfirmPayerLink?)async throws  -> PqzAnonStepTwo  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterUInt64.lower(depositNo),FfiConverterUInt64.lower(validUntilBlock),FfiConverterOptionString.lower(ownAccount),FfiConverterOptionTypeConfirmPayerLink.lower(ownLink)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonStepTwo_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDepositHidden(req: PqzAnonDepositHidden)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonDepositHidden_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDepositHiddenPropose(req: PqzAnonDepositHidden, told: Bool, from: PqzAnonViewKey?)async throws  -> PqzAnonGroupDepositHidden  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonDepositHidden_lower(req),FfiConverterBool.lower(told),FfiConverterOptionTypePqzAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonGroupDepositHidden_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDepositPublic(req: PqzAnonDepositPublic)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonDepositPublic_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonDepositPublicPropose(req: PqzAnonDepositPublic, told: Bool, from: PqzAnonViewKey?)async throws  -> PqzAnonGroupDepositPublic  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonDepositPublic_lower(req),FfiConverterBool.lower(told),FfiConverterOptionTypePqzAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonGroupDepositPublic_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonImportOpening(req: PqzAnonScanRequest, opening: String)async throws  -> PqzAnonNote  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterString.lower(opening)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonLinkProof(req: PqzAnonScanRequest, nullifier: String)async throws  -> PqzAnonLinkAgain  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterString.lower(nullifier)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonLinkAgain_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonNotes(req: PqzAnonScanRequest)async throws  -> PqzAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonPayeeTerms(chain: String, token: String, payee: AnonPayee)async throws  -> AnonPayeeTerms  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(token),FfiConverterTypeAnonPayee_lower(payee)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonPayeeTerms_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonPublishKem(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonPublishRequest(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonPublishedRequest(chain: String, payee: String, token: String)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(chain),FfiConverterString.lower(payee),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonRagequit(req: PqzAnonRagequit)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonRagequit_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonRagequitProve(req: PqzAnonRagequitProve)async throws  -> PqzAnonRagequitHandoff  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonRagequitProve_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonRagequitHandoff_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonRagequitSign(req: PqzAnonRagequitSign)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonRagequitSign_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReceiveNext(req: AnonReceiveRequest, group: String)async throws  -> AnonReceive?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterString.lower(group)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeAnonReceive.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReceiveOwed(req: AnonReceiveRequest)async throws  -> [AnonOwed]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypeAnonOwed.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReceiveQuote(plan: AnonReceive)async throws  -> SubmitQuote?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceive_lower(plan)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeSubmitQuote.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReceiveResume(req: AnonReceiveRequest, group: String)async throws  -> AnonReceived?  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req),FfiConverterString.lower(group)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterOptionTypeAnonReceived.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReceiveSubmit(plan: AnonReceive, quote: SubmitQuote?, terms: [AnonReceiveTerm])async throws  -> AnonReceived  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceive_lower(plan),FfiConverterOptionTypeSubmitQuote.lower(quote),FfiConverterSequenceTypeAnonReceiveTerm.lower(terms)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypeAnonReceived_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonReplay(req: PqzAnonScanRequest)async throws  -> PqzAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonRequest(req: AnonReceiveRequest)async throws  -> AnonReceive  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeAnonReceive_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonRequestAuth(req: PqzAnonScanRequest, handoff: PqzAnonHandoff)async throws  -> PqzAnonRequestAuth  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonHandoff_lower(handoff)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonRequestAuth_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonResendOpening(req: PqzAnonScanRequest, at: PqzAnonNoteId)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterTypePqzAnonNoteId_lower(at)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonScan(req: PqzAnonScanRequest)async throws  -> PqzAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonTaxConfirm(scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(scan),FfiConverterString.lower(payment),FfiConverterString.lower(payee),FfiConverterString.lower(confirm)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonTaxContinue(req: PqzAnonTaxContinue)async throws  -> PqzAnonTaxNext  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonTaxContinue_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonTaxNext_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonTaxPay(review: PqzAnonTaxReview, oneDeposit: Bool)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonTaxReview_lower(review),FfiConverterBool.lower(oneDeposit)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonTaxReread(scan: PqzAnonScanRequest, payment: String, payee: String, feePayee: String?)async throws  -> PqzTaxReread  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(scan),FfiConverterString.lower(payment),FfiConverterString.lower(payee),FfiConverterOptionString.lower(feePayee)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzTaxReread_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonTaxReview(req: PqzAnonTaxPay)async throws  -> PqzAnonTaxReview  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonTaxPay_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePqzAnonTaxReview_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonVersions(req: AnonReceiveRequest)async throws  -> PqzAnonVersions  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeAnonReceiveRequest_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonVersions_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewDedicationsConfirm(view: PqzAnonViewKey, entries: [AnonDedication])async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterSequenceTypeAnonDedication.lower(entries)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewImportOpening(view: PqzAnonViewKey, token: String, opening: String)async throws  -> PqzAnonNote  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterString.lower(token),FfiConverterString.lower(opening)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNote_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewKeyCheckConfirm(view: PqzAnonViewKey, check: String)async throws   {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterString.lower(check)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_void,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_void,
+            freeFunc: ffi_scaas_sdk_rust_future_free_void,
+            liftFunc: { $0 },
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewKeyExport(scope: PqzAnonViewScope, from: PqzAnonViewKey?, check: String)async throws  -> SecretBytes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewScope_lower(scope),FfiConverterOptionTypePqzAnonViewKey.lower(from),FfiConverterString.lower(check)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypeSecretBytes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewKeyImport(bytes: SecretBytes, scope: PqzAnonViewScope, told: Bool)async throws  -> PqzAnonViewKey  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypeSecretBytes_lower(bytes),FfiConverterTypePqzAnonViewScope_lower(scope),FfiConverterBool.lower(told)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePqzAnonViewKey_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+open func pqzAnonViewKeyImportNotice(scope: PqzAnonViewScope)throws  -> String  {
+    return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeSdkError_lift) {
+    uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(
+            self.uniffiCloneHandle(),
+        FfiConverterTypePqzAnonViewScope_lower(scope),$0
+    )
+})
+}
+    
+open func pqzAnonViewKeyTerms(scope: PqzAnonViewScope, from: PqzAnonViewKey?)async throws  -> PqzAnonViewExport  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewScope_lower(scope),FfiConverterOptionTypePqzAnonViewKey.lower(from)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonViewExport_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewNotes(view: PqzAnonViewKey, token: String)async throws  -> PqzAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterString.lower(token)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewRequest(view: PqzAnonViewKey, token: String, version: UInt64, k: UInt32?, hiddenPayout: Bool)async throws  -> String  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterString.lower(token),FfiConverterUInt64.lower(version),FfiConverterOptionUInt32.lower(k),FfiConverterBool.lower(hiddenPayout)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterString.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonViewScan(view: PqzAnonViewKey, token: String, asp: PqzAnonAspLists?)async throws  -> PqzAnonNotes  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonViewKey_lower(view),FfiConverterString.lower(token),FfiConverterOptionTypePqzAnonAspLists.lower(asp)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonNotes_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonWithdraw(req: PqzAnonWithdraw)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonWithdraw_lower(req)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonWithdrawNext(op: String, by: PqzAnonCarrier?)async throws  -> Prepared  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op),FfiConverterOptionTypePqzAnonCarrier.lower(by)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_u64,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_u64,
+            freeFunc: ffi_scaas_sdk_rust_future_free_u64,
+            liftFunc: FfiConverterTypePrepared_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonWithdrawOwed(req: PqzAnonScanRequest, nullifier: String, by: PqzAnonOwedBy, validBlocks: UInt64)async throws  -> PqzAnonOwed  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterString.lower(nullifier),FfiConverterTypePqzAnonOwedBy_lower(by),FfiConverterUInt64.lower(validBlocks)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonOwed_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonWithdrawRelayers(req: PqzAnonScanRequest, hidden: Bool)async throws  -> [PqzAnonRelayer]  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAnonScanRequest_lower(req),FfiConverterBool.lower(hidden)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterSequenceTypePqzAnonRelayer.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAnonWithdrawState(op: String)async throws  -> PqzAnonWithdrawState  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(
+                    self.uniffiCloneHandle(),
+                    FfiConverterString.lower(op)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAnonWithdrawState_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+open func pqzAuditRead(r: PqzAuditReadRequest)async throws  -> PqzAuditRead  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(
+                    self.uniffiCloneHandle(),
+                    FfiConverterTypePqzAuditReadRequest_lower(r)
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterTypePqzAuditRead_lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
     
 open func pqzBalance(r: PqzBalanceRequest)async throws  -> PqzBalance  {
     return
@@ -7433,9 +8495,313 @@ public func FfiConverterTypeOp_lower(_ value: Op) -> UInt64 {
 
 
 /**
+ * A link found and shown, nothing of it proved (opaque, of this process).
+ */
+public protocol PqzAnonLinkReviewProtocol: AnyObject, Sendable {
+    
+    /**
+     * What the item is and what handing it over shows, for the confirmation before the proof.
+     */
+    func fields()  -> [ReviewField]
+    
+    /**
+     * The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+     */
+    func prove() async throws  -> Data
+    
+}
+/**
+ * A link found and shown, nothing of it proved (opaque, of this process).
+ */
+open class PqzAnonLinkReview: PqzAnonLinkReviewProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_pqzanonlinkreview(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * What the item is and what handing it over shows, for the confirmation before the proof.
+     */
+open func fields() -> [ReviewField]  {
+    return try!  FfiConverterSequenceTypeReviewField.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+     */
+open func prove()async throws  -> Data  {
+    return
+        try  await uniffiRustCallAsync(
+            rustFutureFunc: {
+                uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(
+                    self.uniffiCloneHandle()
+                    
+                )
+            },
+            pollFunc: ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            completeFunc: ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            freeFunc: ffi_scaas_sdk_rust_future_free_rust_buffer,
+            liftFunc: FfiConverterData.lift,
+            errorHandler: FfiConverterTypeSdkError_lift
+        )
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonLinkReview: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = PqzAnonLinkReview
+
+    public static func lift(_ handle: UInt64) throws -> PqzAnonLinkReview {
+        return PqzAnonLinkReview(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: PqzAnonLinkReview) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonLinkReview {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PqzAnonLinkReview, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonLinkReview_lift(_ handle: UInt64) throws -> PqzAnonLinkReview {
+    return try FfiConverterTypePqzAnonLinkReview.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonLinkReview_lower(_ value: PqzAnonLinkReview) -> UInt64 {
+    return FfiConverterTypePqzAnonLinkReview.lower(value)
+}
+
+
+
+
+
+
+/**
+ * A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+ */
+public protocol PqzAnonTaxReviewProtocol: AnyObject, Sendable {
+    
+    /**
+     * Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+     */
+    func fields()  -> [ReviewField]
+    
+    /**
+     * Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+     */
+    func oneDeposit()  -> Bool
+    
+}
+/**
+ * A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+ */
+open class PqzAnonTaxReview: PqzAnonTaxReviewProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_scaas_sdk_fn_clone_pqzanontaxreview(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_scaas_sdk_fn_free_pqzanontaxreview(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+     */
+open func fields() -> [ReviewField]  {
+    return try!  FfiConverterSequenceTypeReviewField.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+     */
+open func oneDeposit() -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxReview: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = PqzAnonTaxReview
+
+    public static func lift(_ handle: UInt64) throws -> PqzAnonTaxReview {
+        return PqzAnonTaxReview(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: PqzAnonTaxReview) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxReview {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PqzAnonTaxReview, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxReview_lift(_ handle: UInt64) throws -> PqzAnonTaxReview {
+    return try FfiConverterTypePqzAnonTaxReview.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxReview_lower(_ value: PqzAnonTaxReview) -> UInt64 {
+    return FfiConverterTypePqzAnonTaxReview.lower(value)
+}
+
+
+
+
+
+
+/**
  * An imported view handle (opaque, of this process).
  */
 public protocol PqzAnonViewKeyProtocol: AnyObject, Sendable {
+    
+    func scope()  -> PqzAnonViewScope
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+    func shown()  -> PqzAnonViewImport
     
 }
 /**
@@ -7493,6 +8859,25 @@ open class PqzAnonViewKey: PqzAnonViewKeyProtocol, @unchecked Sendable {
 
     
 
+    
+open func scope() -> PqzAnonViewScope  {
+    return try!  FfiConverterTypePqzAnonViewScope_lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+open func shown() -> PqzAnonViewImport  {
+    return try!  FfiConverterTypePqzAnonViewImport_lift(try! rustCall() {
+    uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(
+            self.uniffiCloneHandle(),$0
+    )
+})
+}
     
 
     
@@ -20579,6 +21964,131 @@ public func FfiConverterTypePqzAnonAspLists_lower(_ value: PqzAnonAspLists) -> R
 
 
 /**
+ * One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+ */
+public struct PqzAnonAttempt: Equatable, Hashable {
+    /**
+     * the operation id its `submit` answered
+     */
+    public var op: String
+    /**
+     * the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+     */
+    public var entry: String
+    /**
+     * by a chain fact alone: whatever its relayer answers, it may land until its last block
+     */
+    public var state: OpState
+    /**
+     * `0x` + 40 hex; none: a continuation anyone may send
+     */
+    public var relayer: String?
+    public var fee: String
+    public var validUntilBlock: UInt64?
+    /**
+     * what its gateway reports of the job, its words: a hint that ends nothing
+     */
+    public var job: String?
+    public var jobReason: String?
+    /**
+     * the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+     */
+    public var amount: String?
+    public var change: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the operation id its `submit` answered
+         */op: String, 
+        /**
+         * the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+         */entry: String, 
+        /**
+         * by a chain fact alone: whatever its relayer answers, it may land until its last block
+         */state: OpState, 
+        /**
+         * `0x` + 40 hex; none: a continuation anyone may send
+         */relayer: String?, fee: String, validUntilBlock: UInt64?, 
+        /**
+         * what its gateway reports of the job, its words: a hint that ends nothing
+         */job: String?, jobReason: String?, 
+        /**
+         * the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+         */amount: String?, change: String?) {
+        self.op = op
+        self.entry = entry
+        self.state = state
+        self.relayer = relayer
+        self.fee = fee
+        self.validUntilBlock = validUntilBlock
+        self.job = job
+        self.jobReason = jobReason
+        self.amount = amount
+        self.change = change
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonAttempt: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonAttempt: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonAttempt {
+        return
+            try PqzAnonAttempt(
+                op: FfiConverterString.read(from: &buf), 
+                entry: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeOpState.read(from: &buf), 
+                relayer: FfiConverterOptionString.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf), 
+                validUntilBlock: FfiConverterOptionUInt64.read(from: &buf), 
+                job: FfiConverterOptionString.read(from: &buf), 
+                jobReason: FfiConverterOptionString.read(from: &buf), 
+                amount: FfiConverterOptionString.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonAttempt, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.op, into: &buf)
+        FfiConverterString.write(value.entry, into: &buf)
+        FfiConverterTypeOpState.write(value.state, into: &buf)
+        FfiConverterOptionString.write(value.relayer, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+        FfiConverterOptionUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterOptionString.write(value.job, into: &buf)
+        FfiConverterOptionString.write(value.jobReason, into: &buf)
+        FfiConverterOptionString.write(value.amount, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonAttempt_lift(_ buf: RustBuffer) throws -> PqzAnonAttempt {
+    return try FfiConverterTypePqzAnonAttempt.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonAttempt_lower(_ value: PqzAnonAttempt) -> RustBuffer {
+    return FfiConverterTypePqzAnonAttempt.lower(value)
+}
+
+
+/**
  * What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
  */
 public struct PqzAnonAudit: Equatable, Hashable {
@@ -20588,16 +22098,24 @@ public struct PqzAnonAudit: Equatable, Hashable {
     public var block: UInt64
     public var deposits: [PqzAnonAuditDeposit]
     public var spends: [PqzAnonAuditSpend]
+    /**
+     * what the key this audit used is exposed to, where the caller had to accept it
+     */
+    public var keyExposure: String?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
          * the final block the pages were read at
-         */block: UInt64, deposits: [PqzAnonAuditDeposit], spends: [PqzAnonAuditSpend]) {
+         */block: UInt64, deposits: [PqzAnonAuditDeposit], spends: [PqzAnonAuditSpend], 
+        /**
+         * what the key this audit used is exposed to, where the caller had to accept it
+         */keyExposure: String?) {
         self.block = block
         self.deposits = deposits
         self.spends = spends
+        self.keyExposure = keyExposure
     }
 
     
@@ -20618,7 +22136,8 @@ public struct FfiConverterTypePqzAnonAudit: FfiConverterRustBuffer {
             try PqzAnonAudit(
                 block: FfiConverterUInt64.read(from: &buf), 
                 deposits: FfiConverterSequenceTypePqzAnonAuditDeposit.read(from: &buf), 
-                spends: FfiConverterSequenceTypePqzAnonAuditSpend.read(from: &buf)
+                spends: FfiConverterSequenceTypePqzAnonAuditSpend.read(from: &buf), 
+                keyExposure: FfiConverterOptionString.read(from: &buf)
         )
     }
 
@@ -20626,6 +22145,7 @@ public struct FfiConverterTypePqzAnonAudit: FfiConverterRustBuffer {
         FfiConverterUInt64.write(value.block, into: &buf)
         FfiConverterSequenceTypePqzAnonAuditDeposit.write(value.deposits, into: &buf)
         FfiConverterSequenceTypePqzAnonAuditSpend.write(value.spends, into: &buf)
+        FfiConverterOptionString.write(value.keyExposure, into: &buf)
     }
 }
 
@@ -20741,7 +22261,8 @@ public func FfiConverterTypePqzAnonAuditDeposit_lower(_ value: PqzAnonAuditDepos
  */
 public struct PqzAnonAuditRequest: Equatable, Hashable {
     /**
-     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+     * `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
      */
     public var signer: KeyRef
     public var chain: String
@@ -20754,12 +22275,19 @@ public struct PqzAnonAuditRequest: Equatable, Hashable {
      * the evidence of every link before it is kept
      */
     public var fromBlock: UInt64
+    /**
+     * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+     * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+     * nothing on another token
+     */
+    public var acceptTokenKeyExposure: Bool
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
     public init(
         /**
-         * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+         * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+         * `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
          */signer: KeyRef, chain: String, 
         /**
          * `0x` + 40 hex
@@ -20767,11 +22295,17 @@ public struct PqzAnonAuditRequest: Equatable, Hashable {
         /**
          * on an `OFFCHAIN` token: the block its link transactions are looked for from, the token's first one, or a later one where
          * the evidence of every link before it is kept
-         */fromBlock: UInt64) {
+         */fromBlock: UInt64, 
+        /**
+         * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+         * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+         * nothing on another token
+         */acceptTokenKeyExposure: Bool) {
         self.signer = signer
         self.chain = chain
         self.token = token
         self.fromBlock = fromBlock
+        self.acceptTokenKeyExposure = acceptTokenKeyExposure
     }
 
     
@@ -20793,7 +22327,8 @@ public struct FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer {
                 signer: FfiConverterTypeKeyRef.read(from: &buf), 
                 chain: FfiConverterString.read(from: &buf), 
                 token: FfiConverterString.read(from: &buf), 
-                fromBlock: FfiConverterUInt64.read(from: &buf)
+                fromBlock: FfiConverterUInt64.read(from: &buf), 
+                acceptTokenKeyExposure: FfiConverterBool.read(from: &buf)
         )
     }
 
@@ -20802,6 +22337,7 @@ public struct FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer {
         FfiConverterString.write(value.chain, into: &buf)
         FfiConverterString.write(value.token, into: &buf)
         FfiConverterUInt64.write(value.fromBlock, into: &buf)
+        FfiConverterBool.write(value.acceptTokenKeyExposure, into: &buf)
     }
 }
 
@@ -20915,6 +22451,1166 @@ public func FfiConverterTypePqzAnonAuditSpend_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypePqzAnonAuditSpend_lower(_ value: PqzAnonAuditSpend) -> RustBuffer {
     return FfiConverterTypePqzAnonAuditSpend.lower(value)
+}
+
+
+/**
+ * What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+ */
+public struct PqzAnonAvailability: Equatable, Hashable {
+    public var available: Bool
+    /**
+     * the continuation that does not fit
+     */
+    public var entry: String?
+    /**
+     * where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+     */
+    public var quorum: UInt16?
+    /**
+     * no signer list the token accepts is reached from this configuration
+     */
+    public var unreached: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(available: Bool, 
+        /**
+         * the continuation that does not fit
+         */entry: String?, 
+        /**
+         * where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+         */quorum: UInt16?, 
+        /**
+         * no signer list the token accepts is reached from this configuration
+         */unreached: Bool) {
+        self.available = available
+        self.entry = entry
+        self.quorum = quorum
+        self.unreached = unreached
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonAvailability: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonAvailability: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonAvailability {
+        return
+            try PqzAnonAvailability(
+                available: FfiConverterBool.read(from: &buf), 
+                entry: FfiConverterOptionString.read(from: &buf), 
+                quorum: FfiConverterOptionUInt16.read(from: &buf), 
+                unreached: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonAvailability, into buf: inout [UInt8]) {
+        FfiConverterBool.write(value.available, into: &buf)
+        FfiConverterOptionString.write(value.entry, into: &buf)
+        FfiConverterOptionUInt16.write(value.quorum, into: &buf)
+        FfiConverterBool.write(value.unreached, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonAvailability_lift(_ buf: RustBuffer) throws -> PqzAnonAvailability {
+    return try FfiConverterTypePqzAnonAvailability.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonAvailability_lower(_ value: PqzAnonAvailability) -> RustBuffer {
+    return FfiConverterTypePqzAnonAvailability.lower(value)
+}
+
+
+/**
+ * What a cosigner is shown before it approves.
+ */
+public struct PqzAnonCustody: Equatable, Hashable {
+    public var role: UInt8
+    /**
+     * `None`: the version's member is not verified, and nothing is approved by default
+     */
+    public var member: String?
+    /**
+     * of a deposit: the payee the member attested; none: the group itself
+     */
+    public var payee: String?
+    public var spends: PqzAnonCustodian
+    public var recovers: PqzAnonCustodian
+    public var ragequits: PqzAnonCustodian
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(role: UInt8, 
+        /**
+         * `None`: the version's member is not verified, and nothing is approved by default
+         */member: String?, 
+        /**
+         * of a deposit: the payee the member attested; none: the group itself
+         */payee: String?, spends: PqzAnonCustodian, recovers: PqzAnonCustodian, ragequits: PqzAnonCustodian) {
+        self.role = role
+        self.member = member
+        self.payee = payee
+        self.spends = spends
+        self.recovers = recovers
+        self.ragequits = ragequits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonCustody: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustody: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustody {
+        return
+            try PqzAnonCustody(
+                role: FfiConverterUInt8.read(from: &buf), 
+                member: FfiConverterOptionString.read(from: &buf), 
+                payee: FfiConverterOptionString.read(from: &buf), 
+                spends: FfiConverterTypePqzAnonCustodian.read(from: &buf), 
+                recovers: FfiConverterTypePqzAnonCustodian.read(from: &buf), 
+                ragequits: FfiConverterTypePqzAnonCustodian.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonCustody, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.role, into: &buf)
+        FfiConverterOptionString.write(value.member, into: &buf)
+        FfiConverterOptionString.write(value.payee, into: &buf)
+        FfiConverterTypePqzAnonCustodian.write(value.spends, into: &buf)
+        FfiConverterTypePqzAnonCustodian.write(value.recovers, into: &buf)
+        FfiConverterTypePqzAnonCustodian.write(value.ragequits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustody_lift(_ buf: RustBuffer) throws -> PqzAnonCustody {
+    return try FfiConverterTypePqzAnonCustody.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustody_lower(_ value: PqzAnonCustody) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustody.lower(value)
+}
+
+
+/**
+ * `pqz_anon_custody_attest`.
+ */
+public struct PqzAnonCustodyAttest: Equatable, Hashable {
+    /**
+     * the open set that built the record
+     */
+    public var seed: String
+    /**
+     * the member's own key: a UA's or a native EVM one, of the same seed
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    public var msig: String
+    public var record: PqzAnonCustodyRecord
+    /**
+     * none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+     */
+    public var confirmed: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set that built the record
+         */seed: String, 
+        /**
+         * the member's own key: a UA's or a native EVM one, of the same seed
+         */key: KeyRef, chain: String, token: String, msig: String, record: PqzAnonCustodyRecord, 
+        /**
+         * none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+         */confirmed: String?) {
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.confirmed = confirmed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodyAttest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodyAttest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodyAttest {
+        return
+            try PqzAnonCustodyAttest(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                msig: FfiConverterString.read(from: &buf), 
+                record: FfiConverterTypePqzAnonCustodyRecord.read(from: &buf), 
+                confirmed: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonCustodyAttest, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterTypePqzAnonCustodyRecord.write(value.record, into: &buf)
+        FfiConverterOptionString.write(value.confirmed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttest_lift(_ buf: RustBuffer) throws -> PqzAnonCustodyAttest {
+    return try FfiConverterTypePqzAnonCustodyAttest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttest_lower(_ value: PqzAnonCustodyAttest) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodyAttest.lower(value)
+}
+
+
+/**
+ * `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+ */
+public struct PqzAnonCustodyAttestation: Equatable, Hashable {
+    public var msig: String
+    public var member: String
+    public var role: UInt8
+    public var recordDigest: String
+    public var signature: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(msig: String, member: String, role: UInt8, recordDigest: String, signature: String) {
+        self.msig = msig
+        self.member = member
+        self.role = role
+        self.recordDigest = recordDigest
+        self.signature = signature
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodyAttestation: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodyAttestation: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodyAttestation {
+        return
+            try PqzAnonCustodyAttestation(
+                msig: FfiConverterString.read(from: &buf), 
+                member: FfiConverterString.read(from: &buf), 
+                role: FfiConverterUInt8.read(from: &buf), 
+                recordDigest: FfiConverterString.read(from: &buf), 
+                signature: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonCustodyAttestation, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterString.write(value.member, into: &buf)
+        FfiConverterUInt8.write(value.role, into: &buf)
+        FfiConverterString.write(value.recordDigest, into: &buf)
+        FfiConverterString.write(value.signature, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttestation_lift(_ buf: RustBuffer) throws -> PqzAnonCustodyAttestation {
+    return try FfiConverterTypePqzAnonCustodyAttestation.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttestation_lower(_ value: PqzAnonCustodyAttestation) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodyAttestation.lower(value)
+}
+
+
+/**
+ * What [`Confidential::pqz_anon_custody_attest`] answers.
+ */
+public struct PqzAnonCustodyAttested: Equatable, Hashable {
+    /**
+     * JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+     */
+    public var shown: String
+    /**
+     * once `confirmed` was that text
+     */
+    public var attestation: PqzAnonCustodyAttestation?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+         */shown: String, 
+        /**
+         * once `confirmed` was that text
+         */attestation: PqzAnonCustodyAttestation?) {
+        self.shown = shown
+        self.attestation = attestation
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodyAttested: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodyAttested: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodyAttested {
+        return
+            try PqzAnonCustodyAttested(
+                shown: FfiConverterString.read(from: &buf), 
+                attestation: FfiConverterOptionTypePqzAnonCustodyAttestation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonCustodyAttested, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.shown, into: &buf)
+        FfiConverterOptionTypePqzAnonCustodyAttestation.write(value.attestation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttested_lift(_ buf: RustBuffer) throws -> PqzAnonCustodyAttested {
+    return try FfiConverterTypePqzAnonCustodyAttested.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyAttested_lower(_ value: PqzAnonCustodyAttested) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodyAttested.lower(value)
+}
+
+
+/**
+ * `pqz_anon_custody_check`.
+ */
+public struct PqzAnonCustodyCheck: Equatable, Hashable {
+    public var seed: String
+    public var chain: String
+    public var token: String
+    public var msig: String
+    /**
+     * the record this device is asked to approve, a deposit with the payee it is shown
+     */
+    public var record: PqzAnonCustodyRecord
+    public var attestation: PqzAnonCustodyAttestation
+    /**
+     * of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+     * request of the version is held to
+     */
+    public var approve: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(seed: String, chain: String, token: String, msig: String, 
+        /**
+         * the record this device is asked to approve, a deposit with the payee it is shown
+         */record: PqzAnonCustodyRecord, attestation: PqzAnonCustodyAttestation, 
+        /**
+         * of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+         * request of the version is held to
+         */approve: Bool) {
+        self.seed = seed
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.attestation = attestation
+        self.approve = approve
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodyCheck: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodyCheck: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodyCheck {
+        return
+            try PqzAnonCustodyCheck(
+                seed: FfiConverterString.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                msig: FfiConverterString.read(from: &buf), 
+                record: FfiConverterTypePqzAnonCustodyRecord.read(from: &buf), 
+                attestation: FfiConverterTypePqzAnonCustodyAttestation.read(from: &buf), 
+                approve: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonCustodyCheck, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.msig, into: &buf)
+        FfiConverterTypePqzAnonCustodyRecord.write(value.record, into: &buf)
+        FfiConverterTypePqzAnonCustodyAttestation.write(value.attestation, into: &buf)
+        FfiConverterBool.write(value.approve, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyCheck_lift(_ buf: RustBuffer) throws -> PqzAnonCustodyCheck {
+    return try FfiConverterTypePqzAnonCustodyCheck.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyCheck_lower(_ value: PqzAnonCustodyCheck) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodyCheck.lower(value)
+}
+
+
+/**
+ * A deposit's delivery, as the entry carries it.
+ */
+public struct PqzAnonDelivery: Equatable, Hashable {
+    public var kemScheme: UInt8
+    public var kemCt: String
+    public var sealedNote: String
+    public var creatorMemo: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(kemScheme: UInt8, kemCt: String, sealedNote: String, creatorMemo: String) {
+        self.kemScheme = kemScheme
+        self.kemCt = kemCt
+        self.sealedNote = sealedNote
+        self.creatorMemo = creatorMemo
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonDelivery: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonDelivery: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonDelivery {
+        return
+            try PqzAnonDelivery(
+                kemScheme: FfiConverterUInt8.read(from: &buf), 
+                kemCt: FfiConverterString.read(from: &buf), 
+                sealedNote: FfiConverterString.read(from: &buf), 
+                creatorMemo: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonDelivery, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.kemScheme, into: &buf)
+        FfiConverterString.write(value.kemCt, into: &buf)
+        FfiConverterString.write(value.sealedNote, into: &buf)
+        FfiConverterString.write(value.creatorMemo, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDelivery_lift(_ buf: RustBuffer) throws -> PqzAnonDelivery {
+    return try FfiConverterTypePqzAnonDelivery.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDelivery_lower(_ value: PqzAnonDelivery) -> RustBuffer {
+    return FfiConverterTypePqzAnonDelivery.lower(value)
+}
+
+
+/**
+ * `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+ */
+public struct PqzAnonDepositHidden: Equatable, Hashable {
+    /**
+     * the open set whose pool keys the note is of
+     */
+    public var seed: String
+    /**
+     * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+     */
+    public var key: KeyRef
+    public var keyVersion: UInt64
+    public var chain: String
+    public var token: String
+    public var amount: String
+    /**
+     * none: a deposit for oneself
+     */
+    public var payee: AnonPayee?
+    /**
+     * the payee's terms the person confirmed; with a payee alone
+     */
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * the nonce batch of the depositor's UA; none: 0
+     */
+    public var batch: String?
+    public var validUntilBlock: UInt64
+    public var envelope: Envelope
+    /**
+     * the user's own native account, a path only of the steps `own_steps` names
+     */
+    public var payer: KeyRef?
+    /**
+     * which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+     * step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+     * [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+     */
+    public var ownSteps: PqzAnonOwnSteps?
+    /**
+     * the confirmation that names that account, beside `own_steps`
+     */
+    public var ownLink: ConfirmPayerLink?
+    /**
+     * the app hands step 2 to a job-API submitter
+     */
+    public var submitter: Bool
+    /**
+     * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+     */
+    public var group: PqzAnonGroupDepositHidden?
+    /**
+     * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+     */
+    public var attestation: PqzAnonCustodyAttestation?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set whose pool keys the note is of
+         */seed: String, 
+        /**
+         * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+         */key: KeyRef, keyVersion: UInt64, chain: String, token: String, amount: String, 
+        /**
+         * none: a deposit for oneself
+         */payee: AnonPayee?, 
+        /**
+         * the payee's terms the person confirmed; with a payee alone
+         */confirmed: AnonPayeeTerms?, 
+        /**
+         * the nonce batch of the depositor's UA; none: 0
+         */batch: String?, validUntilBlock: UInt64, envelope: Envelope, 
+        /**
+         * the user's own native account, a path only of the steps `own_steps` names
+         */payer: KeyRef?, 
+        /**
+         * which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+         * step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+         * [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+         */ownSteps: PqzAnonOwnSteps?, 
+        /**
+         * the confirmation that names that account, beside `own_steps`
+         */ownLink: ConfirmPayerLink?, 
+        /**
+         * the app hands step 2 to a job-API submitter
+         */submitter: Bool, 
+        /**
+         * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+         */group: PqzAnonGroupDepositHidden?, 
+        /**
+         * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+         */attestation: PqzAnonCustodyAttestation?) {
+        self.seed = seed
+        self.key = key
+        self.keyVersion = keyVersion
+        self.chain = chain
+        self.token = token
+        self.amount = amount
+        self.payee = payee
+        self.confirmed = confirmed
+        self.batch = batch
+        self.validUntilBlock = validUntilBlock
+        self.envelope = envelope
+        self.payer = payer
+        self.ownSteps = ownSteps
+        self.ownLink = ownLink
+        self.submitter = submitter
+        self.group = group
+        self.attestation = attestation
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonDepositHidden: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonDepositHidden {
+        return
+            try PqzAnonDepositHidden(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                keyVersion: FfiConverterUInt64.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                batch: FfiConverterOptionString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                envelope: FfiConverterTypeEnvelope.read(from: &buf), 
+                payer: FfiConverterOptionTypeKeyRef.read(from: &buf), 
+                ownSteps: FfiConverterOptionTypePqzAnonOwnSteps.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf), 
+                submitter: FfiConverterBool.read(from: &buf), 
+                group: FfiConverterOptionTypePqzAnonGroupDepositHidden.read(from: &buf), 
+                attestation: FfiConverterOptionTypePqzAnonCustodyAttestation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonDepositHidden, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterUInt64.write(value.keyVersion, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.batch, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
+        FfiConverterOptionTypeKeyRef.write(value.payer, into: &buf)
+        FfiConverterOptionTypePqzAnonOwnSteps.write(value.ownSteps, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+        FfiConverterBool.write(value.submitter, into: &buf)
+        FfiConverterOptionTypePqzAnonGroupDepositHidden.write(value.group, into: &buf)
+        FfiConverterOptionTypePqzAnonCustodyAttestation.write(value.attestation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDepositHidden_lift(_ buf: RustBuffer) throws -> PqzAnonDepositHidden {
+    return try FfiConverterTypePqzAnonDepositHidden.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDepositHidden_lower(_ value: PqzAnonDepositHidden) -> RustBuffer {
+    return FfiConverterTypePqzAnonDepositHidden.lower(value)
+}
+
+
+/**
+ * `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+ */
+public struct PqzAnonDepositPublic: Equatable, Hashable {
+    /**
+     * the open set whose pool keys the note is of
+     */
+    public var seed: String
+    /**
+     * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    public var denomination: String
+    /**
+     * none: a deposit for oneself
+     */
+    public var payee: AnonPayee?
+    /**
+     * the payee's terms the person confirmed; with a payee alone
+     */
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * the nonce batch of the depositor's UA; none: 0
+     */
+    public var batch: String?
+    public var validUntilBlock: UInt64
+    /**
+     * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+     */
+    public var group: PqzAnonGroupDepositPublic?
+    /**
+     * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+     */
+    public var attestation: PqzAnonCustodyAttestation?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the open set whose pool keys the note is of
+         */seed: String, 
+        /**
+         * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+         */key: KeyRef, chain: String, token: String, denomination: String, 
+        /**
+         * none: a deposit for oneself
+         */payee: AnonPayee?, 
+        /**
+         * the payee's terms the person confirmed; with a payee alone
+         */confirmed: AnonPayeeTerms?, 
+        /**
+         * the nonce batch of the depositor's UA; none: 0
+         */batch: String?, validUntilBlock: UInt64, 
+        /**
+         * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+         */group: PqzAnonGroupDepositPublic?, 
+        /**
+         * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+         */attestation: PqzAnonCustodyAttestation?) {
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.denomination = denomination
+        self.payee = payee
+        self.confirmed = confirmed
+        self.batch = batch
+        self.validUntilBlock = validUntilBlock
+        self.group = group
+        self.attestation = attestation
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonDepositPublic: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonDepositPublic: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonDepositPublic {
+        return
+            try PqzAnonDepositPublic(
+                seed: FfiConverterString.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                denomination: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                batch: FfiConverterOptionString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                group: FfiConverterOptionTypePqzAnonGroupDepositPublic.read(from: &buf), 
+                attestation: FfiConverterOptionTypePqzAnonCustodyAttestation.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonDepositPublic, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.seed, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.denomination, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.batch, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterOptionTypePqzAnonGroupDepositPublic.write(value.group, into: &buf)
+        FfiConverterOptionTypePqzAnonCustodyAttestation.write(value.attestation, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDepositPublic_lift(_ buf: RustBuffer) throws -> PqzAnonDepositPublic {
+    return try FfiConverterTypePqzAnonDepositPublic.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonDepositPublic_lower(_ value: PqzAnonDepositPublic) -> RustBuffer {
+    return FfiConverterTypePqzAnonDepositPublic.lower(value)
+}
+
+
+/**
+ * `pqz_anon_exclude`: a deposit taken out of the association set, for good.
+ */
+public struct PqzAnonExclude: Equatable, Hashable {
+    /**
+     * the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+     * which sends the call itself
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    public var depositNo: UInt64
+    /**
+     * the issuer's own case reference, `0x` + 64 hex, not zero
+     */
+    public var reference: String
+    /**
+     * the router's lane, decimal; of no use to a native holder, as is `envelope`
+     */
+    public var batch: String
+    /**
+     * no fee: `fee` is 0
+     */
+    public var envelope: Envelope
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+         * which sends the call itself
+         */key: KeyRef, chain: String, token: String, depositNo: UInt64, 
+        /**
+         * the issuer's own case reference, `0x` + 64 hex, not zero
+         */reference: String, 
+        /**
+         * the router's lane, decimal; of no use to a native holder, as is `envelope`
+         */batch: String, 
+        /**
+         * no fee: `fee` is 0
+         */envelope: Envelope) {
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.depositNo = depositNo
+        self.reference = reference
+        self.batch = batch
+        self.envelope = envelope
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonExclude: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonExclude: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonExclude {
+        return
+            try PqzAnonExclude(
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                depositNo: FfiConverterUInt64.read(from: &buf), 
+                reference: FfiConverterString.read(from: &buf), 
+                batch: FfiConverterString.read(from: &buf), 
+                envelope: FfiConverterTypeEnvelope.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonExclude, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterUInt64.write(value.depositNo, into: &buf)
+        FfiConverterString.write(value.reference, into: &buf)
+        FfiConverterString.write(value.batch, into: &buf)
+        FfiConverterTypeEnvelope.write(value.envelope, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonExclude_lift(_ buf: RustBuffer) throws -> PqzAnonExclude {
+    return try FfiConverterTypePqzAnonExclude.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonExclude_lower(_ value: PqzAnonExclude) -> RustBuffer {
+    return FfiConverterTypePqzAnonExclude.lower(value)
+}
+
+
+/**
+ * What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+ */
+public struct PqzAnonGroupDepositHidden: Equatable, Hashable {
+    /**
+     * the nonce of the `msig` on the request's batch, decimal
+     */
+    public var nonce: String
+    /**
+     * the debit's statement and its proof
+     */
+    public var statement: String
+    public var proof: String
+    public var ownTag: String
+    /**
+     * the salt and the sealed memo; empty where the token's disclosure is by a bundle
+     */
+    public var memo: String
+    /**
+     * `0x` + 128 hex
+     */
+    public var commitment: String
+    public var delivery: PqzAnonDelivery
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the nonce of the `msig` on the request's batch, decimal
+         */nonce: String, 
+        /**
+         * the debit's statement and its proof
+         */statement: String, proof: String, ownTag: String, 
+        /**
+         * the salt and the sealed memo; empty where the token's disclosure is by a bundle
+         */memo: String, 
+        /**
+         * `0x` + 128 hex
+         */commitment: String, delivery: PqzAnonDelivery) {
+        self.nonce = nonce
+        self.statement = statement
+        self.proof = proof
+        self.ownTag = ownTag
+        self.memo = memo
+        self.commitment = commitment
+        self.delivery = delivery
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonGroupDepositHidden: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonGroupDepositHidden {
+        return
+            try PqzAnonGroupDepositHidden(
+                nonce: FfiConverterString.read(from: &buf), 
+                statement: FfiConverterString.read(from: &buf), 
+                proof: FfiConverterString.read(from: &buf), 
+                ownTag: FfiConverterString.read(from: &buf), 
+                memo: FfiConverterString.read(from: &buf), 
+                commitment: FfiConverterString.read(from: &buf), 
+                delivery: FfiConverterTypePqzAnonDelivery.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonGroupDepositHidden, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nonce, into: &buf)
+        FfiConverterString.write(value.statement, into: &buf)
+        FfiConverterString.write(value.proof, into: &buf)
+        FfiConverterString.write(value.ownTag, into: &buf)
+        FfiConverterString.write(value.memo, into: &buf)
+        FfiConverterString.write(value.commitment, into: &buf)
+        FfiConverterTypePqzAnonDelivery.write(value.delivery, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonGroupDepositHidden_lift(_ buf: RustBuffer) throws -> PqzAnonGroupDepositHidden {
+    return try FfiConverterTypePqzAnonGroupDepositHidden.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonGroupDepositHidden_lower(_ value: PqzAnonGroupDepositHidden) -> RustBuffer {
+    return FfiConverterTypePqzAnonGroupDepositHidden.lower(value)
+}
+
+
+/**
+ * What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+ */
+public struct PqzAnonGroupDepositPublic: Equatable, Hashable {
+    /**
+     * the nonce of the `msig` on the request's batch, decimal
+     */
+    public var nonce: String
+    public var salt: String
+    /**
+     * `0x` + 128 hex
+     */
+    public var precommitment: String
+    public var delivery: PqzAnonDelivery
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the nonce of the `msig` on the request's batch, decimal
+         */nonce: String, salt: String, 
+        /**
+         * `0x` + 128 hex
+         */precommitment: String, delivery: PqzAnonDelivery) {
+        self.nonce = nonce
+        self.salt = salt
+        self.precommitment = precommitment
+        self.delivery = delivery
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonGroupDepositPublic: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonGroupDepositPublic {
+        return
+            try PqzAnonGroupDepositPublic(
+                nonce: FfiConverterString.read(from: &buf), 
+                salt: FfiConverterString.read(from: &buf), 
+                precommitment: FfiConverterString.read(from: &buf), 
+                delivery: FfiConverterTypePqzAnonDelivery.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonGroupDepositPublic, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.nonce, into: &buf)
+        FfiConverterString.write(value.salt, into: &buf)
+        FfiConverterString.write(value.precommitment, into: &buf)
+        FfiConverterTypePqzAnonDelivery.write(value.delivery, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonGroupDepositPublic_lift(_ buf: RustBuffer) throws -> PqzAnonGroupDepositPublic {
+    return try FfiConverterTypePqzAnonGroupDepositPublic.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonGroupDepositPublic_lower(_ value: PqzAnonGroupDepositPublic) -> RustBuffer {
+    return FfiConverterTypePqzAnonGroupDepositPublic.lower(value)
 }
 
 
@@ -21242,6 +23938,649 @@ public func FfiConverterTypePqzAnonNotes_lower(_ value: PqzAnonNotes) -> RustBuf
 
 
 /**
+ * `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
+ */
+public struct PqzAnonPostAspRoot: Equatable, Hashable {
+    /**
+     * the pool's `aspUA`: a UA's key, or an `msig`
+     */
+    public var key: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * `0x` + 128 hex
+     */
+    public var root: String
+    public var batch: String?
+    public var validUntilBlock: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool's `aspUA`: a UA's key, or an `msig`
+         */key: KeyRef, chain: String, token: String, 
+        /**
+         * `0x` + 128 hex
+         */root: String, batch: String?, validUntilBlock: UInt64) {
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.root = root
+        self.batch = batch
+        self.validUntilBlock = validUntilBlock
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonPostAspRoot: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonPostAspRoot: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonPostAspRoot {
+        return
+            try PqzAnonPostAspRoot(
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                root: FfiConverterString.read(from: &buf), 
+                batch: FfiConverterOptionString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonPostAspRoot, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.root, into: &buf)
+        FfiConverterOptionString.write(value.batch, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonPostAspRoot_lift(_ buf: RustBuffer) throws -> PqzAnonPostAspRoot {
+    return try FfiConverterTypePqzAnonPostAspRoot.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonPostAspRoot_lower(_ value: PqzAnonPostAspRoot) -> RustBuffer {
+    return FfiConverterTypePqzAnonPostAspRoot.lower(value)
+}
+
+
+/**
+ * `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+ */
+public struct PqzAnonRagequit: Equatable, Hashable {
+    /**
+     * the depositor's pool; its `asp` stays empty
+     */
+    public var scan: PqzAnonScanRequest
+    /**
+     * the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+     * [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+     */
+    public var key: KeyRef
+    public var note: PqzAnonNoteId
+    /**
+     * the note's value the person confirmed
+     */
+    public var value: String
+    /**
+     * a credit of the depositor's own PQZ account, else public units
+     */
+    public var hidden: Bool
+    /**
+     * the blocks from the head to its `validUntilBlock`
+     */
+    public var validBlocks: UInt64
+    /**
+     * the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+     * depositor and this exit for good
+     */
+    public var ownAccount: String?
+    /**
+     * the confirmation that names that account
+     */
+    public var ownLink: ConfirmPayerLink?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the depositor's pool; its `asp` stays empty
+         */scan: PqzAnonScanRequest, 
+        /**
+         * the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+         * [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+         */key: KeyRef, note: PqzAnonNoteId, 
+        /**
+         * the note's value the person confirmed
+         */value: String, 
+        /**
+         * a credit of the depositor's own PQZ account, else public units
+         */hidden: Bool, 
+        /**
+         * the blocks from the head to its `validUntilBlock`
+         */validBlocks: UInt64, 
+        /**
+         * the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+         * depositor and this exit for good
+         */ownAccount: String?, 
+        /**
+         * the confirmation that names that account
+         */ownLink: ConfirmPayerLink?) {
+        self.scan = scan
+        self.key = key
+        self.note = note
+        self.value = value
+        self.hidden = hidden
+        self.validBlocks = validBlocks
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRagequit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRagequit: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRagequit {
+        return
+            try PqzAnonRagequit(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                note: FfiConverterTypePqzAnonNoteId.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf), 
+                hidden: FfiConverterBool.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRagequit, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterTypePqzAnonNoteId.write(value.note, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+        FfiConverterBool.write(value.hidden, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequit_lift(_ buf: RustBuffer) throws -> PqzAnonRagequit {
+    return try FfiConverterTypePqzAnonRagequit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequit_lower(_ value: PqzAnonRagequit) -> RustBuffer {
+    return FfiConverterTypePqzAnonRagequit.lower(value)
+}
+
+
+/**
+ * What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+ */
+public struct PqzAnonRagequitHandoff: Equatable, Hashable {
+    public var chainUid: String
+    public var token: String
+    public var depositor: String
+    public var depositNo: UInt64
+    public var leafIndex: UInt32
+    /**
+     * `0x` + 128 hex
+     */
+    public var nullifier: String
+    /**
+     * 1, the public one
+     */
+    public var payout: UInt8
+    public var amount: String
+    public var keyVersion: UInt64
+    public var salt: String
+    public var openingsHash: String
+    public var validUntilBlock: UInt64
+    public var proof: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(chainUid: String, token: String, depositor: String, depositNo: UInt64, leafIndex: UInt32, 
+        /**
+         * `0x` + 128 hex
+         */nullifier: String, 
+        /**
+         * 1, the public one
+         */payout: UInt8, amount: String, keyVersion: UInt64, salt: String, openingsHash: String, validUntilBlock: UInt64, proof: String) {
+        self.chainUid = chainUid
+        self.token = token
+        self.depositor = depositor
+        self.depositNo = depositNo
+        self.leafIndex = leafIndex
+        self.nullifier = nullifier
+        self.payout = payout
+        self.amount = amount
+        self.keyVersion = keyVersion
+        self.salt = salt
+        self.openingsHash = openingsHash
+        self.validUntilBlock = validUntilBlock
+        self.proof = proof
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRagequitHandoff: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRagequitHandoff: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRagequitHandoff {
+        return
+            try PqzAnonRagequitHandoff(
+                chainUid: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                depositor: FfiConverterString.read(from: &buf), 
+                depositNo: FfiConverterUInt64.read(from: &buf), 
+                leafIndex: FfiConverterUInt32.read(from: &buf), 
+                nullifier: FfiConverterString.read(from: &buf), 
+                payout: FfiConverterUInt8.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                keyVersion: FfiConverterUInt64.read(from: &buf), 
+                salt: FfiConverterString.read(from: &buf), 
+                openingsHash: FfiConverterString.read(from: &buf), 
+                validUntilBlock: FfiConverterUInt64.read(from: &buf), 
+                proof: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRagequitHandoff, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.chainUid, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.depositor, into: &buf)
+        FfiConverterUInt64.write(value.depositNo, into: &buf)
+        FfiConverterUInt32.write(value.leafIndex, into: &buf)
+        FfiConverterString.write(value.nullifier, into: &buf)
+        FfiConverterUInt8.write(value.payout, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterUInt64.write(value.keyVersion, into: &buf)
+        FfiConverterString.write(value.salt, into: &buf)
+        FfiConverterString.write(value.openingsHash, into: &buf)
+        FfiConverterUInt64.write(value.validUntilBlock, into: &buf)
+        FfiConverterString.write(value.proof, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitHandoff_lift(_ buf: RustBuffer) throws -> PqzAnonRagequitHandoff {
+    return try FfiConverterTypePqzAnonRagequitHandoff.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitHandoff_lower(_ value: PqzAnonRagequitHandoff) -> RustBuffer {
+    return FfiConverterTypePqzAnonRagequitHandoff.lower(value)
+}
+
+
+/**
+ * `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+ */
+public struct PqzAnonRagequitProve: Equatable, Hashable {
+    public var scan: PqzAnonScanRequest
+    public var note: PqzAnonNoteId
+    public var confirmed: PqzAnonRagequitTerms
+    public var validBlocks: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scan: PqzAnonScanRequest, note: PqzAnonNoteId, confirmed: PqzAnonRagequitTerms, validBlocks: UInt64) {
+        self.scan = scan
+        self.note = note
+        self.confirmed = confirmed
+        self.validBlocks = validBlocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRagequitProve: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRagequitProve: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRagequitProve {
+        return
+            try PqzAnonRagequitProve(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypePqzAnonNoteId.read(from: &buf), 
+                confirmed: FfiConverterTypePqzAnonRagequitTerms.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRagequitProve, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypePqzAnonNoteId.write(value.note, into: &buf)
+        FfiConverterTypePqzAnonRagequitTerms.write(value.confirmed, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitProve_lift(_ buf: RustBuffer) throws -> PqzAnonRagequitProve {
+    return try FfiConverterTypePqzAnonRagequitProve.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitProve_lower(_ value: PqzAnonRagequitProve) -> RustBuffer {
+    return FfiConverterTypePqzAnonRagequitProve.lower(value)
+}
+
+
+/**
+ * `pqz_anon_ragequit_sign`: the depositor's half.
+ */
+public struct PqzAnonRagequitSign: Equatable, Hashable {
+    /**
+     * the depositor's own pool
+     */
+    public var scan: PqzAnonScanRequest
+    public var key: KeyRef
+    public var handoff: PqzAnonRagequitHandoff
+    /**
+     * the value the depositor confirmed
+     */
+    public var value: String
+    /**
+     * as [`PqzAnonRagequit::own_account`]
+     */
+    public var ownAccount: String?
+    public var ownLink: ConfirmPayerLink?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the depositor's own pool
+         */scan: PqzAnonScanRequest, key: KeyRef, handoff: PqzAnonRagequitHandoff, 
+        /**
+         * the value the depositor confirmed
+         */value: String, 
+        /**
+         * as [`PqzAnonRagequit::own_account`]
+         */ownAccount: String?, ownLink: ConfirmPayerLink?) {
+        self.scan = scan
+        self.key = key
+        self.handoff = handoff
+        self.value = value
+        self.ownAccount = ownAccount
+        self.ownLink = ownLink
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRagequitSign: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRagequitSign: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRagequitSign {
+        return
+            try PqzAnonRagequitSign(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                key: FfiConverterTypeKeyRef.read(from: &buf), 
+                handoff: FfiConverterTypePqzAnonRagequitHandoff.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf), 
+                ownAccount: FfiConverterOptionString.read(from: &buf), 
+                ownLink: FfiConverterOptionTypeConfirmPayerLink.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRagequitSign, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypeKeyRef.write(value.key, into: &buf)
+        FfiConverterTypePqzAnonRagequitHandoff.write(value.handoff, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+        FfiConverterOptionString.write(value.ownAccount, into: &buf)
+        FfiConverterOptionTypeConfirmPayerLink.write(value.ownLink, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitSign_lift(_ buf: RustBuffer) throws -> PqzAnonRagequitSign {
+    return try FfiConverterTypePqzAnonRagequitSign.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitSign_lower(_ value: PqzAnonRagequitSign) -> RustBuffer {
+    return FfiConverterTypePqzAnonRagequitSign.lower(value)
+}
+
+
+/**
+ * What each side of a cooperative exit is shown and confirms (PQP-0114).
+ */
+public struct PqzAnonRagequitTerms: Equatable, Hashable {
+    /**
+     * the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+     */
+    public var depositor: String
+    /**
+     * the note's value
+     */
+    public var value: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+         */depositor: String, 
+        /**
+         * the note's value
+         */value: String) {
+        self.depositor = depositor
+        self.value = value
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRagequitTerms: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRagequitTerms: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRagequitTerms {
+        return
+            try PqzAnonRagequitTerms(
+                depositor: FfiConverterString.read(from: &buf), 
+                value: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRagequitTerms, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.depositor, into: &buf)
+        FfiConverterString.write(value.value, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitTerms_lift(_ buf: RustBuffer) throws -> PqzAnonRagequitTerms {
+    return try FfiConverterTypePqzAnonRagequitTerms.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRagequitTerms_lower(_ value: PqzAnonRagequitTerms) -> RustBuffer {
+    return FfiConverterTypePqzAnonRagequitTerms.lower(value)
+}
+
+
+/**
+ * What one relayer takes a withdraw for, each fee fixed by the first spend.
+ */
+public struct PqzAnonRelayer: Equatable, Hashable {
+    /**
+     * `0x` + 40 hex
+     */
+    public var relayer: String
+    /**
+     * `0x` + 64 hex
+     */
+    public var feeRecipient: String
+    public var fee: String
+    /**
+     * step B's; none: the payout has none
+     */
+    public var feeB: String?
+    /**
+     * the auditor link's; none: the token has none
+     */
+    public var feeL: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * `0x` + 40 hex
+         */relayer: String, 
+        /**
+         * `0x` + 64 hex
+         */feeRecipient: String, fee: String, 
+        /**
+         * step B's; none: the payout has none
+         */feeB: String?, 
+        /**
+         * the auditor link's; none: the token has none
+         */feeL: String?) {
+        self.relayer = relayer
+        self.feeRecipient = feeRecipient
+        self.fee = fee
+        self.feeB = feeB
+        self.feeL = feeL
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonRelayer: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonRelayer: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonRelayer {
+        return
+            try PqzAnonRelayer(
+                relayer: FfiConverterString.read(from: &buf), 
+                feeRecipient: FfiConverterString.read(from: &buf), 
+                fee: FfiConverterString.read(from: &buf), 
+                feeB: FfiConverterOptionString.read(from: &buf), 
+                feeL: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonRelayer, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.relayer, into: &buf)
+        FfiConverterString.write(value.feeRecipient, into: &buf)
+        FfiConverterString.write(value.fee, into: &buf)
+        FfiConverterOptionString.write(value.feeB, into: &buf)
+        FfiConverterOptionString.write(value.feeL, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRelayer_lift(_ buf: RustBuffer) throws -> PqzAnonRelayer {
+    return try FfiConverterTypePqzAnonRelayer.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonRelayer_lower(_ value: PqzAnonRelayer) -> RustBuffer {
+    return FfiConverterTypePqzAnonRelayer.lower(value)
+}
+
+
+/**
  * The five fields the submitter attaches to its job, with the job's name.
  */
 public struct PqzAnonRequestAuth: Equatable, Hashable {
@@ -21433,6 +24772,10 @@ public struct PqzAnonSpend: Equatable, Hashable {
      */
     public var hidden: Bool
     public var owes: PqzAnonOwes?
+    /**
+     * a payment with tax: whom it paid and what
+     */
+    public var tax: PqzAnonTaxPaid?
 
     // Default memberwise initializers are never public by default, so we
     // declare one manually.
@@ -21442,11 +24785,15 @@ public struct PqzAnonSpend: Equatable, Hashable {
          */nullifier: String, amount: PqzAnonAmount, 
         /**
          * the payout is hidden
-         */hidden: Bool, owes: PqzAnonOwes?) {
+         */hidden: Bool, owes: PqzAnonOwes?, 
+        /**
+         * a payment with tax: whom it paid and what
+         */tax: PqzAnonTaxPaid?) {
         self.nullifier = nullifier
         self.amount = amount
         self.hidden = hidden
         self.owes = owes
+        self.tax = tax
     }
 
     
@@ -21468,7 +24815,8 @@ public struct FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer {
                 nullifier: FfiConverterString.read(from: &buf), 
                 amount: FfiConverterTypePqzAnonAmount.read(from: &buf), 
                 hidden: FfiConverterBool.read(from: &buf), 
-                owes: FfiConverterOptionTypePqzAnonOwes.read(from: &buf)
+                owes: FfiConverterOptionTypePqzAnonOwes.read(from: &buf), 
+                tax: FfiConverterOptionTypePqzAnonTaxPaid.read(from: &buf)
         )
     }
 
@@ -21477,6 +24825,7 @@ public struct FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer {
         FfiConverterTypePqzAnonAmount.write(value.amount, into: &buf)
         FfiConverterBool.write(value.hidden, into: &buf)
         FfiConverterOptionTypePqzAnonOwes.write(value.owes, into: &buf)
+        FfiConverterOptionTypePqzAnonTaxPaid.write(value.tax, into: &buf)
     }
 }
 
@@ -21493,6 +24842,481 @@ public func FfiConverterTypePqzAnonSpend_lift(_ buf: RustBuffer) throws -> PqzAn
 #endif
 public func FfiConverterTypePqzAnonSpend_lower(_ value: PqzAnonSpend) -> RustBuffer {
     return FfiConverterTypePqzAnonSpend.lower(value)
+}
+
+
+/**
+ * The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+ */
+public struct PqzAnonTaxContinue: Equatable, Hashable {
+    public var scan: PqzAnonScanRequest
+    /**
+     * the nullifier step A spent
+     */
+    public var nullifier: String
+    public var payment: String
+    /**
+     * the seller, `0x` + 64 hex
+     */
+    public var payee: String
+    /**
+     * none: the sender that was confirmed
+     */
+    public var by: PqzAnonOwedBy?
+    /**
+     * the blocks from the head to its `validUntilBlock` where the confirmed one is past
+     */
+    public var validBlocks: UInt64
+    /**
+     * another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+     */
+    public var terms: PqzAnonTaxTerms?
+    /**
+     * pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+     */
+    public var untaxed: Bool
+    public var readWith: [String]
+    public var readAgreed: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(scan: PqzAnonScanRequest, 
+        /**
+         * the nullifier step A spent
+         */nullifier: String, payment: String, 
+        /**
+         * the seller, `0x` + 64 hex
+         */payee: String, 
+        /**
+         * none: the sender that was confirmed
+         */by: PqzAnonOwedBy?, 
+        /**
+         * the blocks from the head to its `validUntilBlock` where the confirmed one is past
+         */validBlocks: UInt64, 
+        /**
+         * another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+         */terms: PqzAnonTaxTerms?, 
+        /**
+         * pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+         */untaxed: Bool, readWith: [String], readAgreed: Bool) {
+        self.scan = scan
+        self.nullifier = nullifier
+        self.payment = payment
+        self.payee = payee
+        self.by = by
+        self.validBlocks = validBlocks
+        self.terms = terms
+        self.untaxed = untaxed
+        self.readWith = readWith
+        self.readAgreed = readAgreed
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonTaxContinue: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxContinue: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxContinue {
+        return
+            try PqzAnonTaxContinue(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                nullifier: FfiConverterString.read(from: &buf), 
+                payment: FfiConverterString.read(from: &buf), 
+                payee: FfiConverterString.read(from: &buf), 
+                by: FfiConverterOptionTypePqzAnonOwedBy.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                terms: FfiConverterOptionTypePqzAnonTaxTerms.read(from: &buf), 
+                untaxed: FfiConverterBool.read(from: &buf), 
+                readWith: FfiConverterSequenceString.read(from: &buf), 
+                readAgreed: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonTaxContinue, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterString.write(value.nullifier, into: &buf)
+        FfiConverterString.write(value.payment, into: &buf)
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterOptionTypePqzAnonOwedBy.write(value.by, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterOptionTypePqzAnonTaxTerms.write(value.terms, into: &buf)
+        FfiConverterBool.write(value.untaxed, into: &buf)
+        FfiConverterSequenceString.write(value.readWith, into: &buf)
+        FfiConverterBool.write(value.readAgreed, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxContinue_lift(_ buf: RustBuffer) throws -> PqzAnonTaxContinue {
+    return try FfiConverterTypePqzAnonTaxContinue.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxContinue_lower(_ value: PqzAnonTaxContinue) -> RustBuffer {
+    return FfiConverterTypePqzAnonTaxContinue.lower(value)
+}
+
+
+/**
+ * A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+ * ones this wallet's seed encrypts.
+ */
+public struct PqzAnonTaxPaid: Equatable, Hashable {
+    /**
+     * `0x` + 64 hex each
+     */
+    public var payee: String
+    public var taxAccount: String
+    /**
+     * `None`: no hidden fee
+     */
+    public var feePayee: String?
+    public var taxClass: UInt8
+    public var payId: String
+    /**
+     * decimal, in shielded units
+     */
+    public var amounts: PqzTaxSentAmounts
+    public var reference: TaxSentReference
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * `0x` + 64 hex each
+         */payee: String, taxAccount: String, 
+        /**
+         * `None`: no hidden fee
+         */feePayee: String?, taxClass: UInt8, payId: String, 
+        /**
+         * decimal, in shielded units
+         */amounts: PqzTaxSentAmounts, reference: TaxSentReference) {
+        self.payee = payee
+        self.taxAccount = taxAccount
+        self.feePayee = feePayee
+        self.taxClass = taxClass
+        self.payId = payId
+        self.amounts = amounts
+        self.reference = reference
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonTaxPaid: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxPaid: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxPaid {
+        return
+            try PqzAnonTaxPaid(
+                payee: FfiConverterString.read(from: &buf), 
+                taxAccount: FfiConverterString.read(from: &buf), 
+                feePayee: FfiConverterOptionString.read(from: &buf), 
+                taxClass: FfiConverterUInt8.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                amounts: FfiConverterTypePqzTaxSentAmounts.read(from: &buf), 
+                reference: FfiConverterTypeTaxSentReference.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonTaxPaid, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterString.write(value.taxAccount, into: &buf)
+        FfiConverterOptionString.write(value.feePayee, into: &buf)
+        FfiConverterUInt8.write(value.taxClass, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterTypePqzTaxSentAmounts.write(value.amounts, into: &buf)
+        FfiConverterTypeTaxSentReference.write(value.reference, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxPaid_lift(_ buf: RustBuffer) throws -> PqzAnonTaxPaid {
+    return try FfiConverterTypePqzAnonTaxPaid.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxPaid_lower(_ value: PqzAnonTaxPaid) -> RustBuffer {
+    return FfiConverterTypePqzAnonTaxPaid.lower(value)
+}
+
+
+/**
+ * A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+ */
+public struct PqzAnonTaxPay: Equatable, Hashable {
+    /**
+     * the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+     */
+    public var scan: PqzAnonScanRequest
+    public var note: PqzAnonNoteId
+    /**
+     * the live note's leaf as the note list showed it, as a withdraw's
+     */
+    public var position: UInt32
+    /**
+     * the caller's id of this payment, one for every try of it: the seller's side is read once under it
+     */
+    public var payment: String
+    public var terms: PqzAnonTaxTerms
+    /**
+     * who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+     */
+    public var by: PqzAnonCarrier
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * the change that payee receives, when the person chose it
+     */
+    public var change: String?
+    /**
+     * the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+     */
+    public var validBlocks: UInt64
+    public var afterBlocks: UInt64
+    /**
+     * other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+     */
+    public var readWith: [String]
+    /**
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     */
+    public var readAgreed: Bool
+    /**
+     * the operations `PayIdPaid` named, once the person saw them and goes on
+     */
+    public var paidConfirmed: [String]
+    /**
+     * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+     */
+    public var leastDeposits: UInt64?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+         */scan: PqzAnonScanRequest, note: PqzAnonNoteId, 
+        /**
+         * the live note's leaf as the note list showed it, as a withdraw's
+         */position: UInt32, 
+        /**
+         * the caller's id of this payment, one for every try of it: the seller's side is read once under it
+         */payment: String, terms: PqzAnonTaxTerms, 
+        /**
+         * who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+         */by: PqzAnonCarrier, 
+        /**
+         * under `CREATOR`: whom the change pays; none: the wallet itself
+         */payee: AnonPayee?, confirmed: AnonPayeeTerms?, 
+        /**
+         * the change that payee receives, when the person chose it
+         */change: String?, 
+        /**
+         * the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+         */validBlocks: UInt64, afterBlocks: UInt64, 
+        /**
+         * other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+         */readWith: [String], 
+        /**
+         * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+         */readAgreed: Bool, 
+        /**
+         * the operations `PayIdPaid` named, once the person saw them and goes on
+         */paidConfirmed: [String], 
+        /**
+         * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+         */leastDeposits: UInt64?) {
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.payment = payment
+        self.terms = terms
+        self.by = by
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.validBlocks = validBlocks
+        self.afterBlocks = afterBlocks
+        self.readWith = readWith
+        self.readAgreed = readAgreed
+        self.paidConfirmed = paidConfirmed
+        self.leastDeposits = leastDeposits
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonTaxPay: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxPay {
+        return
+            try PqzAnonTaxPay(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypePqzAnonNoteId.read(from: &buf), 
+                position: FfiConverterUInt32.read(from: &buf), 
+                payment: FfiConverterString.read(from: &buf), 
+                terms: FfiConverterTypePqzAnonTaxTerms.read(from: &buf), 
+                by: FfiConverterTypePqzAnonCarrier.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf), 
+                afterBlocks: FfiConverterUInt64.read(from: &buf), 
+                readWith: FfiConverterSequenceString.read(from: &buf), 
+                readAgreed: FfiConverterBool.read(from: &buf), 
+                paidConfirmed: FfiConverterSequenceString.read(from: &buf), 
+                leastDeposits: FfiConverterOptionUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonTaxPay, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypePqzAnonNoteId.write(value.note, into: &buf)
+        FfiConverterUInt32.write(value.position, into: &buf)
+        FfiConverterString.write(value.payment, into: &buf)
+        FfiConverterTypePqzAnonTaxTerms.write(value.terms, into: &buf)
+        FfiConverterTypePqzAnonCarrier.write(value.by, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+        FfiConverterUInt64.write(value.afterBlocks, into: &buf)
+        FfiConverterSequenceString.write(value.readWith, into: &buf)
+        FfiConverterBool.write(value.readAgreed, into: &buf)
+        FfiConverterSequenceString.write(value.paidConfirmed, into: &buf)
+        FfiConverterOptionUInt64.write(value.leastDeposits, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxPay_lift(_ buf: RustBuffer) throws -> PqzAnonTaxPay {
+    return try FfiConverterTypePqzAnonTaxPay.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxPay_lower(_ value: PqzAnonTaxPay) -> RustBuffer {
+    return FfiConverterTypePqzAnonTaxPay.lower(value)
+}
+
+
+/**
+ * What a taxed payment pays and says.
+ */
+public struct PqzAnonTaxTerms: Equatable, Hashable {
+    public var pay: PqzTaxPay
+    /**
+     * a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+     * named to the person
+     */
+    public var hiddenFee: PqzHiddenFee?
+    /**
+     * what that relayer asked, in shielded units: a hidden fee above it is warned of
+     */
+    public var quote: String?
+    public var reference: PqzTaxReference
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(pay: PqzTaxPay, 
+        /**
+         * a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+         * named to the person
+         */hiddenFee: PqzHiddenFee?, 
+        /**
+         * what that relayer asked, in shielded units: a hidden fee above it is warned of
+         */quote: String?, reference: PqzTaxReference) {
+        self.pay = pay
+        self.hiddenFee = hiddenFee
+        self.quote = quote
+        self.reference = reference
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonTaxTerms: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxTerms: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxTerms {
+        return
+            try PqzAnonTaxTerms(
+                pay: FfiConverterTypePqzTaxPay.read(from: &buf), 
+                hiddenFee: FfiConverterOptionTypePqzHiddenFee.read(from: &buf), 
+                quote: FfiConverterOptionString.read(from: &buf), 
+                reference: FfiConverterTypePqzTaxReference.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonTaxTerms, into buf: inout [UInt8]) {
+        FfiConverterTypePqzTaxPay.write(value.pay, into: &buf)
+        FfiConverterOptionTypePqzHiddenFee.write(value.hiddenFee, into: &buf)
+        FfiConverterOptionString.write(value.quote, into: &buf)
+        FfiConverterTypePqzTaxReference.write(value.reference, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxTerms_lift(_ buf: RustBuffer) throws -> PqzAnonTaxTerms {
+    return try FfiConverterTypePqzAnonTaxTerms.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxTerms_lower(_ value: PqzAnonTaxTerms) -> RustBuffer {
+    return FfiConverterTypePqzAnonTaxTerms.lower(value)
 }
 
 
@@ -21560,6 +25384,63 @@ public func FfiConverterTypePqzAnonVersion_lift(_ buf: RustBuffer) throws -> Pqz
 #endif
 public func FfiConverterTypePqzAnonVersion_lower(_ value: PqzAnonVersion) -> RustBuffer {
     return FfiConverterTypePqzAnonVersion.lower(value)
+}
+
+
+/**
+ * A UA's payment KEM versions and what each is for on one chain.
+ */
+public struct PqzAnonVersions: Equatable, Hashable {
+    public var versions: [PqzAnonVersion]
+    public var notice: AnonPaymentNotice
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(versions: [PqzAnonVersion], notice: AnonPaymentNotice) {
+        self.versions = versions
+        self.notice = notice
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonVersions: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonVersions: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonVersions {
+        return
+            try PqzAnonVersions(
+                versions: FfiConverterSequenceTypePqzAnonVersion.read(from: &buf), 
+                notice: FfiConverterTypeAnonPaymentNotice.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonVersions, into buf: inout [UInt8]) {
+        FfiConverterSequenceTypePqzAnonVersion.write(value.versions, into: &buf)
+        FfiConverterTypeAnonPaymentNotice.write(value.notice, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonVersions_lift(_ buf: RustBuffer) throws -> PqzAnonVersions {
+    return try FfiConverterTypePqzAnonVersions.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonVersions_lower(_ value: PqzAnonVersions) -> RustBuffer {
+    return FfiConverterTypePqzAnonVersions.lower(value)
 }
 
 
@@ -21829,6 +25710,583 @@ public func FfiConverterTypePqzAnonViewScope_lift(_ buf: RustBuffer) throws -> P
 #endif
 public func FfiConverterTypePqzAnonViewScope_lower(_ value: PqzAnonViewScope) -> RustBuffer {
     return FfiConverterTypePqzAnonViewScope.lower(value)
+}
+
+
+/**
+ * `pqz_anon_withdraw`: a payout of a note, the rest its change.
+ */
+public struct PqzAnonWithdraw: Equatable, Hashable {
+    /**
+     * the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+     */
+    public var scan: PqzAnonScanRequest
+    public var note: PqzAnonNoteId
+    /**
+     * the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+     * the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+     */
+    public var position: UInt32
+    public var payout: PqzAnonPayout
+    public var amount: String
+    public var by: PqzAnonCarrier
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    public var payee: AnonPayee?
+    public var confirmed: AnonPayeeTerms?
+    /**
+     * the change that payee receives, when the person chose it (PQP-0093)
+     */
+    public var change: String?
+    /**
+     * the blocks from the head to its `validUntilBlock`
+     */
+    public var validBlocks: UInt64
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+         */scan: PqzAnonScanRequest, note: PqzAnonNoteId, 
+        /**
+         * the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+         * the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+         */position: UInt32, payout: PqzAnonPayout, amount: String, by: PqzAnonCarrier, 
+        /**
+         * under `CREATOR`: whom the change pays; none: the wallet itself
+         */payee: AnonPayee?, confirmed: AnonPayeeTerms?, 
+        /**
+         * the change that payee receives, when the person chose it (PQP-0093)
+         */change: String?, 
+        /**
+         * the blocks from the head to its `validUntilBlock`
+         */validBlocks: UInt64) {
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.payout = payout
+        self.amount = amount
+        self.by = by
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.validBlocks = validBlocks
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonWithdraw: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonWithdraw {
+        return
+            try PqzAnonWithdraw(
+                scan: FfiConverterTypePqzAnonScanRequest.read(from: &buf), 
+                note: FfiConverterTypePqzAnonNoteId.read(from: &buf), 
+                position: FfiConverterUInt32.read(from: &buf), 
+                payout: FfiConverterTypePqzAnonPayout.read(from: &buf), 
+                amount: FfiConverterString.read(from: &buf), 
+                by: FfiConverterTypePqzAnonCarrier.read(from: &buf), 
+                payee: FfiConverterOptionTypeAnonPayee.read(from: &buf), 
+                confirmed: FfiConverterOptionTypeAnonPayeeTerms.read(from: &buf), 
+                change: FfiConverterOptionString.read(from: &buf), 
+                validBlocks: FfiConverterUInt64.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonWithdraw, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAnonScanRequest.write(value.scan, into: &buf)
+        FfiConverterTypePqzAnonNoteId.write(value.note, into: &buf)
+        FfiConverterUInt32.write(value.position, into: &buf)
+        FfiConverterTypePqzAnonPayout.write(value.payout, into: &buf)
+        FfiConverterString.write(value.amount, into: &buf)
+        FfiConverterTypePqzAnonCarrier.write(value.by, into: &buf)
+        FfiConverterOptionTypeAnonPayee.write(value.payee, into: &buf)
+        FfiConverterOptionTypeAnonPayeeTerms.write(value.confirmed, into: &buf)
+        FfiConverterOptionString.write(value.change, into: &buf)
+        FfiConverterUInt64.write(value.validBlocks, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonWithdraw_lift(_ buf: RustBuffer) throws -> PqzAnonWithdraw {
+    return try FfiConverterTypePqzAnonWithdraw.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonWithdraw_lower(_ value: PqzAnonWithdraw) -> RustBuffer {
+    return FfiConverterTypePqzAnonWithdraw.lower(value)
+}
+
+
+/**
+ * A withdraw over all its attempts (PQP-0116 "When an operation ends").
+ */
+public struct PqzAnonWithdrawState: Equatable, Hashable {
+    public var group: String
+    /**
+     * the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+     * owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+     * that its last attempt's, `InFlight` where none can land
+     */
+    public var state: OpState
+    /**
+     * the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+     */
+    public var owes: [String]
+    public var attempts: [PqzAnonAttempt]
+    /**
+     * a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+     */
+    public var dead: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(group: String, 
+        /**
+         * the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+         * owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+         * that its last attempt's, `InFlight` where none can land
+         */state: OpState, 
+        /**
+         * the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+         */owes: [String], attempts: [PqzAnonAttempt], 
+        /**
+         * a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+         */dead: Bool) {
+        self.group = group
+        self.state = state
+        self.owes = owes
+        self.attempts = attempts
+        self.dead = dead
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAnonWithdrawState: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonWithdrawState: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonWithdrawState {
+        return
+            try PqzAnonWithdrawState(
+                group: FfiConverterString.read(from: &buf), 
+                state: FfiConverterTypeOpState.read(from: &buf), 
+                owes: FfiConverterSequenceString.read(from: &buf), 
+                attempts: FfiConverterSequenceTypePqzAnonAttempt.read(from: &buf), 
+                dead: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAnonWithdrawState, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.group, into: &buf)
+        FfiConverterTypeOpState.write(value.state, into: &buf)
+        FfiConverterSequenceString.write(value.owes, into: &buf)
+        FfiConverterSequenceTypePqzAnonAttempt.write(value.attempts, into: &buf)
+        FfiConverterBool.write(value.dead, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonWithdrawState_lift(_ buf: RustBuffer) throws -> PqzAnonWithdrawState {
+    return try FfiConverterTypePqzAnonWithdrawState.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonWithdrawState_lower(_ value: PqzAnonWithdrawState) -> RustBuffer {
+    return FfiConverterTypePqzAnonWithdrawState.lower(value)
+}
+
+
+/**
+ * One leg of an entry.
+ */
+public struct PqzAuditLeg: Equatable, Hashable {
+    public var to: PqzAuditPaid
+    /**
+     * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+     */
+    public var amount: String?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(to: PqzAuditPaid, 
+        /**
+         * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+         */amount: String?) {
+        self.to = to
+        self.amount = amount
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAuditLeg: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditLeg {
+        return
+            try PqzAuditLeg(
+                to: FfiConverterTypePqzAuditPaid.read(from: &buf), 
+                amount: FfiConverterOptionString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAuditLeg, into buf: inout [UInt8]) {
+        FfiConverterTypePqzAuditPaid.write(value.to, into: &buf)
+        FfiConverterOptionString.write(value.amount, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditLeg_lift(_ buf: RustBuffer) throws -> PqzAuditLeg {
+    return try FfiConverterTypePqzAuditLeg.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditLeg_lower(_ value: PqzAuditLeg) -> RustBuffer {
+    return FfiConverterTypePqzAuditLeg.lower(value)
+}
+
+
+/**
+ * One balance entry as its recorded auditor reads it.
+ */
+public struct PqzAuditRead: Equatable, Hashable {
+    public var entryRef: String
+    public var fromUa: String
+    public var sendCounter: UInt64
+    public var entry: PqzAuditEntry
+    /**
+     * the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+     */
+    public var auditor: String
+    public var auditorEpoch: UInt64
+    public var keyVersion: UInt64
+    public var legs: [PqzAuditLeg]
+    /**
+     * of a payment with tax alone
+     */
+    public var tax: PqzAuditTax?
+    /**
+     * what the key this read used is exposed to, where the caller had to accept it
+     */
+    public var keyExposure: String?
+    /**
+     * the final block all of it was read at
+     */
+    public var block: UInt64
+    public var blockHash: String
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(entryRef: String, fromUa: String, sendCounter: UInt64, entry: PqzAuditEntry, 
+        /**
+         * the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+         */auditor: String, auditorEpoch: UInt64, keyVersion: UInt64, legs: [PqzAuditLeg], 
+        /**
+         * of a payment with tax alone
+         */tax: PqzAuditTax?, 
+        /**
+         * what the key this read used is exposed to, where the caller had to accept it
+         */keyExposure: String?, 
+        /**
+         * the final block all of it was read at
+         */block: UInt64, blockHash: String) {
+        self.entryRef = entryRef
+        self.fromUa = fromUa
+        self.sendCounter = sendCounter
+        self.entry = entry
+        self.auditor = auditor
+        self.auditorEpoch = auditorEpoch
+        self.keyVersion = keyVersion
+        self.legs = legs
+        self.tax = tax
+        self.keyExposure = keyExposure
+        self.block = block
+        self.blockHash = blockHash
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAuditRead: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditRead: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditRead {
+        return
+            try PqzAuditRead(
+                entryRef: FfiConverterString.read(from: &buf), 
+                fromUa: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf), 
+                entry: FfiConverterTypePqzAuditEntry.read(from: &buf), 
+                auditor: FfiConverterString.read(from: &buf), 
+                auditorEpoch: FfiConverterUInt64.read(from: &buf), 
+                keyVersion: FfiConverterUInt64.read(from: &buf), 
+                legs: FfiConverterSequenceTypePqzAuditLeg.read(from: &buf), 
+                tax: FfiConverterOptionTypePqzAuditTax.read(from: &buf), 
+                keyExposure: FfiConverterOptionString.read(from: &buf), 
+                block: FfiConverterUInt64.read(from: &buf), 
+                blockHash: FfiConverterString.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAuditRead, into buf: inout [UInt8]) {
+        FfiConverterString.write(value.entryRef, into: &buf)
+        FfiConverterString.write(value.fromUa, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+        FfiConverterTypePqzAuditEntry.write(value.entry, into: &buf)
+        FfiConverterString.write(value.auditor, into: &buf)
+        FfiConverterUInt64.write(value.auditorEpoch, into: &buf)
+        FfiConverterUInt64.write(value.keyVersion, into: &buf)
+        FfiConverterSequenceTypePqzAuditLeg.write(value.legs, into: &buf)
+        FfiConverterOptionTypePqzAuditTax.write(value.tax, into: &buf)
+        FfiConverterOptionString.write(value.keyExposure, into: &buf)
+        FfiConverterUInt64.write(value.block, into: &buf)
+        FfiConverterString.write(value.blockHash, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditRead_lift(_ buf: RustBuffer) throws -> PqzAuditRead {
+    return try FfiConverterTypePqzAuditRead.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditRead_lower(_ value: PqzAuditRead) -> RustBuffer {
+    return FfiConverterTypePqzAuditRead.lower(value)
+}
+
+
+/**
+ * One balance entry for its auditor to read, by its place alone.
+ */
+public struct PqzAuditReadRequest: Equatable, Hashable {
+    /**
+     * the auditor's UA key (`KeyRef::Ua`)
+     */
+    public var auditor: KeyRef
+    public var chain: String
+    public var token: String
+    /**
+     * the account that made the entry, and its send counter then
+     */
+    public var fromUa: String
+    public var sendCounter: UInt64
+    /**
+     * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+     * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+     * nothing on another token
+     */
+    public var acceptTokenKeyExposure: Bool
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(
+        /**
+         * the auditor's UA key (`KeyRef::Ua`)
+         */auditor: KeyRef, chain: String, token: String, 
+        /**
+         * the account that made the entry, and its send counter then
+         */fromUa: String, sendCounter: UInt64, 
+        /**
+         * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+         * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+         * nothing on another token
+         */acceptTokenKeyExposure: Bool) {
+        self.auditor = auditor
+        self.chain = chain
+        self.token = token
+        self.fromUa = fromUa
+        self.sendCounter = sendCounter
+        self.acceptTokenKeyExposure = acceptTokenKeyExposure
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAuditReadRequest: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditReadRequest: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditReadRequest {
+        return
+            try PqzAuditReadRequest(
+                auditor: FfiConverterTypeKeyRef.read(from: &buf), 
+                chain: FfiConverterString.read(from: &buf), 
+                token: FfiConverterString.read(from: &buf), 
+                fromUa: FfiConverterString.read(from: &buf), 
+                sendCounter: FfiConverterUInt64.read(from: &buf), 
+                acceptTokenKeyExposure: FfiConverterBool.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAuditReadRequest, into buf: inout [UInt8]) {
+        FfiConverterTypeKeyRef.write(value.auditor, into: &buf)
+        FfiConverterString.write(value.chain, into: &buf)
+        FfiConverterString.write(value.token, into: &buf)
+        FfiConverterString.write(value.fromUa, into: &buf)
+        FfiConverterUInt64.write(value.sendCounter, into: &buf)
+        FfiConverterBool.write(value.acceptTokenKeyExposure, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditReadRequest_lift(_ buf: RustBuffer) throws -> PqzAuditReadRequest {
+    return try FfiConverterTypePqzAuditReadRequest.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditReadRequest_lower(_ value: PqzAuditReadRequest) -> RustBuffer {
+    return FfiConverterTypePqzAuditReadRequest.lower(value)
+}
+
+
+/**
+ * The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+ * in this order.
+ */
+public struct PqzAuditTax: Equatable, Hashable {
+    public var taxClass: UInt8
+    public var payee: String
+    public var taxAccount: String
+    /**
+     * `None`: no hidden fee
+     */
+    public var feePayee: String?
+    public var payId: String
+    /**
+     * `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+     */
+    public var reference: InvoiceReference?
+
+    // Default memberwise initializers are never public by default, so we
+    // declare one manually.
+    public init(taxClass: UInt8, payee: String, taxAccount: String, 
+        /**
+         * `None`: no hidden fee
+         */feePayee: String?, payId: String, 
+        /**
+         * `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+         */reference: InvoiceReference?) {
+        self.taxClass = taxClass
+        self.payee = payee
+        self.taxAccount = taxAccount
+        self.feePayee = feePayee
+        self.payId = payId
+        self.reference = reference
+    }
+
+    
+
+    
+}
+
+#if compiler(>=6)
+extension PqzAuditTax: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditTax: FfiConverterRustBuffer {
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditTax {
+        return
+            try PqzAuditTax(
+                taxClass: FfiConverterUInt8.read(from: &buf), 
+                payee: FfiConverterString.read(from: &buf), 
+                taxAccount: FfiConverterString.read(from: &buf), 
+                feePayee: FfiConverterOptionString.read(from: &buf), 
+                payId: FfiConverterString.read(from: &buf), 
+                reference: FfiConverterOptionTypeInvoiceReference.read(from: &buf)
+        )
+    }
+
+    public static func write(_ value: PqzAuditTax, into buf: inout [UInt8]) {
+        FfiConverterUInt8.write(value.taxClass, into: &buf)
+        FfiConverterString.write(value.payee, into: &buf)
+        FfiConverterString.write(value.taxAccount, into: &buf)
+        FfiConverterOptionString.write(value.feePayee, into: &buf)
+        FfiConverterString.write(value.payId, into: &buf)
+        FfiConverterOptionTypeInvoiceReference.write(value.reference, into: &buf)
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditTax_lift(_ buf: RustBuffer) throws -> PqzAuditTax {
+    return try FfiConverterTypePqzAuditTax.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditTax_lower(_ value: PqzAuditTax) -> RustBuffer {
+    return FfiConverterTypePqzAuditTax.lower(value)
 }
 
 
@@ -47154,9 +51612,11 @@ public enum PqzAnonAuditAmount: Equatable, Hashable {
      */
     case notThisKey
     /**
-     * this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
+     * a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+     * to none; and the payment's public words with its reference
      */
-    case noRead
+    case taxed(legs: [PqzAuditLeg], tax: PqzAuditTax
+    )
     /**
      * this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
      */
@@ -47194,7 +51654,8 @@ public struct FfiConverterTypePqzAnonAuditAmount: FfiConverterRustBuffer {
         
         case 5: return .notThisKey
         
-        case 6: return .noRead
+        case 6: return .taxed(legs: try FfiConverterSequenceTypePqzAuditLeg.read(from: &buf), tax: try FfiConverterTypePqzAuditTax.read(from: &buf)
+        )
         
         case 7: return .refused
         
@@ -47228,9 +51689,11 @@ public struct FfiConverterTypePqzAnonAuditAmount: FfiConverterRustBuffer {
             writeInt(&buf, Int32(5))
         
         
-        case .noRead:
+        case let .taxed(legs,tax):
             writeInt(&buf, Int32(6))
-        
+            FfiConverterSequenceTypePqzAuditLeg.write(legs, into: &buf)
+            FfiConverterTypePqzAuditTax.write(tax, into: &buf)
+            
         
         case .refused:
             writeInt(&buf, Int32(7))
@@ -47415,6 +51878,299 @@ public func FfiConverterTypePqzAnonAuditLink_lower(_ value: PqzAnonAuditLink) ->
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * Who sends the first spend.
+ */
+
+public enum PqzAnonCarrier: Equatable, Hashable {
+    
+    /**
+     * one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+     */
+    case relayer(relayer: PqzAnonRelayer
+    )
+    /**
+     * the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+     */
+    case own(account: String, linked: Bool, feeB: String?, feeL: String?
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonCarrier: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCarrier: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonCarrier
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCarrier {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .relayer(relayer: try FfiConverterTypePqzAnonRelayer.read(from: &buf)
+        )
+        
+        case 2: return .own(account: try FfiConverterString.read(from: &buf), linked: try FfiConverterBool.read(from: &buf), feeB: try FfiConverterOptionString.read(from: &buf), feeL: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonCarrier, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .relayer(relayer):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypePqzAnonRelayer.write(relayer, into: &buf)
+            
+        
+        case let .own(account,linked,feeB,feeL):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(account, into: &buf)
+            FfiConverterBool.write(linked, into: &buf)
+            FfiConverterOptionString.write(feeB, into: &buf)
+            FfiConverterOptionString.write(feeL, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCarrier_lift(_ buf: RustBuffer) throws -> PqzAnonCarrier {
+    return try FfiConverterTypePqzAnonCarrier.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCarrier_lower(_ value: PqzAnonCarrier) -> RustBuffer {
+    return FfiConverterTypePqzAnonCarrier.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Who a verified role lets do what.
+ */
+
+public enum PqzAnonCustodian: Equatable, Hashable {
+    
+    /**
+     * the attested member alone, with its own seed
+     */
+    case member
+    /**
+     * the payee of the deposit
+     */
+    case payee
+    /**
+     * the `msig`, by its threshold
+     */
+    case group
+    /**
+     * the record is no deposit
+     */
+    case nobody
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodian: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodian: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonCustodian
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodian {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .member
+        
+        case 2: return .payee
+        
+        case 3: return .group
+        
+        case 4: return .nobody
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonCustodian, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .member:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .payee:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .group:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .nobody:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodian_lift(_ buf: RustBuffer) throws -> PqzAnonCustodian {
+    return try FfiConverterTypePqzAnonCustodian.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodian_lower(_ value: PqzAnonCustodian) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodian.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
+ * published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+ */
+
+public enum PqzAnonCustodyRecord: Equatable, Hashable {
+    
+    /**
+     * the deposit as its members prepare it, its `group` set: what the building member's wallet made
+     */
+    case depositPublic(deposit: PqzAnonDepositPublic
+    )
+    /**
+     * the same of a hidden one
+     */
+    case depositHidden(deposit: PqzAnonDepositHidden
+    )
+    case kemVersion(version: UInt64, kemPk: String, kemPkHash: String
+    )
+    case request(seq: UInt32, kemVersion: UInt64, 
+        /**
+         * the record's own word: the key's hash, or zero
+         */kemPkHash: String, k: UInt32, aK: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonCustodyRecord: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonCustodyRecord: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonCustodyRecord
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonCustodyRecord {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .depositPublic(deposit: try FfiConverterTypePqzAnonDepositPublic.read(from: &buf)
+        )
+        
+        case 2: return .depositHidden(deposit: try FfiConverterTypePqzAnonDepositHidden.read(from: &buf)
+        )
+        
+        case 3: return .kemVersion(version: try FfiConverterUInt64.read(from: &buf), kemPk: try FfiConverterString.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 4: return .request(seq: try FfiConverterUInt32.read(from: &buf), kemVersion: try FfiConverterUInt64.read(from: &buf), kemPkHash: try FfiConverterString.read(from: &buf), k: try FfiConverterUInt32.read(from: &buf), aK: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonCustodyRecord, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .depositPublic(deposit):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypePqzAnonDepositPublic.write(deposit, into: &buf)
+            
+        
+        case let .depositHidden(deposit):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypePqzAnonDepositHidden.write(deposit, into: &buf)
+            
+        
+        case let .kemVersion(version,kemPk,kemPkHash):
+            writeInt(&buf, Int32(3))
+            FfiConverterUInt64.write(version, into: &buf)
+            FfiConverterString.write(kemPk, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            
+        
+        case let .request(seq,kemVersion,kemPkHash,k,aK):
+            writeInt(&buf, Int32(4))
+            FfiConverterUInt32.write(seq, into: &buf)
+            FfiConverterUInt64.write(kemVersion, into: &buf)
+            FfiConverterString.write(kemPkHash, into: &buf)
+            FfiConverterUInt32.write(k, into: &buf)
+            FfiConverterString.write(aK, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyRecord_lift(_ buf: RustBuffer) throws -> PqzAnonCustodyRecord {
+    return try FfiConverterTypePqzAnonCustodyRecord.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonCustodyRecord_lower(_ value: PqzAnonCustodyRecord) -> RustBuffer {
+    return FfiConverterTypePqzAnonCustodyRecord.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * The exit a note's state names.
  */
 
@@ -47495,6 +52251,85 @@ public func FfiConverterTypePqzAnonExit_lift(_ buf: RustBuffer) throws -> PqzAno
 #endif
 public func FfiConverterTypePqzAnonExit_lower(_ value: PqzAnonExit) -> RustBuffer {
     return FfiConverterTypePqzAnonExit.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A landed link to be proved again.
+ */
+
+public enum PqzAnonLinkAgain {
+    
+    /**
+     * the scan was not given the auditor's key at the recorded version yet: after a later one
+     */
+    case waits
+    /**
+     * shown, nothing proved
+     */
+    case ready(review: PqzAnonLinkReview
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonLinkAgain: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonLinkAgain: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonLinkAgain
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonLinkAgain {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .waits
+        
+        case 2: return .ready(review: try FfiConverterTypePqzAnonLinkReview.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonLinkAgain, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .waits:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .ready(review):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypePqzAnonLinkReview.write(review, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonLinkAgain_lift(_ buf: RustBuffer) throws -> PqzAnonLinkAgain {
+    return try FfiConverterTypePqzAnonLinkAgain.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonLinkAgain_lower(_ value: PqzAnonLinkAgain) -> RustBuffer {
+    return FfiConverterTypePqzAnonLinkAgain.lower(value)
 }
 
 
@@ -47840,6 +52675,302 @@ public func FfiConverterTypePqzAnonNoteState_lower(_ value: PqzAnonNoteState) ->
 // Note that we don't yet support `indirect` for enums.
 // See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
 /**
+ * Where what a spend owes stands, at the app's call.
+ */
+
+public enum PqzAnonOwed {
+    
+    /**
+     * nothing is owed: the spend's payout and its link are on the chain, by the last scan
+     */
+    case landed
+    /**
+     * no scan holds, by the present list and policy, what it is built from: after the next one
+     */
+    case waits
+    /**
+     * the fee fixed by the first spend is below every relayer's quote
+     */
+    case feeBelowEveryQuote(exits: [PqzAnonOwedExit]
+    )
+    /**
+     * to be sent
+     */
+    case ready(prepared: Prepared
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonOwed: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonOwed: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwed
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonOwed {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .landed
+        
+        case 2: return .waits
+        
+        case 3: return .feeBelowEveryQuote(exits: try FfiConverterSequenceTypePqzAnonOwedExit.read(from: &buf)
+        )
+        
+        case 4: return .ready(prepared: try FfiConverterTypePrepared.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonOwed, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .landed:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .waits:
+            writeInt(&buf, Int32(2))
+        
+        
+        case let .feeBelowEveryQuote(exits):
+            writeInt(&buf, Int32(3))
+            FfiConverterSequenceTypePqzAnonOwedExit.write(exits, into: &buf)
+            
+        
+        case let .ready(prepared):
+            writeInt(&buf, Int32(4))
+            FfiConverterTypePrepared.write(prepared, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwed_lift(_ buf: RustBuffer) throws -> PqzAnonOwed {
+    return try FfiConverterTypePqzAnonOwed.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwed_lower(_ value: PqzAnonOwed) -> RustBuffer {
+    return FfiConverterTypePqzAnonOwed.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Who sends what a spend owes.
+ */
+
+public enum PqzAnonOwedBy: Equatable, Hashable {
+    
+    /**
+     * the next relayer of the list that takes it at its fixed fee and holds no job of it
+     */
+    case relayer
+    /**
+     * no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+     * was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+     * `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+     * else `Argument`
+     */
+    case anyone(linked: Bool, feeRecipient: String?
+    )
+    /**
+     * an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+     */
+    case own(account: String, linked: Bool, feeRecipient: String?
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonOwedBy: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonOwedBy: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwedBy
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonOwedBy {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .relayer
+        
+        case 2: return .anyone(linked: try FfiConverterBool.read(from: &buf), feeRecipient: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 3: return .own(account: try FfiConverterString.read(from: &buf), linked: try FfiConverterBool.read(from: &buf), feeRecipient: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonOwedBy, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .relayer:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .anyone(linked,feeRecipient):
+            writeInt(&buf, Int32(2))
+            FfiConverterBool.write(linked, into: &buf)
+            FfiConverterOptionString.write(feeRecipient, into: &buf)
+            
+        
+        case let .own(account,linked,feeRecipient):
+            writeInt(&buf, Int32(3))
+            FfiConverterString.write(account, into: &buf)
+            FfiConverterBool.write(linked, into: &buf)
+            FfiConverterOptionString.write(feeRecipient, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwedBy_lift(_ buf: RustBuffer) throws -> PqzAnonOwedBy {
+    return try FfiConverterTypePqzAnonOwedBy.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwedBy_lower(_ value: PqzAnonOwedBy) -> RustBuffer {
+    return FfiConverterTypePqzAnonOwedBy.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * A way out of a fee below every quote (PQP-0093), each only on the person's word.
+ */
+
+public enum PqzAnonOwedExit: Equatable, Hashable {
+    
+    /**
+     * [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+     */
+    case recipientsAccount
+    /**
+     * [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+     */
+    case namedAccount
+    /**
+     * [`PqzAnonOwedBy::Own`]
+     */
+    case namedRelayer
+    /**
+     * a later quote
+     */
+    case wait
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonOwedExit: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonOwedExit: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwedExit
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonOwedExit {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .recipientsAccount
+        
+        case 2: return .namedAccount
+        
+        case 3: return .namedRelayer
+        
+        case 4: return .wait
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonOwedExit, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .recipientsAccount:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .namedAccount:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .namedRelayer:
+            writeInt(&buf, Int32(3))
+        
+        
+        case .wait:
+            writeInt(&buf, Int32(4))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwedExit_lift(_ buf: RustBuffer) throws -> PqzAnonOwedExit {
+    return try FfiConverterTypePqzAnonOwedExit.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwedExit_lower(_ value: PqzAnonOwedExit) -> RustBuffer {
+    return FfiConverterTypePqzAnonOwedExit.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
  * What a spend still owes (PQP-0091): proved again from the kept words, with no deadline.
  */
 
@@ -47914,6 +53045,341 @@ public func FfiConverterTypePqzAnonOwes_lift(_ buf: RustBuffer) throws -> PqzAno
 #endif
 public func FfiConverterTypePqzAnonOwes_lower(_ value: PqzAnonOwes) -> RustBuffer {
     return FfiConverterTypePqzAnonOwes.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * The transactions of a hidden deposit the user's own account sends.
+ */
+
+public enum PqzAnonOwnSteps: Equatable, Hashable {
+    
+    case one
+    case two
+    case both
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonOwnSteps: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonOwnSteps: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwnSteps
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonOwnSteps {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .one
+        
+        case 2: return .two
+        
+        case 3: return .both
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonOwnSteps, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .one:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .two:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .both:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwnSteps_lift(_ buf: RustBuffer) throws -> PqzAnonOwnSteps {
+    return try FfiConverterTypePqzAnonOwnSteps.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonOwnSteps_lower(_ value: PqzAnonOwnSteps) -> RustBuffer {
+    return FfiConverterTypePqzAnonOwnSteps.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where a withdraw pays.
+ */
+
+public enum PqzAnonPayout: Equatable, Hashable {
+    
+    /**
+     * `amount` to the public balance of the recipient, `0x` + 64 hex
+     */
+    case `public`(recipient: String
+    )
+    /**
+     * a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+     */
+    case hidden(request: String
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonPayout: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonPayout: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonPayout
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonPayout {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .`public`(recipient: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .hidden(request: try FfiConverterString.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonPayout, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .`public`(recipient):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(recipient, into: &buf)
+            
+        
+        case let .hidden(request):
+            writeInt(&buf, Int32(2))
+            FfiConverterString.write(request, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonPayout_lift(_ buf: RustBuffer) throws -> PqzAnonPayout {
+    return try FfiConverterTypePqzAnonPayout.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonPayout_lower(_ value: PqzAnonPayout) -> RustBuffer {
+    return FfiConverterTypePqzAnonPayout.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where an own hidden deposit's step 2 stands, at the app's call.
+ */
+
+public enum PqzAnonStepTwo {
+    
+    /**
+     * the note is in the pool at a final block: nothing is owed
+     */
+    case landed
+    /**
+     * not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+     * sent it, it is at the head alone, and a reorganisation may still take it back
+     */
+    case waits(op: String?
+    )
+    /**
+     * to be sent
+     */
+    case ready(prepared: Prepared
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonStepTwo: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonStepTwo: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonStepTwo
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonStepTwo {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .landed
+        
+        case 2: return .waits(op: try FfiConverterOptionString.read(from: &buf)
+        )
+        
+        case 3: return .ready(prepared: try FfiConverterTypePrepared.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonStepTwo, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .landed:
+            writeInt(&buf, Int32(1))
+        
+        
+        case let .waits(op):
+            writeInt(&buf, Int32(2))
+            FfiConverterOptionString.write(op, into: &buf)
+            
+        
+        case let .ready(prepared):
+            writeInt(&buf, Int32(3))
+            FfiConverterTypePrepared.write(prepared, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonStepTwo_lift(_ buf: RustBuffer) throws -> PqzAnonStepTwo {
+    return try FfiConverterTypePqzAnonStepTwo.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonStepTwo_lower(_ value: PqzAnonStepTwo) -> RustBuffer {
+    return FfiConverterTypePqzAnonStepTwo.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Where a taxed payment stands, at the app's call.
+ */
+
+public enum PqzAnonTaxNext {
+    
+    /**
+     * its next transaction, or why there is none now; nothing changed since the confirmation
+     */
+    case owed(PqzAnonOwed
+    )
+    /**
+     * a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+     * [`Confidential::pqz_anon_tax_pay`]
+     */
+    case confirm(PqzAnonTaxReview
+    )
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAnonTaxNext: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAnonTaxNext: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonTaxNext
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAnonTaxNext {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .owed(try FfiConverterTypePqzAnonOwed.read(from: &buf)
+        )
+        
+        case 2: return .confirm(try FfiConverterTypePqzAnonTaxReview.read(from: &buf)
+        )
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAnonTaxNext, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .owed(v1):
+            writeInt(&buf, Int32(1))
+            FfiConverterTypePqzAnonOwed.write(v1, into: &buf)
+            
+        
+        case let .confirm(v1):
+            writeInt(&buf, Int32(2))
+            FfiConverterTypePqzAnonTaxReview.write(v1, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxNext_lift(_ buf: RustBuffer) throws -> PqzAnonTaxNext {
+    return try FfiConverterTypePqzAnonTaxNext.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAnonTaxNext_lower(_ value: PqzAnonTaxNext) -> RustBuffer {
+    return FfiConverterTypePqzAnonTaxNext.lower(value)
 }
 
 
@@ -48081,6 +53547,168 @@ public func FfiConverterTypePqzAnonVersionUse_lift(_ buf: RustBuffer) throws -> 
 #endif
 public func FfiConverterTypePqzAnonVersionUse_lower(_ value: PqzAnonVersionUse) -> RustBuffer {
     return FfiConverterTypePqzAnonVersionUse.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * What an entry is.
+ */
+
+public enum PqzAuditEntry: Equatable, Hashable {
+    
+    /**
+     * a transfer to one recipient
+     */
+    case single
+    /**
+     * a transfer in the format of several recipients, decoys among them
+     */
+    case multi
+    /**
+     * a payment with tax
+     */
+    case taxed
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAuditEntry: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditEntry: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAuditEntry
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditEntry {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .single
+        
+        case 2: return .multi
+        
+        case 3: return .taxed
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAuditEntry, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case .single:
+            writeInt(&buf, Int32(1))
+        
+        
+        case .multi:
+            writeInt(&buf, Int32(2))
+        
+        
+        case .taxed:
+            writeInt(&buf, Int32(3))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditEntry_lift(_ buf: RustBuffer) throws -> PqzAuditEntry {
+    return try FfiConverterTypePqzAuditEntry.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditEntry_lower(_ value: PqzAuditEntry) -> RustBuffer {
+    return FfiConverterTypePqzAuditEntry.lower(value)
+}
+
+
+// Note that we don't yet support `indirect` for enums.
+// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+/**
+ * Who a leg pays.
+ */
+
+public enum PqzAuditPaid: Equatable, Hashable {
+    
+    case account(ua: String
+    )
+    /**
+     * the token's pool, by a hidden deposit
+     */
+    case pool
+
+
+
+
+
+}
+
+#if compiler(>=6)
+extension PqzAuditPaid: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePqzAuditPaid: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAuditPaid
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PqzAuditPaid {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+        
+        case 1: return .account(ua: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 2: return .pool
+        
+        default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: PqzAuditPaid, into buf: inout [UInt8]) {
+        switch value {
+        
+        
+        case let .account(ua):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(ua, into: &buf)
+            
+        
+        case .pool:
+            writeInt(&buf, Int32(2))
+        
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditPaid_lift(_ buf: RustBuffer) throws -> PqzAuditPaid {
+    return try FfiConverterTypePqzAuditPaid.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePqzAuditPaid_lower(_ value: PqzAuditPaid) -> RustBuffer {
+    return FfiConverterTypePqzAuditPaid.lower(value)
 }
 
 
@@ -49077,6 +54705,10 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     
     case FeeAboveCap(message: String)
     
+    /**
+     * a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+     * once the chain takes it
+     */
     case GasAboveTxCap(message: String)
     
     case PayerDelegated(message: String)
@@ -49496,7 +55128,7 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
     case AnonContinuationUnfit(message: String)
     
     /**
-     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     * a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
      */
     case AnonExitUnfit(message: String)
     
@@ -49646,6 +55278,12 @@ public enum SdkError: Swift.Error, Equatable, Hashable, Foundation.LocalizedErro
      * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
      */
     case ReceiverKindNotAccepted(message: String)
+    
+    /**
+     * ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+     * exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+     */
+    case TokenKeyExposureNotAccepted(message: String)
     
     /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -50362,31 +56000,35 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 163: return .Tax(
+        case 163: return .TokenKeyExposureNotAccepted(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 164: return .TxExceedsChainLimit(
+        case 164: return .Tax(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 165: return .PayIdPaid(
+        case 165: return .TxExceedsChainLimit(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 166: return .RegistrationPqzKeyInUse(
+        case 166: return .PayIdPaid(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 167: return .Ua(
+        case 167: return .RegistrationPqzKeyInUse(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 168: return .Rpc(
+        case 168: return .Ua(
             message: try FfiConverterString.read(from: &buf)
         )
         
-        case 169: return .PayEnvelopeNoKey(
+        case 169: return .Rpc(
+            message: try FfiConverterString.read(from: &buf)
+        )
+        
+        case 170: return .PayEnvelopeNoKey(
             message: try FfiConverterString.read(from: &buf)
         )
         
@@ -50725,20 +56367,22 @@ public struct FfiConverterTypeSdkError: FfiConverterRustBuffer {
             writeInt(&buf, Int32(161))
         case .ReceiverKindNotAccepted(_ /* message is ignored*/):
             writeInt(&buf, Int32(162))
-        case .Tax(_ /* message is ignored*/):
+        case .TokenKeyExposureNotAccepted(_ /* message is ignored*/):
             writeInt(&buf, Int32(163))
-        case .TxExceedsChainLimit(_ /* message is ignored*/):
+        case .Tax(_ /* message is ignored*/):
             writeInt(&buf, Int32(164))
-        case .PayIdPaid(_ /* message is ignored*/):
+        case .TxExceedsChainLimit(_ /* message is ignored*/):
             writeInt(&buf, Int32(165))
-        case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
+        case .PayIdPaid(_ /* message is ignored*/):
             writeInt(&buf, Int32(166))
-        case .Ua(_ /* message is ignored*/):
+        case .RegistrationPqzKeyInUse(_ /* message is ignored*/):
             writeInt(&buf, Int32(167))
-        case .Rpc(_ /* message is ignored*/):
+        case .Ua(_ /* message is ignored*/):
             writeInt(&buf, Int32(168))
-        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+        case .Rpc(_ /* message is ignored*/):
             writeInt(&buf, Int32(169))
+        case .PayEnvelopeNoKey(_ /* message is ignored*/):
+            writeInt(&buf, Int32(170))
 
         
         }
@@ -54486,6 +60130,30 @@ fileprivate struct FfiConverterOptionTypeForeignAuthenticator: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypePqzAnonViewKey: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonViewKey?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonViewKey.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonViewKey.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeProfileKeychain: FfiConverterRustBuffer {
     typealias SwiftType = ProfileKeychain?
 
@@ -55030,6 +60698,150 @@ fileprivate struct FfiConverterOptionTypePqzAnonAspLists: FfiConverterRustBuffer
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypePqzAnonAspLists.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonCustodyAttestation: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonCustodyAttestation?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonCustodyAttestation.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonCustodyAttestation.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonGroupDepositHidden?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonGroupDepositHidden.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonGroupDepositHidden.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonGroupDepositPublic?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonGroupDepositPublic.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonGroupDepositPublic.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonTaxPaid: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonTaxPaid?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonTaxPaid.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonTaxPaid.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonTaxTerms: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonTaxTerms?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonTaxTerms.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonTaxTerms.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAuditTax: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAuditTax?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAuditTax.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAuditTax.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -55662,6 +61474,30 @@ fileprivate struct FfiConverterOptionTypePqzAnonApart: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypePqzAnonCarrier: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonCarrier?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonCarrier.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonCarrier.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePqzAnonExit: FfiConverterRustBuffer {
     typealias SwiftType = PqzAnonExit?
 
@@ -55686,6 +61522,30 @@ fileprivate struct FfiConverterOptionTypePqzAnonExit: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypePqzAnonOwedBy: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwedBy?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonOwedBy.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonOwedBy.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypePqzAnonOwes: FfiConverterRustBuffer {
     typealias SwiftType = PqzAnonOwes?
 
@@ -55702,6 +61562,30 @@ fileprivate struct FfiConverterOptionTypePqzAnonOwes: FfiConverterRustBuffer {
         switch try readInt(&buf) as Int8 {
         case 0: return nil
         case 1: return try FfiConverterTypePqzAnonOwes.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterOptionTypePqzAnonOwnSteps: FfiConverterRustBuffer {
+    typealias SwiftType = PqzAnonOwnSteps?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypePqzAnonOwnSteps.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypePqzAnonOwnSteps.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
     }
@@ -56675,6 +62559,31 @@ fileprivate struct FfiConverterSequenceTypePqzAnonAskedSigner: FfiConverterRustB
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypePqzAnonAttempt: FfiConverterRustBuffer {
+    typealias SwiftType = [PqzAnonAttempt]
+
+    public static func write(_ value: [PqzAnonAttempt], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePqzAnonAttempt.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzAnonAttempt] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PqzAnonAttempt]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePqzAnonAttempt.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePqzAnonAuditDeposit: FfiConverterRustBuffer {
     typealias SwiftType = [PqzAnonAuditDeposit]
 
@@ -56750,6 +62659,31 @@ fileprivate struct FfiConverterSequenceTypePqzAnonNote: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceTypePqzAnonRelayer: FfiConverterRustBuffer {
+    typealias SwiftType = [PqzAnonRelayer]
+
+    public static func write(_ value: [PqzAnonRelayer], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePqzAnonRelayer.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzAnonRelayer] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PqzAnonRelayer]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePqzAnonRelayer.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceTypePqzAnonSpend: FfiConverterRustBuffer {
     typealias SwiftType = [PqzAnonSpend]
 
@@ -56792,6 +62726,31 @@ fileprivate struct FfiConverterSequenceTypePqzAnonVersion: FfiConverterRustBuffe
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypePqzAnonVersion.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePqzAuditLeg: FfiConverterRustBuffer {
+    typealias SwiftType = [PqzAuditLeg]
+
+    public static func write(_ value: [PqzAuditLeg], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePqzAuditLeg.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzAuditLeg] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PqzAuditLeg]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePqzAuditLeg.read(from: &buf))
         }
         return seq
     }
@@ -57767,6 +63726,31 @@ fileprivate struct FfiConverterSequenceTypeEvent: FfiConverterRustBuffer {
         seq.reserveCapacity(Int(len))
         for _ in 0 ..< len {
             seq.append(try FfiConverterTypeEvent.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceTypePqzAnonOwedExit: FfiConverterRustBuffer {
+    typealias SwiftType = [PqzAnonOwedExit]
+
+    public static func write(_ value: [PqzAnonOwedExit], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterTypePqzAnonOwedExit.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [PqzAnonOwedExit] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [PqzAnonOwedExit]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterTypePqzAnonOwedExit.read(from: &buf))
         }
         return seq
     }
@@ -59329,6 +65313,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_scaas_sdk_checksum_method_admin_power_sentences() != 37932) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude() != 29114) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root() != 53913) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -59348,6 +65338,168 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root() != 46000) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export() != 20698) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import() != 34354) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan() != 50782) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability() != 55321) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest() != 40249) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check() != 21337) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm() != 42290) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete() != 34121) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden() != 54153) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose() != 24589) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public() != 62148) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose() != 25623) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening() != 42521) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof() != 57401) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes() != 64429) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request() != 56180) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request() != 18914) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit() != 32565) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove() != 62868) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign() != 61935) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next() != 44496) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed() != 57543) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote() != 1182) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume() != 26901) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit() != 49594) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay() != 50472) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan() != 43406) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm() != 18408) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue() != 55735) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay() != 59579) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread() != 49602) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review() != 55536) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions() != 16413) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm() != 21010) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening() != 30274) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm() != 44976) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export() != 22302) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import() != 58909) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice() != 32011) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms() != 49290) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes() != 12926) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request() != 56874) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan() != 49862) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw() != 45395) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next() != 17987) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed() != 23381) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers() != 7502) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state() != 8758) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read() != 61428) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484) {
@@ -59990,6 +66142,24 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown() != 36359) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields() != 1317) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove() != 8199) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields() != 10642) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit() != 22548) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope() != 28351) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown() != 753) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_scaas_sdk_checksum_method_anonreceive_call() != 19512) {

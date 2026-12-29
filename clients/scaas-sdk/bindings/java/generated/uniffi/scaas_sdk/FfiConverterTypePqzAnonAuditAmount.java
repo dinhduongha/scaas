@@ -14,7 +14,9 @@ public enum FfiConverterTypePqzAnonAuditAmount implements FfiConverterRustBuffer
         case 3 -> new PqzAnonAuditAmount.Absent();
         case 4 -> new PqzAnonAuditAmount.Pending();
         case 5 -> new PqzAnonAuditAmount.NotThisKey();
-        case 6 -> new PqzAnonAuditAmount.NoRead();
+        case 6 -> new PqzAnonAuditAmount.Taxed(FfiConverterSequenceTypePqzAuditLeg.INSTANCE.read(buf),
+          FfiConverterTypePqzAuditTax.INSTANCE.read(buf)
+          );
         case 7 -> new PqzAnonAuditAmount.Refused();
         default ->
           throw new java.lang.RuntimeException("invalid enum value, something is very wrong!");
@@ -36,8 +38,10 @@ public enum FfiConverterTypePqzAnonAuditAmount implements FfiConverterRustBuffer
             (4L);
           case PqzAnonAuditAmount.NotThisKey() ->
             (4L);
-          case PqzAnonAuditAmount.NoRead() ->
-            (4L);
+          case PqzAnonAuditAmount.Taxed(var legs, var tax) ->
+            (4L
+            + FfiConverterSequenceTypePqzAuditLeg.INSTANCE.allocationSize(legs)
+            + FfiConverterTypePqzAuditTax.INSTANCE.allocationSize(tax));
           case PqzAnonAuditAmount.Refused() ->
             (4L);
         };
@@ -63,8 +67,10 @@ public enum FfiConverterTypePqzAnonAuditAmount implements FfiConverterRustBuffer
         case PqzAnonAuditAmount.NotThisKey() -> {
           buf.putInt(5);
         }
-        case PqzAnonAuditAmount.NoRead() -> {
+        case PqzAnonAuditAmount.Taxed(var legs, var tax) -> {
           buf.putInt(6);
+          FfiConverterSequenceTypePqzAuditLeg.INSTANCE.write(legs, buf);
+          FfiConverterTypePqzAuditTax.INSTANCE.write(tax, buf);
         }
         case PqzAnonAuditAmount.Refused() -> {
           buf.putInt(7);

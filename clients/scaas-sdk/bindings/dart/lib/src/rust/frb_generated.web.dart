@@ -23,6 +23,7 @@ import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/admin/delay.dart';
 import 'third_party/scaas_sdk/admin/exclusion.dart';
+import 'third_party/scaas_sdk/admin/pqz_anon.dart';
 import 'third_party/scaas_sdk/admin/records.dart';
 import 'third_party/scaas_sdk/admin/zether_anon.dart';
 import 'third_party/scaas_sdk/confidential.dart';
@@ -81,6 +82,18 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcImportReviewPtr => wire
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonLinkReviewPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonTaxReviewPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonViewKeyPtr => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey;
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcPreparedPtr => wire
@@ -205,6 +218,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcImportReview
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -391,6 +422,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcImportReview
   dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -630,6 +679,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcImportReview
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -885,6 +952,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcAnonReceive
   dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    dynamic raw,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     dynamic raw,
   );
 
@@ -1181,7 +1254,123 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp dco_decode_box_autoadd_pqz_account_op(dynamic raw);
 
   @protected
+  PqzAnonApart dco_decode_box_autoadd_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAspLists dco_decode_box_autoadd_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonAuditRequest dco_decode_box_autoadd_pqz_anon_audit_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCarrier dco_decode_box_autoadd_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_box_autoadd_pqz_anon_custody_attest(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_box_autoadd_pqz_anon_custody_attestation(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_box_autoadd_pqz_anon_custody_check(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonDepositHidden dco_decode_box_autoadd_pqz_anon_deposit_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonDepositPublic dco_decode_box_autoadd_pqz_anon_deposit_public(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonExclude dco_decode_box_autoadd_pqz_anon_exclude(dynamic raw);
+
+  @protected
+  PqzAnonExit dco_decode_box_autoadd_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden
+  dco_decode_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositPublic
+  dco_decode_box_autoadd_pqz_anon_group_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonHandoff dco_decode_box_autoadd_pqz_anon_handoff(dynamic raw);
+
+  @protected
   PqzAnonNoteId dco_decode_box_autoadd_pqz_anon_note_id(dynamic raw);
+
+  @protected
+  PqzAnonOwed dco_decode_box_autoadd_pqz_anon_owed(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy dco_decode_box_autoadd_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwes dco_decode_box_autoadd_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps dco_decode_box_autoadd_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_box_autoadd_pqz_anon_post_asp_root(dynamic raw);
+
+  @protected
+  PqzAnonRagequit dco_decode_box_autoadd_pqz_anon_ragequit(dynamic raw);
+
+  @protected
+  PqzAnonRagequitProve dco_decode_box_autoadd_pqz_anon_ragequit_prove(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonRagequitSign dco_decode_box_autoadd_pqz_anon_ragequit_sign(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonRelayer dco_decode_box_autoadd_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  PqzAnonScanRequest dco_decode_box_autoadd_pqz_anon_scan_request(dynamic raw);
+
+  @protected
+  PqzAnonTaxContinue dco_decode_box_autoadd_pqz_anon_tax_continue(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid dco_decode_box_autoadd_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxPay dco_decode_box_autoadd_pqz_anon_tax_pay(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms dco_decode_box_autoadd_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAnonViewScope dco_decode_box_autoadd_pqz_anon_view_scope(dynamic raw);
+
+  @protected
+  PqzAnonWithdraw dco_decode_box_autoadd_pqz_anon_withdraw(dynamic raw);
+
+  @protected
+  PqzAuditReadRequest dco_decode_box_autoadd_pqz_audit_read_request(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAuditTax dco_decode_box_autoadd_pqz_audit_tax(dynamic raw);
 
   @protected
   PqzBalanceRequest dco_decode_box_autoadd_pqz_balance_request(dynamic raw);
@@ -2118,6 +2307,36 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   List<PositionReader> dco_decode_list_position_reader(dynamic raw);
 
   @protected
+  List<PqzAnonAskedSigner> dco_decode_list_pqz_anon_asked_signer(dynamic raw);
+
+  @protected
+  List<PqzAnonAttempt> dco_decode_list_pqz_anon_attempt(dynamic raw);
+
+  @protected
+  List<PqzAnonAuditDeposit> dco_decode_list_pqz_anon_audit_deposit(dynamic raw);
+
+  @protected
+  List<PqzAnonAuditSpend> dco_decode_list_pqz_anon_audit_spend(dynamic raw);
+
+  @protected
+  List<PqzAnonNote> dco_decode_list_pqz_anon_note(dynamic raw);
+
+  @protected
+  List<PqzAnonOwedExit> dco_decode_list_pqz_anon_owed_exit(dynamic raw);
+
+  @protected
+  List<PqzAnonRelayer> dco_decode_list_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  List<PqzAnonSpend> dco_decode_list_pqz_anon_spend(dynamic raw);
+
+  @protected
+  List<PqzAnonVersion> dco_decode_list_pqz_anon_version(dynamic raw);
+
+  @protected
+  List<PqzAuditLeg> dco_decode_list_pqz_audit_leg(dynamic raw);
+
+  @protected
   List<PqzBalance> dco_decode_list_pqz_balance(dynamic raw);
 
   @protected
@@ -2338,6 +2557,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcPqzAnonViewKey?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  );
+
+  @protected
   ArcRegistryWrite?
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     dynamic raw,
@@ -2458,6 +2683,48 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PasskeyCreated? dco_decode_opt_box_autoadd_passkey_created(dynamic raw);
+
+  @protected
+  PqzAnonApart? dco_decode_opt_box_autoadd_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAspLists? dco_decode_opt_box_autoadd_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonCarrier? dco_decode_opt_box_autoadd_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttestation?
+  dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(dynamic raw);
+
+  @protected
+  PqzAnonExit? dco_decode_opt_box_autoadd_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy? dco_decode_opt_box_autoadd_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwes? dco_decode_opt_box_autoadd_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps? dco_decode_opt_box_autoadd_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid? dco_decode_opt_box_autoadd_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms? dco_decode_opt_box_autoadd_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAuditTax? dco_decode_opt_box_autoadd_pqz_audit_tax(dynamic raw);
 
   @protected
   PqzHiddenFee? dco_decode_opt_box_autoadd_pqz_hidden_fee(dynamic raw);
@@ -2622,10 +2889,229 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp dco_decode_pqz_account_op(dynamic raw);
 
   @protected
+  PqzAnonAmount dco_decode_pqz_anon_amount(dynamic raw);
+
+  @protected
+  PqzAnonApart dco_decode_pqz_anon_apart(dynamic raw);
+
+  @protected
+  PqzAnonAskedSigner dco_decode_pqz_anon_asked_signer(dynamic raw);
+
+  @protected
+  PqzAnonAspLists dco_decode_pqz_anon_asp_lists(dynamic raw);
+
+  @protected
+  PqzAnonAttempt dco_decode_pqz_anon_attempt(dynamic raw);
+
+  @protected
+  PqzAnonAudit dco_decode_pqz_anon_audit(dynamic raw);
+
+  @protected
+  PqzAnonAuditAmount dco_decode_pqz_anon_audit_amount(dynamic raw);
+
+  @protected
+  PqzAnonAuditDeposit dco_decode_pqz_anon_audit_deposit(dynamic raw);
+
+  @protected
+  PqzAnonAuditLink dco_decode_pqz_anon_audit_link(dynamic raw);
+
+  @protected
+  PqzAnonAuditRequest dco_decode_pqz_anon_audit_request(dynamic raw);
+
+  @protected
+  PqzAnonAuditSpend dco_decode_pqz_anon_audit_spend(dynamic raw);
+
+  @protected
+  PqzAnonAvailability dco_decode_pqz_anon_availability(dynamic raw);
+
+  @protected
+  PqzAnonCarrier dco_decode_pqz_anon_carrier(dynamic raw);
+
+  @protected
+  PqzAnonCustodian dco_decode_pqz_anon_custodian(dynamic raw);
+
+  @protected
+  PqzAnonCustody dco_decode_pqz_anon_custody(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_pqz_anon_custody_attest(dynamic raw);
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_pqz_anon_custody_attestation(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonCustodyAttested dco_decode_pqz_anon_custody_attested(dynamic raw);
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_pqz_anon_custody_check(dynamic raw);
+
+  @protected
+  PqzAnonCustodyRecord dco_decode_pqz_anon_custody_record(dynamic raw);
+
+  @protected
+  PqzAnonDelivery dco_decode_pqz_anon_delivery(dynamic raw);
+
+  @protected
+  PqzAnonDepositHidden dco_decode_pqz_anon_deposit_hidden(dynamic raw);
+
+  @protected
+  PqzAnonDepositPublic dco_decode_pqz_anon_deposit_public(dynamic raw);
+
+  @protected
+  PqzAnonExclude dco_decode_pqz_anon_exclude(dynamic raw);
+
+  @protected
+  PqzAnonExit dco_decode_pqz_anon_exit(dynamic raw);
+
+  @protected
+  PqzAnonGroupDepositHidden dco_decode_pqz_anon_group_deposit_hidden(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic dco_decode_pqz_anon_group_deposit_public(
+    dynamic raw,
+  );
+
+  @protected
+  PqzAnonHandoff dco_decode_pqz_anon_handoff(dynamic raw);
+
+  @protected
+  PqzAnonLinkAgain dco_decode_pqz_anon_link_again(dynamic raw);
+
+  @protected
+  PqzAnonNote dco_decode_pqz_anon_note(dynamic raw);
+
+  @protected
   PqzAnonNoteChange dco_decode_pqz_anon_note_change(dynamic raw);
 
   @protected
   PqzAnonNoteId dco_decode_pqz_anon_note_id(dynamic raw);
+
+  @protected
+  PqzAnonNoteState dco_decode_pqz_anon_note_state(dynamic raw);
+
+  @protected
+  PqzAnonNotes dco_decode_pqz_anon_notes(dynamic raw);
+
+  @protected
+  PqzAnonOwed dco_decode_pqz_anon_owed(dynamic raw);
+
+  @protected
+  PqzAnonOwedBy dco_decode_pqz_anon_owed_by(dynamic raw);
+
+  @protected
+  PqzAnonOwedExit dco_decode_pqz_anon_owed_exit(dynamic raw);
+
+  @protected
+  PqzAnonOwes dco_decode_pqz_anon_owes(dynamic raw);
+
+  @protected
+  PqzAnonOwnSteps dco_decode_pqz_anon_own_steps(dynamic raw);
+
+  @protected
+  PqzAnonPayout dco_decode_pqz_anon_payout(dynamic raw);
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_pqz_anon_post_asp_root(dynamic raw);
+
+  @protected
+  PqzAnonRagequit dco_decode_pqz_anon_ragequit(dynamic raw);
+
+  @protected
+  PqzAnonRagequitHandoff dco_decode_pqz_anon_ragequit_handoff(dynamic raw);
+
+  @protected
+  PqzAnonRagequitProve dco_decode_pqz_anon_ragequit_prove(dynamic raw);
+
+  @protected
+  PqzAnonRagequitSign dco_decode_pqz_anon_ragequit_sign(dynamic raw);
+
+  @protected
+  PqzAnonRagequitTerms dco_decode_pqz_anon_ragequit_terms(dynamic raw);
+
+  @protected
+  PqzAnonRelayer dco_decode_pqz_anon_relayer(dynamic raw);
+
+  @protected
+  PqzAnonRequestAuth dco_decode_pqz_anon_request_auth(dynamic raw);
+
+  @protected
+  PqzAnonScanRequest dco_decode_pqz_anon_scan_request(dynamic raw);
+
+  @protected
+  PqzAnonSpend dco_decode_pqz_anon_spend(dynamic raw);
+
+  @protected
+  PqzAnonStepTwo dco_decode_pqz_anon_step_two(dynamic raw);
+
+  @protected
+  PqzAnonTaxContinue dco_decode_pqz_anon_tax_continue(dynamic raw);
+
+  @protected
+  PqzAnonTaxNext dco_decode_pqz_anon_tax_next(dynamic raw);
+
+  @protected
+  PqzAnonTaxPaid dco_decode_pqz_anon_tax_paid(dynamic raw);
+
+  @protected
+  PqzAnonTaxPay dco_decode_pqz_anon_tax_pay(dynamic raw);
+
+  @protected
+  PqzAnonTaxReviewView dco_decode_pqz_anon_tax_review_view(dynamic raw);
+
+  @protected
+  PqzAnonTaxTerms dco_decode_pqz_anon_tax_terms(dynamic raw);
+
+  @protected
+  PqzAnonTier dco_decode_pqz_anon_tier(dynamic raw);
+
+  @protected
+  PqzAnonVersion dco_decode_pqz_anon_version(dynamic raw);
+
+  @protected
+  PqzAnonVersionUse dco_decode_pqz_anon_version_use(dynamic raw);
+
+  @protected
+  PqzAnonVersions dco_decode_pqz_anon_versions(dynamic raw);
+
+  @protected
+  PqzAnonViewExport dco_decode_pqz_anon_view_export(dynamic raw);
+
+  @protected
+  PqzAnonViewImport dco_decode_pqz_anon_view_import(dynamic raw);
+
+  @protected
+  PqzAnonViewKeyView dco_decode_pqz_anon_view_key_view(dynamic raw);
+
+  @protected
+  PqzAnonViewScope dco_decode_pqz_anon_view_scope(dynamic raw);
+
+  @protected
+  PqzAnonWithdraw dco_decode_pqz_anon_withdraw(dynamic raw);
+
+  @protected
+  PqzAnonWithdrawState dco_decode_pqz_anon_withdraw_state(dynamic raw);
+
+  @protected
+  PqzAuditEntry dco_decode_pqz_audit_entry(dynamic raw);
+
+  @protected
+  PqzAuditLeg dco_decode_pqz_audit_leg(dynamic raw);
+
+  @protected
+  PqzAuditPaid dco_decode_pqz_audit_paid(dynamic raw);
+
+  @protected
+  PqzAuditRead dco_decode_pqz_audit_read(dynamic raw);
+
+  @protected
+  PqzAuditReadRequest dco_decode_pqz_audit_read_request(dynamic raw);
+
+  @protected
+  PqzAuditTax dco_decode_pqz_audit_tax(dynamic raw);
 
   @protected
   PqzBalance dco_decode_pqz_balance(dynamic raw);
@@ -3549,6 +4035,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcPrepared
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     SseDeserializer deserializer,
@@ -3735,6 +4239,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcPrepared
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     SseDeserializer deserializer,
@@ -3902,6 +4424,24 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcImportReview
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonLinkReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -4163,6 +4703,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   ArcAnonReceive
   sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     SseDeserializer deserializer,
   );
 
@@ -4525,7 +5071,169 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  PqzAnonApart sse_decode_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists sse_decode_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditRequest sse_decode_box_autoadd_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier sse_decode_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_box_autoadd_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_box_autoadd_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositHidden sse_decode_box_autoadd_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositPublic sse_decode_box_autoadd_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExclude sse_decode_box_autoadd_pqz_anon_exclude(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExit sse_decode_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositHidden
+  sse_decode_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic
+  sse_decode_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonHandoff sse_decode_box_autoadd_pqz_anon_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PqzAnonNoteId sse_decode_box_autoadd_pqz_anon_note_id(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwed sse_decode_box_autoadd_pqz_anon_owed(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwedBy sse_decode_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwes sse_decode_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwnSteps sse_decode_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_box_autoadd_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequit sse_decode_box_autoadd_pqz_anon_ragequit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitProve sse_decode_box_autoadd_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitSign sse_decode_box_autoadd_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRelayer sse_decode_box_autoadd_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonScanRequest sse_decode_box_autoadd_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxContinue sse_decode_box_autoadd_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPaid sse_decode_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPay sse_decode_box_autoadd_pqz_anon_tax_pay(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms sse_decode_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewScope sse_decode_box_autoadd_pqz_anon_view_scope(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonWithdraw sse_decode_box_autoadd_pqz_anon_withdraw(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditReadRequest sse_decode_box_autoadd_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax sse_decode_box_autoadd_pqz_audit_tax(
     SseDeserializer deserializer,
   );
 
@@ -5706,6 +6414,52 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  List<PqzAnonAskedSigner> sse_decode_list_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAttempt> sse_decode_list_pqz_anon_attempt(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAuditDeposit> sse_decode_list_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonAuditSpend> sse_decode_list_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonNote> sse_decode_list_pqz_anon_note(SseDeserializer deserializer);
+
+  @protected
+  List<PqzAnonOwedExit> sse_decode_list_pqz_anon_owed_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonRelayer> sse_decode_list_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonSpend> sse_decode_list_pqz_anon_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAnonVersion> sse_decode_list_pqz_anon_version(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<PqzAuditLeg> sse_decode_list_pqz_audit_leg(SseDeserializer deserializer);
+
+  @protected
   List<PqzBalance> sse_decode_list_pqz_balance(SseDeserializer deserializer);
 
   @protected
@@ -5972,6 +6726,12 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  ArcPqzAnonViewKey?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ArcRegistryWrite?
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     SseDeserializer deserializer,
@@ -6126,6 +6886,74 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   PasskeyCreated? sse_decode_opt_box_autoadd_passkey_created(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonApart? sse_decode_opt_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists? sse_decode_opt_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier? sse_decode_opt_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation?
+  sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExit? sse_decode_opt_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwedBy? sse_decode_opt_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwes? sse_decode_opt_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonOwnSteps? sse_decode_opt_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxPaid? sse_decode_opt_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms? sse_decode_opt_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax? sse_decode_opt_box_autoadd_pqz_audit_tax(
     SseDeserializer deserializer,
   );
 
@@ -6326,12 +7154,285 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   PqzAccountOp sse_decode_pqz_account_op(SseDeserializer deserializer);
 
   @protected
+  PqzAnonAmount sse_decode_pqz_anon_amount(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonApart sse_decode_pqz_anon_apart(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAskedSigner sse_decode_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAspLists sse_decode_pqz_anon_asp_lists(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAttempt sse_decode_pqz_anon_attempt(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAudit sse_decode_pqz_anon_audit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAuditAmount sse_decode_pqz_anon_audit_amount(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditDeposit sse_decode_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditLink sse_decode_pqz_anon_audit_link(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonAuditRequest sse_decode_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAuditSpend sse_decode_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonAvailability sse_decode_pqz_anon_availability(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCarrier sse_decode_pqz_anon_carrier(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustodian sse_decode_pqz_anon_custodian(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustody sse_decode_pqz_anon_custody(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyAttested sse_decode_pqz_anon_custody_attested(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonCustodyRecord sse_decode_pqz_anon_custody_record(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDelivery sse_decode_pqz_anon_delivery(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonDepositHidden sse_decode_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonDepositPublic sse_decode_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonExclude sse_decode_pqz_anon_exclude(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonExit sse_decode_pqz_anon_exit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonGroupDepositHidden sse_decode_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonGroupDepositPublic sse_decode_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonHandoff sse_decode_pqz_anon_handoff(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonLinkAgain sse_decode_pqz_anon_link_again(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNote sse_decode_pqz_anon_note(SseDeserializer deserializer);
+
+  @protected
   PqzAnonNoteChange sse_decode_pqz_anon_note_change(
     SseDeserializer deserializer,
   );
 
   @protected
   PqzAnonNoteId sse_decode_pqz_anon_note_id(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNoteState sse_decode_pqz_anon_note_state(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonNotes sse_decode_pqz_anon_notes(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwed sse_decode_pqz_anon_owed(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwedBy sse_decode_pqz_anon_owed_by(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwedExit sse_decode_pqz_anon_owed_exit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwes sse_decode_pqz_anon_owes(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonOwnSteps sse_decode_pqz_anon_own_steps(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonPayout sse_decode_pqz_anon_payout(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequit sse_decode_pqz_anon_ragequit(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonRagequitHandoff sse_decode_pqz_anon_ragequit_handoff(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitProve sse_decode_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitSign sse_decode_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRagequitTerms sse_decode_pqz_anon_ragequit_terms(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonRelayer sse_decode_pqz_anon_relayer(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonRequestAuth sse_decode_pqz_anon_request_auth(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonScanRequest sse_decode_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonSpend sse_decode_pqz_anon_spend(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonStepTwo sse_decode_pqz_anon_step_two(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxContinue sse_decode_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxNext sse_decode_pqz_anon_tax_next(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxPaid sse_decode_pqz_anon_tax_paid(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxPay sse_decode_pqz_anon_tax_pay(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTaxReviewView sse_decode_pqz_anon_tax_review_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonTaxTerms sse_decode_pqz_anon_tax_terms(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonTier sse_decode_pqz_anon_tier(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonVersion sse_decode_pqz_anon_version(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonVersionUse sse_decode_pqz_anon_version_use(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonVersions sse_decode_pqz_anon_versions(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonViewExport sse_decode_pqz_anon_view_export(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewImport sse_decode_pqz_anon_view_import(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewKeyView sse_decode_pqz_anon_view_key_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAnonViewScope sse_decode_pqz_anon_view_scope(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonWithdraw sse_decode_pqz_anon_withdraw(SseDeserializer deserializer);
+
+  @protected
+  PqzAnonWithdrawState sse_decode_pqz_anon_withdraw_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditEntry sse_decode_pqz_audit_entry(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditLeg sse_decode_pqz_audit_leg(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditPaid sse_decode_pqz_audit_paid(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditRead sse_decode_pqz_audit_read(SseDeserializer deserializer);
+
+  @protected
+  PqzAuditReadRequest sse_decode_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PqzAuditTax sse_decode_pqz_audit_tax(SseDeserializer deserializer);
 
   @protected
   PqzBalance sse_decode_pqz_balance(SseDeserializer deserializer);
@@ -7458,6 +8559,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     ArcPrepared self,
     SseSerializer serializer,
@@ -7670,6 +8792,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     ArcImportReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -7950,6 +9093,27 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
     ArcImportReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -8270,6 +9434,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void
   sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
     ArcAnonReceive self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
     SseSerializer serializer,
   );
 
@@ -8764,8 +9935,200 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_apart(
+    PqzAnonApart self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exit(
+    PqzAnonExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_pqz_anon_note_id(
     PqzAnonNoteId self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed(
+    PqzAnonOwed self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_tax(
+    PqzAuditTax self,
     SseSerializer serializer,
   );
 
@@ -10244,6 +11607,66 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   );
 
   @protected
+  void sse_encode_list_pqz_anon_asked_signer(
+    List<PqzAnonAskedSigner> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_attempt(
+    List<PqzAnonAttempt> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_deposit(
+    List<PqzAnonAuditDeposit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_spend(
+    List<PqzAnonAuditSpend> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_note(
+    List<PqzAnonNote> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_owed_exit(
+    List<PqzAnonOwedExit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_relayer(
+    List<PqzAnonRelayer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_spend(
+    List<PqzAnonSpend> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_anon_version(
+    List<PqzAnonVersion> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_pqz_audit_leg(
+    List<PqzAuditLeg> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_pqz_balance(
     List<PqzBalance> self,
     SseSerializer serializer,
@@ -10586,6 +12009,13 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
 
   @protected
   void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     ArcRegistryWrite? self,
     SseSerializer serializer,
@@ -10783,6 +12213,84 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   @protected
   void sse_encode_opt_box_autoadd_passkey_created(
     PasskeyCreated? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_apart(
+    PqzAnonApart? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_exit(
+    PqzAnonExit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_audit_tax(
+    PqzAuditTax? self,
     SseSerializer serializer,
   );
 
@@ -11027,6 +12535,171 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
   void sse_encode_pqz_account_op(PqzAccountOp self, SseSerializer serializer);
 
   @protected
+  void sse_encode_pqz_anon_amount(PqzAnonAmount self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_apart(PqzAnonApart self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_asked_signer(
+    PqzAnonAskedSigner self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_attempt(
+    PqzAnonAttempt self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit(PqzAnonAudit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_audit_amount(
+    PqzAnonAuditAmount self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_deposit(
+    PqzAnonAuditDeposit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_link(
+    PqzAnonAuditLink self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_audit_spend(
+    PqzAnonAuditSpend self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_availability(
+    PqzAnonAvailability self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custodian(
+    PqzAnonCustodian self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody(
+    PqzAnonCustody self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_attested(
+    PqzAnonCustodyAttested self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_custody_record(
+    PqzAnonCustodyRecord self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_delivery(
+    PqzAnonDelivery self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_exit(PqzAnonExit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_link_again(
+    PqzAnonLinkAgain self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_note(PqzAnonNote self, SseSerializer serializer);
+
+  @protected
   void sse_encode_pqz_anon_note_change(
     PqzAnonNoteChange self,
     SseSerializer serializer,
@@ -11037,6 +12710,219 @@ abstract class ScaasSdkApiImplPlatform extends BaseApiImpl<ScaasSdkWire> {
     PqzAnonNoteId self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_pqz_anon_note_state(
+    PqzAnonNoteState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_notes(PqzAnonNotes self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_owed(PqzAnonOwed self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_owed_exit(
+    PqzAnonOwedExit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_owes(PqzAnonOwes self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_payout(PqzAnonPayout self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_handoff(
+    PqzAnonRagequitHandoff self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_terms(
+    PqzAnonRagequitTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_request_auth(
+    PqzAnonRequestAuth self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_spend(PqzAnonSpend self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_step_two(
+    PqzAnonStepTwo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_next(
+    PqzAnonTaxNext self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_review_view(
+    PqzAnonTaxReviewView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_tier(PqzAnonTier self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_anon_version(
+    PqzAnonVersion self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_version_use(
+    PqzAnonVersionUse self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_versions(
+    PqzAnonVersions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_export(
+    PqzAnonViewExport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_import(
+    PqzAnonViewImport self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_key_view(
+    PqzAnonViewKeyView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_anon_withdraw_state(
+    PqzAnonWithdrawState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_audit_entry(PqzAuditEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_leg(PqzAuditLeg self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_paid(PqzAuditPaid self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_read(PqzAuditRead self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_pqz_audit_tax(PqzAuditTax self, SseSerializer serializer);
 
   @protected
   void sse_encode_pqz_balance(PqzBalance self, SseSerializer serializer);
@@ -12532,6 +14418,54 @@ class ScaasSdkWire implements BaseWire {
       );
 
   void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+        ptr,
+      );
+
+  void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+        ptr,
+      );
+
+  void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  ) => wasmModule
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+        ptr,
+      );
+
+  void
   rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     int ptr,
   ) => wasmModule
@@ -12969,6 +14903,36 @@ extension type ScaasSdkWasmModule._(JSObject _) implements JSObject {
 
   external void
   rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    int ptr,
+  );
+
+  external void
+  rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    int ptr,
+  );
+
+  external void
+  rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
     int ptr,
   );
 

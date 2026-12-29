@@ -7,8 +7,10 @@ import '../../frb_generated.dart';
 import '../../lib.dart';
 import 'admin/delay.dart';
 import 'admin/exclusion.dart';
+import 'admin/pqz_anon.dart';
 import 'admin/records.dart';
 import 'admin/zether_anon.dart';
+import 'confidential.dart';
 import 'error.dart';
 import 'op.dart';
 
@@ -328,6 +330,16 @@ abstract class Admin implements RustOpaqueInterface {
   /// (`RELAY_FEE_MIN` 33 and `TAX_ACCOUNT` 34 of a taxed confidential payment among them); empty for a bit the table does
   /// not know. No read.
   Future<List<String>> powerSentences({required int bit});
+
+  /// Prepares the exclusion of a deposit (PQP-0037); the path is the SDK's, `reference` stays the caller's. `Argument`: a token
+  /// whose pool is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded, a zero reference, a fee, a key that is
+  /// neither a native EVM one, a UA's nor an `msig`'s; `SubmitPathNone`: a UA's on a chain profile without a router.
+  Future<AnonExclusion> pqzAnonExclude({required PqzAnonExclude req});
+
+  /// Prepares the ASP's post of `root` on `token`'s pool, its review showing the token and the sequence the post takes, signed
+  /// at `submit`. `Argument`: a pool that is not `NAMED_ASP`, a key that is not its `aspUA`'s, a root that is no pool element;
+  /// at `submit`, `SubmitPathNone`: no gateway lists the entry and no payer is given.
+  Future<ArcPrepared> pqzAnonPostAspRoot({required PqzAnonPostAspRoot req});
 
   /// The new auditor's consent on a PQZ token (`AuditorConsent`, for `UASetAuditorUA`): the auditor UA's `UASig` under
   /// `auditor-consent`, JSON (the `consent` argument). `PqzAuditorNative` for a native (address) auditor, before any read;

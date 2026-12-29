@@ -161,6 +161,10 @@ public class SdkException extends java.lang.Exception {
       }
     }
     
+    /**
+     * a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+     * once the chain takes it
+     */
     public static class GasAboveTxCap extends SdkException {
       public GasAboveTxCap(java.lang.String message) {
         super(message);
@@ -988,7 +992,7 @@ public class SdkException extends java.lang.Exception {
     }
     
     /**
-     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     * a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
      */
     public static class AnonExitUnfit extends SdkException {
       public AnonExitUnfit(java.lang.String message) {
@@ -1279,6 +1283,16 @@ public class SdkException extends java.lang.Exception {
      */
     public static class ReceiverKindNotAccepted extends SdkException {
       public ReceiverKindNotAccepted(java.lang.String message) {
+        super(message);
+      }
+    }
+    
+    /**
+     * ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+     * exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+     */
+    public static class TokenKeyExposureNotAccepted extends SdkException {
+      public TokenKeyExposureNotAccepted(java.lang.String message) {
         super(message);
       }
     }

@@ -4,6 +4,63 @@ package uniffi.scaas_sdk;
  * Zether and PQZ (spec §9).
  */
 public interface ConfidentialInterface {
+    public java.util.concurrent.CompletableFuture<byte[]> pqzAnonAuditExport(PqzAnonAuditRequest req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonAudit> pqzAnonAuditImport(PqzAnonAuditRequest req, byte[] exported) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonAudit> pqzAnonAuditScan(PqzAnonAuditRequest req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonAvailability> pqzAnonAvailability(java.lang.String chain, java.lang.String token) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonCustodyAttested> pqzAnonCustodyAttest(PqzAnonCustodyAttest req, PqzAnonViewKey from) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonCustody> pqzAnonCustodyCheck(PqzAnonCustodyCheck req, PqzAnonViewKey from) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonVersions> pqzAnonDedicationsConfirm(AnonReceiveRequest req, java.util.List<AnonDedication> entries) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonStepTwo> pqzAnonDepositComplete(PqzAnonScanRequest req, long depositNo, long validUntilBlock, java.lang.String ownAccount, ConfirmPayerLink ownLink) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonDepositHidden(PqzAnonDepositHidden req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonGroupDepositHidden> pqzAnonDepositHiddenPropose(PqzAnonDepositHidden req, boolean told, PqzAnonViewKey from) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonDepositPublic(PqzAnonDepositPublic req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonGroupDepositPublic> pqzAnonDepositPublicPropose(PqzAnonDepositPublic req, boolean told, PqzAnonViewKey from) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNote> pqzAnonImportOpening(PqzAnonScanRequest req, java.lang.String opening) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonLinkAgain> pqzAnonLinkProof(PqzAnonScanRequest req, java.lang.String nullifier) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonNotes(PqzAnonScanRequest req) ;
+    public java.util.concurrent.CompletableFuture<AnonPayeeTerms> pqzAnonPayeeTerms(java.lang.String chain, java.lang.String token, AnonPayee payee) ;
+    public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishKem(AnonReceiveRequest req) ;
+    public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonPublishRequest(AnonReceiveRequest req) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> pqzAnonPublishedRequest(java.lang.String chain, java.lang.String payee, java.lang.String token) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonRagequit(PqzAnonRagequit req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRagequitHandoff> pqzAnonRagequitProve(PqzAnonRagequitProve req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonRagequitSign(PqzAnonRagequitSign req) ;
+    public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonReceiveNext(AnonReceiveRequest req, java.lang.String group) ;
+    public java.util.concurrent.CompletableFuture<java.util.List<AnonOwed>> pqzAnonReceiveOwed(AnonReceiveRequest req) ;
+    public java.util.concurrent.CompletableFuture<SubmitQuote> pqzAnonReceiveQuote(AnonReceive plan) ;
+    public java.util.concurrent.CompletableFuture<AnonReceived> pqzAnonReceiveResume(AnonReceiveRequest req, java.lang.String group) ;
+    public java.util.concurrent.CompletableFuture<AnonReceived> pqzAnonReceiveSubmit(AnonReceive plan, SubmitQuote quote, java.util.List<AnonReceiveTerm> terms) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonReplay(PqzAnonScanRequest req) ;
+    public java.util.concurrent.CompletableFuture<AnonReceive> pqzAnonRequest(AnonReceiveRequest req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonRequestAuth> pqzAnonRequestAuth(PqzAnonScanRequest req, PqzAnonHandoff handoff) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> pqzAnonResendOpening(PqzAnonScanRequest req, PqzAnonNoteId at) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonScan(PqzAnonScanRequest req) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonTaxConfirm(PqzAnonScanRequest scan, java.lang.String payment, java.lang.String payee, java.lang.String confirm) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonTaxNext> pqzAnonTaxContinue(PqzAnonTaxContinue req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonTaxPay(PqzAnonTaxReview review, boolean oneDeposit) ;
+    public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzAnonTaxReread(PqzAnonScanRequest scan, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonTaxReview> pqzAnonTaxReview(PqzAnonTaxPay req) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonVersions> pqzAnonVersions(AnonReceiveRequest req) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonViewDedicationsConfirm(PqzAnonViewKey view, java.util.List<AnonDedication> entries) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNote> pqzAnonViewImportOpening(PqzAnonViewKey view, java.lang.String token, java.lang.String opening) ;
+    public java.util.concurrent.CompletableFuture<java.lang.Void> pqzAnonViewKeyCheckConfirm(PqzAnonViewKey view, java.lang.String check) ;
+    public java.util.concurrent.CompletableFuture<SecretBytes> pqzAnonViewKeyExport(PqzAnonViewScope scope, PqzAnonViewKey from, java.lang.String check) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonViewKey> pqzAnonViewKeyImport(SecretBytes bytes, PqzAnonViewScope scope, boolean told) ;
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */public java.lang.String pqzAnonViewKeyImportNotice(PqzAnonViewScope scope) throws SdkException;
+    public java.util.concurrent.CompletableFuture<PqzAnonViewExport> pqzAnonViewKeyTerms(PqzAnonViewScope scope, PqzAnonViewKey from) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonViewNotes(PqzAnonViewKey view, java.lang.String token) ;
+    public java.util.concurrent.CompletableFuture<java.lang.String> pqzAnonViewRequest(PqzAnonViewKey view, java.lang.String token, long version, java.lang.Integer k, boolean hiddenPayout) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonNotes> pqzAnonViewScan(PqzAnonViewKey view, java.lang.String token, PqzAnonAspLists asp) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonWithdraw(PqzAnonWithdraw req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonWithdrawNext(java.lang.String op, PqzAnonCarrier by) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonOwed> pqzAnonWithdrawOwed(PqzAnonScanRequest req, java.lang.String nullifier, PqzAnonOwedBy by, long validBlocks) ;
+    public java.util.concurrent.CompletableFuture<java.util.List<PqzAnonRelayer>> pqzAnonWithdrawRelayers(PqzAnonScanRequest req, boolean hidden) ;
+    public java.util.concurrent.CompletableFuture<PqzAnonWithdrawState> pqzAnonWithdrawState(java.lang.String op) ;
+    public java.util.concurrent.CompletableFuture<PqzAuditRead> pqzAuditRead(PqzAuditReadRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzBalance> pqzBalance(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzBalanceAll> pqzBalanceAll(PqzBalanceRequest r) ;
     public java.util.concurrent.CompletableFuture<InvoiceOffer> pqzInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice) ;

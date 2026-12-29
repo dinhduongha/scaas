@@ -22,6 +22,7 @@ import 'third_party/scaas_sdk/account/smart.dart';
 import 'third_party/scaas_sdk/admin.dart';
 import 'third_party/scaas_sdk/admin/delay.dart';
 import 'third_party/scaas_sdk/admin/exclusion.dart';
+import 'third_party/scaas_sdk/admin/pqz_anon.dart';
 import 'third_party/scaas_sdk/admin/records.dart';
 import 'third_party/scaas_sdk/admin/zether_anon.dart';
 import 'third_party/scaas_sdk/confidential.dart';
@@ -108,7 +109,7 @@ class ScaasSdk
   String get codegenVersion => '2.13.0';
 
   @override
-  int get rustContentHash => -730614725;
+  int get rustContentHash => 945378024;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -757,6 +758,16 @@ abstract class ScaasSdkApi extends BaseApi {
     required int bit,
   });
 
+  Future<AnonExclusion> scaasSdkAdminAdminPqzAnonExclude({
+    required Admin that,
+    required PqzAnonExclude req,
+  });
+
+  Future<ArcPrepared> scaasSdkAdminAdminPqzAnonPostAspRoot({
+    required Admin that,
+    required PqzAnonPostAspRoot req,
+  });
+
   Future<String> scaasSdkAdminAdminSignPqzAuditorConsent({
     required Admin that,
     required AuditorConsent req,
@@ -792,6 +803,341 @@ abstract class ScaasSdkApi extends BaseApi {
   Future<ArcPrepared> scaasSdkAdminAdminZetherAnonSetAspRoot({
     required Admin that,
     required ZetherAnonSetAspRoot req,
+  });
+
+  Future<Uint8List> scaasSdkConfidentialConfidentialPqzAnonAuditExport({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+  });
+
+  Future<PqzAnonAudit> scaasSdkConfidentialConfidentialPqzAnonAuditImport({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+    required List<int> exported,
+  });
+
+  Future<PqzAnonAudit> scaasSdkConfidentialConfidentialPqzAnonAuditScan({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+  });
+
+  Future<PqzAnonAvailability>
+  scaasSdkConfidentialConfidentialPqzAnonAvailability({
+    required Confidential that,
+    required String chain,
+    required String token,
+  });
+
+  Future<PqzAnonCustodyAttested>
+  scaasSdkConfidentialConfidentialPqzAnonCustodyAttest({
+    required Confidential that,
+    required PqzAnonCustodyAttest req,
+    ArcPqzAnonViewKey? from,
+  });
+
+  Future<PqzAnonCustody> scaasSdkConfidentialConfidentialPqzAnonCustodyCheck({
+    required Confidential that,
+    required PqzAnonCustodyCheck req,
+    ArcPqzAnonViewKey? from,
+  });
+
+  Future<PqzAnonVersions>
+  scaasSdkConfidentialConfidentialPqzAnonDedicationsConfirm({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required List<AnonDedication> entries,
+  });
+
+  Future<PqzAnonStepTwo>
+  scaasSdkConfidentialConfidentialPqzAnonDepositComplete({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required BigInt depositNo,
+    required BigInt validUntilBlock,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonDepositHidden({
+    required Confidential that,
+    required PqzAnonDepositHidden req,
+  });
+
+  Future<PqzAnonGroupDepositHidden>
+  scaasSdkConfidentialConfidentialPqzAnonDepositHiddenPropose({
+    required Confidential that,
+    required PqzAnonDepositHidden req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonDepositPublic({
+    required Confidential that,
+    required PqzAnonDepositPublic req,
+  });
+
+  Future<PqzAnonGroupDepositPublic>
+  scaasSdkConfidentialConfidentialPqzAnonDepositPublicPropose({
+    required Confidential that,
+    required PqzAnonDepositPublic req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  });
+
+  Future<PqzAnonNote> scaasSdkConfidentialConfidentialPqzAnonImportOpening({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String opening,
+  });
+
+  Future<PqzAnonLinkAgain> scaasSdkConfidentialConfidentialPqzAnonLinkProof({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String nullifier,
+  });
+
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonNotes({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  });
+
+  Future<AnonPayeeTerms> scaasSdkConfidentialConfidentialPqzAnonPayeeTerms({
+    required Confidential that,
+    required String chain,
+    required String token,
+    required AnonPayee payee,
+  });
+
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonPublishKem({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  });
+
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonPublishRequest({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  });
+
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonPublishedRequest({
+    required Confidential that,
+    required String chain,
+    required String payee,
+    required String token,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonRagequit({
+    required Confidential that,
+    required PqzAnonRagequit req,
+  });
+
+  Future<PqzAnonRagequitHandoff>
+  scaasSdkConfidentialConfidentialPqzAnonRagequitProve({
+    required Confidential that,
+    required PqzAnonRagequitProve req,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonRagequitSign({
+    required Confidential that,
+    required PqzAnonRagequitSign req,
+  });
+
+  Future<ArcAnonReceive?> scaasSdkConfidentialConfidentialPqzAnonReceiveNext({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  Future<List<AnonOwed>> scaasSdkConfidentialConfidentialPqzAnonReceiveOwed({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  });
+
+  Future<SubmitQuote?> scaasSdkConfidentialConfidentialPqzAnonReceiveQuote({
+    required Confidential that,
+    required ArcAnonReceive plan,
+  });
+
+  Future<AnonReceived?> scaasSdkConfidentialConfidentialPqzAnonReceiveResume({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  Future<AnonReceived> scaasSdkConfidentialConfidentialPqzAnonReceiveSubmit({
+    required Confidential that,
+    required ArcAnonReceive plan,
+    SubmitQuote? quote,
+    required List<AnonReceiveTerm> terms,
+  });
+
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonReplay({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  });
+
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonRequest({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  });
+
+  Future<PqzAnonRequestAuth>
+  scaasSdkConfidentialConfidentialPqzAnonRequestAuth({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required PqzAnonHandoff handoff,
+  });
+
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonResendOpening({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required PqzAnonNoteId at,
+  });
+
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonScan({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  });
+
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonTaxConfirm({
+    required Confidential that,
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    required String confirm,
+  });
+
+  Future<PqzAnonTaxNext> scaasSdkConfidentialConfidentialPqzAnonTaxContinue({
+    required Confidential that,
+    required PqzAnonTaxContinue req,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonTaxPay({
+    required Confidential that,
+    required ArcPqzAnonTaxReview review,
+    required bool oneDeposit,
+  });
+
+  Future<PqzTaxReread> scaasSdkConfidentialConfidentialPqzAnonTaxReread({
+    required Confidential that,
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    String? feePayee,
+  });
+
+  Future<ArcPqzAnonTaxReview> scaasSdkConfidentialConfidentialPqzAnonTaxReview({
+    required Confidential that,
+    required PqzAnonTaxPay req,
+  });
+
+  Future<PqzAnonVersions> scaasSdkConfidentialConfidentialPqzAnonVersions({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  });
+
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonViewDedicationsConfirm({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required List<AnonDedication> entries,
+  });
+
+  Future<PqzAnonNote> scaasSdkConfidentialConfidentialPqzAnonViewImportOpening({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required String opening,
+  });
+
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonViewKeyCheckConfirm({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String check,
+  });
+
+  Future<ArcSecretBytes> scaasSdkConfidentialConfidentialPqzAnonViewKeyExport({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+    required String check,
+  });
+
+  Future<ArcPqzAnonViewKey>
+  scaasSdkConfidentialConfidentialPqzAnonViewKeyImport({
+    required Confidential that,
+    required ArcSecretBytes bytes,
+    required PqzAnonViewScope scope,
+    required bool told,
+  });
+
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonViewKeyImportNotice({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+  });
+
+  Future<PqzAnonViewExport>
+  scaasSdkConfidentialConfidentialPqzAnonViewKeyTerms({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+  });
+
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonViewNotes({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+  });
+
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonViewRequest({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required BigInt version,
+    int? k,
+    required bool hiddenPayout,
+  });
+
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonViewScan({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    PqzAnonAspLists? asp,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonWithdraw({
+    required Confidential that,
+    required PqzAnonWithdraw req,
+  });
+
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonWithdrawNext({
+    required Confidential that,
+    required String op,
+    PqzAnonCarrier? by,
+  });
+
+  Future<PqzAnonOwed> scaasSdkConfidentialConfidentialPqzAnonWithdrawOwed({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String nullifier,
+    required PqzAnonOwedBy by,
+    required BigInt validBlocks,
+  });
+
+  Future<List<PqzAnonRelayer>>
+  scaasSdkConfidentialConfidentialPqzAnonWithdrawRelayers({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required bool hidden,
+  });
+
+  Future<PqzAnonWithdrawState>
+  scaasSdkConfidentialConfidentialPqzAnonWithdrawState({
+    required Confidential that,
+    required String op,
+  });
+
+  Future<PqzAuditRead> scaasSdkConfidentialConfidentialPqzAuditRead({
+    required Confidential that,
+    required PqzAuditReadRequest r,
   });
 
   Future<PqzBalance> scaasSdkConfidentialConfidentialPqzBalance({
@@ -2434,6 +2780,20 @@ abstract class ScaasSdkApi extends BaseApi {
 
   Future<PaymentKemAttrs> scaasSdkAccountPaymentKemAttrsDefault();
 
+  List<ReviewField> crateApiPqzAnonLinkReviewFields({
+    required ArcPqzAnonLinkReview r,
+  });
+
+  Future<Uint8List> crateApiPqzAnonLinkReviewProve({
+    required ArcPqzAnonLinkReview r,
+  });
+
+  PqzAnonTaxReviewView crateApiPqzAnonTaxReviewView({
+    required ArcPqzAnonTaxReview r,
+  });
+
+  PqzAnonViewKeyView crateApiPqzAnonViewKeyView({required ArcPqzAnonViewKey v});
+
   Future<PqzTaxReference> scaasSdkConfidentialPqzTaxReferenceDefault();
 
   Future<PqzTaxSeal> scaasSdkConfidentialPqzTaxSealDefault();
@@ -2617,6 +2977,33 @@ abstract class ScaasSdkApi extends BaseApi {
 
   CrossPlatformFinalizerArg
   get rust_arc_decrement_strong_count_ArcImportReviewPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonLinkReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonLinkReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonLinkReviewPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonTaxReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonTaxReview;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonTaxReviewPtr;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonViewKey;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonViewKey;
+
+  CrossPlatformFinalizerArg
+  get rust_arc_decrement_strong_count_ArcPqzAnonViewKeyPtr;
 
   RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ArcPrepared;
@@ -7627,6 +8014,85 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<AnonExclusion> scaasSdkAdminAdminPqzAnonExclude({
+    required Admin that,
+    required PqzAnonExclude req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAdmin(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_exclude(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 119,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_anon_exclusion,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkAdminAdminPqzAnonExcludeConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkAdminAdminPqzAnonExcludeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Admin_pqz_anon_exclude",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkAdminAdminPqzAnonPostAspRoot({
+    required Admin that,
+    required PqzAnonPostAspRoot req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerAdmin(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_post_asp_root(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 120,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkAdminAdminPqzAnonPostAspRootConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkAdminAdminPqzAnonPostAspRootConstMeta =>
+      const TaskConstMeta(
+        debugName: "Admin_pqz_anon_post_asp_root",
+        argNames: ["that", "req"],
+      );
+
+  @override
   Future<String> scaasSdkAdminAdminSignPqzAuditorConsent({
     required Admin that,
     required AuditorConsent req,
@@ -7643,7 +8109,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 119,
+            funcId: 121,
             port: port_,
           );
         },
@@ -7682,7 +8148,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 120,
+            funcId: 122,
             port: port_,
           );
         },
@@ -7721,7 +8187,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 121,
+            funcId: 123,
             port: port_,
           );
         },
@@ -7760,7 +8226,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 122,
+            funcId: 124,
             port: port_,
           );
         },
@@ -7803,7 +8269,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 123,
+            funcId: 125,
             port: port_,
           );
         },
@@ -7841,7 +8307,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 124,
+            funcId: 126,
             port: port_,
           );
         },
@@ -7880,7 +8346,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 125,
+            funcId: 127,
             port: port_,
           );
         },
@@ -7904,6 +8370,2372 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       );
 
   @override
+  Future<Uint8List> scaasSdkConfidentialConfidentialPqzAnonAuditExport({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_audit_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 128,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonAuditExportConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonAuditExportConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_audit_export",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonAudit> scaasSdkConfidentialConfidentialPqzAnonAuditImport({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+    required List<int> exported,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_audit_request(req, serializer);
+          sse_encode_list_prim_u_8_loose(exported, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 129,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_audit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonAuditImportConstMeta,
+        argValues: [that, req, exported],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonAuditImportConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_audit_import",
+        argNames: ["that", "req", "exported"],
+      );
+
+  @override
+  Future<PqzAnonAudit> scaasSdkConfidentialConfidentialPqzAnonAuditScan({
+    required Confidential that,
+    required PqzAnonAuditRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_audit_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 130,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_audit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonAuditScanConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonAuditScanConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_audit_scan",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonAvailability>
+  scaasSdkConfidentialConfidentialPqzAnonAvailability({
+    required Confidential that,
+    required String chain,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 131,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_availability,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonAvailabilityConstMeta,
+        argValues: [that, chain, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonAvailabilityConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_availability",
+        argNames: ["that", "chain", "token"],
+      );
+
+  @override
+  Future<PqzAnonCustodyAttested>
+  scaasSdkConfidentialConfidentialPqzAnonCustodyAttest({
+    required Confidential that,
+    required PqzAnonCustodyAttest req,
+    ArcPqzAnonViewKey? from,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_custody_attest(req, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 132,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_custody_attested,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonCustodyAttestConstMeta,
+        argValues: [that, req, from],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonCustodyAttestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_custody_attest",
+        argNames: ["that", "req", "from"],
+      );
+
+  @override
+  Future<PqzAnonCustody> scaasSdkConfidentialConfidentialPqzAnonCustodyCheck({
+    required Confidential that,
+    required PqzAnonCustodyCheck req,
+    ArcPqzAnonViewKey? from,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_custody_check(req, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 133,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_custody,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonCustodyCheckConstMeta,
+        argValues: [that, req, from],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonCustodyCheckConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_custody_check",
+        argNames: ["that", "req", "from"],
+      );
+
+  @override
+  Future<PqzAnonVersions>
+  scaasSdkConfidentialConfidentialPqzAnonDedicationsConfirm({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required List<AnonDedication> entries,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          sse_encode_list_anon_dedication(entries, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 134,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_versions,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDedicationsConfirmConstMeta,
+        argValues: [that, req, entries],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDedicationsConfirmConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_dedications_confirm",
+        argNames: ["that", "req", "entries"],
+      );
+
+  @override
+  Future<PqzAnonStepTwo>
+  scaasSdkConfidentialConfidentialPqzAnonDepositComplete({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required BigInt depositNo,
+    required BigInt validUntilBlock,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_u_64(depositNo, serializer);
+          sse_encode_u_64(validUntilBlock, serializer);
+          sse_encode_opt_String(ownAccount, serializer);
+          sse_encode_opt_box_autoadd_confirm_payer_link(ownLink, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 135,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_step_two,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDepositCompleteConstMeta,
+        argValues: [that, req, depositNo, validUntilBlock, ownAccount, ownLink],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDepositCompleteConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_deposit_complete",
+        argNames: [
+          "that",
+          "req",
+          "depositNo",
+          "validUntilBlock",
+          "ownAccount",
+          "ownLink",
+        ],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonDepositHidden({
+    required Confidential that,
+    required PqzAnonDepositHidden req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_deposit_hidden(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 136,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDepositHiddenConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDepositHiddenConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_deposit_hidden",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonGroupDepositHidden>
+  scaasSdkConfidentialConfidentialPqzAnonDepositHiddenPropose({
+    required Confidential that,
+    required PqzAnonDepositHidden req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_deposit_hidden(req, serializer);
+          sse_encode_bool(told, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 137,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_group_deposit_hidden,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDepositHiddenProposeConstMeta,
+        argValues: [that, req, told, from],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDepositHiddenProposeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_deposit_hidden_propose",
+        argNames: ["that", "req", "told", "from"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonDepositPublic({
+    required Confidential that,
+    required PqzAnonDepositPublic req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_deposit_public(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 138,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDepositPublicConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDepositPublicConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_deposit_public",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonGroupDepositPublic>
+  scaasSdkConfidentialConfidentialPqzAnonDepositPublicPropose({
+    required Confidential that,
+    required PqzAnonDepositPublic req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_deposit_public(req, serializer);
+          sse_encode_bool(told, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 139,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_group_deposit_public,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonDepositPublicProposeConstMeta,
+        argValues: [that, req, told, from],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonDepositPublicProposeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_deposit_public_propose",
+        argNames: ["that", "req", "told", "from"],
+      );
+
+  @override
+  Future<PqzAnonNote> scaasSdkConfidentialConfidentialPqzAnonImportOpening({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String opening,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_String(opening, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 140,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_note,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonImportOpeningConstMeta,
+        argValues: [that, req, opening],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonImportOpeningConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_import_opening",
+        argNames: ["that", "req", "opening"],
+      );
+
+  @override
+  Future<PqzAnonLinkAgain> scaasSdkConfidentialConfidentialPqzAnonLinkProof({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String nullifier,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_String(nullifier, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 141,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_link_again,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonLinkProofConstMeta,
+        argValues: [that, req, nullifier],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonLinkProofConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_link_proof",
+        argNames: ["that", "req", "nullifier"],
+      );
+
+  @override
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonNotes({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 142,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_notes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonNotesConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonNotesConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_notes",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<AnonPayeeTerms> scaasSdkConfidentialConfidentialPqzAnonPayeeTerms({
+    required Confidential that,
+    required String chain,
+    required String token,
+    required AnonPayee payee,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(token, serializer);
+          sse_encode_box_autoadd_anon_payee(payee, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 143,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_anon_payee_terms,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonPayeeTermsConstMeta,
+        argValues: [that, chain, token, payee],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonPayeeTermsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_payee_terms",
+        argNames: ["that", "chain", "token", "payee"],
+      );
+
+  @override
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonPublishKem({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 144,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonPublishKemConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonPublishKemConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_publish_kem",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonPublishRequest({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 145,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonPublishRequestConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonPublishRequestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_publish_request",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonPublishedRequest({
+    required Confidential that,
+    required String chain,
+    required String payee,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(chain, serializer);
+          sse_encode_String(payee, serializer);
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 146,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonPublishedRequestConstMeta,
+        argValues: [that, chain, payee, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonPublishedRequestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_published_request",
+        argNames: ["that", "chain", "payee", "token"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonRagequit({
+    required Confidential that,
+    required PqzAnonRagequit req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_ragequit(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 147,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonRagequitConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonRagequitConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_ragequit",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonRagequitHandoff>
+  scaasSdkConfidentialConfidentialPqzAnonRagequitProve({
+    required Confidential that,
+    required PqzAnonRagequitProve req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_ragequit_prove(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 148,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_ragequit_handoff,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonRagequitProveConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonRagequitProveConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_ragequit_prove",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonRagequitSign({
+    required Confidential that,
+    required PqzAnonRagequitSign req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_ragequit_sign(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 149,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonRagequitSignConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonRagequitSignConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_ragequit_sign",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcAnonReceive?> scaasSdkConfidentialConfidentialPqzAnonReceiveNext({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required String group,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          sse_encode_String(group, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 150,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonReceiveNextConstMeta,
+        argValues: [that, req, group],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonReceiveNextConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_receive_next",
+        argNames: ["that", "req", "group"],
+      );
+
+  @override
+  Future<List<AnonOwed>> scaasSdkConfidentialConfidentialPqzAnonReceiveOwed({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 151,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_anon_owed,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonReceiveOwedConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonReceiveOwedConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_receive_owed",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<SubmitQuote?> scaasSdkConfidentialConfidentialPqzAnonReceiveQuote({
+    required Confidential that,
+    required ArcAnonReceive plan,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+            plan,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 152,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_submit_quote,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonReceiveQuoteConstMeta,
+        argValues: [that, plan],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonReceiveQuoteConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_receive_quote",
+        argNames: ["that", "plan"],
+      );
+
+  @override
+  Future<AnonReceived?> scaasSdkConfidentialConfidentialPqzAnonReceiveResume({
+    required Confidential that,
+    required AnonReceiveRequest req,
+    required String group,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          sse_encode_String(group, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 153,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_opt_box_autoadd_anon_received,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonReceiveResumeConstMeta,
+        argValues: [that, req, group],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonReceiveResumeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_receive_resume",
+        argNames: ["that", "req", "group"],
+      );
+
+  @override
+  Future<AnonReceived> scaasSdkConfidentialConfidentialPqzAnonReceiveSubmit({
+    required Confidential that,
+    required ArcAnonReceive plan,
+    SubmitQuote? quote,
+    required List<AnonReceiveTerm> terms,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+            plan,
+            serializer,
+          );
+          sse_encode_opt_box_autoadd_submit_quote(quote, serializer);
+          sse_encode_list_anon_receive_term(terms, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 154,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_anon_received,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonReceiveSubmitConstMeta,
+        argValues: [that, plan, quote, terms],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonReceiveSubmitConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_receive_submit",
+        argNames: ["that", "plan", "quote", "terms"],
+      );
+
+  @override
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonReplay({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 155,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_notes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonReplayConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonReplayConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_replay",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcAnonReceive> scaasSdkConfidentialConfidentialPqzAnonRequest({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 156,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonRequestConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonRequestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_request",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonRequestAuth>
+  scaasSdkConfidentialConfidentialPqzAnonRequestAuth({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required PqzAnonHandoff handoff,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_box_autoadd_pqz_anon_handoff(handoff, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 157,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_request_auth,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonRequestAuthConstMeta,
+        argValues: [that, req, handoff],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonRequestAuthConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_request_auth",
+        argNames: ["that", "req", "handoff"],
+      );
+
+  @override
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonResendOpening({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required PqzAnonNoteId at,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_box_autoadd_pqz_anon_note_id(at, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 158,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonResendOpeningConstMeta,
+        argValues: [that, req, at],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonResendOpeningConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_resend_opening",
+        argNames: ["that", "req", "at"],
+      );
+
+  @override
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonScan({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 159,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_notes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonScanConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonScanConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_scan",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonTaxConfirm({
+    required Confidential that,
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    required String confirm,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(scan, serializer);
+          sse_encode_String(payment, serializer);
+          sse_encode_String(payee, serializer);
+          sse_encode_String(confirm, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 160,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonTaxConfirmConstMeta,
+        argValues: [that, scan, payment, payee, confirm],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonTaxConfirmConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_tax_confirm",
+        argNames: ["that", "scan", "payment", "payee", "confirm"],
+      );
+
+  @override
+  Future<PqzAnonTaxNext> scaasSdkConfidentialConfidentialPqzAnonTaxContinue({
+    required Confidential that,
+    required PqzAnonTaxContinue req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_tax_continue(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 161,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_tax_next,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonTaxContinueConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonTaxContinueConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_tax_continue",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonTaxPay({
+    required Confidential that,
+    required ArcPqzAnonTaxReview review,
+    required bool oneDeposit,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+            review,
+            serializer,
+          );
+          sse_encode_bool(oneDeposit, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 162,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonTaxPayConstMeta,
+        argValues: [that, review, oneDeposit],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonTaxPayConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_tax_pay",
+        argNames: ["that", "review", "oneDeposit"],
+      );
+
+  @override
+  Future<PqzTaxReread> scaasSdkConfidentialConfidentialPqzAnonTaxReread({
+    required Confidential that,
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    String? feePayee,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(scan, serializer);
+          sse_encode_String(payment, serializer);
+          sse_encode_String(payee, serializer);
+          sse_encode_opt_String(feePayee, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 163,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_tax_reread,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonTaxRereadConstMeta,
+        argValues: [that, scan, payment, payee, feePayee],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonTaxRereadConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_tax_reread",
+        argNames: ["that", "scan", "payment", "payee", "feePayee"],
+      );
+
+  @override
+  Future<ArcPqzAnonTaxReview> scaasSdkConfidentialConfidentialPqzAnonTaxReview({
+    required Confidential that,
+    required PqzAnonTaxPay req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_tax_pay(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 164,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonTaxReviewConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonTaxReviewConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_tax_review",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<PqzAnonVersions> scaasSdkConfidentialConfidentialPqzAnonVersions({
+    required Confidential that,
+    required AnonReceiveRequest req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_anon_receive_request(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 165,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_versions,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonVersionsConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonVersionsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_versions",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonViewDedicationsConfirm({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required List<AnonDedication> entries,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_list_anon_dedication(entries, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 166,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewDedicationsConfirmConstMeta,
+        argValues: [that, view, entries],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewDedicationsConfirmConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_dedications_confirm",
+        argNames: ["that", "view", "entries"],
+      );
+
+  @override
+  Future<PqzAnonNote> scaasSdkConfidentialConfidentialPqzAnonViewImportOpening({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required String opening,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_String(token, serializer);
+          sse_encode_String(opening, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 167,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_note,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewImportOpeningConstMeta,
+        argValues: [that, view, token, opening],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewImportOpeningConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_import_opening",
+        argNames: ["that", "view", "token", "opening"],
+      );
+
+  @override
+  Future<void> scaasSdkConfidentialConfidentialPqzAnonViewKeyCheckConfirm({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String check,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_String(check, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 168,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewKeyCheckConfirmConstMeta,
+        argValues: [that, view, check],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewKeyCheckConfirmConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_key_check_confirm",
+        argNames: ["that", "view", "check"],
+      );
+
+  @override
+  Future<ArcSecretBytes> scaasSdkConfidentialConfidentialPqzAnonViewKeyExport({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+    required String check,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_view_scope(scope, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          sse_encode_String(check, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 169,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewKeyExportConstMeta,
+        argValues: [that, scope, from, check],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewKeyExportConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_key_export",
+        argNames: ["that", "scope", "from", "check"],
+      );
+
+  @override
+  Future<ArcPqzAnonViewKey>
+  scaasSdkConfidentialConfidentialPqzAnonViewKeyImport({
+    required Confidential that,
+    required ArcSecretBytes bytes,
+    required PqzAnonViewScope scope,
+    required bool told,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcSecretBytes(
+            bytes,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_view_scope(scope, serializer);
+          sse_encode_bool(told, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 170,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewKeyImportConstMeta,
+        argValues: [that, bytes, scope, told],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewKeyImportConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_key_import",
+        argNames: ["that", "bytes", "scope", "told"],
+      );
+
+  @override
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonViewKeyImportNotice({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_view_scope(scope, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 171,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewKeyImportNoticeConstMeta,
+        argValues: [that, scope],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewKeyImportNoticeConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_key_import_notice",
+        argNames: ["that", "scope"],
+      );
+
+  @override
+  Future<PqzAnonViewExport>
+  scaasSdkConfidentialConfidentialPqzAnonViewKeyTerms({
+    required Confidential that,
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_view_scope(scope, serializer);
+          sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            from,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 172,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_view_export,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonViewKeyTermsConstMeta,
+        argValues: [that, scope, from],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewKeyTermsConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_key_terms",
+        argNames: ["that", "scope", "from"],
+      );
+
+  @override
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonViewNotes({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_String(token, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 173,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_notes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonViewNotesConstMeta,
+        argValues: [that, view, token],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewNotesConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_notes",
+        argNames: ["that", "view", "token"],
+      );
+
+  @override
+  Future<String> scaasSdkConfidentialConfidentialPqzAnonViewRequest({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required BigInt version,
+    int? k,
+    required bool hiddenPayout,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_String(token, serializer);
+          sse_encode_u_64(version, serializer);
+          sse_encode_opt_box_autoadd_u_32(k, serializer);
+          sse_encode_bool(hiddenPayout, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 174,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_String,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonViewRequestConstMeta,
+        argValues: [that, view, token, version, k, hiddenPayout],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonViewRequestConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_request",
+        argNames: ["that", "view", "token", "version", "k", "hiddenPayout"],
+      );
+
+  @override
+  Future<PqzAnonNotes> scaasSdkConfidentialConfidentialPqzAnonViewScan({
+    required Confidential that,
+    required ArcPqzAnonViewKey view,
+    required String token,
+    PqzAnonAspLists? asp,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            view,
+            serializer,
+          );
+          sse_encode_String(token, serializer);
+          sse_encode_opt_box_autoadd_pqz_anon_asp_lists(asp, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 175,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_notes,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonViewScanConstMeta,
+        argValues: [that, view, token, asp],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonViewScanConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_view_scan",
+        argNames: ["that", "view", "token", "asp"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonWithdraw({
+    required Confidential that,
+    required PqzAnonWithdraw req,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_withdraw(req, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 176,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAnonWithdrawConstMeta,
+        argValues: [that, req],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAnonWithdrawConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_withdraw",
+        argNames: ["that", "req"],
+      );
+
+  @override
+  Future<ArcPrepared> scaasSdkConfidentialConfidentialPqzAnonWithdrawNext({
+    required Confidential that,
+    required String op,
+    PqzAnonCarrier? by,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(op, serializer);
+          sse_encode_opt_box_autoadd_pqz_anon_carrier(by, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 177,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonWithdrawNextConstMeta,
+        argValues: [that, op, by],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonWithdrawNextConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_withdraw_next",
+        argNames: ["that", "op", "by"],
+      );
+
+  @override
+  Future<PqzAnonOwed> scaasSdkConfidentialConfidentialPqzAnonWithdrawOwed({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required String nullifier,
+    required PqzAnonOwedBy by,
+    required BigInt validBlocks,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_String(nullifier, serializer);
+          sse_encode_box_autoadd_pqz_anon_owed_by(by, serializer);
+          sse_encode_u_64(validBlocks, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 178,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_owed,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonWithdrawOwedConstMeta,
+        argValues: [that, req, nullifier, by, validBlocks],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonWithdrawOwedConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_withdraw_owed",
+        argNames: ["that", "req", "nullifier", "by", "validBlocks"],
+      );
+
+  @override
+  Future<List<PqzAnonRelayer>>
+  scaasSdkConfidentialConfidentialPqzAnonWithdrawRelayers({
+    required Confidential that,
+    required PqzAnonScanRequest req,
+    required bool hidden,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_anon_scan_request(req, serializer);
+          sse_encode_bool(hidden, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 179,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_pqz_anon_relayer,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonWithdrawRelayersConstMeta,
+        argValues: [that, req, hidden],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonWithdrawRelayersConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_withdraw_relayers",
+        argNames: ["that", "req", "hidden"],
+      );
+
+  @override
+  Future<PqzAnonWithdrawState>
+  scaasSdkConfidentialConfidentialPqzAnonWithdrawState({
+    required Confidential that,
+    required String op,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_String(op, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 180,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_withdraw_state,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta:
+            kScaasSdkConfidentialConfidentialPqzAnonWithdrawStateConstMeta,
+        argValues: [that, op],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta
+  get kScaasSdkConfidentialConfidentialPqzAnonWithdrawStateConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_anon_withdraw_state",
+        argNames: ["that", "op"],
+      );
+
+  @override
+  Future<PqzAuditRead> scaasSdkConfidentialConfidentialPqzAuditRead({
+    required Confidential that,
+    required PqzAuditReadRequest r,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerConfidential(
+            that,
+            serializer,
+          );
+          sse_encode_box_autoadd_pqz_audit_read_request(r, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 181,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_audit_read,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kScaasSdkConfidentialConfidentialPqzAuditReadConstMeta,
+        argValues: [that, r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kScaasSdkConfidentialConfidentialPqzAuditReadConstMeta =>
+      const TaskConstMeta(
+        debugName: "Confidential_pqz_audit_read",
+        argNames: ["that", "r"],
+      );
+
+  @override
   Future<PqzBalance> scaasSdkConfidentialConfidentialPqzBalance({
     required Confidential that,
     required PqzBalanceRequest r,
@@ -7920,7 +10752,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 126,
+            funcId: 182,
             port: port_,
           );
         },
@@ -7959,7 +10791,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 127,
+            funcId: 183,
             port: port_,
           );
         },
@@ -8002,7 +10834,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 128,
+            funcId: 184,
             port: port_,
           );
         },
@@ -8041,7 +10873,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 129,
+            funcId: 185,
             port: port_,
           );
         },
@@ -8086,7 +10918,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 130,
+            funcId: 186,
             port: port_,
           );
         },
@@ -8125,7 +10957,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 131,
+            funcId: 187,
             port: port_,
           );
         },
@@ -8164,7 +10996,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 132,
+            funcId: 188,
             port: port_,
           );
         },
@@ -8209,7 +11041,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 133,
+            funcId: 189,
             port: port_,
           );
         },
@@ -8252,7 +11084,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 134,
+            funcId: 190,
             port: port_,
           );
         },
@@ -8292,7 +11124,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 135,
+            funcId: 191,
             port: port_,
           );
         },
@@ -8331,7 +11163,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 136,
+            funcId: 192,
             port: port_,
           );
         },
@@ -8373,7 +11205,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 137,
+            funcId: 193,
             port: port_,
           );
         },
@@ -8414,7 +11246,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 138,
+            funcId: 194,
             port: port_,
           );
         },
@@ -8455,7 +11287,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 139,
+            funcId: 195,
             port: port_,
           );
         },
@@ -8497,7 +11329,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 140,
+            funcId: 196,
             port: port_,
           );
         },
@@ -8539,7 +11371,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 141,
+            funcId: 197,
             port: port_,
           );
         },
@@ -8581,7 +11413,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 142,
+            funcId: 198,
             port: port_,
           );
         },
@@ -8624,7 +11456,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 143,
+            funcId: 199,
             port: port_,
           );
         },
@@ -8666,7 +11498,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 144,
+            funcId: 200,
             port: port_,
           );
         },
@@ -8707,7 +11539,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 145,
+            funcId: 201,
             port: port_,
           );
         },
@@ -8749,7 +11581,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 146,
+            funcId: 202,
             port: port_,
           );
         },
@@ -8792,7 +11624,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 147,
+            funcId: 203,
             port: port_,
           );
         },
@@ -8835,7 +11667,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 148,
+            funcId: 204,
             port: port_,
           );
         },
@@ -8877,7 +11709,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 149,
+            funcId: 205,
             port: port_,
           );
         },
@@ -8920,7 +11752,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 150,
+            funcId: 206,
             port: port_,
           );
         },
@@ -8965,7 +11797,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 151,
+            funcId: 207,
             port: port_,
           );
         },
@@ -9010,7 +11842,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 152,
+            funcId: 208,
             port: port_,
           );
         },
@@ -9052,7 +11884,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 153,
+            funcId: 209,
             port: port_,
           );
         },
@@ -9096,7 +11928,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 154,
+            funcId: 210,
             port: port_,
           );
         },
@@ -9138,7 +11970,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 155,
+            funcId: 211,
             port: port_,
           );
         },
@@ -9181,7 +12013,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 156,
+            funcId: 212,
             port: port_,
           );
         },
@@ -9224,7 +12056,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 157,
+            funcId: 213,
             port: port_,
           );
         },
@@ -9266,7 +12098,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 158,
+            funcId: 214,
             port: port_,
           );
         },
@@ -9309,7 +12141,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 159,
+            funcId: 215,
             port: port_,
           );
         },
@@ -9351,7 +12183,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 160,
+            funcId: 216,
             port: port_,
           );
         },
@@ -9396,7 +12228,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 161,
+            funcId: 217,
             port: port_,
           );
         },
@@ -9435,7 +12267,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 162,
+            funcId: 218,
             port: port_,
           );
         },
@@ -9482,7 +12314,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 163,
+            funcId: 219,
             port: port_,
           );
         },
@@ -9529,7 +12361,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 164,
+            funcId: 220,
             port: port_,
           );
         },
@@ -9573,7 +12405,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 165,
+            funcId: 221,
             port: port_,
           );
         },
@@ -9614,7 +12446,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 166,
+            funcId: 222,
             port: port_,
           );
         },
@@ -9666,7 +12498,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 167,
+            funcId: 223,
             port: port_,
           );
         },
@@ -9707,7 +12539,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 168,
+            funcId: 224,
             port: port_,
           );
         },
@@ -9752,7 +12584,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 169,
+            funcId: 225,
             port: port_,
           );
         },
@@ -9793,7 +12625,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 170,
+            funcId: 226,
             port: port_,
           );
         },
@@ -9834,7 +12666,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 171,
+            funcId: 227,
             port: port_,
           );
         },
@@ -9877,7 +12709,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 172,
+            funcId: 228,
             port: port_,
           );
         },
@@ -9918,7 +12750,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 173,
+            funcId: 229,
             port: port_,
           );
         },
@@ -9961,7 +12793,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 174,
+            funcId: 230,
             port: port_,
           );
         },
@@ -10007,7 +12839,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 175,
+            funcId: 231,
             port: port_,
           );
         },
@@ -10048,7 +12880,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 176,
+            funcId: 232,
             port: port_,
           );
         },
@@ -10090,7 +12922,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 177,
+            funcId: 233,
             port: port_,
           );
         },
@@ -10131,7 +12963,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 178,
+            funcId: 234,
             port: port_,
           );
         },
@@ -10171,7 +13003,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 179,
+            funcId: 235,
             port: port_,
           );
         },
@@ -10212,7 +13044,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 180,
+            funcId: 236,
             port: port_,
           );
         },
@@ -10254,7 +13086,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 181,
+            funcId: 237,
             port: port_,
           );
         },
@@ -10298,7 +13130,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 182,
+            funcId: 238,
             port: port_,
           );
         },
@@ -10342,7 +13174,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 183,
+            funcId: 239,
             port: port_,
           );
         },
@@ -10390,7 +13222,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 184,
+            funcId: 240,
             port: port_,
           );
         },
@@ -10434,7 +13266,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 185,
+            funcId: 241,
             port: port_,
           );
         },
@@ -10474,7 +13306,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 186,
+            funcId: 242,
             port: port_,
           );
         },
@@ -10514,7 +13346,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 187,
+            funcId: 243,
             port: port_,
           );
         },
@@ -10557,7 +13389,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 188,
+            funcId: 244,
             port: port_,
           );
         },
@@ -10598,7 +13430,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 189,
+            funcId: 245,
             port: port_,
           );
         },
@@ -10639,7 +13471,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 190,
+            funcId: 246,
             port: port_,
           );
         },
@@ -10682,7 +13514,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 191,
+            funcId: 247,
             port: port_,
           );
         },
@@ -10724,7 +13556,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 192,
+            funcId: 248,
             port: port_,
           );
         },
@@ -10770,7 +13602,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 193,
+            funcId: 249,
             port: port_,
           );
         },
@@ -10817,7 +13649,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 194,
+            funcId: 250,
             port: port_,
           );
         },
@@ -10863,7 +13695,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 195,
+            funcId: 251,
             port: port_,
           );
         },
@@ -10912,7 +13744,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 196,
+            funcId: 252,
             port: port_,
           );
         },
@@ -10962,7 +13794,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 197,
+            funcId: 253,
             port: port_,
           );
         },
@@ -11010,7 +13842,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 198,
+            funcId: 254,
             port: port_,
           );
         },
@@ -11054,7 +13886,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 199,
+            funcId: 255,
             port: port_,
           );
         },
@@ -11104,7 +13936,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 200,
+            funcId: 256,
             port: port_,
           );
         },
@@ -11148,7 +13980,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 201,
+            funcId: 257,
             port: port_,
           );
         },
@@ -11188,7 +14020,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 202,
+            funcId: 258,
             port: port_,
           );
         },
@@ -11229,7 +14061,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 203,
+            funcId: 259,
             port: port_,
           );
         },
@@ -11275,7 +14107,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 204,
+            funcId: 260,
             port: port_,
           );
         },
@@ -11322,7 +14154,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 205,
+            funcId: 261,
             port: port_,
           );
         },
@@ -11364,7 +14196,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 206,
+            funcId: 262,
             port: port_,
           );
         },
@@ -11405,7 +14237,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 207,
+            funcId: 263,
             port: port_,
           );
         },
@@ -11444,7 +14276,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 208,
+            funcId: 264,
             port: port_,
           );
         },
@@ -11485,7 +14317,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 209,
+            funcId: 265,
             port: port_,
           );
         },
@@ -11525,7 +14357,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 210,
+            funcId: 266,
             port: port_,
           );
         },
@@ -11566,7 +14398,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 211,
+            funcId: 267,
             port: port_,
           );
         },
@@ -11605,7 +14437,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 212,
+            funcId: 268,
             port: port_,
           );
         },
@@ -11645,7 +14477,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 213,
+            funcId: 269,
             port: port_,
           );
         },
@@ -11687,7 +14519,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 214,
+            funcId: 270,
             port: port_,
           );
         },
@@ -11730,7 +14562,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 215,
+            funcId: 271,
             port: port_,
           );
         },
@@ -11771,7 +14603,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 216,
+            funcId: 272,
             port: port_,
           );
         },
@@ -11810,7 +14642,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 217,
+            funcId: 273,
             port: port_,
           );
         },
@@ -11847,7 +14679,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 218,
+            funcId: 274,
           )!;
         },
         codec: SseCodec(
@@ -11885,7 +14717,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 219,
+            funcId: 275,
           )!;
         },
         codec: SseCodec(
@@ -11920,7 +14752,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 220,
+            funcId: 276,
           )!;
         },
         codec: SseCodec(
@@ -11956,7 +14788,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 221,
+            funcId: 277,
           )!;
         },
         codec: SseCodec(
@@ -11991,7 +14823,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 222,
+            funcId: 278,
           )!;
         },
         codec: SseCodec(
@@ -12027,7 +14859,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 223,
+            funcId: 279,
           )!;
         },
         codec: SseCodec(
@@ -12070,7 +14902,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 224,
+            funcId: 280,
           )!;
         },
         codec: SseCodec(
@@ -12109,7 +14941,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 225,
+            funcId: 281,
           )!;
         },
         codec: SseCodec(
@@ -12149,7 +14981,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 226,
+            funcId: 282,
           )!;
         },
         codec: SseCodec(
@@ -12186,7 +15018,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 227,
+            funcId: 283,
           )!;
         },
         codec: SseCodec(
@@ -12223,7 +15055,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 228,
+            funcId: 284,
           )!;
         },
         codec: SseCodec(
@@ -12264,7 +15096,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 229,
+            funcId: 285,
           )!;
         },
         codec: SseCodec(
@@ -12301,7 +15133,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 230,
+            funcId: 286,
           )!;
         },
         codec: SseCodec(
@@ -12339,7 +15171,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 231,
+            funcId: 287,
           )!;
         },
         codec: SseCodec(
@@ -12378,7 +15210,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 232,
+            funcId: 288,
           )!;
         },
         codec: SseCodec(
@@ -12415,7 +15247,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 233,
+            funcId: 289,
           )!;
         },
         codec: SseCodec(
@@ -12451,7 +15283,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 234,
+            funcId: 290,
           )!;
         },
         codec: SseCodec(
@@ -12489,7 +15321,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 235,
+            funcId: 291,
           )!;
         },
         codec: SseCodec(
@@ -12528,7 +15360,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 236,
+            funcId: 292,
           )!;
         },
         codec: SseCodec(
@@ -12568,7 +15400,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 237,
+            funcId: 293,
           )!;
         },
         codec: SseCodec(
@@ -12610,7 +15442,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 238,
+            funcId: 294,
           )!;
         },
         codec: SseCodec(
@@ -12650,7 +15482,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 239,
+            funcId: 295,
           )!;
         },
         codec: SseCodec(
@@ -12689,7 +15521,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 240,
+            funcId: 296,
           )!;
         },
         codec: SseCodec(
@@ -12730,7 +15562,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 241,
+            funcId: 297,
           )!;
         },
         codec: SseCodec(
@@ -12772,7 +15604,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 242,
+            funcId: 298,
           )!;
         },
         codec: SseCodec(
@@ -12814,7 +15646,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 243,
+            funcId: 299,
           )!;
         },
         codec: SseCodec(
@@ -12853,7 +15685,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 244,
+            funcId: 300,
             port: port_,
           );
         },
@@ -12895,7 +15727,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 245,
+            funcId: 301,
             port: port_,
           );
         },
@@ -12933,7 +15765,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 246,
+            funcId: 302,
             port: port_,
           );
         },
@@ -12971,7 +15803,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 247,
+            funcId: 303,
             port: port_,
           );
         },
@@ -13013,7 +15845,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 248,
+            funcId: 304,
             port: port_,
           );
         },
@@ -13054,7 +15886,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 249,
+            funcId: 305,
             port: port_,
           );
         },
@@ -13095,7 +15927,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 250,
+            funcId: 306,
             port: port_,
           );
         },
@@ -13131,7 +15963,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 251,
+            funcId: 307,
             port: port_,
           );
         },
@@ -13171,7 +16003,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 252,
+            funcId: 308,
             port: port_,
           );
         },
@@ -13211,7 +16043,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 253,
+            funcId: 309,
             port: port_,
           );
         },
@@ -13251,7 +16083,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 254,
+            funcId: 310,
             port: port_,
           );
         },
@@ -13291,7 +16123,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 255,
+            funcId: 311,
             port: port_,
           );
         },
@@ -13334,7 +16166,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 256,
+            funcId: 312,
             port: port_,
           );
         },
@@ -13374,7 +16206,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 257,
+            funcId: 313,
             port: port_,
           );
         },
@@ -13414,7 +16246,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 258,
+            funcId: 314,
             port: port_,
           );
         },
@@ -13457,7 +16289,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 259,
+            funcId: 315,
             port: port_,
           );
         },
@@ -13500,7 +16332,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 260,
+            funcId: 316,
             port: port_,
           );
         },
@@ -13537,7 +16369,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 261,
+            funcId: 317,
             port: port_,
           );
         },
@@ -13578,7 +16410,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 262,
+            funcId: 318,
             port: port_,
           );
         },
@@ -13613,7 +16445,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 263,
+            funcId: 319,
             port: port_,
           );
         },
@@ -13646,7 +16478,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 264,
+            funcId: 320,
             port: port_,
           );
         },
@@ -13680,7 +16512,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 265,
+            funcId: 321,
             port: port_,
           );
         },
@@ -13715,7 +16547,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 266,
+            funcId: 322,
             port: port_,
           );
         },
@@ -13756,7 +16588,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 267,
+            funcId: 323,
             port: port_,
           );
         },
@@ -13800,7 +16632,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 268,
+            funcId: 324,
             port: port_,
           );
         },
@@ -13842,7 +16674,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 269,
+            funcId: 325,
             port: port_,
           );
         },
@@ -13885,7 +16717,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 270,
+            funcId: 326,
             port: port_,
           );
         },
@@ -13927,7 +16759,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 271,
+            funcId: 327,
             port: port_,
           );
         },
@@ -13973,7 +16805,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 272,
+            funcId: 328,
             port: port_,
           );
         },
@@ -14008,7 +16840,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 273,
+            funcId: 329,
             port: port_,
           );
         },
@@ -14050,7 +16882,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 274,
+            funcId: 330,
             port: port_,
           );
         },
@@ -14091,7 +16923,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 275,
+            funcId: 331,
             port: port_,
           );
         },
@@ -14133,7 +16965,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 276,
+            funcId: 332,
             port: port_,
           );
         },
@@ -14180,7 +17012,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 277,
+            funcId: 333,
             port: port_,
           );
         },
@@ -14214,7 +17046,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 278,
+            funcId: 334,
             port: port_,
           );
         },
@@ -14258,7 +17090,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 279,
+            funcId: 335,
             port: port_,
           );
         },
@@ -14294,7 +17126,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 280,
+            funcId: 336,
             port: port_,
           );
         },
@@ -14335,7 +17167,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 281,
+            funcId: 337,
             port: port_,
           );
         },
@@ -14382,7 +17214,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 282,
+            funcId: 338,
             port: port_,
           );
         },
@@ -14431,7 +17263,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 283,
+            funcId: 339,
             port: port_,
           );
         },
@@ -14477,7 +17309,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 284,
+            funcId: 340,
             port: port_,
           );
         },
@@ -14513,7 +17345,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 285,
+            funcId: 341,
           )!;
         },
         codec: SseCodec(
@@ -14550,7 +17382,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 286,
+            funcId: 342,
           )!;
         },
         codec: SseCodec(
@@ -14587,7 +17419,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 287,
+            funcId: 343,
           )!;
         },
         codec: SseCodec(
@@ -14624,7 +17456,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 288,
+            funcId: 344,
           )!;
         },
         codec: SseCodec(
@@ -14661,7 +17493,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 289,
+            funcId: 345,
           )!;
         },
         codec: SseCodec(
@@ -14700,7 +17532,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 290,
+            funcId: 346,
           )!;
         },
         codec: SseCodec(
@@ -14739,7 +17571,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 291,
+            funcId: 347,
           )!;
         },
         codec: SseCodec(
@@ -14778,7 +17610,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 292,
+            funcId: 348,
           )!;
         },
         codec: SseCodec(
@@ -14817,7 +17649,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 293,
+            funcId: 349,
           )!;
         },
         codec: SseCodec(
@@ -14856,7 +17688,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 294,
+            funcId: 350,
           )!;
         },
         codec: SseCodec(
@@ -14897,7 +17729,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 295,
+            funcId: 351,
             port: port_,
           );
         },
@@ -14946,7 +17778,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 296,
+            funcId: 352,
             port: port_,
           );
         },
@@ -14991,7 +17823,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 297,
+            funcId: 353,
             port: port_,
           );
         },
@@ -15028,7 +17860,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 298,
+            funcId: 354,
             port: port_,
           );
         },
@@ -15065,7 +17897,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 299,
+            funcId: 355,
             port: port_,
           );
         },
@@ -15111,7 +17943,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 300,
+            funcId: 356,
             port: port_,
           );
         },
@@ -15166,7 +17998,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 301,
+            funcId: 357,
             port: port_,
           );
         },
@@ -15222,7 +18054,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 302,
+            funcId: 358,
             port: port_,
           );
         },
@@ -15259,7 +18091,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 303,
+            funcId: 359,
             port: port_,
           );
         },
@@ -15293,7 +18125,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 304,
+            funcId: 360,
             port: port_,
           );
         },
@@ -15340,7 +18172,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 305,
+            funcId: 361,
             port: port_,
           );
         },
@@ -15385,7 +18217,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 306,
+            funcId: 362,
             port: port_,
           );
         },
@@ -15437,7 +18269,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 307,
+            funcId: 363,
             port: port_,
           );
         },
@@ -15484,7 +18316,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 308,
+            funcId: 364,
             port: port_,
           );
         },
@@ -15521,7 +18353,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 309,
+            funcId: 365,
             port: port_,
           );
         },
@@ -15559,7 +18391,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 310,
+            funcId: 366,
             port: port_,
           );
         },
@@ -15595,7 +18427,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 311,
+            funcId: 367,
             port: port_,
           );
         },
@@ -15644,7 +18476,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 312,
+            funcId: 368,
             port: port_,
           );
         },
@@ -15691,7 +18523,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 313,
+            funcId: 369,
             port: port_,
           );
         },
@@ -15728,7 +18560,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 314,
+            funcId: 370,
           )!;
         },
         codec: SseCodec(
@@ -15773,7 +18605,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 315,
+            funcId: 371,
             port: port_,
           );
         },
@@ -15824,7 +18656,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 316,
+            funcId: 372,
             port: port_,
           );
         },
@@ -15868,7 +18700,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 317,
+            funcId: 373,
             port: port_,
           );
         },
@@ -15906,7 +18738,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 318,
+            funcId: 374,
             port: port_,
           );
         },
@@ -15944,7 +18776,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 319,
+            funcId: 375,
             port: port_,
           );
         },
@@ -15992,7 +18824,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 320,
+            funcId: 376,
             port: port_,
           );
         },
@@ -16042,7 +18874,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 321,
+            funcId: 377,
             port: port_,
           );
         },
@@ -16083,7 +18915,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 322,
+            funcId: 378,
             port: port_,
           );
         },
@@ -16123,7 +18955,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 323,
+            funcId: 379,
             port: port_,
           );
         },
@@ -16158,7 +18990,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 324,
+            funcId: 380,
           )!;
         },
         codec: SseCodec(
@@ -16189,7 +19021,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 325,
+            funcId: 381,
           )!;
         },
         codec: SseCodec(
@@ -16220,7 +19052,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 326,
+            funcId: 382,
           )!;
         },
         codec: SseCodec(
@@ -16254,7 +19086,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 327,
+            funcId: 383,
           )!;
         },
         codec: SseCodec(
@@ -16285,7 +19117,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 328,
+            funcId: 384,
           )!;
         },
         codec: SseCodec(
@@ -16315,7 +19147,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 329,
+            funcId: 385,
           )!;
         },
         codec: SseCodec(
@@ -16346,7 +19178,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 330,
+            funcId: 386,
             port: port_,
           );
         },
@@ -16378,7 +19210,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 331,
+            funcId: 387,
           )!;
         },
         codec: SseCodec(
@@ -16409,7 +19241,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 332,
+            funcId: 388,
           )!;
         },
         codec: SseCodec(
@@ -16440,7 +19272,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 333,
+            funcId: 389,
           )!;
         },
         codec: SseCodec(
@@ -16477,7 +19309,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 334,
+            funcId: 390,
             port: port_,
           );
         },
@@ -16513,7 +19345,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 335,
+            funcId: 391,
           )!;
         },
         codec: SseCodec(
@@ -16549,7 +19381,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 336,
+            funcId: 392,
           )!;
         },
         codec: SseCodec(
@@ -16585,7 +19417,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 337,
+            funcId: 393,
           )!;
         },
         codec: SseCodec(
@@ -16620,7 +19452,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 338,
+            funcId: 394,
           )!;
         },
         codec: SseCodec(
@@ -16655,7 +19487,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 339,
+            funcId: 395,
           )!;
         },
         codec: SseCodec(
@@ -16690,7 +19522,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 340,
+            funcId: 396,
           )!;
         },
         codec: SseCodec(
@@ -16725,7 +19557,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 341,
+            funcId: 397,
           )!;
         },
         codec: SseCodec(
@@ -16760,7 +19592,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 342,
+            funcId: 398,
           )!;
         },
         codec: SseCodec(
@@ -16796,7 +19628,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 343,
+            funcId: 399,
           )!;
         },
         codec: SseCodec(
@@ -16831,7 +19663,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 344,
+            funcId: 400,
           )!;
         },
         codec: SseCodec(
@@ -16867,7 +19699,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 345,
+            funcId: 401,
           )!;
         },
         codec: SseCodec(
@@ -16902,7 +19734,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 346,
+            funcId: 402,
           )!;
         },
         codec: SseCodec(
@@ -16937,7 +19769,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 347,
+            funcId: 403,
           )!;
         },
         codec: SseCodec(
@@ -16974,7 +19806,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 348,
+            funcId: 404,
           )!;
         },
         codec: SseCodec(
@@ -17012,7 +19844,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 349,
+            funcId: 405,
           )!;
         },
         codec: SseCodec(
@@ -17050,7 +19882,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 350,
+            funcId: 406,
           )!;
         },
         codec: SseCodec(
@@ -17087,7 +19919,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 351,
+            funcId: 407,
           )!;
         },
         codec: SseCodec(
@@ -17124,7 +19956,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 352,
+            funcId: 408,
           )!;
         },
         codec: SseCodec(
@@ -17161,7 +19993,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 353,
+            funcId: 409,
           )!;
         },
         codec: SseCodec(
@@ -17198,7 +20030,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 354,
+            funcId: 410,
           )!;
         },
         codec: SseCodec(
@@ -17235,7 +20067,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 355,
+            funcId: 411,
           )!;
         },
         codec: SseCodec(
@@ -17273,7 +20105,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 356,
+            funcId: 412,
           )!;
         },
         codec: SseCodec(
@@ -17310,7 +20142,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 357,
+            funcId: 413,
           )!;
         },
         codec: SseCodec(
@@ -17348,7 +20180,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 358,
+            funcId: 414,
           )!;
         },
         codec: SseCodec(
@@ -17385,7 +20217,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 359,
+            funcId: 415,
           )!;
         },
         codec: SseCodec(
@@ -17424,7 +20256,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 360,
+            funcId: 416,
           )!;
         },
         codec: SseCodec(
@@ -17456,7 +20288,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 361,
+            funcId: 417,
             port: port_,
           );
         },
@@ -17494,7 +20326,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 362,
+            funcId: 418,
             port: port_,
           );
         },
@@ -17529,7 +20361,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 363,
+            funcId: 419,
             port: port_,
           );
         },
@@ -17578,7 +20410,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 364,
+            funcId: 420,
             port: port_,
           );
         },
@@ -17617,7 +20449,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 365,
+            funcId: 421,
             port: port_,
           );
         },
@@ -17656,7 +20488,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 366,
+            funcId: 422,
             port: port_,
           );
         },
@@ -17698,7 +20530,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 367,
+            funcId: 423,
             port: port_,
           );
         },
@@ -17740,7 +20572,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 368,
+            funcId: 424,
             port: port_,
           );
         },
@@ -17779,7 +20611,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 369,
+            funcId: 425,
             port: port_,
           );
         },
@@ -17823,7 +20655,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 370,
+            funcId: 426,
             port: port_,
           );
         },
@@ -17869,7 +20701,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 371,
+            funcId: 427,
             port: port_,
           );
         },
@@ -17908,7 +20740,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 372,
+            funcId: 428,
             port: port_,
           );
         },
@@ -17947,7 +20779,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 373,
+            funcId: 429,
             port: port_,
           );
         },
@@ -17991,7 +20823,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 374,
+            funcId: 430,
             port: port_,
           );
         },
@@ -18030,7 +20862,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 375,
+            funcId: 431,
             port: port_,
           );
         },
@@ -18071,7 +20903,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 376,
+            funcId: 432,
             port: port_,
           );
         },
@@ -18106,7 +20938,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 377,
+            funcId: 433,
             port: port_,
           );
         },
@@ -18145,7 +20977,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 378,
+            funcId: 434,
             port: port_,
           );
         },
@@ -18176,7 +21008,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 379,
+            funcId: 435,
             port: port_,
           );
         },
@@ -18213,7 +21045,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 380,
+            funcId: 436,
             port: port_,
           );
         },
@@ -18259,7 +21091,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 381,
+            funcId: 437,
             port: port_,
           );
         },
@@ -18298,7 +21130,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 382,
+            funcId: 438,
             port: port_,
           );
         },
@@ -18344,7 +21176,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 383,
+            funcId: 439,
             port: port_,
           );
         },
@@ -18383,7 +21215,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 384,
+            funcId: 440,
             port: port_,
           );
         },
@@ -18421,7 +21253,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 385,
+            funcId: 441,
             port: port_,
           );
         },
@@ -18460,7 +21292,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 386,
+            funcId: 442,
             port: port_,
           );
         },
@@ -18492,7 +21324,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 387,
+            funcId: 443,
             port: port_,
           );
         },
@@ -18531,7 +21363,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 388,
+            funcId: 444,
             port: port_,
           );
         },
@@ -18573,7 +21405,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 389,
+            funcId: 445,
             port: port_,
           );
         },
@@ -18616,7 +21448,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 390,
+            funcId: 446,
             port: port_,
           );
         },
@@ -18658,7 +21490,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 391,
+            funcId: 447,
             port: port_,
           );
         },
@@ -18698,7 +21530,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 392,
+            funcId: 448,
             port: port_,
           );
         },
@@ -18737,7 +21569,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 393,
+            funcId: 449,
             port: port_,
           );
         },
@@ -18782,7 +21614,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 394,
+            funcId: 450,
             port: port_,
           );
         },
@@ -18823,7 +21655,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 395,
+            funcId: 451,
             port: port_,
           );
         },
@@ -18864,7 +21696,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 396,
+            funcId: 452,
             port: port_,
           );
         },
@@ -18902,7 +21734,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 397,
+            funcId: 453,
             port: port_,
           );
         },
@@ -18942,7 +21774,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 398,
+            funcId: 454,
             port: port_,
           );
         },
@@ -18982,7 +21814,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 399,
+            funcId: 455,
             port: port_,
           );
         },
@@ -19022,7 +21854,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 400,
+            funcId: 456,
             port: port_,
           );
         },
@@ -19062,7 +21894,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 401,
+            funcId: 457,
             port: port_,
           );
         },
@@ -19102,7 +21934,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 402,
+            funcId: 458,
             port: port_,
           );
         },
@@ -19141,7 +21973,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 403,
+            funcId: 459,
             port: port_,
           );
         },
@@ -19181,7 +22013,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 404,
+            funcId: 460,
             port: port_,
           );
         },
@@ -19221,7 +22053,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 405,
+            funcId: 461,
             port: port_,
           );
         },
@@ -19261,7 +22093,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 406,
+            funcId: 462,
             port: port_,
           );
         },
@@ -19301,7 +22133,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 407,
+            funcId: 463,
             port: port_,
           );
         },
@@ -19341,7 +22173,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 408,
+            funcId: 464,
             port: port_,
           );
         },
@@ -19381,7 +22213,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 409,
+            funcId: 465,
             port: port_,
           );
         },
@@ -19421,7 +22253,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 410,
+            funcId: 466,
             port: port_,
           );
         },
@@ -19461,7 +22293,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 411,
+            funcId: 467,
             port: port_,
           );
         },
@@ -19501,7 +22333,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 412,
+            funcId: 468,
             port: port_,
           );
         },
@@ -19541,7 +22373,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 413,
+            funcId: 469,
             port: port_,
           );
         },
@@ -19581,7 +22413,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 414,
+            funcId: 470,
             port: port_,
           );
         },
@@ -19621,7 +22453,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 415,
+            funcId: 471,
             port: port_,
           );
         },
@@ -19661,7 +22493,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 416,
+            funcId: 472,
             port: port_,
           );
         },
@@ -19701,7 +22533,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 417,
+            funcId: 473,
             port: port_,
           );
         },
@@ -19743,7 +22575,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 418,
+            funcId: 474,
             port: port_,
           );
         },
@@ -19782,7 +22614,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 419,
+            funcId: 475,
             port: port_,
           );
         },
@@ -19823,7 +22655,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 420,
+            funcId: 476,
             port: port_,
           );
         },
@@ -19856,7 +22688,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 421,
+            funcId: 477,
             port: port_,
           );
         },
@@ -19887,7 +22719,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 422,
+            funcId: 478,
           )!;
         },
         codec: SseCodec(
@@ -19913,7 +22745,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 423,
+            funcId: 479,
           )!;
         },
         codec: SseCodec(
@@ -19943,7 +22775,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 424,
+            funcId: 480,
           )!;
         },
         codec: SseCodec(
@@ -19974,7 +22806,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 425,
+            funcId: 481,
           )!;
         },
         codec: SseCodec(
@@ -20013,7 +22845,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 426,
+            funcId: 482,
           )!;
         },
         codec: SseCodec(
@@ -20043,7 +22875,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 427,
+            funcId: 483,
           )!;
         },
         codec: SseCodec(
@@ -20077,7 +22909,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 428,
+            funcId: 484,
           )!;
         },
         codec: SseCodec(
@@ -20107,7 +22939,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 429,
+            funcId: 485,
           )!;
         },
         codec: SseCodec(
@@ -20140,7 +22972,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 430,
+            funcId: 486,
           )!;
         },
         codec: SseCodec(
@@ -20174,7 +23006,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 431,
+            funcId: 487,
             port: port_,
           );
         },
@@ -20203,7 +23035,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 432,
+            funcId: 488,
           )!;
         },
         codec: SseCodec(
@@ -20229,7 +23061,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 433,
+            funcId: 489,
             port: port_,
           );
         },
@@ -20256,7 +23088,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 434,
+            funcId: 490,
             port: port_,
           );
         },
@@ -20284,7 +23116,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 435,
+            funcId: 491,
             port: port_,
           );
         },
@@ -20318,7 +23150,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 436,
+            funcId: 492,
           )!;
         },
         codec: SseCodec(
@@ -20348,7 +23180,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 437,
+            funcId: 493,
           )!;
         },
         codec: SseCodec(
@@ -20378,7 +23210,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 438,
+            funcId: 494,
           )!;
         },
         codec: SseCodec(
@@ -20410,7 +23242,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 439,
+            funcId: 495,
           )!;
         },
         codec: SseCodec(
@@ -20436,7 +23268,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 440,
+            funcId: 496,
             port: port_,
           );
         },
@@ -20470,7 +23302,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 441,
+            funcId: 497,
             port: port_,
           );
         },
@@ -20510,7 +23342,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 442,
+            funcId: 498,
             port: port_,
           );
         },
@@ -20542,7 +23374,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 443,
+            funcId: 499,
             port: port_,
           );
         },
@@ -20570,7 +23402,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 444,
+            funcId: 500,
           )!;
         },
         codec: SseCodec(
@@ -20598,7 +23430,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 445,
+            funcId: 501,
           )!;
         },
         codec: SseCodec(
@@ -20625,7 +23457,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 446,
+            funcId: 502,
             port: port_,
           );
         },
@@ -20652,7 +23484,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 447,
+            funcId: 503,
             port: port_,
           );
         },
@@ -20679,7 +23511,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 448,
+            funcId: 504,
           )!;
         },
         codec: SseCodec(
@@ -20710,7 +23542,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 449,
+            funcId: 505,
             port: port_,
           );
         },
@@ -20741,7 +23573,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 450,
+            funcId: 506,
             port: port_,
           );
         },
@@ -20774,7 +23606,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 451,
+            funcId: 507,
             port: port_,
           );
         },
@@ -20806,7 +23638,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 452,
+            funcId: 508,
             port: port_,
           );
         },
@@ -20834,7 +23666,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 453,
+            funcId: 509,
             port: port_,
           );
         },
@@ -20864,7 +23696,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 454,
+            funcId: 510,
             port: port_,
           );
         },
@@ -20883,6 +23715,145 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       const TaskConstMeta(debugName: "payment_kem_attrs_default", argNames: []);
 
   @override
+  List<ReviewField> crateApiPqzAnonLinkReviewFields({
+    required ArcPqzAnonLinkReview r,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 511,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_review_field,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPqzAnonLinkReviewFieldsConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPqzAnonLinkReviewFieldsConstMeta =>
+      const TaskConstMeta(
+        debugName: "pqz_anon_link_review_fields",
+        argNames: ["r"],
+      );
+
+  @override
+  Future<Uint8List> crateApiPqzAnonLinkReviewProve({
+    required ArcPqzAnonLinkReview r,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+            r,
+            serializer,
+          );
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 512,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_list_prim_u_8_strict,
+          decodeErrorData:
+              sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSdkError,
+        ),
+        constMeta: kCrateApiPqzAnonLinkReviewProveConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPqzAnonLinkReviewProveConstMeta =>
+      const TaskConstMeta(
+        debugName: "pqz_anon_link_review_prove",
+        argNames: ["r"],
+      );
+
+  @override
+  PqzAnonTaxReviewView crateApiPqzAnonTaxReviewView({
+    required ArcPqzAnonTaxReview r,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+            r,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 513,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_tax_review_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPqzAnonTaxReviewViewConstMeta,
+        argValues: [r],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPqzAnonTaxReviewViewConstMeta =>
+      const TaskConstMeta(
+        debugName: "pqz_anon_tax_review_view",
+        argNames: ["r"],
+      );
+
+  @override
+  PqzAnonViewKeyView crateApiPqzAnonViewKeyView({
+    required ArcPqzAnonViewKey v,
+  }) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            v,
+            serializer,
+          );
+          return pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 514,
+          )!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_pqz_anon_view_key_view,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiPqzAnonViewKeyViewConstMeta,
+        argValues: [v],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiPqzAnonViewKeyViewConstMeta =>
+      const TaskConstMeta(debugName: "pqz_anon_view_key_view", argNames: ["v"]);
+
+  @override
   Future<PqzTaxReference> scaasSdkConfidentialPqzTaxReferenceDefault() {
     return handler.executeNormal(
       NormalTask(
@@ -20891,7 +23862,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 455,
+            funcId: 515,
             port: port_,
           );
         },
@@ -20918,7 +23889,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 456,
+            funcId: 516,
             port: port_,
           );
         },
@@ -20956,7 +23927,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 457,
+            funcId: 517,
           )!;
         },
         codec: SseCodec(
@@ -20989,7 +23960,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 458,
+            funcId: 518,
           )!;
         },
         codec: SseCodec(
@@ -21019,7 +23990,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 459,
+            funcId: 519,
           )!;
         },
         codec: SseCodec(
@@ -21045,7 +24016,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 460,
+            funcId: 520,
             port: port_,
           );
         },
@@ -21075,7 +24046,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 461,
+            funcId: 521,
           )!;
         },
         codec: SseCodec(
@@ -21110,7 +24081,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 462,
+            funcId: 522,
           )!;
         },
         codec: SseCodec(
@@ -21200,7 +24171,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 463,
+            funcId: 523,
             port: port_,
           );
         },
@@ -21262,7 +24233,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 464,
+            funcId: 524,
             port: port_,
           );
         },
@@ -21292,7 +24263,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 465,
+            funcId: 525,
             port: port_,
           );
         },
@@ -21326,7 +24297,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 466,
+            funcId: 526,
             port: port_,
           );
         },
@@ -21357,7 +24328,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 467,
+            funcId: 527,
             port: port_,
           );
         },
@@ -21391,7 +24362,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 468,
+            funcId: 528,
           )!;
         },
         codec: SseCodec(
@@ -21418,7 +24389,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 469,
+            funcId: 529,
             port: port_,
           );
         },
@@ -21524,7 +24495,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 470,
+            funcId: 530,
             port: port_,
           );
         },
@@ -21593,7 +24564,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 471,
+            funcId: 531,
           )!;
         },
         codec: SseCodec(
@@ -21623,7 +24594,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 472,
+            funcId: 532,
           )!;
         },
         codec: SseCodec(
@@ -21650,7 +24621,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 473,
+            funcId: 533,
           )!;
         },
         codec: SseCodec(
@@ -21685,7 +24656,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 474,
+            funcId: 534,
             port: port_,
           );
         },
@@ -21725,7 +24696,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 475,
+            funcId: 535,
             port: port_,
           );
         },
@@ -21756,7 +24727,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 476,
+            funcId: 536,
             port: port_,
           );
         },
@@ -21786,7 +24757,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 477,
+            funcId: 537,
             port: port_,
           );
         },
@@ -21818,7 +24789,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 478,
+            funcId: 538,
             port: port_,
           );
         },
@@ -21846,7 +24817,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 479,
+            funcId: 539,
             port: port_,
           );
         },
@@ -21880,7 +24851,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 480,
+            funcId: 540,
           )!;
         },
         codec: SseCodec(
@@ -21915,7 +24886,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           return pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 481,
+            funcId: 541,
           )!;
         },
         codec: SseCodec(
@@ -21944,7 +24915,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 482,
+            funcId: 542,
             port: port_,
           );
         },
@@ -21971,7 +24942,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 483,
+            funcId: 543,
             port: port_,
           );
         },
@@ -22001,7 +24972,7 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 484,
+            funcId: 544,
             port: port_,
           );
         },
@@ -22495,6 +25466,30 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcImportReview;
 
   RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonLinkReview => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonLinkReview => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonTaxReview => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonTaxReview => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview;
+
+  RustArcIncrementStrongCountFnType
+  get rust_arc_increment_strong_count_ArcPqzAnonViewKey => wire
+      .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey;
+
+  RustArcDecrementStrongCountFnType
+  get rust_arc_decrement_strong_count_ArcPqzAnonViewKey => wire
+      .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey;
+
+  RustArcIncrementStrongCountFnType
   get rust_arc_increment_strong_count_ArcPrepared => wire
       .rust_arc_increment_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared;
 
@@ -22735,6 +25730,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -23016,6 +26038,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -23380,6 +26429,33 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return ArcImportReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonLinkReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalDcoDecode(raw as List<dynamic>);
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalDcoDecode(raw as List<dynamic>);
   }
 
   @protected
@@ -24099,6 +27175,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonViewKey
+  dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+      raw,
+    );
+  }
+
+  @protected
   ArcRegistryWrite
   dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     dynamic raw,
@@ -24665,9 +27752,223 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonApart dco_decode_box_autoadd_pqz_anon_apart(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_apart(raw);
+  }
+
+  @protected
+  PqzAnonAspLists dco_decode_box_autoadd_pqz_anon_asp_lists(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_asp_lists(raw);
+  }
+
+  @protected
+  PqzAnonAuditRequest dco_decode_box_autoadd_pqz_anon_audit_request(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_audit_request(raw);
+  }
+
+  @protected
+  PqzAnonCarrier dco_decode_box_autoadd_pqz_anon_carrier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_carrier(raw);
+  }
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_box_autoadd_pqz_anon_custody_attest(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_custody_attest(raw);
+  }
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_box_autoadd_pqz_anon_custody_attestation(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_custody_attestation(raw);
+  }
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_box_autoadd_pqz_anon_custody_check(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_custody_check(raw);
+  }
+
+  @protected
+  PqzAnonDepositHidden dco_decode_box_autoadd_pqz_anon_deposit_hidden(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_deposit_hidden(raw);
+  }
+
+  @protected
+  PqzAnonDepositPublic dco_decode_box_autoadd_pqz_anon_deposit_public(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_deposit_public(raw);
+  }
+
+  @protected
+  PqzAnonExclude dco_decode_box_autoadd_pqz_anon_exclude(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_exclude(raw);
+  }
+
+  @protected
+  PqzAnonExit dco_decode_box_autoadd_pqz_anon_exit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_exit(raw);
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden
+  dco_decode_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_group_deposit_hidden(raw);
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic
+  dco_decode_box_autoadd_pqz_anon_group_deposit_public(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_group_deposit_public(raw);
+  }
+
+  @protected
+  PqzAnonHandoff dco_decode_box_autoadd_pqz_anon_handoff(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_handoff(raw);
+  }
+
+  @protected
   PqzAnonNoteId dco_decode_box_autoadd_pqz_anon_note_id(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return dco_decode_pqz_anon_note_id(raw);
+  }
+
+  @protected
+  PqzAnonOwed dco_decode_box_autoadd_pqz_anon_owed(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_owed(raw);
+  }
+
+  @protected
+  PqzAnonOwedBy dco_decode_box_autoadd_pqz_anon_owed_by(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_owed_by(raw);
+  }
+
+  @protected
+  PqzAnonOwes dco_decode_box_autoadd_pqz_anon_owes(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_owes(raw);
+  }
+
+  @protected
+  PqzAnonOwnSteps dco_decode_box_autoadd_pqz_anon_own_steps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_own_steps(raw);
+  }
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_box_autoadd_pqz_anon_post_asp_root(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_post_asp_root(raw);
+  }
+
+  @protected
+  PqzAnonRagequit dco_decode_box_autoadd_pqz_anon_ragequit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_ragequit(raw);
+  }
+
+  @protected
+  PqzAnonRagequitProve dco_decode_box_autoadd_pqz_anon_ragequit_prove(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_ragequit_prove(raw);
+  }
+
+  @protected
+  PqzAnonRagequitSign dco_decode_box_autoadd_pqz_anon_ragequit_sign(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_ragequit_sign(raw);
+  }
+
+  @protected
+  PqzAnonRelayer dco_decode_box_autoadd_pqz_anon_relayer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_relayer(raw);
+  }
+
+  @protected
+  PqzAnonScanRequest dco_decode_box_autoadd_pqz_anon_scan_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_scan_request(raw);
+  }
+
+  @protected
+  PqzAnonTaxContinue dco_decode_box_autoadd_pqz_anon_tax_continue(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_tax_continue(raw);
+  }
+
+  @protected
+  PqzAnonTaxPaid dco_decode_box_autoadd_pqz_anon_tax_paid(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_tax_paid(raw);
+  }
+
+  @protected
+  PqzAnonTaxPay dco_decode_box_autoadd_pqz_anon_tax_pay(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_tax_pay(raw);
+  }
+
+  @protected
+  PqzAnonTaxTerms dco_decode_box_autoadd_pqz_anon_tax_terms(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_tax_terms(raw);
+  }
+
+  @protected
+  PqzAnonViewScope dco_decode_box_autoadd_pqz_anon_view_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_view_scope(raw);
+  }
+
+  @protected
+  PqzAnonWithdraw dco_decode_box_autoadd_pqz_anon_withdraw(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_anon_withdraw(raw);
+  }
+
+  @protected
+  PqzAuditReadRequest dco_decode_box_autoadd_pqz_audit_read_request(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_audit_read_request(raw);
+  }
+
+  @protected
+  PqzAuditTax dco_decode_box_autoadd_pqz_audit_tax(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dco_decode_pqz_audit_tax(raw);
   }
 
   @protected
@@ -27219,6 +30520,72 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<PqzAnonAskedSigner> dco_decode_list_pqz_anon_asked_signer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_pqz_anon_asked_signer)
+        .toList();
+  }
+
+  @protected
+  List<PqzAnonAttempt> dco_decode_list_pqz_anon_attempt(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_attempt).toList();
+  }
+
+  @protected
+  List<PqzAnonAuditDeposit> dco_decode_list_pqz_anon_audit_deposit(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>)
+        .map(dco_decode_pqz_anon_audit_deposit)
+        .toList();
+  }
+
+  @protected
+  List<PqzAnonAuditSpend> dco_decode_list_pqz_anon_audit_spend(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_audit_spend).toList();
+  }
+
+  @protected
+  List<PqzAnonNote> dco_decode_list_pqz_anon_note(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_note).toList();
+  }
+
+  @protected
+  List<PqzAnonOwedExit> dco_decode_list_pqz_anon_owed_exit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_owed_exit).toList();
+  }
+
+  @protected
+  List<PqzAnonRelayer> dco_decode_list_pqz_anon_relayer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_relayer).toList();
+  }
+
+  @protected
+  List<PqzAnonSpend> dco_decode_list_pqz_anon_spend(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_spend).toList();
+  }
+
+  @protected
+  List<PqzAnonVersion> dco_decode_list_pqz_anon_version(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_anon_version).toList();
+  }
+
+  @protected
+  List<PqzAuditLeg> dco_decode_list_pqz_audit_leg(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_pqz_audit_leg).toList();
+  }
+
+  @protected
   List<PqzBalance> dco_decode_list_pqz_balance(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return (raw as List<dynamic>).map(dco_decode_pqz_balance).toList();
@@ -27883,6 +31250,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonViewKey?
+  dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+            raw,
+          );
+  }
+
+  @protected
   ArcRegistryWrite?
   dco_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     dynamic raw,
@@ -28128,6 +31508,93 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   PasskeyCreated? dco_decode_opt_box_autoadd_passkey_created(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw == null ? null : dco_decode_box_autoadd_passkey_created(raw);
+  }
+
+  @protected
+  PqzAnonApart? dco_decode_opt_box_autoadd_pqz_anon_apart(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_apart(raw);
+  }
+
+  @protected
+  PqzAnonAspLists? dco_decode_opt_box_autoadd_pqz_anon_asp_lists(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_asp_lists(raw);
+  }
+
+  @protected
+  PqzAnonCarrier? dco_decode_opt_box_autoadd_pqz_anon_carrier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_carrier(raw);
+  }
+
+  @protected
+  PqzAnonCustodyAttestation?
+  dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_pqz_anon_custody_attestation(raw);
+  }
+
+  @protected
+  PqzAnonExit? dco_decode_opt_box_autoadd_pqz_anon_exit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_exit(raw);
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_pqz_anon_group_deposit_hidden(raw);
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  dco_decode_opt_box_autoadd_pqz_anon_group_deposit_public(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null
+        ? null
+        : dco_decode_box_autoadd_pqz_anon_group_deposit_public(raw);
+  }
+
+  @protected
+  PqzAnonOwedBy? dco_decode_opt_box_autoadd_pqz_anon_owed_by(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_owed_by(raw);
+  }
+
+  @protected
+  PqzAnonOwes? dco_decode_opt_box_autoadd_pqz_anon_owes(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_owes(raw);
+  }
+
+  @protected
+  PqzAnonOwnSteps? dco_decode_opt_box_autoadd_pqz_anon_own_steps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_own_steps(raw);
+  }
+
+  @protected
+  PqzAnonTaxPaid? dco_decode_opt_box_autoadd_pqz_anon_tax_paid(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_tax_paid(raw);
+  }
+
+  @protected
+  PqzAnonTaxTerms? dco_decode_opt_box_autoadd_pqz_anon_tax_terms(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_anon_tax_terms(raw);
+  }
+
+  @protected
+  PqzAuditTax? dco_decode_opt_box_autoadd_pqz_audit_tax(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return raw == null ? null : dco_decode_box_autoadd_pqz_audit_tax(raw);
   }
 
   @protected
@@ -28626,6 +32093,532 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonAmount dco_decode_pqz_anon_amount(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonAmount_Value(amount: dco_decode_String(raw[1]));
+      case 1:
+        return PqzAnonAmount_Unknown();
+      case 2:
+        return PqzAnonAmount_Unverified(amount: dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonApart dco_decode_pqz_anon_apart(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonApart.values[raw as int];
+  }
+
+  @protected
+  PqzAnonAskedSigner dco_decode_pqz_anon_asked_signer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PqzAnonAskedSigner(
+      ua: dco_decode_String(arr[0]),
+      requestMaxSecs: dco_decode_u_64(arr[1]),
+      validMaxSecs: dco_decode_u_64(arr[2]),
+    );
+  }
+
+  @protected
+  PqzAnonAspLists dco_decode_pqz_anon_asp_lists(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonAspLists(
+      limit: dco_decode_u_64(arr[0]),
+      lists: dco_decode_list_String(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAnonAttempt dco_decode_pqz_anon_attempt(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return PqzAnonAttempt(
+      op: dco_decode_String(arr[0]),
+      entry: dco_decode_String(arr[1]),
+      state: dco_decode_op_state(arr[2]),
+      relayer: dco_decode_opt_String(arr[3]),
+      fee: dco_decode_String(arr[4]),
+      validUntilBlock: dco_decode_opt_box_autoadd_u_64(arr[5]),
+      job: dco_decode_opt_String(arr[6]),
+      jobReason: dco_decode_opt_String(arr[7]),
+      amount: dco_decode_opt_String(arr[8]),
+      change: dco_decode_opt_String(arr[9]),
+    );
+  }
+
+  @protected
+  PqzAnonAudit dco_decode_pqz_anon_audit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonAudit(
+      block: dco_decode_u_64(arr[0]),
+      deposits: dco_decode_list_pqz_anon_audit_deposit(arr[1]),
+      spends: dco_decode_list_pqz_anon_audit_spend(arr[2]),
+      keyExposure: dco_decode_opt_String(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonAuditAmount dco_decode_pqz_anon_audit_amount(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonAuditAmount_Public(amount: dco_decode_String(raw[1]));
+      case 1:
+        return PqzAnonAuditAmount_Value(amount: dco_decode_String(raw[1]));
+      case 2:
+        return PqzAnonAuditAmount_Absent();
+      case 3:
+        return PqzAnonAuditAmount_Pending();
+      case 4:
+        return PqzAnonAuditAmount_NotThisKey();
+      case 5:
+        return PqzAnonAuditAmount_Taxed(
+          legs: dco_decode_list_pqz_audit_leg(raw[1]),
+          tax: dco_decode_box_autoadd_pqz_audit_tax(raw[2]),
+        );
+      case 6:
+        return PqzAnonAuditAmount_Refused();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonAuditDeposit dco_decode_pqz_anon_audit_deposit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonAuditDeposit(
+      depositNo: dco_decode_u_64(arr[0]),
+      depositor: dco_decode_String(arr[1]),
+      leafIndex: dco_decode_opt_box_autoadd_u_32(arr[2]),
+      excluded: dco_decode_bool(arr[3]),
+      excludeRef: dco_decode_opt_String(arr[4]),
+      amount: dco_decode_pqz_anon_audit_amount(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonAuditLink dco_decode_pqz_anon_audit_link(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonAuditLink_Deposit(
+          depositNo: dco_decode_u_64(raw[1]),
+          replacement: dco_decode_bool(raw[2]),
+        );
+      case 1:
+        return PqzAnonAuditLink_Absent();
+      case 2:
+        return PqzAnonAuditLink_Pending();
+      case 3:
+        return PqzAnonAuditLink_NotThisKey();
+      case 4:
+        return PqzAnonAuditLink_HistoryUnavailable();
+      case 5:
+        return PqzAnonAuditLink_Mismatched();
+      case 6:
+        return PqzAnonAuditLink_LandedProofRefused(
+          proofHash: dco_decode_String(raw[1]),
+          statementHash: dco_decode_String(raw[2]),
+          verifier: dco_decode_String(raw[3]),
+          pqzVerifierEpoch: dco_decode_u_32(raw[4]),
+          tx: dco_decode_String(raw[5]),
+          block: dco_decode_u_64(raw[6]),
+        );
+      case 7:
+        return PqzAnonAuditLink_Refused();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonAuditRequest dco_decode_pqz_anon_audit_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonAuditRequest(
+      signer: dco_decode_key_ref(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      fromBlock: dco_decode_u_64(arr[3]),
+      acceptTokenKeyExposure: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonAuditSpend dco_decode_pqz_anon_audit_spend(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonAuditSpend(
+      nullifierKey: dco_decode_String(arr[0]),
+      kind: dco_decode_u_8(arr[1]),
+      recipient: dco_decode_opt_String(arr[2]),
+      fee: dco_decode_String(arr[3]),
+      amount: dco_decode_pqz_anon_audit_amount(arr[4]),
+      link: dco_decode_pqz_anon_audit_link(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonAvailability dco_decode_pqz_anon_availability(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonAvailability(
+      available: dco_decode_bool(arr[0]),
+      entry: dco_decode_opt_String(arr[1]),
+      quorum: dco_decode_opt_box_autoadd_u_16(arr[2]),
+      unreached: dco_decode_bool(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonCarrier dco_decode_pqz_anon_carrier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonCarrier_Relayer(
+          relayer: dco_decode_box_autoadd_pqz_anon_relayer(raw[1]),
+        );
+      case 1:
+        return PqzAnonCarrier_Own(
+          account: dco_decode_String(raw[1]),
+          linked: dco_decode_bool(raw[2]),
+          feeB: dco_decode_opt_String(raw[3]),
+          feeL: dco_decode_opt_String(raw[4]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonCustodian dco_decode_pqz_anon_custodian(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonCustodian.values[raw as int];
+  }
+
+  @protected
+  PqzAnonCustody dco_decode_pqz_anon_custody(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonCustody(
+      role: dco_decode_u_8(arr[0]),
+      member: dco_decode_opt_String(arr[1]),
+      payee: dco_decode_opt_String(arr[2]),
+      spends: dco_decode_pqz_anon_custodian(arr[3]),
+      recovers: dco_decode_pqz_anon_custodian(arr[4]),
+      ragequits: dco_decode_pqz_anon_custodian(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttest dco_decode_pqz_anon_custody_attest(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PqzAnonCustodyAttest(
+      seed: dco_decode_String(arr[0]),
+      key: dco_decode_key_ref(arr[1]),
+      chain: dco_decode_String(arr[2]),
+      token: dco_decode_String(arr[3]),
+      msig: dco_decode_String(arr[4]),
+      record: dco_decode_pqz_anon_custody_record(arr[5]),
+      confirmed: dco_decode_opt_String(arr[6]),
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttestation dco_decode_pqz_anon_custody_attestation(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonCustodyAttestation(
+      msig: dco_decode_String(arr[0]),
+      member: dco_decode_String(arr[1]),
+      role: dco_decode_u_8(arr[2]),
+      recordDigest: dco_decode_String(arr[3]),
+      signature: dco_decode_String(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttested dco_decode_pqz_anon_custody_attested(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonCustodyAttested(
+      shown: dco_decode_String(arr[0]),
+      attestation: dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+        arr[1],
+      ),
+    );
+  }
+
+  @protected
+  PqzAnonCustodyCheck dco_decode_pqz_anon_custody_check(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PqzAnonCustodyCheck(
+      seed: dco_decode_String(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      msig: dco_decode_String(arr[3]),
+      record: dco_decode_pqz_anon_custody_record(arr[4]),
+      attestation: dco_decode_pqz_anon_custody_attestation(arr[5]),
+      approve: dco_decode_bool(arr[6]),
+    );
+  }
+
+  @protected
+  PqzAnonCustodyRecord dco_decode_pqz_anon_custody_record(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonCustodyRecord_DepositPublic(
+          deposit: dco_decode_box_autoadd_pqz_anon_deposit_public(raw[1]),
+        );
+      case 1:
+        return PqzAnonCustodyRecord_DepositHidden(
+          deposit: dco_decode_box_autoadd_pqz_anon_deposit_hidden(raw[1]),
+        );
+      case 2:
+        return PqzAnonCustodyRecord_KemVersion(
+          version: dco_decode_u_64(raw[1]),
+          kemPk: dco_decode_String(raw[2]),
+          kemPkHash: dco_decode_String(raw[3]),
+        );
+      case 3:
+        return PqzAnonCustodyRecord_Request(
+          seq: dco_decode_u_32(raw[1]),
+          kemVersion: dco_decode_u_64(raw[2]),
+          kemPkHash: dco_decode_String(raw[3]),
+          k: dco_decode_u_32(raw[4]),
+          aK: dco_decode_String(raw[5]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonDelivery dco_decode_pqz_anon_delivery(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonDelivery(
+      kemScheme: dco_decode_u_8(arr[0]),
+      kemCt: dco_decode_String(arr[1]),
+      sealedNote: dco_decode_String(arr[2]),
+      creatorMemo: dco_decode_String(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonDepositHidden dco_decode_pqz_anon_deposit_hidden(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 17)
+      throw Exception('unexpected arr length: expect 17 but see ${arr.length}');
+    return PqzAnonDepositHidden(
+      seed: dco_decode_String(arr[0]),
+      key: dco_decode_key_ref(arr[1]),
+      keyVersion: dco_decode_u_64(arr[2]),
+      chain: dco_decode_String(arr[3]),
+      token: dco_decode_String(arr[4]),
+      amount: dco_decode_String(arr[5]),
+      payee: dco_decode_opt_box_autoadd_anon_payee(arr[6]),
+      confirmed: dco_decode_opt_box_autoadd_anon_payee_terms(arr[7]),
+      batch: dco_decode_opt_String(arr[8]),
+      validUntilBlock: dco_decode_u_64(arr[9]),
+      envelope: dco_decode_envelope(arr[10]),
+      payer: dco_decode_opt_box_autoadd_key_ref(arr[11]),
+      ownSteps: dco_decode_opt_box_autoadd_pqz_anon_own_steps(arr[12]),
+      ownLink: dco_decode_opt_box_autoadd_confirm_payer_link(arr[13]),
+      submitter: dco_decode_bool(arr[14]),
+      group: dco_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(arr[15]),
+      attestation: dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+        arr[16],
+      ),
+    );
+  }
+
+  @protected
+  PqzAnonDepositPublic dco_decode_pqz_anon_deposit_public(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 11)
+      throw Exception('unexpected arr length: expect 11 but see ${arr.length}');
+    return PqzAnonDepositPublic(
+      seed: dco_decode_String(arr[0]),
+      key: dco_decode_key_ref(arr[1]),
+      chain: dco_decode_String(arr[2]),
+      token: dco_decode_String(arr[3]),
+      denomination: dco_decode_String(arr[4]),
+      payee: dco_decode_opt_box_autoadd_anon_payee(arr[5]),
+      confirmed: dco_decode_opt_box_autoadd_anon_payee_terms(arr[6]),
+      batch: dco_decode_opt_String(arr[7]),
+      validUntilBlock: dco_decode_u_64(arr[8]),
+      group: dco_decode_opt_box_autoadd_pqz_anon_group_deposit_public(arr[9]),
+      attestation: dco_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+        arr[10],
+      ),
+    );
+  }
+
+  @protected
+  PqzAnonExclude dco_decode_pqz_anon_exclude(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PqzAnonExclude(
+      key: dco_decode_key_ref(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      depositNo: dco_decode_u_64(arr[3]),
+      reference: dco_decode_String(arr[4]),
+      batch: dco_decode_String(arr[5]),
+      envelope: dco_decode_envelope(arr[6]),
+    );
+  }
+
+  @protected
+  PqzAnonExit dco_decode_pqz_anon_exit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonExit.values[raw as int];
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden dco_decode_pqz_anon_group_deposit_hidden(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PqzAnonGroupDepositHidden(
+      nonce: dco_decode_String(arr[0]),
+      statement: dco_decode_String(arr[1]),
+      proof: dco_decode_String(arr[2]),
+      ownTag: dco_decode_String(arr[3]),
+      memo: dco_decode_String(arr[4]),
+      commitment: dco_decode_String(arr[5]),
+      delivery: dco_decode_pqz_anon_delivery(arr[6]),
+    );
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic dco_decode_pqz_anon_group_deposit_public(
+    dynamic raw,
+  ) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonGroupDepositPublic(
+      nonce: dco_decode_String(arr[0]),
+      salt: dco_decode_String(arr[1]),
+      precommitment: dco_decode_String(arr[2]),
+      delivery: dco_decode_pqz_anon_delivery(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonHandoff dco_decode_pqz_anon_handoff(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return PqzAnonHandoff(
+      depositNo: dco_decode_u_64(arr[0]),
+      leaf: dco_decode_String(arr[1]),
+      validUntilBlock: dco_decode_u_64(arr[2]),
+      statement: dco_decode_String(arr[3]),
+      proof: dco_decode_String(arr[4]),
+      statementHash: dco_decode_String(arr[5]),
+      proofHash: dco_decode_String(arr[6]),
+      verifier: dco_decode_String(arr[7]),
+      pqzVerifierEpoch: dco_decode_u_32(arr[8]),
+      signers: dco_decode_list_pqz_anon_asked_signer(arr[9]),
+      verdictValidUntil: dco_decode_opt_box_autoadd_u_64(arr[10]),
+      origin: dco_decode_String(arr[11]),
+    );
+  }
+
+  @protected
+  PqzAnonLinkAgain dco_decode_pqz_anon_link_again(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonLinkAgain_Waits();
+      case 1:
+        return PqzAnonLinkAgain_Ready(
+          review:
+              dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+                raw[1],
+              ),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonNote dco_decode_pqz_anon_note(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return PqzAnonNote(
+      id: dco_decode_pqz_anon_note_id(arr[0]),
+      depositNo: dco_decode_u_64(arr[1]),
+      depositor: dco_decode_String(arr[2]),
+      position: dco_decode_opt_box_autoadd_u_32(arr[3]),
+      value: dco_decode_pqz_anon_amount(arr[4]),
+      liveValue: dco_decode_pqz_anon_amount(arr[5]),
+      state: dco_decode_pqz_anon_note_state(arr[6]),
+      apart: dco_decode_opt_box_autoadd_pqz_anon_apart(arr[7]),
+      exit: dco_decode_opt_box_autoadd_pqz_anon_exit(arr[8]),
+      kemVersion: dco_decode_opt_box_autoadd_u_64(arr[9]),
+      k: dco_decode_opt_box_autoadd_u_32(arr[10]),
+      spends: dco_decode_list_pqz_anon_spend(arr[11]),
+    );
+  }
+
+  @protected
   PqzAnonNoteChange dco_decode_pqz_anon_note_change(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return PqzAnonNoteChange.values[raw as int];
@@ -28642,6 +32635,616 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw Exception("unreachable");
     }
+  }
+
+  @protected
+  PqzAnonNoteState dco_decode_pqz_anon_note_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonNoteState.values[raw as int];
+  }
+
+  @protected
+  PqzAnonNotes dco_decode_pqz_anon_notes(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PqzAnonNotes(
+      block: dco_decode_opt_box_autoadd_u_64(arr[0]),
+      notes: dco_decode_list_pqz_anon_note(arr[1]),
+      aspRefused: dco_decode_list_prim_u_32_strict(arr[2]),
+    );
+  }
+
+  @protected
+  PqzAnonOwed dco_decode_pqz_anon_owed(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonOwed_Landed();
+      case 1:
+        return PqzAnonOwed_Waits();
+      case 2:
+        return PqzAnonOwed_FeeBelowEveryQuote(
+          exits: dco_decode_list_pqz_anon_owed_exit(raw[1]),
+        );
+      case 3:
+        return PqzAnonOwed_Ready(
+          prepared:
+              dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+                raw[1],
+              ),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonOwedBy dco_decode_pqz_anon_owed_by(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonOwedBy_Relayer();
+      case 1:
+        return PqzAnonOwedBy_Anyone(
+          linked: dco_decode_bool(raw[1]),
+          feeRecipient: dco_decode_opt_String(raw[2]),
+        );
+      case 2:
+        return PqzAnonOwedBy_Own(
+          account: dco_decode_String(raw[1]),
+          linked: dco_decode_bool(raw[2]),
+          feeRecipient: dco_decode_opt_String(raw[3]),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonOwedExit dco_decode_pqz_anon_owed_exit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonOwedExit.values[raw as int];
+  }
+
+  @protected
+  PqzAnonOwes dco_decode_pqz_anon_owes(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonOwes.values[raw as int];
+  }
+
+  @protected
+  PqzAnonOwnSteps dco_decode_pqz_anon_own_steps(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonOwnSteps.values[raw as int];
+  }
+
+  @protected
+  PqzAnonPayout dco_decode_pqz_anon_payout(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonPayout_Public(recipient: dco_decode_String(raw[1]));
+      case 1:
+        return PqzAnonPayout_Hidden(request: dco_decode_String(raw[1]));
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonPostAspRoot dco_decode_pqz_anon_post_asp_root(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonPostAspRoot(
+      key: dco_decode_key_ref(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      root: dco_decode_String(arr[3]),
+      batch: dco_decode_opt_String(arr[4]),
+      validUntilBlock: dco_decode_u_64(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonRagequit dco_decode_pqz_anon_ragequit(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 8)
+      throw Exception('unexpected arr length: expect 8 but see ${arr.length}');
+    return PqzAnonRagequit(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      key: dco_decode_key_ref(arr[1]),
+      note: dco_decode_pqz_anon_note_id(arr[2]),
+      value: dco_decode_String(arr[3]),
+      hidden: dco_decode_bool(arr[4]),
+      validBlocks: dco_decode_u_64(arr[5]),
+      ownAccount: dco_decode_opt_String(arr[6]),
+      ownLink: dco_decode_opt_box_autoadd_confirm_payer_link(arr[7]),
+    );
+  }
+
+  @protected
+  PqzAnonRagequitHandoff dco_decode_pqz_anon_ragequit_handoff(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 13)
+      throw Exception('unexpected arr length: expect 13 but see ${arr.length}');
+    return PqzAnonRagequitHandoff(
+      chainUid: dco_decode_String(arr[0]),
+      token: dco_decode_String(arr[1]),
+      depositor: dco_decode_String(arr[2]),
+      depositNo: dco_decode_u_64(arr[3]),
+      leafIndex: dco_decode_u_32(arr[4]),
+      nullifier: dco_decode_String(arr[5]),
+      payout: dco_decode_u_8(arr[6]),
+      amount: dco_decode_String(arr[7]),
+      keyVersion: dco_decode_u_64(arr[8]),
+      salt: dco_decode_String(arr[9]),
+      openingsHash: dco_decode_String(arr[10]),
+      validUntilBlock: dco_decode_u_64(arr[11]),
+      proof: dco_decode_String(arr[12]),
+    );
+  }
+
+  @protected
+  PqzAnonRagequitProve dco_decode_pqz_anon_ragequit_prove(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonRagequitProve(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      note: dco_decode_pqz_anon_note_id(arr[1]),
+      confirmed: dco_decode_pqz_anon_ragequit_terms(arr[2]),
+      validBlocks: dco_decode_u_64(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonRagequitSign dco_decode_pqz_anon_ragequit_sign(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonRagequitSign(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      key: dco_decode_key_ref(arr[1]),
+      handoff: dco_decode_pqz_anon_ragequit_handoff(arr[2]),
+      value: dco_decode_String(arr[3]),
+      ownAccount: dco_decode_opt_String(arr[4]),
+      ownLink: dco_decode_opt_box_autoadd_confirm_payer_link(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonRagequitTerms dco_decode_pqz_anon_ragequit_terms(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonRagequitTerms(
+      depositor: dco_decode_String(arr[0]),
+      value: dco_decode_String(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAnonRelayer dco_decode_pqz_anon_relayer(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonRelayer(
+      relayer: dco_decode_String(arr[0]),
+      feeRecipient: dco_decode_String(arr[1]),
+      fee: dco_decode_String(arr[2]),
+      feeB: dco_decode_opt_String(arr[3]),
+      feeL: dco_decode_opt_String(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonRequestAuth dco_decode_pqz_anon_request_auth(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonRequestAuth(
+      verifier: dco_decode_String(arr[0]),
+      pqzVerifierEpoch: dco_decode_u_32(arr[1]),
+      verdictValidUntil: dco_decode_u_64(arr[2]),
+      expiresAt: dco_decode_u_64(arr[3]),
+      requestSig: dco_decode_String(arr[4]),
+      origin: dco_decode_String(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonScanRequest dco_decode_pqz_anon_scan_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAnonScanRequest(
+      seed: dco_decode_String(arr[0]),
+      ua: dco_decode_String(arr[1]),
+      chain: dco_decode_String(arr[2]),
+      token: dco_decode_String(arr[3]),
+      signer: dco_decode_opt_box_autoadd_key_ref(arr[4]),
+      asp: dco_decode_opt_box_autoadd_pqz_anon_asp_lists(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAnonSpend dco_decode_pqz_anon_spend(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonSpend(
+      nullifier: dco_decode_String(arr[0]),
+      amount: dco_decode_pqz_anon_amount(arr[1]),
+      hidden: dco_decode_bool(arr[2]),
+      owes: dco_decode_opt_box_autoadd_pqz_anon_owes(arr[3]),
+      tax: dco_decode_opt_box_autoadd_pqz_anon_tax_paid(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonStepTwo dco_decode_pqz_anon_step_two(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonStepTwo_Landed();
+      case 1:
+        return PqzAnonStepTwo_Waits(op: dco_decode_opt_String(raw[1]));
+      case 2:
+        return PqzAnonStepTwo_Ready(
+          prepared:
+              dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+                raw[1],
+              ),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonTaxContinue dco_decode_pqz_anon_tax_continue(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return PqzAnonTaxContinue(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      nullifier: dco_decode_String(arr[1]),
+      payment: dco_decode_String(arr[2]),
+      payee: dco_decode_String(arr[3]),
+      by: dco_decode_opt_box_autoadd_pqz_anon_owed_by(arr[4]),
+      validBlocks: dco_decode_u_64(arr[5]),
+      terms: dco_decode_opt_box_autoadd_pqz_anon_tax_terms(arr[6]),
+      untaxed: dco_decode_bool(arr[7]),
+      readWith: dco_decode_list_String(arr[8]),
+      readAgreed: dco_decode_bool(arr[9]),
+    );
+  }
+
+  @protected
+  PqzAnonTaxNext dco_decode_pqz_anon_tax_next(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonTaxNext_Owed(
+          dco_decode_box_autoadd_pqz_anon_owed(raw[1]),
+        );
+      case 1:
+        return PqzAnonTaxNext_Confirm(
+          dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+            raw[1],
+          ),
+        );
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonTaxPaid dco_decode_pqz_anon_tax_paid(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 7)
+      throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
+    return PqzAnonTaxPaid(
+      payee: dco_decode_String(arr[0]),
+      taxAccount: dco_decode_String(arr[1]),
+      feePayee: dco_decode_opt_String(arr[2]),
+      taxClass: dco_decode_u_8(arr[3]),
+      payId: dco_decode_String(arr[4]),
+      amounts: dco_decode_pqz_tax_sent_amounts(arr[5]),
+      reference: dco_decode_tax_sent_reference(arr[6]),
+    );
+  }
+
+  @protected
+  PqzAnonTaxPay dco_decode_pqz_anon_tax_pay(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 15)
+      throw Exception('unexpected arr length: expect 15 but see ${arr.length}');
+    return PqzAnonTaxPay(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      note: dco_decode_pqz_anon_note_id(arr[1]),
+      position: dco_decode_u_32(arr[2]),
+      payment: dco_decode_String(arr[3]),
+      terms: dco_decode_pqz_anon_tax_terms(arr[4]),
+      by: dco_decode_pqz_anon_carrier(arr[5]),
+      payee: dco_decode_opt_box_autoadd_anon_payee(arr[6]),
+      confirmed: dco_decode_opt_box_autoadd_anon_payee_terms(arr[7]),
+      change: dco_decode_opt_String(arr[8]),
+      validBlocks: dco_decode_u_64(arr[9]),
+      afterBlocks: dco_decode_u_64(arr[10]),
+      readWith: dco_decode_list_String(arr[11]),
+      readAgreed: dco_decode_bool(arr[12]),
+      paidConfirmed: dco_decode_list_String(arr[13]),
+      leastDeposits: dco_decode_opt_box_autoadd_u_64(arr[14]),
+    );
+  }
+
+  @protected
+  PqzAnonTaxReviewView dco_decode_pqz_anon_tax_review_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonTaxReviewView(
+      fields: dco_decode_list_review_field(arr[0]),
+      oneDeposit: dco_decode_bool(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAnonTaxTerms dco_decode_pqz_anon_tax_terms(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
+    return PqzAnonTaxTerms(
+      pay: dco_decode_pqz_tax_pay(arr[0]),
+      hiddenFee: dco_decode_opt_box_autoadd_pqz_hidden_fee(arr[1]),
+      quote: dco_decode_opt_String(arr[2]),
+      reference: dco_decode_pqz_tax_reference(arr[3]),
+    );
+  }
+
+  @protected
+  PqzAnonTier dco_decode_pqz_anon_tier(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAnonTier.values[raw as int];
+  }
+
+  @protected
+  PqzAnonVersion dco_decode_pqz_anon_version(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PqzAnonVersion(
+      version: dco_decode_u_64(arr[0]),
+      used: dco_decode_pqz_anon_version_use(arr[1]),
+      outside: dco_decode_bool(arr[2]),
+    );
+  }
+
+  @protected
+  PqzAnonVersionUse dco_decode_pqz_anon_version_use(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAnonVersionUse_Dedicated(
+          chainUid: dco_decode_String(raw[1]),
+          token: dco_decode_String(raw[2]),
+          point: dco_decode_opt_box_autoadd_u_64(raw[3]),
+          earlier: dco_decode_list_prim_u_64_strict(raw[4]),
+        );
+      case 1:
+        return PqzAnonVersionUse_Shared();
+      case 2:
+        return PqzAnonVersionUse_Unconfirmed();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAnonVersions dco_decode_pqz_anon_versions(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonVersions(
+      versions: dco_decode_list_pqz_anon_version(arr[0]),
+      notice: dco_decode_anon_payment_notice(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAnonViewExport dco_decode_pqz_anon_view_export(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 3)
+      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    return PqzAnonViewExport(
+      check: dco_decode_String(arr[0]),
+      terms: dco_decode_String(arr[1]),
+      lines: dco_decode_list_String(arr[2]),
+    );
+  }
+
+  @protected
+  PqzAnonViewImport dco_decode_pqz_anon_view_import(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonViewImport(
+      check: dco_decode_String(arr[0]),
+      confirmed: dco_decode_bool(arr[1]),
+      versions: dco_decode_list_pqz_anon_version(arr[2]),
+      issuesNothingHere: dco_decode_bool(arr[3]),
+      pools: dco_decode_list_anon_dedication(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonViewKeyView dco_decode_pqz_anon_view_key_view(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAnonViewKeyView(
+      scope: dco_decode_pqz_anon_view_scope(arr[0]),
+      shown: dco_decode_pqz_anon_view_import(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAnonViewScope dco_decode_pqz_anon_view_scope(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonViewScope(
+      seed: dco_decode_String(arr[0]),
+      ua: dco_decode_String(arr[1]),
+      chain: dco_decode_String(arr[2]),
+      tier: dco_decode_pqz_anon_tier(arr[3]),
+      version: dco_decode_opt_box_autoadd_u_64(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAnonWithdraw dco_decode_pqz_anon_withdraw(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
+    return PqzAnonWithdraw(
+      scan: dco_decode_pqz_anon_scan_request(arr[0]),
+      note: dco_decode_pqz_anon_note_id(arr[1]),
+      position: dco_decode_u_32(arr[2]),
+      payout: dco_decode_pqz_anon_payout(arr[3]),
+      amount: dco_decode_String(arr[4]),
+      by: dco_decode_pqz_anon_carrier(arr[5]),
+      payee: dco_decode_opt_box_autoadd_anon_payee(arr[6]),
+      confirmed: dco_decode_opt_box_autoadd_anon_payee_terms(arr[7]),
+      change: dco_decode_opt_String(arr[8]),
+      validBlocks: dco_decode_u_64(arr[9]),
+    );
+  }
+
+  @protected
+  PqzAnonWithdrawState dco_decode_pqz_anon_withdraw_state(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 5)
+      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    return PqzAnonWithdrawState(
+      group: dco_decode_String(arr[0]),
+      state: dco_decode_op_state(arr[1]),
+      owes: dco_decode_list_String(arr[2]),
+      attempts: dco_decode_list_pqz_anon_attempt(arr[3]),
+      dead: dco_decode_bool(arr[4]),
+    );
+  }
+
+  @protected
+  PqzAuditEntry dco_decode_pqz_audit_entry(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return PqzAuditEntry.values[raw as int];
+  }
+
+  @protected
+  PqzAuditLeg dco_decode_pqz_audit_leg(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return PqzAuditLeg(
+      to: dco_decode_pqz_audit_paid(arr[0]),
+      amount: dco_decode_opt_String(arr[1]),
+    );
+  }
+
+  @protected
+  PqzAuditPaid dco_decode_pqz_audit_paid(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    switch (raw[0]) {
+      case 0:
+        return PqzAuditPaid_Account(ua: dco_decode_String(raw[1]));
+      case 1:
+        return PqzAuditPaid_Pool();
+      default:
+        throw Exception("unreachable");
+    }
+  }
+
+  @protected
+  PqzAuditRead dco_decode_pqz_audit_read(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 12)
+      throw Exception('unexpected arr length: expect 12 but see ${arr.length}');
+    return PqzAuditRead(
+      entryRef: dco_decode_String(arr[0]),
+      fromUa: dco_decode_String(arr[1]),
+      sendCounter: dco_decode_u_64(arr[2]),
+      entry: dco_decode_pqz_audit_entry(arr[3]),
+      auditor: dco_decode_String(arr[4]),
+      auditorEpoch: dco_decode_u_64(arr[5]),
+      keyVersion: dco_decode_u_64(arr[6]),
+      legs: dco_decode_list_pqz_audit_leg(arr[7]),
+      tax: dco_decode_opt_box_autoadd_pqz_audit_tax(arr[8]),
+      keyExposure: dco_decode_opt_String(arr[9]),
+      block: dco_decode_u_64(arr[10]),
+      blockHash: dco_decode_String(arr[11]),
+    );
+  }
+
+  @protected
+  PqzAuditReadRequest dco_decode_pqz_audit_read_request(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAuditReadRequest(
+      auditor: dco_decode_key_ref(arr[0]),
+      chain: dco_decode_String(arr[1]),
+      token: dco_decode_String(arr[2]),
+      fromUa: dco_decode_String(arr[3]),
+      sendCounter: dco_decode_u_64(arr[4]),
+      acceptTokenKeyExposure: dco_decode_bool(arr[5]),
+    );
+  }
+
+  @protected
+  PqzAuditTax dco_decode_pqz_audit_tax(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    return PqzAuditTax(
+      taxClass: dco_decode_u_8(arr[0]),
+      payee: dco_decode_String(arr[1]),
+      taxAccount: dco_decode_String(arr[2]),
+      feePayee: dco_decode_opt_String(arr[3]),
+      payId: dco_decode_String(arr[4]),
+      reference: dco_decode_opt_box_autoadd_invoice_reference(arr[5]),
+    );
   }
 
   @protected
@@ -33482,6 +38085,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ArcPrepared
   sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     SseDeserializer deserializer,
@@ -33854,6 +38493,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonLinkReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
   ArcPrepared
   sse_decode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     SseDeserializer deserializer,
@@ -34191,6 +38866,42 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return ArcImportReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonLinkReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonLinkReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonTaxReview
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonTaxReviewImpl.frbInternalSseDecode(
+      sse_decode_usize(deserializer),
+      sse_decode_i_32(deserializer),
+    );
+  }
+
+  @protected
+  ArcPqzAnonViewKey
+  sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return ArcPqzAnonViewKeyImpl.frbInternalSseDecode(
       sse_decode_usize(deserializer),
       sse_decode_i_32(deserializer),
     );
@@ -35048,6 +39759,17 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonViewKey
+  sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+      deserializer,
+    ));
+  }
+
+  @protected
   ArcRegistryWrite
   sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     SseDeserializer deserializer,
@@ -35696,11 +40418,269 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonApart sse_decode_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_apart(deserializer));
+  }
+
+  @protected
+  PqzAnonAspLists sse_decode_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_asp_lists(deserializer));
+  }
+
+  @protected
+  PqzAnonAuditRequest sse_decode_box_autoadd_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_audit_request(deserializer));
+  }
+
+  @protected
+  PqzAnonCarrier sse_decode_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_carrier(deserializer));
+  }
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_box_autoadd_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_custody_attest(deserializer));
+  }
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_custody_attestation(deserializer));
+  }
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_box_autoadd_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_custody_check(deserializer));
+  }
+
+  @protected
+  PqzAnonDepositHidden sse_decode_box_autoadd_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_deposit_hidden(deserializer));
+  }
+
+  @protected
+  PqzAnonDepositPublic sse_decode_box_autoadd_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_deposit_public(deserializer));
+  }
+
+  @protected
+  PqzAnonExclude sse_decode_box_autoadd_pqz_anon_exclude(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_exclude(deserializer));
+  }
+
+  @protected
+  PqzAnonExit sse_decode_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_exit(deserializer));
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden
+  sse_decode_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_group_deposit_hidden(deserializer));
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic
+  sse_decode_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_group_deposit_public(deserializer));
+  }
+
+  @protected
+  PqzAnonHandoff sse_decode_box_autoadd_pqz_anon_handoff(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_handoff(deserializer));
+  }
+
+  @protected
   PqzAnonNoteId sse_decode_box_autoadd_pqz_anon_note_id(
     SseDeserializer deserializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return (sse_decode_pqz_anon_note_id(deserializer));
+  }
+
+  @protected
+  PqzAnonOwed sse_decode_box_autoadd_pqz_anon_owed(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_owed(deserializer));
+  }
+
+  @protected
+  PqzAnonOwedBy sse_decode_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_owed_by(deserializer));
+  }
+
+  @protected
+  PqzAnonOwes sse_decode_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_owes(deserializer));
+  }
+
+  @protected
+  PqzAnonOwnSteps sse_decode_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_own_steps(deserializer));
+  }
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_box_autoadd_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_post_asp_root(deserializer));
+  }
+
+  @protected
+  PqzAnonRagequit sse_decode_box_autoadd_pqz_anon_ragequit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_ragequit(deserializer));
+  }
+
+  @protected
+  PqzAnonRagequitProve sse_decode_box_autoadd_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_ragequit_prove(deserializer));
+  }
+
+  @protected
+  PqzAnonRagequitSign sse_decode_box_autoadd_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_ragequit_sign(deserializer));
+  }
+
+  @protected
+  PqzAnonRelayer sse_decode_box_autoadd_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_relayer(deserializer));
+  }
+
+  @protected
+  PqzAnonScanRequest sse_decode_box_autoadd_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_scan_request(deserializer));
+  }
+
+  @protected
+  PqzAnonTaxContinue sse_decode_box_autoadd_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_tax_continue(deserializer));
+  }
+
+  @protected
+  PqzAnonTaxPaid sse_decode_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_tax_paid(deserializer));
+  }
+
+  @protected
+  PqzAnonTaxPay sse_decode_box_autoadd_pqz_anon_tax_pay(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_tax_pay(deserializer));
+  }
+
+  @protected
+  PqzAnonTaxTerms sse_decode_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_tax_terms(deserializer));
+  }
+
+  @protected
+  PqzAnonViewScope sse_decode_box_autoadd_pqz_anon_view_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_view_scope(deserializer));
+  }
+
+  @protected
+  PqzAnonWithdraw sse_decode_box_autoadd_pqz_anon_withdraw(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_anon_withdraw(deserializer));
+  }
+
+  @protected
+  PqzAuditReadRequest sse_decode_box_autoadd_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_audit_read_request(deserializer));
+  }
+
+  @protected
+  PqzAuditTax sse_decode_box_autoadd_pqz_audit_tax(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return (sse_decode_pqz_audit_tax(deserializer));
   }
 
   @protected
@@ -38755,6 +43735,146 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  List<PqzAnonAskedSigner> sse_decode_list_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonAskedSigner>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_asked_signer(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonAttempt> sse_decode_list_pqz_anon_attempt(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonAttempt>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_attempt(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonAuditDeposit> sse_decode_list_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonAuditDeposit>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_audit_deposit(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonAuditSpend> sse_decode_list_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonAuditSpend>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_audit_spend(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonNote> sse_decode_list_pqz_anon_note(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonNote>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_note(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonOwedExit> sse_decode_list_pqz_anon_owed_exit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonOwedExit>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_owed_exit(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonRelayer> sse_decode_list_pqz_anon_relayer(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonRelayer>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_relayer(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonSpend> sse_decode_list_pqz_anon_spend(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonSpend>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_spend(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAnonVersion> sse_decode_list_pqz_anon_version(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAnonVersion>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_anon_version(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
+  List<PqzAuditLeg> sse_decode_list_pqz_audit_leg(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <PqzAuditLeg>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_pqz_audit_leg(deserializer));
+    }
+    return ans_;
+  }
+
+  @protected
   List<PqzBalance> sse_decode_list_pqz_balance(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
 
@@ -39698,6 +44818,22 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  ArcPqzAnonViewKey?
+  sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
   ArcRegistryWrite?
   sse_decode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     SseDeserializer deserializer,
@@ -40132,6 +45268,184 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
     if (sse_decode_bool(deserializer)) {
       return (sse_decode_box_autoadd_passkey_created(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonApart? sse_decode_opt_box_autoadd_pqz_anon_apart(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_apart(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonAspLists? sse_decode_opt_box_autoadd_pqz_anon_asp_lists(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_asp_lists(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonCarrier? sse_decode_opt_box_autoadd_pqz_anon_carrier(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_carrier(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonCustodyAttestation?
+  sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_custody_attestation(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonExit? sse_decode_opt_box_autoadd_pqz_anon_exit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_exit(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_group_deposit_hidden(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic?
+  sse_decode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_group_deposit_public(
+        deserializer,
+      ));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonOwedBy? sse_decode_opt_box_autoadd_pqz_anon_owed_by(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_owed_by(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonOwes? sse_decode_opt_box_autoadd_pqz_anon_owes(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_owes(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonOwnSteps? sse_decode_opt_box_autoadd_pqz_anon_own_steps(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_own_steps(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonTaxPaid? sse_decode_opt_box_autoadd_pqz_anon_tax_paid(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_tax_paid(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAnonTaxTerms? sse_decode_opt_box_autoadd_pqz_anon_tax_terms(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_anon_tax_terms(deserializer));
+    } else {
+      return null;
+    }
+  }
+
+  @protected
+  PqzAuditTax? sse_decode_opt_box_autoadd_pqz_audit_tax(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    if (sse_decode_bool(deserializer)) {
+      return (sse_decode_box_autoadd_pqz_audit_tax(deserializer));
     } else {
       return null;
     }
@@ -40846,6 +46160,682 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  PqzAnonAmount sse_decode_pqz_anon_amount(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_amount = sse_decode_String(deserializer);
+        return PqzAnonAmount_Value(amount: var_amount);
+      case 1:
+        return PqzAnonAmount_Unknown();
+      case 2:
+        var var_amount = sse_decode_String(deserializer);
+        return PqzAnonAmount_Unverified(amount: var_amount);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonApart sse_decode_pqz_anon_apart(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonApart.values[inner];
+  }
+
+  @protected
+  PqzAnonAskedSigner sse_decode_pqz_anon_asked_signer(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_ua = sse_decode_String(deserializer);
+    var var_requestMaxSecs = sse_decode_u_64(deserializer);
+    var var_validMaxSecs = sse_decode_u_64(deserializer);
+    return PqzAnonAskedSigner(
+      ua: var_ua,
+      requestMaxSecs: var_requestMaxSecs,
+      validMaxSecs: var_validMaxSecs,
+    );
+  }
+
+  @protected
+  PqzAnonAspLists sse_decode_pqz_anon_asp_lists(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_limit = sse_decode_u_64(deserializer);
+    var var_lists = sse_decode_list_String(deserializer);
+    return PqzAnonAspLists(limit: var_limit, lists: var_lists);
+  }
+
+  @protected
+  PqzAnonAttempt sse_decode_pqz_anon_attempt(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_op = sse_decode_String(deserializer);
+    var var_entry = sse_decode_String(deserializer);
+    var var_state = sse_decode_op_state(deserializer);
+    var var_relayer = sse_decode_opt_String(deserializer);
+    var var_fee = sse_decode_String(deserializer);
+    var var_validUntilBlock = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_job = sse_decode_opt_String(deserializer);
+    var var_jobReason = sse_decode_opt_String(deserializer);
+    var var_amount = sse_decode_opt_String(deserializer);
+    var var_change = sse_decode_opt_String(deserializer);
+    return PqzAnonAttempt(
+      op: var_op,
+      entry: var_entry,
+      state: var_state,
+      relayer: var_relayer,
+      fee: var_fee,
+      validUntilBlock: var_validUntilBlock,
+      job: var_job,
+      jobReason: var_jobReason,
+      amount: var_amount,
+      change: var_change,
+    );
+  }
+
+  @protected
+  PqzAnonAudit sse_decode_pqz_anon_audit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_block = sse_decode_u_64(deserializer);
+    var var_deposits = sse_decode_list_pqz_anon_audit_deposit(deserializer);
+    var var_spends = sse_decode_list_pqz_anon_audit_spend(deserializer);
+    var var_keyExposure = sse_decode_opt_String(deserializer);
+    return PqzAnonAudit(
+      block: var_block,
+      deposits: var_deposits,
+      spends: var_spends,
+      keyExposure: var_keyExposure,
+    );
+  }
+
+  @protected
+  PqzAnonAuditAmount sse_decode_pqz_anon_audit_amount(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_amount = sse_decode_String(deserializer);
+        return PqzAnonAuditAmount_Public(amount: var_amount);
+      case 1:
+        var var_amount = sse_decode_String(deserializer);
+        return PqzAnonAuditAmount_Value(amount: var_amount);
+      case 2:
+        return PqzAnonAuditAmount_Absent();
+      case 3:
+        return PqzAnonAuditAmount_Pending();
+      case 4:
+        return PqzAnonAuditAmount_NotThisKey();
+      case 5:
+        var var_legs = sse_decode_list_pqz_audit_leg(deserializer);
+        var var_tax = sse_decode_box_autoadd_pqz_audit_tax(deserializer);
+        return PqzAnonAuditAmount_Taxed(legs: var_legs, tax: var_tax);
+      case 6:
+        return PqzAnonAuditAmount_Refused();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonAuditDeposit sse_decode_pqz_anon_audit_deposit(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_depositNo = sse_decode_u_64(deserializer);
+    var var_depositor = sse_decode_String(deserializer);
+    var var_leafIndex = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_excluded = sse_decode_bool(deserializer);
+    var var_excludeRef = sse_decode_opt_String(deserializer);
+    var var_amount = sse_decode_pqz_anon_audit_amount(deserializer);
+    return PqzAnonAuditDeposit(
+      depositNo: var_depositNo,
+      depositor: var_depositor,
+      leafIndex: var_leafIndex,
+      excluded: var_excluded,
+      excludeRef: var_excludeRef,
+      amount: var_amount,
+    );
+  }
+
+  @protected
+  PqzAnonAuditLink sse_decode_pqz_anon_audit_link(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_depositNo = sse_decode_u_64(deserializer);
+        var var_replacement = sse_decode_bool(deserializer);
+        return PqzAnonAuditLink_Deposit(
+          depositNo: var_depositNo,
+          replacement: var_replacement,
+        );
+      case 1:
+        return PqzAnonAuditLink_Absent();
+      case 2:
+        return PqzAnonAuditLink_Pending();
+      case 3:
+        return PqzAnonAuditLink_NotThisKey();
+      case 4:
+        return PqzAnonAuditLink_HistoryUnavailable();
+      case 5:
+        return PqzAnonAuditLink_Mismatched();
+      case 6:
+        var var_proofHash = sse_decode_String(deserializer);
+        var var_statementHash = sse_decode_String(deserializer);
+        var var_verifier = sse_decode_String(deserializer);
+        var var_pqzVerifierEpoch = sse_decode_u_32(deserializer);
+        var var_tx = sse_decode_String(deserializer);
+        var var_block = sse_decode_u_64(deserializer);
+        return PqzAnonAuditLink_LandedProofRefused(
+          proofHash: var_proofHash,
+          statementHash: var_statementHash,
+          verifier: var_verifier,
+          pqzVerifierEpoch: var_pqzVerifierEpoch,
+          tx: var_tx,
+          block: var_block,
+        );
+      case 7:
+        return PqzAnonAuditLink_Refused();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonAuditRequest sse_decode_pqz_anon_audit_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_signer = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_fromBlock = sse_decode_u_64(deserializer);
+    var var_acceptTokenKeyExposure = sse_decode_bool(deserializer);
+    return PqzAnonAuditRequest(
+      signer: var_signer,
+      chain: var_chain,
+      token: var_token,
+      fromBlock: var_fromBlock,
+      acceptTokenKeyExposure: var_acceptTokenKeyExposure,
+    );
+  }
+
+  @protected
+  PqzAnonAuditSpend sse_decode_pqz_anon_audit_spend(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nullifierKey = sse_decode_String(deserializer);
+    var var_kind = sse_decode_u_8(deserializer);
+    var var_recipient = sse_decode_opt_String(deserializer);
+    var var_fee = sse_decode_String(deserializer);
+    var var_amount = sse_decode_pqz_anon_audit_amount(deserializer);
+    var var_link = sse_decode_pqz_anon_audit_link(deserializer);
+    return PqzAnonAuditSpend(
+      nullifierKey: var_nullifierKey,
+      kind: var_kind,
+      recipient: var_recipient,
+      fee: var_fee,
+      amount: var_amount,
+      link: var_link,
+    );
+  }
+
+  @protected
+  PqzAnonAvailability sse_decode_pqz_anon_availability(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_available = sse_decode_bool(deserializer);
+    var var_entry = sse_decode_opt_String(deserializer);
+    var var_quorum = sse_decode_opt_box_autoadd_u_16(deserializer);
+    var var_unreached = sse_decode_bool(deserializer);
+    return PqzAnonAvailability(
+      available: var_available,
+      entry: var_entry,
+      quorum: var_quorum,
+      unreached: var_unreached,
+    );
+  }
+
+  @protected
+  PqzAnonCarrier sse_decode_pqz_anon_carrier(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_relayer = sse_decode_box_autoadd_pqz_anon_relayer(deserializer);
+        return PqzAnonCarrier_Relayer(relayer: var_relayer);
+      case 1:
+        var var_account = sse_decode_String(deserializer);
+        var var_linked = sse_decode_bool(deserializer);
+        var var_feeB = sse_decode_opt_String(deserializer);
+        var var_feeL = sse_decode_opt_String(deserializer);
+        return PqzAnonCarrier_Own(
+          account: var_account,
+          linked: var_linked,
+          feeB: var_feeB,
+          feeL: var_feeL,
+        );
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonCustodian sse_decode_pqz_anon_custodian(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonCustodian.values[inner];
+  }
+
+  @protected
+  PqzAnonCustody sse_decode_pqz_anon_custody(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_role = sse_decode_u_8(deserializer);
+    var var_member = sse_decode_opt_String(deserializer);
+    var var_payee = sse_decode_opt_String(deserializer);
+    var var_spends = sse_decode_pqz_anon_custodian(deserializer);
+    var var_recovers = sse_decode_pqz_anon_custodian(deserializer);
+    var var_ragequits = sse_decode_pqz_anon_custodian(deserializer);
+    return PqzAnonCustody(
+      role: var_role,
+      member: var_member,
+      payee: var_payee,
+      spends: var_spends,
+      recovers: var_recovers,
+      ragequits: var_ragequits,
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttest sse_decode_pqz_anon_custody_attest(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_msig = sse_decode_String(deserializer);
+    var var_record = sse_decode_pqz_anon_custody_record(deserializer);
+    var var_confirmed = sse_decode_opt_String(deserializer);
+    return PqzAnonCustodyAttest(
+      seed: var_seed,
+      key: var_key,
+      chain: var_chain,
+      token: var_token,
+      msig: var_msig,
+      record: var_record,
+      confirmed: var_confirmed,
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttestation sse_decode_pqz_anon_custody_attestation(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_msig = sse_decode_String(deserializer);
+    var var_member = sse_decode_String(deserializer);
+    var var_role = sse_decode_u_8(deserializer);
+    var var_recordDigest = sse_decode_String(deserializer);
+    var var_signature = sse_decode_String(deserializer);
+    return PqzAnonCustodyAttestation(
+      msig: var_msig,
+      member: var_member,
+      role: var_role,
+      recordDigest: var_recordDigest,
+      signature: var_signature,
+    );
+  }
+
+  @protected
+  PqzAnonCustodyAttested sse_decode_pqz_anon_custody_attested(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_shown = sse_decode_String(deserializer);
+    var var_attestation =
+        sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(deserializer);
+    return PqzAnonCustodyAttested(
+      shown: var_shown,
+      attestation: var_attestation,
+    );
+  }
+
+  @protected
+  PqzAnonCustodyCheck sse_decode_pqz_anon_custody_check(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_msig = sse_decode_String(deserializer);
+    var var_record = sse_decode_pqz_anon_custody_record(deserializer);
+    var var_attestation = sse_decode_pqz_anon_custody_attestation(deserializer);
+    var var_approve = sse_decode_bool(deserializer);
+    return PqzAnonCustodyCheck(
+      seed: var_seed,
+      chain: var_chain,
+      token: var_token,
+      msig: var_msig,
+      record: var_record,
+      attestation: var_attestation,
+      approve: var_approve,
+    );
+  }
+
+  @protected
+  PqzAnonCustodyRecord sse_decode_pqz_anon_custody_record(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_deposit = sse_decode_box_autoadd_pqz_anon_deposit_public(
+          deserializer,
+        );
+        return PqzAnonCustodyRecord_DepositPublic(deposit: var_deposit);
+      case 1:
+        var var_deposit = sse_decode_box_autoadd_pqz_anon_deposit_hidden(
+          deserializer,
+        );
+        return PqzAnonCustodyRecord_DepositHidden(deposit: var_deposit);
+      case 2:
+        var var_version = sse_decode_u_64(deserializer);
+        var var_kemPk = sse_decode_String(deserializer);
+        var var_kemPkHash = sse_decode_String(deserializer);
+        return PqzAnonCustodyRecord_KemVersion(
+          version: var_version,
+          kemPk: var_kemPk,
+          kemPkHash: var_kemPkHash,
+        );
+      case 3:
+        var var_seq = sse_decode_u_32(deserializer);
+        var var_kemVersion = sse_decode_u_64(deserializer);
+        var var_kemPkHash = sse_decode_String(deserializer);
+        var var_k = sse_decode_u_32(deserializer);
+        var var_aK = sse_decode_String(deserializer);
+        return PqzAnonCustodyRecord_Request(
+          seq: var_seq,
+          kemVersion: var_kemVersion,
+          kemPkHash: var_kemPkHash,
+          k: var_k,
+          aK: var_aK,
+        );
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonDelivery sse_decode_pqz_anon_delivery(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_kemScheme = sse_decode_u_8(deserializer);
+    var var_kemCt = sse_decode_String(deserializer);
+    var var_sealedNote = sse_decode_String(deserializer);
+    var var_creatorMemo = sse_decode_String(deserializer);
+    return PqzAnonDelivery(
+      kemScheme: var_kemScheme,
+      kemCt: var_kemCt,
+      sealedNote: var_sealedNote,
+      creatorMemo: var_creatorMemo,
+    );
+  }
+
+  @protected
+  PqzAnonDepositHidden sse_decode_pqz_anon_deposit_hidden(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_keyVersion = sse_decode_u_64(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_amount = sse_decode_String(deserializer);
+    var var_payee = sse_decode_opt_box_autoadd_anon_payee(deserializer);
+    var var_confirmed = sse_decode_opt_box_autoadd_anon_payee_terms(
+      deserializer,
+    );
+    var var_batch = sse_decode_opt_String(deserializer);
+    var var_validUntilBlock = sse_decode_u_64(deserializer);
+    var var_envelope = sse_decode_envelope(deserializer);
+    var var_payer = sse_decode_opt_box_autoadd_key_ref(deserializer);
+    var var_ownSteps = sse_decode_opt_box_autoadd_pqz_anon_own_steps(
+      deserializer,
+    );
+    var var_ownLink = sse_decode_opt_box_autoadd_confirm_payer_link(
+      deserializer,
+    );
+    var var_submitter = sse_decode_bool(deserializer);
+    var var_group = sse_decode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+      deserializer,
+    );
+    var var_attestation =
+        sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(deserializer);
+    return PqzAnonDepositHidden(
+      seed: var_seed,
+      key: var_key,
+      keyVersion: var_keyVersion,
+      chain: var_chain,
+      token: var_token,
+      amount: var_amount,
+      payee: var_payee,
+      confirmed: var_confirmed,
+      batch: var_batch,
+      validUntilBlock: var_validUntilBlock,
+      envelope: var_envelope,
+      payer: var_payer,
+      ownSteps: var_ownSteps,
+      ownLink: var_ownLink,
+      submitter: var_submitter,
+      group: var_group,
+      attestation: var_attestation,
+    );
+  }
+
+  @protected
+  PqzAnonDepositPublic sse_decode_pqz_anon_deposit_public(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_denomination = sse_decode_String(deserializer);
+    var var_payee = sse_decode_opt_box_autoadd_anon_payee(deserializer);
+    var var_confirmed = sse_decode_opt_box_autoadd_anon_payee_terms(
+      deserializer,
+    );
+    var var_batch = sse_decode_opt_String(deserializer);
+    var var_validUntilBlock = sse_decode_u_64(deserializer);
+    var var_group = sse_decode_opt_box_autoadd_pqz_anon_group_deposit_public(
+      deserializer,
+    );
+    var var_attestation =
+        sse_decode_opt_box_autoadd_pqz_anon_custody_attestation(deserializer);
+    return PqzAnonDepositPublic(
+      seed: var_seed,
+      key: var_key,
+      chain: var_chain,
+      token: var_token,
+      denomination: var_denomination,
+      payee: var_payee,
+      confirmed: var_confirmed,
+      batch: var_batch,
+      validUntilBlock: var_validUntilBlock,
+      group: var_group,
+      attestation: var_attestation,
+    );
+  }
+
+  @protected
+  PqzAnonExclude sse_decode_pqz_anon_exclude(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_depositNo = sse_decode_u_64(deserializer);
+    var var_reference = sse_decode_String(deserializer);
+    var var_batch = sse_decode_String(deserializer);
+    var var_envelope = sse_decode_envelope(deserializer);
+    return PqzAnonExclude(
+      key: var_key,
+      chain: var_chain,
+      token: var_token,
+      depositNo: var_depositNo,
+      reference: var_reference,
+      batch: var_batch,
+      envelope: var_envelope,
+    );
+  }
+
+  @protected
+  PqzAnonExit sse_decode_pqz_anon_exit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonExit.values[inner];
+  }
+
+  @protected
+  PqzAnonGroupDepositHidden sse_decode_pqz_anon_group_deposit_hidden(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nonce = sse_decode_String(deserializer);
+    var var_statement = sse_decode_String(deserializer);
+    var var_proof = sse_decode_String(deserializer);
+    var var_ownTag = sse_decode_String(deserializer);
+    var var_memo = sse_decode_String(deserializer);
+    var var_commitment = sse_decode_String(deserializer);
+    var var_delivery = sse_decode_pqz_anon_delivery(deserializer);
+    return PqzAnonGroupDepositHidden(
+      nonce: var_nonce,
+      statement: var_statement,
+      proof: var_proof,
+      ownTag: var_ownTag,
+      memo: var_memo,
+      commitment: var_commitment,
+      delivery: var_delivery,
+    );
+  }
+
+  @protected
+  PqzAnonGroupDepositPublic sse_decode_pqz_anon_group_deposit_public(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nonce = sse_decode_String(deserializer);
+    var var_salt = sse_decode_String(deserializer);
+    var var_precommitment = sse_decode_String(deserializer);
+    var var_delivery = sse_decode_pqz_anon_delivery(deserializer);
+    return PqzAnonGroupDepositPublic(
+      nonce: var_nonce,
+      salt: var_salt,
+      precommitment: var_precommitment,
+      delivery: var_delivery,
+    );
+  }
+
+  @protected
+  PqzAnonHandoff sse_decode_pqz_anon_handoff(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_depositNo = sse_decode_u_64(deserializer);
+    var var_leaf = sse_decode_String(deserializer);
+    var var_validUntilBlock = sse_decode_u_64(deserializer);
+    var var_statement = sse_decode_String(deserializer);
+    var var_proof = sse_decode_String(deserializer);
+    var var_statementHash = sse_decode_String(deserializer);
+    var var_proofHash = sse_decode_String(deserializer);
+    var var_verifier = sse_decode_String(deserializer);
+    var var_pqzVerifierEpoch = sse_decode_u_32(deserializer);
+    var var_signers = sse_decode_list_pqz_anon_asked_signer(deserializer);
+    var var_verdictValidUntil = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_origin = sse_decode_String(deserializer);
+    return PqzAnonHandoff(
+      depositNo: var_depositNo,
+      leaf: var_leaf,
+      validUntilBlock: var_validUntilBlock,
+      statement: var_statement,
+      proof: var_proof,
+      statementHash: var_statementHash,
+      proofHash: var_proofHash,
+      verifier: var_verifier,
+      pqzVerifierEpoch: var_pqzVerifierEpoch,
+      signers: var_signers,
+      verdictValidUntil: var_verdictValidUntil,
+      origin: var_origin,
+    );
+  }
+
+  @protected
+  PqzAnonLinkAgain sse_decode_pqz_anon_link_again(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return PqzAnonLinkAgain_Waits();
+      case 1:
+        var var_review =
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+              deserializer,
+            );
+        return PqzAnonLinkAgain_Ready(review: var_review);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonNote sse_decode_pqz_anon_note(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_id = sse_decode_pqz_anon_note_id(deserializer);
+    var var_depositNo = sse_decode_u_64(deserializer);
+    var var_depositor = sse_decode_String(deserializer);
+    var var_position = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_value = sse_decode_pqz_anon_amount(deserializer);
+    var var_liveValue = sse_decode_pqz_anon_amount(deserializer);
+    var var_state = sse_decode_pqz_anon_note_state(deserializer);
+    var var_apart = sse_decode_opt_box_autoadd_pqz_anon_apart(deserializer);
+    var var_exit = sse_decode_opt_box_autoadd_pqz_anon_exit(deserializer);
+    var var_kemVersion = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_k = sse_decode_opt_box_autoadd_u_32(deserializer);
+    var var_spends = sse_decode_list_pqz_anon_spend(deserializer);
+    return PqzAnonNote(
+      id: var_id,
+      depositNo: var_depositNo,
+      depositor: var_depositor,
+      position: var_position,
+      value: var_value,
+      liveValue: var_liveValue,
+      state: var_state,
+      apart: var_apart,
+      exit: var_exit,
+      kemVersion: var_kemVersion,
+      k: var_k,
+      spends: var_spends,
+    );
+  }
+
+  @protected
   PqzAnonNoteChange sse_decode_pqz_anon_note_change(
     SseDeserializer deserializer,
   ) {
@@ -40869,6 +46859,753 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
       default:
         throw UnimplementedError('');
     }
+  }
+
+  @protected
+  PqzAnonNoteState sse_decode_pqz_anon_note_state(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonNoteState.values[inner];
+  }
+
+  @protected
+  PqzAnonNotes sse_decode_pqz_anon_notes(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_block = sse_decode_opt_box_autoadd_u_64(deserializer);
+    var var_notes = sse_decode_list_pqz_anon_note(deserializer);
+    var var_aspRefused = sse_decode_list_prim_u_32_strict(deserializer);
+    return PqzAnonNotes(
+      block: var_block,
+      notes: var_notes,
+      aspRefused: var_aspRefused,
+    );
+  }
+
+  @protected
+  PqzAnonOwed sse_decode_pqz_anon_owed(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return PqzAnonOwed_Landed();
+      case 1:
+        return PqzAnonOwed_Waits();
+      case 2:
+        var var_exits = sse_decode_list_pqz_anon_owed_exit(deserializer);
+        return PqzAnonOwed_FeeBelowEveryQuote(exits: var_exits);
+      case 3:
+        var var_prepared =
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+              deserializer,
+            );
+        return PqzAnonOwed_Ready(prepared: var_prepared);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonOwedBy sse_decode_pqz_anon_owed_by(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return PqzAnonOwedBy_Relayer();
+      case 1:
+        var var_linked = sse_decode_bool(deserializer);
+        var var_feeRecipient = sse_decode_opt_String(deserializer);
+        return PqzAnonOwedBy_Anyone(
+          linked: var_linked,
+          feeRecipient: var_feeRecipient,
+        );
+      case 2:
+        var var_account = sse_decode_String(deserializer);
+        var var_linked = sse_decode_bool(deserializer);
+        var var_feeRecipient = sse_decode_opt_String(deserializer);
+        return PqzAnonOwedBy_Own(
+          account: var_account,
+          linked: var_linked,
+          feeRecipient: var_feeRecipient,
+        );
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonOwedExit sse_decode_pqz_anon_owed_exit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonOwedExit.values[inner];
+  }
+
+  @protected
+  PqzAnonOwes sse_decode_pqz_anon_owes(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonOwes.values[inner];
+  }
+
+  @protected
+  PqzAnonOwnSteps sse_decode_pqz_anon_own_steps(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonOwnSteps.values[inner];
+  }
+
+  @protected
+  PqzAnonPayout sse_decode_pqz_anon_payout(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_recipient = sse_decode_String(deserializer);
+        return PqzAnonPayout_Public(recipient: var_recipient);
+      case 1:
+        var var_request = sse_decode_String(deserializer);
+        return PqzAnonPayout_Hidden(request: var_request);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonPostAspRoot sse_decode_pqz_anon_post_asp_root(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_root = sse_decode_String(deserializer);
+    var var_batch = sse_decode_opt_String(deserializer);
+    var var_validUntilBlock = sse_decode_u_64(deserializer);
+    return PqzAnonPostAspRoot(
+      key: var_key,
+      chain: var_chain,
+      token: var_token,
+      root: var_root,
+      batch: var_batch,
+      validUntilBlock: var_validUntilBlock,
+    );
+  }
+
+  @protected
+  PqzAnonRagequit sse_decode_pqz_anon_ragequit(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_note = sse_decode_pqz_anon_note_id(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    var var_hidden = sse_decode_bool(deserializer);
+    var var_validBlocks = sse_decode_u_64(deserializer);
+    var var_ownAccount = sse_decode_opt_String(deserializer);
+    var var_ownLink = sse_decode_opt_box_autoadd_confirm_payer_link(
+      deserializer,
+    );
+    return PqzAnonRagequit(
+      scan: var_scan,
+      key: var_key,
+      note: var_note,
+      value: var_value,
+      hidden: var_hidden,
+      validBlocks: var_validBlocks,
+      ownAccount: var_ownAccount,
+      ownLink: var_ownLink,
+    );
+  }
+
+  @protected
+  PqzAnonRagequitHandoff sse_decode_pqz_anon_ragequit_handoff(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_chainUid = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_depositor = sse_decode_String(deserializer);
+    var var_depositNo = sse_decode_u_64(deserializer);
+    var var_leafIndex = sse_decode_u_32(deserializer);
+    var var_nullifier = sse_decode_String(deserializer);
+    var var_payout = sse_decode_u_8(deserializer);
+    var var_amount = sse_decode_String(deserializer);
+    var var_keyVersion = sse_decode_u_64(deserializer);
+    var var_salt = sse_decode_String(deserializer);
+    var var_openingsHash = sse_decode_String(deserializer);
+    var var_validUntilBlock = sse_decode_u_64(deserializer);
+    var var_proof = sse_decode_String(deserializer);
+    return PqzAnonRagequitHandoff(
+      chainUid: var_chainUid,
+      token: var_token,
+      depositor: var_depositor,
+      depositNo: var_depositNo,
+      leafIndex: var_leafIndex,
+      nullifier: var_nullifier,
+      payout: var_payout,
+      amount: var_amount,
+      keyVersion: var_keyVersion,
+      salt: var_salt,
+      openingsHash: var_openingsHash,
+      validUntilBlock: var_validUntilBlock,
+      proof: var_proof,
+    );
+  }
+
+  @protected
+  PqzAnonRagequitProve sse_decode_pqz_anon_ragequit_prove(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_note = sse_decode_pqz_anon_note_id(deserializer);
+    var var_confirmed = sse_decode_pqz_anon_ragequit_terms(deserializer);
+    var var_validBlocks = sse_decode_u_64(deserializer);
+    return PqzAnonRagequitProve(
+      scan: var_scan,
+      note: var_note,
+      confirmed: var_confirmed,
+      validBlocks: var_validBlocks,
+    );
+  }
+
+  @protected
+  PqzAnonRagequitSign sse_decode_pqz_anon_ragequit_sign(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_key = sse_decode_key_ref(deserializer);
+    var var_handoff = sse_decode_pqz_anon_ragequit_handoff(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    var var_ownAccount = sse_decode_opt_String(deserializer);
+    var var_ownLink = sse_decode_opt_box_autoadd_confirm_payer_link(
+      deserializer,
+    );
+    return PqzAnonRagequitSign(
+      scan: var_scan,
+      key: var_key,
+      handoff: var_handoff,
+      value: var_value,
+      ownAccount: var_ownAccount,
+      ownLink: var_ownLink,
+    );
+  }
+
+  @protected
+  PqzAnonRagequitTerms sse_decode_pqz_anon_ragequit_terms(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_depositor = sse_decode_String(deserializer);
+    var var_value = sse_decode_String(deserializer);
+    return PqzAnonRagequitTerms(depositor: var_depositor, value: var_value);
+  }
+
+  @protected
+  PqzAnonRelayer sse_decode_pqz_anon_relayer(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_relayer = sse_decode_String(deserializer);
+    var var_feeRecipient = sse_decode_String(deserializer);
+    var var_fee = sse_decode_String(deserializer);
+    var var_feeB = sse_decode_opt_String(deserializer);
+    var var_feeL = sse_decode_opt_String(deserializer);
+    return PqzAnonRelayer(
+      relayer: var_relayer,
+      feeRecipient: var_feeRecipient,
+      fee: var_fee,
+      feeB: var_feeB,
+      feeL: var_feeL,
+    );
+  }
+
+  @protected
+  PqzAnonRequestAuth sse_decode_pqz_anon_request_auth(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_verifier = sse_decode_String(deserializer);
+    var var_pqzVerifierEpoch = sse_decode_u_32(deserializer);
+    var var_verdictValidUntil = sse_decode_u_64(deserializer);
+    var var_expiresAt = sse_decode_u_64(deserializer);
+    var var_requestSig = sse_decode_String(deserializer);
+    var var_origin = sse_decode_String(deserializer);
+    return PqzAnonRequestAuth(
+      verifier: var_verifier,
+      pqzVerifierEpoch: var_pqzVerifierEpoch,
+      verdictValidUntil: var_verdictValidUntil,
+      expiresAt: var_expiresAt,
+      requestSig: var_requestSig,
+      origin: var_origin,
+    );
+  }
+
+  @protected
+  PqzAnonScanRequest sse_decode_pqz_anon_scan_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_ua = sse_decode_String(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_signer = sse_decode_opt_box_autoadd_key_ref(deserializer);
+    var var_asp = sse_decode_opt_box_autoadd_pqz_anon_asp_lists(deserializer);
+    return PqzAnonScanRequest(
+      seed: var_seed,
+      ua: var_ua,
+      chain: var_chain,
+      token: var_token,
+      signer: var_signer,
+      asp: var_asp,
+    );
+  }
+
+  @protected
+  PqzAnonSpend sse_decode_pqz_anon_spend(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_nullifier = sse_decode_String(deserializer);
+    var var_amount = sse_decode_pqz_anon_amount(deserializer);
+    var var_hidden = sse_decode_bool(deserializer);
+    var var_owes = sse_decode_opt_box_autoadd_pqz_anon_owes(deserializer);
+    var var_tax = sse_decode_opt_box_autoadd_pqz_anon_tax_paid(deserializer);
+    return PqzAnonSpend(
+      nullifier: var_nullifier,
+      amount: var_amount,
+      hidden: var_hidden,
+      owes: var_owes,
+      tax: var_tax,
+    );
+  }
+
+  @protected
+  PqzAnonStepTwo sse_decode_pqz_anon_step_two(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        return PqzAnonStepTwo_Landed();
+      case 1:
+        var var_op = sse_decode_opt_String(deserializer);
+        return PqzAnonStepTwo_Waits(op: var_op);
+      case 2:
+        var var_prepared =
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+              deserializer,
+            );
+        return PqzAnonStepTwo_Ready(prepared: var_prepared);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonTaxContinue sse_decode_pqz_anon_tax_continue(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_nullifier = sse_decode_String(deserializer);
+    var var_payment = sse_decode_String(deserializer);
+    var var_payee = sse_decode_String(deserializer);
+    var var_by = sse_decode_opt_box_autoadd_pqz_anon_owed_by(deserializer);
+    var var_validBlocks = sse_decode_u_64(deserializer);
+    var var_terms = sse_decode_opt_box_autoadd_pqz_anon_tax_terms(deserializer);
+    var var_untaxed = sse_decode_bool(deserializer);
+    var var_readWith = sse_decode_list_String(deserializer);
+    var var_readAgreed = sse_decode_bool(deserializer);
+    return PqzAnonTaxContinue(
+      scan: var_scan,
+      nullifier: var_nullifier,
+      payment: var_payment,
+      payee: var_payee,
+      by: var_by,
+      validBlocks: var_validBlocks,
+      terms: var_terms,
+      untaxed: var_untaxed,
+      readWith: var_readWith,
+      readAgreed: var_readAgreed,
+    );
+  }
+
+  @protected
+  PqzAnonTaxNext sse_decode_pqz_anon_tax_next(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_field0 = sse_decode_box_autoadd_pqz_anon_owed(deserializer);
+        return PqzAnonTaxNext_Owed(var_field0);
+      case 1:
+        var var_field0 =
+            sse_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+              deserializer,
+            );
+        return PqzAnonTaxNext_Confirm(var_field0);
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonTaxPaid sse_decode_pqz_anon_tax_paid(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_payee = sse_decode_String(deserializer);
+    var var_taxAccount = sse_decode_String(deserializer);
+    var var_feePayee = sse_decode_opt_String(deserializer);
+    var var_taxClass = sse_decode_u_8(deserializer);
+    var var_payId = sse_decode_String(deserializer);
+    var var_amounts = sse_decode_pqz_tax_sent_amounts(deserializer);
+    var var_reference = sse_decode_tax_sent_reference(deserializer);
+    return PqzAnonTaxPaid(
+      payee: var_payee,
+      taxAccount: var_taxAccount,
+      feePayee: var_feePayee,
+      taxClass: var_taxClass,
+      payId: var_payId,
+      amounts: var_amounts,
+      reference: var_reference,
+    );
+  }
+
+  @protected
+  PqzAnonTaxPay sse_decode_pqz_anon_tax_pay(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_note = sse_decode_pqz_anon_note_id(deserializer);
+    var var_position = sse_decode_u_32(deserializer);
+    var var_payment = sse_decode_String(deserializer);
+    var var_terms = sse_decode_pqz_anon_tax_terms(deserializer);
+    var var_by = sse_decode_pqz_anon_carrier(deserializer);
+    var var_payee = sse_decode_opt_box_autoadd_anon_payee(deserializer);
+    var var_confirmed = sse_decode_opt_box_autoadd_anon_payee_terms(
+      deserializer,
+    );
+    var var_change = sse_decode_opt_String(deserializer);
+    var var_validBlocks = sse_decode_u_64(deserializer);
+    var var_afterBlocks = sse_decode_u_64(deserializer);
+    var var_readWith = sse_decode_list_String(deserializer);
+    var var_readAgreed = sse_decode_bool(deserializer);
+    var var_paidConfirmed = sse_decode_list_String(deserializer);
+    var var_leastDeposits = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return PqzAnonTaxPay(
+      scan: var_scan,
+      note: var_note,
+      position: var_position,
+      payment: var_payment,
+      terms: var_terms,
+      by: var_by,
+      payee: var_payee,
+      confirmed: var_confirmed,
+      change: var_change,
+      validBlocks: var_validBlocks,
+      afterBlocks: var_afterBlocks,
+      readWith: var_readWith,
+      readAgreed: var_readAgreed,
+      paidConfirmed: var_paidConfirmed,
+      leastDeposits: var_leastDeposits,
+    );
+  }
+
+  @protected
+  PqzAnonTaxReviewView sse_decode_pqz_anon_tax_review_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_fields = sse_decode_list_review_field(deserializer);
+    var var_oneDeposit = sse_decode_bool(deserializer);
+    return PqzAnonTaxReviewView(fields: var_fields, oneDeposit: var_oneDeposit);
+  }
+
+  @protected
+  PqzAnonTaxTerms sse_decode_pqz_anon_tax_terms(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_pay = sse_decode_pqz_tax_pay(deserializer);
+    var var_hiddenFee = sse_decode_opt_box_autoadd_pqz_hidden_fee(deserializer);
+    var var_quote = sse_decode_opt_String(deserializer);
+    var var_reference = sse_decode_pqz_tax_reference(deserializer);
+    return PqzAnonTaxTerms(
+      pay: var_pay,
+      hiddenFee: var_hiddenFee,
+      quote: var_quote,
+      reference: var_reference,
+    );
+  }
+
+  @protected
+  PqzAnonTier sse_decode_pqz_anon_tier(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAnonTier.values[inner];
+  }
+
+  @protected
+  PqzAnonVersion sse_decode_pqz_anon_version(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_version = sse_decode_u_64(deserializer);
+    var var_used = sse_decode_pqz_anon_version_use(deserializer);
+    var var_outside = sse_decode_bool(deserializer);
+    return PqzAnonVersion(
+      version: var_version,
+      used: var_used,
+      outside: var_outside,
+    );
+  }
+
+  @protected
+  PqzAnonVersionUse sse_decode_pqz_anon_version_use(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_chainUid = sse_decode_String(deserializer);
+        var var_token = sse_decode_String(deserializer);
+        var var_point = sse_decode_opt_box_autoadd_u_64(deserializer);
+        var var_earlier = sse_decode_list_prim_u_64_strict(deserializer);
+        return PqzAnonVersionUse_Dedicated(
+          chainUid: var_chainUid,
+          token: var_token,
+          point: var_point,
+          earlier: var_earlier,
+        );
+      case 1:
+        return PqzAnonVersionUse_Shared();
+      case 2:
+        return PqzAnonVersionUse_Unconfirmed();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAnonVersions sse_decode_pqz_anon_versions(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_versions = sse_decode_list_pqz_anon_version(deserializer);
+    var var_notice = sse_decode_anon_payment_notice(deserializer);
+    return PqzAnonVersions(versions: var_versions, notice: var_notice);
+  }
+
+  @protected
+  PqzAnonViewExport sse_decode_pqz_anon_view_export(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_check = sse_decode_String(deserializer);
+    var var_terms = sse_decode_String(deserializer);
+    var var_lines = sse_decode_list_String(deserializer);
+    return PqzAnonViewExport(
+      check: var_check,
+      terms: var_terms,
+      lines: var_lines,
+    );
+  }
+
+  @protected
+  PqzAnonViewImport sse_decode_pqz_anon_view_import(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_check = sse_decode_String(deserializer);
+    var var_confirmed = sse_decode_bool(deserializer);
+    var var_versions = sse_decode_list_pqz_anon_version(deserializer);
+    var var_issuesNothingHere = sse_decode_bool(deserializer);
+    var var_pools = sse_decode_list_anon_dedication(deserializer);
+    return PqzAnonViewImport(
+      check: var_check,
+      confirmed: var_confirmed,
+      versions: var_versions,
+      issuesNothingHere: var_issuesNothingHere,
+      pools: var_pools,
+    );
+  }
+
+  @protected
+  PqzAnonViewKeyView sse_decode_pqz_anon_view_key_view(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scope = sse_decode_pqz_anon_view_scope(deserializer);
+    var var_shown = sse_decode_pqz_anon_view_import(deserializer);
+    return PqzAnonViewKeyView(scope: var_scope, shown: var_shown);
+  }
+
+  @protected
+  PqzAnonViewScope sse_decode_pqz_anon_view_scope(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_seed = sse_decode_String(deserializer);
+    var var_ua = sse_decode_String(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_tier = sse_decode_pqz_anon_tier(deserializer);
+    var var_version = sse_decode_opt_box_autoadd_u_64(deserializer);
+    return PqzAnonViewScope(
+      seed: var_seed,
+      ua: var_ua,
+      chain: var_chain,
+      tier: var_tier,
+      version: var_version,
+    );
+  }
+
+  @protected
+  PqzAnonWithdraw sse_decode_pqz_anon_withdraw(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_scan = sse_decode_pqz_anon_scan_request(deserializer);
+    var var_note = sse_decode_pqz_anon_note_id(deserializer);
+    var var_position = sse_decode_u_32(deserializer);
+    var var_payout = sse_decode_pqz_anon_payout(deserializer);
+    var var_amount = sse_decode_String(deserializer);
+    var var_by = sse_decode_pqz_anon_carrier(deserializer);
+    var var_payee = sse_decode_opt_box_autoadd_anon_payee(deserializer);
+    var var_confirmed = sse_decode_opt_box_autoadd_anon_payee_terms(
+      deserializer,
+    );
+    var var_change = sse_decode_opt_String(deserializer);
+    var var_validBlocks = sse_decode_u_64(deserializer);
+    return PqzAnonWithdraw(
+      scan: var_scan,
+      note: var_note,
+      position: var_position,
+      payout: var_payout,
+      amount: var_amount,
+      by: var_by,
+      payee: var_payee,
+      confirmed: var_confirmed,
+      change: var_change,
+      validBlocks: var_validBlocks,
+    );
+  }
+
+  @protected
+  PqzAnonWithdrawState sse_decode_pqz_anon_withdraw_state(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_group = sse_decode_String(deserializer);
+    var var_state = sse_decode_op_state(deserializer);
+    var var_owes = sse_decode_list_String(deserializer);
+    var var_attempts = sse_decode_list_pqz_anon_attempt(deserializer);
+    var var_dead = sse_decode_bool(deserializer);
+    return PqzAnonWithdrawState(
+      group: var_group,
+      state: var_state,
+      owes: var_owes,
+      attempts: var_attempts,
+      dead: var_dead,
+    );
+  }
+
+  @protected
+  PqzAuditEntry sse_decode_pqz_audit_entry(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_32(deserializer);
+    return PqzAuditEntry.values[inner];
+  }
+
+  @protected
+  PqzAuditLeg sse_decode_pqz_audit_leg(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_to = sse_decode_pqz_audit_paid(deserializer);
+    var var_amount = sse_decode_opt_String(deserializer);
+    return PqzAuditLeg(to: var_to, amount: var_amount);
+  }
+
+  @protected
+  PqzAuditPaid sse_decode_pqz_audit_paid(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var tag_ = sse_decode_i_32(deserializer);
+    switch (tag_) {
+      case 0:
+        var var_ua = sse_decode_String(deserializer);
+        return PqzAuditPaid_Account(ua: var_ua);
+      case 1:
+        return PqzAuditPaid_Pool();
+      default:
+        throw UnimplementedError('');
+    }
+  }
+
+  @protected
+  PqzAuditRead sse_decode_pqz_audit_read(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_entryRef = sse_decode_String(deserializer);
+    var var_fromUa = sse_decode_String(deserializer);
+    var var_sendCounter = sse_decode_u_64(deserializer);
+    var var_entry = sse_decode_pqz_audit_entry(deserializer);
+    var var_auditor = sse_decode_String(deserializer);
+    var var_auditorEpoch = sse_decode_u_64(deserializer);
+    var var_keyVersion = sse_decode_u_64(deserializer);
+    var var_legs = sse_decode_list_pqz_audit_leg(deserializer);
+    var var_tax = sse_decode_opt_box_autoadd_pqz_audit_tax(deserializer);
+    var var_keyExposure = sse_decode_opt_String(deserializer);
+    var var_block = sse_decode_u_64(deserializer);
+    var var_blockHash = sse_decode_String(deserializer);
+    return PqzAuditRead(
+      entryRef: var_entryRef,
+      fromUa: var_fromUa,
+      sendCounter: var_sendCounter,
+      entry: var_entry,
+      auditor: var_auditor,
+      auditorEpoch: var_auditorEpoch,
+      keyVersion: var_keyVersion,
+      legs: var_legs,
+      tax: var_tax,
+      keyExposure: var_keyExposure,
+      block: var_block,
+      blockHash: var_blockHash,
+    );
+  }
+
+  @protected
+  PqzAuditReadRequest sse_decode_pqz_audit_read_request(
+    SseDeserializer deserializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_auditor = sse_decode_key_ref(deserializer);
+    var var_chain = sse_decode_String(deserializer);
+    var var_token = sse_decode_String(deserializer);
+    var var_fromUa = sse_decode_String(deserializer);
+    var var_sendCounter = sse_decode_u_64(deserializer);
+    var var_acceptTokenKeyExposure = sse_decode_bool(deserializer);
+    return PqzAuditReadRequest(
+      auditor: var_auditor,
+      chain: var_chain,
+      token: var_token,
+      fromUa: var_fromUa,
+      sendCounter: var_sendCounter,
+      acceptTokenKeyExposure: var_acceptTokenKeyExposure,
+    );
+  }
+
+  @protected
+  PqzAuditTax sse_decode_pqz_audit_tax(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_taxClass = sse_decode_u_8(deserializer);
+    var var_payee = sse_decode_String(deserializer);
+    var var_taxAccount = sse_decode_String(deserializer);
+    var var_feePayee = sse_decode_opt_String(deserializer);
+    var var_payId = sse_decode_String(deserializer);
+    var var_reference = sse_decode_opt_box_autoadd_invoice_reference(
+      deserializer,
+    );
+    return PqzAuditTax(
+      taxClass: var_taxClass,
+      payee: var_payee,
+      taxAccount: var_taxAccount,
+      feePayee: var_feePayee,
+      payId: var_payId,
+      reference: var_reference,
+    );
   }
 
   @protected
@@ -46956,6 +53693,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonLinkReviewImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonTaxReviewImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonViewKeyImpl).frbInternalSseEncode(move: true),
+      serializer,
+    );
+  }
+
+  @protected
+  void
   sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
     ArcPrepared self,
     SseSerializer serializer,
@@ -47353,6 +54129,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as ArcImportReviewImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonLinkReviewImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonTaxReviewImpl).frbInternalSseEncode(move: false),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_Auto_Ref_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonViewKeyImpl).frbInternalSseEncode(move: false),
       serializer,
     );
   }
@@ -47901,6 +54716,45 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_usize(
       (self as ArcImportReviewImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+    ArcPqzAnonLinkReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonLinkReviewImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+    ArcPqzAnonTaxReview self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonTaxReviewImpl).frbInternalSseEncode(move: null),
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_usize(
+      (self as ArcPqzAnonViewKeyImpl).frbInternalSseEncode(move: null),
       serializer,
     );
   }
@@ -48665,6 +55519,19 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcAnonReceive(
+      self,
+      serializer,
+    );
+  }
+
+  @protected
+  void
+  sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
       self,
       serializer,
     );
@@ -49440,12 +56307,300 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_box_autoadd_pqz_anon_apart(
+    PqzAnonApart self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_apart(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_asp_lists(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_audit_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_carrier(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_custody_attest(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_custody_attestation(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_custody_check(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_deposit_hidden(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_deposit_public(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_exclude(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_exit(
+    PqzAnonExit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_exit(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_group_deposit_hidden(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_group_deposit_public(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_handoff(self, serializer);
+  }
+
+  @protected
   void sse_encode_box_autoadd_pqz_anon_note_id(
     PqzAnonNoteId self,
     SseSerializer serializer,
   ) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_pqz_anon_note_id(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed(
+    PqzAnonOwed self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_owed(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_owed_by(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_owes(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_own_steps(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_post_asp_root(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_ragequit(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_ragequit_prove(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_ragequit_sign(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_relayer(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_tax_continue(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_tax_paid(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_tax_pay(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_tax_terms(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_view_scope(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_withdraw(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_audit_read_request(self, serializer);
+  }
+
+  @protected
+  void sse_encode_box_autoadd_pqz_audit_tax(
+    PqzAuditTax self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_audit_tax(self, serializer);
   }
 
   @protected
@@ -52377,6 +59532,126 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_list_pqz_anon_asked_signer(
+    List<PqzAnonAskedSigner> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_asked_signer(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_attempt(
+    List<PqzAnonAttempt> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_attempt(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_deposit(
+    List<PqzAnonAuditDeposit> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_audit_deposit(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_audit_spend(
+    List<PqzAnonAuditSpend> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_audit_spend(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_note(
+    List<PqzAnonNote> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_note(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_owed_exit(
+    List<PqzAnonOwedExit> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_owed_exit(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_relayer(
+    List<PqzAnonRelayer> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_relayer(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_spend(
+    List<PqzAnonSpend> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_spend(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_anon_version(
+    List<PqzAnonVersion> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_anon_version(item, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_list_pqz_audit_leg(
+    List<PqzAuditLeg> self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_pqz_audit_leg(item, serializer);
+    }
+  }
+
+  @protected
   void sse_encode_list_pqz_balance(
     List<PqzBalance> self,
     SseSerializer serializer,
@@ -53189,6 +60464,23 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
 
   @protected
   void
+  sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+    ArcPqzAnonViewKey? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonViewKey(
+        self,
+        serializer,
+      );
+    }
+  }
+
+  @protected
+  void
   sse_encode_opt_box_autoadd_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcRegistryWrite(
     ArcRegistryWrite? self,
     SseSerializer serializer,
@@ -53636,6 +60928,175 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
     sse_encode_bool(self != null, serializer);
     if (self != null) {
       sse_encode_box_autoadd_passkey_created(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_apart(
+    PqzAnonApart? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_apart(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_asp_lists(
+    PqzAnonAspLists? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_asp_lists(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_carrier(
+    PqzAnonCarrier? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_carrier(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_custody_attestation(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_exit(
+    PqzAnonExit? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_exit(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_group_deposit_hidden(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_group_deposit_public(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owed_by(
+    PqzAnonOwedBy? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_owed_by(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_owes(
+    PqzAnonOwes? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_owes(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_own_steps(
+    PqzAnonOwnSteps? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_own_steps(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_paid(
+    PqzAnonTaxPaid? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_tax_paid(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_anon_tax_terms(
+    PqzAnonTaxTerms? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_anon_tax_terms(self, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_opt_box_autoadd_pqz_audit_tax(
+    PqzAuditTax? self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    sse_encode_bool(self != null, serializer);
+    if (self != null) {
+      sse_encode_box_autoadd_pqz_audit_tax(self, serializer);
     }
   }
 
@@ -54250,6 +61711,515 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
   }
 
   @protected
+  void sse_encode_pqz_anon_amount(
+    PqzAnonAmount self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonAmount_Value(amount: final amount):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(amount, serializer);
+      case PqzAnonAmount_Unknown():
+        sse_encode_i_32(1, serializer);
+      case PqzAnonAmount_Unverified(amount: final amount):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(amount, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_apart(PqzAnonApart self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_asked_signer(
+    PqzAnonAskedSigner self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.ua, serializer);
+    sse_encode_u_64(self.requestMaxSecs, serializer);
+    sse_encode_u_64(self.validMaxSecs, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_asp_lists(
+    PqzAnonAspLists self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.limit, serializer);
+    sse_encode_list_String(self.lists, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_attempt(
+    PqzAnonAttempt self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.op, serializer);
+    sse_encode_String(self.entry, serializer);
+    sse_encode_op_state(self.state, serializer);
+    sse_encode_opt_String(self.relayer, serializer);
+    sse_encode_String(self.fee, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.validUntilBlock, serializer);
+    sse_encode_opt_String(self.job, serializer);
+    sse_encode_opt_String(self.jobReason, serializer);
+    sse_encode_opt_String(self.amount, serializer);
+    sse_encode_opt_String(self.change, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit(PqzAnonAudit self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.block, serializer);
+    sse_encode_list_pqz_anon_audit_deposit(self.deposits, serializer);
+    sse_encode_list_pqz_anon_audit_spend(self.spends, serializer);
+    sse_encode_opt_String(self.keyExposure, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit_amount(
+    PqzAnonAuditAmount self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonAuditAmount_Public(amount: final amount):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(amount, serializer);
+      case PqzAnonAuditAmount_Value(amount: final amount):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(amount, serializer);
+      case PqzAnonAuditAmount_Absent():
+        sse_encode_i_32(2, serializer);
+      case PqzAnonAuditAmount_Pending():
+        sse_encode_i_32(3, serializer);
+      case PqzAnonAuditAmount_NotThisKey():
+        sse_encode_i_32(4, serializer);
+      case PqzAnonAuditAmount_Taxed(legs: final legs, tax: final tax):
+        sse_encode_i_32(5, serializer);
+        sse_encode_list_pqz_audit_leg(legs, serializer);
+        sse_encode_box_autoadd_pqz_audit_tax(tax, serializer);
+      case PqzAnonAuditAmount_Refused():
+        sse_encode_i_32(6, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit_deposit(
+    PqzAnonAuditDeposit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.depositNo, serializer);
+    sse_encode_String(self.depositor, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.leafIndex, serializer);
+    sse_encode_bool(self.excluded, serializer);
+    sse_encode_opt_String(self.excludeRef, serializer);
+    sse_encode_pqz_anon_audit_amount(self.amount, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit_link(
+    PqzAnonAuditLink self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonAuditLink_Deposit(
+        depositNo: final depositNo,
+        replacement: final replacement,
+      ):
+        sse_encode_i_32(0, serializer);
+        sse_encode_u_64(depositNo, serializer);
+        sse_encode_bool(replacement, serializer);
+      case PqzAnonAuditLink_Absent():
+        sse_encode_i_32(1, serializer);
+      case PqzAnonAuditLink_Pending():
+        sse_encode_i_32(2, serializer);
+      case PqzAnonAuditLink_NotThisKey():
+        sse_encode_i_32(3, serializer);
+      case PqzAnonAuditLink_HistoryUnavailable():
+        sse_encode_i_32(4, serializer);
+      case PqzAnonAuditLink_Mismatched():
+        sse_encode_i_32(5, serializer);
+      case PqzAnonAuditLink_LandedProofRefused(
+        proofHash: final proofHash,
+        statementHash: final statementHash,
+        verifier: final verifier,
+        pqzVerifierEpoch: final pqzVerifierEpoch,
+        tx: final tx,
+        block: final block,
+      ):
+        sse_encode_i_32(6, serializer);
+        sse_encode_String(proofHash, serializer);
+        sse_encode_String(statementHash, serializer);
+        sse_encode_String(verifier, serializer);
+        sse_encode_u_32(pqzVerifierEpoch, serializer);
+        sse_encode_String(tx, serializer);
+        sse_encode_u_64(block, serializer);
+      case PqzAnonAuditLink_Refused():
+        sse_encode_i_32(7, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit_request(
+    PqzAnonAuditRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_key_ref(self.signer, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_u_64(self.fromBlock, serializer);
+    sse_encode_bool(self.acceptTokenKeyExposure, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_audit_spend(
+    PqzAnonAuditSpend self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nullifierKey, serializer);
+    sse_encode_u_8(self.kind, serializer);
+    sse_encode_opt_String(self.recipient, serializer);
+    sse_encode_String(self.fee, serializer);
+    sse_encode_pqz_anon_audit_amount(self.amount, serializer);
+    sse_encode_pqz_anon_audit_link(self.link, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_availability(
+    PqzAnonAvailability self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_bool(self.available, serializer);
+    sse_encode_opt_String(self.entry, serializer);
+    sse_encode_opt_box_autoadd_u_16(self.quorum, serializer);
+    sse_encode_bool(self.unreached, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_carrier(
+    PqzAnonCarrier self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonCarrier_Relayer(relayer: final relayer):
+        sse_encode_i_32(0, serializer);
+        sse_encode_box_autoadd_pqz_anon_relayer(relayer, serializer);
+      case PqzAnonCarrier_Own(
+        account: final account,
+        linked: final linked,
+        feeB: final feeB,
+        feeL: final feeL,
+      ):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_bool(linked, serializer);
+        sse_encode_opt_String(feeB, serializer);
+        sse_encode_opt_String(feeL, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custodian(
+    PqzAnonCustodian self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody(
+    PqzAnonCustody self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self.role, serializer);
+    sse_encode_opt_String(self.member, serializer);
+    sse_encode_opt_String(self.payee, serializer);
+    sse_encode_pqz_anon_custodian(self.spends, serializer);
+    sse_encode_pqz_anon_custodian(self.recovers, serializer);
+    sse_encode_pqz_anon_custodian(self.ragequits, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody_attest(
+    PqzAnonCustodyAttest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.msig, serializer);
+    sse_encode_pqz_anon_custody_record(self.record, serializer);
+    sse_encode_opt_String(self.confirmed, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody_attestation(
+    PqzAnonCustodyAttestation self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.msig, serializer);
+    sse_encode_String(self.member, serializer);
+    sse_encode_u_8(self.role, serializer);
+    sse_encode_String(self.recordDigest, serializer);
+    sse_encode_String(self.signature, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody_attested(
+    PqzAnonCustodyAttested self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.shown, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+      self.attestation,
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody_check(
+    PqzAnonCustodyCheck self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.msig, serializer);
+    sse_encode_pqz_anon_custody_record(self.record, serializer);
+    sse_encode_pqz_anon_custody_attestation(self.attestation, serializer);
+    sse_encode_bool(self.approve, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_custody_record(
+    PqzAnonCustodyRecord self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonCustodyRecord_DepositPublic(deposit: final deposit):
+        sse_encode_i_32(0, serializer);
+        sse_encode_box_autoadd_pqz_anon_deposit_public(deposit, serializer);
+      case PqzAnonCustodyRecord_DepositHidden(deposit: final deposit):
+        sse_encode_i_32(1, serializer);
+        sse_encode_box_autoadd_pqz_anon_deposit_hidden(deposit, serializer);
+      case PqzAnonCustodyRecord_KemVersion(
+        version: final version,
+        kemPk: final kemPk,
+        kemPkHash: final kemPkHash,
+      ):
+        sse_encode_i_32(2, serializer);
+        sse_encode_u_64(version, serializer);
+        sse_encode_String(kemPk, serializer);
+        sse_encode_String(kemPkHash, serializer);
+      case PqzAnonCustodyRecord_Request(
+        seq: final seq,
+        kemVersion: final kemVersion,
+        kemPkHash: final kemPkHash,
+        k: final k,
+        aK: final aK,
+      ):
+        sse_encode_i_32(3, serializer);
+        sse_encode_u_32(seq, serializer);
+        sse_encode_u_64(kemVersion, serializer);
+        sse_encode_String(kemPkHash, serializer);
+        sse_encode_u_32(k, serializer);
+        sse_encode_String(aK, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_delivery(
+    PqzAnonDelivery self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self.kemScheme, serializer);
+    sse_encode_String(self.kemCt, serializer);
+    sse_encode_String(self.sealedNote, serializer);
+    sse_encode_String(self.creatorMemo, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_deposit_hidden(
+    PqzAnonDepositHidden self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_u_64(self.keyVersion, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.amount, serializer);
+    sse_encode_opt_box_autoadd_anon_payee(self.payee, serializer);
+    sse_encode_opt_box_autoadd_anon_payee_terms(self.confirmed, serializer);
+    sse_encode_opt_String(self.batch, serializer);
+    sse_encode_u_64(self.validUntilBlock, serializer);
+    sse_encode_envelope(self.envelope, serializer);
+    sse_encode_opt_box_autoadd_key_ref(self.payer, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_own_steps(self.ownSteps, serializer);
+    sse_encode_opt_box_autoadd_confirm_payer_link(self.ownLink, serializer);
+    sse_encode_bool(self.submitter, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_group_deposit_hidden(
+      self.group,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+      self.attestation,
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_pqz_anon_deposit_public(
+    PqzAnonDepositPublic self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.denomination, serializer);
+    sse_encode_opt_box_autoadd_anon_payee(self.payee, serializer);
+    sse_encode_opt_box_autoadd_anon_payee_terms(self.confirmed, serializer);
+    sse_encode_opt_String(self.batch, serializer);
+    sse_encode_u_64(self.validUntilBlock, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_group_deposit_public(
+      self.group,
+      serializer,
+    );
+    sse_encode_opt_box_autoadd_pqz_anon_custody_attestation(
+      self.attestation,
+      serializer,
+    );
+  }
+
+  @protected
+  void sse_encode_pqz_anon_exclude(
+    PqzAnonExclude self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_u_64(self.depositNo, serializer);
+    sse_encode_String(self.reference, serializer);
+    sse_encode_String(self.batch, serializer);
+    sse_encode_envelope(self.envelope, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_exit(PqzAnonExit self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_hidden(
+    PqzAnonGroupDepositHidden self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nonce, serializer);
+    sse_encode_String(self.statement, serializer);
+    sse_encode_String(self.proof, serializer);
+    sse_encode_String(self.ownTag, serializer);
+    sse_encode_String(self.memo, serializer);
+    sse_encode_String(self.commitment, serializer);
+    sse_encode_pqz_anon_delivery(self.delivery, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_group_deposit_public(
+    PqzAnonGroupDepositPublic self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nonce, serializer);
+    sse_encode_String(self.salt, serializer);
+    sse_encode_String(self.precommitment, serializer);
+    sse_encode_pqz_anon_delivery(self.delivery, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_handoff(
+    PqzAnonHandoff self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.depositNo, serializer);
+    sse_encode_String(self.leaf, serializer);
+    sse_encode_u_64(self.validUntilBlock, serializer);
+    sse_encode_String(self.statement, serializer);
+    sse_encode_String(self.proof, serializer);
+    sse_encode_String(self.statementHash, serializer);
+    sse_encode_String(self.proofHash, serializer);
+    sse_encode_String(self.verifier, serializer);
+    sse_encode_u_32(self.pqzVerifierEpoch, serializer);
+    sse_encode_list_pqz_anon_asked_signer(self.signers, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.verdictValidUntil, serializer);
+    sse_encode_String(self.origin, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_link_again(
+    PqzAnonLinkAgain self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonLinkAgain_Waits():
+        sse_encode_i_32(0, serializer);
+      case PqzAnonLinkAgain_Ready(review: final review):
+        sse_encode_i_32(1, serializer);
+        sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonLinkReview(
+          review,
+          serializer,
+        );
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_note(PqzAnonNote self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_note_id(self.id, serializer);
+    sse_encode_u_64(self.depositNo, serializer);
+    sse_encode_String(self.depositor, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.position, serializer);
+    sse_encode_pqz_anon_amount(self.value, serializer);
+    sse_encode_pqz_anon_amount(self.liveValue, serializer);
+    sse_encode_pqz_anon_note_state(self.state, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_apart(self.apart, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_exit(self.exit, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.kemVersion, serializer);
+    sse_encode_opt_box_autoadd_u_32(self.k, serializer);
+    sse_encode_list_pqz_anon_spend(self.spends, serializer);
+  }
+
+  @protected
   void sse_encode_pqz_anon_note_change(
     PqzAnonNoteChange self,
     SseSerializer serializer,
@@ -54272,6 +62242,567 @@ class ScaasSdkApiImpl extends ScaasSdkApiImplPlatform implements ScaasSdkApi {
         sse_encode_i_32(1, serializer);
         sse_encode_u_32(index, serializer);
     }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_note_state(
+    PqzAnonNoteState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_notes(PqzAnonNotes self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_opt_box_autoadd_u_64(self.block, serializer);
+    sse_encode_list_pqz_anon_note(self.notes, serializer);
+    sse_encode_list_prim_u_32_strict(self.aspRefused, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_owed(PqzAnonOwed self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonOwed_Landed():
+        sse_encode_i_32(0, serializer);
+      case PqzAnonOwed_Waits():
+        sse_encode_i_32(1, serializer);
+      case PqzAnonOwed_FeeBelowEveryQuote(exits: final exits):
+        sse_encode_i_32(2, serializer);
+        sse_encode_list_pqz_anon_owed_exit(exits, serializer);
+      case PqzAnonOwed_Ready(prepared: final prepared):
+        sse_encode_i_32(3, serializer);
+        sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+          prepared,
+          serializer,
+        );
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_owed_by(
+    PqzAnonOwedBy self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonOwedBy_Relayer():
+        sse_encode_i_32(0, serializer);
+      case PqzAnonOwedBy_Anyone(
+        linked: final linked,
+        feeRecipient: final feeRecipient,
+      ):
+        sse_encode_i_32(1, serializer);
+        sse_encode_bool(linked, serializer);
+        sse_encode_opt_String(feeRecipient, serializer);
+      case PqzAnonOwedBy_Own(
+        account: final account,
+        linked: final linked,
+        feeRecipient: final feeRecipient,
+      ):
+        sse_encode_i_32(2, serializer);
+        sse_encode_String(account, serializer);
+        sse_encode_bool(linked, serializer);
+        sse_encode_opt_String(feeRecipient, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_owed_exit(
+    PqzAnonOwedExit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_owes(PqzAnonOwes self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_own_steps(
+    PqzAnonOwnSteps self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_payout(
+    PqzAnonPayout self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonPayout_Public(recipient: final recipient):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(recipient, serializer);
+      case PqzAnonPayout_Hidden(request: final request):
+        sse_encode_i_32(1, serializer);
+        sse_encode_String(request, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_post_asp_root(
+    PqzAnonPostAspRoot self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.root, serializer);
+    sse_encode_opt_String(self.batch, serializer);
+    sse_encode_u_64(self.validUntilBlock, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_ragequit(
+    PqzAnonRagequit self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_pqz_anon_note_id(self.note, serializer);
+    sse_encode_String(self.value, serializer);
+    sse_encode_bool(self.hidden, serializer);
+    sse_encode_u_64(self.validBlocks, serializer);
+    sse_encode_opt_String(self.ownAccount, serializer);
+    sse_encode_opt_box_autoadd_confirm_payer_link(self.ownLink, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_handoff(
+    PqzAnonRagequitHandoff self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.chainUid, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.depositor, serializer);
+    sse_encode_u_64(self.depositNo, serializer);
+    sse_encode_u_32(self.leafIndex, serializer);
+    sse_encode_String(self.nullifier, serializer);
+    sse_encode_u_8(self.payout, serializer);
+    sse_encode_String(self.amount, serializer);
+    sse_encode_u_64(self.keyVersion, serializer);
+    sse_encode_String(self.salt, serializer);
+    sse_encode_String(self.openingsHash, serializer);
+    sse_encode_u_64(self.validUntilBlock, serializer);
+    sse_encode_String(self.proof, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_prove(
+    PqzAnonRagequitProve self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_pqz_anon_note_id(self.note, serializer);
+    sse_encode_pqz_anon_ragequit_terms(self.confirmed, serializer);
+    sse_encode_u_64(self.validBlocks, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_sign(
+    PqzAnonRagequitSign self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_key_ref(self.key, serializer);
+    sse_encode_pqz_anon_ragequit_handoff(self.handoff, serializer);
+    sse_encode_String(self.value, serializer);
+    sse_encode_opt_String(self.ownAccount, serializer);
+    sse_encode_opt_box_autoadd_confirm_payer_link(self.ownLink, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_ragequit_terms(
+    PqzAnonRagequitTerms self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.depositor, serializer);
+    sse_encode_String(self.value, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_relayer(
+    PqzAnonRelayer self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.relayer, serializer);
+    sse_encode_String(self.feeRecipient, serializer);
+    sse_encode_String(self.fee, serializer);
+    sse_encode_opt_String(self.feeB, serializer);
+    sse_encode_opt_String(self.feeL, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_request_auth(
+    PqzAnonRequestAuth self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.verifier, serializer);
+    sse_encode_u_32(self.pqzVerifierEpoch, serializer);
+    sse_encode_u_64(self.verdictValidUntil, serializer);
+    sse_encode_u_64(self.expiresAt, serializer);
+    sse_encode_String(self.requestSig, serializer);
+    sse_encode_String(self.origin, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_scan_request(
+    PqzAnonScanRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_String(self.ua, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_opt_box_autoadd_key_ref(self.signer, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_asp_lists(self.asp, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_spend(PqzAnonSpend self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.nullifier, serializer);
+    sse_encode_pqz_anon_amount(self.amount, serializer);
+    sse_encode_bool(self.hidden, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_owes(self.owes, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_tax_paid(self.tax, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_step_two(
+    PqzAnonStepTwo self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonStepTwo_Landed():
+        sse_encode_i_32(0, serializer);
+      case PqzAnonStepTwo_Waits(op: final op):
+        sse_encode_i_32(1, serializer);
+        sse_encode_opt_String(op, serializer);
+      case PqzAnonStepTwo_Ready(prepared: final prepared):
+        sse_encode_i_32(2, serializer);
+        sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPrepared(
+          prepared,
+          serializer,
+        );
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_continue(
+    PqzAnonTaxContinue self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_String(self.nullifier, serializer);
+    sse_encode_String(self.payment, serializer);
+    sse_encode_String(self.payee, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_owed_by(self.by, serializer);
+    sse_encode_u_64(self.validBlocks, serializer);
+    sse_encode_opt_box_autoadd_pqz_anon_tax_terms(self.terms, serializer);
+    sse_encode_bool(self.untaxed, serializer);
+    sse_encode_list_String(self.readWith, serializer);
+    sse_encode_bool(self.readAgreed, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_next(
+    PqzAnonTaxNext self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonTaxNext_Owed(field0: final field0):
+        sse_encode_i_32(0, serializer);
+        sse_encode_box_autoadd_pqz_anon_owed(field0, serializer);
+      case PqzAnonTaxNext_Confirm(field0: final field0):
+        sse_encode_i_32(1, serializer);
+        sse_encode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerArcPqzAnonTaxReview(
+          field0,
+          serializer,
+        );
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_paid(
+    PqzAnonTaxPaid self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.payee, serializer);
+    sse_encode_String(self.taxAccount, serializer);
+    sse_encode_opt_String(self.feePayee, serializer);
+    sse_encode_u_8(self.taxClass, serializer);
+    sse_encode_String(self.payId, serializer);
+    sse_encode_pqz_tax_sent_amounts(self.amounts, serializer);
+    sse_encode_tax_sent_reference(self.reference, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_pay(
+    PqzAnonTaxPay self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_pqz_anon_note_id(self.note, serializer);
+    sse_encode_u_32(self.position, serializer);
+    sse_encode_String(self.payment, serializer);
+    sse_encode_pqz_anon_tax_terms(self.terms, serializer);
+    sse_encode_pqz_anon_carrier(self.by, serializer);
+    sse_encode_opt_box_autoadd_anon_payee(self.payee, serializer);
+    sse_encode_opt_box_autoadd_anon_payee_terms(self.confirmed, serializer);
+    sse_encode_opt_String(self.change, serializer);
+    sse_encode_u_64(self.validBlocks, serializer);
+    sse_encode_u_64(self.afterBlocks, serializer);
+    sse_encode_list_String(self.readWith, serializer);
+    sse_encode_bool(self.readAgreed, serializer);
+    sse_encode_list_String(self.paidConfirmed, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.leastDeposits, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_review_view(
+    PqzAnonTaxReviewView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_review_field(self.fields, serializer);
+    sse_encode_bool(self.oneDeposit, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tax_terms(
+    PqzAnonTaxTerms self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_tax_pay(self.pay, serializer);
+    sse_encode_opt_box_autoadd_pqz_hidden_fee(self.hiddenFee, serializer);
+    sse_encode_opt_String(self.quote, serializer);
+    sse_encode_pqz_tax_reference(self.reference, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_tier(PqzAnonTier self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_version(
+    PqzAnonVersion self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_64(self.version, serializer);
+    sse_encode_pqz_anon_version_use(self.used, serializer);
+    sse_encode_bool(self.outside, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_version_use(
+    PqzAnonVersionUse self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAnonVersionUse_Dedicated(
+        chainUid: final chainUid,
+        token: final token,
+        point: final point,
+        earlier: final earlier,
+      ):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(chainUid, serializer);
+        sse_encode_String(token, serializer);
+        sse_encode_opt_box_autoadd_u_64(point, serializer);
+        sse_encode_list_prim_u_64_strict(earlier, serializer);
+      case PqzAnonVersionUse_Shared():
+        sse_encode_i_32(1, serializer);
+      case PqzAnonVersionUse_Unconfirmed():
+        sse_encode_i_32(2, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_anon_versions(
+    PqzAnonVersions self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_list_pqz_anon_version(self.versions, serializer);
+    sse_encode_anon_payment_notice(self.notice, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_view_export(
+    PqzAnonViewExport self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.check, serializer);
+    sse_encode_String(self.terms, serializer);
+    sse_encode_list_String(self.lines, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_view_import(
+    PqzAnonViewImport self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.check, serializer);
+    sse_encode_bool(self.confirmed, serializer);
+    sse_encode_list_pqz_anon_version(self.versions, serializer);
+    sse_encode_bool(self.issuesNothingHere, serializer);
+    sse_encode_list_anon_dedication(self.pools, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_view_key_view(
+    PqzAnonViewKeyView self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_view_scope(self.scope, serializer);
+    sse_encode_pqz_anon_view_import(self.shown, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_view_scope(
+    PqzAnonViewScope self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.seed, serializer);
+    sse_encode_String(self.ua, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_pqz_anon_tier(self.tier, serializer);
+    sse_encode_opt_box_autoadd_u_64(self.version, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_withdraw(
+    PqzAnonWithdraw self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_anon_scan_request(self.scan, serializer);
+    sse_encode_pqz_anon_note_id(self.note, serializer);
+    sse_encode_u_32(self.position, serializer);
+    sse_encode_pqz_anon_payout(self.payout, serializer);
+    sse_encode_String(self.amount, serializer);
+    sse_encode_pqz_anon_carrier(self.by, serializer);
+    sse_encode_opt_box_autoadd_anon_payee(self.payee, serializer);
+    sse_encode_opt_box_autoadd_anon_payee_terms(self.confirmed, serializer);
+    sse_encode_opt_String(self.change, serializer);
+    sse_encode_u_64(self.validBlocks, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_anon_withdraw_state(
+    PqzAnonWithdrawState self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.group, serializer);
+    sse_encode_op_state(self.state, serializer);
+    sse_encode_list_String(self.owes, serializer);
+    sse_encode_list_pqz_anon_attempt(self.attempts, serializer);
+    sse_encode_bool(self.dead, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_audit_entry(
+    PqzAuditEntry self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_audit_leg(PqzAuditLeg self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_pqz_audit_paid(self.to, serializer);
+    sse_encode_opt_String(self.amount, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_audit_paid(PqzAuditPaid self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    switch (self) {
+      case PqzAuditPaid_Account(ua: final ua):
+        sse_encode_i_32(0, serializer);
+        sse_encode_String(ua, serializer);
+      case PqzAuditPaid_Pool():
+        sse_encode_i_32(1, serializer);
+    }
+  }
+
+  @protected
+  void sse_encode_pqz_audit_read(PqzAuditRead self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.entryRef, serializer);
+    sse_encode_String(self.fromUa, serializer);
+    sse_encode_u_64(self.sendCounter, serializer);
+    sse_encode_pqz_audit_entry(self.entry, serializer);
+    sse_encode_String(self.auditor, serializer);
+    sse_encode_u_64(self.auditorEpoch, serializer);
+    sse_encode_u_64(self.keyVersion, serializer);
+    sse_encode_list_pqz_audit_leg(self.legs, serializer);
+    sse_encode_opt_box_autoadd_pqz_audit_tax(self.tax, serializer);
+    sse_encode_opt_String(self.keyExposure, serializer);
+    sse_encode_u_64(self.block, serializer);
+    sse_encode_String(self.blockHash, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_audit_read_request(
+    PqzAuditReadRequest self,
+    SseSerializer serializer,
+  ) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_key_ref(self.auditor, serializer);
+    sse_encode_String(self.chain, serializer);
+    sse_encode_String(self.token, serializer);
+    sse_encode_String(self.fromUa, serializer);
+    sse_encode_u_64(self.sendCounter, serializer);
+    sse_encode_bool(self.acceptTokenKeyExposure, serializer);
+  }
+
+  @protected
+  void sse_encode_pqz_audit_tax(PqzAuditTax self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_u_8(self.taxClass, serializer);
+    sse_encode_String(self.payee, serializer);
+    sse_encode_String(self.taxAccount, serializer);
+    sse_encode_opt_String(self.feePayee, serializer);
+    sse_encode_String(self.payId, serializer);
+    sse_encode_opt_box_autoadd_invoice_reference(self.reference, serializer);
   }
 
   @protected
@@ -59454,6 +67985,24 @@ class AdminImpl extends RustOpaque implements Admin {
       .api
       .scaasSdkAdminAdminPowerSentences(that: this, bit: bit);
 
+  /// Prepares the exclusion of a deposit (PQP-0037); the path is the SDK's, `reference` stays the caller's. `Argument`: a token
+  /// whose pool is not `CHAIN_DERIVED`, a deposit it does not hold or already excluded, a zero reference, a fee, a key that is
+  /// neither a native EVM one, a UA's nor an `msig`'s; `SubmitPathNone`: a UA's on a chain profile without a router.
+  Future<AnonExclusion> pqzAnonExclude({required PqzAnonExclude req}) =>
+      ScaasSdk.instance.api.scaasSdkAdminAdminPqzAnonExclude(
+        that: this,
+        req: req,
+      );
+
+  /// Prepares the ASP's post of `root` on `token`'s pool, its review showing the token and the sequence the post takes, signed
+  /// at `submit`. `Argument`: a pool that is not `NAMED_ASP`, a key that is not its `aspUA`'s, a root that is no pool element;
+  /// at `submit`, `SubmitPathNone`: no gateway lists the entry and no payer is given.
+  Future<ArcPrepared> pqzAnonPostAspRoot({required PqzAnonPostAspRoot req}) =>
+      ScaasSdk.instance.api.scaasSdkAdminAdminPqzAnonPostAspRoot(
+        that: this,
+        req: req,
+      );
+
   /// The new auditor's consent on a PQZ token (`AuditorConsent`, for `UASetAuditorUA`): the auditor UA's `UASig` under
   /// `auditor-consent`, JSON (the `consent` argument). `PqzAuditorNative` for a native (address) auditor, before any read;
   /// `Argument` for another domain kind.
@@ -59585,6 +68134,88 @@ class ArcImportReviewImpl extends RustOpaque implements ArcImportReview {
         .instance
         .api
         .rust_arc_decrement_strong_count_ArcImportReviewPtr,
+  );
+}
+
+@sealed
+class ArcPqzAnonLinkReviewImpl extends RustOpaque
+    implements ArcPqzAnonLinkReview {
+  // Not to be used by end users
+  ArcPqzAnonLinkReviewImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ArcPqzAnonLinkReviewImpl.frbInternalSseDecode(
+    BigInt ptr,
+    int externalSizeOnNative,
+  ) : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount: ScaasSdk
+        .instance
+        .api
+        .rust_arc_increment_strong_count_ArcPqzAnonLinkReview,
+    rustArcDecrementStrongCount: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcPqzAnonLinkReview,
+    rustArcDecrementStrongCountPtr: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcPqzAnonLinkReviewPtr,
+  );
+}
+
+@sealed
+class ArcPqzAnonTaxReviewImpl extends RustOpaque
+    implements ArcPqzAnonTaxReview {
+  // Not to be used by end users
+  ArcPqzAnonTaxReviewImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ArcPqzAnonTaxReviewImpl.frbInternalSseDecode(
+    BigInt ptr,
+    int externalSizeOnNative,
+  ) : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount: ScaasSdk
+        .instance
+        .api
+        .rust_arc_increment_strong_count_ArcPqzAnonTaxReview,
+    rustArcDecrementStrongCount: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcPqzAnonTaxReview,
+    rustArcDecrementStrongCountPtr: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcPqzAnonTaxReviewPtr,
+  );
+}
+
+@sealed
+class ArcPqzAnonViewKeyImpl extends RustOpaque implements ArcPqzAnonViewKey {
+  // Not to be used by end users
+  ArcPqzAnonViewKeyImpl.frbInternalDcoDecode(List<dynamic> wire)
+    : super.frbInternalDcoDecode(wire, _kStaticData);
+
+  // Not to be used by end users
+  ArcPqzAnonViewKeyImpl.frbInternalSseDecode(
+    BigInt ptr,
+    int externalSizeOnNative,
+  ) : super.frbInternalSseDecode(ptr, externalSizeOnNative, _kStaticData);
+
+  static final _kStaticData = RustArcStaticData(
+    rustArcIncrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_increment_strong_count_ArcPqzAnonViewKey,
+    rustArcDecrementStrongCount:
+        ScaasSdk.instance.api.rust_arc_decrement_strong_count_ArcPqzAnonViewKey,
+    rustArcDecrementStrongCountPtr: ScaasSdk
+        .instance
+        .api
+        .rust_arc_decrement_strong_count_ArcPqzAnonViewKeyPtr,
   );
 }
 
@@ -59794,6 +68425,732 @@ class ConfidentialImpl extends RustOpaque implements Confidential {
     rustArcDecrementStrongCountPtr:
         ScaasSdk.instance.api.rust_arc_decrement_strong_count_ConfidentialPtr,
   );
+
+  /// The link evidence kept for `req.token`: each link's proof with the words it was made over and where it landed, public data.
+  /// Asks no node. About 400 KB a link.
+  Future<Uint8List> pqzAnonAuditExport({required PqzAnonAuditRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonAuditExport(
+        that: this,
+        req: req,
+      );
+
+  /// [`Self::pqz_anon_audit_scan`] with the links' evidence out of `exported` in the place of the chain's history, which is not
+  /// asked for: each is verified over current state before the key is used and before it is kept. A proof made again by the
+  /// withdrawer serves as the landed one does, is shown as a `replacement`, and is never kept over the landed one. Where a link
+  /// landed is the exporter's word. `AuditExportVersion`: another form; `Argument`: no export; nothing is asked.
+  Future<PqzAnonAudit> pqzAnonAuditImport({
+    required PqzAnonAuditRequest req,
+    required List<int> exported,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonAuditImport(
+        that: this,
+        req: req,
+        exported: exported,
+      );
+
+  /// The pool of `req.token` as its auditor sees it at a final block (PQP-0116's auditor row): every deposit and spend in order,
+  /// amounts and links read with the auditor's own PQZ keys. On an `OFFCHAIN` token a link is read only where its landed proof
+  /// verifies here; what it was verified with is kept sealed, and no later audit asks for that transaction again. A record that
+  /// is not read says why at its place. `Argument`: a key that is no UA's PQZ key, an `msig` on a token with its own key and no
+  /// opening; `TokenKeyExposureNotAccepted`: such a token without the caller's word, refused whole on its configuration;
+  /// `ReadNotAgreed`: an `msig` on an `OFFCHAIN` token whose pages no strict majority of nodes gave; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonAudit> pqzAnonAuditScan({required PqzAnonAuditRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonAuditScan(
+        that: this,
+        req: req,
+      );
+
+  /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
+  /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
+  Future<PqzAnonAvailability> pqzAnonAvailability({
+    required String chain,
+    required String token,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonAvailability(
+        that: this,
+        chain: chain,
+        token: token,
+      );
+
+  /// A member of an `msig` attests a record its own seed built (PQP-0090, PQP-0112): off chain, for the cosigners. Without
+  /// `confirmed` nothing is signed and the answer is what to show the member; with it, the same text handed back, the attestation too.
+  /// The member alone withdraws and recovers what the record leads to, with its own seed. `CustodyAttestationRefused`, nothing
+  /// signed: a record this seed did not build, a `confirmed` that is not the text shown; `AnonTierRefused`: on a view key `from`;
+  /// `Argument`: a deposit of another `msig`, chain or token than the call's, a key `scaas-ua` does not hold.
+  Future<PqzAnonCustodyAttested> pqzAnonCustodyAttest({
+    required PqzAnonCustodyAttest req,
+    ArcPqzAnonViewKey? from,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonCustodyAttest(
+        that: this,
+        req: req,
+        from: from,
+      );
+
+  /// A cosigner's check of an attestation before it approves the record (PQP-0116): the `msig`, its members and their keys read from
+  /// the registry at one final block, never the caller's. The answer names the attesting member, or none (the version's member is not
+  /// verified: nothing may be approved), and who can spend, recover and ragequit. On a view key `from` it reads no kept approval, so a
+  /// published request's member is not verified there. `CustodyAttestationRefused`: the signature, the member, the `msig`, the role, the
+  /// payee or the record is another than asked; `AnonTierRefused`: `approve` on a view key; `Argument`: no `msig` of that id,
+  /// `approve` of another record than a payment KEM version.
+  Future<PqzAnonCustody> pqzAnonCustodyCheck({
+    required PqzAnonCustodyCheck req,
+    ArcPqzAnonViewKey? from,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonCustodyCheck(
+        that: this,
+        req: req,
+        from: from,
+      );
+
+  /// Confirms the dedications of `req`'s UA (PQP-0116, PQP-0126), `entries` as the user was shown them: a version the registries
+  /// list and no entry names is a shared one. `Argument`: an entry that does not hold, 1,025 of them.
+  Future<PqzAnonVersions> pqzAnonDedicationsConfirm({
+    required AnonReceiveRequest req,
+    required List<AnonDedication> entries,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDedicationsConfirm(
+        that: this,
+        req: req,
+        entries: entries,
+      );
+
+  /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
+  /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the
+  /// answer is `Landed`: a step 2 is never given up, and only its last block or changed terms of the token make a new proof.
+  /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
+  /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
+  /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
+  /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+  /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
+  /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
+  /// deposit loses nothing by a refusal: a step 2 has no deadline.
+  Future<PqzAnonStepTwo> pqzAnonDepositComplete({
+    required PqzAnonScanRequest req,
+    required BigInt depositNo,
+    required BigInt validUntilBlock,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDepositComplete(
+        that: this,
+        req: req,
+        depositNo: depositNo,
+        validUntilBlock: validUntilBlock,
+        ownAccount: ownAccount,
+        ownLink: ownLink,
+      );
+
+  /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
+  /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
+  /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
+  /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
+  /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
+  /// make yet), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
+  /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
+  /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its
+  /// members preparing the same step 1 that one of them proved: `UAPqzHolder`: it may hold no PQZ key as it stands;
+  /// `CustodyAttestationRefused`; `PreparedStale`: its nonce or its account moved past the build's; `Argument`: without what the
+  /// building member made and attested, or an amount this wallet, holding the `msig`'s PQZ key, finds another. Its slots sign the debit
+  /// and the envelope by [`crate::op::Op::member_sign`] or at `submit`, each over the attestation checked again; `PreparedStale` there
+  /// too, nothing sent, where its structure changed after a member signed.
+  Future<ArcPrepared> pqzAnonDepositHidden({
+    required PqzAnonDepositHidden req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDepositHidden(
+        that: this,
+        req: req,
+      );
+
+  /// Proves the step 1 of an `msig`'s hidden deposit on this member's wallet (PQP-0090), for its members to sign: `req.key` the
+  /// `msig`'s, `req.group` and `req.attestation` absent, `req.seed` a wallet that holds the `msig`'s PQZ key of that version. Nothing
+  /// is signed or sent. What a payment needs later is sealed into this wallet's store first. Then this member attests the deposit
+  /// ([`Self::pqz_anon_custody_attest`]), and every member, this one too, prepares it with [`Self::pqz_anon_deposit_hidden`] over the same
+  /// fields, this answer and the attestation. `ConfirmationMissing`, before any read, until the person was told (`told`) that this
+  /// wallet's seed alone holds and recovers the note's opening and alone spends a deposit for the `msig` itself. `AnonTierRefused`: on a
+  /// view key `from`; `UAPqzHolder`; `Argument`: a key that is no `msig`'s, a wallet without its PQZ key; the reads' refusals of
+  /// [`Self::pqz_anon_deposit_hidden`].
+  Future<PqzAnonGroupDepositHidden> pqzAnonDepositHiddenPropose({
+    required PqzAnonDepositHidden req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDepositHiddenPropose(
+        that: this,
+        req: req,
+        told: told,
+        from: from,
+      );
+
+  /// Prepares a public deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0024, PQP-0116). `Argument`:
+  /// a payee without its confirmed terms or with others than they are now, a key that is neither a UA's own nor an `msig`, an `msig`'s
+  /// deposit without what its building member made and attested; the refusals of [`Self::pqz_anon_payee_terms`]; at `submit`,
+  /// `SubmitPathNone`: no gateway lists the entry and no payer is given. An `msig`'s, each of its members preparing the same deposit:
+  /// `UAPqzHolder`: it may hold no PQZ key as it stands; `CustodyAttestationRefused`; `PreparedStale`: its nonce moved past the build's.
+  /// Its slots sign by [`Op::member_sign`] or at `submit`, each over the attestation checked again; `PreparedStale` there too, nothing
+  /// sent, where its structure changed after a member signed.
+  Future<ArcPrepared> pqzAnonDepositPublic({
+    required PqzAnonDepositPublic req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDepositPublic(
+        that: this,
+        req: req,
+      );
+
+  /// Builds an `msig`'s public deposit on this member's wallet (PQP-0090), for its members to sign: `req.key` the `msig`'s,
+  /// `req.group` and `req.attestation` absent. Nothing is signed or sent. What a payment needs later is sealed into this wallet's
+  /// store first. Then this member attests the deposit ([`Self::pqz_anon_custody_attest`]), and every member, this one too, prepares it
+  /// with [`Self::pqz_anon_deposit_public`] over the same fields, this answer and the attestation. `ConfirmationMissing`, before any
+  /// read, until the person was told (`told`) that this wallet's seed alone holds and recovers the note's opening and alone spends a
+  /// deposit for the `msig` itself. `AnonTierRefused`: on a view key `from`; `UAPqzHolder`; `Argument`: a key that is no `msig`'s; the
+  /// refusals of [`Self::pqz_anon_payee_terms`].
+  Future<PqzAnonGroupDepositPublic> pqzAnonDepositPublicPropose({
+    required PqzAnonDepositPublic req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonDepositPublicPropose(
+        that: this,
+        req: req,
+        told: told,
+        from: from,
+      );
+
+  /// Takes a replacement opening the payer sent again off chain (PQP-0039; `opening`: PQP-0115's resend form as JSON text) on
+  /// the spend handle, held to the canonical words of its place in a scan of `req`: the note merged with what the scans hold.
+  /// `OpeningRefused`: nothing of it kept, and no node told; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonNote> pqzAnonImportOpening({
+    required PqzAnonScanRequest req,
+    required String opening,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonImportOpening(
+        that: this,
+        req: req,
+        opening: opening,
+      );
+
+  /// Finds the landed link of the own spend under `nullifier` (a scan's) and shows it; [`PqzAnonLinkReview::prove`] then makes another
+  /// valid proof of it for the auditor of its epoch, whose evidence of it is lost (PFS-0030). It runs a scan and asks nothing else:
+  /// a wallet restored from its seed needs nothing more. `Argument`, nothing proved: no such spend of this wallet in the scan (a note
+  /// whose opening came off chain and was not imported again after a restore among them), a link that has not landed
+  /// ([`Self::pqz_anon_withdraw_owed`]'s), a `PRECOMPILE` token; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonLinkAgain> pqzAnonLinkProof({
+    required PqzAnonScanRequest req,
+    required String nullifier,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonLinkProof(
+    that: this,
+    req: req,
+    nullifier: nullifier,
+  );
+
+  /// The notes and their states as the last scan kept them; asks no node. `req.asp` is not taken here. `PoolIndexRefused`: scan
+  /// again.
+  Future<PqzAnonNotes> pqzAnonNotes({required PqzAnonScanRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonNotes(
+        that: this,
+        req: req,
+      );
+
+  /// The terms of `payee` for `token`'s PQZ pool on `chain`, for the person to confirm (PQP-0114). `AnonRequestForeign`,
+  /// `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.
+  Future<AnonPayeeTerms> pqzAnonPayeeTerms({
+    required String chain,
+    required String token,
+    required AnonPayee payee,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonPayeeTerms(
+    that: this,
+    chain: chain,
+    token: token,
+    payee: payee,
+  );
+
+  /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
+  /// on a UA without it; with a published or pending request of the token under another version, its republication. Nothing is
+  /// signed. `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `KemKeyNotOwn`, `SubmitPathNone`, `WalletLocked`, a read's failure.
+  Future<ArcAnonReceive> pqzAnonPublishKem({required AnonReceiveRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonPublishKem(
+        that: this,
+        req: req,
+      );
+
+  /// Plans the registry's `setPaymentRequest`: as [`Self::pqz_anon_request`], the request signed and landed on the registry, from
+  /// which anyone pays the UA by its id alone. Note-only.
+  Future<ArcAnonReceive> pqzAnonPublishRequest({
+    required AnonReceiveRequest req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonPublishRequest(
+        that: this,
+        req: req,
+      );
+
+  /// `payee`'s latest published request for `token`, verified, as PQP-0092's named fields in JSON text. `AnonRequestNone`,
+  /// `AnonRequestUnverified`, `KemHashMismatch`; a read's failure.
+  Future<String> pqzAnonPublishedRequest({
+    required String chain,
+    required String payee,
+    required String token,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonPublishedRequest(
+        that: this,
+        chain: chain,
+        payee: payee,
+        token: token,
+      );
+
+  /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
+  /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
+  /// note, one another deposited (its exit is the cooperative one), another `value` than the note's, a key that is not the scan's UA's;
+  /// `UAPqzHolder`: an `msig` that may hold no PQZ key as it stands; `GasAboveTxCap`, on an `OFFCHAIN` token `AnonExitUnfit`: this
+  /// payout does not fit a transaction for this key, told before the pages are read; the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
+  /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
+  /// still go as the public one; `GasUnquoted`: no figure prices a hidden one. `SubmitPathNone`, nothing proved: no gateway lists the
+  /// entry and `own_account` names no account; `ConfirmationMissing`, nothing read: `own_link` does not name that account.
+  Future<ArcPrepared> pqzAnonRagequit({required PqzAnonRagequit req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonRagequit(
+        that: this,
+        req: req,
+      );
+
+  /// The owner's half of a cooperative exit: the proof that gives the whole note, publicly, to the depositor it came from, for that
+  /// depositor to sign. `confirmed` is what the owner was shown; any other terms are `Argument`, nothing proved.
+  Future<PqzAnonRagequitHandoff> pqzAnonRagequitProve({
+    required PqzAnonRagequitProve req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonRagequitProve(
+        that: this,
+        req: req,
+      );
+
+  /// The depositor's half: the owner's handoff, held to the token's state, the depositor's own terms and its proof before a key is
+  /// used, as an operation the depositor signs at `submit`. `HandoffMismatch`: any of them differs.
+  Future<ArcPrepared> pqzAnonRagequitSign({required PqzAnonRagequitSign req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonRagequitSign(
+        that: this,
+        req: req,
+      );
+
+  /// The next step of the owed call `group` as a plan to show and submit; `None`: it waits still, or its write ended without a
+  /// record and nothing is owed any more.
+  Future<ArcAnonReceive?> pqzAnonReceiveNext({
+    required AnonReceiveRequest req,
+    required String group,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonReceiveNext(
+        that: this,
+        req: req,
+        group: group,
+      );
+
+  /// The calls of `req`'s UA whose later steps wait; reads nothing from the chain.
+  Future<List<AnonOwed>> pqzAnonReceiveOwed({
+    required AnonReceiveRequest req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonReceiveOwed(that: this, req: req);
+
+  /// The quote of the registry write the plan's first step sends; `None`: the step sends nothing.
+  Future<SubmitQuote?> pqzAnonReceiveQuote({required ArcAnonReceive plan}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonReceiveQuote(
+        that: this,
+        plan: plan,
+      );
+
+  /// The next step of the owed call `group` signed and sent on the confirmation this process holds from the call's own submit (an
+  /// unlock within the session). `ConfirmationMissing`: after a restart, the step is planned by [`Self::pqz_anon_receive_next`],
+  /// shown and confirmed again.
+  Future<AnonReceived?> pqzAnonReceiveResume({
+    required AnonReceiveRequest req,
+    required String group,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonReceiveResume(
+        that: this,
+        req: req,
+        group: group,
+      );
+
+  /// Signs and sends the plan's first step, `terms` the plan's own as the user confirmed them; the later steps are owed under
+  /// [`AnonReceived::owed`]. `ConfirmationMissing`: other terms; `PreparedUnknown`: the steps changed since the plan was shown, it
+  /// was submitted before, or it is another pool's.
+  Future<AnonReceived> pqzAnonReceiveSubmit({
+    required ArcAnonReceive plan,
+    SubmitQuote? quote,
+    required List<AnonReceiveTerm> terms,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonReceiveSubmit(
+        that: this,
+        plan: plan,
+        quote: quote,
+        terms: terms,
+      );
+
+  /// [`Self::pqz_anon_scan`] of the whole pool from position 0, whatever the store holds: the requests of a fresh wallet, from
+  /// the source any scan would take. For an auditor's UA the audit's next scan goes on from it. The user's own call alone: the
+  /// SDK never starts, schedules or offers it, and an app must not offer it from a line's state, least of all from `Waiting`.
+  /// Its source learns that this UA read everything again; one that served a false word learns that it did not read, one answer
+  /// a call, and answers the same again. The remedy for a line that waits is `strict_majority` or another list of nodes
+  /// (PQP-0117, ARCH-POS-0013). A received note kept by an earlier scan that this whole read proves to be none of the pool's is
+  /// dropped, by this call alone; a replacement opening taken earlier is kept. An imported view handle has no such call. The same
+  /// errors.
+  Future<PqzAnonNotes> pqzAnonReplay({required PqzAnonScanRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonReplay(
+        that: this,
+        req: req,
+      );
+
+  /// Plans a payment request under `req.version`: the versions missing first, then the request itself, issued by the submit of its
+  /// step once its version's record is final. As [`Self::pqz_anon_publish_kem`]; `Argument`: a `k` no longer unused;
+  /// `PayoutBundleNotCurrent`: `req.hidden_payout` on a UA without a key at the token's scope.
+  Future<ArcAnonReceive> pqzAnonRequest({required AnonReceiveRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonRequest(
+        that: this,
+        req: req,
+      );
+
+  /// Authorizes the verifier request of an own hidden deposit's step 2 that a submitter holds as a job without one (`handoff`, off
+  /// the node; PQP-0104), for `req.signer`, the depositor: the five fields the submitter attaches. No job is read or sent here and
+  /// no amount leaves the wallet. Scan first: the deposit is the last scan's.
+  ///
+  /// `HandoffMismatch`: a deposit that is not this UA's hidden one still without its step 2, another leaf, statement, hash, verifier
+  /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no
+  /// time; `RecipientUnverified`: a token without a verifier; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet;
+  /// `Argument`: no signer, or one that is no single key. Nothing is signed then, and a refusal is this call's caller's alone.
+  Future<PqzAnonRequestAuth> pqzAnonRequestAuth({
+    required PqzAnonScanRequest req,
+    required PqzAnonHandoff handoff,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonRequestAuth(
+        that: this,
+        req: req,
+        handoff: handoff,
+      );
+
+  /// The opening of an own payment sealed once more to the request it paid (PQP-0039), PQP-0115's resend form as JSON text, for
+  /// any channel off chain: the payee takes it by [`Self::pqz_anon_import_opening`]. `at` is the payment by its delivery's
+  /// position, `Leaf`, a deposit's or a passed change's; a deposit by its number, `Deposit`, the only name of one still in the
+  /// sink. Scan first: the words are the last scan's. Nothing is asked of a node and nothing sent.
+  ///
+  /// `Argument`: no payment of this wallet there as of that scan, a payee that has spent it since among them; one whose request
+  /// this wallet does not hold (paid from another device, or before a restore), or whose terms do not rebuild the words there.
+  /// `WalletLocked`, `ChainUnknown`, `PoolIndexRefused`: scan again.
+  Future<String> pqzAnonResendOpening({
+    required PqzAnonScanRequest req,
+    required PqzAnonNoteId at,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonResendOpening(
+        that: this,
+        req: req,
+        at: at,
+      );
+
+  /// Scans the PQZ pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (PQP-0116's scanning
+  /// row, PQP-0092): the notes and their states (PQP-0117). `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`,
+  /// `TokenUncatalogued`, `Argument` (no pool, or a UA with more than 2,048 payment KEM versions), `AbiMismatch` (a registry
+  /// without the rotation lists), a read's failure: the scan then keeps how far it came, and the next goes on from there. A
+  /// refused index of the kept records (`PoolIndexRefused` to every other call) is written again here from the chain.
+  ///
+  /// Under the default failover an answer is one node's alone, and one that lies consistently (false leaves under its own false
+  /// root) can hide a note; under `strict_majority` a lying minority cannot (ARCH-POS-0015).
+  Future<PqzAnonNotes> pqzAnonScan({required PqzAnonScanRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonScan(
+        that: this,
+        req: req,
+      );
+
+  /// The person saw the changes [`Self::pqz_anon_tax_reread`] returned with `confirm`.
+  Future<void> pqzAnonTaxConfirm({
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    required String confirm,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonTaxConfirm(
+    that: this,
+    scan: scan,
+    payment: payment,
+    payee: payee,
+    confirm: confirm,
+  );
+
+  /// The next transaction of a taxed payment whose step A was sent: its link, then its taxed step B, one a call, until `Landed`. Built
+  /// from what was kept and confirmed, with no read that names a party and no second question; what changed is shown and waits.
+  ///
+  /// `TaxReadUnconfirmed`: the kept read does not serve (another auditor in force when step A landed, a key the scan saw replaced, a
+  /// refusal that names a value): [`Self::pqz_anon_tax_reread`], then this call again; or nothing kept says what was confirmed: this
+  /// call with `terms`. `NoFreeRelayer`: the confirmed relayer holds an attempt that can still land, with the block after it; `by` names
+  /// another sender, which is shown first. `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
+  /// not the amount step A holds (`POOL_TAX_SUM`).
+  Future<PqzAnonTaxNext> pqzAnonTaxContinue({
+    required PqzAnonTaxContinue req,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonTaxContinue(that: this, req: req);
+
+  /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
+  /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
+  /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
+  /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+  Future<ArcPrepared> pqzAnonTaxPay({
+    required ArcPqzAnonTaxReview review,
+    required bool oneDeposit,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonTaxPay(
+    that: this,
+    review: review,
+    oneDeposit: oneDeposit,
+  );
+
+  /// Reads the seller's side of the payment `payment` to `payee` anew, or a new relayer's fee account `fee_payee` alone, as
+  /// [`Self::pqz_tax_reread`] does for a balance: what changed is returned and waits for [`Self::pqz_anon_tax_confirm`].
+  /// `TAX_READ_UNVERIFIED`: an answer older than the last scan.
+  Future<PqzTaxReread> pqzAnonTaxReread({
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    String? feePayee,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonTaxReread(
+    that: this,
+    scan: scan,
+    payment: payment,
+    payee: payee,
+    feePayee: feePayee,
+  );
+
+  /// Everything of a taxed payment from a note of the PQZ pool that is decided before the person confirms it (PPX-0030, PPX-0060).
+  /// The seller's side is read once under `payment` and kept, sealed; every other read is a withdraw's and names no party. Every
+  /// transaction is held to the chain's limits first. Nothing is encrypted, proved or sent.
+  ///
+  /// A withdraw's refusals ([`Self::pqz_anon_withdraw`]); the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
+  /// `Qr…`); `TX_EXCEEDS_CHAIN_LIMIT` with what fits; `GasUnquoted`: the chain's rows do not price the payment's form, and after step A
+  /// nothing takes the amount back; `PayIdPaid` until the person saw the operations it names; `TaxReadUnconfirmed`: a new read waits, or a
+  /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note
+  /// may still land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
+  Future<ArcPqzAnonTaxReview> pqzAnonTaxReview({required PqzAnonTaxPay req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonTaxReview(
+        that: this,
+        req: req,
+      );
+
+  /// What each payment KEM version of `req`'s UA is for on `req.chain`, and the payment notice of `req.token`.
+  Future<PqzAnonVersions> pqzAnonVersions({required AnonReceiveRequest req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonVersions(
+        that: this,
+        req: req,
+      );
+
+  /// [`Self::pqz_anon_dedications_confirm`] on an imported handle: the entries are held to what its key carried, nothing is kept and
+  /// no version's use changes.
+  Future<void> pqzAnonViewDedicationsConfirm({
+    required ArcPqzAnonViewKey view,
+    required List<AnonDedication> entries,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewDedicationsConfirm(
+        that: this,
+        view: view,
+        entries: entries,
+      );
+
+  /// [`Self::pqz_anon_import_opening`] on an imported handle.
+  Future<PqzAnonNote> pqzAnonViewImportOpening({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required String opening,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewImportOpening(
+        that: this,
+        view: view,
+        token: token,
+        opening: opening,
+      );
+
+  /// The user compared `check`, the import's, with what the exporting device showed. Kept with the handle, for the same bytes imported
+  /// again too. `Argument`: another value, nothing kept.
+  Future<void> pqzAnonViewKeyCheckConfirm({
+    required ArcPqzAnonViewKey view,
+    required String check,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewKeyCheckConfirm(
+        that: this,
+        view: view,
+        check: check,
+      );
+
+  /// The view key's bytes once the user confirmed `check`, the one [`Self::pqz_anon_view_key_terms`] answered (`Argument`: another,
+  /// or a key that changed since); else that call's errors.
+  Future<ArcSecretBytes> pqzAnonViewKeyExport({
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+    required String check,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewKeyExport(
+        that: this,
+        scope: scope,
+        from: from,
+        check: check,
+      );
+
+  /// Imports a view key as `scope` names it. `ConfirmationMissing`, before any read, until the user was shown
+  /// [`Self::pqz_anon_view_key_import_notice`] (`told`). `Argument`, nothing kept: the bytes are not that key, or the registry
+  /// holds no version of it. The handle scans and reads; it issues and exports once
+  /// [`Self::pqz_anon_view_key_check_confirm`] was called for these bytes.
+  Future<ArcPqzAnonViewKey> pqzAnonViewKeyImport({
+    required ArcSecretBytes bytes,
+    required PqzAnonViewScope scope,
+    required bool told,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewKeyImport(
+        that: this,
+        bytes: bytes,
+        scope: scope,
+        told: told,
+      );
+
+  /// The notice to show before an import of `scope`, and before it alone: the nodes learn which UA this device watches. Asks nothing.
+  Future<String> pqzAnonViewKeyImportNotice({
+    required PqzAnonViewScope scope,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonViewKeyImportNotice(
+        that: this,
+        scope: scope,
+      );
+
+  /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
+  /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,
+  /// `ViewKeyCheckUnconfirmed`, `KemDedicationsUnconfirmed`; a shared or a full key's own read of the registry, whose failure
+  /// exports nothing.
+  Future<PqzAnonViewExport> pqzAnonViewKeyTerms({
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonViewKeyTerms(
+        that: this,
+        scope: scope,
+        from: from,
+      );
+
+  /// [`Self::pqz_anon_notes`] on an imported handle.
+  Future<PqzAnonNotes> pqzAnonViewNotes({
+    required ArcPqzAnonViewKey view,
+    required String token,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonViewNotes(
+    that: this,
+    view: view,
+    token: token,
+  );
+
+  /// A payment request of the pool of `token` under `version`, issued by the imported handle `view` (PQP-0126), as PQP-0092's named
+  /// fields in JSON text. `ViewKeyCheckUnconfirmed`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonTierRefused`: a version
+  /// is to be published first; `Argument`: a `k` no longer unused.
+  Future<String> pqzAnonViewRequest({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required BigInt version,
+    int? k,
+    required bool hiddenPayout,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonViewRequest(
+        that: this,
+        view: view,
+        token: token,
+        version: version,
+        k: k,
+        hiddenPayout: hiddenPayout,
+      );
+
+  /// [`Self::pqz_anon_scan`] of the pool of `token` on an imported handle: a full one's notes as watched, an incoming one's
+  /// received notes.
+  Future<PqzAnonNotes> pqzAnonViewScan({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    PqzAnonAspLists? asp,
+  }) => ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonViewScan(
+    that: this,
+    view: view,
+    token: token,
+    asp: asp,
+  );
+
+  /// Prepares the first spend of a withdraw (PQP-0116), proved here for the one relayer the caller names once every read is made. A
+  /// hidden payout of a two-step token, and any on a token with the auditor link, owes later transactions: they are priced first.
+  /// `Argument`: no such live note of this wallet, a label with no path at the head, an amount the note does not cover, a chosen
+  /// change that is not what is left, a change payee without `CREATOR`; `AnonContinuationUnfit`, `PayoutBundleRequired`,
+  /// `SignerPathUnconfigured`, `NoFittingPath` (an `OFFCHAIN` token no signer of whose verifier, or too few, can be asked, or whose
+  /// verdict the chain would not take), `GasAboveTxCap` (told before the pages are read),
+  /// `PayoutBundleMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `SubmitPathNone`, `ConfirmationMissing`: nothing is proved.
+  Future<ArcPrepared> pqzAnonWithdraw({required PqzAnonWithdraw req}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonWithdraw(
+        that: this,
+        req: req,
+      );
+
+  /// Prepares the next attempt of the withdraw `op` is an attempt of (PQP-0092, PQP-0093): what was confirmed and kept with it, proved
+  /// again at the head for `by`, or without one for the next relayer of the list that holds no attempt of it which can still land, one it
+  /// refused among them; its relayer and fees in the review beside every earlier attempt that can still land. `NoFreeRelayer`: every one
+  /// holds one, with the first block at which one is free; `Argument`: a job of it read `dead`, it ended (a new withdraw is a new call),
+  /// or the new fees do not leave a chosen change ([`crate::op::Op::revise`]); `WalletLocked`: the wallet's pool was not opened in this
+  /// session. In each of them nothing is proved or posted.
+  Future<ArcPrepared> pqzAnonWithdrawNext({
+    required String op,
+    PqzAnonCarrier? by,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonWithdrawNext(
+        that: this,
+        op: op,
+        by: by,
+      );
+
+  /// Prepares what the own spend under `nullifier` (a scan's, or a sent withdraw's) still owes: its auditor link, then its step B, one a
+  /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation
+  /// is an obligation: a job that read `dead`, an expired attempt or a rotated key only makes the next call prove it again.
+  /// `Argument`: no such spend of this wallet, or a last block below the first spend's by less than its relayer's margin;
+  /// `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for;
+  /// `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs; `GasAboveTxCap`: its
+  /// transaction is above a cap of the chain; it stays owed by either, told before a note is read; `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display, or the plain step B of a taxed payment
+  /// ([`Confidential::pqz_anon_tax_continue`] finishes one).
+  Future<PqzAnonOwed> pqzAnonWithdrawOwed({
+    required PqzAnonScanRequest req,
+    required String nullifier,
+    required PqzAnonOwedBy by,
+    required BigInt validBlocks,
+  }) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAnonWithdrawOwed(
+        that: this,
+        req: req,
+        nullifier: nullifier,
+        by: by,
+        validBlocks: validBlocks,
+      );
+
+  /// The relayers a withdraw from `token`'s PQZ pool may go through, each with its fees for the payout's form (`hidden`: a hidden
+  /// one), for the person to confirm (PQP-0116's Change of 2026-12-09). `SubmitPathNone`: none.
+  Future<List<PqzAnonRelayer>> pqzAnonWithdrawRelayers({
+    required PqzAnonScanRequest req,
+    required bool hidden,
+  }) => ScaasSdk.instance.api
+      .scaasSdkConfidentialConfidentialPqzAnonWithdrawRelayers(
+        that: this,
+        req: req,
+        hidden: hidden,
+      );
+
+  /// The withdraw `op` is a transaction of, over all its attempts: told from the pool's records at the final block; what a gateway
+  /// reports stands beside it and ends nothing. `Argument`: no withdraw.
+  Future<PqzAnonWithdrawState> pqzAnonWithdrawState({required String op}) =>
+      ScaasSdk.instance.api
+          .scaasSdkConfidentialConfidentialPqzAnonWithdrawState(
+            that: this,
+            op: op,
+          );
+
+  /// The entry that `from_ua` made at its send counter `send_counter`, as the auditor it records reads it, at the chain profile's
+  /// final block: what it is, who it pays, each leg's amount, or that its copy is unreadable, and a taxed payment's class,
+  /// parties, `payId` and, on a token with the opening, its reference. It makes no opening for a third party.
+  /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or to an auditor of
+  /// the token's list, words that do not hold together, a signer that is no UA's PQZ key; `LegKeyMismatch`: the key registered for
+  /// the auditor at the entry's version is not this seed's; `TokenKeyExposureNotAccepted`: a token with its own key and no opening,
+  /// asked without `accept_token_key_exposure`; `TokenUncatalogued`: no PQZ token of the chain profile's factory;
+  /// `ChainProfileMismatch`: the token's code names another chain; `PqzSetMismatch`; the pool's codes. Nothing is decrypted before
+  /// a refusal.
+  Future<PqzAuditRead> pqzAuditRead({required PqzAuditReadRequest r}) =>
+      ScaasSdk.instance.api.scaasSdkConfidentialConfidentialPqzAuditRead(
+        that: this,
+        r: r,
+      );
 
   /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
@@ -61377,7 +70734,8 @@ class OpImpl extends RustOpaque implements Op {
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
   /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
-  /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+  /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
+  /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
   /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
   /// import). `Argument`: no such operation.
   Future<String?> refusal({required String op}) =>
@@ -61411,6 +70769,8 @@ class OpImpl extends RustOpaque implements Op {
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
+  /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
+  /// (`ConfirmationMissing` here).
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
   /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
   /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
@@ -61440,11 +70800,12 @@ class OpImpl extends RustOpaque implements Op {
     confirm: confirm,
   );
 
-  /// [`Op::resend`] of a Zether pool entry by the user's own account (ZAP-0059, ZAP-0084), the one that sent it or another: the
+  /// [`Op::resend`] of a pool entry by the user's own account (ZAP-0059, ZAP-0084, PQP-0093), the one that sent it or another: the
   /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
-  /// showed beside the entry; an imported row also asks `imported`, as [`Op::resend_imported`] does
-  /// (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden deposit built for a gateway, for a
-  /// ragequit or an ASP root prepared for one, and for any other operation.
+  /// showed beside the entry, with the word that a gateway given the entry may still land it first; an imported row also asks
+  /// `imported`, as [`Op::resend_imported`] does (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden
+  /// deposit built for a gateway, for a spend of the PQZ pool that names another relayer, whose way is its operation's next attempt on
+  /// the own account ([`crate::confidential::Confidential::pqz_anon_withdraw_next`]), and for any other operation.
   Future<void> resendLinked({
     required String op,
     required SubmitQuote quote,
@@ -61541,7 +70902,7 @@ class OpImpl extends RustOpaque implements Op {
     link: link,
   );
 
-  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059 "The own account"): `link` names the payer the display
+  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059, PQP-0093 "The own account"): `link` names the payer the display
   /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
   /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
   Future<String> submitLinked({

@@ -489,6 +489,12 @@ void ensure_initialized() {
     if (uniffi_scaas_sdk_checksum_method_admin_power_sentences_blocking() != 30564) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
+    if (uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude_blocking() != 14425) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root_blocking() != 9410) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
     if (uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent_blocking() != 53894) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
@@ -508,6 +514,168 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root_blocking() != 21709) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export_blocking() != 25118) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import_blocking() != 33172) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan_blocking() != 25218) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability_blocking() != 27875) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest_blocking() != 11037) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check_blocking() != 31250) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm_blocking() != 10252) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete_blocking() != 33986) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_blocking() != 19468) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose_blocking() != 58120) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_blocking() != 45155) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose_blocking() != 35807) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening_blocking() != 35171) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof_blocking() != 1611) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes_blocking() != 20752) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms_blocking() != 49865) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem_blocking() != 63178) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request_blocking() != 46399) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request_blocking() != 2311) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_blocking() != 62193) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove_blocking() != 26578) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign_blocking() != 23959) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next_blocking() != 9441) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed_blocking() != 49809) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote_blocking() != 23552) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume_blocking() != 36456) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit_blocking() != 3197) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay_blocking() != 59923) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth_blocking() != 45606) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_blocking() != 16865) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening_blocking() != 11458) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan_blocking() != 18704) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm_blocking() != 13290) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue_blocking() != 40434) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay_blocking() != 45520) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread_blocking() != 25500) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review_blocking() != 55094) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions_blocking() != 63219) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm_blocking() != 61468) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening_blocking() != 12823) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm_blocking() != 56102) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export_blocking() != 51831) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_blocking() != 37140) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice() != 32011) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms_blocking() != 56491) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes_blocking() != 53998) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request_blocking() != 59586) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan_blocking() != 12186) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_blocking() != 44351) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next_blocking() != 26460) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed_blocking() != 45058) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers_blocking() != 25558) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state_blocking() != 54367) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read_blocking() != 30944) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_confidential_pqz_balance_all_blocking() != 9037) {
@@ -1120,6 +1288,24 @@ void ensure_initialized() {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown() != 36359) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields() != 1317) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove_blocking() != 18626) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields() != 10642) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit() != 22548) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope() != 28351) {
+        throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
+    }
+    if (uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown() != 753) {
         throw std::runtime_error("UniFFI API checksum mismatch: try cleaning and rebuilding your project");
     }
     if (uniffi_scaas_sdk_checksum_method_anonreceive_call() != 19512) {
@@ -2460,6 +2646,18 @@ std::vector<std::string> Admin::power_sentences_blocking(uint16_t bit, std::shar
         uniffi::FfiConverterSdkError::lift,
         this->_uniffi_internal_clone_handle(), uniffi::FfiConverterUInt16::lower(bit), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
 }
+AnonExclusion Admin::pqz_anon_exclude_blocking(const PqzAnonExclude &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeAnonExclusion::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonExclude::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Admin::pqz_anon_post_asp_root_blocking(const PqzAnonPostAspRoot &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonPostAspRoot::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 std::string Admin::sign_pqz_auditor_consent_blocking(const AuditorConsent &req, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterString::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_admin_sign_pqz_auditor_consent_blocking,
@@ -2657,6 +2855,330 @@ Confidential::Confidential(const Confidential &other) : instance(0) {
 
 
 
+std::vector<uint8_t> Confidential::pqz_anon_audit_export_blocking(const PqzAnonAuditRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterBytes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonAuditRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonAudit Confidential::pqz_anon_audit_import_blocking(const PqzAnonAuditRequest &req, const std::vector<uint8_t> &exported, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonAudit::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonAuditRequest::lower(req), uniffi::FfiConverterBytes::lower(exported), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonAudit Confidential::pqz_anon_audit_scan_blocking(const PqzAnonAuditRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonAudit::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonAuditRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonAvailability Confidential::pqz_anon_availability_blocking(const std::string &chain, const std::string &token, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonAvailability::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonCustodyAttested Confidential::pqz_anon_custody_attest_blocking(const PqzAnonCustodyAttest &req, std::shared_ptr<PqzAnonViewKey> from, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonCustodyAttested::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonCustodyAttest::lower(req), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonCustody Confidential::pqz_anon_custody_check_blocking(const PqzAnonCustodyCheck &req, std::shared_ptr<PqzAnonViewKey> from, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonCustody::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonCustodyCheck::lower(req), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonVersions Confidential::pqz_anon_dedications_confirm_blocking(const AnonReceiveRequest &req, const std::vector<AnonDedication> &entries, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonVersions::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterSequenceTypeAnonDedication::lower(entries), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonStepTwo Confidential::pqz_anon_deposit_complete_blocking(const PqzAnonScanRequest &req, uint64_t deposit_no, uint64_t valid_until_block, std::optional<std::string> own_account, std::optional<ConfirmPayerLink> own_link, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonStepTwo::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterUInt64::lower(deposit_no), uniffi::FfiConverterUInt64::lower(valid_until_block), uniffi::FfiConverterOptionalString::lower(own_account), uniffi::FfiConverterOptionalTypeConfirmPayerLink::lower(own_link), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_deposit_hidden_blocking(const PqzAnonDepositHidden &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonDepositHidden::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonGroupDepositHidden Confidential::pqz_anon_deposit_hidden_propose_blocking(const PqzAnonDepositHidden &req, bool told, std::shared_ptr<PqzAnonViewKey> from, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonGroupDepositHidden::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonDepositHidden::lower(req), uniffi::FfiConverterBool::lower(told), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_deposit_public_blocking(const PqzAnonDepositPublic &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonDepositPublic::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonGroupDepositPublic Confidential::pqz_anon_deposit_public_propose_blocking(const PqzAnonDepositPublic &req, bool told, std::shared_ptr<PqzAnonViewKey> from, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonGroupDepositPublic::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonDepositPublic::lower(req), uniffi::FfiConverterBool::lower(told), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNote Confidential::pqz_anon_import_opening_blocking(const PqzAnonScanRequest &req, const std::string &opening, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNote::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterString::lower(opening), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonLinkAgain Confidential::pqz_anon_link_proof_blocking(const PqzAnonScanRequest &req, const std::string &nullifier, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonLinkAgain::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterString::lower(nullifier), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNotes Confidential::pqz_anon_notes_blocking(const PqzAnonScanRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNotes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+AnonPayeeTerms Confidential::pqz_anon_payee_terms_blocking(const std::string &chain, const std::string &token, AnonPayee payee, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeAnonPayeeTerms::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterAnonPayee::lower(payee), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<AnonReceive> Confidential::pqz_anon_publish_kem_blocking(const AnonReceiveRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterAnonReceive::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<AnonReceive> Confidential::pqz_anon_publish_request_blocking(const AnonReceiveRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterAnonReceive::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Confidential::pqz_anon_published_request_blocking(const std::string &chain, const std::string &payee, const std::string &token, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(chain), uniffi::FfiConverterString::lower(payee), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_ragequit_blocking(const PqzAnonRagequit &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonRagequit::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonRagequitHandoff Confidential::pqz_anon_ragequit_prove_blocking(const PqzAnonRagequitProve &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonRagequitHandoff::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonRagequitProve::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_ragequit_sign_blocking(const PqzAnonRagequitSign &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonRagequitSign::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<AnonReceive> Confidential::pqz_anon_receive_next_blocking(const AnonReceiveRequest &req, const std::string &group, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalAnonReceive::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterString::lower(group), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::vector<AnonOwed> Confidential::pqz_anon_receive_owed_blocking(const AnonReceiveRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterSequenceTypeAnonOwed::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::optional<SubmitQuote> Confidential::pqz_anon_receive_quote_blocking(const std::shared_ptr<AnonReceive> &plan, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalTypeSubmitQuote::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterAnonReceive::lower(plan), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::optional<AnonReceived> Confidential::pqz_anon_receive_resume_blocking(const AnonReceiveRequest &req, const std::string &group, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterOptionalTypeAnonReceived::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterString::lower(group), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+AnonReceived Confidential::pqz_anon_receive_submit_blocking(const std::shared_ptr<AnonReceive> &plan, std::optional<SubmitQuote> quote, const std::vector<AnonReceiveTerm> &terms, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypeAnonReceived::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterAnonReceive::lower(plan), uniffi::FfiConverterOptionalTypeSubmitQuote::lower(quote), uniffi::FfiConverterSequenceAnonReceiveTerm::lower(terms), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNotes Confidential::pqz_anon_replay_blocking(const PqzAnonScanRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNotes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonRequestAuth Confidential::pqz_anon_request_auth_blocking(const PqzAnonScanRequest &req, const PqzAnonHandoff &handoff, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonRequestAuth::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterTypePqzAnonHandoff::lower(handoff), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<AnonReceive> Confidential::pqz_anon_request_blocking(const AnonReceiveRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterAnonReceive::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Confidential::pqz_anon_resend_opening_blocking(const PqzAnonScanRequest &req, PqzAnonNoteId at, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterPqzAnonNoteId::lower(at), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNotes Confidential::pqz_anon_scan_blocking(const PqzAnonScanRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNotes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+void Confidential::pqz_anon_tax_confirm_blocking(const PqzAnonScanRequest &scan, const std::string &payment, const std::string &payee, const std::string &confirm, std::shared_ptr<CancelToken> cancel) {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(scan), uniffi::FfiConverterString::lower(payment), uniffi::FfiConverterString::lower(payee), uniffi::FfiConverterString::lower(confirm), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
+}
+PqzAnonTaxNext Confidential::pqz_anon_tax_continue_blocking(const PqzAnonTaxContinue &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonTaxNext::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonTaxContinue::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_tax_pay_blocking(const std::shared_ptr<PqzAnonTaxReview> &review, bool one_deposit, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonTaxReview::lower(review), uniffi::FfiConverterBool::lower(one_deposit), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzTaxReread Confidential::pqz_anon_tax_reread_blocking(const PqzAnonScanRequest &scan, const std::string &payment, const std::string &payee, std::optional<std::string> fee_payee, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzTaxReread::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(scan), uniffi::FfiConverterString::lower(payment), uniffi::FfiConverterString::lower(payee), uniffi::FfiConverterOptionalString::lower(fee_payee), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<PqzAnonTaxReview> Confidential::pqz_anon_tax_review_blocking(const PqzAnonTaxPay &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonTaxReview::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonTaxPay::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonVersions Confidential::pqz_anon_versions_blocking(const AnonReceiveRequest &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonVersions::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypeAnonReceiveRequest::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+void Confidential::pqz_anon_view_dedications_confirm_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::vector<AnonDedication> &entries, std::shared_ptr<CancelToken> cancel) {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterSequenceTypeAnonDedication::lower(entries), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
+}
+PqzAnonNote Confidential::pqz_anon_view_import_opening_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::string &token, const std::string &opening, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNote::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterString::lower(opening), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+void Confidential::pqz_anon_view_key_check_confirm_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::string &check, std::shared_ptr<CancelToken> cancel) {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterString::lower(check), uniffi::FfiConverterOptionalCancelToken::lower(cancel));
+}
+std::shared_ptr<SecretBytes> Confidential::pqz_anon_view_key_export_blocking(const PqzAnonViewScope &scope, std::shared_ptr<PqzAnonViewKey> from, const std::string &check, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterSecretBytes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonViewScope::lower(scope), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterString::lower(check), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<PqzAnonViewKey> Confidential::pqz_anon_view_key_import_blocking(const std::shared_ptr<SecretBytes> &bytes, const PqzAnonViewScope &scope, bool told, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonViewKey::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterSecretBytes::lower(bytes), uniffi::FfiConverterTypePqzAnonViewScope::lower(scope), uniffi::FfiConverterBool::lower(told), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Confidential::pqz_anon_view_key_import_notice(const PqzAnonViewScope &scope) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonViewScope::lower(scope)));
+}
+PqzAnonViewExport Confidential::pqz_anon_view_key_terms_blocking(const PqzAnonViewScope &scope, std::shared_ptr<PqzAnonViewKey> from, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonViewExport::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonViewScope::lower(scope), uniffi::FfiConverterOptionalPqzAnonViewKey::lower(from), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNotes Confidential::pqz_anon_view_notes_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::string &token, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNotes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::string Confidential::pqz_anon_view_request_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::string &token, uint64_t version, std::optional<uint32_t> k, bool hidden_payout, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterString::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterUInt64::lower(version), uniffi::FfiConverterOptionalUInt32::lower(k), uniffi::FfiConverterBool::lower(hidden_payout), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonNotes Confidential::pqz_anon_view_scan_blocking(const std::shared_ptr<PqzAnonViewKey> &view, const std::string &token, std::optional<PqzAnonAspLists> asp, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonNotes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterPqzAnonViewKey::lower(view), uniffi::FfiConverterString::lower(token), uniffi::FfiConverterOptionalTypePqzAnonAspLists::lower(asp), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_withdraw_blocking(const PqzAnonWithdraw &req, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonWithdraw::lower(req), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::shared_ptr<Prepared> Confidential::pqz_anon_withdraw_next_blocking(const std::string &op, std::optional<PqzAnonCarrier> by, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPrepared::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalPqzAnonCarrier::lower(by), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonOwed Confidential::pqz_anon_withdraw_owed_blocking(const PqzAnonScanRequest &req, const std::string &nullifier, PqzAnonOwedBy by, uint64_t valid_blocks, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterPqzAnonOwed::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterString::lower(nullifier), uniffi::FfiConverterPqzAnonOwedBy::lower(by), uniffi::FfiConverterUInt64::lower(valid_blocks), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+std::vector<PqzAnonRelayer> Confidential::pqz_anon_withdraw_relayers_blocking(const PqzAnonScanRequest &req, bool hidden, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterSequenceTypePqzAnonRelayer::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAnonScanRequest::lower(req), uniffi::FfiConverterBool::lower(hidden), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAnonWithdrawState Confidential::pqz_anon_withdraw_state_blocking(const std::string &op, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAnonWithdrawState::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterString::lower(op), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+PqzAuditRead Confidential::pqz_audit_read_blocking(const PqzAuditReadRequest &r, std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterTypePqzAuditRead::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterTypePqzAuditReadRequest::lower(r), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
 PqzBalanceAll Confidential::pqz_balance_all_blocking(const PqzBalanceRequest &r, std::shared_ptr<CancelToken> cancel) {
     return uniffi::FfiConverterTypePqzBalanceAll::lift(uniffi::rust_call(
         uniffi_scaas_sdk_fn_method_confidential_pqz_balance_all_blocking,
@@ -3618,6 +4140,100 @@ uint64_t Op::_uniffi_internal_clone_handle() const {
 
 
 
+PqzAnonLinkReview::PqzAnonLinkReview(uint64_t ptr): instance(ptr) {}
+
+PqzAnonLinkReview::PqzAnonLinkReview(const PqzAnonLinkReview &other) : instance(0) {
+    if (other.instance) {
+        instance = other._uniffi_internal_clone_handle();
+    }
+}
+
+
+
+
+
+
+std::vector<ReviewField> PqzAnonLinkReview::fields() {
+    return uniffi::FfiConverterSequenceTypeReviewField::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+std::vector<uint8_t> PqzAnonLinkReview::prove_blocking(std::shared_ptr<CancelToken> cancel) {
+    return uniffi::FfiConverterBytes::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove_blocking,
+        uniffi::FfiConverterSdkError::lift,
+        this->_uniffi_internal_clone_handle(), uniffi::FfiConverterOptionalCancelToken::lower(cancel)));
+}
+
+PqzAnonLinkReview::~PqzAnonLinkReview() {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_free_pqzanonlinkreview,
+        nullptr,
+        this->instance
+    );
+}
+
+uint64_t PqzAnonLinkReview::_uniffi_internal_clone_handle() const {
+    return uniffi::rust_call(
+        uniffi_scaas_sdk_fn_clone_pqzanonlinkreview,
+        nullptr,
+        this->instance
+    );
+}
+
+
+
+
+
+
+PqzAnonTaxReview::PqzAnonTaxReview(uint64_t ptr): instance(ptr) {}
+
+PqzAnonTaxReview::PqzAnonTaxReview(const PqzAnonTaxReview &other) : instance(0) {
+    if (other.instance) {
+        instance = other._uniffi_internal_clone_handle();
+    }
+}
+
+
+
+
+
+
+std::vector<ReviewField> PqzAnonTaxReview::fields() {
+    return uniffi::FfiConverterSequenceTypeReviewField::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+bool PqzAnonTaxReview::one_deposit() {
+    return uniffi::FfiConverterBool::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+
+PqzAnonTaxReview::~PqzAnonTaxReview() {
+    uniffi::rust_call(
+        uniffi_scaas_sdk_fn_free_pqzanontaxreview,
+        nullptr,
+        this->instance
+    );
+}
+
+uint64_t PqzAnonTaxReview::_uniffi_internal_clone_handle() const {
+    return uniffi::rust_call(
+        uniffi_scaas_sdk_fn_clone_pqzanontaxreview,
+        nullptr,
+        this->instance
+    );
+}
+
+
+
+
+
+
 PqzAnonViewKey::PqzAnonViewKey(uint64_t ptr): instance(ptr) {}
 
 PqzAnonViewKey::PqzAnonViewKey(const PqzAnonViewKey &other) : instance(0) {
@@ -3631,6 +4247,18 @@ PqzAnonViewKey::PqzAnonViewKey(const PqzAnonViewKey &other) : instance(0) {
 
 
 
+PqzAnonViewScope PqzAnonViewKey::scope() {
+    return uniffi::FfiConverterTypePqzAnonViewScope::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
+PqzAnonViewImport PqzAnonViewKey::shown() {
+    return uniffi::FfiConverterTypePqzAnonViewImport::lift(uniffi::rust_call(
+        uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown,
+        nullptr,
+        this->_uniffi_internal_clone_handle()));
+}
 
 PqzAnonViewKey::~PqzAnonViewKey() {
     uniffi::rust_call(
@@ -6892,6 +7520,152 @@ uint64_t ZetherAnonViewKey::_uniffi_internal_clone_handle() const {
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 namespace uniffi {
 
 
@@ -7099,6 +7873,56 @@ void FfiConverterOp::write(RustStream &stream, const std::shared_ptr<Op> &obj) {
 }
 
 uint64_t FfiConverterOp::allocation_size(const std::shared_ptr<Op> &) {
+    return 8;
+}
+
+
+
+std::shared_ptr<PqzAnonLinkReview> FfiConverterPqzAnonLinkReview::lift(uint64_t handle) {
+    return std::shared_ptr<PqzAnonLinkReview>(new PqzAnonLinkReview(handle));
+}
+
+uint64_t FfiConverterPqzAnonLinkReview::lower(const std::shared_ptr<PqzAnonLinkReview> &obj) {
+    return reinterpret_cast<PqzAnonLinkReview*>(obj.get())->_uniffi_internal_clone_handle();
+}
+
+std::shared_ptr<PqzAnonLinkReview> FfiConverterPqzAnonLinkReview::read(RustStream &stream) {
+    uint64_t ptr;
+    stream >> ptr;
+
+    return FfiConverterPqzAnonLinkReview::lift(ptr);
+}
+
+void FfiConverterPqzAnonLinkReview::write(RustStream &stream, const std::shared_ptr<PqzAnonLinkReview> &obj) {
+    stream << FfiConverterPqzAnonLinkReview::lower(obj);
+}
+
+uint64_t FfiConverterPqzAnonLinkReview::allocation_size(const std::shared_ptr<PqzAnonLinkReview> &) {
+    return 8;
+}
+
+
+
+std::shared_ptr<PqzAnonTaxReview> FfiConverterPqzAnonTaxReview::lift(uint64_t handle) {
+    return std::shared_ptr<PqzAnonTaxReview>(new PqzAnonTaxReview(handle));
+}
+
+uint64_t FfiConverterPqzAnonTaxReview::lower(const std::shared_ptr<PqzAnonTaxReview> &obj) {
+    return reinterpret_cast<PqzAnonTaxReview*>(obj.get())->_uniffi_internal_clone_handle();
+}
+
+std::shared_ptr<PqzAnonTaxReview> FfiConverterPqzAnonTaxReview::read(RustStream &stream) {
+    uint64_t ptr;
+    stream >> ptr;
+
+    return FfiConverterPqzAnonTaxReview::lift(ptr);
+}
+
+void FfiConverterPqzAnonTaxReview::write(RustStream &stream, const std::shared_ptr<PqzAnonTaxReview> &obj) {
+    stream << FfiConverterPqzAnonTaxReview::lower(obj);
+}
+
+uint64_t FfiConverterPqzAnonTaxReview::allocation_size(const std::shared_ptr<PqzAnonTaxReview> &) {
     return 8;
 }
 
@@ -13123,6 +13947,69 @@ uint64_t FfiConverterTypePqzAnonAspLists::allocation_size(const PqzAnonAspLists 
 }
 
 
+PqzAnonAttempt FfiConverterTypePqzAnonAttempt::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAttempt::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAttempt::lower(const PqzAnonAttempt &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAttempt::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAttempt FfiConverterTypePqzAnonAttempt::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOpState::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalUInt64::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAttempt::write(RustStream &stream, const PqzAnonAttempt &val) {
+    FfiConverterString::write(stream, val.op);
+    FfiConverterString::write(stream, val.entry);
+    FfiConverterOpState::write(stream, val.state);
+    FfiConverterOptionalString::write(stream, val.relayer);
+    FfiConverterString::write(stream, val.fee);
+    FfiConverterOptionalUInt64::write(stream, val.valid_until_block);
+    FfiConverterOptionalString::write(stream, val.job);
+    FfiConverterOptionalString::write(stream, val.job_reason);
+    FfiConverterOptionalString::write(stream, val.amount);
+    FfiConverterOptionalString::write(stream, val.change);
+}
+
+uint64_t FfiConverterTypePqzAnonAttempt::allocation_size(const PqzAnonAttempt &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.op) +
+        FfiConverterString::allocation_size(val.entry) +
+        FfiConverterOpState::allocation_size(val.state) +
+        FfiConverterOptionalString::allocation_size(val.relayer) +
+        FfiConverterString::allocation_size(val.fee) +
+        FfiConverterOptionalUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterOptionalString::allocation_size(val.job) +
+        FfiConverterOptionalString::allocation_size(val.job_reason) +
+        FfiConverterOptionalString::allocation_size(val.amount) +
+        FfiConverterOptionalString::allocation_size(val.change);
+    
+}
+
+
 PqzAnonAudit FfiConverterTypePqzAnonAudit::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePqzAnonAudit::read(stream);
@@ -13145,7 +14032,8 @@ PqzAnonAudit FfiConverterTypePqzAnonAudit::read(RustStream &stream) {
     return {
         FfiConverterUInt64::read(stream),
         FfiConverterSequenceTypePqzAnonAuditDeposit::read(stream),
-        FfiConverterSequenceTypePqzAnonAuditSpend::read(stream)
+        FfiConverterSequenceTypePqzAnonAuditSpend::read(stream),
+        FfiConverterOptionalString::read(stream)
     };
 }
 
@@ -13153,6 +14041,7 @@ void FfiConverterTypePqzAnonAudit::write(RustStream &stream, const PqzAnonAudit 
     FfiConverterUInt64::write(stream, val.block);
     FfiConverterSequenceTypePqzAnonAuditDeposit::write(stream, val.deposits);
     FfiConverterSequenceTypePqzAnonAuditSpend::write(stream, val.spends);
+    FfiConverterOptionalString::write(stream, val.key_exposure);
 }
 
 uint64_t FfiConverterTypePqzAnonAudit::allocation_size(const PqzAnonAudit &val) {
@@ -13160,7 +14049,8 @@ uint64_t FfiConverterTypePqzAnonAudit::allocation_size(const PqzAnonAudit &val) 
     return 
         FfiConverterUInt64::allocation_size(val.block) +
         FfiConverterSequenceTypePqzAnonAuditDeposit::allocation_size(val.deposits) +
-        FfiConverterSequenceTypePqzAnonAuditSpend::allocation_size(val.spends);
+        FfiConverterSequenceTypePqzAnonAuditSpend::allocation_size(val.spends) +
+        FfiConverterOptionalString::allocation_size(val.key_exposure);
     
 }
 
@@ -13239,7 +14129,8 @@ PqzAnonAuditRequest FfiConverterTypePqzAnonAuditRequest::read(RustStream &stream
         FfiConverterKeyRef::read(stream),
         FfiConverterString::read(stream),
         FfiConverterString::read(stream),
-        FfiConverterUInt64::read(stream)
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream)
     };
 }
 
@@ -13248,6 +14139,7 @@ void FfiConverterTypePqzAnonAuditRequest::write(RustStream &stream, const PqzAno
     FfiConverterString::write(stream, val.chain);
     FfiConverterString::write(stream, val.token);
     FfiConverterUInt64::write(stream, val.from_block);
+    FfiConverterBool::write(stream, val.accept_token_key_exposure);
 }
 
 uint64_t FfiConverterTypePqzAnonAuditRequest::allocation_size(const PqzAnonAuditRequest &val) {
@@ -13256,7 +14148,8 @@ uint64_t FfiConverterTypePqzAnonAuditRequest::allocation_size(const PqzAnonAudit
         FfiConverterKeyRef::allocation_size(val.signer) +
         FfiConverterString::allocation_size(val.chain) +
         FfiConverterString::allocation_size(val.token) +
-        FfiConverterUInt64::allocation_size(val.from_block);
+        FfiConverterUInt64::allocation_size(val.from_block) +
+        FfiConverterBool::allocation_size(val.accept_token_key_exposure);
     
 }
 
@@ -13308,6 +14201,645 @@ uint64_t FfiConverterTypePqzAnonAuditSpend::allocation_size(const PqzAnonAuditSp
         FfiConverterString::allocation_size(val.fee) +
         FfiConverterPqzAnonAuditAmount::allocation_size(val.amount) +
         FfiConverterPqzAnonAuditLink::allocation_size(val.link);
+    
+}
+
+
+PqzAnonAvailability FfiConverterTypePqzAnonAvailability::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonAvailability::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonAvailability::lower(const PqzAnonAvailability &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonAvailability::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonAvailability FfiConverterTypePqzAnonAvailability::read(RustStream &stream) {
+    return {
+        FfiConverterBool::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalUInt16::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonAvailability::write(RustStream &stream, const PqzAnonAvailability &val) {
+    FfiConverterBool::write(stream, val.available);
+    FfiConverterOptionalString::write(stream, val.entry);
+    FfiConverterOptionalUInt16::write(stream, val.quorum);
+    FfiConverterBool::write(stream, val.unreached);
+}
+
+uint64_t FfiConverterTypePqzAnonAvailability::allocation_size(const PqzAnonAvailability &val) {
+    
+    return 
+        FfiConverterBool::allocation_size(val.available) +
+        FfiConverterOptionalString::allocation_size(val.entry) +
+        FfiConverterOptionalUInt16::allocation_size(val.quorum) +
+        FfiConverterBool::allocation_size(val.unreached);
+    
+}
+
+
+PqzAnonCustody FfiConverterTypePqzAnonCustody::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonCustody::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonCustody::lower(const PqzAnonCustody &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonCustody::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustody FfiConverterTypePqzAnonCustody::read(RustStream &stream) {
+    return {
+        FfiConverterUInt8::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterPqzAnonCustodian::read(stream),
+        FfiConverterPqzAnonCustodian::read(stream),
+        FfiConverterPqzAnonCustodian::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonCustody::write(RustStream &stream, const PqzAnonCustody &val) {
+    FfiConverterUInt8::write(stream, val.role);
+    FfiConverterOptionalString::write(stream, val.member);
+    FfiConverterOptionalString::write(stream, val.payee);
+    FfiConverterPqzAnonCustodian::write(stream, val.spends);
+    FfiConverterPqzAnonCustodian::write(stream, val.recovers);
+    FfiConverterPqzAnonCustodian::write(stream, val.ragequits);
+}
+
+uint64_t FfiConverterTypePqzAnonCustody::allocation_size(const PqzAnonCustody &val) {
+    
+    return 
+        FfiConverterUInt8::allocation_size(val.role) +
+        FfiConverterOptionalString::allocation_size(val.member) +
+        FfiConverterOptionalString::allocation_size(val.payee) +
+        FfiConverterPqzAnonCustodian::allocation_size(val.spends) +
+        FfiConverterPqzAnonCustodian::allocation_size(val.recovers) +
+        FfiConverterPqzAnonCustodian::allocation_size(val.ragequits);
+    
+}
+
+
+PqzAnonCustodyAttest FfiConverterTypePqzAnonCustodyAttest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonCustodyAttest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonCustodyAttest::lower(const PqzAnonCustodyAttest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonCustodyAttest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodyAttest FfiConverterTypePqzAnonCustodyAttest::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonCustodyRecord::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonCustodyAttest::write(RustStream &stream, const PqzAnonCustodyAttest &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.msig);
+    FfiConverterPqzAnonCustodyRecord::write(stream, val.record);
+    FfiConverterOptionalString::write(stream, val.confirmed);
+}
+
+uint64_t FfiConverterTypePqzAnonCustodyAttest::allocation_size(const PqzAnonCustodyAttest &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.msig) +
+        FfiConverterPqzAnonCustodyRecord::allocation_size(val.record) +
+        FfiConverterOptionalString::allocation_size(val.confirmed);
+    
+}
+
+
+PqzAnonCustodyAttestation FfiConverterTypePqzAnonCustodyAttestation::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonCustodyAttestation::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonCustodyAttestation::lower(const PqzAnonCustodyAttestation &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonCustodyAttestation::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodyAttestation FfiConverterTypePqzAnonCustodyAttestation::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonCustodyAttestation::write(RustStream &stream, const PqzAnonCustodyAttestation &val) {
+    FfiConverterString::write(stream, val.msig);
+    FfiConverterString::write(stream, val.member);
+    FfiConverterUInt8::write(stream, val.role);
+    FfiConverterString::write(stream, val.record_digest);
+    FfiConverterString::write(stream, val.signature);
+}
+
+uint64_t FfiConverterTypePqzAnonCustodyAttestation::allocation_size(const PqzAnonCustodyAttestation &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.msig) +
+        FfiConverterString::allocation_size(val.member) +
+        FfiConverterUInt8::allocation_size(val.role) +
+        FfiConverterString::allocation_size(val.record_digest) +
+        FfiConverterString::allocation_size(val.signature);
+    
+}
+
+
+PqzAnonCustodyAttested FfiConverterTypePqzAnonCustodyAttested::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonCustodyAttested::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonCustodyAttested::lower(const PqzAnonCustodyAttested &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonCustodyAttested::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodyAttested FfiConverterTypePqzAnonCustodyAttested::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonCustodyAttested::write(RustStream &stream, const PqzAnonCustodyAttested &val) {
+    FfiConverterString::write(stream, val.shown);
+    FfiConverterOptionalTypePqzAnonCustodyAttestation::write(stream, val.attestation);
+}
+
+uint64_t FfiConverterTypePqzAnonCustodyAttested::allocation_size(const PqzAnonCustodyAttested &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.shown) +
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::allocation_size(val.attestation);
+    
+}
+
+
+PqzAnonCustodyCheck FfiConverterTypePqzAnonCustodyCheck::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonCustodyCheck::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonCustodyCheck::lower(const PqzAnonCustodyCheck &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonCustodyCheck::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodyCheck FfiConverterTypePqzAnonCustodyCheck::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonCustodyRecord::read(stream),
+        FfiConverterTypePqzAnonCustodyAttestation::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonCustodyCheck::write(RustStream &stream, const PqzAnonCustodyCheck &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.msig);
+    FfiConverterPqzAnonCustodyRecord::write(stream, val.record);
+    FfiConverterTypePqzAnonCustodyAttestation::write(stream, val.attestation);
+    FfiConverterBool::write(stream, val.approve);
+}
+
+uint64_t FfiConverterTypePqzAnonCustodyCheck::allocation_size(const PqzAnonCustodyCheck &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.msig) +
+        FfiConverterPqzAnonCustodyRecord::allocation_size(val.record) +
+        FfiConverterTypePqzAnonCustodyAttestation::allocation_size(val.attestation) +
+        FfiConverterBool::allocation_size(val.approve);
+    
+}
+
+
+PqzAnonDelivery FfiConverterTypePqzAnonDelivery::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonDelivery::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonDelivery::lower(const PqzAnonDelivery &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonDelivery::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonDelivery FfiConverterTypePqzAnonDelivery::read(RustStream &stream) {
+    return {
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonDelivery::write(RustStream &stream, const PqzAnonDelivery &val) {
+    FfiConverterUInt8::write(stream, val.kem_scheme);
+    FfiConverterString::write(stream, val.kem_ct);
+    FfiConverterString::write(stream, val.sealed_note);
+    FfiConverterString::write(stream, val.creator_memo);
+}
+
+uint64_t FfiConverterTypePqzAnonDelivery::allocation_size(const PqzAnonDelivery &val) {
+    
+    return 
+        FfiConverterUInt8::allocation_size(val.kem_scheme) +
+        FfiConverterString::allocation_size(val.kem_ct) +
+        FfiConverterString::allocation_size(val.sealed_note) +
+        FfiConverterString::allocation_size(val.creator_memo);
+    
+}
+
+
+PqzAnonDepositHidden FfiConverterTypePqzAnonDepositHidden::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonDepositHidden::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonDepositHidden::lower(const PqzAnonDepositHidden &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonDepositHidden::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonDepositHidden FfiConverterTypePqzAnonDepositHidden::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalAnonPayee::read(stream),
+        FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterTypeEnvelope::read(stream),
+        FfiConverterOptionalKeyRef::read(stream),
+        FfiConverterOptionalPqzAnonOwnSteps::read(stream),
+        FfiConverterOptionalTypeConfirmPayerLink::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterOptionalTypePqzAnonGroupDepositHidden::read(stream),
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonDepositHidden::write(RustStream &stream, const PqzAnonDepositHidden &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterUInt64::write(stream, val.key_version);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.amount);
+    FfiConverterOptionalAnonPayee::write(stream, val.payee);
+    FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
+    FfiConverterOptionalString::write(stream, val.batch);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+    FfiConverterOptionalKeyRef::write(stream, val.payer);
+    FfiConverterOptionalPqzAnonOwnSteps::write(stream, val.own_steps);
+    FfiConverterOptionalTypeConfirmPayerLink::write(stream, val.own_link);
+    FfiConverterBool::write(stream, val.submitter);
+    FfiConverterOptionalTypePqzAnonGroupDepositHidden::write(stream, val.group);
+    FfiConverterOptionalTypePqzAnonCustodyAttestation::write(stream, val.attestation);
+}
+
+uint64_t FfiConverterTypePqzAnonDepositHidden::allocation_size(const PqzAnonDepositHidden &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterUInt64::allocation_size(val.key_version) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.amount) +
+        FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
+        FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
+        FfiConverterOptionalString::allocation_size(val.batch) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope) +
+        FfiConverterOptionalKeyRef::allocation_size(val.payer) +
+        FfiConverterOptionalPqzAnonOwnSteps::allocation_size(val.own_steps) +
+        FfiConverterOptionalTypeConfirmPayerLink::allocation_size(val.own_link) +
+        FfiConverterBool::allocation_size(val.submitter) +
+        FfiConverterOptionalTypePqzAnonGroupDepositHidden::allocation_size(val.group) +
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::allocation_size(val.attestation);
+    
+}
+
+
+PqzAnonDepositPublic FfiConverterTypePqzAnonDepositPublic::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonDepositPublic::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonDepositPublic::lower(const PqzAnonDepositPublic &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonDepositPublic::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonDepositPublic FfiConverterTypePqzAnonDepositPublic::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalAnonPayee::read(stream),
+        FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalTypePqzAnonGroupDepositPublic::read(stream),
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonDepositPublic::write(RustStream &stream, const PqzAnonDepositPublic &val) {
+    FfiConverterString::write(stream, val.seed);
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.denomination);
+    FfiConverterOptionalAnonPayee::write(stream, val.payee);
+    FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
+    FfiConverterOptionalString::write(stream, val.batch);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+    FfiConverterOptionalTypePqzAnonGroupDepositPublic::write(stream, val.group);
+    FfiConverterOptionalTypePqzAnonCustodyAttestation::write(stream, val.attestation);
+}
+
+uint64_t FfiConverterTypePqzAnonDepositPublic::allocation_size(const PqzAnonDepositPublic &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.seed) +
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.denomination) +
+        FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
+        FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
+        FfiConverterOptionalString::allocation_size(val.batch) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterOptionalTypePqzAnonGroupDepositPublic::allocation_size(val.group) +
+        FfiConverterOptionalTypePqzAnonCustodyAttestation::allocation_size(val.attestation);
+    
+}
+
+
+PqzAnonExclude FfiConverterTypePqzAnonExclude::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonExclude::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonExclude::lower(const PqzAnonExclude &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonExclude::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonExclude FfiConverterTypePqzAnonExclude::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterTypeEnvelope::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonExclude::write(RustStream &stream, const PqzAnonExclude &val) {
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterUInt64::write(stream, val.deposit_no);
+    FfiConverterString::write(stream, val.reference);
+    FfiConverterString::write(stream, val.batch);
+    FfiConverterTypeEnvelope::write(stream, val.envelope);
+}
+
+uint64_t FfiConverterTypePqzAnonExclude::allocation_size(const PqzAnonExclude &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterUInt64::allocation_size(val.deposit_no) +
+        FfiConverterString::allocation_size(val.reference) +
+        FfiConverterString::allocation_size(val.batch) +
+        FfiConverterTypeEnvelope::allocation_size(val.envelope);
+    
+}
+
+
+PqzAnonGroupDepositHidden FfiConverterTypePqzAnonGroupDepositHidden::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonGroupDepositHidden::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonGroupDepositHidden::lower(const PqzAnonGroupDepositHidden &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonGroupDepositHidden::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonGroupDepositHidden FfiConverterTypePqzAnonGroupDepositHidden::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterTypePqzAnonDelivery::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonGroupDepositHidden::write(RustStream &stream, const PqzAnonGroupDepositHidden &val) {
+    FfiConverterString::write(stream, val.nonce);
+    FfiConverterString::write(stream, val.statement);
+    FfiConverterString::write(stream, val.proof);
+    FfiConverterString::write(stream, val.own_tag);
+    FfiConverterString::write(stream, val.memo);
+    FfiConverterString::write(stream, val.commitment);
+    FfiConverterTypePqzAnonDelivery::write(stream, val.delivery);
+}
+
+uint64_t FfiConverterTypePqzAnonGroupDepositHidden::allocation_size(const PqzAnonGroupDepositHidden &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.nonce) +
+        FfiConverterString::allocation_size(val.statement) +
+        FfiConverterString::allocation_size(val.proof) +
+        FfiConverterString::allocation_size(val.own_tag) +
+        FfiConverterString::allocation_size(val.memo) +
+        FfiConverterString::allocation_size(val.commitment) +
+        FfiConverterTypePqzAnonDelivery::allocation_size(val.delivery);
+    
+}
+
+
+PqzAnonGroupDepositPublic FfiConverterTypePqzAnonGroupDepositPublic::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonGroupDepositPublic::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonGroupDepositPublic::lower(const PqzAnonGroupDepositPublic &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonGroupDepositPublic::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonGroupDepositPublic FfiConverterTypePqzAnonGroupDepositPublic::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterTypePqzAnonDelivery::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonGroupDepositPublic::write(RustStream &stream, const PqzAnonGroupDepositPublic &val) {
+    FfiConverterString::write(stream, val.nonce);
+    FfiConverterString::write(stream, val.salt);
+    FfiConverterString::write(stream, val.precommitment);
+    FfiConverterTypePqzAnonDelivery::write(stream, val.delivery);
+}
+
+uint64_t FfiConverterTypePqzAnonGroupDepositPublic::allocation_size(const PqzAnonGroupDepositPublic &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.nonce) +
+        FfiConverterString::allocation_size(val.salt) +
+        FfiConverterString::allocation_size(val.precommitment) +
+        FfiConverterTypePqzAnonDelivery::allocation_size(val.delivery);
     
 }
 
@@ -13492,6 +15024,369 @@ uint64_t FfiConverterTypePqzAnonNotes::allocation_size(const PqzAnonNotes &val) 
 }
 
 
+PqzAnonPostAspRoot FfiConverterTypePqzAnonPostAspRoot::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonPostAspRoot::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonPostAspRoot::lower(const PqzAnonPostAspRoot &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonPostAspRoot::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonPostAspRoot FfiConverterTypePqzAnonPostAspRoot::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonPostAspRoot::write(RustStream &stream, const PqzAnonPostAspRoot &val) {
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.root);
+    FfiConverterOptionalString::write(stream, val.batch);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+}
+
+uint64_t FfiConverterTypePqzAnonPostAspRoot::allocation_size(const PqzAnonPostAspRoot &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.root) +
+        FfiConverterOptionalString::allocation_size(val.batch) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block);
+    
+}
+
+
+PqzAnonRagequit FfiConverterTypePqzAnonRagequit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRagequit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRagequit::lower(const PqzAnonRagequit &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRagequit::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRagequit FfiConverterTypePqzAnonRagequit::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterPqzAnonNoteId::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalTypeConfirmPayerLink::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRagequit::write(RustStream &stream, const PqzAnonRagequit &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterPqzAnonNoteId::write(stream, val.note);
+    FfiConverterString::write(stream, val.value);
+    FfiConverterBool::write(stream, val.hidden);
+    FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterOptionalString::write(stream, val.own_account);
+    FfiConverterOptionalTypeConfirmPayerLink::write(stream, val.own_link);
+}
+
+uint64_t FfiConverterTypePqzAnonRagequit::allocation_size(const PqzAnonRagequit &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterPqzAnonNoteId::allocation_size(val.note) +
+        FfiConverterString::allocation_size(val.value) +
+        FfiConverterBool::allocation_size(val.hidden) +
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterOptionalString::allocation_size(val.own_account) +
+        FfiConverterOptionalTypeConfirmPayerLink::allocation_size(val.own_link);
+    
+}
+
+
+PqzAnonRagequitHandoff FfiConverterTypePqzAnonRagequitHandoff::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRagequitHandoff::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRagequitHandoff::lower(const PqzAnonRagequitHandoff &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRagequitHandoff::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRagequitHandoff FfiConverterTypePqzAnonRagequitHandoff::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRagequitHandoff::write(RustStream &stream, const PqzAnonRagequitHandoff &val) {
+    FfiConverterString::write(stream, val.chain_uid);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.depositor);
+    FfiConverterUInt64::write(stream, val.deposit_no);
+    FfiConverterUInt32::write(stream, val.leaf_index);
+    FfiConverterString::write(stream, val.nullifier);
+    FfiConverterUInt8::write(stream, val.payout);
+    FfiConverterString::write(stream, val.amount);
+    FfiConverterUInt64::write(stream, val.key_version);
+    FfiConverterString::write(stream, val.salt);
+    FfiConverterString::write(stream, val.openings_hash);
+    FfiConverterUInt64::write(stream, val.valid_until_block);
+    FfiConverterString::write(stream, val.proof);
+}
+
+uint64_t FfiConverterTypePqzAnonRagequitHandoff::allocation_size(const PqzAnonRagequitHandoff &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.chain_uid) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.depositor) +
+        FfiConverterUInt64::allocation_size(val.deposit_no) +
+        FfiConverterUInt32::allocation_size(val.leaf_index) +
+        FfiConverterString::allocation_size(val.nullifier) +
+        FfiConverterUInt8::allocation_size(val.payout) +
+        FfiConverterString::allocation_size(val.amount) +
+        FfiConverterUInt64::allocation_size(val.key_version) +
+        FfiConverterString::allocation_size(val.salt) +
+        FfiConverterString::allocation_size(val.openings_hash) +
+        FfiConverterUInt64::allocation_size(val.valid_until_block) +
+        FfiConverterString::allocation_size(val.proof);
+    
+}
+
+
+PqzAnonRagequitProve FfiConverterTypePqzAnonRagequitProve::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRagequitProve::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRagequitProve::lower(const PqzAnonRagequitProve &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRagequitProve::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRagequitProve FfiConverterTypePqzAnonRagequitProve::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterPqzAnonNoteId::read(stream),
+        FfiConverterTypePqzAnonRagequitTerms::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRagequitProve::write(RustStream &stream, const PqzAnonRagequitProve &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterPqzAnonNoteId::write(stream, val.note);
+    FfiConverterTypePqzAnonRagequitTerms::write(stream, val.confirmed);
+    FfiConverterUInt64::write(stream, val.valid_blocks);
+}
+
+uint64_t FfiConverterTypePqzAnonRagequitProve::allocation_size(const PqzAnonRagequitProve &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterPqzAnonNoteId::allocation_size(val.note) +
+        FfiConverterTypePqzAnonRagequitTerms::allocation_size(val.confirmed) +
+        FfiConverterUInt64::allocation_size(val.valid_blocks);
+    
+}
+
+
+PqzAnonRagequitSign FfiConverterTypePqzAnonRagequitSign::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRagequitSign::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRagequitSign::lower(const PqzAnonRagequitSign &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRagequitSign::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRagequitSign FfiConverterTypePqzAnonRagequitSign::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterKeyRef::read(stream),
+        FfiConverterTypePqzAnonRagequitHandoff::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalTypeConfirmPayerLink::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRagequitSign::write(RustStream &stream, const PqzAnonRagequitSign &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterKeyRef::write(stream, val.key);
+    FfiConverterTypePqzAnonRagequitHandoff::write(stream, val.handoff);
+    FfiConverterString::write(stream, val.value);
+    FfiConverterOptionalString::write(stream, val.own_account);
+    FfiConverterOptionalTypeConfirmPayerLink::write(stream, val.own_link);
+}
+
+uint64_t FfiConverterTypePqzAnonRagequitSign::allocation_size(const PqzAnonRagequitSign &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterKeyRef::allocation_size(val.key) +
+        FfiConverterTypePqzAnonRagequitHandoff::allocation_size(val.handoff) +
+        FfiConverterString::allocation_size(val.value) +
+        FfiConverterOptionalString::allocation_size(val.own_account) +
+        FfiConverterOptionalTypeConfirmPayerLink::allocation_size(val.own_link);
+    
+}
+
+
+PqzAnonRagequitTerms FfiConverterTypePqzAnonRagequitTerms::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRagequitTerms::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRagequitTerms::lower(const PqzAnonRagequitTerms &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRagequitTerms::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRagequitTerms FfiConverterTypePqzAnonRagequitTerms::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRagequitTerms::write(RustStream &stream, const PqzAnonRagequitTerms &val) {
+    FfiConverterString::write(stream, val.depositor);
+    FfiConverterString::write(stream, val.value);
+}
+
+uint64_t FfiConverterTypePqzAnonRagequitTerms::allocation_size(const PqzAnonRagequitTerms &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.depositor) +
+        FfiConverterString::allocation_size(val.value);
+    
+}
+
+
+PqzAnonRelayer FfiConverterTypePqzAnonRelayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonRelayer::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonRelayer::lower(const PqzAnonRelayer &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonRelayer::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonRelayer FfiConverterTypePqzAnonRelayer::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonRelayer::write(RustStream &stream, const PqzAnonRelayer &val) {
+    FfiConverterString::write(stream, val.relayer);
+    FfiConverterString::write(stream, val.fee_recipient);
+    FfiConverterString::write(stream, val.fee);
+    FfiConverterOptionalString::write(stream, val.fee_b);
+    FfiConverterOptionalString::write(stream, val.fee_l);
+}
+
+uint64_t FfiConverterTypePqzAnonRelayer::allocation_size(const PqzAnonRelayer &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.relayer) +
+        FfiConverterString::allocation_size(val.fee_recipient) +
+        FfiConverterString::allocation_size(val.fee) +
+        FfiConverterOptionalString::allocation_size(val.fee_b) +
+        FfiConverterOptionalString::allocation_size(val.fee_l);
+    
+}
+
+
 PqzAnonRequestAuth FfiConverterTypePqzAnonRequestAuth::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterTypePqzAnonRequestAuth::read(stream);
@@ -13617,7 +15512,8 @@ PqzAnonSpend FfiConverterTypePqzAnonSpend::read(RustStream &stream) {
         FfiConverterString::read(stream),
         FfiConverterPqzAnonAmount::read(stream),
         FfiConverterBool::read(stream),
-        FfiConverterOptionalPqzAnonOwes::read(stream)
+        FfiConverterOptionalPqzAnonOwes::read(stream),
+        FfiConverterOptionalTypePqzAnonTaxPaid::read(stream)
     };
 }
 
@@ -13626,6 +15522,7 @@ void FfiConverterTypePqzAnonSpend::write(RustStream &stream, const PqzAnonSpend 
     FfiConverterPqzAnonAmount::write(stream, val.amount);
     FfiConverterBool::write(stream, val.hidden);
     FfiConverterOptionalPqzAnonOwes::write(stream, val.owes);
+    FfiConverterOptionalTypePqzAnonTaxPaid::write(stream, val.tax);
 }
 
 uint64_t FfiConverterTypePqzAnonSpend::allocation_size(const PqzAnonSpend &val) {
@@ -13634,7 +15531,248 @@ uint64_t FfiConverterTypePqzAnonSpend::allocation_size(const PqzAnonSpend &val) 
         FfiConverterString::allocation_size(val.nullifier) +
         FfiConverterPqzAnonAmount::allocation_size(val.amount) +
         FfiConverterBool::allocation_size(val.hidden) +
-        FfiConverterOptionalPqzAnonOwes::allocation_size(val.owes);
+        FfiConverterOptionalPqzAnonOwes::allocation_size(val.owes) +
+        FfiConverterOptionalTypePqzAnonTaxPaid::allocation_size(val.tax);
+    
+}
+
+
+PqzAnonTaxContinue FfiConverterTypePqzAnonTaxContinue::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonTaxContinue::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonTaxContinue::lower(const PqzAnonTaxContinue &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonTaxContinue::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTaxContinue FfiConverterTypePqzAnonTaxContinue::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalPqzAnonOwedBy::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterOptionalTypePqzAnonTaxTerms::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceString::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonTaxContinue::write(RustStream &stream, const PqzAnonTaxContinue &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterString::write(stream, val.nullifier);
+    FfiConverterString::write(stream, val.payment);
+    FfiConverterString::write(stream, val.payee);
+    FfiConverterOptionalPqzAnonOwedBy::write(stream, val.by);
+    FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterOptionalTypePqzAnonTaxTerms::write(stream, val.terms);
+    FfiConverterBool::write(stream, val.untaxed);
+    FfiConverterSequenceString::write(stream, val.read_with);
+    FfiConverterBool::write(stream, val.read_agreed);
+}
+
+uint64_t FfiConverterTypePqzAnonTaxContinue::allocation_size(const PqzAnonTaxContinue &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterString::allocation_size(val.nullifier) +
+        FfiConverterString::allocation_size(val.payment) +
+        FfiConverterString::allocation_size(val.payee) +
+        FfiConverterOptionalPqzAnonOwedBy::allocation_size(val.by) +
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterOptionalTypePqzAnonTaxTerms::allocation_size(val.terms) +
+        FfiConverterBool::allocation_size(val.untaxed) +
+        FfiConverterSequenceString::allocation_size(val.read_with) +
+        FfiConverterBool::allocation_size(val.read_agreed);
+    
+}
+
+
+PqzAnonTaxPaid FfiConverterTypePqzAnonTaxPaid::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonTaxPaid::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonTaxPaid::lower(const PqzAnonTaxPaid &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonTaxPaid::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTaxPaid FfiConverterTypePqzAnonTaxPaid::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterTypePqzTaxSentAmounts::read(stream),
+        FfiConverterTaxSentReference::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonTaxPaid::write(RustStream &stream, const PqzAnonTaxPaid &val) {
+    FfiConverterString::write(stream, val.payee);
+    FfiConverterString::write(stream, val.tax_account);
+    FfiConverterOptionalString::write(stream, val.fee_payee);
+    FfiConverterUInt8::write(stream, val.tax_class);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterTypePqzTaxSentAmounts::write(stream, val.amounts);
+    FfiConverterTaxSentReference::write(stream, val.reference);
+}
+
+uint64_t FfiConverterTypePqzAnonTaxPaid::allocation_size(const PqzAnonTaxPaid &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.payee) +
+        FfiConverterString::allocation_size(val.tax_account) +
+        FfiConverterOptionalString::allocation_size(val.fee_payee) +
+        FfiConverterUInt8::allocation_size(val.tax_class) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterTypePqzTaxSentAmounts::allocation_size(val.amounts) +
+        FfiConverterTaxSentReference::allocation_size(val.reference);
+    
+}
+
+
+PqzAnonTaxPay FfiConverterTypePqzAnonTaxPay::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonTaxPay::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonTaxPay::lower(const PqzAnonTaxPay &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonTaxPay::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTaxPay FfiConverterTypePqzAnonTaxPay::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterPqzAnonNoteId::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterTypePqzAnonTaxTerms::read(stream),
+        FfiConverterPqzAnonCarrier::read(stream),
+        FfiConverterOptionalAnonPayee::read(stream),
+        FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterSequenceString::read(stream),
+        FfiConverterBool::read(stream),
+        FfiConverterSequenceString::read(stream),
+        FfiConverterOptionalUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonTaxPay::write(RustStream &stream, const PqzAnonTaxPay &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterPqzAnonNoteId::write(stream, val.note);
+    FfiConverterUInt32::write(stream, val.position);
+    FfiConverterString::write(stream, val.payment);
+    FfiConverterTypePqzAnonTaxTerms::write(stream, val.terms);
+    FfiConverterPqzAnonCarrier::write(stream, val.by);
+    FfiConverterOptionalAnonPayee::write(stream, val.payee);
+    FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
+    FfiConverterOptionalString::write(stream, val.change);
+    FfiConverterUInt64::write(stream, val.valid_blocks);
+    FfiConverterUInt64::write(stream, val.after_blocks);
+    FfiConverterSequenceString::write(stream, val.read_with);
+    FfiConverterBool::write(stream, val.read_agreed);
+    FfiConverterSequenceString::write(stream, val.paid_confirmed);
+    FfiConverterOptionalUInt64::write(stream, val.least_deposits);
+}
+
+uint64_t FfiConverterTypePqzAnonTaxPay::allocation_size(const PqzAnonTaxPay &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterPqzAnonNoteId::allocation_size(val.note) +
+        FfiConverterUInt32::allocation_size(val.position) +
+        FfiConverterString::allocation_size(val.payment) +
+        FfiConverterTypePqzAnonTaxTerms::allocation_size(val.terms) +
+        FfiConverterPqzAnonCarrier::allocation_size(val.by) +
+        FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
+        FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
+        FfiConverterOptionalString::allocation_size(val.change) +
+        FfiConverterUInt64::allocation_size(val.valid_blocks) +
+        FfiConverterUInt64::allocation_size(val.after_blocks) +
+        FfiConverterSequenceString::allocation_size(val.read_with) +
+        FfiConverterBool::allocation_size(val.read_agreed) +
+        FfiConverterSequenceString::allocation_size(val.paid_confirmed) +
+        FfiConverterOptionalUInt64::allocation_size(val.least_deposits);
+    
+}
+
+
+PqzAnonTaxTerms FfiConverterTypePqzAnonTaxTerms::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonTaxTerms::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonTaxTerms::lower(const PqzAnonTaxTerms &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonTaxTerms::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTaxTerms FfiConverterTypePqzAnonTaxTerms::read(RustStream &stream) {
+    return {
+        FfiConverterPqzTaxPay::read(stream),
+        FfiConverterOptionalTypePqzHiddenFee::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterTypePqzTaxReference::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonTaxTerms::write(RustStream &stream, const PqzAnonTaxTerms &val) {
+    FfiConverterPqzTaxPay::write(stream, val.pay);
+    FfiConverterOptionalTypePqzHiddenFee::write(stream, val.hidden_fee);
+    FfiConverterOptionalString::write(stream, val.quote);
+    FfiConverterTypePqzTaxReference::write(stream, val.reference);
+}
+
+uint64_t FfiConverterTypePqzAnonTaxTerms::allocation_size(const PqzAnonTaxTerms &val) {
+    
+    return 
+        FfiConverterPqzTaxPay::allocation_size(val.pay) +
+        FfiConverterOptionalTypePqzHiddenFee::allocation_size(val.hidden_fee) +
+        FfiConverterOptionalString::allocation_size(val.quote) +
+        FfiConverterTypePqzTaxReference::allocation_size(val.reference);
     
 }
 
@@ -13677,6 +15815,45 @@ uint64_t FfiConverterTypePqzAnonVersion::allocation_size(const PqzAnonVersion &v
         FfiConverterUInt64::allocation_size(val.version) +
         FfiConverterPqzAnonVersionUse::allocation_size(val.used) +
         FfiConverterBool::allocation_size(val.outside);
+    
+}
+
+
+PqzAnonVersions FfiConverterTypePqzAnonVersions::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonVersions::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonVersions::lower(const PqzAnonVersions &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonVersions::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonVersions FfiConverterTypePqzAnonVersions::read(RustStream &stream) {
+    return {
+        FfiConverterSequenceTypePqzAnonVersion::read(stream),
+        FfiConverterTypeAnonPaymentNotice::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonVersions::write(RustStream &stream, const PqzAnonVersions &val) {
+    FfiConverterSequenceTypePqzAnonVersion::write(stream, val.versions);
+    FfiConverterTypeAnonPaymentNotice::write(stream, val.notice);
+}
+
+uint64_t FfiConverterTypePqzAnonVersions::allocation_size(const PqzAnonVersions &val) {
+    
+    return 
+        FfiConverterSequenceTypePqzAnonVersion::allocation_size(val.versions) +
+        FfiConverterTypeAnonPaymentNotice::allocation_size(val.notice);
     
 }
 
@@ -13815,6 +15992,327 @@ uint64_t FfiConverterTypePqzAnonViewScope::allocation_size(const PqzAnonViewScop
         FfiConverterString::allocation_size(val.chain) +
         FfiConverterPqzAnonTier::allocation_size(val.tier) +
         FfiConverterOptionalUInt64::allocation_size(val.version);
+    
+}
+
+
+PqzAnonWithdraw FfiConverterTypePqzAnonWithdraw::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonWithdraw::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonWithdraw::lower(const PqzAnonWithdraw &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonWithdraw::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonWithdraw FfiConverterTypePqzAnonWithdraw::read(RustStream &stream) {
+    return {
+        FfiConverterTypePqzAnonScanRequest::read(stream),
+        FfiConverterPqzAnonNoteId::read(stream),
+        FfiConverterUInt32::read(stream),
+        FfiConverterPqzAnonPayout::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterPqzAnonCarrier::read(stream),
+        FfiConverterOptionalAnonPayee::read(stream),
+        FfiConverterOptionalTypeAnonPayeeTerms::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonWithdraw::write(RustStream &stream, const PqzAnonWithdraw &val) {
+    FfiConverterTypePqzAnonScanRequest::write(stream, val.scan);
+    FfiConverterPqzAnonNoteId::write(stream, val.note);
+    FfiConverterUInt32::write(stream, val.position);
+    FfiConverterPqzAnonPayout::write(stream, val.payout);
+    FfiConverterString::write(stream, val.amount);
+    FfiConverterPqzAnonCarrier::write(stream, val.by);
+    FfiConverterOptionalAnonPayee::write(stream, val.payee);
+    FfiConverterOptionalTypeAnonPayeeTerms::write(stream, val.confirmed);
+    FfiConverterOptionalString::write(stream, val.change);
+    FfiConverterUInt64::write(stream, val.valid_blocks);
+}
+
+uint64_t FfiConverterTypePqzAnonWithdraw::allocation_size(const PqzAnonWithdraw &val) {
+    
+    return 
+        FfiConverterTypePqzAnonScanRequest::allocation_size(val.scan) +
+        FfiConverterPqzAnonNoteId::allocation_size(val.note) +
+        FfiConverterUInt32::allocation_size(val.position) +
+        FfiConverterPqzAnonPayout::allocation_size(val.payout) +
+        FfiConverterString::allocation_size(val.amount) +
+        FfiConverterPqzAnonCarrier::allocation_size(val.by) +
+        FfiConverterOptionalAnonPayee::allocation_size(val.payee) +
+        FfiConverterOptionalTypeAnonPayeeTerms::allocation_size(val.confirmed) +
+        FfiConverterOptionalString::allocation_size(val.change) +
+        FfiConverterUInt64::allocation_size(val.valid_blocks);
+    
+}
+
+
+PqzAnonWithdrawState FfiConverterTypePqzAnonWithdrawState::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAnonWithdrawState::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAnonWithdrawState::lower(const PqzAnonWithdrawState &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAnonWithdrawState::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonWithdrawState FfiConverterTypePqzAnonWithdrawState::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterOpState::read(stream),
+        FfiConverterSequenceString::read(stream),
+        FfiConverterSequenceTypePqzAnonAttempt::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAnonWithdrawState::write(RustStream &stream, const PqzAnonWithdrawState &val) {
+    FfiConverterString::write(stream, val.group);
+    FfiConverterOpState::write(stream, val.state);
+    FfiConverterSequenceString::write(stream, val.owes);
+    FfiConverterSequenceTypePqzAnonAttempt::write(stream, val.attempts);
+    FfiConverterBool::write(stream, val.dead);
+}
+
+uint64_t FfiConverterTypePqzAnonWithdrawState::allocation_size(const PqzAnonWithdrawState &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.group) +
+        FfiConverterOpState::allocation_size(val.state) +
+        FfiConverterSequenceString::allocation_size(val.owes) +
+        FfiConverterSequenceTypePqzAnonAttempt::allocation_size(val.attempts) +
+        FfiConverterBool::allocation_size(val.dead);
+    
+}
+
+
+PqzAuditLeg FfiConverterTypePqzAuditLeg::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAuditLeg::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAuditLeg::lower(const PqzAuditLeg &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAuditLeg::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditLeg FfiConverterTypePqzAuditLeg::read(RustStream &stream) {
+    return {
+        FfiConverterPqzAuditPaid::read(stream),
+        FfiConverterOptionalString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAuditLeg::write(RustStream &stream, const PqzAuditLeg &val) {
+    FfiConverterPqzAuditPaid::write(stream, val.to);
+    FfiConverterOptionalString::write(stream, val.amount);
+}
+
+uint64_t FfiConverterTypePqzAuditLeg::allocation_size(const PqzAuditLeg &val) {
+    
+    return 
+        FfiConverterPqzAuditPaid::allocation_size(val.to) +
+        FfiConverterOptionalString::allocation_size(val.amount);
+    
+}
+
+
+PqzAuditRead FfiConverterTypePqzAuditRead::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAuditRead::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAuditRead::lower(const PqzAuditRead &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAuditRead::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditRead FfiConverterTypePqzAuditRead::read(RustStream &stream) {
+    return {
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterPqzAuditEntry::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterSequenceTypePqzAuditLeg::read(stream),
+        FfiConverterOptionalTypePqzAuditTax::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterString::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAuditRead::write(RustStream &stream, const PqzAuditRead &val) {
+    FfiConverterString::write(stream, val.entry_ref);
+    FfiConverterString::write(stream, val.from_ua);
+    FfiConverterUInt64::write(stream, val.send_counter);
+    FfiConverterPqzAuditEntry::write(stream, val.entry);
+    FfiConverterString::write(stream, val.auditor);
+    FfiConverterUInt64::write(stream, val.auditor_epoch);
+    FfiConverterUInt64::write(stream, val.key_version);
+    FfiConverterSequenceTypePqzAuditLeg::write(stream, val.legs);
+    FfiConverterOptionalTypePqzAuditTax::write(stream, val.tax);
+    FfiConverterOptionalString::write(stream, val.key_exposure);
+    FfiConverterUInt64::write(stream, val.block);
+    FfiConverterString::write(stream, val.block_hash);
+}
+
+uint64_t FfiConverterTypePqzAuditRead::allocation_size(const PqzAuditRead &val) {
+    
+    return 
+        FfiConverterString::allocation_size(val.entry_ref) +
+        FfiConverterString::allocation_size(val.from_ua) +
+        FfiConverterUInt64::allocation_size(val.send_counter) +
+        FfiConverterPqzAuditEntry::allocation_size(val.entry) +
+        FfiConverterString::allocation_size(val.auditor) +
+        FfiConverterUInt64::allocation_size(val.auditor_epoch) +
+        FfiConverterUInt64::allocation_size(val.key_version) +
+        FfiConverterSequenceTypePqzAuditLeg::allocation_size(val.legs) +
+        FfiConverterOptionalTypePqzAuditTax::allocation_size(val.tax) +
+        FfiConverterOptionalString::allocation_size(val.key_exposure) +
+        FfiConverterUInt64::allocation_size(val.block) +
+        FfiConverterString::allocation_size(val.block_hash);
+    
+}
+
+
+PqzAuditReadRequest FfiConverterTypePqzAuditReadRequest::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAuditReadRequest::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAuditReadRequest::lower(const PqzAuditReadRequest &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAuditReadRequest::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditReadRequest FfiConverterTypePqzAuditReadRequest::read(RustStream &stream) {
+    return {
+        FfiConverterKeyRef::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterUInt64::read(stream),
+        FfiConverterBool::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAuditReadRequest::write(RustStream &stream, const PqzAuditReadRequest &val) {
+    FfiConverterKeyRef::write(stream, val.auditor);
+    FfiConverterString::write(stream, val.chain);
+    FfiConverterString::write(stream, val.token);
+    FfiConverterString::write(stream, val.from_ua);
+    FfiConverterUInt64::write(stream, val.send_counter);
+    FfiConverterBool::write(stream, val.accept_token_key_exposure);
+}
+
+uint64_t FfiConverterTypePqzAuditReadRequest::allocation_size(const PqzAuditReadRequest &val) {
+    
+    return 
+        FfiConverterKeyRef::allocation_size(val.auditor) +
+        FfiConverterString::allocation_size(val.chain) +
+        FfiConverterString::allocation_size(val.token) +
+        FfiConverterString::allocation_size(val.from_ua) +
+        FfiConverterUInt64::allocation_size(val.send_counter) +
+        FfiConverterBool::allocation_size(val.accept_token_key_exposure);
+    
+}
+
+
+PqzAuditTax FfiConverterTypePqzAuditTax::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterTypePqzAuditTax::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterTypePqzAuditTax::lower(const PqzAuditTax &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterTypePqzAuditTax::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditTax FfiConverterTypePqzAuditTax::read(RustStream &stream) {
+    return {
+        FfiConverterUInt8::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalString::read(stream),
+        FfiConverterString::read(stream),
+        FfiConverterOptionalTypeInvoiceReference::read(stream)
+    };
+}
+
+void FfiConverterTypePqzAuditTax::write(RustStream &stream, const PqzAuditTax &val) {
+    FfiConverterUInt8::write(stream, val.tax_class);
+    FfiConverterString::write(stream, val.payee);
+    FfiConverterString::write(stream, val.tax_account);
+    FfiConverterOptionalString::write(stream, val.fee_payee);
+    FfiConverterString::write(stream, val.pay_id);
+    FfiConverterOptionalTypeInvoiceReference::write(stream, val.reference);
+}
+
+uint64_t FfiConverterTypePqzAuditTax::allocation_size(const PqzAuditTax &val) {
+    
+    return 
+        FfiConverterUInt8::allocation_size(val.tax_class) +
+        FfiConverterString::allocation_size(val.payee) +
+        FfiConverterString::allocation_size(val.tax_account) +
+        FfiConverterOptionalString::allocation_size(val.fee_payee) +
+        FfiConverterString::allocation_size(val.pay_id) +
+        FfiConverterOptionalTypeInvoiceReference::allocation_size(val.reference);
     
 }
 
@@ -30344,7 +32842,9 @@ PqzAnonAuditAmount FfiConverterPqzAnonAuditAmount::read(RustStream &stream) {
         };
         
     case 6:
-        return PqzAnonAuditAmount::kNoRead {
+        return PqzAnonAuditAmount::kTaxed {
+            .legs = FfiConverterSequenceTypePqzAuditLeg::read(stream),
+            .tax = FfiConverterTypePqzAuditTax::read(stream),
         };
         
     case 7:
@@ -30375,7 +32875,9 @@ void FfiConverterPqzAnonAuditAmount::write(RustStream &stream, const PqzAnonAudi
         }
         else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNotThisKey>) {
         }
-        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNoRead>) {
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kTaxed>) {
+            FfiConverterSequenceTypePqzAuditLeg::write(stream, arg.legs);
+            FfiConverterTypePqzAuditTax::write(stream, arg.tax);
         }
         else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kRefused>) {
         }
@@ -30412,8 +32914,10 @@ uint64_t FfiConverterPqzAnonAuditAmount::allocation_size(const PqzAnonAuditAmoun
             uint64_t size = 0;
             return size;
         }
-        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kNoRead>) {
+        else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kTaxed>) {
             uint64_t size = 0;
+            size += FfiConverterSequenceTypePqzAuditLeg::allocation_size(arg.legs);
+            size += FfiConverterTypePqzAuditTax::allocation_size(arg.tax);
             return size;
         }
         else if constexpr (std::is_same_v<T, PqzAnonAuditAmount::kRefused>) {
@@ -30589,6 +33093,293 @@ uint64_t FfiConverterPqzAnonAuditLink::allocation_size(const PqzAnonAuditLink &v
 }
 
 
+PqzAnonCarrier FfiConverterPqzAnonCarrier::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonCarrier::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonCarrier::lower(const PqzAnonCarrier &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonCarrier::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonCarrier::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCarrier FfiConverterPqzAnonCarrier::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonCarrier::kRelayer {
+            .relayer = FfiConverterTypePqzAnonRelayer::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonCarrier::kOwn {
+            .account = FfiConverterString::read(stream),
+            .linked = FfiConverterBool::read(stream),
+            .fee_b = FfiConverterOptionalString::read(stream),
+            .fee_l = FfiConverterOptionalString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonCarrier variant");
+    }
+}
+
+void FfiConverterPqzAnonCarrier::write(RustStream &stream, const PqzAnonCarrier &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonCarrier::kRelayer>) {
+            FfiConverterTypePqzAnonRelayer::write(stream, arg.relayer);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCarrier::kOwn>) {
+            FfiConverterString::write(stream, arg.account);
+            FfiConverterBool::write(stream, arg.linked);
+            FfiConverterOptionalString::write(stream, arg.fee_b);
+            FfiConverterOptionalString::write(stream, arg.fee_l);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonCarrier visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonCarrier::allocation_size(const PqzAnonCarrier &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonCarrier::kRelayer>) {
+            uint64_t size = 0;
+            size += FfiConverterTypePqzAnonRelayer::allocation_size(arg.relayer);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCarrier::kOwn>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.account);
+            size += FfiConverterBool::allocation_size(arg.linked);
+            size += FfiConverterOptionalString::allocation_size(arg.fee_b);
+            size += FfiConverterOptionalString::allocation_size(arg.fee_l);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonCarrier visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonCustodian FfiConverterPqzAnonCustodian::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonCustodian::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonCustodian::lower(const PqzAnonCustodian &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonCustodian::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonCustodian::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodian FfiConverterPqzAnonCustodian::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonCustodian::kMember;
+        
+    case 2:
+        return PqzAnonCustodian::kPayee;
+        
+    case 3:
+        return PqzAnonCustodian::kGroup;
+        
+    case 4:
+        return PqzAnonCustodian::kNobody;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonCustodian variant");
+    }
+}
+
+void FfiConverterPqzAnonCustodian::write(RustStream &stream, const PqzAnonCustodian &val) {
+    switch (val) {
+        
+    case PqzAnonCustodian::kMember:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonCustodian::kPayee:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonCustodian::kGroup:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case PqzAnonCustodian::kNobody:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonCustodian variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonCustodian::allocation_size(const PqzAnonCustodian &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonCustodyRecord FfiConverterPqzAnonCustodyRecord::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonCustodyRecord::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonCustodyRecord::lower(const PqzAnonCustodyRecord &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonCustodyRecord::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonCustodyRecord::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonCustodyRecord FfiConverterPqzAnonCustodyRecord::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonCustodyRecord::kDepositPublic {
+            .deposit = FfiConverterTypePqzAnonDepositPublic::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonCustodyRecord::kDepositHidden {
+            .deposit = FfiConverterTypePqzAnonDepositHidden::read(stream),
+        };
+        
+    case 3:
+        return PqzAnonCustodyRecord::kKemVersion {
+            .version = FfiConverterUInt64::read(stream),
+            .kem_pk = FfiConverterString::read(stream),
+            .kem_pk_hash = FfiConverterString::read(stream),
+        };
+        
+    case 4:
+        return PqzAnonCustodyRecord::kRequest {
+            .seq = FfiConverterUInt32::read(stream),
+            .kem_version = FfiConverterUInt64::read(stream),
+            .kem_pk_hash = FfiConverterString::read(stream),
+            .k = FfiConverterUInt32::read(stream),
+            .a_k = FfiConverterString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonCustodyRecord variant");
+    }
+}
+
+void FfiConverterPqzAnonCustodyRecord::write(RustStream &stream, const PqzAnonCustodyRecord &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kDepositPublic>) {
+            FfiConverterTypePqzAnonDepositPublic::write(stream, arg.deposit);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kDepositHidden>) {
+            FfiConverterTypePqzAnonDepositHidden::write(stream, arg.deposit);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kKemVersion>) {
+            FfiConverterUInt64::write(stream, arg.version);
+            FfiConverterString::write(stream, arg.kem_pk);
+            FfiConverterString::write(stream, arg.kem_pk_hash);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kRequest>) {
+            FfiConverterUInt32::write(stream, arg.seq);
+            FfiConverterUInt64::write(stream, arg.kem_version);
+            FfiConverterString::write(stream, arg.kem_pk_hash);
+            FfiConverterUInt32::write(stream, arg.k);
+            FfiConverterString::write(stream, arg.a_k);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonCustodyRecord visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonCustodyRecord::allocation_size(const PqzAnonCustodyRecord &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kDepositPublic>) {
+            uint64_t size = 0;
+            size += FfiConverterTypePqzAnonDepositPublic::allocation_size(arg.deposit);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kDepositHidden>) {
+            uint64_t size = 0;
+            size += FfiConverterTypePqzAnonDepositHidden::allocation_size(arg.deposit);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kKemVersion>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt64::allocation_size(arg.version);
+            size += FfiConverterString::allocation_size(arg.kem_pk);
+            size += FfiConverterString::allocation_size(arg.kem_pk_hash);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonCustodyRecord::kRequest>) {
+            uint64_t size = 0;
+            size += FfiConverterUInt32::allocation_size(arg.seq);
+            size += FfiConverterUInt64::allocation_size(arg.kem_version);
+            size += FfiConverterString::allocation_size(arg.kem_pk_hash);
+            size += FfiConverterUInt32::allocation_size(arg.k);
+            size += FfiConverterString::allocation_size(arg.a_k);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonCustodyRecord visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
 PqzAnonExit FfiConverterPqzAnonExit::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterPqzAnonExit::read(stream);
@@ -30649,6 +33440,85 @@ void FfiConverterPqzAnonExit::write(RustStream &stream, const PqzAnonExit &val) 
 
 uint64_t FfiConverterPqzAnonExit::allocation_size(const PqzAnonExit &) {
     return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonLinkAgain FfiConverterPqzAnonLinkAgain::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonLinkAgain::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonLinkAgain::lower(const PqzAnonLinkAgain &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonLinkAgain::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonLinkAgain::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonLinkAgain FfiConverterPqzAnonLinkAgain::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonLinkAgain::kWaits {
+        };
+        
+    case 2:
+        return PqzAnonLinkAgain::kReady {
+            .review = FfiConverterPqzAnonLinkReview::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonLinkAgain variant");
+    }
+}
+
+void FfiConverterPqzAnonLinkAgain::write(RustStream &stream, const PqzAnonLinkAgain &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonLinkAgain::kWaits>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonLinkAgain::kReady>) {
+            FfiConverterPqzAnonLinkReview::write(stream, arg.review);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonLinkAgain visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonLinkAgain::allocation_size(const PqzAnonLinkAgain &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonLinkAgain::kWaits>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonLinkAgain::kReady>) {
+            uint64_t size = 0;
+            size += FfiConverterPqzAnonLinkReview::allocation_size(arg.review);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonLinkAgain visitor");
+        }
+    }, val.variant);
+
+    return size;
 }
 
 
@@ -30923,6 +33793,279 @@ uint64_t FfiConverterPqzAnonNoteState::allocation_size(const PqzAnonNoteState &)
 }
 
 
+PqzAnonOwed FfiConverterPqzAnonOwed::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonOwed::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonOwed::lower(const PqzAnonOwed &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonOwed::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonOwed::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonOwed FfiConverterPqzAnonOwed::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonOwed::kLanded {
+        };
+        
+    case 2:
+        return PqzAnonOwed::kWaits {
+        };
+        
+    case 3:
+        return PqzAnonOwed::kFeeBelowEveryQuote {
+            .exits = FfiConverterSequencePqzAnonOwedExit::read(stream),
+        };
+        
+    case 4:
+        return PqzAnonOwed::kReady {
+            .prepared = FfiConverterPrepared::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwed variant");
+    }
+}
+
+void FfiConverterPqzAnonOwed::write(RustStream &stream, const PqzAnonOwed &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonOwed::kLanded>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kWaits>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kFeeBelowEveryQuote>) {
+            FfiConverterSequencePqzAnonOwedExit::write(stream, arg.exits);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kReady>) {
+            FfiConverterPrepared::write(stream, arg.prepared);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonOwed visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonOwed::allocation_size(const PqzAnonOwed &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonOwed::kLanded>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kWaits>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kFeeBelowEveryQuote>) {
+            uint64_t size = 0;
+            size += FfiConverterSequencePqzAnonOwedExit::allocation_size(arg.exits);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwed::kReady>) {
+            uint64_t size = 0;
+            size += FfiConverterPrepared::allocation_size(arg.prepared);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonOwed visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonOwedBy FfiConverterPqzAnonOwedBy::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonOwedBy::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonOwedBy::lower(const PqzAnonOwedBy &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonOwedBy::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonOwedBy::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonOwedBy FfiConverterPqzAnonOwedBy::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonOwedBy::kRelayer {
+        };
+        
+    case 2:
+        return PqzAnonOwedBy::kAnyone {
+            .linked = FfiConverterBool::read(stream),
+            .fee_recipient = FfiConverterOptionalString::read(stream),
+        };
+        
+    case 3:
+        return PqzAnonOwedBy::kOwn {
+            .account = FfiConverterString::read(stream),
+            .linked = FfiConverterBool::read(stream),
+            .fee_recipient = FfiConverterOptionalString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwedBy variant");
+    }
+}
+
+void FfiConverterPqzAnonOwedBy::write(RustStream &stream, const PqzAnonOwedBy &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonOwedBy::kRelayer>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwedBy::kAnyone>) {
+            FfiConverterBool::write(stream, arg.linked);
+            FfiConverterOptionalString::write(stream, arg.fee_recipient);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwedBy::kOwn>) {
+            FfiConverterString::write(stream, arg.account);
+            FfiConverterBool::write(stream, arg.linked);
+            FfiConverterOptionalString::write(stream, arg.fee_recipient);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonOwedBy visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonOwedBy::allocation_size(const PqzAnonOwedBy &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonOwedBy::kRelayer>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwedBy::kAnyone>) {
+            uint64_t size = 0;
+            size += FfiConverterBool::allocation_size(arg.linked);
+            size += FfiConverterOptionalString::allocation_size(arg.fee_recipient);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonOwedBy::kOwn>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.account);
+            size += FfiConverterBool::allocation_size(arg.linked);
+            size += FfiConverterOptionalString::allocation_size(arg.fee_recipient);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonOwedBy visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonOwedExit FfiConverterPqzAnonOwedExit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonOwedExit::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonOwedExit::lower(const PqzAnonOwedExit &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonOwedExit::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonOwedExit::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonOwedExit FfiConverterPqzAnonOwedExit::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonOwedExit::kRecipientsAccount;
+        
+    case 2:
+        return PqzAnonOwedExit::kNamedAccount;
+        
+    case 3:
+        return PqzAnonOwedExit::kNamedRelayer;
+        
+    case 4:
+        return PqzAnonOwedExit::kWait;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwedExit variant");
+    }
+}
+
+void FfiConverterPqzAnonOwedExit::write(RustStream &stream, const PqzAnonOwedExit &val) {
+    switch (val) {
+        
+    case PqzAnonOwedExit::kRecipientsAccount:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonOwedExit::kNamedAccount:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonOwedExit::kNamedRelayer:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    case PqzAnonOwedExit::kWait:
+        stream << static_cast<int32_t>(4);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwedExit variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonOwedExit::allocation_size(const PqzAnonOwedExit &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
 PqzAnonOwes FfiConverterPqzAnonOwes::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterPqzAnonOwes::read(stream);
@@ -30983,6 +34126,325 @@ void FfiConverterPqzAnonOwes::write(RustStream &stream, const PqzAnonOwes &val) 
 
 uint64_t FfiConverterPqzAnonOwes::allocation_size(const PqzAnonOwes &) {
     return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonOwnSteps FfiConverterPqzAnonOwnSteps::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonOwnSteps::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonOwnSteps::lower(const PqzAnonOwnSteps &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonOwnSteps::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonOwnSteps::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonOwnSteps FfiConverterPqzAnonOwnSteps::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAnonOwnSteps::kOne;
+        
+    case 2:
+        return PqzAnonOwnSteps::kTwo;
+        
+    case 3:
+        return PqzAnonOwnSteps::kBoth;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwnSteps variant");
+    }
+}
+
+void FfiConverterPqzAnonOwnSteps::write(RustStream &stream, const PqzAnonOwnSteps &val) {
+    switch (val) {
+        
+    case PqzAnonOwnSteps::kOne:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAnonOwnSteps::kTwo:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAnonOwnSteps::kBoth:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonOwnSteps variant");
+    }
+}
+
+uint64_t FfiConverterPqzAnonOwnSteps::allocation_size(const PqzAnonOwnSteps &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAnonPayout FfiConverterPqzAnonPayout::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonPayout::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonPayout::lower(const PqzAnonPayout &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonPayout::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonPayout::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonPayout FfiConverterPqzAnonPayout::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonPayout::kPublic {
+            .recipient = FfiConverterString::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonPayout::kHidden {
+            .request = FfiConverterString::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonPayout variant");
+    }
+}
+
+void FfiConverterPqzAnonPayout::write(RustStream &stream, const PqzAnonPayout &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonPayout::kPublic>) {
+            FfiConverterString::write(stream, arg.recipient);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonPayout::kHidden>) {
+            FfiConverterString::write(stream, arg.request);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonPayout visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonPayout::allocation_size(const PqzAnonPayout &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonPayout::kPublic>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.recipient);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonPayout::kHidden>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.request);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonPayout visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonStepTwo FfiConverterPqzAnonStepTwo::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonStepTwo::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonStepTwo::lower(const PqzAnonStepTwo &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonStepTwo::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonStepTwo::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonStepTwo FfiConverterPqzAnonStepTwo::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonStepTwo::kLanded {
+        };
+        
+    case 2:
+        return PqzAnonStepTwo::kWaits {
+            .op = FfiConverterOptionalString::read(stream),
+        };
+        
+    case 3:
+        return PqzAnonStepTwo::kReady {
+            .prepared = FfiConverterPrepared::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonStepTwo variant");
+    }
+}
+
+void FfiConverterPqzAnonStepTwo::write(RustStream &stream, const PqzAnonStepTwo &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonStepTwo::kLanded>) {
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonStepTwo::kWaits>) {
+            FfiConverterOptionalString::write(stream, arg.op);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonStepTwo::kReady>) {
+            FfiConverterPrepared::write(stream, arg.prepared);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonStepTwo visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonStepTwo::allocation_size(const PqzAnonStepTwo &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonStepTwo::kLanded>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonStepTwo::kWaits>) {
+            uint64_t size = 0;
+            size += FfiConverterOptionalString::allocation_size(arg.op);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonStepTwo::kReady>) {
+            uint64_t size = 0;
+            size += FfiConverterPrepared::allocation_size(arg.prepared);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonStepTwo visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAnonTaxNext FfiConverterPqzAnonTaxNext::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAnonTaxNext::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAnonTaxNext::lower(const PqzAnonTaxNext &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAnonTaxNext::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAnonTaxNext::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAnonTaxNext FfiConverterPqzAnonTaxNext::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAnonTaxNext::kOwed {
+            .v1 = FfiConverterPqzAnonOwed::read(stream),
+        };
+        
+    case 2:
+        return PqzAnonTaxNext::kConfirm {
+            .v1 = FfiConverterPqzAnonTaxReview::read(stream),
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAnonTaxNext variant");
+    }
+}
+
+void FfiConverterPqzAnonTaxNext::write(RustStream &stream, const PqzAnonTaxNext &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonTaxNext::kOwed>) {
+            FfiConverterPqzAnonOwed::write(stream, arg.v1);
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonTaxNext::kConfirm>) {
+            FfiConverterPqzAnonTaxReview::write(stream, arg.v1);
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonTaxNext visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAnonTaxNext::allocation_size(const PqzAnonTaxNext &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAnonTaxNext::kOwed>) {
+            uint64_t size = 0;
+            size += FfiConverterPqzAnonOwed::allocation_size(arg.v1);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAnonTaxNext::kConfirm>) {
+            uint64_t size = 0;
+            size += FfiConverterPqzAnonTaxReview::allocation_size(arg.v1);
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAnonTaxNext visitor");
+        }
+    }, val.variant);
+
+    return size;
 }
 
 
@@ -31133,6 +34595,148 @@ uint64_t FfiConverterPqzAnonVersionUse::allocation_size(const PqzAnonVersionUse 
         }
         else {
             static_assert(always_false_v<T>, "non-exhaustive PqzAnonVersionUse visitor");
+        }
+    }, val.variant);
+
+    return size;
+}
+
+
+PqzAuditEntry FfiConverterPqzAuditEntry::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAuditEntry::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAuditEntry::lower(const PqzAuditEntry &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAuditEntry::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAuditEntry::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditEntry FfiConverterPqzAuditEntry::read(RustStream &stream) {
+    int32_t variant;
+    stream >> variant;
+
+    switch (variant) {
+        
+    case 1:
+        return PqzAuditEntry::kSingle;
+        
+    case 2:
+        return PqzAuditEntry::kMulti;
+        
+    case 3:
+        return PqzAuditEntry::kTaxed;
+        
+    default:
+        throw std::runtime_error("No matching PqzAuditEntry variant");
+    }
+}
+
+void FfiConverterPqzAuditEntry::write(RustStream &stream, const PqzAuditEntry &val) {
+    switch (val) {
+        
+    case PqzAuditEntry::kSingle:
+        stream << static_cast<int32_t>(1);
+        break;
+        
+    case PqzAuditEntry::kMulti:
+        stream << static_cast<int32_t>(2);
+        break;
+        
+    case PqzAuditEntry::kTaxed:
+        stream << static_cast<int32_t>(3);
+        break;
+        
+    default:
+        throw std::runtime_error("No matching PqzAuditEntry variant");
+    }
+}
+
+uint64_t FfiConverterPqzAuditEntry::allocation_size(const PqzAuditEntry &) {
+    return static_cast<uint64_t>(sizeof(int32_t));
+}
+
+
+PqzAuditPaid FfiConverterPqzAuditPaid::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterPqzAuditPaid::read(stream);
+
+    rustbuffer_free(buf);
+
+    return std::move(ret);
+}
+
+RustBuffer FfiConverterPqzAuditPaid::lower(const PqzAuditPaid &val) {
+    auto buf = rustbuffer_alloc(FfiConverterPqzAuditPaid::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterPqzAuditPaid::write(stream, val);
+
+    return std::move(buf);
+}
+
+PqzAuditPaid FfiConverterPqzAuditPaid::read(RustStream &stream) {
+    int32_t variant_id;
+    stream >> variant_id;
+
+    switch (variant_id) {
+        
+    case 1:
+        return PqzAuditPaid::kAccount {
+            .ua = FfiConverterString::read(stream),
+        };
+        
+    case 2:
+        return PqzAuditPaid::kPool {
+        };
+        
+    default:
+        throw std::runtime_error("No matching PqzAuditPaid variant");
+    }
+}
+
+void FfiConverterPqzAuditPaid::write(RustStream &stream, const PqzAuditPaid &val) {
+    int32_t variant_id = static_cast<int32_t>(val.variant.index() + 1);
+
+    stream << variant_id;
+
+    std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAuditPaid::kAccount>) {
+            FfiConverterString::write(stream, arg.ua);
+        }
+        else if constexpr (std::is_same_v<T, PqzAuditPaid::kPool>) {
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAuditPaid visitor");
+        }
+    }, val.variant);
+}
+
+uint64_t FfiConverterPqzAuditPaid::allocation_size(const PqzAuditPaid &val) {
+    uint64_t size = sizeof(int32_t);
+
+    size += std::visit([&](auto &&arg) {
+        using T = std::decay_t<decltype(arg)>;
+        if constexpr (std::is_same_v<T, PqzAuditPaid::kAccount>) {
+            uint64_t size = 0;
+            size += FfiConverterString::allocation_size(arg.ua);
+            return size;
+        }
+        else if constexpr (std::is_same_v<T, PqzAuditPaid::kPool>) {
+            uint64_t size = 0;
+            return size;
+        }
+        else {
+            static_assert(always_false_v<T>, "non-exhaustive PqzAuditPaid visitor");
         }
     }, val.variant);
 
@@ -32505,24 +36109,27 @@ std::shared_ptr<SdkError> FfiConverterSdkError::read(RustStream &stream) {
         return std::make_shared<sdk_error::ReceiverKindNotAccepted>(FfiConverterString::read(stream));
     
     case 163:
-        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::TokenKeyExposureNotAccepted>(FfiConverterString::read(stream));
     
     case 164:
-        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Tax>(FfiConverterString::read(stream));
     
     case 165:
-        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::TxExceedsChainLimit>(FfiConverterString::read(stream));
     
     case 166:
-        return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::PayIdPaid>(FfiConverterString::read(stream));
     
     case 167:
-        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::RegistrationPqzKeyInUse>(FfiConverterString::read(stream));
     
     case 168:
-        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+        return std::make_shared<sdk_error::Ua>(FfiConverterString::read(stream));
     
     case 169:
+        return std::make_shared<sdk_error::Rpc>(FfiConverterString::read(stream));
+    
+    case 170:
         return std::make_shared<sdk_error::PayEnvelopeNoKey>(FfiConverterString::read(stream));
     
     default:
@@ -36355,6 +39962,53 @@ uint64_t FfiConverterOptionalCancelToken::allocation_size(const std::shared_ptr<
     return ret;
 }
 
+std::shared_ptr<PqzAnonViewKey> FfiConverterOptionalPqzAnonViewKey::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonViewKey::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonViewKey::lower(const std::shared_ptr<PqzAnonViewKey>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonViewKey::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonViewKey::write(stream, val);
+
+    return buf;
+}
+
+std::shared_ptr<PqzAnonViewKey> FfiConverterOptionalPqzAnonViewKey::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return FfiConverterPqzAnonViewKey::read(stream);
+    } else {
+        return nullptr;
+    }
+}
+
+void FfiConverterOptionalPqzAnonViewKey::write(RustStream &stream, const std::shared_ptr<PqzAnonViewKey>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonViewKey::write(stream, value);
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonViewKey::allocation_size(const std::shared_ptr<PqzAnonViewKey> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonViewKey::allocation_size(val);
+    }
+
+    return ret;
+}
+
 std::shared_ptr<ProfileKeychain> FfiConverterOptionalProfileKeychain::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalProfileKeychain::read(stream);
@@ -37478,6 +41132,288 @@ uint64_t FfiConverterOptionalTypePqzAnonAspLists::allocation_size(const std::opt
 
     if (val) {
         ret += FfiConverterTypePqzAnonAspLists::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonCustodyAttestation> FfiConverterOptionalTypePqzAnonCustodyAttestation::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonCustodyAttestation::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonCustodyAttestation::lower(const std::optional<PqzAnonCustodyAttestation>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonCustodyAttestation::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonCustodyAttestation::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonCustodyAttestation> FfiConverterOptionalTypePqzAnonCustodyAttestation::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonCustodyAttestation::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonCustodyAttestation::write(RustStream &stream, const std::optional<PqzAnonCustodyAttestation>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonCustodyAttestation::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonCustodyAttestation::allocation_size(const std::optional<PqzAnonCustodyAttestation> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonCustodyAttestation::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonGroupDepositHidden> FfiConverterOptionalTypePqzAnonGroupDepositHidden::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonGroupDepositHidden::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonGroupDepositHidden::lower(const std::optional<PqzAnonGroupDepositHidden>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonGroupDepositHidden::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonGroupDepositHidden::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonGroupDepositHidden> FfiConverterOptionalTypePqzAnonGroupDepositHidden::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonGroupDepositHidden::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonGroupDepositHidden::write(RustStream &stream, const std::optional<PqzAnonGroupDepositHidden>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonGroupDepositHidden::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonGroupDepositHidden::allocation_size(const std::optional<PqzAnonGroupDepositHidden> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonGroupDepositHidden::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonGroupDepositPublic> FfiConverterOptionalTypePqzAnonGroupDepositPublic::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonGroupDepositPublic::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonGroupDepositPublic::lower(const std::optional<PqzAnonGroupDepositPublic>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonGroupDepositPublic::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonGroupDepositPublic::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonGroupDepositPublic> FfiConverterOptionalTypePqzAnonGroupDepositPublic::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonGroupDepositPublic::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonGroupDepositPublic::write(RustStream &stream, const std::optional<PqzAnonGroupDepositPublic>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonGroupDepositPublic::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonGroupDepositPublic::allocation_size(const std::optional<PqzAnonGroupDepositPublic> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonGroupDepositPublic::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonTaxPaid> FfiConverterOptionalTypePqzAnonTaxPaid::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonTaxPaid::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonTaxPaid::lower(const std::optional<PqzAnonTaxPaid>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonTaxPaid::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonTaxPaid::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonTaxPaid> FfiConverterOptionalTypePqzAnonTaxPaid::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonTaxPaid::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonTaxPaid::write(RustStream &stream, const std::optional<PqzAnonTaxPaid>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonTaxPaid::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonTaxPaid::allocation_size(const std::optional<PqzAnonTaxPaid> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonTaxPaid::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonTaxTerms> FfiConverterOptionalTypePqzAnonTaxTerms::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAnonTaxTerms::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAnonTaxTerms::lower(const std::optional<PqzAnonTaxTerms>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAnonTaxTerms::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAnonTaxTerms::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonTaxTerms> FfiConverterOptionalTypePqzAnonTaxTerms::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAnonTaxTerms::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAnonTaxTerms::write(RustStream &stream, const std::optional<PqzAnonTaxTerms>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAnonTaxTerms::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAnonTaxTerms::allocation_size(const std::optional<PqzAnonTaxTerms> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAnonTaxTerms::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAuditTax> FfiConverterOptionalTypePqzAuditTax::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalTypePqzAuditTax::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalTypePqzAuditTax::lower(const std::optional<PqzAuditTax>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalTypePqzAuditTax::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalTypePqzAuditTax::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAuditTax> FfiConverterOptionalTypePqzAuditTax::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterTypePqzAuditTax::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalTypePqzAuditTax::write(RustStream &stream, const std::optional<PqzAuditTax>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterTypePqzAuditTax::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalTypePqzAuditTax::allocation_size(const std::optional<PqzAuditTax> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterTypePqzAuditTax::allocation_size(val.value());
     }
 
     return ret;
@@ -38705,6 +42641,53 @@ uint64_t FfiConverterOptionalPqzAnonApart::allocation_size(const std::optional<P
     return ret;
 }
 
+std::optional<PqzAnonCarrier> FfiConverterOptionalPqzAnonCarrier::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonCarrier::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonCarrier::lower(const std::optional<PqzAnonCarrier>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonCarrier::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonCarrier::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonCarrier> FfiConverterOptionalPqzAnonCarrier::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonCarrier::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonCarrier::write(RustStream &stream, const std::optional<PqzAnonCarrier>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonCarrier::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonCarrier::allocation_size(const std::optional<PqzAnonCarrier> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonCarrier::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<PqzAnonExit> FfiConverterOptionalPqzAnonExit::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalPqzAnonExit::read(stream);
@@ -38752,6 +42735,53 @@ uint64_t FfiConverterOptionalPqzAnonExit::allocation_size(const std::optional<Pq
     return ret;
 }
 
+std::optional<PqzAnonOwedBy> FfiConverterOptionalPqzAnonOwedBy::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonOwedBy::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonOwedBy::lower(const std::optional<PqzAnonOwedBy>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonOwedBy::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonOwedBy::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonOwedBy> FfiConverterOptionalPqzAnonOwedBy::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonOwedBy::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonOwedBy::write(RustStream &stream, const std::optional<PqzAnonOwedBy>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonOwedBy::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonOwedBy::allocation_size(const std::optional<PqzAnonOwedBy> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonOwedBy::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
 std::optional<PqzAnonOwes> FfiConverterOptionalPqzAnonOwes::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = FfiConverterOptionalPqzAnonOwes::read(stream);
@@ -38794,6 +42824,53 @@ uint64_t FfiConverterOptionalPqzAnonOwes::allocation_size(const std::optional<Pq
 
     if (val) {
         ret += FfiConverterPqzAnonOwes::allocation_size(val.value());
+    }
+
+    return ret;
+}
+
+std::optional<PqzAnonOwnSteps> FfiConverterOptionalPqzAnonOwnSteps::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = FfiConverterOptionalPqzAnonOwnSteps::read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterOptionalPqzAnonOwnSteps::lower(const std::optional<PqzAnonOwnSteps>& val) {
+    auto buf = rustbuffer_alloc(FfiConverterOptionalPqzAnonOwnSteps::allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    FfiConverterOptionalPqzAnonOwnSteps::write(stream, val);
+
+    return buf;
+}
+
+std::optional<PqzAnonOwnSteps> FfiConverterOptionalPqzAnonOwnSteps::read(RustStream &stream) {
+    char has_value;
+
+    stream.get(has_value);
+    if (has_value) {
+        return std::make_optional(FfiConverterPqzAnonOwnSteps::read(stream));
+    } else {
+        return std::nullopt;
+    }
+}
+
+void FfiConverterOptionalPqzAnonOwnSteps::write(RustStream &stream, const std::optional<PqzAnonOwnSteps>& value) {
+    stream.put(static_cast<uint8_t>(!!value));
+
+    if (value) {
+        FfiConverterPqzAnonOwnSteps::write(stream, value.value());
+    }
+}
+
+uint64_t FfiConverterOptionalPqzAnonOwnSteps::allocation_size(const std::optional<PqzAnonOwnSteps> &val) {
+    uint64_t ret = 1;
+
+    if (val) {
+        ret += FfiConverterPqzAnonOwnSteps::allocation_size(val.value());
     }
 
     return ret;
@@ -40749,6 +44826,57 @@ uint64_t FfiConverterSequenceTypePqzAnonAskedSigner::allocation_size(const std::
 }
 
 
+std::vector<PqzAnonAttempt> FfiConverterSequenceTypePqzAnonAttempt::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonAttempt::lower(const std::vector<PqzAnonAttempt> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonAttempt> FfiConverterSequenceTypePqzAnonAttempt::read(RustStream &stream) {
+    std::vector<PqzAnonAttempt> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonAttempt::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonAttempt::write(RustStream &stream, const std::vector<PqzAnonAttempt> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonAttempt::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonAttempt::allocation_size(const std::vector<PqzAnonAttempt> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonAttempt::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
 std::vector<PqzAnonAuditDeposit> FfiConverterSequenceTypePqzAnonAuditDeposit::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = read(stream);
@@ -40902,6 +45030,57 @@ uint64_t FfiConverterSequenceTypePqzAnonNote::allocation_size(const std::vector<
 }
 
 
+std::vector<PqzAnonRelayer> FfiConverterSequenceTypePqzAnonRelayer::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAnonRelayer::lower(const std::vector<PqzAnonRelayer> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonRelayer> FfiConverterSequenceTypePqzAnonRelayer::read(RustStream &stream) {
+    std::vector<PqzAnonRelayer> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAnonRelayer::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAnonRelayer::write(RustStream &stream, const std::vector<PqzAnonRelayer> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAnonRelayer::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAnonRelayer::allocation_size(const std::vector<PqzAnonRelayer> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAnonRelayer::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
 std::vector<PqzAnonSpend> FfiConverterSequenceTypePqzAnonSpend::lift(RustBuffer buf) {
     auto stream = RustStream(&buf);
     auto ret = read(stream);
@@ -40998,6 +45177,57 @@ uint64_t FfiConverterSequenceTypePqzAnonVersion::allocation_size(const std::vect
 
     for (const auto &elem : val) {
         size += FfiConverterTypePqzAnonVersion::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAuditLeg> FfiConverterSequenceTypePqzAuditLeg::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequenceTypePqzAuditLeg::lower(const std::vector<PqzAuditLeg> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAuditLeg> FfiConverterSequenceTypePqzAuditLeg::read(RustStream &stream) {
+    std::vector<PqzAuditLeg> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterTypePqzAuditLeg::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequenceTypePqzAuditLeg::write(RustStream &stream, const std::vector<PqzAuditLeg> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterTypePqzAuditLeg::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequenceTypePqzAuditLeg::allocation_size(const std::vector<PqzAuditLeg> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterTypePqzAuditLeg::allocation_size(elem);
     }
 
     return size;
@@ -42987,6 +47217,57 @@ uint64_t FfiConverterSequenceEvent::allocation_size(const std::vector<Event> &va
 
     for (const auto &elem : val) {
         size += FfiConverterEvent::allocation_size(elem);
+    }
+
+    return size;
+}
+
+
+std::vector<PqzAnonOwedExit> FfiConverterSequencePqzAnonOwedExit::lift(RustBuffer buf) {
+    auto stream = RustStream(&buf);
+    auto ret = read(stream);
+
+    rustbuffer_free(buf);
+
+    return ret;
+}
+
+RustBuffer FfiConverterSequencePqzAnonOwedExit::lower(const std::vector<PqzAnonOwedExit> &val) {
+    auto buf = rustbuffer_alloc(allocation_size(val));
+    auto stream = RustStream(&buf);
+
+    write(stream, val);
+
+    return buf;
+}
+
+std::vector<PqzAnonOwedExit> FfiConverterSequencePqzAnonOwedExit::read(RustStream &stream) {
+    std::vector<PqzAnonOwedExit> ret;
+    int32_t count;
+    stream >> count;
+
+    ret.reserve(count);
+
+    for (decltype(count) i = 0; i < count; i++) {
+        ret.push_back(FfiConverterPqzAnonOwedExit::read(stream));
+    }
+
+    return ret;
+}
+
+void FfiConverterSequencePqzAnonOwedExit::write(RustStream &stream, const std::vector<PqzAnonOwedExit> &val) {
+    stream << static_cast<int32_t>(val.size());
+
+    for (const auto &elem : val) {
+        FfiConverterPqzAnonOwedExit::write(stream, elem);
+    }
+}
+
+uint64_t FfiConverterSequencePqzAnonOwedExit::allocation_size(const std::vector<PqzAnonOwedExit> &val) {
+    uint64_t size = sizeof(int32_t);
+
+    for (const auto &elem : val) {
+        size += FfiConverterPqzAnonOwedExit::allocation_size(elem);
     }
 
     return size;

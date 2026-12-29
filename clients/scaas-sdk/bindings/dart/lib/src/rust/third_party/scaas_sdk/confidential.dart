@@ -36,12 +36,471 @@ import 'tax/seller.dart';
 import 'wallet.dart';
 part 'confidential.freezed.dart';
 
-// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `PqzAnonAmount`, `PqzAnonApart`, `PqzAnonAskedSigner`, `PqzAnonAspLists`, `PqzAnonAttempt`, `PqzAnonAuditAmount`, `PqzAnonAuditDeposit`, `PqzAnonAuditLink`, `PqzAnonAuditRequest`, `PqzAnonAuditSpend`, `PqzAnonAudit`, `PqzAnonAvailability`, `PqzAnonCarrier`, `PqzAnonDepositHidden`, `PqzAnonDepositPublic`, `PqzAnonExit`, `PqzAnonHandoff`, `PqzAnonNoteState`, `PqzAnonNote`, `PqzAnonNotes`, `PqzAnonOwedBy`, `PqzAnonOwedExit`, `PqzAnonOwed`, `PqzAnonOwes`, `PqzAnonPayout`, `PqzAnonPostAspRoot`, `PqzAnonRagequitHandoff`, `PqzAnonRagequitProve`, `PqzAnonRagequitSign`, `PqzAnonRagequitTerms`, `PqzAnonRagequit`, `PqzAnonRelayer`, `PqzAnonRequestAuth`, `PqzAnonScanRequest`, `PqzAnonSpend`, `PqzAnonStepTwo`, `PqzAnonTier`, `PqzAnonVersionUse`, `PqzAnonVersion`, `PqzAnonVersions`, `PqzAnonViewExport`, `PqzAnonViewImport`, `PqzAnonViewKey`, `PqzAnonViewScope`, `PqzAnonWithdrawState`, `PqzAnonWithdraw`, `ZetherSigner`
+// These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ZetherSigner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `confidential`
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Confidential>>
 abstract class Confidential implements RustOpaqueInterface {
+  /// The link evidence kept for `req.token`: each link's proof with the words it was made over and where it landed, public data.
+  /// Asks no node. About 400 KB a link.
+  Future<Uint8List> pqzAnonAuditExport({required PqzAnonAuditRequest req});
+
+  /// [`Self::pqz_anon_audit_scan`] with the links' evidence out of `exported` in the place of the chain's history, which is not
+  /// asked for: each is verified over current state before the key is used and before it is kept. A proof made again by the
+  /// withdrawer serves as the landed one does, is shown as a `replacement`, and is never kept over the landed one. Where a link
+  /// landed is the exporter's word. `AuditExportVersion`: another form; `Argument`: no export; nothing is asked.
+  Future<PqzAnonAudit> pqzAnonAuditImport({
+    required PqzAnonAuditRequest req,
+    required List<int> exported,
+  });
+
+  /// The pool of `req.token` as its auditor sees it at a final block (PQP-0116's auditor row): every deposit and spend in order,
+  /// amounts and links read with the auditor's own PQZ keys. On an `OFFCHAIN` token a link is read only where its landed proof
+  /// verifies here; what it was verified with is kept sealed, and no later audit asks for that transaction again. A record that
+  /// is not read says why at its place. `Argument`: a key that is no UA's PQZ key, an `msig` on a token with its own key and no
+  /// opening; `TokenKeyExposureNotAccepted`: such a token without the caller's word, refused whole on its configuration;
+  /// `ReadNotAgreed`: an `msig` on an `OFFCHAIN` token whose pages no strict majority of nodes gave; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonAudit> pqzAnonAuditScan({required PqzAnonAuditRequest req});
+
+  /// Whether `token`'s pool on `chain` takes a hidden deposit now, to be shown before any funding is approved: what does not fit, or
+  /// what this build does not make, where it does not. `AnonDepositUnavailable`: no node answers the read it rests on; `GasUnquoted`; `Argument`: a token without a pool.
+  Future<PqzAnonAvailability> pqzAnonAvailability({
+    required String chain,
+    required String token,
+  });
+
+  /// A member of an `msig` attests a record its own seed built (PQP-0090, PQP-0112): off chain, for the cosigners. Without
+  /// `confirmed` nothing is signed and the answer is what to show the member; with it, the same text handed back, the attestation too.
+  /// The member alone withdraws and recovers what the record leads to, with its own seed. `CustodyAttestationRefused`, nothing
+  /// signed: a record this seed did not build, a `confirmed` that is not the text shown; `AnonTierRefused`: on a view key `from`;
+  /// `Argument`: a deposit of another `msig`, chain or token than the call's, a key `scaas-ua` does not hold.
+  Future<PqzAnonCustodyAttested> pqzAnonCustodyAttest({
+    required PqzAnonCustodyAttest req,
+    ArcPqzAnonViewKey? from,
+  });
+
+  /// A cosigner's check of an attestation before it approves the record (PQP-0116): the `msig`, its members and their keys read from
+  /// the registry at one final block, never the caller's. The answer names the attesting member, or none (the version's member is not
+  /// verified: nothing may be approved), and who can spend, recover and ragequit. On a view key `from` it reads no kept approval, so a
+  /// published request's member is not verified there. `CustodyAttestationRefused`: the signature, the member, the `msig`, the role, the
+  /// payee or the record is another than asked; `AnonTierRefused`: `approve` on a view key; `Argument`: no `msig` of that id,
+  /// `approve` of another record than a payment KEM version.
+  Future<PqzAnonCustody> pqzAnonCustodyCheck({
+    required PqzAnonCustodyCheck req,
+    ArcPqzAnonViewKey? from,
+  });
+
+  /// Confirms the dedications of `req`'s UA (PQP-0116, PQP-0126), `entries` as the user was shown them: a version the registries
+  /// list and no entry names is a shared one. `Argument`: an entry that does not hold, 1,025 of them.
+  Future<PqzAnonVersions> pqzAnonDedicationsConfirm({
+    required AnonReceiveRequest req,
+    required List<AnonDedication> entries,
+  });
+
+  /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
+  /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the
+  /// answer is `Landed`: a step 2 is never given up, and only its last block or changed terms of the token make a new proof.
+  /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
+  /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
+  /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
+  /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+  /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
+  /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
+  /// deposit loses nothing by a refusal: a step 2 has no deadline.
+  Future<PqzAnonStepTwo> pqzAnonDepositComplete({
+    required PqzAnonScanRequest req,
+    required BigInt depositNo,
+    required BigInt validUntilBlock,
+    String? ownAccount,
+    ConfirmPayerLink? ownLink,
+  });
+
+  /// Prepares step 1 of a hidden deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0091, PQP-0116). Once it
+  /// landed the note is made by [`Self::pqz_anon_deposit_complete`]. Nothing is sent on a refusal, and nothing is proved or signed
+  /// but on `AnonPayeeDepositUnfit`, `AnonBlockTooSmall` and `GasAboveTxCap`, which look at the call as it is assembled:
+  /// `SignerPathUnconfigured` (an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for),
+  /// `AnonDepositUnavailable` (its step 2 would not fit, could not be priced, or is an `OFFCHAIN` token's, which this build does not
+  /// make yet), `SubmitPathNone` (nothing takes its step 1 or its step 2: no gateway, and no own account
+  /// chosen for it by `own_steps`), `ConfirmationMissing` (`own_link` does not name that account: nothing read),
+  /// `AnonPayeeDepositUnfit`, `AnonBlockTooSmall`, those of [`Self::pqz_anon_payee_terms`], and a debit's own. An `msig`'s, each of its
+  /// members preparing the same step 1 that one of them proved: `UAPqzHolder`: it may hold no PQZ key as it stands;
+  /// `CustodyAttestationRefused`; `PreparedStale`: its nonce or its account moved past the build's; `Argument`: without what the
+  /// building member made and attested, or an amount this wallet, holding the `msig`'s PQZ key, finds another. Its slots sign the debit
+  /// and the envelope by [`crate::op::Op::member_sign`] or at `submit`, each over the attestation checked again; `PreparedStale` there
+  /// too, nothing sent, where its structure changed after a member signed.
+  Future<ArcPrepared> pqzAnonDepositHidden({required PqzAnonDepositHidden req});
+
+  /// Proves the step 1 of an `msig`'s hidden deposit on this member's wallet (PQP-0090), for its members to sign: `req.key` the
+  /// `msig`'s, `req.group` and `req.attestation` absent, `req.seed` a wallet that holds the `msig`'s PQZ key of that version. Nothing
+  /// is signed or sent. What a payment needs later is sealed into this wallet's store first. Then this member attests the deposit
+  /// ([`Self::pqz_anon_custody_attest`]), and every member, this one too, prepares it with [`Self::pqz_anon_deposit_hidden`] over the same
+  /// fields, this answer and the attestation. `ConfirmationMissing`, before any read, until the person was told (`told`) that this
+  /// wallet's seed alone holds and recovers the note's opening and alone spends a deposit for the `msig` itself. `AnonTierRefused`: on a
+  /// view key `from`; `UAPqzHolder`; `Argument`: a key that is no `msig`'s, a wallet without its PQZ key; the reads' refusals of
+  /// [`Self::pqz_anon_deposit_hidden`].
+  Future<PqzAnonGroupDepositHidden> pqzAnonDepositHiddenPropose({
+    required PqzAnonDepositHidden req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  });
+
+  /// Prepares a public deposit into the PQZ pool for a request, a payee's UA alone or oneself (PQP-0024, PQP-0116). `Argument`:
+  /// a payee without its confirmed terms or with others than they are now, a key that is neither a UA's own nor an `msig`, an `msig`'s
+  /// deposit without what its building member made and attested; the refusals of [`Self::pqz_anon_payee_terms`]; at `submit`,
+  /// `SubmitPathNone`: no gateway lists the entry and no payer is given. An `msig`'s, each of its members preparing the same deposit:
+  /// `UAPqzHolder`: it may hold no PQZ key as it stands; `CustodyAttestationRefused`; `PreparedStale`: its nonce moved past the build's.
+  /// Its slots sign by [`Op::member_sign`] or at `submit`, each over the attestation checked again; `PreparedStale` there too, nothing
+  /// sent, where its structure changed after a member signed.
+  Future<ArcPrepared> pqzAnonDepositPublic({required PqzAnonDepositPublic req});
+
+  /// Builds an `msig`'s public deposit on this member's wallet (PQP-0090), for its members to sign: `req.key` the `msig`'s,
+  /// `req.group` and `req.attestation` absent. Nothing is signed or sent. What a payment needs later is sealed into this wallet's
+  /// store first. Then this member attests the deposit ([`Self::pqz_anon_custody_attest`]), and every member, this one too, prepares it
+  /// with [`Self::pqz_anon_deposit_public`] over the same fields, this answer and the attestation. `ConfirmationMissing`, before any
+  /// read, until the person was told (`told`) that this wallet's seed alone holds and recovers the note's opening and alone spends a
+  /// deposit for the `msig` itself. `AnonTierRefused`: on a view key `from`; `UAPqzHolder`; `Argument`: a key that is no `msig`'s; the
+  /// refusals of [`Self::pqz_anon_payee_terms`].
+  Future<PqzAnonGroupDepositPublic> pqzAnonDepositPublicPropose({
+    required PqzAnonDepositPublic req,
+    required bool told,
+    ArcPqzAnonViewKey? from,
+  });
+
+  /// Takes a replacement opening the payer sent again off chain (PQP-0039; `opening`: PQP-0115's resend form as JSON text) on
+  /// the spend handle, held to the canonical words of its place in a scan of `req`: the note merged with what the scans hold.
+  /// `OpeningRefused`: nothing of it kept, and no node told; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonNote> pqzAnonImportOpening({
+    required PqzAnonScanRequest req,
+    required String opening,
+  });
+
+  /// Finds the landed link of the own spend under `nullifier` (a scan's) and shows it; [`PqzAnonLinkReview::prove`] then makes another
+  /// valid proof of it for the auditor of its epoch, whose evidence of it is lost (PFS-0030). It runs a scan and asks nothing else:
+  /// a wallet restored from its seed needs nothing more. `Argument`, nothing proved: no such spend of this wallet in the scan (a note
+  /// whose opening came off chain and was not imported again after a restore among them), a link that has not landed
+  /// ([`Self::pqz_anon_withdraw_owed`]'s), a `PRECOMPILE` token; else [`Self::pqz_anon_scan`]'s errors.
+  Future<PqzAnonLinkAgain> pqzAnonLinkProof({
+    required PqzAnonScanRequest req,
+    required String nullifier,
+  });
+
+  /// The notes and their states as the last scan kept them; asks no node. `req.asp` is not taken here. `PoolIndexRefused`: scan
+  /// again.
+  Future<PqzAnonNotes> pqzAnonNotes({required PqzAnonScanRequest req});
+
+  /// The terms of `payee` for `token`'s PQZ pool on `chain`, for the person to confirm (PQP-0114). `AnonRequestForeign`,
+  /// `KemHashMismatch`, `AnonRequestNone`, `AnonRequestUnverified`.
+  Future<AnonPayeeTerms> pqzAnonPayeeTerms({
+    required String chain,
+    required String token,
+    required AnonPayee payee,
+  });
+
+  /// Plans the publication of the payment KEM version `req.version` (PQP-0116), dedicated to `req.token` or shared: version 1 first
+  /// on a UA without it; with a published or pending request of the token under another version, its republication. Nothing is
+  /// signed. `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `KemKeyNotOwn`, `SubmitPathNone`, `WalletLocked`, a read's failure.
+  Future<ArcAnonReceive> pqzAnonPublishKem({required AnonReceiveRequest req});
+
+  /// Plans the registry's `setPaymentRequest`: as [`Self::pqz_anon_request`], the request signed and landed on the registry, from
+  /// which anyone pays the UA by its id alone. Note-only.
+  Future<ArcAnonReceive> pqzAnonPublishRequest({
+    required AnonReceiveRequest req,
+  });
+
+  /// `payee`'s latest published request for `token`, verified, as PQP-0092's named fields in JSON text. `AnonRequestNone`,
+  /// `AnonRequestUnverified`, `KemHashMismatch`; a read's failure.
+  Future<String> pqzAnonPublishedRequest({
+    required String chain,
+    required String payee,
+    required String token,
+  });
+
+  /// Prepares the ragequit of an own note (PQP-0030, PQP-0116), its whole live value to the account that deposited it, public or as a
+  /// credit; proved here once the scan is done and signed at `submit`. Under `CREATOR` a note passed on too. `Argument`: no such live
+  /// note, one another deposited (its exit is the cooperative one), another `value` than the note's, a key that is not the scan's UA's;
+  /// `UAPqzHolder`: an `msig` that may hold no PQZ key as it stands; `GasAboveTxCap`, on an `OFFCHAIN` token `AnonExitUnfit`: this
+  /// payout does not fit a transaction for this key, told before the pages are read; the public one is a call of its own that nothing starts; `SignerPathUnconfigured`,
+  /// `NoFittingPath`: no verdict of an `OFFCHAIN` token's verifier can be asked, or the chain takes none; a hidden one refused so may
+  /// still go as the public one; `GasUnquoted`: no figure prices a hidden one. `SubmitPathNone`, nothing proved: no gateway lists the
+  /// entry and `own_account` names no account; `ConfirmationMissing`, nothing read: `own_link` does not name that account.
+  Future<ArcPrepared> pqzAnonRagequit({required PqzAnonRagequit req});
+
+  /// The owner's half of a cooperative exit: the proof that gives the whole note, publicly, to the depositor it came from, for that
+  /// depositor to sign. `confirmed` is what the owner was shown; any other terms are `Argument`, nothing proved.
+  Future<PqzAnonRagequitHandoff> pqzAnonRagequitProve({
+    required PqzAnonRagequitProve req,
+  });
+
+  /// The depositor's half: the owner's handoff, held to the token's state, the depositor's own terms and its proof before a key is
+  /// used, as an operation the depositor signs at `submit`. `HandoffMismatch`: any of them differs.
+  Future<ArcPrepared> pqzAnonRagequitSign({required PqzAnonRagequitSign req});
+
+  /// The next step of the owed call `group` as a plan to show and submit; `None`: it waits still, or its write ended without a
+  /// record and nothing is owed any more.
+  Future<ArcAnonReceive?> pqzAnonReceiveNext({
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  /// The calls of `req`'s UA whose later steps wait; reads nothing from the chain.
+  Future<List<AnonOwed>> pqzAnonReceiveOwed({required AnonReceiveRequest req});
+
+  /// The quote of the registry write the plan's first step sends; `None`: the step sends nothing.
+  Future<SubmitQuote?> pqzAnonReceiveQuote({required ArcAnonReceive plan});
+
+  /// The next step of the owed call `group` signed and sent on the confirmation this process holds from the call's own submit (an
+  /// unlock within the session). `ConfirmationMissing`: after a restart, the step is planned by [`Self::pqz_anon_receive_next`],
+  /// shown and confirmed again.
+  Future<AnonReceived?> pqzAnonReceiveResume({
+    required AnonReceiveRequest req,
+    required String group,
+  });
+
+  /// Signs and sends the plan's first step, `terms` the plan's own as the user confirmed them; the later steps are owed under
+  /// [`AnonReceived::owed`]. `ConfirmationMissing`: other terms; `PreparedUnknown`: the steps changed since the plan was shown, it
+  /// was submitted before, or it is another pool's.
+  Future<AnonReceived> pqzAnonReceiveSubmit({
+    required ArcAnonReceive plan,
+    SubmitQuote? quote,
+    required List<AnonReceiveTerm> terms,
+  });
+
+  /// [`Self::pqz_anon_scan`] of the whole pool from position 0, whatever the store holds: the requests of a fresh wallet, from
+  /// the source any scan would take. For an auditor's UA the audit's next scan goes on from it. The user's own call alone: the
+  /// SDK never starts, schedules or offers it, and an app must not offer it from a line's state, least of all from `Waiting`.
+  /// Its source learns that this UA read everything again; one that served a false word learns that it did not read, one answer
+  /// a call, and answers the same again. The remedy for a line that waits is `strict_majority` or another list of nodes
+  /// (PQP-0117, ARCH-POS-0013). A received note kept by an earlier scan that this whole read proves to be none of the pool's is
+  /// dropped, by this call alone; a replacement opening taken earlier is kept. An imported view handle has no such call. The same
+  /// errors.
+  Future<PqzAnonNotes> pqzAnonReplay({required PqzAnonScanRequest req});
+
+  /// Plans a payment request under `req.version`: the versions missing first, then the request itself, issued by the submit of its
+  /// step once its version's record is final. As [`Self::pqz_anon_publish_kem`]; `Argument`: a `k` no longer unused;
+  /// `PayoutBundleNotCurrent`: `req.hidden_payout` on a UA without a key at the token's scope.
+  Future<ArcAnonReceive> pqzAnonRequest({required AnonReceiveRequest req});
+
+  /// Authorizes the verifier request of an own hidden deposit's step 2 that a submitter holds as a job without one (`handoff`, off
+  /// the node; PQP-0104), for `req.signer`, the depositor: the five fields the submitter attaches. No job is read or sent here and
+  /// no amount leaves the wallet. Scan first: the deposit is the last scan's.
+  ///
+  /// `HandoffMismatch`: a deposit that is not this UA's hidden one still without its step 2, another leaf, statement, hash, verifier
+  /// or epoch; `ProofNotValid`: a proof longer than the relation's or that fails; `VerdictRefused`: the signers' limits leave no
+  /// time; `RecipientUnverified`: a token without a verifier; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet;
+  /// `Argument`: no signer, or one that is no single key. Nothing is signed then, and a refusal is this call's caller's alone.
+  Future<PqzAnonRequestAuth> pqzAnonRequestAuth({
+    required PqzAnonScanRequest req,
+    required PqzAnonHandoff handoff,
+  });
+
+  /// The opening of an own payment sealed once more to the request it paid (PQP-0039), PQP-0115's resend form as JSON text, for
+  /// any channel off chain: the payee takes it by [`Self::pqz_anon_import_opening`]. `at` is the payment by its delivery's
+  /// position, `Leaf`, a deposit's or a passed change's; a deposit by its number, `Deposit`, the only name of one still in the
+  /// sink. Scan first: the words are the last scan's. Nothing is asked of a node and nothing sent.
+  ///
+  /// `Argument`: no payment of this wallet there as of that scan, a payee that has spent it since among them; one whose request
+  /// this wallet does not hold (paid from another device, or before a restore), or whose terms do not rebuild the words there.
+  /// `WalletLocked`, `ChainUnknown`, `PoolIndexRefused`: scan again.
+  Future<String> pqzAnonResendOpening({
+    required PqzAnonScanRequest req,
+    required PqzAnonNoteId at,
+  });
+
+  /// Scans the PQZ pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (PQP-0116's scanning
+  /// row, PQP-0092): the notes and their states (PQP-0117). `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`,
+  /// `TokenUncatalogued`, `Argument` (no pool, or a UA with more than 2,048 payment KEM versions), `AbiMismatch` (a registry
+  /// without the rotation lists), a read's failure: the scan then keeps how far it came, and the next goes on from there. A
+  /// refused index of the kept records (`PoolIndexRefused` to every other call) is written again here from the chain.
+  ///
+  /// Under the default failover an answer is one node's alone, and one that lies consistently (false leaves under its own false
+  /// root) can hide a note; under `strict_majority` a lying minority cannot (ARCH-POS-0015).
+  Future<PqzAnonNotes> pqzAnonScan({required PqzAnonScanRequest req});
+
+  /// The person saw the changes [`Self::pqz_anon_tax_reread`] returned with `confirm`.
+  Future<void> pqzAnonTaxConfirm({
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    required String confirm,
+  });
+
+  /// The next transaction of a taxed payment whose step A was sent: its link, then its taxed step B, one a call, until `Landed`. Built
+  /// from what was kept and confirmed, with no read that names a party and no second question; what changed is shown and waits.
+  ///
+  /// `TaxReadUnconfirmed`: the kept read does not serve (another auditor in force when step A landed, a key the scan saw replaced, a
+  /// refusal that names a value): [`Self::pqz_anon_tax_reread`], then this call again; or nothing kept says what was confirmed: this
+  /// call with `terms`. `NoFreeRelayer`: the confirmed relayer holds an attempt that can still land, with the block after it; `by` names
+  /// another sender, which is shown first. `Argument`: no such spend of this wallet, or another seller's; the names of the tax rule for `terms` that are
+  /// not the amount step A holds (`POOL_TAX_SUM`).
+  Future<PqzAnonTaxNext> pqzAnonTaxContinue({required PqzAnonTaxContinue req});
+
+  /// Builds the transaction `review` is of, once the person confirmed every field of it: step A, or a taxed step B that was shown
+  /// again. No read is made. `one_deposit`: the person confirmed on its own that the payment shows, or may show, which deposit paid
+  /// ([`PqzAnonTaxReview::one_deposit`]); `ConfirmationMissing` without it, and the review still serves. Else it serves this one call:
+  /// `Argument` on a second. `VerdictRefused`: a token of the off-chain verifier, nothing proved.
+  Future<ArcPrepared> pqzAnonTaxPay({
+    required ArcPqzAnonTaxReview review,
+    required bool oneDeposit,
+  });
+
+  /// Reads the seller's side of the payment `payment` to `payee` anew, or a new relayer's fee account `fee_payee` alone, as
+  /// [`Self::pqz_tax_reread`] does for a balance: what changed is returned and waits for [`Self::pqz_anon_tax_confirm`].
+  /// `TAX_READ_UNVERIFIED`: an answer older than the last scan.
+  Future<PqzTaxReread> pqzAnonTaxReread({
+    required PqzAnonScanRequest scan,
+    required String payment,
+    required String payee,
+    String? feePayee,
+  });
+
+  /// Everything of a taxed payment from a note of the PQZ pool that is decided before the person confirms it (PPX-0030, PPX-0060).
+  /// The seller's side is read once under `payment` and kept, sealed; every other read is a withdraw's and names no party. Every
+  /// transaction is held to the chain's limits first. Nothing is encrypted, proved or sent.
+  ///
+  /// A withdraw's refusals ([`Self::pqz_anon_withdraw`]); the names of the tax rule, of the invoice and of the read (`TAX_…`, `PAY_…`,
+  /// `Qr…`); `TX_EXCEEDS_CHAIN_LIMIT` with what fits; `GasUnquoted`: the chain's rows do not price the payment's form, and after step A
+  /// nothing takes the amount back; `PayIdPaid` until the person saw the operations it names; `TaxReadUnconfirmed`: a new read waits, or a
+  /// refusal named a value of the kept one ([`Self::pqz_anon_tax_reread`]); `LaneCommitted`: a step A of the payment from another note
+  /// may still land; `Argument`: a token whose hidden payout takes no step A, a fee beside the own account.
+  Future<ArcPqzAnonTaxReview> pqzAnonTaxReview({required PqzAnonTaxPay req});
+
+  /// What each payment KEM version of `req`'s UA is for on `req.chain`, and the payment notice of `req.token`.
+  Future<PqzAnonVersions> pqzAnonVersions({required AnonReceiveRequest req});
+
+  /// [`Self::pqz_anon_dedications_confirm`] on an imported handle: the entries are held to what its key carried, nothing is kept and
+  /// no version's use changes.
+  Future<void> pqzAnonViewDedicationsConfirm({
+    required ArcPqzAnonViewKey view,
+    required List<AnonDedication> entries,
+  });
+
+  /// [`Self::pqz_anon_import_opening`] on an imported handle.
+  Future<PqzAnonNote> pqzAnonViewImportOpening({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required String opening,
+  });
+
+  /// The user compared `check`, the import's, with what the exporting device showed. Kept with the handle, for the same bytes imported
+  /// again too. `Argument`: another value, nothing kept.
+  Future<void> pqzAnonViewKeyCheckConfirm({
+    required ArcPqzAnonViewKey view,
+    required String check,
+  });
+
+  /// The view key's bytes once the user confirmed `check`, the one [`Self::pqz_anon_view_key_terms`] answered (`Argument`: another,
+  /// or a key that changed since); else that call's errors.
+  Future<ArcSecretBytes> pqzAnonViewKeyExport({
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+    required String check,
+  });
+
+  /// Imports a view key as `scope` names it. `ConfirmationMissing`, before any read, until the user was shown
+  /// [`Self::pqz_anon_view_key_import_notice`] (`told`). `Argument`, nothing kept: the bytes are not that key, or the registry
+  /// holds no version of it. The handle scans and reads; it issues and exports once
+  /// [`Self::pqz_anon_view_key_check_confirm`] was called for these bytes.
+  Future<ArcPqzAnonViewKey> pqzAnonViewKeyImport({
+    required ArcSecretBytes bytes,
+    required PqzAnonViewScope scope,
+    required bool told,
+  });
+
+  /// The notice to show before an import of `scope`, and before it alone: the nodes learn which UA this device watches. Asks nothing.
+  Future<String> pqzAnonViewKeyImportNotice({required PqzAnonViewScope scope});
+
+  /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
+  /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,
+  /// `ViewKeyCheckUnconfirmed`, `KemDedicationsUnconfirmed`; a shared or a full key's own read of the registry, whose failure
+  /// exports nothing.
+  Future<PqzAnonViewExport> pqzAnonViewKeyTerms({
+    required PqzAnonViewScope scope,
+    ArcPqzAnonViewKey? from,
+  });
+
+  /// [`Self::pqz_anon_notes`] on an imported handle.
+  Future<PqzAnonNotes> pqzAnonViewNotes({
+    required ArcPqzAnonViewKey view,
+    required String token,
+  });
+
+  /// A payment request of the pool of `token` under `version`, issued by the imported handle `view` (PQP-0126), as PQP-0092's named
+  /// fields in JSON text. `ViewKeyCheckUnconfirmed`, `KemVersionDedicated`, `KemDedicationsUnconfirmed`, `AnonTierRefused`: a version
+  /// is to be published first; `Argument`: a `k` no longer unused.
+  Future<String> pqzAnonViewRequest({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    required BigInt version,
+    int? k,
+    required bool hiddenPayout,
+  });
+
+  /// [`Self::pqz_anon_scan`] of the pool of `token` on an imported handle: a full one's notes as watched, an incoming one's
+  /// received notes.
+  Future<PqzAnonNotes> pqzAnonViewScan({
+    required ArcPqzAnonViewKey view,
+    required String token,
+    PqzAnonAspLists? asp,
+  });
+
+  /// Prepares the first spend of a withdraw (PQP-0116), proved here for the one relayer the caller names once every read is made. A
+  /// hidden payout of a two-step token, and any on a token with the auditor link, owes later transactions: they are priced first.
+  /// `Argument`: no such live note of this wallet, a label with no path at the head, an amount the note does not cover, a chosen
+  /// change that is not what is left, a change payee without `CREATOR`; `AnonContinuationUnfit`, `PayoutBundleRequired`,
+  /// `SignerPathUnconfigured`, `NoFittingPath` (an `OFFCHAIN` token no signer of whose verifier, or too few, can be asked, or whose
+  /// verdict the chain would not take), `GasAboveTxCap` (told before the pages are read),
+  /// `PayoutBundleMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `SubmitPathNone`, `ConfirmationMissing`: nothing is proved.
+  Future<ArcPrepared> pqzAnonWithdraw({required PqzAnonWithdraw req});
+
+  /// Prepares the next attempt of the withdraw `op` is an attempt of (PQP-0092, PQP-0093): what was confirmed and kept with it, proved
+  /// again at the head for `by`, or without one for the next relayer of the list that holds no attempt of it which can still land, one it
+  /// refused among them; its relayer and fees in the review beside every earlier attempt that can still land. `NoFreeRelayer`: every one
+  /// holds one, with the first block at which one is free; `Argument`: a job of it read `dead`, it ended (a new withdraw is a new call),
+  /// or the new fees do not leave a chosen change ([`crate::op::Op::revise`]); `WalletLocked`: the wallet's pool was not opened in this
+  /// session. In each of them nothing is proved or posted.
+  Future<ArcPrepared> pqzAnonWithdrawNext({
+    required String op,
+    PqzAnonCarrier? by,
+  });
+
+  /// Prepares what the own spend under `nullifier` (a scan's, or a sent withdraw's) still owes: its auditor link, then its step B, one a
+  /// call, until the answer is `Landed` (PQP-0092). A wallet restored from its seed needs nothing but a scan before it. A continuation
+  /// is an obligation: a job that read `dead`, an expired attempt or a rotated key only makes the next call prove it again.
+  /// `Argument`: no such spend of this wallet, or a last block below the first spend's by less than its relayer's margin;
+  /// `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an endpoint for;
+  /// `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs; `GasAboveTxCap`: its
+  /// transaction is above a cap of the chain; it stays owed by either, told before a note is read; `NoFreeRelayer`; `ConfirmationMissing`: an account of the person's own without the display, or the plain step B of a taxed payment
+  /// ([`Confidential::pqz_anon_tax_continue`] finishes one).
+  Future<PqzAnonOwed> pqzAnonWithdrawOwed({
+    required PqzAnonScanRequest req,
+    required String nullifier,
+    required PqzAnonOwedBy by,
+    required BigInt validBlocks,
+  });
+
+  /// The relayers a withdraw from `token`'s PQZ pool may go through, each with its fees for the payout's form (`hidden`: a hidden
+  /// one), for the person to confirm (PQP-0116's Change of 2026-12-09). `SubmitPathNone`: none.
+  Future<List<PqzAnonRelayer>> pqzAnonWithdrawRelayers({
+    required PqzAnonScanRequest req,
+    required bool hidden,
+  });
+
+  /// The withdraw `op` is a transaction of, over all its attempts: told from the pool's records at the final block; what a gateway
+  /// reports stands beside it and ends nothing. `Argument`: no withdraw.
+  Future<PqzAnonWithdrawState> pqzAnonWithdrawState({required String op});
+
+  /// The entry that `from_ua` made at its send counter `send_counter`, as the auditor it records reads it, at the chain profile's
+  /// final block: what it is, who it pays, each leg's amount, or that its copy is unreadable, and a taxed payment's class,
+  /// parties, `payId` and, on a token with the opening, its reference. It makes no opening for a third party.
+  /// `Argument`: no such entry at that block, one without an auditor's copy, one recorded to another auditor or to an auditor of
+  /// the token's list, words that do not hold together, a signer that is no UA's PQZ key; `LegKeyMismatch`: the key registered for
+  /// the auditor at the entry's version is not this seed's; `TokenKeyExposureNotAccepted`: a token with its own key and no opening,
+  /// asked without `accept_token_key_exposure`; `TokenUncatalogued`: no PQZ token of the chain profile's factory;
+  /// `ChainProfileMismatch`: the token's code names another chain; `PqzSetMismatch`; the pool's codes. Nothing is decrypted before
+  /// a refusal.
+  Future<PqzAuditRead> pqzAuditRead({required PqzAuditReadRequest r});
+
   /// The holder's PQZ balance on `token` (spec §9.2, §9.4): the words read at the chain profile's final block under R1 to R7, then
   /// decrypted by the facade; the amount goes to the caller only. A word set the facade refuses is `Argument` and nothing is
   /// read again. `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`, `TokenUncatalogued`, `PqzSetMismatch`, `LegKeyMismatch`,
@@ -799,12 +1258,2558 @@ class PqzAccountOp {
 }
 
 @freezed
+sealed class PqzAnonAmount with _$PqzAnonAmount {
+  const PqzAnonAmount._();
+
+  const factory PqzAnonAmount.value({required String amount}) =
+      PqzAnonAmount_Value;
+  const factory PqzAnonAmount.unknown() = PqzAnonAmount_Unknown;
+  const factory PqzAnonAmount.unverified({required String amount}) =
+      PqzAnonAmount_Unverified;
+}
+
+/// Why a note is held apart, never swept with others and never counted (PQP-0093).
+enum PqzAnonApart {
+  /// it pays no request this handle issued
+  unrequested,
+
+  /// its nullifier is that of another note shown here: one spend ends both
+  duplicateNullifier,
+}
+
+/// A signer the submitter will ask, with the limits its operator gave (VS-0004).
+class PqzAnonAskedSigner {
+  /// `0x` + 64 hex
+  final String ua;
+  final BigInt requestMaxSecs;
+  final BigInt validMaxSecs;
+
+  const PqzAnonAskedSigner({
+    required this.ua,
+    required this.requestMaxSecs,
+    required this.validMaxSecs,
+  });
+
+  @override
+  int get hashCode =>
+      ua.hashCode ^ requestMaxSecs.hashCode ^ validMaxSecs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAskedSigner &&
+          runtimeType == other.runtimeType &&
+          ua == other.ua &&
+          requestMaxSecs == other.requestMaxSecs &&
+          validMaxSecs == other.validMaxSecs;
+}
+
+/// The posted ASP roots' leaf lists a caller hands a scan (`NAMED_ASP`; PQP-0038, PQP-0092): the SDK fetches none.
+class PqzAnonAspLists {
+  /// the most bytes a list may have, checked before any is parsed
+  final BigInt limit;
+
+  /// each list whole, `0x` + hex of its records `u32be(position) ‖ label`, a label of 64 bytes
+  final List<String> lists;
+
+  const PqzAnonAspLists({required this.limit, required this.lists});
+
+  @override
+  int get hashCode => limit.hashCode ^ lists.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAspLists &&
+          runtimeType == other.runtimeType &&
+          limit == other.limit &&
+          lists == other.lists;
+}
+
+/// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+class PqzAnonAttempt {
+  /// the operation id its `submit` answered
+  final String op;
+
+  /// the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+  final String entry;
+
+  /// by a chain fact alone: whatever its relayer answers, it may land until its last block
+  final OpState state;
+
+  /// `0x` + 40 hex; none: a continuation anyone may send
+  final String? relayer;
+  final String fee;
+  final BigInt? validUntilBlock;
+
+  /// what its gateway reports of the job, its words: a hint that ends nothing
+  final String? job;
+  final String? jobReason;
+
+  /// the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+  final String? amount;
+  final String? change;
+
+  const PqzAnonAttempt({
+    required this.op,
+    required this.entry,
+    required this.state,
+    this.relayer,
+    required this.fee,
+    this.validUntilBlock,
+    this.job,
+    this.jobReason,
+    this.amount,
+    this.change,
+  });
+
+  @override
+  int get hashCode =>
+      op.hashCode ^
+      entry.hashCode ^
+      state.hashCode ^
+      relayer.hashCode ^
+      fee.hashCode ^
+      validUntilBlock.hashCode ^
+      job.hashCode ^
+      jobReason.hashCode ^
+      amount.hashCode ^
+      change.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAttempt &&
+          runtimeType == other.runtimeType &&
+          op == other.op &&
+          entry == other.entry &&
+          state == other.state &&
+          relayer == other.relayer &&
+          fee == other.fee &&
+          validUntilBlock == other.validUntilBlock &&
+          job == other.job &&
+          jobReason == other.jobReason &&
+          amount == other.amount &&
+          change == other.change;
+}
+
+/// What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
+class PqzAnonAudit {
+  /// the final block the pages were read at
+  final BigInt block;
+  final List<PqzAnonAuditDeposit> deposits;
+  final List<PqzAnonAuditSpend> spends;
+
+  /// what the key this audit used is exposed to, where the caller had to accept it
+  final String? keyExposure;
+
+  const PqzAnonAudit({
+    required this.block,
+    required this.deposits,
+    required this.spends,
+    this.keyExposure,
+  });
+
+  @override
+  int get hashCode =>
+      block.hashCode ^
+      deposits.hashCode ^
+      spends.hashCode ^
+      keyExposure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAudit &&
+          runtimeType == other.runtimeType &&
+          block == other.block &&
+          deposits == other.deposits &&
+          spends == other.spends &&
+          keyExposure == other.keyExposure;
+}
+
+@freezed
+sealed class PqzAnonAuditAmount with _$PqzAnonAuditAmount {
+  const PqzAnonAuditAmount._();
+
+  /// public on chain
+  const factory PqzAnonAuditAmount.public({required String amount}) =
+      PqzAnonAuditAmount_Public;
+
+  /// the auditor's copy, a genuine 0 too
+  const factory PqzAnonAuditAmount.value({required String amount}) =
+      PqzAnonAuditAmount_Value;
+
+  /// the record has no copy for an auditor
+  const factory PqzAnonAuditAmount.absent() = PqzAnonAuditAmount_Absent;
+
+  /// a withdraw's first step, not paid yet: its amount is in no ciphertext so far
+  const factory PqzAnonAuditAmount.pending() = PqzAnonAuditAmount_Pending;
+
+  /// another epoch's auditor's, or under a key of this UA that is not this wallet's; also a key that no source gave yet, which the
+  /// next audit asks for again
+  const factory PqzAnonAuditAmount.notThisKey() = PqzAnonAuditAmount_NotThisKey;
+
+  /// a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+  /// to none; and the payment's public words with its reference
+  const factory PqzAnonAuditAmount.taxed({
+    required List<PqzAuditLeg> legs,
+    required PqzAuditTax tax,
+  }) = PqzAnonAuditAmount_Taxed;
+
+  /// this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
+  const factory PqzAnonAuditAmount.refused() = PqzAnonAuditAmount_Refused;
+}
+
+/// A deposit at its number.
+class PqzAnonAuditDeposit {
+  final BigInt depositNo;
+
+  /// `0x` + 64 hex
+  final String depositor;
+
+  /// none: in the sink still
+  final int? leafIndex;
+  final bool excluded;
+
+  /// the reference its exclusion was made with; `None`: not excluded
+  final String? excludeRef;
+  final PqzAnonAuditAmount amount;
+
+  const PqzAnonAuditDeposit({
+    required this.depositNo,
+    required this.depositor,
+    this.leafIndex,
+    required this.excluded,
+    this.excludeRef,
+    required this.amount,
+  });
+
+  @override
+  int get hashCode =>
+      depositNo.hashCode ^
+      depositor.hashCode ^
+      leafIndex.hashCode ^
+      excluded.hashCode ^
+      excludeRef.hashCode ^
+      amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAuditDeposit &&
+          runtimeType == other.runtimeType &&
+          depositNo == other.depositNo &&
+          depositor == other.depositor &&
+          leafIndex == other.leafIndex &&
+          excluded == other.excluded &&
+          excludeRef == other.excludeRef &&
+          amount == other.amount;
+}
+
+@freezed
+sealed class PqzAnonAuditLink with _$PqzAnonAuditLink {
+  const PqzAnonAuditLink._();
+
+  /// the deposit the spend is of. `replacement`: read from another valid proof than the one the link landed with, one the
+  /// withdrawer made again (PFS-0031); `false` on a `PRECOMPILE` token, whose link needs none
+  const factory PqzAnonAuditLink.deposit({
+    required BigInt depositNo,
+    required bool replacement,
+  }) = PqzAnonAuditLink_Deposit;
+
+  /// the spend has no link
+  const factory PqzAnonAuditLink.absent() = PqzAnonAuditLink_Absent;
+
+  /// owed, not landed
+  const factory PqzAnonAuditLink.pending() = PqzAnonAuditLink_Pending;
+
+  /// as [`PqzAnonAuditAmount::NotThisKey`]
+  const factory PqzAnonAuditLink.notThisKey() = PqzAnonAuditLink_NotThisKey;
+
+  /// unread: no node of the list serves the link's transaction. No misconduct: another node may
+  const factory PqzAnonAuditLink.historyUnavailable() =
+      PqzAnonAuditLink_HistoryUnavailable;
+
+  /// unread: the evidence is not shown to be the landed transaction's own. No misconduct: another source may serve it
+  const factory PqzAnonAuditLink.mismatched() = PqzAnonAuditLink_Mismatched;
+
+  /// unread, and a report of misconduct (PFS-0031): the proof the link landed with does not verify over current state, for the
+  /// very statement that `verifier`, the token's at the link's epoch, signed its verdict over
+  const factory PqzAnonAuditLink.landedProofRefused({
+    /// the record's
+    required String proofHash,
+    required String statementHash,
+    required String verifier,
+    required int pqzVerifierEpoch,
+
+    /// the landing transaction and its block
+    required String tx,
+    required BigInt block,
+  }) = PqzAnonAuditLink_LandedProofRefused;
+
+  /// the words are this auditor's and are none a link lands with: on a `PRECOMPILE` token the ciphertext does not open to a deposit
+  /// number, on an `OFFCHAIN` token the record holds no proof hash (the key was not used)
+  const factory PqzAnonAuditLink.refused() = PqzAnonAuditLink_Refused;
+}
+
+/// The auditor's read of one pool.
+class PqzAnonAuditRequest {
+  /// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+  /// `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
+  final KeyRef signer;
+  final String chain;
+
+  /// `0x` + 40 hex
+  final String token;
+
+  /// on an `OFFCHAIN` token: the block its link transactions are looked for from, the token's first one, or a later one where
+  /// the evidence of every link before it is kept
+  final BigInt fromBlock;
+
+  /// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+  /// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+  /// nothing on another token
+  final bool acceptTokenKeyExposure;
+
+  const PqzAnonAuditRequest({
+    required this.signer,
+    required this.chain,
+    required this.token,
+    required this.fromBlock,
+    required this.acceptTokenKeyExposure,
+  });
+
+  @override
+  int get hashCode =>
+      signer.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      fromBlock.hashCode ^
+      acceptTokenKeyExposure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAuditRequest &&
+          runtimeType == other.runtimeType &&
+          signer == other.signer &&
+          chain == other.chain &&
+          token == other.token &&
+          fromBlock == other.fromBlock &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
+}
+
+/// A spend, in the order of the pool's log.
+class PqzAnonAuditSpend {
+  /// its nullifier's hash, `0x` + 64 hex
+  final String nullifierKey;
+
+  /// 1 a withdraw, 2 a ragequit, 3 a withdraw in two steps
+  final int kind;
+
+  /// who is paid, `0x` + 64 hex; none: a ragequit, which pays its depositor
+  final String? recipient;
+
+  /// the token fee, decimal
+  final String fee;
+  final PqzAnonAuditAmount amount;
+  final PqzAnonAuditLink link;
+
+  const PqzAnonAuditSpend({
+    required this.nullifierKey,
+    required this.kind,
+    this.recipient,
+    required this.fee,
+    required this.amount,
+    required this.link,
+  });
+
+  @override
+  int get hashCode =>
+      nullifierKey.hashCode ^
+      kind.hashCode ^
+      recipient.hashCode ^
+      fee.hashCode ^
+      amount.hashCode ^
+      link.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAuditSpend &&
+          runtimeType == other.runtimeType &&
+          nullifierKey == other.nullifierKey &&
+          kind == other.kind &&
+          recipient == other.recipient &&
+          fee == other.fee &&
+          amount == other.amount &&
+          link == other.link;
+}
+
+/// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+class PqzAnonAvailability {
+  final bool available;
+
+  /// the continuation that does not fit
+  final String? entry;
+
+  /// where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+  final int? quorum;
+
+  /// no signer list the token accepts is reached from this configuration
+  final bool unreached;
+
+  const PqzAnonAvailability({
+    required this.available,
+    this.entry,
+    this.quorum,
+    required this.unreached,
+  });
+
+  @override
+  int get hashCode =>
+      available.hashCode ^
+      entry.hashCode ^
+      quorum.hashCode ^
+      unreached.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonAvailability &&
+          runtimeType == other.runtimeType &&
+          available == other.available &&
+          entry == other.entry &&
+          quorum == other.quorum &&
+          unreached == other.unreached;
+}
+
+@freezed
+sealed class PqzAnonCarrier with _$PqzAnonCarrier {
+  const PqzAnonCarrier._();
+
+  /// one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+  const factory PqzAnonCarrier.relayer({required PqzAnonRelayer relayer}) =
+      PqzAnonCarrier_Relayer;
+
+  /// the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+  const factory PqzAnonCarrier.own({
+    required String account,
+    required bool linked,
+    String? feeB,
+    String? feeL,
+  }) = PqzAnonCarrier_Own;
+}
+
+/// Who a verified role lets do what.
+enum PqzAnonCustodian {
+  /// the attested member alone, with its own seed
+  member,
+
+  /// the payee of the deposit
+  payee,
+
+  /// the `msig`, by its threshold
+  group,
+
+  /// the record is no deposit
+  nobody,
+}
+
+/// What a cosigner is shown before it approves.
+class PqzAnonCustody {
+  final int role;
+
+  /// `None`: the version's member is not verified, and nothing is approved by default
+  final String? member;
+
+  /// of a deposit: the payee the member attested; none: the group itself
+  final String? payee;
+  final PqzAnonCustodian spends;
+  final PqzAnonCustodian recovers;
+  final PqzAnonCustodian ragequits;
+
+  const PqzAnonCustody({
+    required this.role,
+    this.member,
+    this.payee,
+    required this.spends,
+    required this.recovers,
+    required this.ragequits,
+  });
+
+  @override
+  int get hashCode =>
+      role.hashCode ^
+      member.hashCode ^
+      payee.hashCode ^
+      spends.hashCode ^
+      recovers.hashCode ^
+      ragequits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonCustody &&
+          runtimeType == other.runtimeType &&
+          role == other.role &&
+          member == other.member &&
+          payee == other.payee &&
+          spends == other.spends &&
+          recovers == other.recovers &&
+          ragequits == other.ragequits;
+}
+
+/// `pqz_anon_custody_attest`.
+class PqzAnonCustodyAttest {
+  /// the open set that built the record
+  final String seed;
+
+  /// the member's own key: a UA's or a native EVM one, of the same seed
+  final KeyRef key;
+  final String chain;
+  final String token;
+  final String msig;
+  final PqzAnonCustodyRecord record;
+
+  /// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+  final String? confirmed;
+
+  const PqzAnonCustodyAttest({
+    required this.seed,
+    required this.key,
+    required this.chain,
+    required this.token,
+    required this.msig,
+    required this.record,
+    this.confirmed,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      key.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      msig.hashCode ^
+      record.hashCode ^
+      confirmed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonCustodyAttest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          key == other.key &&
+          chain == other.chain &&
+          token == other.token &&
+          msig == other.msig &&
+          record == other.record &&
+          confirmed == other.confirmed;
+}
+
+/// `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+class PqzAnonCustodyAttestation {
+  final String msig;
+  final String member;
+  final int role;
+  final String recordDigest;
+  final String signature;
+
+  const PqzAnonCustodyAttestation({
+    required this.msig,
+    required this.member,
+    required this.role,
+    required this.recordDigest,
+    required this.signature,
+  });
+
+  @override
+  int get hashCode =>
+      msig.hashCode ^
+      member.hashCode ^
+      role.hashCode ^
+      recordDigest.hashCode ^
+      signature.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonCustodyAttestation &&
+          runtimeType == other.runtimeType &&
+          msig == other.msig &&
+          member == other.member &&
+          role == other.role &&
+          recordDigest == other.recordDigest &&
+          signature == other.signature;
+}
+
+/// What [`Confidential::pqz_anon_custody_attest`] answers.
+class PqzAnonCustodyAttested {
+  /// JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+  final String shown;
+
+  /// once `confirmed` was that text
+  final PqzAnonCustodyAttestation? attestation;
+
+  const PqzAnonCustodyAttested({required this.shown, this.attestation});
+
+  @override
+  int get hashCode => shown.hashCode ^ attestation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonCustodyAttested &&
+          runtimeType == other.runtimeType &&
+          shown == other.shown &&
+          attestation == other.attestation;
+}
+
+/// `pqz_anon_custody_check`.
+class PqzAnonCustodyCheck {
+  final String seed;
+  final String chain;
+  final String token;
+  final String msig;
+
+  /// the record this device is asked to approve, a deposit with the payee it is shown
+  final PqzAnonCustodyRecord record;
+  final PqzAnonCustodyAttestation attestation;
+
+  /// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+  /// request of the version is held to
+  final bool approve;
+
+  const PqzAnonCustodyCheck({
+    required this.seed,
+    required this.chain,
+    required this.token,
+    required this.msig,
+    required this.record,
+    required this.attestation,
+    required this.approve,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      msig.hashCode ^
+      record.hashCode ^
+      attestation.hashCode ^
+      approve.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonCustodyCheck &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          chain == other.chain &&
+          token == other.token &&
+          msig == other.msig &&
+          record == other.record &&
+          attestation == other.attestation &&
+          approve == other.approve;
+}
+
+@freezed
+sealed class PqzAnonCustodyRecord with _$PqzAnonCustodyRecord {
+  const PqzAnonCustodyRecord._();
+
+  /// the deposit as its members prepare it, its `group` set: what the building member's wallet made
+  const factory PqzAnonCustodyRecord.depositPublic({
+    required PqzAnonDepositPublic deposit,
+  }) = PqzAnonCustodyRecord_DepositPublic;
+
+  /// the same of a hidden one
+  const factory PqzAnonCustodyRecord.depositHidden({
+    required PqzAnonDepositHidden deposit,
+  }) = PqzAnonCustodyRecord_DepositHidden;
+  const factory PqzAnonCustodyRecord.kemVersion({
+    required BigInt version,
+    required String kemPk,
+    required String kemPkHash,
+  }) = PqzAnonCustodyRecord_KemVersion;
+  const factory PqzAnonCustodyRecord.request({
+    required int seq,
+    required BigInt kemVersion,
+
+    /// the record's own word: the key's hash, or zero
+    required String kemPkHash,
+    required int k,
+    required String aK,
+  }) = PqzAnonCustodyRecord_Request;
+}
+
+/// A deposit's delivery, as the entry carries it.
+class PqzAnonDelivery {
+  final int kemScheme;
+  final String kemCt;
+  final String sealedNote;
+  final String creatorMemo;
+
+  const PqzAnonDelivery({
+    required this.kemScheme,
+    required this.kemCt,
+    required this.sealedNote,
+    required this.creatorMemo,
+  });
+
+  @override
+  int get hashCode =>
+      kemScheme.hashCode ^
+      kemCt.hashCode ^
+      sealedNote.hashCode ^
+      creatorMemo.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonDelivery &&
+          runtimeType == other.runtimeType &&
+          kemScheme == other.kemScheme &&
+          kemCt == other.kemCt &&
+          sealedNote == other.sealedNote &&
+          creatorMemo == other.creatorMemo;
+}
+
+/// `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+class PqzAnonDepositHidden {
+  /// the open set whose pool keys the note is of
+  final String seed;
+
+  /// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+  final KeyRef key;
+  final BigInt keyVersion;
+  final String chain;
+  final String token;
+  final String amount;
+
+  /// none: a deposit for oneself
+  final AnonPayee? payee;
+
+  /// the payee's terms the person confirmed; with a payee alone
+  final AnonPayeeTerms? confirmed;
+
+  /// the nonce batch of the depositor's UA; none: 0
+  final String? batch;
+  final BigInt validUntilBlock;
+  final Envelope envelope;
+
+  /// the user's own native account, a path only of the steps `own_steps` names
+  final KeyRef? payer;
+
+  /// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+  /// step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+  /// [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+  final PqzAnonOwnSteps? ownSteps;
+
+  /// the confirmation that names that account, beside `own_steps`
+  final ConfirmPayerLink? ownLink;
+
+  /// the app hands step 2 to a job-API submitter
+  final bool submitter;
+
+  /// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+  final PqzAnonGroupDepositHidden? group;
+
+  /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+  final PqzAnonCustodyAttestation? attestation;
+
+  const PqzAnonDepositHidden({
+    required this.seed,
+    required this.key,
+    required this.keyVersion,
+    required this.chain,
+    required this.token,
+    required this.amount,
+    this.payee,
+    this.confirmed,
+    this.batch,
+    required this.validUntilBlock,
+    required this.envelope,
+    this.payer,
+    this.ownSteps,
+    this.ownLink,
+    required this.submitter,
+    this.group,
+    this.attestation,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      key.hashCode ^
+      keyVersion.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      amount.hashCode ^
+      payee.hashCode ^
+      confirmed.hashCode ^
+      batch.hashCode ^
+      validUntilBlock.hashCode ^
+      envelope.hashCode ^
+      payer.hashCode ^
+      ownSteps.hashCode ^
+      ownLink.hashCode ^
+      submitter.hashCode ^
+      group.hashCode ^
+      attestation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonDepositHidden &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          key == other.key &&
+          keyVersion == other.keyVersion &&
+          chain == other.chain &&
+          token == other.token &&
+          amount == other.amount &&
+          payee == other.payee &&
+          confirmed == other.confirmed &&
+          batch == other.batch &&
+          validUntilBlock == other.validUntilBlock &&
+          envelope == other.envelope &&
+          payer == other.payer &&
+          ownSteps == other.ownSteps &&
+          ownLink == other.ownLink &&
+          submitter == other.submitter &&
+          group == other.group &&
+          attestation == other.attestation;
+}
+
+/// `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+class PqzAnonDepositPublic {
+  /// the open set whose pool keys the note is of
+  final String seed;
+
+  /// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+  final KeyRef key;
+  final String chain;
+  final String token;
+  final String denomination;
+
+  /// none: a deposit for oneself
+  final AnonPayee? payee;
+
+  /// the payee's terms the person confirmed; with a payee alone
+  final AnonPayeeTerms? confirmed;
+
+  /// the nonce batch of the depositor's UA; none: 0
+  final String? batch;
+  final BigInt validUntilBlock;
+
+  /// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+  final PqzAnonGroupDepositPublic? group;
+
+  /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+  final PqzAnonCustodyAttestation? attestation;
+
+  const PqzAnonDepositPublic({
+    required this.seed,
+    required this.key,
+    required this.chain,
+    required this.token,
+    required this.denomination,
+    this.payee,
+    this.confirmed,
+    this.batch,
+    required this.validUntilBlock,
+    this.group,
+    this.attestation,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      key.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      denomination.hashCode ^
+      payee.hashCode ^
+      confirmed.hashCode ^
+      batch.hashCode ^
+      validUntilBlock.hashCode ^
+      group.hashCode ^
+      attestation.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonDepositPublic &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          key == other.key &&
+          chain == other.chain &&
+          token == other.token &&
+          denomination == other.denomination &&
+          payee == other.payee &&
+          confirmed == other.confirmed &&
+          batch == other.batch &&
+          validUntilBlock == other.validUntilBlock &&
+          group == other.group &&
+          attestation == other.attestation;
+}
+
+/// The exit a note's state names.
+enum PqzAnonExit {
+  /// this wallet's ragequit, as the label's depositor
+  ragequit,
+
+  /// the depositor's ragequit
+  depositor,
+
+  /// under `LINEAGE`: the depositor's ragequit on the owner's handoff
+  cooperative,
+}
+
+/// What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+class PqzAnonGroupDepositHidden {
+  /// the nonce of the `msig` on the request's batch, decimal
+  final String nonce;
+
+  /// the debit's statement and its proof
+  final String statement;
+  final String proof;
+  final String ownTag;
+
+  /// the salt and the sealed memo; empty where the token's disclosure is by a bundle
+  final String memo;
+
+  /// `0x` + 128 hex
+  final String commitment;
+  final PqzAnonDelivery delivery;
+
+  const PqzAnonGroupDepositHidden({
+    required this.nonce,
+    required this.statement,
+    required this.proof,
+    required this.ownTag,
+    required this.memo,
+    required this.commitment,
+    required this.delivery,
+  });
+
+  @override
+  int get hashCode =>
+      nonce.hashCode ^
+      statement.hashCode ^
+      proof.hashCode ^
+      ownTag.hashCode ^
+      memo.hashCode ^
+      commitment.hashCode ^
+      delivery.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonGroupDepositHidden &&
+          runtimeType == other.runtimeType &&
+          nonce == other.nonce &&
+          statement == other.statement &&
+          proof == other.proof &&
+          ownTag == other.ownTag &&
+          memo == other.memo &&
+          commitment == other.commitment &&
+          delivery == other.delivery;
+}
+
+/// What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+class PqzAnonGroupDepositPublic {
+  /// the nonce of the `msig` on the request's batch, decimal
+  final String nonce;
+  final String salt;
+
+  /// `0x` + 128 hex
+  final String precommitment;
+  final PqzAnonDelivery delivery;
+
+  const PqzAnonGroupDepositPublic({
+    required this.nonce,
+    required this.salt,
+    required this.precommitment,
+    required this.delivery,
+  });
+
+  @override
+  int get hashCode =>
+      nonce.hashCode ^
+      salt.hashCode ^
+      precommitment.hashCode ^
+      delivery.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonGroupDepositPublic &&
+          runtimeType == other.runtimeType &&
+          nonce == other.nonce &&
+          salt == other.salt &&
+          precommitment == other.precommitment &&
+          delivery == other.delivery;
+}
+
+/// What a submitter kept of its step-2 job and hands the depositor (PQP-0094): public data, none of it trusted.
+class PqzAnonHandoff {
+  /// the step-2 struct: its deposit, its leaf (`0x` + 128 hex) and its last block
+  final BigInt depositNo;
+  final String leaf;
+  final BigInt validUntilBlock;
+
+  /// `0x` + hex, and the hash of each
+  final String statement;
+  final String proof;
+  final String statementHash;
+  final String proofHash;
+
+  /// the token's verifier (`0x` + 64 hex) and its epoch as the submitter read them
+  final String verifier;
+  final int pqzVerifierEpoch;
+  final List<PqzAnonAskedSigner> signers;
+
+  /// the last one the submitter posted for this job: the parts held for it count on
+  final BigInt? verdictValidUntil;
+
+  /// the submitter's own name of its job, given back as it is
+  final String origin;
+
+  const PqzAnonHandoff({
+    required this.depositNo,
+    required this.leaf,
+    required this.validUntilBlock,
+    required this.statement,
+    required this.proof,
+    required this.statementHash,
+    required this.proofHash,
+    required this.verifier,
+    required this.pqzVerifierEpoch,
+    required this.signers,
+    this.verdictValidUntil,
+    required this.origin,
+  });
+
+  @override
+  int get hashCode =>
+      depositNo.hashCode ^
+      leaf.hashCode ^
+      validUntilBlock.hashCode ^
+      statement.hashCode ^
+      proof.hashCode ^
+      statementHash.hashCode ^
+      proofHash.hashCode ^
+      verifier.hashCode ^
+      pqzVerifierEpoch.hashCode ^
+      signers.hashCode ^
+      verdictValidUntil.hashCode ^
+      origin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonHandoff &&
+          runtimeType == other.runtimeType &&
+          depositNo == other.depositNo &&
+          leaf == other.leaf &&
+          validUntilBlock == other.validUntilBlock &&
+          statement == other.statement &&
+          proof == other.proof &&
+          statementHash == other.statementHash &&
+          proofHash == other.proofHash &&
+          verifier == other.verifier &&
+          pqzVerifierEpoch == other.pqzVerifierEpoch &&
+          signers == other.signers &&
+          verdictValidUntil == other.verdictValidUntil &&
+          origin == other.origin;
+}
+
+@freezed
+sealed class PqzAnonLinkAgain with _$PqzAnonLinkAgain {
+  const PqzAnonLinkAgain._();
+
+  /// the scan was not given the auditor's key at the recorded version yet: after a later one
+  const factory PqzAnonLinkAgain.waits() = PqzAnonLinkAgain_Waits;
+
+  /// shown, nothing proved
+  const factory PqzAnonLinkAgain.ready({required ArcPqzAnonLinkReview review}) =
+      PqzAnonLinkAgain_Ready;
+}
+
+/// One line of the pool: its root, its live note (if any) and its state.
+class PqzAnonNote {
+  final PqzAnonNoteId id;
+
+  /// the label's deposit and its depositor, `0x` + 64 hex: who can revoke a received `CREATOR` note until it has left the pool
+  final BigInt depositNo;
+  final String depositor;
+
+  /// the live note's leaf index
+  final int? position;
+
+  /// the root's value and the live note's
+  final PqzAnonAmount value;
+  final PqzAnonAmount liveValue;
+  final PqzAnonNoteState state;
+  final PqzAnonApart? apart;
+  final PqzAnonExit? exit;
+
+  /// the payment KEM version and the address number a received note was paid to
+  final BigInt? kemVersion;
+  final int? k;
+  final List<PqzAnonSpend> spends;
+
+  const PqzAnonNote({
+    required this.id,
+    required this.depositNo,
+    required this.depositor,
+    this.position,
+    required this.value,
+    required this.liveValue,
+    required this.state,
+    this.apart,
+    this.exit,
+    this.kemVersion,
+    this.k,
+    required this.spends,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      depositNo.hashCode ^
+      depositor.hashCode ^
+      position.hashCode ^
+      value.hashCode ^
+      liveValue.hashCode ^
+      state.hashCode ^
+      apart.hashCode ^
+      exit.hashCode ^
+      kemVersion.hashCode ^
+      k.hashCode ^
+      spends.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonNote &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          depositNo == other.depositNo &&
+          depositor == other.depositor &&
+          position == other.position &&
+          value == other.value &&
+          liveValue == other.liveValue &&
+          state == other.state &&
+          apart == other.apart &&
+          exit == other.exit &&
+          kemVersion == other.kemVersion &&
+          k == other.k &&
+          spends == other.spends;
+}
+
+@freezed
 sealed class PqzAnonNoteId with _$PqzAnonNoteId {
   const PqzAnonNoteId._();
 
   const factory PqzAnonNoteId.deposit({required BigInt depositNo}) =
       PqzAnonNoteId_Deposit;
   const factory PqzAnonNoteId.leaf({required int index}) = PqzAnonNoteId_Leaf;
+}
+
+/// A note's state (PQP-0117), each shown under its name.
+enum PqzAnonNoteState {
+  /// live, its label's exit open
+  spendable,
+
+  /// under `NAMED_ASP`, live and at risk: a verified older root's list includes its label, a newer one omits it or is not held;
+  /// spend before newer posts push that root out
+  spendableOlderRoot,
+
+  /// what a full view handle shows of a note the spend handle would show spendable
+  watched,
+
+  /// what an incoming view handle shows of a received note: this handle does not report the spend status, so never a balance
+  received,
+
+  /// its deposit is in the sink: no leaf yet
+  pending,
+
+  /// its label excluded, or under `NAMED_ASP` in no list of the window, every one held
+  excluded,
+
+  /// under `NAMED_ASP`, no held list has its label and some window root's list is not held
+  noVerifiedWitness,
+
+  /// under `CREATOR`, received: revocable by the named depositor until it has left the pool
+  revocable,
+
+  /// another owner's: an own deposit for them, or a change passed to them
+  outgoing,
+
+  /// a word its line needs was not in this read, or does not read: no balance until it does
+  waiting,
+
+  /// under `CREATOR`, a delivered note whose opening has `β = 0`
+  unpassed,
+
+  /// a ragequit ended the line; a spend made before it still owes a step
+  ended,
+}
+
+/// The pool's notes as of a final block.
+class PqzAnonNotes {
+  /// the final block of the last scan (none before the first)
+  final BigInt? block;
+  final List<PqzAnonNote> notes;
+
+  /// `AspListRefused`: the lists of this call, by their place in it, that were dropped (malformed, over the caller's limit, or of
+  /// no root of the ASP's window)
+  final Uint32List aspRefused;
+
+  const PqzAnonNotes({
+    this.block,
+    required this.notes,
+    required this.aspRefused,
+  });
+
+  @override
+  int get hashCode => block.hashCode ^ notes.hashCode ^ aspRefused.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonNotes &&
+          runtimeType == other.runtimeType &&
+          block == other.block &&
+          notes == other.notes &&
+          aspRefused == other.aspRefused;
+}
+
+@freezed
+sealed class PqzAnonOwed with _$PqzAnonOwed {
+  const PqzAnonOwed._();
+
+  /// nothing is owed: the spend's payout and its link are on the chain, by the last scan
+  const factory PqzAnonOwed.landed() = PqzAnonOwed_Landed;
+
+  /// no scan holds, by the present list and policy, what it is built from: after the next one
+  const factory PqzAnonOwed.waits() = PqzAnonOwed_Waits;
+
+  /// the fee fixed by the first spend is below every relayer's quote
+  const factory PqzAnonOwed.feeBelowEveryQuote({
+    required List<PqzAnonOwedExit> exits,
+  }) = PqzAnonOwed_FeeBelowEveryQuote;
+
+  /// to be sent
+  const factory PqzAnonOwed.ready({required ArcPrepared prepared}) =
+      PqzAnonOwed_Ready;
+}
+
+@freezed
+sealed class PqzAnonOwedBy with _$PqzAnonOwedBy {
+  const PqzAnonOwedBy._();
+
+  /// the next relayer of the list that takes it at its fixed fee and holds no job of it
+  const factory PqzAnonOwedBy.relayer() = PqzAnonOwedBy_Relayer;
+
+  /// no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+  /// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+  /// `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+  /// else `Argument`
+  const factory PqzAnonOwedBy.anyone({
+    required bool linked,
+    String? feeRecipient,
+  }) = PqzAnonOwedBy_Anyone;
+
+  /// an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+  const factory PqzAnonOwedBy.own({
+    required String account,
+    required bool linked,
+    String? feeRecipient,
+  }) = PqzAnonOwedBy_Own;
+}
+
+/// A way out of a fee below every quote (PQP-0093), each only on the person's word.
+enum PqzAnonOwedExit {
+  /// [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+  recipientsAccount,
+
+  /// [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+  namedAccount,
+
+  /// [`PqzAnonOwedBy::Own`]
+  namedRelayer,
+
+  /// a later quote
+  wait,
+}
+
+/// What a spend still owes (PQP-0091): proved again from the kept words, with no deadline.
+enum PqzAnonOwes {
+  stepB,
+  link,
+
+  /// the link, which step B waits for
+  linkThenStepB,
+}
+
+/// The transactions of a hidden deposit the user's own account sends.
+enum PqzAnonOwnSteps { one, two, both }
+
+@freezed
+sealed class PqzAnonPayout with _$PqzAnonPayout {
+  const PqzAnonPayout._();
+
+  /// `amount` to the public balance of the recipient, `0x` + 64 hex
+  const factory PqzAnonPayout.public({required String recipient}) =
+      PqzAnonPayout_Public;
+
+  /// a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+  const factory PqzAnonPayout.hidden({required String request}) =
+      PqzAnonPayout_Hidden;
+}
+
+/// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
+class PqzAnonPostAspRoot {
+  /// the pool's `aspUA`: a UA's key, or an `msig`
+  final KeyRef key;
+  final String chain;
+  final String token;
+
+  /// `0x` + 128 hex
+  final String root;
+  final String? batch;
+  final BigInt validUntilBlock;
+
+  const PqzAnonPostAspRoot({
+    required this.key,
+    required this.chain,
+    required this.token,
+    required this.root,
+    this.batch,
+    required this.validUntilBlock,
+  });
+
+  @override
+  int get hashCode =>
+      key.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      root.hashCode ^
+      batch.hashCode ^
+      validUntilBlock.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonPostAspRoot &&
+          runtimeType == other.runtimeType &&
+          key == other.key &&
+          chain == other.chain &&
+          token == other.token &&
+          root == other.root &&
+          batch == other.batch &&
+          validUntilBlock == other.validUntilBlock;
+}
+
+/// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+class PqzAnonRagequit {
+  /// the depositor's pool; its `asp` stays empty
+  final PqzAnonScanRequest scan;
+
+  /// the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+  /// [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+  final KeyRef key;
+  final PqzAnonNoteId note;
+
+  /// the note's value the person confirmed
+  final String value;
+
+  /// a credit of the depositor's own PQZ account, else public units
+  final bool hidden;
+
+  /// the blocks from the head to its `validUntilBlock`
+  final BigInt validBlocks;
+
+  /// the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+  /// depositor and this exit for good
+  final String? ownAccount;
+
+  /// the confirmation that names that account
+  final ConfirmPayerLink? ownLink;
+
+  const PqzAnonRagequit({
+    required this.scan,
+    required this.key,
+    required this.note,
+    required this.value,
+    required this.hidden,
+    required this.validBlocks,
+    this.ownAccount,
+    this.ownLink,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^
+      key.hashCode ^
+      note.hashCode ^
+      value.hashCode ^
+      hidden.hashCode ^
+      validBlocks.hashCode ^
+      ownAccount.hashCode ^
+      ownLink.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRagequit &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          key == other.key &&
+          note == other.note &&
+          value == other.value &&
+          hidden == other.hidden &&
+          validBlocks == other.validBlocks &&
+          ownAccount == other.ownAccount &&
+          ownLink == other.ownLink;
+}
+
+/// What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+class PqzAnonRagequitHandoff {
+  final String chainUid;
+  final String token;
+  final String depositor;
+  final BigInt depositNo;
+  final int leafIndex;
+
+  /// `0x` + 128 hex
+  final String nullifier;
+
+  /// 1, the public one
+  final int payout;
+  final String amount;
+  final BigInt keyVersion;
+  final String salt;
+  final String openingsHash;
+  final BigInt validUntilBlock;
+  final String proof;
+
+  const PqzAnonRagequitHandoff({
+    required this.chainUid,
+    required this.token,
+    required this.depositor,
+    required this.depositNo,
+    required this.leafIndex,
+    required this.nullifier,
+    required this.payout,
+    required this.amount,
+    required this.keyVersion,
+    required this.salt,
+    required this.openingsHash,
+    required this.validUntilBlock,
+    required this.proof,
+  });
+
+  @override
+  int get hashCode =>
+      chainUid.hashCode ^
+      token.hashCode ^
+      depositor.hashCode ^
+      depositNo.hashCode ^
+      leafIndex.hashCode ^
+      nullifier.hashCode ^
+      payout.hashCode ^
+      amount.hashCode ^
+      keyVersion.hashCode ^
+      salt.hashCode ^
+      openingsHash.hashCode ^
+      validUntilBlock.hashCode ^
+      proof.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRagequitHandoff &&
+          runtimeType == other.runtimeType &&
+          chainUid == other.chainUid &&
+          token == other.token &&
+          depositor == other.depositor &&
+          depositNo == other.depositNo &&
+          leafIndex == other.leafIndex &&
+          nullifier == other.nullifier &&
+          payout == other.payout &&
+          amount == other.amount &&
+          keyVersion == other.keyVersion &&
+          salt == other.salt &&
+          openingsHash == other.openingsHash &&
+          validUntilBlock == other.validUntilBlock &&
+          proof == other.proof;
+}
+
+/// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+class PqzAnonRagequitProve {
+  final PqzAnonScanRequest scan;
+  final PqzAnonNoteId note;
+  final PqzAnonRagequitTerms confirmed;
+  final BigInt validBlocks;
+
+  const PqzAnonRagequitProve({
+    required this.scan,
+    required this.note,
+    required this.confirmed,
+    required this.validBlocks,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^ note.hashCode ^ confirmed.hashCode ^ validBlocks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRagequitProve &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          note == other.note &&
+          confirmed == other.confirmed &&
+          validBlocks == other.validBlocks;
+}
+
+/// `pqz_anon_ragequit_sign`: the depositor's half.
+class PqzAnonRagequitSign {
+  /// the depositor's own pool
+  final PqzAnonScanRequest scan;
+  final KeyRef key;
+  final PqzAnonRagequitHandoff handoff;
+
+  /// the value the depositor confirmed
+  final String value;
+
+  /// as [`PqzAnonRagequit::own_account`]
+  final String? ownAccount;
+  final ConfirmPayerLink? ownLink;
+
+  const PqzAnonRagequitSign({
+    required this.scan,
+    required this.key,
+    required this.handoff,
+    required this.value,
+    this.ownAccount,
+    this.ownLink,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^
+      key.hashCode ^
+      handoff.hashCode ^
+      value.hashCode ^
+      ownAccount.hashCode ^
+      ownLink.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRagequitSign &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          key == other.key &&
+          handoff == other.handoff &&
+          value == other.value &&
+          ownAccount == other.ownAccount &&
+          ownLink == other.ownLink;
+}
+
+/// What each side of a cooperative exit is shown and confirms (PQP-0114).
+class PqzAnonRagequitTerms {
+  /// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+  final String depositor;
+
+  /// the note's value
+  final String value;
+
+  const PqzAnonRagequitTerms({required this.depositor, required this.value});
+
+  @override
+  int get hashCode => depositor.hashCode ^ value.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRagequitTerms &&
+          runtimeType == other.runtimeType &&
+          depositor == other.depositor &&
+          value == other.value;
+}
+
+/// What one relayer takes a withdraw for, each fee fixed by the first spend.
+class PqzAnonRelayer {
+  /// `0x` + 40 hex
+  final String relayer;
+
+  /// `0x` + 64 hex
+  final String feeRecipient;
+  final String fee;
+
+  /// step B's; none: the payout has none
+  final String? feeB;
+
+  /// the auditor link's; none: the token has none
+  final String? feeL;
+
+  const PqzAnonRelayer({
+    required this.relayer,
+    required this.feeRecipient,
+    required this.fee,
+    this.feeB,
+    this.feeL,
+  });
+
+  @override
+  int get hashCode =>
+      relayer.hashCode ^
+      feeRecipient.hashCode ^
+      fee.hashCode ^
+      feeB.hashCode ^
+      feeL.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRelayer &&
+          runtimeType == other.runtimeType &&
+          relayer == other.relayer &&
+          feeRecipient == other.feeRecipient &&
+          fee == other.fee &&
+          feeB == other.feeB &&
+          feeL == other.feeL;
+}
+
+/// The five fields the submitter attaches to its job, with the job's name.
+class PqzAnonRequestAuth {
+  final String verifier;
+  final int pqzVerifierEpoch;
+  final BigInt verdictValidUntil;
+  final BigInt expiresAt;
+
+  /// a `UASig` as JSON
+  final String requestSig;
+  final String origin;
+
+  const PqzAnonRequestAuth({
+    required this.verifier,
+    required this.pqzVerifierEpoch,
+    required this.verdictValidUntil,
+    required this.expiresAt,
+    required this.requestSig,
+    required this.origin,
+  });
+
+  @override
+  int get hashCode =>
+      verifier.hashCode ^
+      pqzVerifierEpoch.hashCode ^
+      verdictValidUntil.hashCode ^
+      expiresAt.hashCode ^
+      requestSig.hashCode ^
+      origin.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonRequestAuth &&
+          runtimeType == other.runtimeType &&
+          verifier == other.verifier &&
+          pqzVerifierEpoch == other.pqzVerifierEpoch &&
+          verdictValidUntil == other.verdictValidUntil &&
+          expiresAt == other.expiresAt &&
+          requestSig == other.requestSig &&
+          origin == other.origin;
+}
+
+/// What a scan reads: the pool `token` of `chain`, for `ua` on the open seed `seed`.
+class PqzAnonScanRequest {
+  final String seed;
+
+  /// `0x` + 64 hex
+  final String ua;
+  final String chain;
+
+  /// `0x` + 40 hex
+  final String token;
+
+  /// the UA's key, whose PQZ keys read the amount of an own hidden deposit; none: that amount and what depends on it is
+  /// `unknown`
+  final KeyRef? signer;
+
+  /// under `NAMED_ASP`: the posted roots' leaf lists this call hands
+  final PqzAnonAspLists? asp;
+
+  const PqzAnonScanRequest({
+    required this.seed,
+    required this.ua,
+    required this.chain,
+    required this.token,
+    this.signer,
+    this.asp,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      ua.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      signer.hashCode ^
+      asp.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonScanRequest &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          ua == other.ua &&
+          chain == other.chain &&
+          token == other.token &&
+          signer == other.signer &&
+          asp == other.asp;
+}
+
+/// A spend on a note's line.
+class PqzAnonSpend {
+  /// the chain's, `0x` + 128 hex
+  final String nullifier;
+  final PqzAnonAmount amount;
+
+  /// the payout is hidden
+  final bool hidden;
+  final PqzAnonOwes? owes;
+
+  /// a payment with tax: whom it paid and what
+  final PqzAnonTaxPaid? tax;
+
+  const PqzAnonSpend({
+    required this.nullifier,
+    required this.amount,
+    required this.hidden,
+    this.owes,
+    this.tax,
+  });
+
+  @override
+  int get hashCode =>
+      nullifier.hashCode ^
+      amount.hashCode ^
+      hidden.hashCode ^
+      owes.hashCode ^
+      tax.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonSpend &&
+          runtimeType == other.runtimeType &&
+          nullifier == other.nullifier &&
+          amount == other.amount &&
+          hidden == other.hidden &&
+          owes == other.owes &&
+          tax == other.tax;
+}
+
+@freezed
+sealed class PqzAnonStepTwo with _$PqzAnonStepTwo {
+  const PqzAnonStepTwo._();
+
+  /// the note is in the pool at a final block: nothing is owed
+  const factory PqzAnonStepTwo.landed() = PqzAnonStepTwo_Landed;
+
+  /// not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+  /// sent it, it is at the head alone, and a reorganisation may still take it back
+  const factory PqzAnonStepTwo.waits({String? op}) = PqzAnonStepTwo_Waits;
+
+  /// to be sent
+  const factory PqzAnonStepTwo.ready({required ArcPrepared prepared}) =
+      PqzAnonStepTwo_Ready;
+}
+
+/// The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+class PqzAnonTaxContinue {
+  final PqzAnonScanRequest scan;
+
+  /// the nullifier step A spent
+  final String nullifier;
+  final String payment;
+
+  /// the seller, `0x` + 64 hex
+  final String payee;
+
+  /// none: the sender that was confirmed
+  final PqzAnonOwedBy? by;
+
+  /// the blocks from the head to its `validUntilBlock` where the confirmed one is past
+  final BigInt validBlocks;
+
+  /// another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+  final PqzAnonTaxTerms? terms;
+
+  /// pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+  final bool untaxed;
+  final List<String> readWith;
+  final bool readAgreed;
+
+  const PqzAnonTaxContinue({
+    required this.scan,
+    required this.nullifier,
+    required this.payment,
+    required this.payee,
+    this.by,
+    required this.validBlocks,
+    this.terms,
+    required this.untaxed,
+    required this.readWith,
+    required this.readAgreed,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^
+      nullifier.hashCode ^
+      payment.hashCode ^
+      payee.hashCode ^
+      by.hashCode ^
+      validBlocks.hashCode ^
+      terms.hashCode ^
+      untaxed.hashCode ^
+      readWith.hashCode ^
+      readAgreed.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxContinue &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          nullifier == other.nullifier &&
+          payment == other.payment &&
+          payee == other.payee &&
+          by == other.by &&
+          validBlocks == other.validBlocks &&
+          terms == other.terms &&
+          untaxed == other.untaxed &&
+          readWith == other.readWith &&
+          readAgreed == other.readAgreed;
+}
+
+@freezed
+sealed class PqzAnonTaxNext with _$PqzAnonTaxNext {
+  const PqzAnonTaxNext._();
+
+  /// its next transaction, or why there is none now; nothing changed since the confirmation
+  const factory PqzAnonTaxNext.owed(PqzAnonOwed field0) = PqzAnonTaxNext_Owed;
+
+  /// a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+  /// [`Confidential::pqz_anon_tax_pay`]
+  const factory PqzAnonTaxNext.confirm(ArcPqzAnonTaxReview field0) =
+      PqzAnonTaxNext_Confirm;
+}
+
+/// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+/// ones this wallet's seed encrypts.
+class PqzAnonTaxPaid {
+  /// `0x` + 64 hex each
+  final String payee;
+  final String taxAccount;
+
+  /// `None`: no hidden fee
+  final String? feePayee;
+  final int taxClass;
+  final String payId;
+
+  /// decimal, in shielded units
+  final PqzTaxSentAmounts amounts;
+  final TaxSentReference reference;
+
+  const PqzAnonTaxPaid({
+    required this.payee,
+    required this.taxAccount,
+    this.feePayee,
+    required this.taxClass,
+    required this.payId,
+    required this.amounts,
+    required this.reference,
+  });
+
+  @override
+  int get hashCode =>
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      feePayee.hashCode ^
+      taxClass.hashCode ^
+      payId.hashCode ^
+      amounts.hashCode ^
+      reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxPaid &&
+          runtimeType == other.runtimeType &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          feePayee == other.feePayee &&
+          taxClass == other.taxClass &&
+          payId == other.payId &&
+          amounts == other.amounts &&
+          reference == other.reference;
+}
+
+/// A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+class PqzAnonTaxPay {
+  /// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+  final PqzAnonScanRequest scan;
+  final PqzAnonNoteId note;
+
+  /// the live note's leaf as the note list showed it, as a withdraw's
+  final int position;
+
+  /// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+  final String payment;
+  final PqzAnonTaxTerms terms;
+
+  /// who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+  final PqzAnonCarrier by;
+
+  /// under `CREATOR`: whom the change pays; none: the wallet itself
+  final AnonPayee? payee;
+  final AnonPayeeTerms? confirmed;
+
+  /// the change that payee receives, when the person chose it
+  final String? change;
+
+  /// the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+  final BigInt validBlocks;
+  final BigInt afterBlocks;
+
+  /// other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+  final List<String> readWith;
+
+  /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+  final bool readAgreed;
+
+  /// the operations `PayIdPaid` named, once the person saw them and goes on
+  final List<String> paidConfirmed;
+
+  /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+  final BigInt? leastDeposits;
+
+  const PqzAnonTaxPay({
+    required this.scan,
+    required this.note,
+    required this.position,
+    required this.payment,
+    required this.terms,
+    required this.by,
+    this.payee,
+    this.confirmed,
+    this.change,
+    required this.validBlocks,
+    required this.afterBlocks,
+    required this.readWith,
+    required this.readAgreed,
+    required this.paidConfirmed,
+    this.leastDeposits,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^
+      note.hashCode ^
+      position.hashCode ^
+      payment.hashCode ^
+      terms.hashCode ^
+      by.hashCode ^
+      payee.hashCode ^
+      confirmed.hashCode ^
+      change.hashCode ^
+      validBlocks.hashCode ^
+      afterBlocks.hashCode ^
+      readWith.hashCode ^
+      readAgreed.hashCode ^
+      paidConfirmed.hashCode ^
+      leastDeposits.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxPay &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          note == other.note &&
+          position == other.position &&
+          payment == other.payment &&
+          terms == other.terms &&
+          by == other.by &&
+          payee == other.payee &&
+          confirmed == other.confirmed &&
+          change == other.change &&
+          validBlocks == other.validBlocks &&
+          afterBlocks == other.afterBlocks &&
+          readWith == other.readWith &&
+          readAgreed == other.readAgreed &&
+          paidConfirmed == other.paidConfirmed &&
+          leastDeposits == other.leastDeposits;
+}
+
+/// What a taxed payment pays and says.
+class PqzAnonTaxTerms {
+  final PqzTaxPay pay;
+
+  /// a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+  /// named to the person
+  final PqzHiddenFee? hiddenFee;
+
+  /// what that relayer asked, in shielded units: a hidden fee above it is warned of
+  final String? quote;
+  final PqzTaxReference reference;
+
+  const PqzAnonTaxTerms({
+    required this.pay,
+    this.hiddenFee,
+    this.quote,
+    required this.reference,
+  });
+
+  @override
+  int get hashCode =>
+      pay.hashCode ^ hiddenFee.hashCode ^ quote.hashCode ^ reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxTerms &&
+          runtimeType == other.runtimeType &&
+          pay == other.pay &&
+          hiddenFee == other.hiddenFee &&
+          quote == other.quote &&
+          reference == other.reference;
+}
+
+/// A view key's tier (PQP-0126).
+enum PqzAnonTier {
+  /// every note and spend, watched
+  full,
+
+  /// the received notes alone, every version's or one version's
+  incoming,
+}
+
+/// A registered version and its use.
+class PqzAnonVersion {
+  final BigInt version;
+  final PqzAnonVersionUse used;
+
+  /// its registered key is not this key's: another seed of the same UA (an `msig`'s) made it, and no delivery sent under it opens here
+  final bool outside;
+
+  const PqzAnonVersion({
+    required this.version,
+    required this.used,
+    required this.outside,
+  });
+
+  @override
+  int get hashCode => version.hashCode ^ used.hashCode ^ outside.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonVersion &&
+          runtimeType == other.runtimeType &&
+          version == other.version &&
+          used == other.used &&
+          outside == other.outside;
+}
+
+@freezed
+sealed class PqzAnonVersionUse with _$PqzAnonVersionUse {
+  const PqzAnonVersionUse._();
+
+  /// to this pool alone; for one of the chain asked about, `point` the block its key landed at (absent when the logs are not
+  /// served) and `earlier` the shared versions listed before it, under which the token may have received: display data the
+  /// wallet has and an imported key does not
+  const factory PqzAnonVersionUse.dedicated({
+    required String chainUid,
+    required String token,
+    BigInt? point,
+    required Uint64List earlier,
+  }) = PqzAnonVersionUse_Dedicated;
+  const factory PqzAnonVersionUse.shared() = PqzAnonVersionUse_Shared;
+
+  /// the key's bytes do not know it: nothing is issued on this chain until a new export
+  const factory PqzAnonVersionUse.unconfirmed() = PqzAnonVersionUse_Unconfirmed;
+}
+
+/// A UA's payment KEM versions and what each is for on one chain.
+class PqzAnonVersions {
+  final List<PqzAnonVersion> versions;
+  final AnonPaymentNotice notice;
+
+  const PqzAnonVersions({required this.versions, required this.notice});
+
+  @override
+  int get hashCode => versions.hashCode ^ notice.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonVersions &&
+          runtimeType == other.runtimeType &&
+          versions == other.versions &&
+          notice == other.notice;
+}
+
+/// What the user is shown of an export before its bytes are given out (PQP-0114's view-key row).
+class PqzAnonViewExport {
+  /// all 32 bytes, which the importing device shows too
+  final String check;
+
+  /// `scaas-ua`'s terms as JSON text, fields alone: the tier, the scope, the version and the dedications. The client puts the rest
+  /// of PQP-0114's view-key row in words: what a key of this tier reads, that it cannot be revoked, that two devices that issue
+  /// under one version can hand out one address, and for one version the point it was dedicated at and the versions before it
+  final String terms;
+
+  /// what the publication of a payment KEM version decides about these bytes
+  final List<String> lines;
+
+  const PqzAnonViewExport({
+    required this.check,
+    required this.terms,
+    required this.lines,
+  });
+
+  @override
+  int get hashCode => check.hashCode ^ terms.hashCode ^ lines.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonViewExport &&
+          runtimeType == other.runtimeType &&
+          check == other.check &&
+          terms == other.terms &&
+          lines == other.lines;
+}
+
+/// What the user is shown of an import.
+class PqzAnonViewImport {
+  /// the value to compare with the exporting device's
+  final String check;
+
+  /// these bytes were compared here before
+  final bool confirmed;
+
+  /// a shared or a full key: every version registered on the chain
+  final List<PqzAnonVersion> versions;
+
+  /// one of them is [`PqzAnonVersionUse::Unconfirmed`]: the handle issues nothing on this chain until a new export
+  final bool issuesNothingHere;
+
+  /// one version's key: what it issues for; empty: it watches only
+  final List<AnonDedication> pools;
+
+  const PqzAnonViewImport({
+    required this.check,
+    required this.confirmed,
+    required this.versions,
+    required this.issuesNothingHere,
+    required this.pools,
+  });
+
+  @override
+  int get hashCode =>
+      check.hashCode ^
+      confirmed.hashCode ^
+      versions.hashCode ^
+      issuesNothingHere.hashCode ^
+      pools.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonViewImport &&
+          runtimeType == other.runtimeType &&
+          check == other.check &&
+          confirmed == other.confirmed &&
+          versions == other.versions &&
+          issuesNothingHere == other.issuesNothingHere &&
+          pools == other.pools;
+}
+
+/// The key a view-key call names, and the chain whose registry it is held to.
+class PqzAnonViewScope {
+  /// the open set: whose pool keys are exported, or beside which an import is kept
+  final String seed;
+
+  /// the UA, `0x` + 64 hex; an import's: the watched one, as its user names it
+  final String ua;
+  final String chain;
+  final PqzAnonTier tier;
+
+  /// one payment KEM version's incoming key; none: the shared key, or the full one
+  final BigInt? version;
+
+  const PqzAnonViewScope({
+    required this.seed,
+    required this.ua,
+    required this.chain,
+    required this.tier,
+    this.version,
+  });
+
+  @override
+  int get hashCode =>
+      seed.hashCode ^
+      ua.hashCode ^
+      chain.hashCode ^
+      tier.hashCode ^
+      version.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonViewScope &&
+          runtimeType == other.runtimeType &&
+          seed == other.seed &&
+          ua == other.ua &&
+          chain == other.chain &&
+          tier == other.tier &&
+          version == other.version;
+}
+
+/// `pqz_anon_withdraw`: a payout of a note, the rest its change.
+class PqzAnonWithdraw {
+  /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+  final PqzAnonScanRequest scan;
+  final PqzAnonNoteId note;
+
+  /// the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+  /// the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+  final int position;
+  final PqzAnonPayout payout;
+  final String amount;
+  final PqzAnonCarrier by;
+
+  /// under `CREATOR`: whom the change pays; none: the wallet itself
+  final AnonPayee? payee;
+  final AnonPayeeTerms? confirmed;
+
+  /// the change that payee receives, when the person chose it (PQP-0093)
+  final String? change;
+
+  /// the blocks from the head to its `validUntilBlock`
+  final BigInt validBlocks;
+
+  const PqzAnonWithdraw({
+    required this.scan,
+    required this.note,
+    required this.position,
+    required this.payout,
+    required this.amount,
+    required this.by,
+    this.payee,
+    this.confirmed,
+    this.change,
+    required this.validBlocks,
+  });
+
+  @override
+  int get hashCode =>
+      scan.hashCode ^
+      note.hashCode ^
+      position.hashCode ^
+      payout.hashCode ^
+      amount.hashCode ^
+      by.hashCode ^
+      payee.hashCode ^
+      confirmed.hashCode ^
+      change.hashCode ^
+      validBlocks.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonWithdraw &&
+          runtimeType == other.runtimeType &&
+          scan == other.scan &&
+          note == other.note &&
+          position == other.position &&
+          payout == other.payout &&
+          amount == other.amount &&
+          by == other.by &&
+          payee == other.payee &&
+          confirmed == other.confirmed &&
+          change == other.change &&
+          validBlocks == other.validBlocks;
+}
+
+/// A withdraw over all its attempts (PQP-0116 "When an operation ends").
+class PqzAnonWithdrawState {
+  final String group;
+
+  /// the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+  /// owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+  /// that its last attempt's, `InFlight` where none can land
+  final OpState state;
+
+  /// the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+  final List<String> owes;
+  final List<PqzAnonAttempt> attempts;
+
+  /// a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+  final bool dead;
+
+  const PqzAnonWithdrawState({
+    required this.group,
+    required this.state,
+    required this.owes,
+    required this.attempts,
+    required this.dead,
+  });
+
+  @override
+  int get hashCode =>
+      group.hashCode ^
+      state.hashCode ^
+      owes.hashCode ^
+      attempts.hashCode ^
+      dead.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonWithdrawState &&
+          runtimeType == other.runtimeType &&
+          group == other.group &&
+          state == other.state &&
+          owes == other.owes &&
+          attempts == other.attempts &&
+          dead == other.dead;
+}
+
+/// What an entry is.
+enum PqzAuditEntry {
+  /// a transfer to one recipient
+  single,
+
+  /// a transfer in the format of several recipients, decoys among them
+  multi,
+
+  /// a payment with tax
+  taxed,
+}
+
+/// One leg of an entry.
+class PqzAuditLeg {
+  final PqzAuditPaid to;
+
+  /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+  final String? amount;
+
+  const PqzAuditLeg({required this.to, this.amount});
+
+  @override
+  int get hashCode => to.hashCode ^ amount.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAuditLeg &&
+          runtimeType == other.runtimeType &&
+          to == other.to &&
+          amount == other.amount;
+}
+
+@freezed
+sealed class PqzAuditPaid with _$PqzAuditPaid {
+  const PqzAuditPaid._();
+
+  const factory PqzAuditPaid.account({required String ua}) =
+      PqzAuditPaid_Account;
+
+  /// the token's pool, by a hidden deposit
+  const factory PqzAuditPaid.pool() = PqzAuditPaid_Pool;
+}
+
+/// One balance entry as its recorded auditor reads it.
+class PqzAuditRead {
+  final String entryRef;
+  final String fromUa;
+  final BigInt sendCounter;
+  final PqzAuditEntry entry;
+
+  /// the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+  final String auditor;
+  final BigInt auditorEpoch;
+  final BigInt keyVersion;
+  final List<PqzAuditLeg> legs;
+
+  /// of a payment with tax alone
+  final PqzAuditTax? tax;
+
+  /// what the key this read used is exposed to, where the caller had to accept it
+  final String? keyExposure;
+
+  /// the final block all of it was read at
+  final BigInt block;
+  final String blockHash;
+
+  const PqzAuditRead({
+    required this.entryRef,
+    required this.fromUa,
+    required this.sendCounter,
+    required this.entry,
+    required this.auditor,
+    required this.auditorEpoch,
+    required this.keyVersion,
+    required this.legs,
+    this.tax,
+    this.keyExposure,
+    required this.block,
+    required this.blockHash,
+  });
+
+  @override
+  int get hashCode =>
+      entryRef.hashCode ^
+      fromUa.hashCode ^
+      sendCounter.hashCode ^
+      entry.hashCode ^
+      auditor.hashCode ^
+      auditorEpoch.hashCode ^
+      keyVersion.hashCode ^
+      legs.hashCode ^
+      tax.hashCode ^
+      keyExposure.hashCode ^
+      block.hashCode ^
+      blockHash.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAuditRead &&
+          runtimeType == other.runtimeType &&
+          entryRef == other.entryRef &&
+          fromUa == other.fromUa &&
+          sendCounter == other.sendCounter &&
+          entry == other.entry &&
+          auditor == other.auditor &&
+          auditorEpoch == other.auditorEpoch &&
+          keyVersion == other.keyVersion &&
+          legs == other.legs &&
+          tax == other.tax &&
+          keyExposure == other.keyExposure &&
+          block == other.block &&
+          blockHash == other.blockHash;
+}
+
+/// One balance entry for its auditor to read, by its place alone.
+class PqzAuditReadRequest {
+  /// the auditor's UA key (`KeyRef::Ua`)
+  final KeyRef auditor;
+  final String chain;
+  final String token;
+
+  /// the account that made the entry, and its send counter then
+  final String fromUa;
+  final BigInt sendCounter;
+
+  /// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+  /// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+  /// nothing on another token
+  final bool acceptTokenKeyExposure;
+
+  const PqzAuditReadRequest({
+    required this.auditor,
+    required this.chain,
+    required this.token,
+    required this.fromUa,
+    required this.sendCounter,
+    required this.acceptTokenKeyExposure,
+  });
+
+  @override
+  int get hashCode =>
+      auditor.hashCode ^
+      chain.hashCode ^
+      token.hashCode ^
+      fromUa.hashCode ^
+      sendCounter.hashCode ^
+      acceptTokenKeyExposure.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAuditReadRequest &&
+          runtimeType == other.runtimeType &&
+          auditor == other.auditor &&
+          chain == other.chain &&
+          token == other.token &&
+          fromUa == other.fromUa &&
+          sendCounter == other.sendCounter &&
+          acceptTokenKeyExposure == other.acceptTokenKeyExposure;
+}
+
+/// The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+/// in this order.
+class PqzAuditTax {
+  final int taxClass;
+  final String payee;
+  final String taxAccount;
+
+  /// `None`: no hidden fee
+  final String? feePayee;
+  final String payId;
+
+  /// `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+  final InvoiceReference? reference;
+
+  const PqzAuditTax({
+    required this.taxClass,
+    required this.payee,
+    required this.taxAccount,
+    this.feePayee,
+    required this.payId,
+    this.reference,
+  });
+
+  @override
+  int get hashCode =>
+      taxClass.hashCode ^
+      payee.hashCode ^
+      taxAccount.hashCode ^
+      feePayee.hashCode ^
+      payId.hashCode ^
+      reference.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAuditTax &&
+          runtimeType == other.runtimeType &&
+          taxClass == other.taxClass &&
+          payee == other.payee &&
+          taxAccount == other.taxAccount &&
+          feePayee == other.feePayee &&
+          payId == other.payId &&
+          reference == other.reference;
 }
 
 /// A decrypted PQZ balance, for the holder only.

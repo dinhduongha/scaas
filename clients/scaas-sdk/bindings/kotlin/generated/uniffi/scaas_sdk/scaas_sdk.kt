@@ -1085,6 +1085,10 @@ external fun uniffi_scaas_sdk_checksum_method_admin_pause_record(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_power_sentences(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault(
@@ -1098,6 +1102,114 @@ external fun uniffi_scaas_sdk_checksum_method_admin_wrap_leg(
 external fun uniffi_scaas_sdk_checksum_method_admin_zether_anon_exclude(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_confidential_pqz_balance(
 ): Int
@@ -1527,6 +1639,18 @@ external fun uniffi_scaas_sdk_checksum_method_zetheranonviewkey_scope(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown(
 ): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope(
+): Int
+external fun uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown(
+): Int
 external fun uniffi_scaas_sdk_checksum_method_anonreceive_call(
 ): Int
 external fun uniffi_scaas_sdk_checksum_method_anonreceive_group(
@@ -1938,6 +2062,10 @@ external fun uniffi_scaas_sdk_fn_method_admin_pause_record(`ptr`: Long,`chain`: 
 ): Long
 external fun uniffi_scaas_sdk_fn_method_admin_power_sentences(`ptr`: Long,`bit`: Short,
 ): Long
+external fun uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_admin_sign_pqz_auditor_consent(`ptr`: Long,`req`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_admin_sign_rescue_vault(`ptr`: Long,`req`: RustBuffer.ByValue,
@@ -1956,6 +2084,114 @@ external fun uniffi_scaas_sdk_fn_clone_confidential(`handle`: Long,uniffi_out_er
 ): Long
 external fun uniffi_scaas_sdk_fn_free_confidential(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(`ptr`: Long,`req`: RustBuffer.ByValue,`exported`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(`ptr`: Long,`req`: RustBuffer.ByValue,`from`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(`ptr`: Long,`req`: RustBuffer.ByValue,`from`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(`ptr`: Long,`req`: RustBuffer.ByValue,`entries`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(`ptr`: Long,`req`: RustBuffer.ByValue,`depositNo`: Long,`validUntilBlock`: Long,`ownAccount`: RustBuffer.ByValue,`ownLink`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(`ptr`: Long,`req`: RustBuffer.ByValue,`told`: Byte,`from`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(`ptr`: Long,`req`: RustBuffer.ByValue,`told`: Byte,`from`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(`ptr`: Long,`req`: RustBuffer.ByValue,`opening`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(`ptr`: Long,`req`: RustBuffer.ByValue,`nullifier`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(`ptr`: Long,`chain`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(`ptr`: Long,`chain`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,`token`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(`ptr`: Long,`req`: RustBuffer.ByValue,`group`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(`ptr`: Long,`plan`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(`ptr`: Long,`req`: RustBuffer.ByValue,`group`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(`ptr`: Long,`plan`: Long,`quote`: RustBuffer.ByValue,`terms`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(`ptr`: Long,`req`: RustBuffer.ByValue,`handoff`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(`ptr`: Long,`req`: RustBuffer.ByValue,`at`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(`ptr`: Long,`scan`: RustBuffer.ByValue,`payment`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,`confirm`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(`ptr`: Long,`review`: Long,`oneDeposit`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(`ptr`: Long,`scan`: RustBuffer.ByValue,`payment`: RustBuffer.ByValue,`payee`: RustBuffer.ByValue,`feePayee`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(`ptr`: Long,`view`: Long,`entries`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(`ptr`: Long,`view`: Long,`token`: RustBuffer.ByValue,`opening`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(`ptr`: Long,`view`: Long,`check`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(`ptr`: Long,`scope`: RustBuffer.ByValue,`from`: RustBuffer.ByValue,`check`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(`ptr`: Long,`bytes`: Long,`scope`: RustBuffer.ByValue,`told`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(`ptr`: Long,`scope`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(`ptr`: Long,`scope`: RustBuffer.ByValue,`from`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(`ptr`: Long,`view`: Long,`token`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(`ptr`: Long,`view`: Long,`token`: RustBuffer.ByValue,`version`: Long,`k`: RustBuffer.ByValue,`hiddenPayout`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(`ptr`: Long,`view`: Long,`token`: RustBuffer.ByValue,`asp`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(`ptr`: Long,`req`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(`ptr`: Long,`op`: RustBuffer.ByValue,`by`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(`ptr`: Long,`req`: RustBuffer.ByValue,`nullifier`: RustBuffer.ByValue,`by`: RustBuffer.ByValue,`validBlocks`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(`ptr`: Long,`req`: RustBuffer.ByValue,`hidden`: Byte,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(`ptr`: Long,`op`: RustBuffer.ByValue,
+): Long
+external fun uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(`ptr`: Long,`r`: RustBuffer.ByValue,
+): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_balance(`ptr`: Long,`r`: RustBuffer.ByValue,
 ): Long
 external fun uniffi_scaas_sdk_fn_method_confidential_pqz_balance_all(`ptr`: Long,`r`: RustBuffer.ByValue,
@@ -2428,10 +2664,30 @@ external fun uniffi_scaas_sdk_fn_method_zetheranonviewkey_scope(`ptr`: Long,unif
 ): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_method_zetheranonviewkey_shown(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_pqzanonlinkreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(`ptr`: Long,
+): Long
+external fun uniffi_scaas_sdk_fn_clone_pqzanontaxreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Long
+external fun uniffi_scaas_sdk_fn_free_pqzanontaxreview(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
+external fun uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): Byte
 external fun uniffi_scaas_sdk_fn_clone_pqzanonviewkey(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_free_pqzanonviewkey(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+external fun uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
+external fun uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+): RustBuffer.ByValue
 external fun uniffi_scaas_sdk_fn_clone_anonreceive(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): Long
 external fun uniffi_scaas_sdk_fn_free_anonreceive(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
@@ -3229,6 +3485,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
     if (lib.uniffi_scaas_sdk_checksum_method_admin_power_sentences() != 37932) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude() != 29114) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root() != 53913) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -3248,6 +3510,168 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root() != 46000) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export() != 20698) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import() != 34354) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan() != 50782) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability() != 55321) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest() != 40249) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check() != 21337) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm() != 42290) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete() != 34121) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden() != 54153) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose() != 24589) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public() != 62148) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose() != 25623) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening() != 42521) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof() != 57401) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes() != 64429) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request() != 56180) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request() != 18914) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit() != 32565) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove() != 62868) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign() != 61935) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next() != 44496) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed() != 57543) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote() != 1182) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume() != 26901) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit() != 49594) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay() != 50472) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan() != 43406) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm() != 18408) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue() != 55735) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay() != 59579) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread() != 49602) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review() != 55536) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions() != 16413) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm() != 21010) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening() != 30274) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm() != 44976) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export() != 22302) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import() != 58909) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice() != 32011) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms() != 49290) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes() != 12926) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request() != 56874) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan() != 49862) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw() != 45395) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next() != 17987) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed() != 23381) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers() != 7502) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state() != 8758) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read() != 61428) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484) {
@@ -3890,6 +4314,24 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown() != 36359) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields() != 1317) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove() != 8199) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields() != 10642) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit() != 22548) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope() != 28351) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown() != 753) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_scaas_sdk_checksum_method_anonreceive_call() != 19512) {
@@ -5962,6 +6404,10 @@ public interface AdminInterface {
     
     suspend fun `powerSentences`(`bit`: kotlin.UShort): List<kotlin.String>
     
+    suspend fun `pqzAnonExclude`(`req`: PqzAnonExclude): AnonExclusion
+    
+    suspend fun `pqzAnonPostAspRoot`(`req`: PqzAnonPostAspRoot): Prepared
+    
     suspend fun `signPqzAuditorConsent`(`req`: AuditorConsent): kotlin.String
     
     suspend fun `signRescueVault`(`req`: RescueVault): SignedRescue
@@ -7799,6 +8245,48 @@ open class Admin: Disposable, AutoCloseable, AdminInterface
     
     @Throws(SdkException::class)
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonExclude`(`req`: PqzAnonExclude) : AnonExclusion {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(
+                uniffiHandle,
+                FfiConverterTypePqzAnonExclude.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeAnonExclusion.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPostAspRoot`(`req`: PqzAnonPostAspRoot) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(
+                uniffiHandle,
+                FfiConverterTypePqzAnonPostAspRoot.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `signPqzAuditorConsent`(`req`: AuditorConsent) : kotlin.String {
         return uniffiRustCallAsync(
         callWithHandle { uniffiHandle ->
@@ -8416,6 +8904,117 @@ public object FfiConverterTypeAnonReceive: FfiConverter<AnonReceive, Long> {
  */
 public interface ConfidentialInterface {
     
+    suspend fun `pqzAnonAuditExport`(`req`: PqzAnonAuditRequest): kotlin.ByteArray
+    
+    suspend fun `pqzAnonAuditImport`(`req`: PqzAnonAuditRequest, `exported`: kotlin.ByteArray): PqzAnonAudit
+    
+    suspend fun `pqzAnonAuditScan`(`req`: PqzAnonAuditRequest): PqzAnonAudit
+    
+    suspend fun `pqzAnonAvailability`(`chain`: kotlin.String, `token`: kotlin.String): PqzAnonAvailability
+    
+    suspend fun `pqzAnonCustodyAttest`(`req`: PqzAnonCustodyAttest, `from`: PqzAnonViewKey?): PqzAnonCustodyAttested
+    
+    suspend fun `pqzAnonCustodyCheck`(`req`: PqzAnonCustodyCheck, `from`: PqzAnonViewKey?): PqzAnonCustody
+    
+    suspend fun `pqzAnonDedicationsConfirm`(`req`: AnonReceiveRequest, `entries`: List<AnonDedication>): PqzAnonVersions
+    
+    suspend fun `pqzAnonDepositComplete`(`req`: PqzAnonScanRequest, `depositNo`: kotlin.ULong, `validUntilBlock`: kotlin.ULong, `ownAccount`: kotlin.String?, `ownLink`: ConfirmPayerLink?): PqzAnonStepTwo
+    
+    suspend fun `pqzAnonDepositHidden`(`req`: PqzAnonDepositHidden): Prepared
+    
+    suspend fun `pqzAnonDepositHiddenPropose`(`req`: PqzAnonDepositHidden, `told`: kotlin.Boolean, `from`: PqzAnonViewKey?): PqzAnonGroupDepositHidden
+    
+    suspend fun `pqzAnonDepositPublic`(`req`: PqzAnonDepositPublic): Prepared
+    
+    suspend fun `pqzAnonDepositPublicPropose`(`req`: PqzAnonDepositPublic, `told`: kotlin.Boolean, `from`: PqzAnonViewKey?): PqzAnonGroupDepositPublic
+    
+    suspend fun `pqzAnonImportOpening`(`req`: PqzAnonScanRequest, `opening`: kotlin.String): PqzAnonNote
+    
+    suspend fun `pqzAnonLinkProof`(`req`: PqzAnonScanRequest, `nullifier`: kotlin.String): PqzAnonLinkAgain
+    
+    suspend fun `pqzAnonNotes`(`req`: PqzAnonScanRequest): PqzAnonNotes
+    
+    suspend fun `pqzAnonPayeeTerms`(`chain`: kotlin.String, `token`: kotlin.String, `payee`: AnonPayee): AnonPayeeTerms
+    
+    suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest): AnonReceive
+    
+    suspend fun `pqzAnonPublishRequest`(`req`: AnonReceiveRequest): AnonReceive
+    
+    suspend fun `pqzAnonPublishedRequest`(`chain`: kotlin.String, `payee`: kotlin.String, `token`: kotlin.String): kotlin.String
+    
+    suspend fun `pqzAnonRagequit`(`req`: PqzAnonRagequit): Prepared
+    
+    suspend fun `pqzAnonRagequitProve`(`req`: PqzAnonRagequitProve): PqzAnonRagequitHandoff
+    
+    suspend fun `pqzAnonRagequitSign`(`req`: PqzAnonRagequitSign): Prepared
+    
+    suspend fun `pqzAnonReceiveNext`(`req`: AnonReceiveRequest, `group`: kotlin.String): AnonReceive?
+    
+    suspend fun `pqzAnonReceiveOwed`(`req`: AnonReceiveRequest): List<AnonOwed>
+    
+    suspend fun `pqzAnonReceiveQuote`(`plan`: AnonReceive): SubmitQuote?
+    
+    suspend fun `pqzAnonReceiveResume`(`req`: AnonReceiveRequest, `group`: kotlin.String): AnonReceived?
+    
+    suspend fun `pqzAnonReceiveSubmit`(`plan`: AnonReceive, `quote`: SubmitQuote?, `terms`: List<AnonReceiveTerm>): AnonReceived
+    
+    suspend fun `pqzAnonReplay`(`req`: PqzAnonScanRequest): PqzAnonNotes
+    
+    suspend fun `pqzAnonRequest`(`req`: AnonReceiveRequest): AnonReceive
+    
+    suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff): PqzAnonRequestAuth
+    
+    suspend fun `pqzAnonResendOpening`(`req`: PqzAnonScanRequest, `at`: PqzAnonNoteId): kotlin.String
+    
+    suspend fun `pqzAnonScan`(`req`: PqzAnonScanRequest): PqzAnonNotes
+    
+    suspend fun `pqzAnonTaxConfirm`(`scan`: PqzAnonScanRequest, `payment`: kotlin.String, `payee`: kotlin.String, `confirm`: kotlin.String)
+    
+    suspend fun `pqzAnonTaxContinue`(`req`: PqzAnonTaxContinue): PqzAnonTaxNext
+    
+    suspend fun `pqzAnonTaxPay`(`review`: PqzAnonTaxReview, `oneDeposit`: kotlin.Boolean): Prepared
+    
+    suspend fun `pqzAnonTaxReread`(`scan`: PqzAnonScanRequest, `payment`: kotlin.String, `payee`: kotlin.String, `feePayee`: kotlin.String?): PqzTaxReread
+    
+    suspend fun `pqzAnonTaxReview`(`req`: PqzAnonTaxPay): PqzAnonTaxReview
+    
+    suspend fun `pqzAnonVersions`(`req`: AnonReceiveRequest): PqzAnonVersions
+    
+    suspend fun `pqzAnonViewDedicationsConfirm`(`view`: PqzAnonViewKey, `entries`: List<AnonDedication>)
+    
+    suspend fun `pqzAnonViewImportOpening`(`view`: PqzAnonViewKey, `token`: kotlin.String, `opening`: kotlin.String): PqzAnonNote
+    
+    suspend fun `pqzAnonViewKeyCheckConfirm`(`view`: PqzAnonViewKey, `check`: kotlin.String)
+    
+    suspend fun `pqzAnonViewKeyExport`(`scope`: PqzAnonViewScope, `from`: PqzAnonViewKey?, `check`: kotlin.String): SecretBytes
+    
+    suspend fun `pqzAnonViewKeyImport`(`bytes`: SecretBytes, `scope`: PqzAnonViewScope, `told`: kotlin.Boolean): PqzAnonViewKey
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+    fun `pqzAnonViewKeyImportNotice`(`scope`: PqzAnonViewScope): kotlin.String
+    
+    suspend fun `pqzAnonViewKeyTerms`(`scope`: PqzAnonViewScope, `from`: PqzAnonViewKey?): PqzAnonViewExport
+    
+    suspend fun `pqzAnonViewNotes`(`view`: PqzAnonViewKey, `token`: kotlin.String): PqzAnonNotes
+    
+    suspend fun `pqzAnonViewRequest`(`view`: PqzAnonViewKey, `token`: kotlin.String, `version`: kotlin.ULong, `k`: kotlin.UInt?, `hiddenPayout`: kotlin.Boolean): kotlin.String
+    
+    suspend fun `pqzAnonViewScan`(`view`: PqzAnonViewKey, `token`: kotlin.String, `asp`: PqzAnonAspLists?): PqzAnonNotes
+    
+    suspend fun `pqzAnonWithdraw`(`req`: PqzAnonWithdraw): Prepared
+    
+    suspend fun `pqzAnonWithdrawNext`(`op`: kotlin.String, `by`: PqzAnonCarrier?): Prepared
+    
+    suspend fun `pqzAnonWithdrawOwed`(`req`: PqzAnonScanRequest, `nullifier`: kotlin.String, `by`: PqzAnonOwedBy, `validBlocks`: kotlin.ULong): PqzAnonOwed
+    
+    suspend fun `pqzAnonWithdrawRelayers`(`req`: PqzAnonScanRequest, `hidden`: kotlin.Boolean): List<PqzAnonRelayer>
+    
+    suspend fun `pqzAnonWithdrawState`(`op`: kotlin.String): PqzAnonWithdrawState
+    
+    suspend fun `pqzAuditRead`(`r`: PqzAuditReadRequest): PqzAuditRead
+    
     suspend fun `pqzBalance`(`r`: PqzBalanceRequest): PqzBalance
     
     suspend fun `pqzBalanceAll`(`r`: PqzBalanceRequest): PqzBalanceAll
@@ -8700,6 +9299,1139 @@ open class Confidential: Disposable, AutoCloseable, ConfidentialInterface
         return uniffiRustCall() { status ->
             UniffiLib.uniffi_scaas_sdk_fn_clone_confidential(handle, status)
         }
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonAuditExport`(`req`: PqzAnonAuditRequest) : kotlin.ByteArray {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(
+                uniffiHandle,
+                FfiConverterTypePqzAnonAuditRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterByteArray.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonAuditImport`(`req`: PqzAnonAuditRequest, `exported`: kotlin.ByteArray) : PqzAnonAudit {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(
+                uniffiHandle,
+                FfiConverterTypePqzAnonAuditRequest.lower(`req`),FfiConverterByteArray.lower(`exported`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonAudit.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonAuditScan`(`req`: PqzAnonAuditRequest) : PqzAnonAudit {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(
+                uniffiHandle,
+                FfiConverterTypePqzAnonAuditRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonAudit.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonAvailability`(`chain`: kotlin.String, `token`: kotlin.String) : PqzAnonAvailability {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`token`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonAvailability.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonCustodyAttest`(`req`: PqzAnonCustodyAttest, `from`: PqzAnonViewKey?) : PqzAnonCustodyAttested {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(
+                uniffiHandle,
+                FfiConverterTypePqzAnonCustodyAttest.lower(`req`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonCustodyAttested.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonCustodyCheck`(`req`: PqzAnonCustodyCheck, `from`: PqzAnonViewKey?) : PqzAnonCustody {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(
+                uniffiHandle,
+                FfiConverterTypePqzAnonCustodyCheck.lower(`req`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonCustody.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDedicationsConfirm`(`req`: AnonReceiveRequest, `entries`: List<AnonDedication>) : PqzAnonVersions {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),FfiConverterSequenceTypeAnonDedication.lower(`entries`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonVersions.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDepositComplete`(`req`: PqzAnonScanRequest, `depositNo`: kotlin.ULong, `validUntilBlock`: kotlin.ULong, `ownAccount`: kotlin.String?, `ownLink`: ConfirmPayerLink?) : PqzAnonStepTwo {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterULong.lower(`depositNo`),FfiConverterULong.lower(`validUntilBlock`),FfiConverterOptionalString.lower(`ownAccount`),FfiConverterOptionalTypeConfirmPayerLink.lower(`ownLink`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonStepTwo.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDepositHidden`(`req`: PqzAnonDepositHidden) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(
+                uniffiHandle,
+                FfiConverterTypePqzAnonDepositHidden.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDepositHiddenPropose`(`req`: PqzAnonDepositHidden, `told`: kotlin.Boolean, `from`: PqzAnonViewKey?) : PqzAnonGroupDepositHidden {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(
+                uniffiHandle,
+                FfiConverterTypePqzAnonDepositHidden.lower(`req`),FfiConverterBoolean.lower(`told`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonGroupDepositHidden.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDepositPublic`(`req`: PqzAnonDepositPublic) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(
+                uniffiHandle,
+                FfiConverterTypePqzAnonDepositPublic.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonDepositPublicPropose`(`req`: PqzAnonDepositPublic, `told`: kotlin.Boolean, `from`: PqzAnonViewKey?) : PqzAnonGroupDepositPublic {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(
+                uniffiHandle,
+                FfiConverterTypePqzAnonDepositPublic.lower(`req`),FfiConverterBoolean.lower(`told`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonGroupDepositPublic.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonImportOpening`(`req`: PqzAnonScanRequest, `opening`: kotlin.String) : PqzAnonNote {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterString.lower(`opening`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNote.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonLinkProof`(`req`: PqzAnonScanRequest, `nullifier`: kotlin.String) : PqzAnonLinkAgain {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterString.lower(`nullifier`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonLinkAgain.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonNotes`(`req`: PqzAnonScanRequest) : PqzAnonNotes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNotes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPayeeTerms`(`chain`: kotlin.String, `token`: kotlin.String, `payee`: AnonPayee) : AnonPayeeTerms {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`token`),FfiConverterTypeAnonPayee.lower(`payee`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeAnonPayeeTerms.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPublishKem`(`req`: AnonReceiveRequest) : AnonReceive {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeAnonReceive.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPublishRequest`(`req`: AnonReceiveRequest) : AnonReceive {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeAnonReceive.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonPublishedRequest`(`chain`: kotlin.String, `payee`: kotlin.String, `token`: kotlin.String) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(
+                uniffiHandle,
+                FfiConverterString.lower(`chain`),FfiConverterString.lower(`payee`),FfiConverterString.lower(`token`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRagequit`(`req`: PqzAnonRagequit) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(
+                uniffiHandle,
+                FfiConverterTypePqzAnonRagequit.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRagequitProve`(`req`: PqzAnonRagequitProve) : PqzAnonRagequitHandoff {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(
+                uniffiHandle,
+                FfiConverterTypePqzAnonRagequitProve.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonRagequitHandoff.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRagequitSign`(`req`: PqzAnonRagequitSign) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(
+                uniffiHandle,
+                FfiConverterTypePqzAnonRagequitSign.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReceiveNext`(`req`: AnonReceiveRequest, `group`: kotlin.String) : AnonReceive? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),FfiConverterString.lower(`group`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeAnonReceive.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReceiveOwed`(`req`: AnonReceiveRequest) : List<AnonOwed> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypeAnonOwed.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReceiveQuote`(`plan`: AnonReceive) : SubmitQuote? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(
+                uniffiHandle,
+                FfiConverterTypeAnonReceive.lower(`plan`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeSubmitQuote.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReceiveResume`(`req`: AnonReceiveRequest, `group`: kotlin.String) : AnonReceived? {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),FfiConverterString.lower(`group`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterOptionalTypeAnonReceived.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReceiveSubmit`(`plan`: AnonReceive, `quote`: SubmitQuote?, `terms`: List<AnonReceiveTerm>) : AnonReceived {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(
+                uniffiHandle,
+                FfiConverterTypeAnonReceive.lower(`plan`),FfiConverterOptionalTypeSubmitQuote.lower(`quote`),FfiConverterSequenceTypeAnonReceiveTerm.lower(`terms`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypeAnonReceived.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonReplay`(`req`: PqzAnonScanRequest) : PqzAnonNotes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNotes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRequest`(`req`: AnonReceiveRequest) : AnonReceive {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeAnonReceive.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonRequestAuth`(`req`: PqzAnonScanRequest, `handoff`: PqzAnonHandoff) : PqzAnonRequestAuth {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonHandoff.lower(`handoff`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonRequestAuth.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonResendOpening`(`req`: PqzAnonScanRequest, `at`: PqzAnonNoteId) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterTypePqzAnonNoteId.lower(`at`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonScan`(`req`: PqzAnonScanRequest) : PqzAnonNotes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNotes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonTaxConfirm`(`scan`: PqzAnonScanRequest, `payment`: kotlin.String, `payee`: kotlin.String, `confirm`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`scan`),FfiConverterString.lower(`payment`),FfiConverterString.lower(`payee`),FfiConverterString.lower(`confirm`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonTaxContinue`(`req`: PqzAnonTaxContinue) : PqzAnonTaxNext {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(
+                uniffiHandle,
+                FfiConverterTypePqzAnonTaxContinue.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonTaxNext.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonTaxPay`(`review`: PqzAnonTaxReview, `oneDeposit`: kotlin.Boolean) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(
+                uniffiHandle,
+                FfiConverterTypePqzAnonTaxReview.lower(`review`),FfiConverterBoolean.lower(`oneDeposit`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonTaxReread`(`scan`: PqzAnonScanRequest, `payment`: kotlin.String, `payee`: kotlin.String, `feePayee`: kotlin.String?) : PqzTaxReread {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`scan`),FfiConverterString.lower(`payment`),FfiConverterString.lower(`payee`),FfiConverterOptionalString.lower(`feePayee`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzTaxReread.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonTaxReview`(`req`: PqzAnonTaxPay) : PqzAnonTaxReview {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(
+                uniffiHandle,
+                FfiConverterTypePqzAnonTaxPay.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePqzAnonTaxReview.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonVersions`(`req`: AnonReceiveRequest) : PqzAnonVersions {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(
+                uniffiHandle,
+                FfiConverterTypeAnonReceiveRequest.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonVersions.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewDedicationsConfirm`(`view`: PqzAnonViewKey, `entries`: List<AnonDedication>) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterSequenceTypeAnonDedication.lower(`entries`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewImportOpening`(`view`: PqzAnonViewKey, `token`: kotlin.String, `opening`: kotlin.String) : PqzAnonNote {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterString.lower(`token`),FfiConverterString.lower(`opening`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNote.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewKeyCheckConfirm`(`view`: PqzAnonViewKey, `check`: kotlin.String) {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterString.lower(`check`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_void(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_void(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_void(future) },
+        // lift function
+        { Unit },
+        
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewKeyExport`(`scope`: PqzAnonViewScope, `from`: PqzAnonViewKey?, `check`: kotlin.String) : SecretBytes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewScope.lower(`scope`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),FfiConverterString.lower(`check`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypeSecretBytes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewKeyImport`(`bytes`: SecretBytes, `scope`: PqzAnonViewScope, `told`: kotlin.Boolean) : PqzAnonViewKey {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(
+                uniffiHandle,
+                FfiConverterTypeSecretBytes.lower(`bytes`),FfiConverterTypePqzAnonViewScope.lower(`scope`),FfiConverterBoolean.lower(`told`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePqzAnonViewKey.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */
+    @Throws(SdkException::class)override fun `pqzAnonViewKeyImportNotice`(`scope`: PqzAnonViewScope): kotlin.String {
+            return FfiConverterString.lift(
+    callWithHandle {
+    uniffiRustCallWithError(SdkException) { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(
+        it,
+        FfiConverterTypePqzAnonViewScope.lower(`scope`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewKeyTerms`(`scope`: PqzAnonViewScope, `from`: PqzAnonViewKey?) : PqzAnonViewExport {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewScope.lower(`scope`),FfiConverterOptionalTypePqzAnonViewKey.lower(`from`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonViewExport.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewNotes`(`view`: PqzAnonViewKey, `token`: kotlin.String) : PqzAnonNotes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterString.lower(`token`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNotes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewRequest`(`view`: PqzAnonViewKey, `token`: kotlin.String, `version`: kotlin.ULong, `k`: kotlin.UInt?, `hiddenPayout`: kotlin.Boolean) : kotlin.String {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterString.lower(`token`),FfiConverterULong.lower(`version`),FfiConverterOptionalUInt.lower(`k`),FfiConverterBoolean.lower(`hiddenPayout`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterString.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonViewScan`(`view`: PqzAnonViewKey, `token`: kotlin.String, `asp`: PqzAnonAspLists?) : PqzAnonNotes {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(
+                uniffiHandle,
+                FfiConverterTypePqzAnonViewKey.lower(`view`),FfiConverterString.lower(`token`),FfiConverterOptionalTypePqzAnonAspLists.lower(`asp`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonNotes.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonWithdraw`(`req`: PqzAnonWithdraw) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(
+                uniffiHandle,
+                FfiConverterTypePqzAnonWithdraw.lower(`req`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonWithdrawNext`(`op`: kotlin.String, `by`: PqzAnonCarrier?) : Prepared {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),FfiConverterOptionalTypePqzAnonCarrier.lower(`by`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_u64(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_u64(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_u64(future) },
+        // lift function
+        { FfiConverterTypePrepared.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonWithdrawOwed`(`req`: PqzAnonScanRequest, `nullifier`: kotlin.String, `by`: PqzAnonOwedBy, `validBlocks`: kotlin.ULong) : PqzAnonOwed {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterString.lower(`nullifier`),FfiConverterTypePqzAnonOwedBy.lower(`by`),FfiConverterULong.lower(`validBlocks`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonOwed.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonWithdrawRelayers`(`req`: PqzAnonScanRequest, `hidden`: kotlin.Boolean) : List<PqzAnonRelayer> {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(
+                uniffiHandle,
+                FfiConverterTypePqzAnonScanRequest.lower(`req`),FfiConverterBoolean.lower(`hidden`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterSequenceTypePqzAnonRelayer.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAnonWithdrawState`(`op`: kotlin.String) : PqzAnonWithdrawState {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(
+                uniffiHandle,
+                FfiConverterString.lower(`op`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAnonWithdrawState.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `pqzAuditRead`(`r`: PqzAuditReadRequest) : PqzAuditRead {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(
+                uniffiHandle,
+                FfiConverterTypePqzAuditReadRequest.lower(`r`),
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterTypePqzAuditRead.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
     }
 
     
@@ -13720,9 +15452,590 @@ public object FfiConverterTypeOp: FfiConverter<Op, Long> {
 
 
 /**
+ * A link found and shown, nothing of it proved (opaque, of this process).
+ */
+public interface PqzAnonLinkReviewInterface {
+    
+    /**
+     * What the item is and what handing it over shows, for the confirmation before the proof.
+     */
+    fun `fields`(): List<ReviewField>
+    
+    /**
+     * The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+     */
+    suspend fun `prove`(): kotlin.ByteArray
+    
+    companion object
+}
+
+/**
+ * A link found and shown, nothing of it proved (opaque, of this process).
+ */
+open class PqzAnonLinkReview: Disposable, AutoCloseable, PqzAnonLinkReviewInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonlinkreview(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(handle, status)
+        }
+    }
+
+    
+    /**
+     * What the item is and what handing it over shows, for the confirmation before the proof.
+     */override fun `fields`(): List<ReviewField> {
+            return FfiConverterSequenceTypeReviewField.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+     */
+    @Throws(SdkException::class)
+    @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
+    override suspend fun `prove`() : kotlin.ByteArray {
+        return uniffiRustCallAsync(
+        callWithHandle { uniffiHandle ->
+            UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(
+                uniffiHandle,
+                
+            )
+        },
+        { future, callback, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, callback, continuation) },
+        { future, continuation -> UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, continuation) },
+        { future -> UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer(future) },
+        // lift function
+        { FfiConverterByteArray.lift(it) },
+        // Error FFI converter
+        SdkException.ErrorHandler,
+    )
+    }
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonLinkReview: FfiConverter<PqzAnonLinkReview, Long> {
+    override fun lower(value: PqzAnonLinkReview): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): PqzAnonLinkReview {
+        return PqzAnonLinkReview(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): PqzAnonLinkReview {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: PqzAnonLinkReview) = 8UL
+
+    override fun write(value: PqzAnonLinkReview, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
+ * A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+ */
+public interface PqzAnonTaxReviewInterface {
+    
+    /**
+     * Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+     */
+    fun `fields`(): List<ReviewField>
+    
+    /**
+     * Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+     */
+    fun `oneDeposit`(): kotlin.Boolean
+    
+    companion object
+}
+
+/**
+ * A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+ */
+open class PqzAnonTaxReview: Disposable, AutoCloseable, PqzAnonTaxReviewInterface
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_scaas_sdk_fn_free_pqzanontaxreview(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanontaxreview(handle, status)
+        }
+    }
+
+    
+    /**
+     * Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+     */override fun `fields`(): List<ReviewField> {
+            return FfiConverterSequenceTypeReviewField.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+     */override fun `oneDeposit`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxReview: FfiConverter<PqzAnonTaxReview, Long> {
+    override fun lower(value: PqzAnonTaxReview): Long {
+        return value.uniffiCloneHandle()
+    }
+
+    override fun lift(value: Long): PqzAnonTaxReview {
+        return PqzAnonTaxReview(UniffiWithHandle, value)
+    }
+
+    override fun read(buf: ByteBuffer): PqzAnonTaxReview {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: PqzAnonTaxReview) = 8UL
+
+    override fun write(value: PqzAnonTaxReview, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+/**
  * An imported view handle (opaque, of this process).
  */
 public interface PqzAnonViewKeyInterface {
+    
+    fun `scope`(): PqzAnonViewScope
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+    fun `shown`(): PqzAnonViewImport
     
     companion object
 }
@@ -13825,6 +16138,35 @@ open class PqzAnonViewKey: Disposable, AutoCloseable, PqzAnonViewKeyInterface
             UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonviewkey(handle, status)
         }
     }
+
+    override fun `scope`(): PqzAnonViewScope {
+            return FfiConverterTypePqzAnonViewScope.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */override fun `shown`(): PqzAnonViewImport {
+            return FfiConverterTypePqzAnonViewImport.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
 
     
 
@@ -27218,6 +29560,105 @@ public object FfiConverterTypePqzAnonAspLists: FfiConverterRustBuffer<PqzAnonAsp
 
 
 /**
+ * One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+ */
+data class PqzAnonAttempt (
+    /**
+     * the operation id its `submit` answered
+     */
+    var `op`: kotlin.String
+    , 
+    /**
+     * the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+     */
+    var `entry`: kotlin.String
+    , 
+    /**
+     * by a chain fact alone: whatever its relayer answers, it may land until its last block
+     */
+    var `state`: OpState
+    , 
+    /**
+     * `0x` + 40 hex; none: a continuation anyone may send
+     */
+    var `relayer`: kotlin.String?
+    , 
+    var `fee`: kotlin.String
+    , 
+    var `validUntilBlock`: kotlin.ULong?
+    , 
+    /**
+     * what its gateway reports of the job, its words: a hint that ends nothing
+     */
+    var `job`: kotlin.String?
+    , 
+    var `jobReason`: kotlin.String?
+    , 
+    /**
+     * the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+     */
+    var `amount`: kotlin.String?
+    , 
+    var `change`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonAttempt: FfiConverterRustBuffer<PqzAnonAttempt> {
+    override fun read(buf: ByteBuffer): PqzAnonAttempt {
+        return PqzAnonAttempt(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeOpState.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonAttempt) = (
+            FfiConverterString.allocationSize(value.`op`) +
+            FfiConverterString.allocationSize(value.`entry`) +
+            FfiConverterTypeOpState.allocationSize(value.`state`) +
+            FfiConverterOptionalString.allocationSize(value.`relayer`) +
+            FfiConverterString.allocationSize(value.`fee`) +
+            FfiConverterOptionalULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterOptionalString.allocationSize(value.`job`) +
+            FfiConverterOptionalString.allocationSize(value.`jobReason`) +
+            FfiConverterOptionalString.allocationSize(value.`amount`) +
+            FfiConverterOptionalString.allocationSize(value.`change`)
+    )
+
+    override fun write(value: PqzAnonAttempt, buf: ByteBuffer) {
+            FfiConverterString.write(value.`op`, buf)
+            FfiConverterString.write(value.`entry`, buf)
+            FfiConverterTypeOpState.write(value.`state`, buf)
+            FfiConverterOptionalString.write(value.`relayer`, buf)
+            FfiConverterString.write(value.`fee`, buf)
+            FfiConverterOptionalULong.write(value.`validUntilBlock`, buf)
+            FfiConverterOptionalString.write(value.`job`, buf)
+            FfiConverterOptionalString.write(value.`jobReason`, buf)
+            FfiConverterOptionalString.write(value.`amount`, buf)
+            FfiConverterOptionalString.write(value.`change`, buf)
+    }
+}
+
+
+
+/**
  * What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
  */
 data class PqzAnonAudit (
@@ -27229,6 +29670,11 @@ data class PqzAnonAudit (
     var `deposits`: List<PqzAnonAuditDeposit>
     , 
     var `spends`: List<PqzAnonAuditSpend>
+    , 
+    /**
+     * what the key this audit used is exposed to, where the caller had to accept it
+     */
+    var `keyExposure`: kotlin.String?
     
 ){
     
@@ -27248,19 +29694,22 @@ public object FfiConverterTypePqzAnonAudit: FfiConverterRustBuffer<PqzAnonAudit>
             FfiConverterULong.read(buf),
             FfiConverterSequenceTypePqzAnonAuditDeposit.read(buf),
             FfiConverterSequenceTypePqzAnonAuditSpend.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: PqzAnonAudit) = (
             FfiConverterULong.allocationSize(value.`block`) +
             FfiConverterSequenceTypePqzAnonAuditDeposit.allocationSize(value.`deposits`) +
-            FfiConverterSequenceTypePqzAnonAuditSpend.allocationSize(value.`spends`)
+            FfiConverterSequenceTypePqzAnonAuditSpend.allocationSize(value.`spends`) +
+            FfiConverterOptionalString.allocationSize(value.`keyExposure`)
     )
 
     override fun write(value: PqzAnonAudit, buf: ByteBuffer) {
             FfiConverterULong.write(value.`block`, buf)
             FfiConverterSequenceTypePqzAnonAuditDeposit.write(value.`deposits`, buf)
             FfiConverterSequenceTypePqzAnonAuditSpend.write(value.`spends`, buf)
+            FfiConverterOptionalString.write(value.`keyExposure`, buf)
     }
 }
 
@@ -27341,7 +29790,8 @@ public object FfiConverterTypePqzAnonAuditDeposit: FfiConverterRustBuffer<PqzAno
  */
 data class PqzAnonAuditRequest (
     /**
-     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+     * `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
      */
     var `signer`: KeyRef
     , 
@@ -27357,6 +29807,13 @@ data class PqzAnonAuditRequest (
      * the evidence of every link before it is kept
      */
     var `fromBlock`: kotlin.ULong
+    , 
+    /**
+     * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+     * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+     * nothing on another token
+     */
+    var `acceptTokenKeyExposure`: kotlin.Boolean
     
 ){
     
@@ -27377,6 +29834,7 @@ public object FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAno
             FfiConverterString.read(buf),
             FfiConverterString.read(buf),
             FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
         )
     }
 
@@ -27384,7 +29842,8 @@ public object FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAno
             FfiConverterTypeKeyRef.allocationSize(value.`signer`) +
             FfiConverterString.allocationSize(value.`chain`) +
             FfiConverterString.allocationSize(value.`token`) +
-            FfiConverterULong.allocationSize(value.`fromBlock`)
+            FfiConverterULong.allocationSize(value.`fromBlock`) +
+            FfiConverterBoolean.allocationSize(value.`acceptTokenKeyExposure`)
     )
 
     override fun write(value: PqzAnonAuditRequest, buf: ByteBuffer) {
@@ -27392,6 +29851,7 @@ public object FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAno
             FfiConverterString.write(value.`chain`, buf)
             FfiConverterString.write(value.`token`, buf)
             FfiConverterULong.write(value.`fromBlock`, buf)
+            FfiConverterBoolean.write(value.`acceptTokenKeyExposure`, buf)
     }
 }
 
@@ -27465,6 +29925,907 @@ public object FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonA
             FfiConverterString.write(value.`fee`, buf)
             FfiConverterTypePqzAnonAuditAmount.write(value.`amount`, buf)
             FfiConverterTypePqzAnonAuditLink.write(value.`link`, buf)
+    }
+}
+
+
+
+/**
+ * What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+ */
+data class PqzAnonAvailability (
+    var `available`: kotlin.Boolean
+    , 
+    /**
+     * the continuation that does not fit
+     */
+    var `entry`: kotlin.String?
+    , 
+    /**
+     * where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+     */
+    var `quorum`: kotlin.UShort?
+    , 
+    /**
+     * no signer list the token accepts is reached from this configuration
+     */
+    var `unreached`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonAvailability: FfiConverterRustBuffer<PqzAnonAvailability> {
+    override fun read(buf: ByteBuffer): PqzAnonAvailability {
+        return PqzAnonAvailability(
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalUShort.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonAvailability) = (
+            FfiConverterBoolean.allocationSize(value.`available`) +
+            FfiConverterOptionalString.allocationSize(value.`entry`) +
+            FfiConverterOptionalUShort.allocationSize(value.`quorum`) +
+            FfiConverterBoolean.allocationSize(value.`unreached`)
+    )
+
+    override fun write(value: PqzAnonAvailability, buf: ByteBuffer) {
+            FfiConverterBoolean.write(value.`available`, buf)
+            FfiConverterOptionalString.write(value.`entry`, buf)
+            FfiConverterOptionalUShort.write(value.`quorum`, buf)
+            FfiConverterBoolean.write(value.`unreached`, buf)
+    }
+}
+
+
+
+/**
+ * What a cosigner is shown before it approves.
+ */
+data class PqzAnonCustody (
+    var `role`: kotlin.UByte
+    , 
+    /**
+     * `None`: the version's member is not verified, and nothing is approved by default
+     */
+    var `member`: kotlin.String?
+    , 
+    /**
+     * of a deposit: the payee the member attested; none: the group itself
+     */
+    var `payee`: kotlin.String?
+    , 
+    var `spends`: PqzAnonCustodian
+    , 
+    var `recovers`: PqzAnonCustodian
+    , 
+    var `ragequits`: PqzAnonCustodian
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustody: FfiConverterRustBuffer<PqzAnonCustody> {
+    override fun read(buf: ByteBuffer): PqzAnonCustody {
+        return PqzAnonCustody(
+            FfiConverterUByte.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypePqzAnonCustodian.read(buf),
+            FfiConverterTypePqzAnonCustodian.read(buf),
+            FfiConverterTypePqzAnonCustodian.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonCustody) = (
+            FfiConverterUByte.allocationSize(value.`role`) +
+            FfiConverterOptionalString.allocationSize(value.`member`) +
+            FfiConverterOptionalString.allocationSize(value.`payee`) +
+            FfiConverterTypePqzAnonCustodian.allocationSize(value.`spends`) +
+            FfiConverterTypePqzAnonCustodian.allocationSize(value.`recovers`) +
+            FfiConverterTypePqzAnonCustodian.allocationSize(value.`ragequits`)
+    )
+
+    override fun write(value: PqzAnonCustody, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`role`, buf)
+            FfiConverterOptionalString.write(value.`member`, buf)
+            FfiConverterOptionalString.write(value.`payee`, buf)
+            FfiConverterTypePqzAnonCustodian.write(value.`spends`, buf)
+            FfiConverterTypePqzAnonCustodian.write(value.`recovers`, buf)
+            FfiConverterTypePqzAnonCustodian.write(value.`ragequits`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_custody_attest`.
+ */
+data class PqzAnonCustodyAttest (
+    /**
+     * the open set that built the record
+     */
+    var `seed`: kotlin.String
+    , 
+    /**
+     * the member's own key: a UA's or a native EVM one, of the same seed
+     */
+    var `key`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `msig`: kotlin.String
+    , 
+    var `record`: PqzAnonCustodyRecord
+    , 
+    /**
+     * none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+     */
+    var `confirmed`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodyAttest: FfiConverterRustBuffer<PqzAnonCustodyAttest> {
+    override fun read(buf: ByteBuffer): PqzAnonCustodyAttest {
+        return PqzAnonCustodyAttest(
+            FfiConverterString.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonCustodyRecord.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyAttest) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`msig`) +
+            FfiConverterTypePqzAnonCustodyRecord.allocationSize(value.`record`) +
+            FfiConverterOptionalString.allocationSize(value.`confirmed`)
+    )
+
+    override fun write(value: PqzAnonCustodyAttest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`msig`, buf)
+            FfiConverterTypePqzAnonCustodyRecord.write(value.`record`, buf)
+            FfiConverterOptionalString.write(value.`confirmed`, buf)
+    }
+}
+
+
+
+/**
+ * `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+ */
+data class PqzAnonCustodyAttestation (
+    var `msig`: kotlin.String
+    , 
+    var `member`: kotlin.String
+    , 
+    var `role`: kotlin.UByte
+    , 
+    var `recordDigest`: kotlin.String
+    , 
+    var `signature`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodyAttestation: FfiConverterRustBuffer<PqzAnonCustodyAttestation> {
+    override fun read(buf: ByteBuffer): PqzAnonCustodyAttestation {
+        return PqzAnonCustodyAttestation(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyAttestation) = (
+            FfiConverterString.allocationSize(value.`msig`) +
+            FfiConverterString.allocationSize(value.`member`) +
+            FfiConverterUByte.allocationSize(value.`role`) +
+            FfiConverterString.allocationSize(value.`recordDigest`) +
+            FfiConverterString.allocationSize(value.`signature`)
+    )
+
+    override fun write(value: PqzAnonCustodyAttestation, buf: ByteBuffer) {
+            FfiConverterString.write(value.`msig`, buf)
+            FfiConverterString.write(value.`member`, buf)
+            FfiConverterUByte.write(value.`role`, buf)
+            FfiConverterString.write(value.`recordDigest`, buf)
+            FfiConverterString.write(value.`signature`, buf)
+    }
+}
+
+
+
+/**
+ * What [`Confidential::pqz_anon_custody_attest`] answers.
+ */
+data class PqzAnonCustodyAttested (
+    /**
+     * JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+     */
+    var `shown`: kotlin.String
+    , 
+    /**
+     * once `confirmed` was that text
+     */
+    var `attestation`: PqzAnonCustodyAttestation?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodyAttested: FfiConverterRustBuffer<PqzAnonCustodyAttested> {
+    override fun read(buf: ByteBuffer): PqzAnonCustodyAttested {
+        return PqzAnonCustodyAttested(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyAttested) = (
+            FfiConverterString.allocationSize(value.`shown`) +
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.allocationSize(value.`attestation`)
+    )
+
+    override fun write(value: PqzAnonCustodyAttested, buf: ByteBuffer) {
+            FfiConverterString.write(value.`shown`, buf)
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.`attestation`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_custody_check`.
+ */
+data class PqzAnonCustodyCheck (
+    var `seed`: kotlin.String
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `msig`: kotlin.String
+    , 
+    /**
+     * the record this device is asked to approve, a deposit with the payee it is shown
+     */
+    var `record`: PqzAnonCustodyRecord
+    , 
+    var `attestation`: PqzAnonCustodyAttestation
+    , 
+    /**
+     * of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+     * request of the version is held to
+     */
+    var `approve`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodyCheck: FfiConverterRustBuffer<PqzAnonCustodyCheck> {
+    override fun read(buf: ByteBuffer): PqzAnonCustodyCheck {
+        return PqzAnonCustodyCheck(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonCustodyRecord.read(buf),
+            FfiConverterTypePqzAnonCustodyAttestation.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyCheck) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`msig`) +
+            FfiConverterTypePqzAnonCustodyRecord.allocationSize(value.`record`) +
+            FfiConverterTypePqzAnonCustodyAttestation.allocationSize(value.`attestation`) +
+            FfiConverterBoolean.allocationSize(value.`approve`)
+    )
+
+    override fun write(value: PqzAnonCustodyCheck, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`msig`, buf)
+            FfiConverterTypePqzAnonCustodyRecord.write(value.`record`, buf)
+            FfiConverterTypePqzAnonCustodyAttestation.write(value.`attestation`, buf)
+            FfiConverterBoolean.write(value.`approve`, buf)
+    }
+}
+
+
+
+/**
+ * A deposit's delivery, as the entry carries it.
+ */
+data class PqzAnonDelivery (
+    var `kemScheme`: kotlin.UByte
+    , 
+    var `kemCt`: kotlin.String
+    , 
+    var `sealedNote`: kotlin.String
+    , 
+    var `creatorMemo`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonDelivery: FfiConverterRustBuffer<PqzAnonDelivery> {
+    override fun read(buf: ByteBuffer): PqzAnonDelivery {
+        return PqzAnonDelivery(
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonDelivery) = (
+            FfiConverterUByte.allocationSize(value.`kemScheme`) +
+            FfiConverterString.allocationSize(value.`kemCt`) +
+            FfiConverterString.allocationSize(value.`sealedNote`) +
+            FfiConverterString.allocationSize(value.`creatorMemo`)
+    )
+
+    override fun write(value: PqzAnonDelivery, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`kemScheme`, buf)
+            FfiConverterString.write(value.`kemCt`, buf)
+            FfiConverterString.write(value.`sealedNote`, buf)
+            FfiConverterString.write(value.`creatorMemo`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+ */
+data class PqzAnonDepositHidden (
+    /**
+     * the open set whose pool keys the note is of
+     */
+    var `seed`: kotlin.String
+    , 
+    /**
+     * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+     */
+    var `key`: KeyRef
+    , 
+    var `keyVersion`: kotlin.ULong
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `amount`: kotlin.String
+    , 
+    /**
+     * none: a deposit for oneself
+     */
+    var `payee`: AnonPayee?
+    , 
+    /**
+     * the payee's terms the person confirmed; with a payee alone
+     */
+    var `confirmed`: AnonPayeeTerms?
+    , 
+    /**
+     * the nonce batch of the depositor's UA; none: 0
+     */
+    var `batch`: kotlin.String?
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    var `envelope`: Envelope
+    , 
+    /**
+     * the user's own native account, a path only of the steps `own_steps` names
+     */
+    var `payer`: KeyRef?
+    , 
+    /**
+     * which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+     * step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+     * [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+     */
+    var `ownSteps`: PqzAnonOwnSteps?
+    , 
+    /**
+     * the confirmation that names that account, beside `own_steps`
+     */
+    var `ownLink`: ConfirmPayerLink?
+    , 
+    /**
+     * the app hands step 2 to a job-API submitter
+     */
+    var `submitter`: kotlin.Boolean
+    , 
+    /**
+     * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+     */
+    var `group`: PqzAnonGroupDepositHidden?
+    , 
+    /**
+     * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+     */
+    var `attestation`: PqzAnonCustodyAttestation?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAnonDepositHidden> {
+    override fun read(buf: ByteBuffer): PqzAnonDepositHidden {
+        return PqzAnonDepositHidden(
+            FfiConverterString.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeAnonPayee.read(buf),
+            FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+            FfiConverterOptionalTypeKeyRef.read(buf),
+            FfiConverterOptionalTypePqzAnonOwnSteps.read(buf),
+            FfiConverterOptionalTypeConfirmPayerLink.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalTypePqzAnonGroupDepositHidden.read(buf),
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonDepositHidden) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterULong.allocationSize(value.`keyVersion`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
+            FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
+            FfiConverterOptionalString.allocationSize(value.`batch`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`) +
+            FfiConverterOptionalTypeKeyRef.allocationSize(value.`payer`) +
+            FfiConverterOptionalTypePqzAnonOwnSteps.allocationSize(value.`ownSteps`) +
+            FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`) +
+            FfiConverterBoolean.allocationSize(value.`submitter`) +
+            FfiConverterOptionalTypePqzAnonGroupDepositHidden.allocationSize(value.`group`) +
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.allocationSize(value.`attestation`)
+    )
+
+    override fun write(value: PqzAnonDepositHidden, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterULong.write(value.`keyVersion`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+            FfiConverterOptionalTypeAnonPayee.write(value.`payee`, buf)
+            FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
+            FfiConverterOptionalString.write(value.`batch`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+            FfiConverterOptionalTypeKeyRef.write(value.`payer`, buf)
+            FfiConverterOptionalTypePqzAnonOwnSteps.write(value.`ownSteps`, buf)
+            FfiConverterOptionalTypeConfirmPayerLink.write(value.`ownLink`, buf)
+            FfiConverterBoolean.write(value.`submitter`, buf)
+            FfiConverterOptionalTypePqzAnonGroupDepositHidden.write(value.`group`, buf)
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.`attestation`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+ */
+data class PqzAnonDepositPublic (
+    /**
+     * the open set whose pool keys the note is of
+     */
+    var `seed`: kotlin.String
+    , 
+    /**
+     * the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+     */
+    var `key`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `denomination`: kotlin.String
+    , 
+    /**
+     * none: a deposit for oneself
+     */
+    var `payee`: AnonPayee?
+    , 
+    /**
+     * the payee's terms the person confirmed; with a payee alone
+     */
+    var `confirmed`: AnonPayeeTerms?
+    , 
+    /**
+     * the nonce batch of the depositor's UA; none: 0
+     */
+    var `batch`: kotlin.String?
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    /**
+     * of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+     */
+    var `group`: PqzAnonGroupDepositPublic?
+    , 
+    /**
+     * of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+     */
+    var `attestation`: PqzAnonCustodyAttestation?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonDepositPublic: FfiConverterRustBuffer<PqzAnonDepositPublic> {
+    override fun read(buf: ByteBuffer): PqzAnonDepositPublic {
+        return PqzAnonDepositPublic(
+            FfiConverterString.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeAnonPayee.read(buf),
+            FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalTypePqzAnonGroupDepositPublic.read(buf),
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonDepositPublic) = (
+            FfiConverterString.allocationSize(value.`seed`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`denomination`) +
+            FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
+            FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
+            FfiConverterOptionalString.allocationSize(value.`batch`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterOptionalTypePqzAnonGroupDepositPublic.allocationSize(value.`group`) +
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.allocationSize(value.`attestation`)
+    )
+
+    override fun write(value: PqzAnonDepositPublic, buf: ByteBuffer) {
+            FfiConverterString.write(value.`seed`, buf)
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`denomination`, buf)
+            FfiConverterOptionalTypeAnonPayee.write(value.`payee`, buf)
+            FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
+            FfiConverterOptionalString.write(value.`batch`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterOptionalTypePqzAnonGroupDepositPublic.write(value.`group`, buf)
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.`attestation`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_exclude`: a deposit taken out of the association set, for good.
+ */
+data class PqzAnonExclude (
+    /**
+     * the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+     * which sends the call itself
+     */
+    var `key`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `depositNo`: kotlin.ULong
+    , 
+    /**
+     * the issuer's own case reference, `0x` + 64 hex, not zero
+     */
+    var `reference`: kotlin.String
+    , 
+    /**
+     * the router's lane, decimal; of no use to a native holder, as is `envelope`
+     */
+    var `batch`: kotlin.String
+    , 
+    /**
+     * no fee: `fee` is 0
+     */
+    var `envelope`: Envelope
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonExclude: FfiConverterRustBuffer<PqzAnonExclude> {
+    override fun read(buf: ByteBuffer): PqzAnonExclude {
+        return PqzAnonExclude(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypeEnvelope.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonExclude) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterULong.allocationSize(value.`depositNo`) +
+            FfiConverterString.allocationSize(value.`reference`) +
+            FfiConverterString.allocationSize(value.`batch`) +
+            FfiConverterTypeEnvelope.allocationSize(value.`envelope`)
+    )
+
+    override fun write(value: PqzAnonExclude, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterULong.write(value.`depositNo`, buf)
+            FfiConverterString.write(value.`reference`, buf)
+            FfiConverterString.write(value.`batch`, buf)
+            FfiConverterTypeEnvelope.write(value.`envelope`, buf)
+    }
+}
+
+
+
+/**
+ * What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+ */
+data class PqzAnonGroupDepositHidden (
+    /**
+     * the nonce of the `msig` on the request's batch, decimal
+     */
+    var `nonce`: kotlin.String
+    , 
+    /**
+     * the debit's statement and its proof
+     */
+    var `statement`: kotlin.String
+    , 
+    var `proof`: kotlin.String
+    , 
+    var `ownTag`: kotlin.String
+    , 
+    /**
+     * the salt and the sealed memo; empty where the token's disclosure is by a bundle
+     */
+    var `memo`: kotlin.String
+    , 
+    /**
+     * `0x` + 128 hex
+     */
+    var `commitment`: kotlin.String
+    , 
+    var `delivery`: PqzAnonDelivery
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer<PqzAnonGroupDepositHidden> {
+    override fun read(buf: ByteBuffer): PqzAnonGroupDepositHidden {
+        return PqzAnonGroupDepositHidden(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonDelivery.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonGroupDepositHidden) = (
+            FfiConverterString.allocationSize(value.`nonce`) +
+            FfiConverterString.allocationSize(value.`statement`) +
+            FfiConverterString.allocationSize(value.`proof`) +
+            FfiConverterString.allocationSize(value.`ownTag`) +
+            FfiConverterString.allocationSize(value.`memo`) +
+            FfiConverterString.allocationSize(value.`commitment`) +
+            FfiConverterTypePqzAnonDelivery.allocationSize(value.`delivery`)
+    )
+
+    override fun write(value: PqzAnonGroupDepositHidden, buf: ByteBuffer) {
+            FfiConverterString.write(value.`nonce`, buf)
+            FfiConverterString.write(value.`statement`, buf)
+            FfiConverterString.write(value.`proof`, buf)
+            FfiConverterString.write(value.`ownTag`, buf)
+            FfiConverterString.write(value.`memo`, buf)
+            FfiConverterString.write(value.`commitment`, buf)
+            FfiConverterTypePqzAnonDelivery.write(value.`delivery`, buf)
+    }
+}
+
+
+
+/**
+ * What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+ */
+data class PqzAnonGroupDepositPublic (
+    /**
+     * the nonce of the `msig` on the request's batch, decimal
+     */
+    var `nonce`: kotlin.String
+    , 
+    var `salt`: kotlin.String
+    , 
+    /**
+     * `0x` + 128 hex
+     */
+    var `precommitment`: kotlin.String
+    , 
+    var `delivery`: PqzAnonDelivery
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer<PqzAnonGroupDepositPublic> {
+    override fun read(buf: ByteBuffer): PqzAnonGroupDepositPublic {
+        return PqzAnonGroupDepositPublic(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonDelivery.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonGroupDepositPublic) = (
+            FfiConverterString.allocationSize(value.`nonce`) +
+            FfiConverterString.allocationSize(value.`salt`) +
+            FfiConverterString.allocationSize(value.`precommitment`) +
+            FfiConverterTypePqzAnonDelivery.allocationSize(value.`delivery`)
+    )
+
+    override fun write(value: PqzAnonGroupDepositPublic, buf: ByteBuffer) {
+            FfiConverterString.write(value.`nonce`, buf)
+            FfiConverterString.write(value.`salt`, buf)
+            FfiConverterString.write(value.`precommitment`, buf)
+            FfiConverterTypePqzAnonDelivery.write(value.`delivery`, buf)
     }
 }
 
@@ -27733,6 +31094,505 @@ public object FfiConverterTypePqzAnonNotes: FfiConverterRustBuffer<PqzAnonNotes>
 
 
 /**
+ * `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
+ */
+data class PqzAnonPostAspRoot (
+    /**
+     * the pool's `aspUA`: a UA's key, or an `msig`
+     */
+    var `key`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * `0x` + 128 hex
+     */
+    var `root`: kotlin.String
+    , 
+    var `batch`: kotlin.String?
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonPostAspRoot: FfiConverterRustBuffer<PqzAnonPostAspRoot> {
+    override fun read(buf: ByteBuffer): PqzAnonPostAspRoot {
+        return PqzAnonPostAspRoot(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonPostAspRoot) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`root`) +
+            FfiConverterOptionalString.allocationSize(value.`batch`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`)
+    )
+
+    override fun write(value: PqzAnonPostAspRoot, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`root`, buf)
+            FfiConverterOptionalString.write(value.`batch`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+ */
+data class PqzAnonRagequit (
+    /**
+     * the depositor's pool; its `asp` stays empty
+     */
+    var `scan`: PqzAnonScanRequest
+    , 
+    /**
+     * the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+     * [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+     */
+    var `key`: KeyRef
+    , 
+    var `note`: PqzAnonNoteId
+    , 
+    /**
+     * the note's value the person confirmed
+     */
+    var `value`: kotlin.String
+    , 
+    /**
+     * a credit of the depositor's own PQZ account, else public units
+     */
+    var `hidden`: kotlin.Boolean
+    , 
+    /**
+     * the blocks from the head to its `validUntilBlock`
+     */
+    var `validBlocks`: kotlin.ULong
+    , 
+    /**
+     * the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+     * depositor and this exit for good
+     */
+    var `ownAccount`: kotlin.String?
+    , 
+    /**
+     * the confirmation that names that account
+     */
+    var `ownLink`: ConfirmPayerLink?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRagequit: FfiConverterRustBuffer<PqzAnonRagequit> {
+    override fun read(buf: ByteBuffer): PqzAnonRagequit {
+        return PqzAnonRagequit(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterTypePqzAnonNoteId.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeConfirmPayerLink.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRagequit) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterTypePqzAnonNoteId.allocationSize(value.`note`) +
+            FfiConverterString.allocationSize(value.`value`) +
+            FfiConverterBoolean.allocationSize(value.`hidden`) +
+            FfiConverterULong.allocationSize(value.`validBlocks`) +
+            FfiConverterOptionalString.allocationSize(value.`ownAccount`) +
+            FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`)
+    )
+
+    override fun write(value: PqzAnonRagequit, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterTypePqzAnonNoteId.write(value.`note`, buf)
+            FfiConverterString.write(value.`value`, buf)
+            FfiConverterBoolean.write(value.`hidden`, buf)
+            FfiConverterULong.write(value.`validBlocks`, buf)
+            FfiConverterOptionalString.write(value.`ownAccount`, buf)
+            FfiConverterOptionalTypeConfirmPayerLink.write(value.`ownLink`, buf)
+    }
+}
+
+
+
+/**
+ * What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+ */
+data class PqzAnonRagequitHandoff (
+    var `chainUid`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    var `depositor`: kotlin.String
+    , 
+    var `depositNo`: kotlin.ULong
+    , 
+    var `leafIndex`: kotlin.UInt
+    , 
+    /**
+     * `0x` + 128 hex
+     */
+    var `nullifier`: kotlin.String
+    , 
+    /**
+     * 1, the public one
+     */
+    var `payout`: kotlin.UByte
+    , 
+    var `amount`: kotlin.String
+    , 
+    var `keyVersion`: kotlin.ULong
+    , 
+    var `salt`: kotlin.String
+    , 
+    var `openingsHash`: kotlin.String
+    , 
+    var `validUntilBlock`: kotlin.ULong
+    , 
+    var `proof`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRagequitHandoff: FfiConverterRustBuffer<PqzAnonRagequitHandoff> {
+    override fun read(buf: ByteBuffer): PqzAnonRagequitHandoff {
+        return PqzAnonRagequitHandoff(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRagequitHandoff) = (
+            FfiConverterString.allocationSize(value.`chainUid`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`depositor`) +
+            FfiConverterULong.allocationSize(value.`depositNo`) +
+            FfiConverterUInt.allocationSize(value.`leafIndex`) +
+            FfiConverterString.allocationSize(value.`nullifier`) +
+            FfiConverterUByte.allocationSize(value.`payout`) +
+            FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterULong.allocationSize(value.`keyVersion`) +
+            FfiConverterString.allocationSize(value.`salt`) +
+            FfiConverterString.allocationSize(value.`openingsHash`) +
+            FfiConverterULong.allocationSize(value.`validUntilBlock`) +
+            FfiConverterString.allocationSize(value.`proof`)
+    )
+
+    override fun write(value: PqzAnonRagequitHandoff, buf: ByteBuffer) {
+            FfiConverterString.write(value.`chainUid`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`depositor`, buf)
+            FfiConverterULong.write(value.`depositNo`, buf)
+            FfiConverterUInt.write(value.`leafIndex`, buf)
+            FfiConverterString.write(value.`nullifier`, buf)
+            FfiConverterUByte.write(value.`payout`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+            FfiConverterULong.write(value.`keyVersion`, buf)
+            FfiConverterString.write(value.`salt`, buf)
+            FfiConverterString.write(value.`openingsHash`, buf)
+            FfiConverterULong.write(value.`validUntilBlock`, buf)
+            FfiConverterString.write(value.`proof`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+ */
+data class PqzAnonRagequitProve (
+    var `scan`: PqzAnonScanRequest
+    , 
+    var `note`: PqzAnonNoteId
+    , 
+    var `confirmed`: PqzAnonRagequitTerms
+    , 
+    var `validBlocks`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRagequitProve: FfiConverterRustBuffer<PqzAnonRagequitProve> {
+    override fun read(buf: ByteBuffer): PqzAnonRagequitProve {
+        return PqzAnonRagequitProve(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterTypePqzAnonNoteId.read(buf),
+            FfiConverterTypePqzAnonRagequitTerms.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRagequitProve) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterTypePqzAnonNoteId.allocationSize(value.`note`) +
+            FfiConverterTypePqzAnonRagequitTerms.allocationSize(value.`confirmed`) +
+            FfiConverterULong.allocationSize(value.`validBlocks`)
+    )
+
+    override fun write(value: PqzAnonRagequitProve, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterTypePqzAnonNoteId.write(value.`note`, buf)
+            FfiConverterTypePqzAnonRagequitTerms.write(value.`confirmed`, buf)
+            FfiConverterULong.write(value.`validBlocks`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_ragequit_sign`: the depositor's half.
+ */
+data class PqzAnonRagequitSign (
+    /**
+     * the depositor's own pool
+     */
+    var `scan`: PqzAnonScanRequest
+    , 
+    var `key`: KeyRef
+    , 
+    var `handoff`: PqzAnonRagequitHandoff
+    , 
+    /**
+     * the value the depositor confirmed
+     */
+    var `value`: kotlin.String
+    , 
+    /**
+     * as [`PqzAnonRagequit::own_account`]
+     */
+    var `ownAccount`: kotlin.String?
+    , 
+    var `ownLink`: ConfirmPayerLink?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRagequitSign: FfiConverterRustBuffer<PqzAnonRagequitSign> {
+    override fun read(buf: ByteBuffer): PqzAnonRagequitSign {
+        return PqzAnonRagequitSign(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterTypePqzAnonRagequitHandoff.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypeConfirmPayerLink.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRagequitSign) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterTypeKeyRef.allocationSize(value.`key`) +
+            FfiConverterTypePqzAnonRagequitHandoff.allocationSize(value.`handoff`) +
+            FfiConverterString.allocationSize(value.`value`) +
+            FfiConverterOptionalString.allocationSize(value.`ownAccount`) +
+            FfiConverterOptionalTypeConfirmPayerLink.allocationSize(value.`ownLink`)
+    )
+
+    override fun write(value: PqzAnonRagequitSign, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterTypeKeyRef.write(value.`key`, buf)
+            FfiConverterTypePqzAnonRagequitHandoff.write(value.`handoff`, buf)
+            FfiConverterString.write(value.`value`, buf)
+            FfiConverterOptionalString.write(value.`ownAccount`, buf)
+            FfiConverterOptionalTypeConfirmPayerLink.write(value.`ownLink`, buf)
+    }
+}
+
+
+
+/**
+ * What each side of a cooperative exit is shown and confirms (PQP-0114).
+ */
+data class PqzAnonRagequitTerms (
+    /**
+     * the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+     */
+    var `depositor`: kotlin.String
+    , 
+    /**
+     * the note's value
+     */
+    var `value`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRagequitTerms: FfiConverterRustBuffer<PqzAnonRagequitTerms> {
+    override fun read(buf: ByteBuffer): PqzAnonRagequitTerms {
+        return PqzAnonRagequitTerms(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRagequitTerms) = (
+            FfiConverterString.allocationSize(value.`depositor`) +
+            FfiConverterString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: PqzAnonRagequitTerms, buf: ByteBuffer) {
+            FfiConverterString.write(value.`depositor`, buf)
+            FfiConverterString.write(value.`value`, buf)
+    }
+}
+
+
+
+/**
+ * What one relayer takes a withdraw for, each fee fixed by the first spend.
+ */
+data class PqzAnonRelayer (
+    /**
+     * `0x` + 40 hex
+     */
+    var `relayer`: kotlin.String
+    , 
+    /**
+     * `0x` + 64 hex
+     */
+    var `feeRecipient`: kotlin.String
+    , 
+    var `fee`: kotlin.String
+    , 
+    /**
+     * step B's; none: the payout has none
+     */
+    var `feeB`: kotlin.String?
+    , 
+    /**
+     * the auditor link's; none: the token has none
+     */
+    var `feeL`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonRelayer: FfiConverterRustBuffer<PqzAnonRelayer> {
+    override fun read(buf: ByteBuffer): PqzAnonRelayer {
+        return PqzAnonRelayer(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonRelayer) = (
+            FfiConverterString.allocationSize(value.`relayer`) +
+            FfiConverterString.allocationSize(value.`feeRecipient`) +
+            FfiConverterString.allocationSize(value.`fee`) +
+            FfiConverterOptionalString.allocationSize(value.`feeB`) +
+            FfiConverterOptionalString.allocationSize(value.`feeL`)
+    )
+
+    override fun write(value: PqzAnonRelayer, buf: ByteBuffer) {
+            FfiConverterString.write(value.`relayer`, buf)
+            FfiConverterString.write(value.`feeRecipient`, buf)
+            FfiConverterString.write(value.`fee`, buf)
+            FfiConverterOptionalString.write(value.`feeB`, buf)
+            FfiConverterOptionalString.write(value.`feeL`, buf)
+    }
+}
+
+
+
+/**
  * The five fields the submitter attaches to its job, with the job's name.
  */
 data class PqzAnonRequestAuth (
@@ -27887,6 +31747,11 @@ data class PqzAnonSpend (
     var `hidden`: kotlin.Boolean
     , 
     var `owes`: PqzAnonOwes?
+    , 
+    /**
+     * a payment with tax: whom it paid and what
+     */
+    var `tax`: PqzAnonTaxPaid?
     
 ){
     
@@ -27907,6 +31772,7 @@ public object FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend>
             FfiConverterTypePqzAnonAmount.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterOptionalTypePqzAnonOwes.read(buf),
+            FfiConverterOptionalTypePqzAnonTaxPaid.read(buf),
         )
     }
 
@@ -27914,7 +31780,8 @@ public object FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend>
             FfiConverterString.allocationSize(value.`nullifier`) +
             FfiConverterTypePqzAnonAmount.allocationSize(value.`amount`) +
             FfiConverterBoolean.allocationSize(value.`hidden`) +
-            FfiConverterOptionalTypePqzAnonOwes.allocationSize(value.`owes`)
+            FfiConverterOptionalTypePqzAnonOwes.allocationSize(value.`owes`) +
+            FfiConverterOptionalTypePqzAnonTaxPaid.allocationSize(value.`tax`)
     )
 
     override fun write(value: PqzAnonSpend, buf: ByteBuffer) {
@@ -27922,6 +31789,379 @@ public object FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend>
             FfiConverterTypePqzAnonAmount.write(value.`amount`, buf)
             FfiConverterBoolean.write(value.`hidden`, buf)
             FfiConverterOptionalTypePqzAnonOwes.write(value.`owes`, buf)
+            FfiConverterOptionalTypePqzAnonTaxPaid.write(value.`tax`, buf)
+    }
+}
+
+
+
+/**
+ * The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+ */
+data class PqzAnonTaxContinue (
+    var `scan`: PqzAnonScanRequest
+    , 
+    /**
+     * the nullifier step A spent
+     */
+    var `nullifier`: kotlin.String
+    , 
+    var `payment`: kotlin.String
+    , 
+    /**
+     * the seller, `0x` + 64 hex
+     */
+    var `payee`: kotlin.String
+    , 
+    /**
+     * none: the sender that was confirmed
+     */
+    var `by`: PqzAnonOwedBy?
+    , 
+    /**
+     * the blocks from the head to its `validUntilBlock` where the confirmed one is past
+     */
+    var `validBlocks`: kotlin.ULong
+    , 
+    /**
+     * another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+     */
+    var `terms`: PqzAnonTaxTerms?
+    , 
+    /**
+     * pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+     */
+    var `untaxed`: kotlin.Boolean
+    , 
+    var `readWith`: List<kotlin.String>
+    , 
+    var `readAgreed`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxContinue: FfiConverterRustBuffer<PqzAnonTaxContinue> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxContinue {
+        return PqzAnonTaxContinue(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypePqzAnonOwedBy.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterOptionalTypePqzAnonTaxTerms.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonTaxContinue) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterString.allocationSize(value.`nullifier`) +
+            FfiConverterString.allocationSize(value.`payment`) +
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterOptionalTypePqzAnonOwedBy.allocationSize(value.`by`) +
+            FfiConverterULong.allocationSize(value.`validBlocks`) +
+            FfiConverterOptionalTypePqzAnonTaxTerms.allocationSize(value.`terms`) +
+            FfiConverterBoolean.allocationSize(value.`untaxed`) +
+            FfiConverterSequenceString.allocationSize(value.`readWith`) +
+            FfiConverterBoolean.allocationSize(value.`readAgreed`)
+    )
+
+    override fun write(value: PqzAnonTaxContinue, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterString.write(value.`nullifier`, buf)
+            FfiConverterString.write(value.`payment`, buf)
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterOptionalTypePqzAnonOwedBy.write(value.`by`, buf)
+            FfiConverterULong.write(value.`validBlocks`, buf)
+            FfiConverterOptionalTypePqzAnonTaxTerms.write(value.`terms`, buf)
+            FfiConverterBoolean.write(value.`untaxed`, buf)
+            FfiConverterSequenceString.write(value.`readWith`, buf)
+            FfiConverterBoolean.write(value.`readAgreed`, buf)
+    }
+}
+
+
+
+/**
+ * A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+ * ones this wallet's seed encrypts.
+ */
+data class PqzAnonTaxPaid (
+    /**
+     * `0x` + 64 hex each
+     */
+    var `payee`: kotlin.String
+    , 
+    var `taxAccount`: kotlin.String
+    , 
+    /**
+     * `None`: no hidden fee
+     */
+    var `feePayee`: kotlin.String?
+    , 
+    var `taxClass`: kotlin.UByte
+    , 
+    var `payId`: kotlin.String
+    , 
+    /**
+     * decimal, in shielded units
+     */
+    var `amounts`: PqzTaxSentAmounts
+    , 
+    var `reference`: TaxSentReference
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxPaid: FfiConverterRustBuffer<PqzAnonTaxPaid> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxPaid {
+        return PqzAnonTaxPaid(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzTaxSentAmounts.read(buf),
+            FfiConverterTypeTaxSentReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonTaxPaid) = (
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`taxAccount`) +
+            FfiConverterOptionalString.allocationSize(value.`feePayee`) +
+            FfiConverterUByte.allocationSize(value.`taxClass`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterTypePqzTaxSentAmounts.allocationSize(value.`amounts`) +
+            FfiConverterTypeTaxSentReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: PqzAnonTaxPaid, buf: ByteBuffer) {
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`taxAccount`, buf)
+            FfiConverterOptionalString.write(value.`feePayee`, buf)
+            FfiConverterUByte.write(value.`taxClass`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterTypePqzTaxSentAmounts.write(value.`amounts`, buf)
+            FfiConverterTypeTaxSentReference.write(value.`reference`, buf)
+    }
+}
+
+
+
+/**
+ * A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+ */
+data class PqzAnonTaxPay (
+    /**
+     * the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+     */
+    var `scan`: PqzAnonScanRequest
+    , 
+    var `note`: PqzAnonNoteId
+    , 
+    /**
+     * the live note's leaf as the note list showed it, as a withdraw's
+     */
+    var `position`: kotlin.UInt
+    , 
+    /**
+     * the caller's id of this payment, one for every try of it: the seller's side is read once under it
+     */
+    var `payment`: kotlin.String
+    , 
+    var `terms`: PqzAnonTaxTerms
+    , 
+    /**
+     * who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+     */
+    var `by`: PqzAnonCarrier
+    , 
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    var `payee`: AnonPayee?
+    , 
+    var `confirmed`: AnonPayeeTerms?
+    , 
+    /**
+     * the change that payee receives, when the person chose it
+     */
+    var `change`: kotlin.String?
+    , 
+    /**
+     * the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+     */
+    var `validBlocks`: kotlin.ULong
+    , 
+    var `afterBlocks`: kotlin.ULong
+    , 
+    /**
+     * other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+     */
+    var `readWith`: List<kotlin.String>
+    , 
+    /**
+     * read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+     */
+    var `readAgreed`: kotlin.Boolean
+    , 
+    /**
+     * the operations `PayIdPaid` named, once the person saw them and goes on
+     */
+    var `paidConfirmed`: List<kotlin.String>
+    , 
+    /**
+     * the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+     */
+    var `leastDeposits`: kotlin.ULong?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer<PqzAnonTaxPay> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxPay {
+        return PqzAnonTaxPay(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterTypePqzAnonNoteId.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonTaxTerms.read(buf),
+            FfiConverterTypePqzAnonCarrier.read(buf),
+            FfiConverterOptionalTypeAnonPayee.read(buf),
+            FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonTaxPay) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterTypePqzAnonNoteId.allocationSize(value.`note`) +
+            FfiConverterUInt.allocationSize(value.`position`) +
+            FfiConverterString.allocationSize(value.`payment`) +
+            FfiConverterTypePqzAnonTaxTerms.allocationSize(value.`terms`) +
+            FfiConverterTypePqzAnonCarrier.allocationSize(value.`by`) +
+            FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
+            FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
+            FfiConverterOptionalString.allocationSize(value.`change`) +
+            FfiConverterULong.allocationSize(value.`validBlocks`) +
+            FfiConverterULong.allocationSize(value.`afterBlocks`) +
+            FfiConverterSequenceString.allocationSize(value.`readWith`) +
+            FfiConverterBoolean.allocationSize(value.`readAgreed`) +
+            FfiConverterSequenceString.allocationSize(value.`paidConfirmed`) +
+            FfiConverterOptionalULong.allocationSize(value.`leastDeposits`)
+    )
+
+    override fun write(value: PqzAnonTaxPay, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterTypePqzAnonNoteId.write(value.`note`, buf)
+            FfiConverterUInt.write(value.`position`, buf)
+            FfiConverterString.write(value.`payment`, buf)
+            FfiConverterTypePqzAnonTaxTerms.write(value.`terms`, buf)
+            FfiConverterTypePqzAnonCarrier.write(value.`by`, buf)
+            FfiConverterOptionalTypeAnonPayee.write(value.`payee`, buf)
+            FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
+            FfiConverterOptionalString.write(value.`change`, buf)
+            FfiConverterULong.write(value.`validBlocks`, buf)
+            FfiConverterULong.write(value.`afterBlocks`, buf)
+            FfiConverterSequenceString.write(value.`readWith`, buf)
+            FfiConverterBoolean.write(value.`readAgreed`, buf)
+            FfiConverterSequenceString.write(value.`paidConfirmed`, buf)
+            FfiConverterOptionalULong.write(value.`leastDeposits`, buf)
+    }
+}
+
+
+
+/**
+ * What a taxed payment pays and says.
+ */
+data class PqzAnonTaxTerms (
+    var `pay`: PqzTaxPay
+    , 
+    /**
+     * a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+     * named to the person
+     */
+    var `hiddenFee`: PqzHiddenFee?
+    , 
+    /**
+     * what that relayer asked, in shielded units: a hidden fee above it is warned of
+     */
+    var `quote`: kotlin.String?
+    , 
+    var `reference`: PqzTaxReference
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxTerms: FfiConverterRustBuffer<PqzAnonTaxTerms> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxTerms {
+        return PqzAnonTaxTerms(
+            FfiConverterTypePqzTaxPay.read(buf),
+            FfiConverterOptionalTypePqzHiddenFee.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterTypePqzTaxReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonTaxTerms) = (
+            FfiConverterTypePqzTaxPay.allocationSize(value.`pay`) +
+            FfiConverterOptionalTypePqzHiddenFee.allocationSize(value.`hiddenFee`) +
+            FfiConverterOptionalString.allocationSize(value.`quote`) +
+            FfiConverterTypePqzTaxReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: PqzAnonTaxTerms, buf: ByteBuffer) {
+            FfiConverterTypePqzTaxPay.write(value.`pay`, buf)
+            FfiConverterOptionalTypePqzHiddenFee.write(value.`hiddenFee`, buf)
+            FfiConverterOptionalString.write(value.`quote`, buf)
+            FfiConverterTypePqzTaxReference.write(value.`reference`, buf)
     }
 }
 
@@ -27971,6 +32211,47 @@ public object FfiConverterTypePqzAnonVersion: FfiConverterRustBuffer<PqzAnonVers
             FfiConverterULong.write(value.`version`, buf)
             FfiConverterTypePqzAnonVersionUse.write(value.`used`, buf)
             FfiConverterBoolean.write(value.`outside`, buf)
+    }
+}
+
+
+
+/**
+ * A UA's payment KEM versions and what each is for on one chain.
+ */
+data class PqzAnonVersions (
+    var `versions`: List<PqzAnonVersion>
+    , 
+    var `notice`: AnonPaymentNotice
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonVersions: FfiConverterRustBuffer<PqzAnonVersions> {
+    override fun read(buf: ByteBuffer): PqzAnonVersions {
+        return PqzAnonVersions(
+            FfiConverterSequenceTypePqzAnonVersion.read(buf),
+            FfiConverterTypeAnonPaymentNotice.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonVersions) = (
+            FfiConverterSequenceTypePqzAnonVersion.allocationSize(value.`versions`) +
+            FfiConverterTypeAnonPaymentNotice.allocationSize(value.`notice`)
+    )
+
+    override fun write(value: PqzAnonVersions, buf: ByteBuffer) {
+            FfiConverterSequenceTypePqzAnonVersion.write(value.`versions`, buf)
+            FfiConverterTypeAnonPaymentNotice.write(value.`notice`, buf)
     }
 }
 
@@ -28164,6 +32445,457 @@ public object FfiConverterTypePqzAnonViewScope: FfiConverterRustBuffer<PqzAnonVi
             FfiConverterString.write(value.`chain`, buf)
             FfiConverterTypePqzAnonTier.write(value.`tier`, buf)
             FfiConverterOptionalULong.write(value.`version`, buf)
+    }
+}
+
+
+
+/**
+ * `pqz_anon_withdraw`: a payout of a note, the rest its change.
+ */
+data class PqzAnonWithdraw (
+    /**
+     * the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+     */
+    var `scan`: PqzAnonScanRequest
+    , 
+    var `note`: PqzAnonNoteId
+    , 
+    /**
+     * the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+     * the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+     */
+    var `position`: kotlin.UInt
+    , 
+    var `payout`: PqzAnonPayout
+    , 
+    var `amount`: kotlin.String
+    , 
+    var `by`: PqzAnonCarrier
+    , 
+    /**
+     * under `CREATOR`: whom the change pays; none: the wallet itself
+     */
+    var `payee`: AnonPayee?
+    , 
+    var `confirmed`: AnonPayeeTerms?
+    , 
+    /**
+     * the change that payee receives, when the person chose it (PQP-0093)
+     */
+    var `change`: kotlin.String?
+    , 
+    /**
+     * the blocks from the head to its `validUntilBlock`
+     */
+    var `validBlocks`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer<PqzAnonWithdraw> {
+    override fun read(buf: ByteBuffer): PqzAnonWithdraw {
+        return PqzAnonWithdraw(
+            FfiConverterTypePqzAnonScanRequest.read(buf),
+            FfiConverterTypePqzAnonNoteId.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterTypePqzAnonPayout.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterTypePqzAnonCarrier.read(buf),
+            FfiConverterOptionalTypeAnonPayee.read(buf),
+            FfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonWithdraw) = (
+            FfiConverterTypePqzAnonScanRequest.allocationSize(value.`scan`) +
+            FfiConverterTypePqzAnonNoteId.allocationSize(value.`note`) +
+            FfiConverterUInt.allocationSize(value.`position`) +
+            FfiConverterTypePqzAnonPayout.allocationSize(value.`payout`) +
+            FfiConverterString.allocationSize(value.`amount`) +
+            FfiConverterTypePqzAnonCarrier.allocationSize(value.`by`) +
+            FfiConverterOptionalTypeAnonPayee.allocationSize(value.`payee`) +
+            FfiConverterOptionalTypeAnonPayeeTerms.allocationSize(value.`confirmed`) +
+            FfiConverterOptionalString.allocationSize(value.`change`) +
+            FfiConverterULong.allocationSize(value.`validBlocks`)
+    )
+
+    override fun write(value: PqzAnonWithdraw, buf: ByteBuffer) {
+            FfiConverterTypePqzAnonScanRequest.write(value.`scan`, buf)
+            FfiConverterTypePqzAnonNoteId.write(value.`note`, buf)
+            FfiConverterUInt.write(value.`position`, buf)
+            FfiConverterTypePqzAnonPayout.write(value.`payout`, buf)
+            FfiConverterString.write(value.`amount`, buf)
+            FfiConverterTypePqzAnonCarrier.write(value.`by`, buf)
+            FfiConverterOptionalTypeAnonPayee.write(value.`payee`, buf)
+            FfiConverterOptionalTypeAnonPayeeTerms.write(value.`confirmed`, buf)
+            FfiConverterOptionalString.write(value.`change`, buf)
+            FfiConverterULong.write(value.`validBlocks`, buf)
+    }
+}
+
+
+
+/**
+ * A withdraw over all its attempts (PQP-0116 "When an operation ends").
+ */
+data class PqzAnonWithdrawState (
+    var `group`: kotlin.String
+    , 
+    /**
+     * the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+     * owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+     * that its last attempt's, `InFlight` where none can land
+     */
+    var `state`: OpState
+    , 
+    /**
+     * the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+     */
+    var `owes`: List<kotlin.String>
+    , 
+    var `attempts`: List<PqzAnonAttempt>
+    , 
+    /**
+     * a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+     */
+    var `dead`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonWithdrawState: FfiConverterRustBuffer<PqzAnonWithdrawState> {
+    override fun read(buf: ByteBuffer): PqzAnonWithdrawState {
+        return PqzAnonWithdrawState(
+            FfiConverterString.read(buf),
+            FfiConverterTypeOpState.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterSequenceTypePqzAnonAttempt.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAnonWithdrawState) = (
+            FfiConverterString.allocationSize(value.`group`) +
+            FfiConverterTypeOpState.allocationSize(value.`state`) +
+            FfiConverterSequenceString.allocationSize(value.`owes`) +
+            FfiConverterSequenceTypePqzAnonAttempt.allocationSize(value.`attempts`) +
+            FfiConverterBoolean.allocationSize(value.`dead`)
+    )
+
+    override fun write(value: PqzAnonWithdrawState, buf: ByteBuffer) {
+            FfiConverterString.write(value.`group`, buf)
+            FfiConverterTypeOpState.write(value.`state`, buf)
+            FfiConverterSequenceString.write(value.`owes`, buf)
+            FfiConverterSequenceTypePqzAnonAttempt.write(value.`attempts`, buf)
+            FfiConverterBoolean.write(value.`dead`, buf)
+    }
+}
+
+
+
+/**
+ * One leg of an entry.
+ */
+data class PqzAuditLeg (
+    var `to`: PqzAuditPaid
+    , 
+    /**
+     * decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+     */
+    var `amount`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
+    override fun read(buf: ByteBuffer): PqzAuditLeg {
+        return PqzAuditLeg(
+            FfiConverterTypePqzAuditPaid.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAuditLeg) = (
+            FfiConverterTypePqzAuditPaid.allocationSize(value.`to`) +
+            FfiConverterOptionalString.allocationSize(value.`amount`)
+    )
+
+    override fun write(value: PqzAuditLeg, buf: ByteBuffer) {
+            FfiConverterTypePqzAuditPaid.write(value.`to`, buf)
+            FfiConverterOptionalString.write(value.`amount`, buf)
+    }
+}
+
+
+
+/**
+ * One balance entry as its recorded auditor reads it.
+ */
+data class PqzAuditRead (
+    var `entryRef`: kotlin.String
+    , 
+    var `fromUa`: kotlin.String
+    , 
+    var `sendCounter`: kotlin.ULong
+    , 
+    var `entry`: PqzAuditEntry
+    , 
+    /**
+     * the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+     */
+    var `auditor`: kotlin.String
+    , 
+    var `auditorEpoch`: kotlin.ULong
+    , 
+    var `keyVersion`: kotlin.ULong
+    , 
+    var `legs`: List<PqzAuditLeg>
+    , 
+    /**
+     * of a payment with tax alone
+     */
+    var `tax`: PqzAuditTax?
+    , 
+    /**
+     * what the key this read used is exposed to, where the caller had to accept it
+     */
+    var `keyExposure`: kotlin.String?
+    , 
+    /**
+     * the final block all of it was read at
+     */
+    var `block`: kotlin.ULong
+    , 
+    var `blockHash`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditRead: FfiConverterRustBuffer<PqzAuditRead> {
+    override fun read(buf: ByteBuffer): PqzAuditRead {
+        return PqzAuditRead(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterTypePqzAuditEntry.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterSequenceTypePqzAuditLeg.read(buf),
+            FfiConverterOptionalTypePqzAuditTax.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAuditRead) = (
+            FfiConverterString.allocationSize(value.`entryRef`) +
+            FfiConverterString.allocationSize(value.`fromUa`) +
+            FfiConverterULong.allocationSize(value.`sendCounter`) +
+            FfiConverterTypePqzAuditEntry.allocationSize(value.`entry`) +
+            FfiConverterString.allocationSize(value.`auditor`) +
+            FfiConverterULong.allocationSize(value.`auditorEpoch`) +
+            FfiConverterULong.allocationSize(value.`keyVersion`) +
+            FfiConverterSequenceTypePqzAuditLeg.allocationSize(value.`legs`) +
+            FfiConverterOptionalTypePqzAuditTax.allocationSize(value.`tax`) +
+            FfiConverterOptionalString.allocationSize(value.`keyExposure`) +
+            FfiConverterULong.allocationSize(value.`block`) +
+            FfiConverterString.allocationSize(value.`blockHash`)
+    )
+
+    override fun write(value: PqzAuditRead, buf: ByteBuffer) {
+            FfiConverterString.write(value.`entryRef`, buf)
+            FfiConverterString.write(value.`fromUa`, buf)
+            FfiConverterULong.write(value.`sendCounter`, buf)
+            FfiConverterTypePqzAuditEntry.write(value.`entry`, buf)
+            FfiConverterString.write(value.`auditor`, buf)
+            FfiConverterULong.write(value.`auditorEpoch`, buf)
+            FfiConverterULong.write(value.`keyVersion`, buf)
+            FfiConverterSequenceTypePqzAuditLeg.write(value.`legs`, buf)
+            FfiConverterOptionalTypePqzAuditTax.write(value.`tax`, buf)
+            FfiConverterOptionalString.write(value.`keyExposure`, buf)
+            FfiConverterULong.write(value.`block`, buf)
+            FfiConverterString.write(value.`blockHash`, buf)
+    }
+}
+
+
+
+/**
+ * One balance entry for its auditor to read, by its place alone.
+ */
+data class PqzAuditReadRequest (
+    /**
+     * the auditor's UA key (`KeyRef::Ua`)
+     */
+    var `auditor`: KeyRef
+    , 
+    var `chain`: kotlin.String
+    , 
+    var `token`: kotlin.String
+    , 
+    /**
+     * the account that made the entry, and its send counter then
+     */
+    var `fromUa`: kotlin.String
+    , 
+    var `sendCounter`: kotlin.ULong
+    , 
+    /**
+     * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+     * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+     * nothing on another token
+     */
+    var `acceptTokenKeyExposure`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditReadRequest: FfiConverterRustBuffer<PqzAuditReadRequest> {
+    override fun read(buf: ByteBuffer): PqzAuditReadRequest {
+        return PqzAuditReadRequest(
+            FfiConverterTypeKeyRef.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAuditReadRequest) = (
+            FfiConverterTypeKeyRef.allocationSize(value.`auditor`) +
+            FfiConverterString.allocationSize(value.`chain`) +
+            FfiConverterString.allocationSize(value.`token`) +
+            FfiConverterString.allocationSize(value.`fromUa`) +
+            FfiConverterULong.allocationSize(value.`sendCounter`) +
+            FfiConverterBoolean.allocationSize(value.`acceptTokenKeyExposure`)
+    )
+
+    override fun write(value: PqzAuditReadRequest, buf: ByteBuffer) {
+            FfiConverterTypeKeyRef.write(value.`auditor`, buf)
+            FfiConverterString.write(value.`chain`, buf)
+            FfiConverterString.write(value.`token`, buf)
+            FfiConverterString.write(value.`fromUa`, buf)
+            FfiConverterULong.write(value.`sendCounter`, buf)
+            FfiConverterBoolean.write(value.`acceptTokenKeyExposure`, buf)
+    }
+}
+
+
+
+/**
+ * The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+ * in this order.
+ */
+data class PqzAuditTax (
+    var `taxClass`: kotlin.UByte
+    , 
+    var `payee`: kotlin.String
+    , 
+    var `taxAccount`: kotlin.String
+    , 
+    /**
+     * `None`: no hidden fee
+     */
+    var `feePayee`: kotlin.String?
+    , 
+    var `payId`: kotlin.String
+    , 
+    /**
+     * `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+     */
+    var `reference`: InvoiceReference?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditTax: FfiConverterRustBuffer<PqzAuditTax> {
+    override fun read(buf: ByteBuffer): PqzAuditTax {
+        return PqzAuditTax(
+            FfiConverterUByte.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalTypeInvoiceReference.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PqzAuditTax) = (
+            FfiConverterUByte.allocationSize(value.`taxClass`) +
+            FfiConverterString.allocationSize(value.`payee`) +
+            FfiConverterString.allocationSize(value.`taxAccount`) +
+            FfiConverterOptionalString.allocationSize(value.`feePayee`) +
+            FfiConverterString.allocationSize(value.`payId`) +
+            FfiConverterOptionalTypeInvoiceReference.allocationSize(value.`reference`)
+    )
+
+    override fun write(value: PqzAuditTax, buf: ByteBuffer) {
+            FfiConverterUByte.write(value.`taxClass`, buf)
+            FfiConverterString.write(value.`payee`, buf)
+            FfiConverterString.write(value.`taxAccount`, buf)
+            FfiConverterOptionalString.write(value.`feePayee`, buf)
+            FfiConverterString.write(value.`payId`, buf)
+            FfiConverterOptionalTypeInvoiceReference.write(value.`reference`, buf)
     }
 }
 
@@ -49797,10 +54529,18 @@ sealed class PqzAnonAuditAmount {
     
     
     /**
-     * this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
+     * a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+     * to none; and the payment's public words with its reference
      */
-    object NoRead : PqzAnonAuditAmount()
-    
+    data class Taxed(
+        val `legs`: List<uniffi.scaas_sdk.PqzAuditLeg>, 
+        val `tax`: uniffi.scaas_sdk.PqzAuditTax) : PqzAnonAuditAmount()
+        
+    {
+        
+
+        companion object
+    }
     
     /**
      * this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
@@ -49833,7 +54573,10 @@ public object FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAno
             3 -> PqzAnonAuditAmount.Absent
             4 -> PqzAnonAuditAmount.Pending
             5 -> PqzAnonAuditAmount.NotThisKey
-            6 -> PqzAnonAuditAmount.NoRead
+            6 -> PqzAnonAuditAmount.Taxed(
+                FfiConverterSequenceTypePqzAuditLeg.read(buf),
+                FfiConverterTypePqzAuditTax.read(buf),
+                )
             7 -> PqzAnonAuditAmount.Refused
             else -> throw RuntimeException("invalid enum value, something is very wrong!!")
         }
@@ -49872,10 +54615,12 @@ public object FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAno
                 4UL
             )
         }
-        is PqzAnonAuditAmount.NoRead -> {
+        is PqzAnonAuditAmount.Taxed -> {
             // Add the size for the Int that specifies the variant plus the size needed for all fields
             (
                 4UL
+                + FfiConverterSequenceTypePqzAuditLeg.allocationSize(value.`legs`)
+                + FfiConverterTypePqzAuditTax.allocationSize(value.`tax`)
             )
         }
         is PqzAnonAuditAmount.Refused -> {
@@ -49910,8 +54655,10 @@ public object FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAno
                 buf.putInt(5)
                 Unit
             }
-            is PqzAnonAuditAmount.NoRead -> {
+            is PqzAnonAuditAmount.Taxed -> {
                 buf.putInt(6)
+                FfiConverterSequenceTypePqzAuditLeg.write(value.`legs`, buf)
+                FfiConverterTypePqzAuditTax.write(value.`tax`, buf)
                 Unit
             }
             is PqzAnonAuditAmount.Refused -> {
@@ -50154,6 +54901,329 @@ public object FfiConverterTypePqzAnonAuditLink : FfiConverterRustBuffer<PqzAnonA
 
 
 /**
+ * Who sends the first spend.
+ */
+sealed class PqzAnonCarrier {
+    
+    /**
+     * one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+     */
+    data class Relayer(
+        val `relayer`: uniffi.scaas_sdk.PqzAnonRelayer) : PqzAnonCarrier()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+     */
+    data class Own(
+        val `account`: kotlin.String, 
+        val `linked`: kotlin.Boolean, 
+        val `feeB`: kotlin.String?, 
+        val `feeL`: kotlin.String?) : PqzAnonCarrier()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCarrier : FfiConverterRustBuffer<PqzAnonCarrier>{
+    override fun read(buf: ByteBuffer): PqzAnonCarrier {
+        return when(buf.getInt()) {
+            1 -> PqzAnonCarrier.Relayer(
+                FfiConverterTypePqzAnonRelayer.read(buf),
+                )
+            2 -> PqzAnonCarrier.Own(
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterOptionalString.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonCarrier) = when(value) {
+        is PqzAnonCarrier.Relayer -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonRelayer.allocationSize(value.`relayer`)
+            )
+        }
+        is PqzAnonCarrier.Own -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`account`)
+                + FfiConverterBoolean.allocationSize(value.`linked`)
+                + FfiConverterOptionalString.allocationSize(value.`feeB`)
+                + FfiConverterOptionalString.allocationSize(value.`feeL`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonCarrier, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonCarrier.Relayer -> {
+                buf.putInt(1)
+                FfiConverterTypePqzAnonRelayer.write(value.`relayer`, buf)
+                Unit
+            }
+            is PqzAnonCarrier.Own -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`account`, buf)
+                FfiConverterBoolean.write(value.`linked`, buf)
+                FfiConverterOptionalString.write(value.`feeB`, buf)
+                FfiConverterOptionalString.write(value.`feeL`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Who a verified role lets do what.
+ */
+
+enum class PqzAnonCustodian {
+    
+    /**
+     * the attested member alone, with its own seed
+     */
+    MEMBER,
+    /**
+     * the payee of the deposit
+     */
+    PAYEE,
+    /**
+     * the `msig`, by its threshold
+     */
+    GROUP,
+    /**
+     * the record is no deposit
+     */
+    NOBODY;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodian: FfiConverterRustBuffer<PqzAnonCustodian> {
+    override fun read(buf: ByteBuffer) = try {
+        PqzAnonCustodian.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PqzAnonCustodian) = 4UL
+
+    override fun write(value: PqzAnonCustodian, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
+ * published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+ */
+sealed class PqzAnonCustodyRecord {
+    
+    /**
+     * the deposit as its members prepare it, its `group` set: what the building member's wallet made
+     */
+    data class DepositPublic(
+        val `deposit`: uniffi.scaas_sdk.PqzAnonDepositPublic) : PqzAnonCustodyRecord()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * the same of a hidden one
+     */
+    data class DepositHidden(
+        val `deposit`: uniffi.scaas_sdk.PqzAnonDepositHidden) : PqzAnonCustodyRecord()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class KemVersion(
+        val `version`: kotlin.ULong, 
+        val `kemPk`: kotlin.String, 
+        val `kemPkHash`: kotlin.String) : PqzAnonCustodyRecord()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Request(
+        val `seq`: kotlin.UInt, 
+        val `kemVersion`: kotlin.ULong, 
+        /**
+         * the record's own word: the key's hash, or zero
+         */
+        val `kemPkHash`: kotlin.String, 
+        val `k`: kotlin.UInt, 
+        val `aK`: kotlin.String) : PqzAnonCustodyRecord()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonCustodyRecord : FfiConverterRustBuffer<PqzAnonCustodyRecord>{
+    override fun read(buf: ByteBuffer): PqzAnonCustodyRecord {
+        return when(buf.getInt()) {
+            1 -> PqzAnonCustodyRecord.DepositPublic(
+                FfiConverterTypePqzAnonDepositPublic.read(buf),
+                )
+            2 -> PqzAnonCustodyRecord.DepositHidden(
+                FfiConverterTypePqzAnonDepositHidden.read(buf),
+                )
+            3 -> PqzAnonCustodyRecord.KemVersion(
+                FfiConverterULong.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            4 -> PqzAnonCustodyRecord.Request(
+                FfiConverterUInt.read(buf),
+                FfiConverterULong.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterUInt.read(buf),
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyRecord) = when(value) {
+        is PqzAnonCustodyRecord.DepositPublic -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonDepositPublic.allocationSize(value.`deposit`)
+            )
+        }
+        is PqzAnonCustodyRecord.DepositHidden -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonDepositHidden.allocationSize(value.`deposit`)
+            )
+        }
+        is PqzAnonCustodyRecord.KemVersion -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterULong.allocationSize(value.`version`)
+                + FfiConverterString.allocationSize(value.`kemPk`)
+                + FfiConverterString.allocationSize(value.`kemPkHash`)
+            )
+        }
+        is PqzAnonCustodyRecord.Request -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterUInt.allocationSize(value.`seq`)
+                + FfiConverterULong.allocationSize(value.`kemVersion`)
+                + FfiConverterString.allocationSize(value.`kemPkHash`)
+                + FfiConverterUInt.allocationSize(value.`k`)
+                + FfiConverterString.allocationSize(value.`aK`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonCustodyRecord, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonCustodyRecord.DepositPublic -> {
+                buf.putInt(1)
+                FfiConverterTypePqzAnonDepositPublic.write(value.`deposit`, buf)
+                Unit
+            }
+            is PqzAnonCustodyRecord.DepositHidden -> {
+                buf.putInt(2)
+                FfiConverterTypePqzAnonDepositHidden.write(value.`deposit`, buf)
+                Unit
+            }
+            is PqzAnonCustodyRecord.KemVersion -> {
+                buf.putInt(3)
+                FfiConverterULong.write(value.`version`, buf)
+                FfiConverterString.write(value.`kemPk`, buf)
+                FfiConverterString.write(value.`kemPkHash`, buf)
+                Unit
+            }
+            is PqzAnonCustodyRecord.Request -> {
+                buf.putInt(4)
+                FfiConverterUInt.write(value.`seq`, buf)
+                FfiConverterULong.write(value.`kemVersion`, buf)
+                FfiConverterString.write(value.`kemPkHash`, buf)
+                FfiConverterUInt.write(value.`k`, buf)
+                FfiConverterString.write(value.`aK`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
  * The exit a note's state names.
  */
 
@@ -50193,6 +55263,103 @@ public object FfiConverterTypePqzAnonExit: FfiConverterRustBuffer<PqzAnonExit> {
 
     override fun write(value: PqzAnonExit, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * A landed link to be proved again.
+ */
+sealed class PqzAnonLinkAgain: Disposable  {
+    
+    /**
+     * the scan was not given the auditor's key at the recorded version yet: after a later one
+     */
+    object Waits : PqzAnonLinkAgain()
+    
+    
+    /**
+     * shown, nothing proved
+     */
+    data class Ready(
+        val `review`: uniffi.scaas_sdk.PqzAnonLinkReview) : PqzAnonLinkAgain()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is PqzAnonLinkAgain.Waits -> {// Nothing to destroy
+            }
+            is PqzAnonLinkAgain.Ready -> {
+                
+    Disposable.destroy(
+        this.`review`
+    )
+                
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonLinkAgain : FfiConverterRustBuffer<PqzAnonLinkAgain>{
+    override fun read(buf: ByteBuffer): PqzAnonLinkAgain {
+        return when(buf.getInt()) {
+            1 -> PqzAnonLinkAgain.Waits
+            2 -> PqzAnonLinkAgain.Ready(
+                FfiConverterTypePqzAnonLinkReview.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonLinkAgain) = when(value) {
+        is PqzAnonLinkAgain.Waits -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PqzAnonLinkAgain.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonLinkReview.allocationSize(value.`review`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonLinkAgain, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonLinkAgain.Waits -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PqzAnonLinkAgain.Ready -> {
+                buf.putInt(2)
+                FfiConverterTypePqzAnonLinkReview.write(value.`review`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 
@@ -50418,6 +55585,331 @@ public object FfiConverterTypePqzAnonNoteState: FfiConverterRustBuffer<PqzAnonNo
 
 
 /**
+ * Where what a spend owes stands, at the app's call.
+ */
+sealed class PqzAnonOwed: Disposable  {
+    
+    /**
+     * nothing is owed: the spend's payout and its link are on the chain, by the last scan
+     */
+    object Landed : PqzAnonOwed()
+    
+    
+    /**
+     * no scan holds, by the present list and policy, what it is built from: after the next one
+     */
+    object Waits : PqzAnonOwed()
+    
+    
+    /**
+     * the fee fixed by the first spend is below every relayer's quote
+     */
+    data class FeeBelowEveryQuote(
+        val `exits`: List<uniffi.scaas_sdk.PqzAnonOwedExit>) : PqzAnonOwed()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * to be sent
+     */
+    data class Ready(
+        val `prepared`: uniffi.scaas_sdk.Prepared) : PqzAnonOwed()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is PqzAnonOwed.Landed -> {// Nothing to destroy
+            }
+            is PqzAnonOwed.Waits -> {// Nothing to destroy
+            }
+            is PqzAnonOwed.FeeBelowEveryQuote -> {
+                
+    Disposable.destroy(
+        this.`exits`
+    )
+                
+            }
+            is PqzAnonOwed.Ready -> {
+                
+    Disposable.destroy(
+        this.`prepared`
+    )
+                
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonOwed : FfiConverterRustBuffer<PqzAnonOwed>{
+    override fun read(buf: ByteBuffer): PqzAnonOwed {
+        return when(buf.getInt()) {
+            1 -> PqzAnonOwed.Landed
+            2 -> PqzAnonOwed.Waits
+            3 -> PqzAnonOwed.FeeBelowEveryQuote(
+                FfiConverterSequenceTypePqzAnonOwedExit.read(buf),
+                )
+            4 -> PqzAnonOwed.Ready(
+                FfiConverterTypePrepared.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonOwed) = when(value) {
+        is PqzAnonOwed.Landed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PqzAnonOwed.Waits -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PqzAnonOwed.FeeBelowEveryQuote -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterSequenceTypePqzAnonOwedExit.allocationSize(value.`exits`)
+            )
+        }
+        is PqzAnonOwed.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePrepared.allocationSize(value.`prepared`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonOwed, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonOwed.Landed -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PqzAnonOwed.Waits -> {
+                buf.putInt(2)
+                Unit
+            }
+            is PqzAnonOwed.FeeBelowEveryQuote -> {
+                buf.putInt(3)
+                FfiConverterSequenceTypePqzAnonOwedExit.write(value.`exits`, buf)
+                Unit
+            }
+            is PqzAnonOwed.Ready -> {
+                buf.putInt(4)
+                FfiConverterTypePrepared.write(value.`prepared`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Who sends what a spend owes.
+ */
+sealed class PqzAnonOwedBy {
+    
+    /**
+     * the next relayer of the list that takes it at its fixed fee and holds no job of it
+     */
+    object Relayer : PqzAnonOwedBy()
+    
+    
+    /**
+     * no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+     * was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+     * `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+     * else `Argument`
+     */
+    data class Anyone(
+        val `linked`: kotlin.Boolean, 
+        val `feeRecipient`: kotlin.String?) : PqzAnonOwedBy()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+     */
+    data class Own(
+        val `account`: kotlin.String, 
+        val `linked`: kotlin.Boolean, 
+        val `feeRecipient`: kotlin.String?) : PqzAnonOwedBy()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonOwedBy : FfiConverterRustBuffer<PqzAnonOwedBy>{
+    override fun read(buf: ByteBuffer): PqzAnonOwedBy {
+        return when(buf.getInt()) {
+            1 -> PqzAnonOwedBy.Relayer
+            2 -> PqzAnonOwedBy.Anyone(
+                FfiConverterBoolean.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            3 -> PqzAnonOwedBy.Own(
+                FfiConverterString.read(buf),
+                FfiConverterBoolean.read(buf),
+                FfiConverterOptionalString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonOwedBy) = when(value) {
+        is PqzAnonOwedBy.Relayer -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PqzAnonOwedBy.Anyone -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterBoolean.allocationSize(value.`linked`)
+                + FfiConverterOptionalString.allocationSize(value.`feeRecipient`)
+            )
+        }
+        is PqzAnonOwedBy.Own -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`account`)
+                + FfiConverterBoolean.allocationSize(value.`linked`)
+                + FfiConverterOptionalString.allocationSize(value.`feeRecipient`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonOwedBy, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonOwedBy.Relayer -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PqzAnonOwedBy.Anyone -> {
+                buf.putInt(2)
+                FfiConverterBoolean.write(value.`linked`, buf)
+                FfiConverterOptionalString.write(value.`feeRecipient`, buf)
+                Unit
+            }
+            is PqzAnonOwedBy.Own -> {
+                buf.putInt(3)
+                FfiConverterString.write(value.`account`, buf)
+                FfiConverterBoolean.write(value.`linked`, buf)
+                FfiConverterOptionalString.write(value.`feeRecipient`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * A way out of a fee below every quote (PQP-0093), each only on the person's word.
+ */
+
+enum class PqzAnonOwedExit {
+    
+    /**
+     * [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+     */
+    RECIPIENTS_ACCOUNT,
+    /**
+     * [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+     */
+    NAMED_ACCOUNT,
+    /**
+     * [`PqzAnonOwedBy::Own`]
+     */
+    NAMED_RELAYER,
+    /**
+     * a later quote
+     */
+    WAIT;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonOwedExit: FfiConverterRustBuffer<PqzAnonOwedExit> {
+    override fun read(buf: ByteBuffer) = try {
+        PqzAnonOwedExit.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PqzAnonOwedExit) = 4UL
+
+    override fun write(value: PqzAnonOwedExit, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
  * What a spend still owes (PQP-0091): proved again from the kept words, with no deadline.
  */
 
@@ -50451,6 +55943,381 @@ public object FfiConverterTypePqzAnonOwes: FfiConverterRustBuffer<PqzAnonOwes> {
 
     override fun write(value: PqzAnonOwes, buf: ByteBuffer) {
         buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * The transactions of a hidden deposit the user's own account sends.
+ */
+
+enum class PqzAnonOwnSteps {
+    
+    ONE,
+    TWO,
+    BOTH;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonOwnSteps: FfiConverterRustBuffer<PqzAnonOwnSteps> {
+    override fun read(buf: ByteBuffer) = try {
+        PqzAnonOwnSteps.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PqzAnonOwnSteps) = 4UL
+
+    override fun write(value: PqzAnonOwnSteps, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Where a withdraw pays.
+ */
+sealed class PqzAnonPayout {
+    
+    /**
+     * `amount` to the public balance of the recipient, `0x` + 64 hex
+     */
+    data class Public(
+        val `recipient`: kotlin.String) : PqzAnonPayout()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+     */
+    data class Hidden(
+        val `request`: kotlin.String) : PqzAnonPayout()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonPayout : FfiConverterRustBuffer<PqzAnonPayout>{
+    override fun read(buf: ByteBuffer): PqzAnonPayout {
+        return when(buf.getInt()) {
+            1 -> PqzAnonPayout.Public(
+                FfiConverterString.read(buf),
+                )
+            2 -> PqzAnonPayout.Hidden(
+                FfiConverterString.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonPayout) = when(value) {
+        is PqzAnonPayout.Public -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`recipient`)
+            )
+        }
+        is PqzAnonPayout.Hidden -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`request`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonPayout, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonPayout.Public -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`recipient`, buf)
+                Unit
+            }
+            is PqzAnonPayout.Hidden -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`request`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Where an own hidden deposit's step 2 stands, at the app's call.
+ */
+sealed class PqzAnonStepTwo: Disposable  {
+    
+    /**
+     * the note is in the pool at a final block: nothing is owed
+     */
+    object Landed : PqzAnonStepTwo()
+    
+    
+    /**
+     * not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+     * sent it, it is at the head alone, and a reorganisation may still take it back
+     */
+    data class Waits(
+        val `op`: kotlin.String?) : PqzAnonStepTwo()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * to be sent
+     */
+    data class Ready(
+        val `prepared`: uniffi.scaas_sdk.Prepared) : PqzAnonStepTwo()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is PqzAnonStepTwo.Landed -> {// Nothing to destroy
+            }
+            is PqzAnonStepTwo.Waits -> {
+                
+    Disposable.destroy(
+        this.`op`
+    )
+                
+            }
+            is PqzAnonStepTwo.Ready -> {
+                
+    Disposable.destroy(
+        this.`prepared`
+    )
+                
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonStepTwo : FfiConverterRustBuffer<PqzAnonStepTwo>{
+    override fun read(buf: ByteBuffer): PqzAnonStepTwo {
+        return when(buf.getInt()) {
+            1 -> PqzAnonStepTwo.Landed
+            2 -> PqzAnonStepTwo.Waits(
+                FfiConverterOptionalString.read(buf),
+                )
+            3 -> PqzAnonStepTwo.Ready(
+                FfiConverterTypePrepared.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonStepTwo) = when(value) {
+        is PqzAnonStepTwo.Landed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is PqzAnonStepTwo.Waits -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterOptionalString.allocationSize(value.`op`)
+            )
+        }
+        is PqzAnonStepTwo.Ready -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePrepared.allocationSize(value.`prepared`)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonStepTwo, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonStepTwo.Landed -> {
+                buf.putInt(1)
+                Unit
+            }
+            is PqzAnonStepTwo.Waits -> {
+                buf.putInt(2)
+                FfiConverterOptionalString.write(value.`op`, buf)
+                Unit
+            }
+            is PqzAnonStepTwo.Ready -> {
+                buf.putInt(3)
+                FfiConverterTypePrepared.write(value.`prepared`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * Where a taxed payment stands, at the app's call.
+ */
+sealed class PqzAnonTaxNext: Disposable  {
+    
+    /**
+     * its next transaction, or why there is none now; nothing changed since the confirmation
+     */
+    data class Owed(
+        val v1: uniffi.scaas_sdk.PqzAnonOwed) : PqzAnonTaxNext()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+     * [`Confidential::pqz_anon_tax_pay`]
+     */
+    data class Confirm(
+        val v1: uniffi.scaas_sdk.PqzAnonTaxReview) : PqzAnonTaxNext()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+    @Suppress("UNNECESSARY_SAFE_CALL") // codegen is much simpler if we unconditionally emit safe calls here
+    override fun destroy() {
+        when(this) {
+            is PqzAnonTaxNext.Owed -> {
+                
+    Disposable.destroy(
+        this.v1
+    )
+                
+            }
+            is PqzAnonTaxNext.Confirm -> {
+                
+    Disposable.destroy(
+        this.v1
+    )
+                
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAnonTaxNext : FfiConverterRustBuffer<PqzAnonTaxNext>{
+    override fun read(buf: ByteBuffer): PqzAnonTaxNext {
+        return when(buf.getInt()) {
+            1 -> PqzAnonTaxNext.Owed(
+                FfiConverterTypePqzAnonOwed.read(buf),
+                )
+            2 -> PqzAnonTaxNext.Confirm(
+                FfiConverterTypePqzAnonTaxReview.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAnonTaxNext) = when(value) {
+        is PqzAnonTaxNext.Owed -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonOwed.allocationSize(value.v1)
+            )
+        }
+        is PqzAnonTaxNext.Confirm -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypePqzAnonTaxReview.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: PqzAnonTaxNext, buf: ByteBuffer) {
+        when(value) {
+            is PqzAnonTaxNext.Owed -> {
+                buf.putInt(1)
+                FfiConverterTypePqzAnonOwed.write(value.v1, buf)
+                Unit
+            }
+            is PqzAnonTaxNext.Confirm -> {
+                buf.putInt(2)
+                FfiConverterTypePqzAnonTaxReview.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 }
 
@@ -50601,6 +56468,132 @@ public object FfiConverterTypePqzAnonVersionUse : FfiConverterRustBuffer<PqzAnon
             }
             is PqzAnonVersionUse.Unconfirmed -> {
                 buf.putInt(3)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
+/**
+ * What an entry is.
+ */
+
+enum class PqzAuditEntry {
+    
+    /**
+     * a transfer to one recipient
+     */
+    SINGLE,
+    /**
+     * a transfer in the format of several recipients, decoys among them
+     */
+    MULTI,
+    /**
+     * a payment with tax
+     */
+    TAXED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditEntry: FfiConverterRustBuffer<PqzAuditEntry> {
+    override fun read(buf: ByteBuffer) = try {
+        PqzAuditEntry.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: PqzAuditEntry) = 4UL
+
+    override fun write(value: PqzAuditEntry, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+/**
+ * Who a leg pays.
+ */
+sealed class PqzAuditPaid {
+    
+    data class Account(
+        val `ua`: kotlin.String) : PqzAuditPaid()
+        
+    {
+        
+
+        companion object
+    }
+    
+    /**
+     * the token's pool, by a hidden deposit
+     */
+    object Pool : PqzAuditPaid()
+    
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePqzAuditPaid : FfiConverterRustBuffer<PqzAuditPaid>{
+    override fun read(buf: ByteBuffer): PqzAuditPaid {
+        return when(buf.getInt()) {
+            1 -> PqzAuditPaid.Account(
+                FfiConverterString.read(buf),
+                )
+            2 -> PqzAuditPaid.Pool
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PqzAuditPaid) = when(value) {
+        is PqzAuditPaid.Account -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`ua`)
+            )
+        }
+        is PqzAuditPaid.Pool -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+    }
+
+    override fun write(value: PqzAuditPaid, buf: ByteBuffer) {
+        when(value) {
+            is PqzAuditPaid.Account -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`ua`, buf)
+                Unit
+            }
+            is PqzAuditPaid.Pool -> {
+                buf.putInt(2)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -51540,6 +57533,10 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         
         class FeeAboveCap(message: String) : SdkException(message)
         
+    /**
+     * a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+     * once the chain takes it
+     */
         class GasAboveTxCap(message: String) : SdkException(message)
         
         class PayerDelegated(message: String) : SdkException(message)
@@ -51959,7 +57956,7 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
         class AnonContinuationUnfit(message: String) : SdkException(message)
         
     /**
-     * a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+     * a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
      */
         class AnonExitUnfit(message: String) : SdkException(message)
         
@@ -52109,6 +58106,12 @@ sealed class SdkException(message: String): kotlin.Exception(message) {
      * A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
      */
         class ReceiverKindNotAccepted(message: String) : SdkException(message)
+        
+    /**
+     * ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+     * exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+     */
+        class TokenKeyExposureNotAccepted(message: String) : SdkException(message)
         
     /**
      * A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -52323,13 +58326,14 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
             160 -> SdkException.AuditExportVersion(FfiConverterString.read(buf))
             161 -> SdkException.MsigDexFormRefused(FfiConverterString.read(buf))
             162 -> SdkException.ReceiverKindNotAccepted(FfiConverterString.read(buf))
-            163 -> SdkException.Tax(FfiConverterString.read(buf))
-            164 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
-            165 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
-            166 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
-            167 -> SdkException.Ua(FfiConverterString.read(buf))
-            168 -> SdkException.Rpc(FfiConverterString.read(buf))
-            169 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
+            163 -> SdkException.TokenKeyExposureNotAccepted(FfiConverterString.read(buf))
+            164 -> SdkException.Tax(FfiConverterString.read(buf))
+            165 -> SdkException.TxExceedsChainLimit(FfiConverterString.read(buf))
+            166 -> SdkException.PayIdPaid(FfiConverterString.read(buf))
+            167 -> SdkException.RegistrationPqzKeyInUse(FfiConverterString.read(buf))
+            168 -> SdkException.Ua(FfiConverterString.read(buf))
+            169 -> SdkException.Rpc(FfiConverterString.read(buf))
+            170 -> SdkException.PayEnvelopeNoKey(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -52989,32 +58993,36 @@ public object FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException> {
                 buf.putInt(162)
                 Unit
             }
-            is SdkException.Tax -> {
+            is SdkException.TokenKeyExposureNotAccepted -> {
                 buf.putInt(163)
                 Unit
             }
-            is SdkException.TxExceedsChainLimit -> {
+            is SdkException.Tax -> {
                 buf.putInt(164)
                 Unit
             }
-            is SdkException.PayIdPaid -> {
+            is SdkException.TxExceedsChainLimit -> {
                 buf.putInt(165)
                 Unit
             }
-            is SdkException.RegistrationPqzKeyInUse -> {
+            is SdkException.PayIdPaid -> {
                 buf.putInt(166)
                 Unit
             }
-            is SdkException.Ua -> {
+            is SdkException.RegistrationPqzKeyInUse -> {
                 buf.putInt(167)
                 Unit
             }
-            is SdkException.Rpc -> {
+            is SdkException.Ua -> {
                 buf.putInt(168)
                 Unit
             }
-            is SdkException.PayEnvelopeNoKey -> {
+            is SdkException.Rpc -> {
                 buf.putInt(169)
+                Unit
+            }
+            is SdkException.PayEnvelopeNoKey -> {
+                buf.putInt(170)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -56965,6 +62973,38 @@ public object FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuff
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypePqzAnonViewKey: FfiConverterRustBuffer<PqzAnonViewKey?> {
+    override fun read(buf: ByteBuffer): PqzAnonViewKey? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonViewKey.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonViewKey?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonViewKey.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonViewKey?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonViewKey.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
     override fun read(buf: ByteBuffer): ProfileKeychain? {
         if (buf.get().toInt() == 0) {
@@ -57691,6 +63731,198 @@ public object FfiConverterOptionalTypePqzAnonAspLists: FfiConverterRustBuffer<Pq
         } else {
             buf.put(1)
             FfiConverterTypePqzAnonAspLists.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonCustodyAttestation: FfiConverterRustBuffer<PqzAnonCustodyAttestation?> {
+    override fun read(buf: ByteBuffer): PqzAnonCustodyAttestation? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonCustodyAttestation.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonCustodyAttestation?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonCustodyAttestation.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonCustodyAttestation?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonCustodyAttestation.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer<PqzAnonGroupDepositHidden?> {
+    override fun read(buf: ByteBuffer): PqzAnonGroupDepositHidden? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonGroupDepositHidden.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonGroupDepositHidden?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonGroupDepositHidden.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonGroupDepositHidden?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonGroupDepositHidden.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer<PqzAnonGroupDepositPublic?> {
+    override fun read(buf: ByteBuffer): PqzAnonGroupDepositPublic? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonGroupDepositPublic.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonGroupDepositPublic?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonGroupDepositPublic.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonGroupDepositPublic?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonGroupDepositPublic.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonTaxPaid: FfiConverterRustBuffer<PqzAnonTaxPaid?> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxPaid? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonTaxPaid.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonTaxPaid?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonTaxPaid.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonTaxPaid?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonTaxPaid.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonTaxTerms: FfiConverterRustBuffer<PqzAnonTaxTerms?> {
+    override fun read(buf: ByteBuffer): PqzAnonTaxTerms? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonTaxTerms.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonTaxTerms?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonTaxTerms.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonTaxTerms?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonTaxTerms.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAuditTax: FfiConverterRustBuffer<PqzAuditTax?> {
+    override fun read(buf: ByteBuffer): PqzAuditTax? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAuditTax.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAuditTax?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAuditTax.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAuditTax?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAuditTax.write(value, buf)
         }
     }
 }
@@ -58533,6 +64765,38 @@ public object FfiConverterOptionalTypePqzAnonApart: FfiConverterRustBuffer<PqzAn
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypePqzAnonCarrier: FfiConverterRustBuffer<PqzAnonCarrier?> {
+    override fun read(buf: ByteBuffer): PqzAnonCarrier? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonCarrier.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonCarrier?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonCarrier.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonCarrier?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonCarrier.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePqzAnonExit: FfiConverterRustBuffer<PqzAnonExit?> {
     override fun read(buf: ByteBuffer): PqzAnonExit? {
         if (buf.get().toInt() == 0) {
@@ -58565,6 +64829,38 @@ public object FfiConverterOptionalTypePqzAnonExit: FfiConverterRustBuffer<PqzAno
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypePqzAnonOwedBy: FfiConverterRustBuffer<PqzAnonOwedBy?> {
+    override fun read(buf: ByteBuffer): PqzAnonOwedBy? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonOwedBy.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonOwedBy?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonOwedBy.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonOwedBy?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonOwedBy.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypePqzAnonOwes: FfiConverterRustBuffer<PqzAnonOwes?> {
     override fun read(buf: ByteBuffer): PqzAnonOwes? {
         if (buf.get().toInt() == 0) {
@@ -58587,6 +64883,38 @@ public object FfiConverterOptionalTypePqzAnonOwes: FfiConverterRustBuffer<PqzAno
         } else {
             buf.put(1)
             FfiConverterTypePqzAnonOwes.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalTypePqzAnonOwnSteps: FfiConverterRustBuffer<PqzAnonOwnSteps?> {
+    override fun read(buf: ByteBuffer): PqzAnonOwnSteps? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePqzAnonOwnSteps.read(buf)
+    }
+
+    override fun allocationSize(value: PqzAnonOwnSteps?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePqzAnonOwnSteps.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PqzAnonOwnSteps?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePqzAnonOwnSteps.write(value, buf)
         }
     }
 }
@@ -59729,6 +66057,34 @@ public object FfiConverterSequenceTypePqzAnonAskedSigner: FfiConverterRustBuffer
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypePqzAnonAttempt: FfiConverterRustBuffer<List<PqzAnonAttempt>> {
+    override fun read(buf: ByteBuffer): List<PqzAnonAttempt> {
+        val len = buf.getInt()
+        return List<PqzAnonAttempt>(len) {
+            FfiConverterTypePqzAnonAttempt.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzAnonAttempt>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzAnonAttempt.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzAnonAttempt>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzAnonAttempt.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePqzAnonAuditDeposit: FfiConverterRustBuffer<List<PqzAnonAuditDeposit>> {
     override fun read(buf: ByteBuffer): List<PqzAnonAuditDeposit> {
         val len = buf.getInt()
@@ -59813,6 +66169,34 @@ public object FfiConverterSequenceTypePqzAnonNote: FfiConverterRustBuffer<List<P
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypePqzAnonRelayer: FfiConverterRustBuffer<List<PqzAnonRelayer>> {
+    override fun read(buf: ByteBuffer): List<PqzAnonRelayer> {
+        val len = buf.getInt()
+        return List<PqzAnonRelayer>(len) {
+            FfiConverterTypePqzAnonRelayer.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzAnonRelayer>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzAnonRelayer.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzAnonRelayer>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzAnonRelayer.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypePqzAnonSpend: FfiConverterRustBuffer<List<PqzAnonSpend>> {
     override fun read(buf: ByteBuffer): List<PqzAnonSpend> {
         val len = buf.getInt()
@@ -59859,6 +66243,34 @@ public object FfiConverterSequenceTypePqzAnonVersion: FfiConverterRustBuffer<Lis
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypePqzAnonVersion.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePqzAuditLeg: FfiConverterRustBuffer<List<PqzAuditLeg>> {
+    override fun read(buf: ByteBuffer): List<PqzAuditLeg> {
+        val len = buf.getInt()
+        return List<PqzAuditLeg>(len) {
+            FfiConverterTypePqzAuditLeg.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzAuditLeg>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzAuditLeg.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzAuditLeg>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzAuditLeg.write(it, buf)
         }
     }
 }
@@ -60951,6 +67363,34 @@ public object FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<List<Event>>
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeEvent.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePqzAnonOwedExit: FfiConverterRustBuffer<List<PqzAnonOwedExit>> {
+    override fun read(buf: ByteBuffer): List<PqzAnonOwedExit> {
+        val len = buf.getInt()
+        return List<PqzAnonOwedExit>(len) {
+            FfiConverterTypePqzAnonOwedExit.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PqzAnonOwedExit>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePqzAnonOwedExit.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PqzAnonOwedExit>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePqzAnonOwedExit.write(it, buf)
         }
     }
 }

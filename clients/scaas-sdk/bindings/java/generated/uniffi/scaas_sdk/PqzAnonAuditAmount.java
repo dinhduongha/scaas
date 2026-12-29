@@ -62,15 +62,17 @@ public sealed interface PqzAnonAuditAmount {
   
   
     /**
-     * this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
+     * a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+     * to none; and the payment's public words with its reference
      */
-  record NoRead() implements PqzAnonAuditAmount {
+  record Taxed(
+    java.util.List<uniffi.scaas_sdk.PqzAuditLeg> legs, 
+    uniffi.scaas_sdk.PqzAuditTax tax) implements PqzAnonAuditAmount {
     
     
     
 
   }
-  
   
     /**
      * this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
