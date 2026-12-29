@@ -955,6 +955,9 @@ async fn verdict_lands(pq: bool) {
         },
     )
     .await;
+    let dir = std::env::temp_dir().join(format!("scaas-ver-anvil-{pq}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let store = dir.join("records.sqlite");
     let cfg = Config::parse(&format!(
         r#"
 bind = "127.0.0.1:0"
@@ -968,10 +971,10 @@ valid_minutes = 5
 concurrency = 2
 queue = 8
 rate_per_minute = 1000
-entries = ["mtxUnshield"]
+entries = ["mtxConfidentialTransferSingle"]
 valid_max_secs = 1200
 sig_max = 7856
-record_store = "unused-in-tests.sqlite"
+record_store = {store:?}
 key_claims_max = 1000
 list_max = 100
 [releases]
@@ -1335,6 +1338,8 @@ list_max = 100
         (keccak256(&stmt), keccak256(&proof), svc.ua(), epoch),
         "the verdict landed on chain"
     );
+    svc.settled().await;
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 alloy::sol! {
@@ -1525,10 +1530,10 @@ valid_minutes = {}
 concurrency = {}
 queue = {}
 rate_per_minute = {}
-entries = ["mtxUnshield"]
+entries = ["mtxConfidentialTransferSingle"]
 valid_max_secs = 1200
 sig_max = 7856
-record_store = "unused-in-tests.sqlite"
+record_store = {:?}
 key_claims_max = 1000
 list_max = 100
 [releases]
@@ -1542,7 +1547,8 @@ list_max = 100
         c.valid_minutes,
         c.concurrency,
         c.queue,
-        c.rate_per_minute
+        c.rate_per_minute,
+        c.record_store
     ))
     .unwrap()
 }

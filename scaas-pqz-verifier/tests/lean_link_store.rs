@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
-//! Plan Task 21: the link proof store (VS-0027), an option of a signer: what it keeps, by which key it is served, its bounds, and that
-//! nothing else of the service depends on it.
+//! Plan Tasks 21 and 22: the kept proof of a pool link (VS-0027) and its route: by which key it is served, the bound, and that nothing
+//! else of the service depends on it. What is kept of the other entries is `lean_keep.rs`'s.
 #![cfg(not(feature = "set-n2816-kmax65536"))] // no pool at this set
 #![recursion_limit = "256"]
 
@@ -29,7 +29,6 @@ mod own {
     }
 }
 
-const BIG: &str = "link_keep_bytes = 100000000";
 const ABI: &str = "application/x-scaas-pqzv-abi";
 
 struct Door {
@@ -42,10 +41,7 @@ impl Door {
     /// A signer that serves the pool, with the settings `keep`, over the chain `w`.
     fn new(w: World, pqz: Pqz, keep: &str) -> Self {
         let dir = Arc::new(Dir::new());
-        let file = dir.0.join("records.sqlite");
-        let config = POOL
-            .replace("unused-in-tests.sqlite", file.to_str().unwrap())
-            .replace("[releases]", &format!("{keep}\n[releases]"));
+        let config = POOL.replace("[releases]", &format!("{keep}\n[releases]"));
         let signed = Arc::new(AtomicUsize::new(0));
         let key = Signing {
             count: signed.clone(),
@@ -55,8 +51,9 @@ impl Door {
         let app = http::router(l.svc.clone(), &Config::parse(&config).unwrap());
         Self { l, app, signed }
     }
-    fn on(w: World, more: &str) -> Self {
-        Self::new(w, all_valid(), &format!("link_keep = true\n{BIG}\n{more}"))
+    /// With no setting of what it keeps.
+    fn on(w: World) -> Self {
+        Self::new(w, all_valid(), "")
     }
     async fn get(&self, path: &str) -> (u16, String, Vec<u8>) {
         let q = Request::builder().uri(format!("/v1/pqz-link-proof/{path}"));
@@ -70,6 +67,7 @@ impl Door {
     }
     /// The item of `q`, a link; `None` for the normal answer of none.
     async fn item(&self, q: &Value) -> Option<Vec<u8>> {
+        self.l.svc.settled().await;
         let (status, ctype, body) = self.get(&path(q)).await;
         if status == 200 {
             assert_eq!(ctype, ABI);
@@ -112,7 +110,7 @@ fn invalid() -> Pqz {
 #[tokio::test]
 async fn ok_link_leaves_one_item_with_its_arguments_and_proof() {
     let (q, w) = case(LINK);
-    let d = Door::on(w, "");
+    let d = Door::on(w);
     assert_eq!(d.item(&q).await, None);
     d.l.answer(&q).await.unwrap();
     let got = d.item(&q).await.expect("the item");
@@ -169,49 +167,61 @@ async fn a_members_part_leaves_its_item() {
     w.verifier = msig;
     q["verifier"] = json!(msig);
     sign(&mut q);
-    // a table of its own, after the settings
-    let dir = Arc::new(Dir::new());
-    let file = dir.0.join("records.sqlite");
-    let config = POOL
-        .replace("unused-in-tests.sqlite", file.to_str().unwrap())
-        .replace(
-            "[releases]",
-            &format!("link_keep = true\n{BIG}\n[releases]"),
-        );
-    let config = format!("{config}\n[msig]\nua = \"{msig}\"\nindex = 3\n");
-    let l = Lean::at(&dir, w, all_valid(), &config, signer(), |s| s);
+    let config = format!("{}\n[msig]\nua = \"{msig}\"\nindex = 3\n", *POOL);
+    let l = Lean::new(w, all_valid(), &config);
     let v = result(&l.run(&q).await.unwrap()).unwrap();
     assert_eq!(v["outcome"], "part");
     let hash = keccak256(bytes(&q["proof"]));
-    let item = l.svc.link_proof(&TOKEN, &nf(&q), &hash).await.unwrap();
+    l.svc.settled().await;
+    let item = l.svc.link_proof(&TOKEN, &nf(&q), &hash).await;
     assert!(item.is_some());
 }
 
 #[tokio::test]
-async fn refused_link_another_entry_and_the_option_off_leave_none() {
+async fn refused_link_another_entry_and_the_switch_off_serve_none() {
     let (q, w) = case(LINK);
-    let d = Door::new(w, invalid(), &format!("link_keep = true\n{BIG}"));
+    let d = Door::new(w, invalid(), "");
     assert_eq!(d.l.answer(&q).await, Err("VERDICT_ZERO".into()));
     assert_eq!(d.item(&q).await, None);
 
+    // another entry's item is there, and the route has it neither under its nullifier nor under no link
     let (withdraw, w) = case(WITHDRAW);
-    let d = Door::on(w, "");
+    let d = Door::on(w);
     d.l.answer(&withdraw).await.unwrap();
     assert_eq!(d.item(&withdraw).await, None);
+    assert_eq!(kept(&d.l.dir, PROOFS).await.len(), 1);
+    let hash = keccak256(bytes(&withdraw["proof"]));
+    let (status, _, body) = d.get(&format!("{TOKEN}/{}/{hash}", B256::ZERO)).await;
+    assert_eq!((status, code(&body).as_str()), (404, "UNKNOWN_LINK_PROOF"));
 
-    // off by default, and off with its bound set: the same answer to the request, no item
-    for keep in ["", BIG, "link_keep = false\nlink_keep_bytes = 100000000"] {
-        let (q, w) = case(LINK);
-        let d = Door::new(w, all_valid(), keep);
-        d.l.answer(&q).await.unwrap();
-        assert_eq!(d.item(&q).await, None, "{keep}");
-    }
+    // the same answer to the request, no item
+    let (q, w) = case(LINK);
+    let d = Door::new(w, all_valid(), "keep_proofs = false");
+    d.l.answer(&q).await.unwrap();
+    assert_eq!(d.item(&q).await, None);
+}
+
+/// A store that fails is a normal answer of none, and no request's fault.
+#[tokio::test]
+async fn failing_store_keeps_none_serves_none_and_changes_no_verdict() {
+    let (q, w) = case(LINK);
+    let d = Door::on(w);
+    let mut file = store(&d.l.dir).await;
+    // the first use makes the tables; then the one of the proofs is another
+    d.l.answer(&q).await.unwrap();
+    d.l.svc.settled().await;
+    let broken = "DROP TABLE kept_proofs; CREATE TABLE kept_proofs (x)";
+    sqlx::raw_sql(broken).execute(&mut file).await.unwrap();
+    assert_eq!(d.item(&q).await, None);
+    let next = proven(&q, b"next");
+    d.l.answer(&next).await.unwrap();
+    assert_eq!(d.item(&next).await, None);
 }
 
 #[tokio::test]
 async fn two_proofs_of_one_link_are_both_kept() {
     let (q, w) = case(LINK);
-    let d = Door::on(w, "");
+    let d = Door::on(w);
     let other = proven(&q, b"another proof");
     for q in [&q, &other] {
         d.l.answer(q).await.unwrap();
@@ -224,51 +234,24 @@ async fn two_proofs_of_one_link_are_both_kept() {
     }
 }
 
-/// The bound is on all items together, to the byte; what is in the store stays, and each request has its verdict.
+/// The bound is on all items together, to the byte: a full store drops its oldest and keeps the new one, and each request has its
+/// verdict.
 #[tokio::test]
-async fn full_store_keeps_no_new_item_and_changes_no_verdict() {
+async fn full_store_drops_its_oldest_link() {
     let (q, w) = case(LINK);
-    let d = Door::on(w, "");
+    let d = Door::on(w);
     d.l.answer(&q).await.unwrap();
     let kept = d.item(&q).await.unwrap();
     let next = proven(&q, b"nexts");
     for (bytes, fits) in [(2 * kept.len(), true), (2 * kept.len() - 1, false)] {
         let (_, w) = case(LINK);
-        let keep = format!("link_keep = true\nlink_keep_bytes = {bytes}");
-        let d = Door::new(w, all_valid(), &keep);
+        let d = Door::new(w, all_valid(), &format!("keep_proofs_bytes = {bytes}"));
         d.l.answer(&q).await.unwrap();
-        d.l.answer(&next).await.unwrap();
         assert_eq!(d.item(&q).await.as_ref(), Some(&kept));
-        assert_eq!(d.item(&next).await.is_some(), fits, "{bytes} B");
+        d.l.answer(&next).await.unwrap();
+        assert!(d.item(&next).await.is_some(), "{bytes} B");
+        assert_eq!(d.item(&q).await.is_some(), fits, "{bytes} B");
     }
-}
-
-/// An item is served to its age and no further, whether or not its row is deleted yet; its room is free again from there.
-#[tokio::test]
-async fn item_past_its_age_is_gone() {
-    let (q, w) = case(LINK);
-    let size = {
-        let d = Door::on(w, "");
-        d.l.answer(&q).await.unwrap();
-        // no age set: no end
-        d.l.now.store(NOW + 1_000_000_000, SeqCst);
-        d.l.svc.upkeep().await.unwrap();
-        d.item(&q).await.unwrap().len()
-    };
-    let (_, w) = case(LINK);
-    let keep = format!("link_keep = true\nlink_keep_bytes = {size}\nlink_keep_secs = 100");
-    let d = Door::new(w, all_valid(), &keep);
-    d.l.answer(&q).await.unwrap();
-    d.l.now.store(NOW + 99, SeqCst);
-    d.l.svc.upkeep().await.unwrap();
-    assert!(d.item(&q).await.is_some());
-    d.l.now.store(NOW + 100, SeqCst);
-    assert_eq!(d.item(&q).await, None);
-    // the record of the request is as it was
-    assert!(d.l.left(&q).await.unwrap().result.is_some());
-    let next = proven(&q, b"nexts");
-    d.l.answer(&next).await.unwrap();
-    assert!(d.item(&next).await.is_some());
 }
 
 #[tokio::test]
@@ -280,8 +263,9 @@ async fn fetch_reads_no_chain_checks_no_proof_signs_nothing_and_is_rate_limited(
         count.fetch_add(1, SeqCst);
         Ok(VALID)
     });
-    let d = Door::new(w, pqz, &format!("link_keep = true\n{BIG}"));
+    let d = Door::new(w, pqz, "");
     d.l.answer(&q).await.unwrap();
+    d.l.svc.settled().await;
     let before = (d.worked(), proofs.load(SeqCst));
     assert!(before.0 .0 > 0 && before.0 .1 > 0 && before.1 > 0);
     assert!(d.item(&q).await.is_some());
@@ -293,18 +277,4 @@ async fn fetch_reads_no_chain_checks_no_proof_signs_nothing_and_is_rate_limited(
     }
     let (status, _, body) = d.get(&path(&q)).await;
     assert_eq!((status, code(&body).as_str()), (429, "RATE_LIMITED"));
-}
-
-#[test]
-fn option_does_not_start_without_its_bound() {
-    let with = |keep: &str| {
-        let text = POOL.replace("[releases]", &format!("{keep}\n[releases]"));
-        Config::parse(&text).map_err(|e| e.to_string())
-    };
-    assert!(!with("").unwrap().link_keep);
-    let c = with("link_keep = true\nlink_keep_bytes = 1").unwrap();
-    assert_eq!((c.link_keep, c.link_keep_secs), (true, 0));
-    for bad in ["link_keep = true", "link_keep = true\nlink_keep_bytes = 0"] {
-        assert!(with(bad).unwrap_err().contains("link_keep_bytes"), "{bad}");
-    }
 }

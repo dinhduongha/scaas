@@ -412,11 +412,8 @@ async fn entry_the_configuration_leaves_out_is_not_served() {
     let without = |entry: &str| {
         let text = CONFIG.replace(&format!("\"{entry}\", "), "");
         assert_ne!(text, *CONFIG);
-        let cfg = Config::parse(&text).unwrap();
-        let fake = Arc::new(Fake(Mutex::new(world(&st, &[A, B, AUD]))));
-        let svc = Service::new(fake.clone(), real_op(), signer(), &cfg).unwrap();
-        let app = http::router(Arc::new(svc), &cfg);
-        Svc { app, fake }
+        let w = world(&st, &[A, B, AUD]);
+        service_at(&Arc::new(Dir::new()), w, real_op(), signer(), &text)
     };
     let mut req = request(single(A, 0, B), &st, &proof);
     let s = without("mtxConfidentialTransferSingle");

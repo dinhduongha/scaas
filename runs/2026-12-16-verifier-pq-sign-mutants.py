@@ -693,8 +693,8 @@ TASKS = {
             [
                 (
                     LIB,
-                    "RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes())?),",
-                    'RpcPolicy::StrictMajority => Some(strict_pool(chain.nodes()).expect("strict")),',
+                    "RpcPolicy::StrictMajority => Some(Arc::new(strict_pool(chain.nodes())?)),",
+                    'RpcPolicy::StrictMajority => Some(Arc::new(strict_pool(chain.nodes()).expect("strict"))),',
                 )
             ],
             f"{SVC} --test service strict_majority_over_one_node_is_refused_by_the_constructor",

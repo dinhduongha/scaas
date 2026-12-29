@@ -746,6 +746,17 @@ impl Request {
         tuple(&[Part::Dynamic(self.tuple(true))])
     }
 
+    /// What a signer keeps of it once answered valid (VS-0027): `abi.encode(chainId, token, op, proof)`, `op` as the request has it. No
+    /// party, authentication, id or time beside what the operation itself spells.
+    pub(crate) fn kept(&self) -> Vec<u8> {
+        tuple(&[
+            wide(self.chain_id),
+            fixed(self.token.into_word()),
+            self.op.part(),
+            dynamic(&self.proof),
+        ])
+    }
+
     /// VS-0002's id: the hash of the same bytes, the authentication empty.
     fn compute_id(&self) -> B256 {
         keccak256(tuple(&[Part::Dynamic(self.tuple(false))]))

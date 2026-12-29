@@ -214,21 +214,37 @@ One SQLite file (`record_store`) on a disk that outlives the process, **one for 
 answer, which UA every accepted PQZ key belongs to (`key_claims_max`; nothing is evicted), the rows already read from a store and
 the results still owed to one. Losing it loses the claims: a key the chain does not index could then be accepted for a second UA.
 
-### The link proof store, an option
+### What a signer keeps
 
-`link_keep`, **off by default** ([VS-0027](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); BUILT, UNAUDITED).
-On, the service keeps the call's arguments and the proof of each pool link (`mtxPoolLink`) it answered valid, in a table of its own
-in the `record_store` file, and answers them at `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`: `linkKey` is
-`keccak256(abi.encode(nullifier))`, the state key of the link's record, `proofHash` the word that record holds. `200` is
-`abi.encode` of `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes proof)`
-(`application/x-scaas-pqzv-abi`); `404 UNKNOWN_LINK_PROOF` is a normal answer. Public data only: no signature, subject, address of a
-client or time is in an item.
+**On by default** ([VS-0027](../docs/superpowers/specs/2026-11-30-pqz-verifier-service.md#VS-0027); BUILT, UNAUDITED), in tables of
+their own in the `record_store` file, public data only:
 
-`link_keep_bytes` bounds all items together (the option does not start without it): a full store keeps no new item and drops none,
-and no verdict depends on it. `link_keep_secs` is an item's age, 0 (the default) for no end; a changed value holds for new items.
-With the option off again the route answers `404`, and the items stay in the file and none expires until it is on. State on or off
-where you publish your endpoints. There is no backup, no warning and no guarantee: a reader verifies an item against the chain's
-state before it uses it.
+| Switch, `true` by default | What it keeps | What it is for |
+|---|---|---|
+| `keep_signing_keys` | the kind and the public signing key of each UA the signer served | the operator's own copy |
+| `keep_pqz_keys` | each public PQZ key that passed its check, with the pointer and the hash of the record it passed under | after a restart under the same `rpc_policy`, no second check of its registration proof |
+| `keep_kem_keys` | the public KEM keys of each UA served: the registry's own record and the PQZ pool's payment record | the operator's own copy |
+| `keep_proofs` | the arguments and the proof of each request answered valid | a pool link's proof is served by the route below |
+
+- **A disclosure (`verifyTransferAmount`) is never kept**: its request holds a plain amount.
+- **A UA served** is a request's subject and each UA whose PQZ key was checked for it. Its signing key and KEM keys are read after the
+  answer, by an endpoint once a day and after a start; no answer waits for them. A kept key holds nothing of the request.
+- **Nothing kept decides.** The owner of a key and the record of its version are read from the chain on every request; under
+  `strict_majority` every other read is made too.
+- **No route serves a key.** One route serves a proof, that of a pool link (`mtxPoolLink`):
+  `GET /v1/pqz-link-proof/{token}/{linkKey}/{proofHash}`, `linkKey` = `keccak256(abi.encode(nullifier))`, the state key of the link's
+  record, `proofHash` the word that record holds. `200` is `abi.encode` of
+  `PqzPoolLinkProofWire(uint256 chainId,address token,PqzPoolLinkOpen l,PqzPoolLink link,bytes proof)`
+  (`application/x-scaas-pqzv-abi`); `404 UNKNOWN_LINK_PROOF` is a normal answer. A reader verifies an item against the chain's state
+  before it uses it.
+- **Bounds:** `keep_keys_bytes`, 268,435,456 (256 MiB) by default, for all kept keys together: 12,103 UAs at 22,178 B, one PQZ key, two
+  KEM records and a signing key each. `keep_proofs_bytes`, 4,294,967,296 (4 GiB) by default, for all kept proofs together: at least
+  9,959 items of 431,232 B, the longest, or 21,277 of a lattice proof's 201,856 B. Both by arithmetic, not measured. A full store drops
+  its oldest items, never a record or a claim, and refuses no request. **A disk smaller than both bounds fills**, and then no record is
+  written either and requests end `VERIFIER_FAULT`: size the disk for both, or lower them.
+- **Nothing is promised:** no backup, no warning, no guarantee. What is kept may be dropped or lost, which is the operator's own matter.
+  With a switch off nothing of its kind is kept or served; what the file holds already stays in it. State which switches are on
+  where you publish your endpoints.
 
 ### Bounds
 
@@ -239,7 +255,7 @@ state before it uses it.
 | `request_max_secs`, `valid_max_secs` | how far ahead `expiresAt` and `verdictValidUntil` may lie |
 | `sync_wait_ms` | how long an answer waits before it says pending |
 | `result_keep_secs` | how long a final record and its rows are kept past the request's own ends |
-| `link_keep_bytes`, `link_keep_secs` | the link proof store, where it is on: all its items together, an item's age |
+| `keep_keys_bytes`, `keep_proofs_bytes` | what the signer keeps: all kept keys together, all kept proofs together |
 | `key_claims_max`, `list_max`, `poll_ms` | keys held, rows processed in one pass over a store, the pause between two passes of a store |
 
 **Quota:** a deployment's own bound on what it does for a subject is a hook, `Quota` of the library (`Service::with_quota`), asked

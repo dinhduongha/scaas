@@ -320,7 +320,7 @@ alloy::sol! {
         bytes u;
         bytes v;
     }
-    /// An item of the link proof store (VS-0027): the arguments of `mtxPoolLink` by their names, and its proof.
+    /// The kept proof of a pool link (VS-0027): the arguments of `mtxPoolLink` by their names, and its proof.
     #[derive(Debug)]
     struct PqzPoolLinkProofWire {
         uint256 chainId;
@@ -581,6 +581,12 @@ alloy::sol! {
         function portableRecordDigest(bytes32 ua, uint16 kind, bytes32 pqzKeyHash, bytes32 kemRecordHash)
             external pure returns (bytes32);
         function kemRecordHash(bytes32 ua, uint64 version, KemKey kem) external pure returns (bytes32);
+        // VS-0027: a served UA's public KEM keys, read only to keep them; the payment families this release lists, bit `f` for `f`
+        function kemKeyOf(bytes32 ua) external view returns (uint64 version, KemKey kem, bytes sig);
+        function paymentKemFamilies() external view returns (uint256);
+        function paymentKemLatest(bytes32 ua, uint8 family) external view returns (uint64);
+        function paymentKemAt(bytes32 ua, uint8 family, uint64 version) external view
+            returns (KemKey kem, bytes32 kemPkHash, bytes sig);
         function pqzKeyDigest(bytes32 ua, bytes32 pqzKeyHash) external pure returns (bytes32);
         function pqzKeyVersionDigest(bytes32 ua, uint64 version, bytes32 pqzKeyHash) external pure returns (bytes32);
         function uaMessage(uint16 kind, bytes32 purposeTag, bytes32 digest) external pure returns (bytes32);

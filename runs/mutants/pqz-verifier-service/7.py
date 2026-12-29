@@ -36,21 +36,23 @@ TASKS["7"] = [
     ),
     _m(
         "key-claim-after-the-signature",
-        "        s.keys_held(at, r, &t).await?;\n        s.verdict_of(at, r, &t).await.map(End::Final)\n",
-        "        let v = s.verdict_of(at, r, &t).await?;\n        s.keys_held(at, r, &t).await?;\n        Ok(End::Final(v))\n",
+        "        let mut uas = s.keys_held(at, r, &t).await?;\n        uas.push(r.subject);\n"
+        "        let outcome = s.verdict_of(at, r, &t).await?.into();\n",
+        "        let outcome = s.verdict_of(at, r, &t).await?.into();\n"
+        "        let mut uas = s.keys_held(at, r, &t).await?;\n        uas.push(r.subject);\n",
         "overlapping_requests_at_adjacent_blocks_at_most_one_verdict",
     ),
     _m(
         "key-owner-check-skipped-when-claimed",
         "if owner != B256::ZERO && owner != ua {",
-        "if owner != B256::ZERO && owner != ua && !self.known(ua, scope.map(|s| s.at), version, h)? {",
+        "if owner != B256::ZERO && owner != ua && !self.keys.lock().unwrap().owner.contains_key(&h) {",
         "key_owner_names_another_ua_refused",
         _L,
     ),
     _m(
         "key-remembered-before-its-claim",
-        "if at.reads_only || lean {",
-        "if at.reads_only {",
+        "if !(at.reads_only || lean) {",
+        "if !at.reads_only {",
         "checked_none_key_under_two_uas_second_refused",
         _L,
     ),
