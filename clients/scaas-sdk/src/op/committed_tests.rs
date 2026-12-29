@@ -135,9 +135,19 @@ fn configure(sdk: &Sdk, shelf: &Arc<Shelf>) {
 
 /// The burn of batch `batch`, its verdict request authenticated or `at-send`.
 async fn burn(t: &T, batch: u64, at_request: bool) -> Result<Arc<Prepared>, SdkError> {
+    burn_until(t, batch, at_request, 1_000_000).await
+}
+
+/// [`burn`] whose proof's last block is `last`.
+async fn burn_until(
+    t: &T,
+    batch: u64,
+    at_request: bool,
+    last: u64,
+) -> Result<Arc<Prepared>, SdkError> {
     let until = (t.chain.lock().unwrap().timestamp + 3600).to_string();
     let statement = statement();
-    let args = json!({"p": "1", "validUntilBlock": "1000000", "shieldIn": "0", "fromUA": ua(), "keyVersion": "0",
+    let args = json!({"p": "1", "validUntilBlock": last.to_string(), "shieldIn": "0", "fromUA": ua(), "keyVersion": "0",
         "beneficiaryUA": hex(&[0; 32]), "ownTag": hex(&[9; 32]), "u": "0x0a0b", "vFrom": "0x0c0d"});
     let recipient = hex(&[0x77; 32]);
     let named = json!({"entry": "mtxUnshield", "args": args, "binding": hex(&[0x16; 32]), "amount": "4", "recipient": recipient});
@@ -329,7 +339,10 @@ mod view {
 
 /// The verifier's own endpoint: it refuses with the code it holds, else grants. The requests it was posted, in their order.
 struct Direct {
+    /// `PENDING`: it took the request and has no result yet
     no: Mutex<Option<&'static str>>,
+    /// a field of its verdict, changed
+    edit: Mutex<Option<(String, Value)>>,
     seen: Mutex<Vec<Value>>,
 }
 
@@ -339,6 +352,7 @@ impl Direct {
         let (t, shelf) = offchain().await;
         let d = Arc::new(Direct {
             no: Mutex::new(Some("STATEMENT_MISMATCH")),
+            edit: Mutex::default(),
             seen: Mutex::default(),
         });
         let of = d.clone();
@@ -355,7 +369,14 @@ impl Direct {
                     l.iter().find(of).unwrap().clone()
                 }
             };
-            let row = result(&r, &id_of(&r), *of.no.lock().unwrap());
+            let no = *of.no.lock().unwrap();
+            if no == Some("PENDING") {
+                return (202, json!({"status": "pending"}).to_string().into_bytes());
+            }
+            let mut row = result(&r, &id_of(&r), no);
+            if let Some((k, v)) = of.edit.lock().unwrap().clone() {
+                row["result"]["pqzVerdict"][k] = v;
+            }
             (200, row["result"].to_string().into_bytes())
         };
         let (url, _) = fake_http::serve(Arc::new(answer)).await;
@@ -718,9 +739,8 @@ async fn a_renewal_goes_on_behind_the_endpoints_that_failed() {
         .insert(NATIVE, vec![("shelf".into(), store)]);
     lean.paths.endpoints.insert(NATIVE, direct);
     lean.caps.insert(NATIVE, (7_856, 120, 600));
-    let mut m = t.sdk.lean.lock().unwrap();
-    m.insert("local".into(), Arc::new(lean));
-    drop(m);
+    let lean = Arc::new(lean);
+    t.sdk.lean.lock().unwrap().insert("local".into(), lean);
     let asked = || {
         let puts = shelf.put.lock().unwrap().len();
         (*posts[0].lock().unwrap(), *posts[1].lock().unwrap(), puts)
@@ -762,9 +782,8 @@ async fn a_profile_of_a_store_alone_lands_through_the_directory() {
         valid_max_secs: None,
     };
     let lean = Lean::of(&[signer], |e| crate::list(e, scaas_rpc::Policy::Failover)).unwrap();
-    let mut m = t.sdk.lean.lock().unwrap();
-    m.insert("local".into(), Arc::new(lean));
-    drop(m);
+    let lean = Arc::new(lean);
+    t.sdk.lean.lock().unwrap().insert("local".into(), lean);
     let op = submitted(&t, true).await;
     assert_eq!(t.sdk.op().state(op).await.unwrap(), COMMITTED);
     // the signer's side of the same directory

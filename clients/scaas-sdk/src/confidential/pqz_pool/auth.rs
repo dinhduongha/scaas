@@ -64,7 +64,7 @@ const NOT_ARGS: [&str; 3] = ["proof", "poolAuth", "pqzVerdict"];
 /// with its call's `args`, the statement and the proof its proving call `built`, and the party that authenticates it. A ragequit's `by`
 /// is `None`: its own `poolAuth` does.
 // ponytail: no caller until the entries' own tasks lift their refusals (`super::spend::verdict`, `super::complete`)
-#[cfg_attr(not(test), allow(dead_code))]
+#[allow(dead_code)]
 pub(super) fn verdict(
     (at, t): (&At<'_>, &Terms),
     (entry, args): (&str, &Value),

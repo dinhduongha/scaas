@@ -49,6 +49,8 @@ struct Flaky {
     fail_state: AtomicBool,
     fail_sent: AtomicBool,
     late: std::sync::Mutex<Option<Vec<u8>>>,
+    /// every `sdk.state` written, in their order
+    puts: std::sync::Mutex<Vec<Vec<u8>>>,
 }
 
 #[async_trait::async_trait]
@@ -79,7 +81,10 @@ impl SecureStore for Flaky {
         {
             return Err(StoreError::Io);
         }
-        self.inner.put_if(n, prev, b, p).await
+        let kept = (n == "sdk.state").then(|| b.clone());
+        self.inner.put_if(n, prev, b, p).await?;
+        self.puts.lock().unwrap().extend(kept);
+        Ok(())
     }
     async fn delete(&self, n: String) -> Result<(), StoreError> {
         self.inner.delete(n).await

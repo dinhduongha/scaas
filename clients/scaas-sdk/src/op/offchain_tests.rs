@@ -136,11 +136,16 @@ async fn sent(t: &T, entry: &str, until: u64) -> String {
         alloy::primitives::U256::from(7),
         None,
     );
-    let lane = Some(lane).filter(|_| step_one);
+    let lane = step_one.then_some(lane);
     let r = Op::reads(&t.sdk, "local", "pqz", &d.signer, lane)
         .await
         .unwrap();
-    let signed = Some((Value::Null, gas::NATIVE_EVM)).filter(|_| !step_one);
+    // step 1's envelope is signed by its checked call alone, no generic route: here as one signed elsewhere
+    let by = match step_one {
+        true => q["pqzAuth"].clone(),
+        false => Value::Null,
+    };
+    let signed = Some((by, gas::NATIVE_EVM));
     let p = Op::build(&t.sdk, d, signed, r, Some(verdict)).unwrap();
     let gateways = t.sdk.chain("local").unwrap().gateways.clone().unwrap();
     let row = PoolRow {
@@ -166,7 +171,8 @@ async fn sent(t: &T, entry: &str, until: u64) -> String {
     };
     assert!(p.t.pqz_pool.set(row).is_ok());
     let q = gateway_quote(t, &p).await;
-    t.sdk.op().submit(p, q).await.unwrap()
+    let op = t.sdk.op().submit(p, q).await;
+    op.unwrap_or_else(|e| panic!("{entry}: {e:?}"))
 }
 
 /// The registry takes a `requestSig` over this digest, of this subject, alone; `None`: over none.
@@ -257,7 +263,8 @@ async fn a_payout_waits_for_its_recipient() {
     let puts = || shelf.put.lock().unwrap().clone();
     shelf.answers.store(true, SeqCst);
     let op = sent(&t, WITHDRAW, 1_000_000).await;
-    waits(&t, &op).await;
+    let why = t.sdk.op().refusal(op.clone()).await.unwrap();
+    assert_eq!(why.as_deref(), Some("RequestAuthDue"));
     assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
     waits(&t, &op).await;
     let h = handoff(&t, &op).await;
@@ -318,7 +325,8 @@ async fn a_handed_signature_is_checked_by_the_sender() {
     let last = head(&t).0 + 3;
     let op = sent(&t, WITHDRAW, last).await;
     let h = handoff(&t, &op).await;
-    let good = (minute(&t, 5), minute(&t, 10));
+    // the first minute after the request's end is the first one a new verdict may end at (PQP-0105)
+    let good = (minute(&t, 5), minute(&t, 6));
     let caps = (minute(&t, 10), minute(&t, 16));
     for (what, times) in [
         ("expired", (minute(&t, 0), good.1)),
@@ -327,6 +335,7 @@ async fn a_handed_signature_is_checked_by_the_sender() {
         ("beyond the request's cap", (minute(&t, 11), minute(&t, 12))),
         ("beyond the verdict's cap", caps),
         ("a verdict before the request ends", (good.0, good.0 - 60)),
+        ("a new verdict that ends with its request", (good.0, good.0)),
         (
             "a verdict too far from the request",
             (minute(&t, 2), minute(&t, 14)),
@@ -369,6 +378,22 @@ async fn a_handed_signature_is_checked_by_the_sender() {
     );
 }
 
+/// Caps that leave no minute after the request's end: a new verdict may end with it (R1-20), which the test above refuses under wider ones.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_verdict_ends_with_its_request_under_tight_caps_alone() {
+    let (t, shelf) = offchain().await;
+    let op = sent(&t, WITHDRAW, 1_000_000).await;
+    for l in t.sdk.lean.lock().unwrap().values_mut() {
+        let l = Arc::get_mut(l).unwrap();
+        l.caps.insert(NATIVE, (7_856, 600, 300));
+    }
+    let h = handoff(&t, &op).await;
+    let (a, digest) = answer(&h, (minute(&t, 5), minute(&t, 5)), PROOF);
+    takes(&t, Some(digest));
+    assert_eq!(attach(&t, &op, &a).await, "Ok");
+    assert_eq!(shelf.put.lock().unwrap().len(), 1, "asked");
+}
+
 /// A request that expired without a verdict, and a signature that came back late: the first ends the wait for nobody, the second is
 /// asked of nobody; the next handoff's lands the same proof, and the verdict asked for keeps its time.
 #[tokio::test(flavor = "multi_thread")]
@@ -402,4 +427,334 @@ async fn a_late_signature_asks_nothing_and_the_next_one_lands() {
         assert_eq!(of(0)[k], of(1)[k], "{k}");
     }
     assert_ne!(id_of(of(0)), id_of(of(1)));
+}
+
+// ---------------------------------------------------------------- OPL-0003's Change: the two thresholds; what a restart asks
+
+/// Every class that a request goes out for; `CLASSES[5]`, the taxed payout, is asked for by nobody until its statement is rebuilt (the
+/// OFFCHAIN pool landing's Task 11).
+const ALL: [&str; 7] = [
+    "mtxUnshield",
+    CLASSES[0].0,
+    CLASSES[1].0,
+    CLASSES[2].0,
+    CLASSES[3].0,
+    CLASSES[4].0,
+    CLASSES[6].0,
+];
+
+/// [`sent`] of any class, the plain debit among them; a party's signature over the next request handed over where the class waits for one.
+async fn asked(t: &T, entry: &str, until: u64) -> String {
+    if entry != "mtxUnshield" {
+        let op = sent(t, entry, until).await;
+        signs_on(t, &t.sdk, &op).await;
+        return op;
+    }
+    let p = burn_until(t, 7, true, until).await.unwrap();
+    let q = gateway_quote(t, &p).await;
+    t.sdk.op().submit(p, q).await.unwrap()
+}
+
+/// Whether the row of `op` waited for its party's signature, given now on `sdk`: over the same times for one head's minute.
+async fn signs_on(t: &T, sdk: &Arc<Sdk>, op: &str) -> bool {
+    if sdk.op().refusal(op.into()).await.unwrap().as_deref() != Some("RequestAuthDue") {
+        return false;
+    }
+    let c = sdk.confidential();
+    let h = c.pqz_anon_payout_handoff(op.into()).await.unwrap();
+    let (a, digest) = answer(&h, (minute(t, 5), minute(t, 10)), PROOF);
+    takes(t, Some(digest));
+    c.pqz_anon_payout_attach(op.into(), a).await.unwrap();
+    true
+}
+
+/// (1) and (2)(a), for every class: a block before the last one its request goes out, at the last one nothing does, a verdict that
+/// waits for it included, and nobody is asked for a signature; the row is in flight.
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_leaves_from_the_last_block_on() {
+    for entry in ALL {
+        let (t, shelf) = offchain().await;
+        let puts = || shelf.put.lock().unwrap().len();
+        let last = head(&t).0 + 2;
+        let op = asked(&t, entry, last).await;
+        let row = state::row(&t.sdk, &op).await.unwrap();
+        assert_eq!(row.last_block().unwrap(), Some(last), "{entry}");
+        assert_eq!(puts(), 1, "{entry}");
+        // the last block but one, a new request due
+        later(&t, 601, 1);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+        signs_on(&t, &t.sdk, &op).await;
+        assert_eq!(puts(), 2, "{entry}: still asked");
+        // the last block
+        t.chain.lock().unwrap().head += 1;
+        shelf.answers.store(true, SeqCst);
+        for secs in [0, 601] {
+            later(&t, secs, 0);
+            assert_eq!(t.sdk.op().resume().await.unwrap(), 0, "{entry}");
+            assert_eq!(puts(), 2, "{entry}: asked at its last block");
+            let c = t.sdk.confidential();
+            let h = code(c.pqz_anon_payout_handoff(op.clone()).await);
+            assert_eq!(h, "PreparedStale", "{entry}");
+            let q = json!(state::row(&t.sdk, &op).await.unwrap().verdict.unwrap()["quote"]);
+            let q = serde_json::from_value(q).unwrap();
+            assert_eq!(
+                code(t.sdk.op().resend(op.clone(), q).await),
+                "PreparedStale"
+            );
+        }
+        assert!(t.chain.lock().unwrap().bodies.is_empty(), "{entry}: sent");
+        assert_eq!(t.sdk.op().state(op).await.unwrap(), COMMITTED, "{entry}");
+    }
+    // a class this build does not know is a fault, never one without a last block
+    let m = json!({"validUntilBlock": "7"});
+    assert_eq!(code(state::last_block("pqz", "mtxNew", &m)), "Internal");
+    let tax = state::last_block("pqz", CLASSES[5].0, &m).unwrap();
+    assert_eq!(tax, Some(7), "asked by nobody yet");
+    assert_eq!(
+        code(state::last_block("pqz", "mtxUnshield", &m)),
+        "Internal"
+    );
+    assert_eq!(
+        state::last_block("token", "mtxTransfer", &json!({})).unwrap(),
+        None
+    );
+}
+
+/// (2)(b): between the head at the last block and a final block past it the row is in flight and holds its lane; what was sent before
+/// lands there; then it ends, long before its envelope's time, and the lane is free.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_debit_ends_by_a_final_block_past_its_last_one() {
+    for lands in [false, true] {
+        let (t, shelf) = offchain().await;
+        let (at, _) = head(&t);
+        let last = at + 3;
+        shelf.answers.store(true, SeqCst);
+        let op = asked(&t, "mtxUnshield", last).await;
+        bodies(&t, 1).await;
+        let now = async || t.sdk.op().state(op.clone()).await.unwrap();
+        let blocks = |head: u64, last: u64| {
+            let mut c = t.chain.lock().unwrap();
+            (c.head, c.finalized) = (head, last);
+        };
+        // (what landed is seen once its own block is final)
+        let still = [(last, at), (last + 5, at), (last + 5, last)];
+        for (head, of) in still.into_iter().take(3 - usize::from(lands)) {
+            blocks(head, of);
+            assert!(
+                matches!(now().await, OpState::InFlight { .. }),
+                "{head} {of}"
+            );
+            let other = burn_until(&t, 7, true, last + 100).await;
+            assert_eq!(code(other), "LaneCommitted");
+        }
+        if lands {
+            let digest = state::row(&t.sdk, &op).await.unwrap().digest;
+            let log = executed_log(TOKEN, &digest, last, false);
+            t.chain.lock().unwrap().logs.push(log);
+        }
+        blocks(last + 5, last + u64::from(!lands));
+        match lands {
+            true => {
+                assert!(matches!(now().await, OpState::Landed { block, .. } if block == last))
+            }
+            false => {
+                assert!(matches!(now().await, OpState::Expired { .. }));
+                assert!(
+                    burn_until(&t, 7, true, last + 100).await.is_ok(),
+                    "the lane is free"
+                );
+            }
+        }
+    }
+}
+
+/// The verifier's endpoint of [`Direct`] on another device of the same rows.
+fn also(t: &T, sdk: &Sdk) {
+    let of = t.sdk.lean.lock().unwrap().get("local").cloned().unwrap();
+    sdk.lean.lock().unwrap().insert("local".into(), of);
+}
+
+/// A kill between each two writes of the row, for every class: the next start resumes the one request, and every send is of the one
+/// operation, which lands once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_kill_between_two_writes_asks_and_lands_once() {
+    for entry in ALL {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = None;
+        let (_, from) = head(&t);
+        t.store.puts.lock().unwrap().clear();
+        let op = asked(&t, entry, 1_000_000).await;
+        let first = bodies(&t, 1).await[0].clone();
+        // its last write too, or it comes over the first restart's
+        state::when(&t.sdk, &op, |r| r.state == "sent").await;
+        let kept = t.store.puts.lock().unwrap().clone();
+        assert!(kept.len() >= 4, "{entry}: {}", kept.len());
+        let bare = |b: &str| {
+            let mut b: Value = serde_json::from_str(b).unwrap();
+            let of = b["op"]["args"].as_object_mut().unwrap();
+            assert!(of
+                .remove("pqz_verdict")
+                .or(of.remove("pqzVerdict"))
+                .is_some());
+            b
+        };
+        for (i, state) in kept.into_iter().enumerate() {
+            t.chain.lock().unwrap().timestamp = from;
+            // the first write holds no request: at that kill none had left, and the next start makes its own
+            let first_write = i == 0;
+            let had = d.seen.lock().unwrap().clone();
+            if first_write {
+                d.seen.lock().unwrap().clear();
+            }
+            let now = t.store.get("sdk.state".into(), String::new()).await;
+            let rev = now.unwrap().map(|x| x.rev);
+            let put = t
+                .store
+                .put_if("sdk.state".into(), rev, state, Default::default());
+            put.await.unwrap();
+            let again = open(t.store.clone(), t.chain_profile.clone(), Limits::default()).await;
+            also(&t, &again);
+            // a minute on a new request would have other times
+            t.chain.lock().unwrap().timestamp = from + 60 * u64::from(!first_write);
+            again.op().resume().await.unwrap();
+            // one that waits for its party gets the signature that was handed over
+            if again.op().refusal(op.clone()).await.unwrap().as_deref() == Some("RequestAuthDue") {
+                t.chain.lock().unwrap().timestamp = from;
+                signs_on(&t, &again, &op).await;
+            }
+            for _ in 0..100 {
+                if state::row(&again, &op).await.unwrap().state == "sent" {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            let row = state::row(&again, &op).await.unwrap();
+            assert_eq!(row.state, "sent", "{entry}, write {i}: {:?}", row.refusal);
+            let ids: std::collections::BTreeSet<W> =
+                d.seen.lock().unwrap().iter().map(id_of).collect();
+            assert_eq!(ids.len(), 1, "{entry}, write {i}: one request");
+            let all = std::mem::take(&mut t.chain.lock().unwrap().bodies);
+            let same = |b: &String| match first_write {
+                true => bare(b) == bare(&first),
+                false => *b == first,
+            };
+            assert!(all.iter().all(same), "{entry}, write {i}: one operation");
+            *d.seen.lock().unwrap() = had;
+        }
+    }
+}
+
+/// The row keeps no request's id, which its bytes alone make (VS-0002).
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_keeps_no_request_id() {
+    let (t, shelf) = offchain().await;
+    let op = asked(&t, "mtxUnshield", 1_000_000).await;
+    let row = state::row(&t.sdk, &op).await.unwrap();
+    let life = &row.verdict.unwrap()["asked"]["lives"][0];
+    assert!(
+        life["request"].is_object() && life.get("id").is_none(),
+        "{life}"
+    );
+    shelf.answers.store(true, SeqCst);
+    assert_eq!(
+        t.sdk.op().resume().await.unwrap(),
+        1,
+        "read by the id made again"
+    );
+}
+
+/// An endpoint that took the request and is silent, then the store, then the endpoint's late answer: one verdict is used, one operation
+/// sent, nothing asked or sent after it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_late_answer_and_a_stores_land_once() {
+    for entry in ["mtxUnshield", WITHDRAW] {
+        let (t, shelf, d) = Direct::world(true).await;
+        *d.no.lock().unwrap() = Some("PENDING");
+        let op = asked(&t, entry, 1_000_000).await;
+        let puts = || shelf.put.lock().unwrap().len();
+        assert_eq!((d.posts(), puts()), (1, 0), "{entry}");
+        later(&t, 61, 0);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 0);
+        assert_eq!(
+            (d.posts(), puts()),
+            (1, 1),
+            "{entry}: the store after its minute"
+        );
+        *d.no.lock().unwrap() = None;
+        shelf.answers.store(true, SeqCst);
+        assert_eq!(t.sdk.op().resume().await.unwrap(), 1);
+        bodies(&t, 1).await;
+        for _ in 0..2 {
+            assert_eq!(t.sdk.op().resume().await.unwrap(), 0, "{entry}");
+        }
+        assert_eq!((d.posts(), puts()), (1, 1), "{entry}: nothing asked again");
+        assert_eq!(t.chain.lock().unwrap().bodies.len(), 1, "{entry}");
+        assert_eq!(state::row(&t.sdk, &op).await.unwrap().refusal, None);
+    }
+}
+
+/// CTR-PQZ-0081, for every class: a verdict that differs in any one of its seven fields is no answer and nothing is sent with it. The
+/// control is the untouched one, from the same endpoint.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_verdict_of_another_thing_sends_nothing() {
+    let edits: [(&str, Value); 7] = [
+        ("token", json!(OTHER)),
+        ("chainId", json!(1)),
+        ("proofSystemId", json!(hex(&[0x9d; 32]))),
+        ("statementHash", json!(hex(&[1; 32]))),
+        ("proofHash", json!(hex(&[1; 32]))),
+        ("pqzVerifierEpoch", json!(8)),
+        ("validUntil", json!("1800000000")),
+    ];
+    for entry in ALL {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = None;
+        *d.edit.lock().unwrap() = Some((edits[0].0.into(), edits[0].1.clone()));
+        let op = asked(&t, entry, 1_000_000).await;
+        for (k, v) in &edits {
+            *d.edit.lock().unwrap() = Some(((*k).into(), v.clone()));
+            for _ in 0..2 {
+                assert_eq!(
+                    t.sdk.op().resume().await.unwrap(),
+                    0,
+                    "{entry}: another {k}"
+                );
+            }
+            let row = state::row(&t.sdk, &op).await.unwrap();
+            assert!(
+                row.verdict.unwrap().get("attached").is_none(),
+                "{entry}: another {k}"
+            );
+        }
+        assert!(t.chain.lock().unwrap().bodies.is_empty(), "{entry}");
+        *d.edit.lock().unwrap() = None;
+        assert_eq!(
+            t.sdk.op().resume().await.unwrap(),
+            1,
+            "{entry}: the control"
+        );
+        bodies(&t, 1).await;
+    }
+}
+
+/// `validUntil` at the send: a verdict that came for a request of long ago is not used once its time is past; the next request's is.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_verdict_past_its_time_is_not_sent() {
+    for entry in ALL {
+        let (t, _, d) = Direct::world(false).await;
+        *d.no.lock().unwrap() = Some("PENDING");
+        let op = asked(&t, entry, 1_000_000).await;
+        later(&t, CAPS.1 + 1, 0);
+        *d.no.lock().unwrap() = None;
+        if t.sdk.op().resume().await.unwrap() == 0 {
+            assert!(signs_on(&t, &t.sdk, &op).await, "{entry}");
+        }
+        let body: Value = serde_json::from_str(&bodies(&t, 1).await[0]).unwrap();
+        let of = &body["op"]["args"];
+        let v = [&of["pqz_verdict"], &of["pqzVerdict"]["pqzVerdict"]];
+        let v = v.into_iter().find_map(|v| v["validUntil"].as_str());
+        let until: u64 = v.unwrap_or_else(|| panic!("{of}")).parse().unwrap();
+        assert!(until > head(&t).1, "{entry}: {until}");
+        assert_eq!(d.posts(), 2, "{entry}");
+    }
 }

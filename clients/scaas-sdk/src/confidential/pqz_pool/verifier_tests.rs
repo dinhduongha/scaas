@@ -366,7 +366,10 @@ fn paths(e: Vec<(W, Direct)>, s: Vec<(W, Arc<Shelf>)>) -> Paths {
 }
 
 fn restarted(l: &Life) -> Life {
-    serde_json::from_str(&serde_json::to_string(l).unwrap()).unwrap()
+    let mut l: Life = serde_json::from_str(&serde_json::to_string(l).unwrap()).unwrap();
+    // as the row's reader makes it again
+    l.id = scaas_ua::facade::pqz_pool::pqz_request_id(&l.request).unwrap();
+    l
 }
 
 /// PQP-0101: the id by the entry. A result of a pool proof under the value id, and one of step 1 under the pool's, are no answers.

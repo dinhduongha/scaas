@@ -42,13 +42,6 @@ fn name(s: &str) -> &str {
     &s[..end.unwrap_or(s.len())]
 }
 
-/// The calls of a payout's handed request (PQP-0143 point 4, which gives no names): PQP-0116 has no row of them.
-const HANDED: [&str; 3] = [
-    "pqz_anon_payout_attach",
-    "pqz_anon_payout_auth",
-    "pqz_anon_payout_handoff",
-];
-
 #[test]
 fn surface_is_exactly_pqp_0116() {
     let rule = rule();
@@ -70,8 +63,7 @@ fn surface_is_exactly_pqp_0116() {
             }
         }
     }
-    assert!(HANDED.iter().all(|f| !listed.contains(f)), "a row since");
-    let want: BTreeSet<&str> = listed.into_iter().chain(HANDED).collect();
+    let want: BTreeSet<&str> = listed;
     let gone: Vec<_> = want.difference(&built).collect();
     let more: Vec<_> = built.difference(&want).collect();
     assert!(
@@ -280,6 +272,16 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_public_payout_is_proved_for_the_carrier_named",
     ),
     (
+        "RequestAuthDue",
+        "a_payout_waits_for_its_recipient",
+        "a_late_signature_asks_nothing_and_the_next_one_lands",
+    ),
+    (
+        "RequestAuthRefused",
+        "a_handed_signature_is_checked_by_the_sender",
+        "a_late_signature_asks_nothing_and_the_next_one_lands",
+    ),
+    (
         "SignerPathUnconfigured",
         "pqz_signers_absent_is_named",
         "a_new_install_completes_an_own_step_one",
@@ -340,7 +342,13 @@ fn every_refusal_of_pqp_0116_has_a_negative_and_a_control() {
     assert_eq!(of, named);
     // each test's own text: from its attribute to the next test's
     let mut tests: BTreeMap<String, String> = BTreeMap::new();
-    for (p, text) in sources("src/confidential/pqz_pool") {
+    // a waiting operation's own refusals are the lifecycle's
+    let waiting = "src/op/offchain_tests.rs";
+    let waiting = (waiting.to_owned(), read(waiting));
+    for (p, text) in sources("src/confidential/pqz_pool")
+        .into_iter()
+        .chain([waiting])
+    {
         if !p.ends_with("_tests.rs") {
             continue;
         }

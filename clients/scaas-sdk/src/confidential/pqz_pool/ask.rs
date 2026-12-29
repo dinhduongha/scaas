@@ -345,6 +345,7 @@ impl Ask {
                 let of = l.request.as_object_mut().ok_or(SdkError::Internal)?;
                 of.insert(k.into(), request.get(k).cloned().unwrap_or_default());
             }
+            l.id = scaas_ua::facade::pqz_pool::pqz_request_id(&l.request)?;
         }
         let margin = sdk.limits.verdict_margin_secs;
         let phase = |l: &Life| l.phase(head, &side.ua, side.epoch, margin);
@@ -559,6 +560,9 @@ impl Ask {
         let (expires, until) = (a.expires_at, a.verdict_valid_until);
         // PQP-0105's range; the last one posted stays while the caps and the margin take it (R9-1)
         let last = self.kept.lives.first().map(|l| l.expected.valid_until());
+        // a new one is a minute past the request's end at least, but where the caps leave no such minute (R1-20)
+        let tight = least.1 < least.0.min(600).saturating_add(60);
+        let next = expires.saturating_add(if tight { 0 } else { 60 });
         let checks = [
             super::scan::word32(&a.verifier).is_ok_and(|v| v == self.side.ua),
             a.pqz_verifier_epoch == self.side.epoch,
@@ -566,7 +570,7 @@ impl Ask {
             expires > head && expires <= head.saturating_add(least.0),
             until >= expires && until <= head.saturating_add(least.1),
             until >= head.saturating_add(margin).saturating_add(60),
-            until <= expires.saturating_add(600) || last == Some(until),
+            (next..=expires.saturating_add(600)).contains(&until) || last == Some(until),
             last_block(&about.args).is_some_and(|b| self.number < b),
         ];
         if checks.contains(&false) {

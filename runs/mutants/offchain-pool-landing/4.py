@@ -34,6 +34,18 @@ TASKS["4"] = [
         "a_handed_signature_is_checked_by_the_sender",
     ),
     (
+        "new-verdict-ends-with-its-request",
+        [(f"{POOL}/ask.rs", "saturating_add(if tight { 0 } else { 60 });", "saturating_add(0);")],
+        sdk("a_handed_signature_is_checked_by_the_sender"),
+        "a_handed_signature_is_checked_by_the_sender",
+    ),
+    (
+        "tight-caps-not-served",
+        [(f"{POOL}/ask.rs", "saturating_add(if tight { 0 } else { 60 });", "saturating_add(60);")],
+        sdk("a_new_verdict_ends_with_its_request_under_tight_caps_alone"),
+        "a_new_verdict_ends_with_its_request_under_tight_caps_alone",
+    ),
+    (
         "late-handoff-asked",
         [(f"{POOL}/ask.rs", "expires > head && expires <= head.saturating_add(least.0),", "expires <= head.saturating_add(least.0),")],
         sdk("a_handed_signature_is_checked_by_the_sender"),

@@ -38,11 +38,12 @@ use scaas_ua::wallet::{sign_scaas, EvmTx};
 use serde_json::{json, Value};
 use std::sync::{Arc, PoisonError};
 
-/// `PreparedStale`: past its `validUntil` on the chain's clock, or its lane's nonce moved.
+/// `PreparedStale`: past its `validUntil` or its proof's last block at the chain's head, or its lane's nonce moved.
 pub(crate) async fn fresh(sdk: &Arc<Sdk>, p: &Prepared) -> Result<(), SdkError> {
     let (_, _, pool) = evm(sdk, &p.chain())?;
-    let (_, now) = super::head(&pool).await?;
-    if now >= p.expires_at() {
+    let (number, now) = super::head(&pool).await?;
+    let last = state::last_block(p.t.kind, &p.entry(), &p.t.message)?;
+    if now >= p.expires_at() || last.is_some_and(|b| number >= b) {
         return Err(SdkError::PreparedStale);
     }
     if let Some((from, batch, nonce)) = &p.t.lane {
@@ -964,6 +965,10 @@ impl Op {
                     _ => true,
                 };
                 check_quote(&sdk, None, &quote).await?;
+                // OPL-0003 (a): nothing leaves once the head is at the proof's last block
+                if row.last_block()?.is_some() && !live(&sdk, &row).await? {
+                    return Err(SdkError::PreparedStale);
+                }
                 // whether or not a verdict stands beside it
                 if matches!(quote.path, SubmitPath::Gateway) && !row.op_json.is_null() {
                     pool_door::resendable(&sdk, &row).await?;
@@ -1157,30 +1162,23 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     .await
 }
 
-/// Whether `row` may still land by the chain's head (core-l0 cx D-5, as [`fresh`]): its time before the envelope's
-/// `validUntil`, its number before the arguments' `validUntilBlock` when they carry one.
+/// Whether something new of `row` may leave by the chain's head (core-l0 cx D-5, as [`fresh`]; OPL-0003's threshold (a)): its time before
+/// the envelope's `validUntil`, its number before the last block of the row's proof. Past it what was sent may still land ([`Row::past`]).
 async fn live(sdk: &Sdk, row: &Row) -> Result<bool, SdkError> {
     let (_, _, pool) = evm(sdk, &row.chain)?;
     let (number, time) = super::head(&pool).await?;
-    let vub = match row
-        .message
-        .get("args")
-        .and_then(|a| a.get("validUntilBlock"))
-    {
-        Some(Value::Number(n)) => n.as_u64(),
-        Some(Value::String(s)) => s.parse().ok(),
-        _ => None,
-    };
-    Ok(time < row.valid_until && vub.is_none_or(|b| number < b))
+    let last = row.last_block()?;
+    Ok(time < row.valid_until && last.is_none_or(|b| number < b))
 }
 
 /// [`Op::resume`] of one row; `false`: not sent.
 async fn resumed(sdk: &Arc<Sdk>, mut row: Row) -> bool {
+    // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
+    let dated = row.verdict.is_some() || !matches!(row.last_block(), Ok(None));
+    if dated && !live(sdk, &row).await.unwrap_or(false) {
+        return false;
+    }
     if row.verdict.is_some() {
-        // core-l0 cx D-5: unexpired by the chain's head, as `fresh` judges it, never the device's clock
-        if !live(sdk, &row).await.unwrap_or(false) {
-            return false;
-        }
         let mut read = row.clone();
         let turn = match ensure(sdk, &mut row, &mut read, false).await {
             Ok(turn) => turn,
@@ -1219,7 +1217,12 @@ async fn waiting(sdk: &Sdk, op: &str) -> Result<(Row, Ask), SdkError> {
 /// What the recipient that `op` waits for signs (PQP-0143 point 4).
 #[cfg(feature = "pqz")]
 pub(crate) async fn handoff_of(sdk: &Sdk, op: &str) -> Result<PqzAnonPayoutHandoff, SdkError> {
-    waiting(sdk, op).await?.1.handoff(sdk, op)
+    let (row, a) = waiting(sdk, op).await?;
+    // OPL-0003 (a): nobody is asked for a signature no request can carry in time
+    if !live(sdk, &row).await? {
+        return Err(SdkError::PreparedStale);
+    }
+    a.handoff(sdk, op)
 }
 
 /// The recipient's signature on the row of `op`, written before its request leaves, then [`resumed`].
@@ -1353,6 +1356,10 @@ async fn ensure<'a>(
             let request = r.verdict.as_ref().and_then(|v| v.get("request"));
             verdict_for(sdk, request.ok_or(SdkError::Internal)?).await?
         };
+        // the head went on while it was asked for
+        if !live(sdk, &r).await? {
+            return Err(SdkError::PreparedStale);
+        }
         attach(&mut r, v)?;
     }
     let mut turn = None;

@@ -424,7 +424,11 @@ written-ahead operation (a second `submit` of the prepared value is `PreparedUnk
 holder signature.
 **The rules of the operation's lifecycle for a verdict** (BUILT, UNAUDITED; `tests/confidential_pqz.rs`, `src/op/tests.rs`;
 [spec](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md)). A verdict holds while its `validUntil` is at least the chain
-head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). After every attach
+head's time plus `Limits::verdict_margin_secs` (180 s by default), never judged by the device's clock (OPL-0003). **A proof's last block
+ends its row, by two thresholds** (OPL-0003's Change of 2026-12-29; `op/state.rs` `last_block`, read where each entry's own message keeps
+it, an entry whose place is not known a fault by name): once the head is at the last block nothing is asked, signed for or sent
+(`PreparedStale`), and the row stays in flight, since what was sent before may land up to that block; once a final block is past it and the
+operation is not found landed, it is `Expired` and its lane is free, whatever its envelope's `validUntil`. After every attach
 the row's payer transaction is the one over the row's calldata, and a row moved to the gateways keeps none (OPL-0004). A row waiting
 for its verdict holds nothing: the write of another operation on its lane and nonce (`submit`, `hand_off`) removes it, as
 `Op::drop_unsent` does, and a call that held it in memory neither writes nor sends it, nor does one that held it while another call
@@ -495,7 +499,9 @@ with the recipient's key where the caller holds it. A payout whose recipient is 
 `RequestAuthDue`. `pqz_anon_payout_handoff` gives what the recipient signs, `pqz_anon_payout_auth` is the recipient's own call (it rebuilds the
 statement from the chain, verifies the proof and sets the times), and `pqz_anon_payout_attach` checks what came back at the sender's own head:
 `RequestAuthRefused`, with nothing asked, where the times, the verifier, the last block or the signature do not hold. A request that expired with
-no verdict is `RequestAuthDue` again, over the same proof. A taxed pool payment's request is signed for no one yet (Task 11).
+no verdict is `RequestAuthDue` again, over the same proof. **What a restart asks** (PQP-0143 point 5; BUILT, UNAUDITED): the row holds each
+request as sent, without its id, which is made again from it; a live request is read on, on the paths it was sent, and a new one is made only
+where the row holds none that is live. A taxed pool payment's request is signed for no one yet (Task 11).
 **A disclosure** (owner 2026-12-03, CTR-PQZ-0081; SPECIFIED on its own, not built by T5a: the SDK has no disclosure
 call in this round): `verifyTransferAmount` is never put on a store by the SDK, its amount is a cleartext field; a
 verdict for the view form on an `OFFCHAIN` token is asked from a verifier's direct endpoint only.

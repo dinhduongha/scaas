@@ -442,6 +442,8 @@ const LIST_MAX: usize = 16;
 pub(crate) struct Life {
     pub(super) request: Value,
     entry: String,
+    /// of `request`, and not kept with it (VS-0002): the row's reader makes it again
+    #[serde(skip)]
     pub(super) id: W,
     /// `{envelope, auth}` beside the request on a store, for a carrier (VS-0032; [`super::carrier::signed_form`])
     #[serde(default, skip_serializing_if = "Option::is_none")]

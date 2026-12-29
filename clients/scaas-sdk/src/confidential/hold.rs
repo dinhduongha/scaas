@@ -297,7 +297,7 @@ async fn passed(sdk: &Sdk, row: &Row) -> Result<Option<u64>, SdkError> {
     if w.len() == 32 && U256::from_be_slice(&w) > nonce {
         return Ok(Some(a.number));
     }
-    Ok((row.valid_until < time).then_some(0))
+    Ok(row.past(a.number, time)?.then_some(0))
 }
 
 /// [`passed`] of a row without a lane, of any entry: nothing lands after its last block, and one sent directly ends by its own
