@@ -3,8 +3,9 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, a frame written ahead of the code (2026-12-29). Not reviewed. Nothing of it is built. Everything
-cryptographic is **UNAUDITED**. Zether ≠ PQZ: this plan is PQZ only.
+**Status:** PLAN, a frame written ahead of the code (2026-12-29). Reviewed (Fable, 2026-12-29: approve with fixes; five
+P2 and eight P3, each verified, the fixes in). Nothing of it is built. Everything cryptographic is **UNAUDITED**. Zether
+≠ PQZ: this plan is PQZ only.
 
 **Order** (owner 2026-12-29): the landing of `OFFCHAIN` PQZ pool tokens, through the SDK, the verifier service and the
 chain together, is done in the same round as [the second auditor](2026-12-27-second-auditor.md), right after the PQZ
@@ -28,8 +29,8 @@ lifecycle](../specs/2026-12-08-confidential-op-lifecycle.md), [ARCH-POS-0015](..
 [CLI-SDK-0009](../../decisions/CLI-SDK-0009.md). The rows these specs lack are Task 1; no spec is reopened.
 
 **Read at:** `dev` `ed23abd9a`; the pool's L6 at `pqz-pool-l6-c` `22b5d51a4`; the verifier service at `verifier-keeps`
-`b5d977364`. Neither branch is in `dev`: Task 0 reads every line of "Today" again on the base it starts from, and a line
-that no longer holds is corrected in the entry record, not assumed.
+`b5d977364`, which is in `dev` since `75d21ea3f`. The pool's L6 is not in `dev`: Task 0 reads every line of "Today"
+again on the base it starts from, and a line that no longer holds is corrected in the entry record, not assumed.
 
 **Tech stack:** Rust 1.100.1, alloy 2.6; `scaas-rpc` (`verify.rs`, the store interface); the local chain kit
 `pqz-core/nethermind/chain/local-chain.sh`; Python 3 stdlib (the mutant runner).
@@ -47,24 +48,27 @@ Each has a default that is taken if nothing is said (controller call 2026-12-29;
    key with the sealed opening (CTR-PQZ-0037). The SDK's debits serve neither scoped key today. Default: both classes
    are in the round, the opening class last (Task 13), so that the round's earlier tasks close on a token of its own
    key.
-2. **The gas rows are measured** (AGENTS.md: no gas calibration without asking). Default: Task 15 waits for the owner's
-   word and for the second auditor's contract tasks, so that one measurement serves both rounds.
+2. **The gas rows are measured** (AGENTS.md: no gas calibration without asking). The owner was asked on 2026-12-29 and
+   has not answered: Task 15 waits for the word, and for the second auditor's contract tasks, so that one measurement
+   serves both rounds.
 3. **The run on the SCaaS testnet** needs an `OFFCHAIN` pool token created there and one verifier service process
    started beside the testnet, never inside its stack. Default: the controller creates the token and starts the service
    from this crate's binary with an `mldsa65` verdict key; an agent touches neither.
 
 ## Start condition
 
-The pool's L6 and the verifier service's round (its Tasks 0 to 16, 18, 19, 21 and Part J) are in `dev`. The second
-auditor's Task 0 may run beside every task here.
+The pool's L6 is in `dev`, and the code of the verifier service's Part J (its Tasks 22 to 25; the text of that part is
+in `dev`, its code is not). The rest of the service's round is in `dev`. The second auditor's Task 0 may run beside
+every task here.
 
 ## Today, and after: one row per operation
 
 Read at `pqz-pool-l6-c` `22b5d51a4`. "Before" means before a proof is made or anything is signed. No pool operation of
-an `OFFCHAIN` token completes today.
+an `OFFCHAIN` token that needs a verdict completes today.
 
 | Operation (entry) | Today | The name the caller gets | After this round |
 |---|---|---|---|
+| public deposit (`pqz_anon_deposit_public`) | has no proof and asks no verdict (`P/public.rs` builds it with no request); no refusal for the mode was found in that file, so it is taken to land today, not shown by a test | | lands as today; Task 0 shows it by a test or corrects this row, Task 16 runs it |
 | hidden deposit, step 1 (`mtxPoolDepositHidden`) | refused before | `SignerPathUnconfigured`, else `AnonDepositUnavailable` (`P/hidden.rs`, `P/availability.rs`; the switch `P/complete.rs` `OFFCHAIN = false`) | lands with a verdict under `pqzAuth` (Task 7) |
 | hidden deposit, step 2 (`mtxPoolDepositComplete`) | refused after the proof | `VerdictRefused` (`P/complete.rs`); its machine `P/deposit.rs` has no caller | lands; the depositor's `requestSig` (Tasks 4, 7) |
 | public withdraw (`mtxPoolWithdraw`) | refused after the proof | `VerdictRefused` (`P/spend.rs`) | lands (Task 8) |
@@ -74,8 +78,10 @@ an `OFFCHAIN` token completes today.
 | ragequit, one party and two (`mtxPoolRagequit`) | refused after the proof | `VerdictRefused` (`P/ragequit.rs`; `ragequit_sign` the same) | lands; a token it cannot land on is refused before the proof (Task 10) |
 | taxed pool payment (`mtxPoolPayWithTax`, with its step A and link) | refused before | `VerdictRefused` (`P/tax_pay.rs`) | lands (Task 11) |
 | plain transfer, burn, unwrap | lands on a token of its own key without the opening; on the shared key or the opening refused before | `PqzOpeningUnsupported` (`C/pqz.rs`) | quoted by a row of their own (Task 6); the opening class lands (Task 13) |
+| roll-over and refresh (`prepare_pqz_roll_over`, `C/pqz.rs`; the `refresh` class of `mtxUnshield`) | a plain debit's row: through the same read, so lands on a token of its own key without the opening, refused before on the other class | `PqzOpeningUnsupported` | as the plain debits: Tasks 6 and 13 |
 | taxed payment (`mtxConfidentialPayWithTax`) | refused before on every `OFFCHAIN` token | `PqzOpeningUnsupported` (`C/pqz_tax.rs`: the payer's scoped key is held nowhere) | lands on a token of its own key (Task 12), of the opening (Task 13) |
 | the link's proof as evidence (`pqz_anon_link_proof`) | works, sends nothing | | unchanged |
+| disclosure (`verifyTransferAmount`) | no SDK call exists | | not in this round ("Left out, by name") |
 
 The CLI has no rule of its own for an `OFFCHAIN` token: it prints the SDK's code (`clients/scaas-cli/src/main.rs`). It
 keeps none after this round.
@@ -107,13 +113,20 @@ keeps none after this round.
   nothing is passed over for this round and asked again at the next; a refusal by name ends the request only where the
   spec says the name is final (PQP-0100: a refusal is a hint, the token decides).
 - **Direct first, the mailbox as the second path:** a store is written only where no endpoint answered or the profile
-  names stores alone; a request put in a store is never a disclosure's (VS-0030).
+  names stores alone; a request put in a store is never a disclosure's (VS-0030). An endpoint that took a request and
+  answered nothing may still work on it, so a row can live on both paths: one `requestId`, the first verdict that passes
+  the check is used, a later one is dropped, one landing.
 - **What is kept to ask again:** the request as sent and its signature, never the `requestId` alone (it is recomputed,
-  VS-0002); the lives; for an `msig` verifier the parts received so far. Nothing of the verifier's answer is trusted
-  from the row without the check above.
+  VS-0002); the lives; for an `msig` verifier the parts received so far, **kept under the digest of the verdict they
+  sign**: a renewal that changes that digest (another `verdictValidUntil`, another epoch) drops them, and a signing list
+  is assembled only from parts of one digest. Nothing of the verifier's answer is trusted from the row without the check
+  above.
 - **`requestSig` for every class:** the depositor's for step 2; for a withdraw, a step A, a step B, a link and a taxed
   pool payment, the signature of the party VS-0003 names, which is the caller where it is the recipient or relays
-  itself, and otherwise comes by the built handoff (`pqz_anon_request_auth`) from the recipient. A request under
+  itself, and otherwise comes by the built handoff (`pqz_anon_request_auth`) from the recipient. **The asker sets the
+  times:** whoever builds the request (the caller) sets `expiresAt` and `verdictValidUntil` at its own head, and the
+  handed party signs exactly those. A handed signature that returns after its request expired is refused by a name
+  before anything is asked or sent, and the recipient signs anew over the new times; the proof is kept. A request under
   `requestSig` that expired is signed anew by the same party; no operation is proven twice for it.
 - **Expiry and resume:** an operation's last moment is read from where its own message keeps it, for every class. Past
   it, `resume` asks nothing and the row ends by the lifecycle's rule. Before it, `resume` first fetches by `requestId`
@@ -161,7 +174,8 @@ second auditor (op 9, a new context word), and the second auditor's disclosure. 
 |---|---|---|---|
 | `pqz-core`, vectors of the core, `PqzSet.sol` | none | Tasks P1 to P6 | beside everything here |
 | `smartcontracts/evm/src/pqz` | none | Tasks P8 to P12 | beside Parts B to E here; **before Task 15**, since the bytecode moves every gas row |
-| `clients/scaas-sdk/gas/reference`, the gas pins | Task 15 | PC, the pins of P8 to P12 | one measurement, after P8 to P12 |
+| `clients/scaas-sdk/gas/reference`, the gas pins | Task 15 | PC, the pins of P8 to P12, X2 (one measured row per entry and form) | one measurement, after P8 to P12, Task 15 and X2 together |
+| `clients/ua-rs` (the `pqz3k` handles of the scoped key and the opening) | Tasks 12 and 13, only if Task 0 finds they do not serve both classes | P13 | Tasks 12 and 13 first; Task 0 records which |
 | `P/spend.rs`, `P/owed.rs`, `P/tax_pay.rs`, `P/ask.rs`, `P/verifier.rs`, `C/pqz_debit.rs`, `C/pqz_tax.rs` | Tasks 4 to 13 | P14 | **this plan first**: P14 adds the second auditor's fields to operations that already land |
 | `V/` | Task 2 | V1 | Task 2 first; V1 after P14, as its plan says |
 | `clients/scaas-cli` | Task 14 | C1 | Task 14 first |
@@ -169,10 +183,12 @@ second auditor (op 9, a new context word), and the second auditor's disclosure. 
 | the landing run | Tasks 16 to 18 | its rows are added to the same runner | one runner; the second auditor's forms run after V1 |
 
 **In parallel:** the second auditor's Zether stream and its PQZ core and contract streams (Z1 to Z9, P1 to P12) with
-Parts A to E of this plan; within this plan, Task 2 with Part C, and Tasks 7 to 11 with one another once Part C is in
-(each its own files, `P/ask.rs` and `P/verifier.rs` settled by Part C). **In sequence:** Part C before Part D; Task 12
-before Task 13; P8 to P12 before Task 15; Parts D and E before P14, P14 before V1; Task 15 before Tasks 16 to 18; the
-round's review and CI matrix once, for both plans, at the end.
+Parts A to E of this plan; within this plan, Task 2 with Part C, and Tasks 7 to 11 with one another once Part C is in:
+the shared `verdict` of the pool's operations, which today is a stub in `P/spend.rs` that `P/owed.rs`, `P/ragequit.rs`
+and `P/tax_pay.rs` import, is made by Task 4, so Tasks 8 to 11 only call it and each keeps to its own files. **In
+sequence:** Part C before Part D; Tasks 7 and 12 before Task 13 (`P/complete.rs`, the debits); P8 to P12 before Task 15;
+Parts D and E before P14, P14 before V1; Task 15 before Tasks 16 to 18; the round's review and CI matrix once, for both
+plans, at the end.
 
 ## What the verifier learns
 
@@ -180,24 +196,35 @@ One table for the service's operator, for a store that holds a request row, and 
 7). It is VS-0062 by operation: the verifier sees the whole request before inclusion, with the time and the network
 address it came from. "Later public" is what the landed call shows to everyone anyway.
 
-| Operation | The UA that asks | Named in the clear | Hidden from the verifier too | Learned beyond the landed call |
-|---|---|---|---|---|
-| plain transfer, taxed payment | the sender | sender, receivers, the tax's parties, the auditor, the fee; all later public | the amounts | the operation before it lands, and one that never lands |
-| burn, unwrap | the sender | sender, recipient, the amount; all later public | the remaining balance | the same |
-| hidden deposit, step 1 | the depositor | depositor, the commitment; later public | the amount, the note | the same |
-| hidden deposit, step 2 | the depositor | the deposit's number | the amount, the note | the same |
-| public withdraw | the relayer, or the recipient | recipient, the amount, the nullifier, the fee; later public | which deposit the note came from | the same; and who asked, where the recipient asks itself |
-| step A | the relayer, or the recipient | recipient, the nullifier, the fee; later public | the amount; which deposit | the same |
-| step B, taxed pool payment | the relayer, or the recipient of the step-A record | the nullifier; for the taxed payment the tax account, the fee payee and the terms; later public | the amounts; which deposit | the same |
-| link | the relayer, or the recipient the link pays | the nullifier, the auditor's ciphertext; later public | what the ciphertext holds | the same |
-| ragequit | the depositor | depositor, the deposit, the amount; later public | nothing of this deposit | the same |
-| disclosure (`verifyTransferAmount`) | the owner of the disclosed leg | the entry, the leg, **the amount** | | **everything: a disclosure never lands**, so the verifier, and nobody else, learns the amount |
+| Operation | The UA that asks | Whose device sends the request | Named in the clear | Hidden from the verifier too | Learned beyond the landed call |
+|---|---|---|---|---|---|
+| plain transfer, taxed payment | the sender | the sender's | sender, receivers, the tax's parties and `payId`, the auditor, the fee; all later public | the amounts | the operation before it lands, and one that never lands |
+| burn, unwrap, refresh, roll-over | the sender | the sender's | sender, recipient, the amount (a refresh: none); all later public | the remaining balance | the same |
+| public deposit | nobody: no request | none | | | nothing |
+| hidden deposit, step 1 | the depositor | the depositor's | depositor, the commitment, the delivery; later public | the amount, the note | the same as the first row |
+| hidden deposit, step 2 | the depositor | the depositor's | the deposit's number, the leaf | the amount, the note | the same |
+| public withdraw | the relayer, or the recipient | the spender's, unless a relayer or a store asks | recipient, the amount, the nullifier, `relayer`, `feeRecipient`, the fee, the root and the association root (which set), the change leaf, the delivery; later public | which deposit the note came from, in the request's bytes | the same; and the address joins it to the spender's deposit (below) |
+| step A | the relayer, or the recipient | the same | recipient, the nullifier, `relayer`, `feeRecipient`, the fee, the two roots, the change leaf, the delivery; later public | the amount; which deposit, in the bytes | the same |
+| step B, taxed pool payment | the relayer, or the recipient of the step-A record | the recipient's, unless a relayer or a store asks | the nullifier, the recipient's key version; for the taxed payment the tax account, the fee payee, the terms and `payId`, which joins the payment to its invoice; later public | the amounts; which deposit, in the bytes | the same |
+| link | the relayer, or the recipient the link pays | the same | the nullifier, the auditor's ciphertext; later public | what the ciphertext holds | the same |
+| ragequit | the depositor | the depositor's | depositor, the deposit, the amount; later public | nothing of this deposit | the same |
+| disclosure (`verifyTransferAmount`; no SDK call in this round) | by `subjectRole`: the sender, the leg's receiver or the entry's auditor | the asker's | the entry, the leg, **the amount** | | **everything: a disclosure never lands**, so the verifier, and nobody else, learns the amount |
+
+**One network address joins a deposit and a spend.** "Which deposit" is hidden in the request's bytes only. Every
+request leaves a device, and the verifier, and a store that holds the row, see the network address and the time it came
+from. A depositor sends step 1 and step 2 under its own UA from its device; if the same device later sends the request
+of a spend of that note, the one address joins the spend to the deposit, whatever the proof hides. What exists against
+it, and nothing new is built: a relayer asks in the spender's place (the request's subject is then the relayer,
+PQP-0101), or the request goes through a store, which the verifier reads without learning who put the row (the store's
+operator then sees the address instead). The review of a spend says which of the three holds for it.
 
 In every row the verifier holds no key that opens a ciphertext and decrypts nothing (ARCH-POS-0013). What it keeps at
 rest is VS-0027's.
 
 The table was written from VS-0003's map and the entries' arguments, not from a run: Task 1 checks each row against the
-request's own fields before it enters the spec, and Task 14's test scans a built request for every name a row gives.
+request's own fields before it enters the spec, and Task 14's test turns the check round: every field of the built
+request (`op.args`, the statement the view builds, `subject`) stands in "named" or in "hidden" of its row, else the test
+is red, one case for each class of entry.
 
 ## Global constraints
 
@@ -220,7 +247,8 @@ request's own fields before it enters the spec, and Task 14's test scans a built
 **Required.** On the base the round starts from, a record (`runs/<date>-offchain-pool-landing-entry.txt`, no absolute
 path) of: every row of "Today" with the file and the test that shows it, or its correction; the verdict flow's gaps,
 each still open or closed; the 16 gas rows and the list of missing ones; which of the second auditor's tasks are in the
-base.
+base; whether the public deposit lands on an `OFFCHAIN` token, by a test; whether `ua-rs`'s `pqz3k` handles serve the
+token's own key and the shared key with the opening for every debit, or what they lack.
 
 - [ ] **Step 1:** read; write the record. **Step 2:** G-docs. No code.
 
@@ -274,26 +302,31 @@ before any proof; the example configuration holds no secret and no machine path.
 direct first.
 
 **Tests:** a profile of stores alone lands an operation through the mailbox; of both, the store is not written while an
-endpoint answers; a credential's value in the file is refused at load.
+endpoint answers, and is written when every endpoint is silent; a credential's value in the file is refused at load.
 
 - [ ] **Steps 1–4**, **Step 5:** mutants `store-written-while-an-endpoint-answers`, `credential-by-value`. **Step 6:**
   commit.
 
 ### Task 4: `requestSig` for every class, and its renewal
 
-**Files:** `P/ask.rs`, `P/verifier.rs`, `P/handoff.rs`.
+**Files:** `P/ask.rs`, `P/verifier.rs`, `P/handoff.rs`, `P/spend.rs` (the shared `verdict` only), `P/complete.rs` (its
+`verdict` only).
 
-**Required.** Every entry whose request VS-0003 authenticates by `requestSig` is asked: the signer is the party VS-0003
-names; where that party is not the caller its signature comes by the handoff and the operation waits for it by name. A
-request that expired is signed anew by the same party with the same statement and proof. The signature binds the proof
-(VS-0006): a changed proof needs a new one. No key but the party's own signs.
+**Required.** **The pool's shared `verdict` is made here**, in place of the two stubs: one function that every pool
+operation calls to ask, renew and take its verdict; Tasks 7 to 11 call it and do not edit it. Every entry whose request
+VS-0003 authenticates by `requestSig` is asked: the signer is the party VS-0003 names; where that party is not the
+caller its signature comes by the handoff and the operation waits for it by name. A request that expired is signed anew
+by the same party with the same statement and proof. The signature binds the proof (VS-0006): a changed proof needs a
+new one. No key but the party's own signs.
 
 **Tests:** per class, the request's digest against the row of `verify_request.json` or the typed-signer vectors; a
 renewal keeps the proof and changes `requestId`; a caller that is neither party is refused before the proof; a handed
-signature over another proof is refused.
+signature over another proof is refused; a handed signature that returns after `expiresAt` is refused by its name with
+nothing asked or sent, and a second handoff over new times lands the same proof; `msig` parts of a request and of its
+renewal with another verdict digest are never in one list.
 
 - [ ] **Steps 1–4**, **Step 5:** mutants `request-signed-by-the-notes-owner`, `renewal-proves-again`,
-  `handed-signature-not-checked`. **Step 6:** commit.
+  `handed-signature-not-checked`, `late-handoff-asked`, `parts-of-two-requests-assembled`. **Step 6:** commit.
 
 ### Task 5: The committed row: expiry, resume, the same request
 
@@ -305,10 +338,14 @@ it asks; a restart never leaves two live requests of one operation; a burn whose
 not at its envelope's end.
 
 **Tests:** per class, kill between each two writes of the row and resume: one request, one landing; a row past its last
-block asks nothing; the `202` then `200` sequence on two endpoints.
+block asks nothing; the `202` then `200` sequence on two endpoints; an endpoint silent, the store written, then the
+endpoint's late `200`: one verdict used, one landing; **one shared test over the seven fields of `PqzVerdict`** (token,
+chain, proof-system id, statement hash, proof hash, epoch, `validUntil`), each changed alone and `validUntil` passed at
+the send, for one entry of every class: nothing is sent.
 
 - [ ] **Steps 1–4**, **Step 5:** mutants `resume-asks-past-the-last-block`, `second-request-while-one-lives`,
-  `request-id-read-from-the-row`. **Step 6:** commit.
+  `request-id-read-from-the-row`, `verdict-of-another-token`, `verdict-of-another-epoch`,
+  `verdict-past-valid-until-sent`, `two-verdicts-two-landings`. **Step 6:** commit.
 
 ### Task 6: The `OFFCHAIN` row: the entry and the verifier's kind
 
@@ -338,7 +375,7 @@ paths and the recovery from the seed. **Mutants:** `deposit-sent-without-step-2-
 
 ### Task 8: The public withdraw and step A
 **Files:** `P/spend.rs`, `P/withdraw.rs`. **Required:** the form is the token's; the merged entry is never built for an
-`OFFCHAIN` token. **Mutants:** `merged-form-on-offchain`, `spend-sent-on-a-verdict-of-another-proof`.
+`OFFCHAIN` token. **Mutants:** `merged-form-on-offchain`, `spend-sent-without-a-verdict`.
 
 ### Task 9: Step B and the link
 **Files:** `P/owed.rs`, `P/link_again.rs`. **Required:** an owed step is asked and landed by whoever VS-0003 admits; the
@@ -381,11 +418,12 @@ request's handoff and the two-party ragequit are commands. A prepared operation 
 its row of "What the verifier learns", and the CLI prints it before it signs; nothing is asked of the verifier before
 that. The CLI adds no rule of its own.
 
-**Tests:** per command against the chain double; the printed row equals the table's by operation; a mutant that asks
-before the review is killed.
+**Tests:** per command against the chain double; for one entry of every class, every field of the built request is in
+"named" or "hidden" of the printed row, and a field added to a request without a place in its row turns the test red;
+the row says whose device sends and whether a relayer or a store asks; a mutant that asks before the review is killed.
 
-- [ ] **Steps 1–4**, **Step 5:** mutants `verdict-asked-before-the-review`, `review-row-of-another-operation`. **Step
-  6:** commit.
+- [ ] **Steps 1–4**, **Step 5:** mutants `verdict-asked-before-the-review`, `review-row-of-another-operation`,
+  `request-field-missing-from-the-row`. **Step 6:** commit.
 
 ## Part F: gas and the runs
 
@@ -400,11 +438,12 @@ the commit. No duration is recorded.
 ### Task 16: The local run on the chain without the precompile (22781)
 
 **Required.** `local-chain.sh scaas-testnet-noprecompile` up; an `OFFCHAIN` pool token of its own key and one of the
-opening; the service started by its README's recipe; then through the CLI alone: a hidden deposit with its step 2, a
-public withdraw, a two-step withdraw with its link, a ragequit, a taxed pool payment, a plain transfer, a burn and a
-taxed payment, each once directly and once through a `dir` store. A refusal is the service's or the token's by name, and
-nothing is sent after one. Gas is read from landed transactions and compared with the rows of Task 15; a figure outside
-the row stops the task. The runner prints short progress lines and no key; its record is `step | commit | rc | counts`.
+opening; the service started by its README's recipe; then through the CLI alone: a public deposit, a hidden deposit with
+its step 2, a public withdraw, a two-step withdraw with its link, a ragequit, a taxed pool payment, a plain transfer, a
+burn, a roll-over and a taxed payment, each that asks a verdict once directly and once through a `dir` store. A refusal
+is the service's or the token's by name, and nothing is sent after one. Gas is read from landed transactions and
+compared with the rows of Task 15; a figure outside the row stops the task. The runner prints short progress lines and
+no key; its record is `step | commit | rc | counts`.
 
 - [ ] **Step 1:** the runner. **Step 2:** the run. **Step 3:** the record committed.
 
@@ -437,6 +476,8 @@ both plans.
 
 ## Left out, by name
 
+- **The disclosure** (`verifyTransferAmount`): the service serves it, the SDK has no call for it, and this round adds
+  none. Its row in "What the verifier learns" stands for the service's operator; its request never goes to a store.
 - **The node asks for a relayer it runs** (PQP-0102): a payout to another UA through a named relayer lands in this round
   by the recipient's handed `requestSig` or by a caller that relays itself. The node as asker is its own task after this
   round, bottom-up.
