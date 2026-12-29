@@ -24,7 +24,9 @@ use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
 use crate::line::{receiver_accepted, Receiver};
 use crate::op::pool_door::{reviewed, Way};
-use crate::op::{addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
+use crate::op::{
+    addr20, evm, final_block, hex, state, unhex, KeyRef, Op, Prepared, ReviewField, NATIVE_EVM,
+};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
@@ -230,8 +232,12 @@ const ORIGIN_UNKNOWN: &str = "this wallet has no record of how this payment was 
 pub(super) enum Finish<'a> {
     /// by the plain step B; `ConfirmationMissing` where the payment is known as a taxed one, [`ORIGIN_UNKNOWN`] where nothing is known
     Plain,
-    /// by the plain step B of a taxed payment: the person's own choice
-    Untaxed,
+    /// by the plain step B of a taxed payment: the person's own choice, `LaneCommitted` while an attempt of it from a balance may land
+    /// (`balance_open`); `twice`: what [`super::tax_pay::twice`] says of those that are over
+    Untaxed {
+        balance_open: bool,
+        twice: Option<ReviewField>,
+    },
     /// by the taxed step B, which is not built here: the link alone is, to the auditor of this read
     Taxed(&'a crate::confidential::tax_read::Kept),
 }
@@ -463,6 +469,15 @@ pub(super) async fn owed(
     let Some((tx, fee)) = owes else {
         return Ok(PqzAnonOwed::Landed);
     };
+    if let (
+        Finish::Untaxed {
+            balance_open: true, ..
+        },
+        Tx::StepB,
+    ) = (&finish_by, tx)
+    {
+        return Err(SdkError::LaneCommitted);
+    }
     // nothing lets the amount go to the seller untaxed but the person's own word (PPX-0060)
     let mut unknown = false;
     if let (Finish::Plain, Tx::StepB) = (&finish_by, tx) {
@@ -585,6 +600,9 @@ pub(super) async fn owed(
     ];
     if unknown {
         review.push(line("warning.origin_unknown", ORIGIN_UNKNOWN));
+    }
+    if let (Finish::Untaxed { twice, .. }, Tx::StepB) = (finish_by, tx) {
+        review.extend(twice);
     }
     if !door && o.relayer != [0; 20] {
         review.extend(Way::Own(Address::from(o.relayer)).lines(
