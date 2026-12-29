@@ -435,7 +435,8 @@ function readInfo(m) {
     const only = Object.keys(bulk.pins).length === paths.length && pins.every(([, p]) => p.len !== "0");
     need(only && sum <= QR.BULK, "QrPinRefused");
     need(Object.keys(bulk).length === 3, "QrFieldUnknown");
-    need(bulk.k > 0n);
+    // §5.4: the fragments' count is the length's own, so one object has one set of parts
+    need(bulk.k > 0n && Number(bulk.k) === Math.ceil(Number(bulk.len) / QR.DATA_LEAST));
     held = { len: bulk.len, k: Number(bulk.k), pins };
   }
   return { request, slot, bulk: held };

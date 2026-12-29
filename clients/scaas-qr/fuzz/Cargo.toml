@@ -7,7 +7,7 @@ license-file = "../../../LICENSE"
 publish = false
 
 # The libFuzzer target of the QR payloads' format core (§11 of the QR spec), on clients/ua-rs/fuzz's pattern: a staticlib that
-# exports LLVMFuzzerTestOneInput, linked by build.sh with clang 18's libFuzzer (stable Rust, no nightly / cargo-fuzz).
+# exports LLVMFuzzerTestOneInput, linked by run.sh with clang 18's libFuzzer (stable Rust, no nightly / cargo-fuzz).
 [lib]
 crate-type = ["staticlib"]
 

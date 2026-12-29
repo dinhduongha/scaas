@@ -389,7 +389,11 @@ impl Info {
                 }
                 let pins = pins(m.map("pins")?.ok_or(need)?, b)?;
                 m.end()?;
-                let k = u32::try_from(k).ok().filter(|k| *k > 0).ok_or(need)?;
+                // §5.4: the fragments' count is the length's own, so one object has one set of parts
+                if k == 0 || k != len.div_ceil(DATA_LEAST as u64) {
+                    return Err(need);
+                }
+                let k = u32::try_from(k).map_err(|_| need)?;
                 Some(Bulk { len, k, pins })
             }
         };

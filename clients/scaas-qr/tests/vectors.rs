@@ -282,6 +282,10 @@ fn bounds_before_the_allocation() {
     let wide = head(b"\xa1\x61a\x9b\x00\x00\x00\x00\xff\xff\xff\xff");
     let map = head(b"\xbb\x00\x00\x00\x00\xff\xff\xff\xff");
     let deep = head(&[&b"\xa1\x61a"[..], &[0x81; 2_900]].concat());
+    // nine levels are read and a tenth is not: the map, then its arrays
+    let nested = |arrays: usize| head(&[&b"\xa1\x61a"[..], &vec![0x81; arrays], b"\x00"].concat());
+    assert_ne!(one(nested(8)), Some(QrError::Depth));
+    assert_eq!(one(nested(9)), Some(QrError::Depth));
     for (bad, why) in [
         (long, QrError::Malformed),
         (wide, QrError::TooLarge),

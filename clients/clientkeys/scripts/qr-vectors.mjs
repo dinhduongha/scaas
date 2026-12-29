@@ -483,6 +483,27 @@ export function negatives(rows) {
   pins("a pin of length 0", "QrPinRefused", (p) => {
     p["pool.bundle.openKem"].len = 0n;
   });
+  // whole but for its count: the frames say the same number, each shorter
+  parts("a bulk in more parts than its length needs", payout, "QrMalformed", (g) => {
+    const m = infoOf(g[0]);
+    const old = g.map(infoOf).filter((p) => p.part === "bulk");
+    const object = Buffer.concat(old.map((p) => p.data)).subarray(0, Number(m.bulk.len));
+    const count = m.bulk.k + 1n;
+    m.bulk.k = count;
+    const head = sorted(m);
+    const one = Math.ceil(object.length / Number(count));
+    const cut = (i) => {
+      const data = new Uint8Array(one);
+      data.set(object.subarray(i * one, (i + 1) * one));
+      return sorted({ ...old[0], info: qr.infoHash(head), seq: BigInt(i + 1), count, data });
+    };
+    const kept = g.slice(1).filter((p) => infoOf(p).part !== "bulk");
+    return [
+      head,
+      ...kept.map((p) => sorted({ ...infoOf(p), info: qr.infoHash(head) })),
+      ...Array.from({ length: Number(count) }, (_, i) => cut(i)),
+    ];
+  });
   pins("no bulk", "QrMalformed", (_, m) => {
     delete m.bulk;
   });
