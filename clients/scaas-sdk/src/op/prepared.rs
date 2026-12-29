@@ -704,6 +704,9 @@ pub(crate) struct Reads {
     committed: Vec<super::state::Row>,
     /// the signer and the batch the nonce is of, for a struct that is no envelope (`build` reads an envelope's own)
     lane: Option<([u8; 32], U256)>,
+    /// the token's verdict requests carry the sealed opening ([`Self::sealed`])
+    #[cfg(feature = "pqz")]
+    sealed: bool,
 }
 
 /// The operations that keep one back, and the ids of all it was compared with ([`crate::confidential::hold`]).
@@ -714,6 +717,14 @@ impl Reads {
     #[cfg(feature = "pqz")]
     pub(crate) fn on(mut self, ua: [u8; 32], batch: U256) -> Self {
         self.lane = Some((ua, batch));
+        self
+    }
+
+    /// Of a token with the sealed opening, whose verifier no reaction of the holder teaches a key (CTR-PQZ-0037). Where no caller says so
+    /// the review tells the weaker claim.
+    #[cfg(feature = "pqz")]
+    pub(crate) fn sealed(mut self, opening: bool) -> Self {
+        self.sealed |= opening;
         self
     }
 
@@ -1009,6 +1020,8 @@ impl Op {
             listing: None,
             committed,
             lane: None,
+            #[cfg(feature = "pqz")]
+            sealed: false,
         })
     }
 
@@ -1215,6 +1228,13 @@ impl Op {
                 .ok_or(SdkError::Argument)?
                 .to_string(),
         };
+        // PQP-0114: what the verifier learns, on every operation that comes with its request and on no other
+        #[cfg(feature = "pqz")]
+        if let Some(v) = &verdict {
+            use crate::confidential::pqz_pool::learns;
+            let l = learns::line(&entry, &canonical, v, r.sealed)?;
+            review.push(field(learns::FIELD, &l, &l, Source::Derived));
+        }
         // an order row ends on its order's event, not an executed event (the token's and the DEX's trade events, R18)
         let order_hash = |ty: &str, m: &Value| -> Result<[u8; 32], SdkError> {
             Ok(scaas_typed_data(

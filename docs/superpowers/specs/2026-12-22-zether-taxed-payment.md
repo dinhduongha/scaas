@@ -1075,7 +1075,7 @@ from state it already has.**
   id, the parties and `payId`, and no `N` or rate computed from them; whoever estimates `N` from `T` (§7.1) needs
   the words of the landing time, which state gives only while the class is unchanged. Ruled (owner 2026-12-22,
   Z-R13): the terms of an earlier payment are not kept in state after its class changed.
-- **Changed (owner 2026-12-27; SPECIFIED, nothing built).** A payment is found from contract state
+- **Changed (owner 2026-12-27; BUILT with the payment-from-state round, UNAUDITED ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md))).** A payment is found from contract state
   ([ARCH-POS-0049](../../decisions/ARCH-POS-0049.md)). (1) Z-R13 is reversed: every word a tax setter can change keeps
   its versions in state, the payment records the versions it was proven against, and the readers and the rebuild below
   take the terms from state ([PFS-0010](2026-12-27-payment-from-state.md#PFS-0010) to

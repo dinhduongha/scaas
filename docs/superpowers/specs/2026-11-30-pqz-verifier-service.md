@@ -2,9 +2,9 @@
 
 2026-12-01. Status (2026-12-28): **BUILT, UNAUDITED** on branch `verifier-lean` for every rule that carries no tag of
 its own: the lean routes, the nine checks, the record store and the key claims, the mailbox, an `msig` member's part
-and the pool entries (the plan's Tasks 0 to 16, 18, 19 and 21; the tests by file: VS-0080). **SPECIFIED:** the old
-route's authenticated form (VS-0020; the plan's Task 17), VS-0027 beyond the kept proof of a pool link, and what a line
-below marks so. The round's review and its CI matrix (the plan's Task 20) have not run. Everything cryptographic is
+and the pool entries, and what a signer keeps (the plan's Tasks 0 to 16, 18, 19 and 21 to 25; the tests by file:
+VS-0080). **SPECIFIED:** the old route's authenticated form (VS-0020; the plan's Task 17) and what a line below marks
+so. The round's review and its CI matrix (the plan's Task 20) have not run. Everything cryptographic is
 **UNAUDITED**. It specifies [CTR-PQZ-0081](../../decisions/CTR-PQZ-0081.md) for the off-chain verifier of
 `OFFCHAIN` PQZ tokens ([CTR-PQZ-0028](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0028),
 [CTR-PQZ-0029](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0029), [CTR-PQZ-0030](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0030),
@@ -623,9 +623,13 @@ checks it (D-V3).
 <a id="VS-0026"></a>**VS-0026 — Outside this spec.** Client side: anonymity spec [PQP-0097](2026-11-30-pqz-anonymity-sdk.md#PQP-0097).
 
 <a id="VS-0027"></a>**VS-0027 — What a signer keeps: public keys and checked proofs** (owner 2026-12-28, which reverses
-"`link_keep`, off by default" of 2026-12-27; SPECIFIED. Of it BUILT, UNAUDITED: the kept proof of a pool link and its
-route, as an option that is off by default under the settings `link_keep`, `link_keep_bytes` and `link_keep_secs`, the
-plan's Task 21, `0b8f6e2a3`, `lean_link_store.rs`; the rule below is the plan's Tasks 22 to 25).
+"`link_keep`, off by default" of 2026-12-27; BUILT, UNAUDITED: the plan's Tasks 21 to 25, `d4eee3374`, `3fd6d1e3a`,
+`d6b453cfd`, `bab2b210b`, `b5d977364`, `src/kept.rs`; tests `lean_keep.rs`, `lean_link_store.rs`. As built beside the
+text below: every kept key's id ends with the chain's uid, since a scoped key's proof is over a message that names the
+chain and another chain under the same addresses may give the same record; a kept PQZ key's id also holds whether a
+majority or one node gave the reads it passed by, its record's pointer and `pqzPopHash`, so a version stored again
+stands beside the first and a key that passed under one policy is no hit under the other; a lookup waits at most 1 s
+for the store and is then a miss; an item of an entry other than the link holds the operation as the request has it (its `binding` with it); no route reaches the registry's own key).
 
 **The rule** (owner 2026-12-28). By default a signer keeps, durably or as a cache, for the UAs it serves:
 
@@ -647,14 +651,17 @@ holds.
   VS-0060, VS-0062). A kept proof is the proof of a request whose arguments go on chain whole.
 - **A UA the signer serves** is a UA that a request whose record became final `ok` (a member: its part) names openly:
   the request's `subject`, and every UA whose PQZ key step 7 checked for it, which are the UAs the statement's header
-  names and the UAs the token's own records name at the pinned block. A UA is never guessed. A pool request does not
+  names and the UAs the token's own records name at the pinned block. Where the sentences of this point differ, this
+  one decides, as the code has it (2026-12-29): every UA whose PQZ key step 7 checked is served, a pool request's
+  included. A UA is never guessed. A pool request does not
   name its recipient: no envelope, ciphertext, payment reference or KEM version of a request is read to find a UA, and a
   pool request serves a UA only where its own `subject` field, or a record of the token that step 4 or step 7 reads at
   the pinned block, names it.
 - **No kept item joins a request and a UA.** A kept key holds no `requestId`, no entry, no proof hash and nothing else
   of the request that named its UA; a kept proof holds no subject and no UA beyond those its call's arguments spell.
   Keys and proofs are counted and dropped in two orders of their own, so the place of an item of one tells nothing of an
-  item of the other. The operator sees a whole request while it serves it (VS-0062); this point is about what stays at
+  item of the other. That holds for the rows; the two tables share one SQLite file, whose page order is not hidden
+  from whoever reads the file, the operator. The operator sees a whole request while it serves it (VS-0062); this point is about what stays at
   rest.
 - **What is kept never decides.** Which version of a key is current, whether a key is proven, whose it is, a token's
   scope, the subject's authentication and the statement are read from the chain at the pinned block as before (VS-0018).
@@ -702,9 +709,10 @@ holds.
   claim-or-compare of VS-0011; the reads that say which key the statement must name (the token's statement view of step
   6, the current version, the auditor's epoch); the token and its scope (step 3); the subject and its authentication
   (step 4). **Under `strict_majority` a hit spares no read on the lean routes:** every node's reads are compared whole,
-  so a hit in the middle of them would leave some out; only the R_REG check itself is spared. **The built key check has
-  this gap** (`check_key`, a hit from memory returns before the record is read, so a record that left the chain is not
-  noticed while the process lives): the plan's Task 23 closes it for the memory and the kept item together. An item is
+  so a hit in the middle of them would leave some out; only the R_REG check itself is spared, on the kept route too.
+  The gap of the first build (a hit from memory returned before the record was read) is closed with the plan's Task
+  23: the memory and the kept item are both keyed on the record as read at the pinned block. An item is never
+  overwritten, so after a chain reset at the same uid with another pointer the check runs again at each restart. An item is
   kept for a key that passed and, on the lean routes, was claimed (VS-0011); dropping an item drops no claim and costs
   the spared reads and one check on the next request. With `keep_pqz_keys` off the fact is held in memory alone, under
   the same rule.
@@ -973,6 +981,44 @@ parts; C16): the effect is the op the holder signed (T27), so this is informatio
 and no item that joins a request and a UA. **ARCH-POS-0013 holds:** the verifier holds
 no PQZ or Zether key and decrypts nothing.
 
+**What the verifier learns, by operation** (2026-12-29; SPECIFIED as the text the clients show, [CLI-TUI-0035](../../decisions/CLI-TUI-0035.md)
+point 7; each row read against the entry's own struct in `PqzPoolTypes.sol` and VS-0003's map, not from a run). The
+verifier, its RPC nodes, a TLS terminator and a store that holds the request row see the whole request before
+inclusion, with the time and the network address it came from. "Later public" is what the landed call shows to
+everyone.
+
+| Operation | The UA that asks (VS-0003) | Named in the clear | Hidden from the verifier too | Learned beyond the landed call |
+|---|---|---|---|---|
+| plain transfer, taxed payment | the sender | the sender, the receivers, the tax's parties, terms and `payId`, the auditor, the fee; later public | the amounts | the operation before it lands, and one that never lands |
+| burn, unwrap, refresh | the sender | the sender, the recipient, the public amount (a refresh: none); later public | the remaining balance | the same |
+| public deposit | nobody: it has no proof and no request | | | nothing |
+| roll-over (the public one, and the holder-signed one of an opening token) | nobody: it has no proof, no request and no verdict (no row in VS-0003) | | | nothing |
+| hidden deposit, step 1 | the depositor | the depositor, the commitment, the delivery; later public | the amount, the note | the same as the first row |
+| hidden deposit, step 2 | the depositor | the deposit's number and the leaf; later public | the amount, the note | the same |
+| public withdraw | the relayer, or the recipient | the recipient, the amount, the nullifier, `relayer`, `feeRecipient`, the fees, the root and the association root, the change leaf, the memo word, the delivery, the link's commitment; later public | which deposit the note came from, the change's value | the same; and the address may join it to a deposit (below) |
+| step A | the relayer, or the recipient | as the public withdraw, with the commitment `cw` and its memo word in place of the amount, and `feeB`; later public | the amount; which deposit; the change's value | the same |
+| step B | the relayer, or the recipient of the step-A record | the nullifier, the recipient's key version, `relayer`, `feeRecipient`, the payout's ciphertexts and, on an opening token, its sealed openings; later public | the amount | the same |
+| taxed pool payment | the relayer, or the recipient of the step-A record | the nullifier, `relayer`, `feeRecipient`, the tax account, the fee payee, the key versions, the class, the rule's words and `payId`, which joins the payment to its invoice, the legs' ciphertexts, the envelopes or the sealed reference; later public | the amounts | the same |
+| link | the relayer, or the recipient the link pays | the nullifier, the link's hash, `relayer`, `feeRecipient`, the auditor's ciphertext; later public | what the ciphertext holds | the same |
+| ragequit | the depositor | the depositor, the deposit's number, the leaf's index, the nullifier, the payout's kind, the key version and, where it is public, the amount, where it is hidden its ciphertexts and on an opening token its sealed openings; later public | the value of a hidden payout | the same |
+| disclosure (`verifyTransferAmount`) | by `subjectRole`: the sender, the leg's receiver or the entry's auditor | the entry, the leg and **the amount** | | **everything: a disclosure never lands**, so the verifier, its RPC nodes and a TLS terminator, and nobody else, learn the amount |
+
+**One network address can join a deposit and a spend.** Which deposit a note came from is hidden in the request's
+bytes only. A depositor sends step 1 and step 2 under its own UA from its device; if the same device later sends the
+request of a spend of that note, the one address joins the two, whatever the proof hides. Nothing new is built
+against it; what exists: a relayer asks in the spender's place (the request's subject is then the relayer), or the
+request goes by a store, which the verifier reads without learning who put the row, while the store's operator sees
+the address instead. A client's review of a spend says which of the three holds for it. In every row the verifier
+holds no key that opens a ciphertext and decrypts nothing ([ARCH-POS-0013](../../decisions/ARCH-POS-0013.md)).
+
+**"Hidden" on a token of its own key without the opening.** There the column "hidden from the verifier too" holds
+only while the verifier has not recovered the holder's key of that token: a dishonest or compromised verifier can
+recover it from the holder's public reactions, and then reads that holder's amounts on that token
+([CTR-PQZ-0037](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0037); the exposure the holder accepts per token,
+[PQP-0142](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0142)). A client that shows a row of this table for such a token
+shows this condition with it, and never "hidden" alone beside the acceptance. On a token with the opening and on a
+`PRECOMPILE` token the column holds as written.
+
 <a id="VS-0063"></a>**9.4 Replay.** A verdict binds the token and chain in its domain, `statementHash` (the op, the parties, and for a
 debit or a pool op its `validUntilBlock`; a disclosure statement has none, its time limit is the verdict's `validUntil`) and
 `proofHash`; it is useless on another chain, token or statement, and the token refuses a stale one. A
@@ -1002,7 +1048,7 @@ store or transport withholds or delays, never forges a verdict (CTR-PQZ-0081).
 
 <a id="VS-0080"></a>**VS-0080 — `smartcontracts/vectors/pqz/verify_request.json` and the service's build tests**
 (BUILT, UNAUDITED, at `verifier-lean` `0b8f6e2a3`; a bullet of a rule that is SPECIFIED is a test still to write:
-the old route's authenticated form, and VS-0027's own list).
+the old route's authenticated form).
 
 **The build tests, by file** (`scaas-pqz-verifier/tests/`; each bullet below is a test of the file its subject
 names here; the mutants are `runs/mutants/pqz-verifier-service/<task>.py`).
@@ -1021,7 +1067,8 @@ names here; the mutants are `runs/mutants/pqz-verifier-service/<task>.py`).
 | `lean_mailbox.rs` | the signer's mailbox, rows in and results out; the store conformance suite is `scaas-rpc`'s `tests/verify_store.rs` | VS-0030 to VS-0036 |
 | `lean_msig.rs` | a member's part, and that a member signs nothing else | VS-0050, VS-0051, VS-0055 |
 | `lean_pool_map.rs`, `lean_pool_checks.rs` | the pool entries in VS-0003's map; who may ask by the token's records, `poolAuth`, the sink key, every key of the statement (no pool at `n2816-kmax65536`) | VS-0003, VS-0018, "Pool" below |
-| `lean_link_store.rs` | the kept proof of a pool link, as the option that is built | VS-0027 |
+| `lean_link_store.rs` | the kept proof of a pool link and its route | VS-0027 |
+| `lean_keep.rs` | what a signer keeps by default: which request leaves which item, what an item holds, the bounds, the switches; no record, claim or verdict depends on it | VS-0027 |
 | `anvil.rs` (opt-in, local) | the service against a real `OFFCHAIN` token: every entry through its verdict | "Pool" and the rows that need a registry and a token |
 | `service.rs`, `bounds.rs`, `keystore.rs`, `verdict_key.rs`, `pq_key.rs`, `secret_file.rs`, `seed_file.rs`, `normal_mode.rs`, `usable.rs`, `verdict_fixture.rs` | the kept route and the verdict keys | VS-0014, VS-0020's old route |
 | the tests of `src/wire.rs` | `verdict_wire.json`, written and compared | the verdict wire fixture, VWF-0001 to VWF-0005, VWF-0012 |

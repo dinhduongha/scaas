@@ -11,7 +11,9 @@ signs nothing and keeps nothing: the caller hands every part. (3) It answers a s
 absent; whether one holds is the answer of the SDK's check of an invoice and never the reader's. (4) Its answer
 says which carrier was read and nothing of the sender beyond the invoice's own fields: a chat's sender is never
 answered as the invoice's signer.
-**Status.** SPECIFIED, nothing built; built by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md).
+**Status.** BUILT, UNAUDITED (`clients/scaas-sdk/src/confidential/invoice_carrier.rs` `tax_invoice_read`;
+`clients/scaas-sdk/tests/tax_invoice_carrier.rs`), by [the SDK's client calls](../superpowers/plans/2026-12-28-sdk-client-calls.md). A chat's own content type is the chat core's
+and not built: the parts are fixtures.
 **Why.** Two readers would differ in a bound or a refusal sooner or later, and a client would then hold the
 difference. A reader that asks a node tells it that an invoice arrived before its user chose to open it.
 **Cost if wrong.** A crafted carrier exhausts memory or the stack and ends the process; a client takes a chat's sender for

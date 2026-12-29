@@ -1,7 +1,8 @@
 # A second auditor on a confidential payment: an optional third party with its own copy on chain
 
 **Status:** SPECIFIED; nothing is built. **UNAUDITED**. Date 2026-12-27. The rules SAU-0001 to SAU-0080 are defined
-here. Code starts after the PQZ pool's L6 is in `dev` (owner 2026-12-27). Ruling:
+here. Code starts after the PQZ pool's L6 is in `dev` (owner 2026-12-27): it is, since pull request 226
+(`79bb4c000`). Ruling:
 [CTR-GOV-0039](../../decisions/CTR-GOV-0039.md) (owner 2026-12-27). What the owner ruled and what is a controller call
 the owner may override is listed in [§13](#13-what-is-ruled-and-what-is-a-controller-call--specified). Background, the
 alternatives and the figures' sources: the research note
@@ -234,6 +235,14 @@ C_aud2_j = [v_j]G + [t_j]Y_c                         (new: C's copy, the leg's o
 - **Proof.** One more commitment `A_aud2_j = [k_vj]G + [k_tj]Y_c` per leg and one more verifier line
   `E6″_j: [z_vj]G + [z_tj]Y_c − [c]C_aud2_j − A_aud2_j`, sharing `z_vj` and `z_tj` with E6_j and E6′_j. No new
   response scalar. With `A = 0` the lines E6_j are skipped and E6′_j and E6″_j stay.
+- **The place of E6″ in the merged check** (the core's reading, confirmed 2026-12-29). In every relation of this
+  spec that has it (`Z_TX2` per leg, `Z_TX_TAX2` on leg 0) E6″_j stands right after E6′_j and before E7_j. The lines
+  that are present take consecutive powers of the fold's `ρ` in that order, as built: a skipped E6_j leaves no gap.
+  This is sound because `ρ` is drawn after the statement, every commitment and every response are absorbed, and
+  which lines are present is a function of the statement alone (`Y_a = O`), which the same transcript holds: a
+  prover cannot choose the set of lines after seeing `ρ`, and no two present lines share a power. Tests: the
+  vectors' fold weights in both forms; a verifier that gives E6″_j the power of E6′_j, or that leaves a gap, fails
+  the vector (mutants).
 - **Proof layout and transcript.** The built multi proof with `A_aud2_j` after `A_Daud_j` in each leg:
   `V_b A_y A_D A_deb A_bal A_Vb (V_vj A_out_j A_aud_j A_Daud_j A_aud2_j A_Vvj)_j z_x z_s z_b z_gb (z_vj z_gvj z_tj)_j
   BP…`. `T.absorb("statement", statement)`; `T.absorb("sigma.commit", V_b ‖ A_y ‖ A_D ‖ A_deb ‖ A_bal ‖ A_Vb ‖ (V_vj
@@ -270,6 +279,14 @@ k·C_2 = (1 − k)[v_j]G` with no secret.
 - **The verifier refuses**, beside the built checks, `Y_c = O`, `Y_c = Y_f`, `Y_c = Y_tj` for any `j`, `Y_c = Y_a`,
   `C_aud2_j = O`, `D_aud_j = O`, and two legs sharing `C_aud2` or `D_aud`. The token refuses the same on UAs first
   ([SAU-0004](#SAU-0004)).
+- **With the state's copy absent the token's shared auditor may be the one named as C** (the core's reading,
+  confirmed 2026-12-29; it is [SAU-0006](#SAU-0006)'s rule and SAU-0004 step 4's "with `A = 1`"). With `A = 0` the
+  statement's `Y_a` is `O`, so `Y_c = Y_a` compares against `O` and is covered by `Y_c = O`; the token's shared key
+  is not read for the comparison and `Y_c` may equal it. Nothing is lost: the refusal guards two copies under one
+  `t_j`, and with `A = 0` a leg has one copy under `t_j`, C's. The verifier takes `A` from the statement's `Y_a`
+  alone, never from a flag beside it, so a statement with `Y_a ≠ O` always runs the comparison. Tests: on an
+  `OPTIONAL` token with the copy left out and on a `NONE` token, the shared auditor's UA as C lands; the same UA as
+  C with `A = 1` and the shared auditor as the state's is `SecondAuditorAsParty` (the control).
 
 <a id="SAU-0012"></a>**SAU-0012 — The taxed payment with C, `Z_TX_TAX2`.** `Z_TX_TAX`
 ([ZTX-0010](2026-12-22-zether-taxed-payment.md#ZTX-0010)) with `Y_c` in the statement and one copy `C_aud2_0 =
@@ -320,13 +337,22 @@ its twin. The circuit, its public inputs' shape, the eight hidden-withdraw circu
   `zV_0` is the response L2_0, L5 and L6_0 use, so C's copy holds the `N` that enters the sum and the range proofs.
 - **Transcript.** Init string `"SCAAS-ZETHER-POOL-TAXCREDIT-AUD2-V1"`; ZPX-0004's absorbs in their order with `Y_c`
   (G1) and `secondAuditorUA` (bytes32) after `keyEpoch`, `cA2_0` after `dA0`, and `a7` after `a4_0`; `a5` stays last.
-  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands at
-  L4_0's place plus one, after L3_0 when L4_0 is skipped, and takes the fold weight of that place; the fork that
+  `a4_0` is absorbed also when it is `O`, so the list has one length in both forms. In the merged check L7 stands
+  right after L4_0, and right after L3_0 when L4_0 is skipped. The lines that are present take consecutive powers of
+  `ρ` in their order, as the built `_link` gives them: a skipped L4_0 leaves no gap, and L7 then has the power L4_0
+  would have had (the core's reading, confirmed 2026-12-29). That is sound for the reason SAU-0010 gives for E6″:
+  `ρ` comes from the transcript after `e`, the responses and the range proofs, and whether L4_0 is present follows
+  from `cA_0`, which is absorbed. The fork that
   weights the equations absorbs the same responses. One transcript row of the vectors is the form without the state's
   copies, its fold weights included. The range proofs' list, predicates and widths are ZPX-0005's; their bytes are
   new, since they run on this transcript.
 - **`ctx`** is ZPX-0003's construction over `ZetherPoolPayWithTaxSecondAuditorCtx`: the twin's members with the
   entry's struct, which holds the twin's fields and `secondAuditorUA`, and `creditHash` over the credit with `cA2_0`.
+  **The credit's order** (the core's reading, confirmed 2026-12-29): `creditHash = keccak256(abi.encode(credit))` as
+  built, the credit being the twin's struct whose leg 0 is a leg type of its own with `cA2` right after `dA` and
+  before `v` (`c`, `cA`, `dA`, `cA2`, `v`), the order the transcript absorbs them in; legs 1 and 2 keep the built
+  leg type. Every member is a point of fixed length, so the encoding is injective and 128 B longer than the twin's,
+  and it enters a `ctx` of another type string: no credit of the twin hashes to a `ctx` of this entry.
   `payId` is the twin's word. The auditor link and the opening proof of `cCpW` take this digest, so neither is copied
   from a plain or a taxed withdraw of the same note.
 - **Keys.** The verifier refuses, beside the twin's checks, `Y_c = O`, `Y_c` equal to `Y_0`, `Y_1`, `Y_2` or `Y_a`,
@@ -390,12 +416,60 @@ group: 64 / 96 / 128 / 128 at `n2048-kmax1024` / `n2304-kmax4096` / `n2560-kmax1
     balance the proof id does that: the `S = 1` forms verify under `PQZL_AUD2_SPLIT_ID` alone, which a token without
     the opening never takes ([SAU-0025](#SAU-0025)).
 - In a taxed payment's one-group forms the fee group holds the fee payee and the state's copy only, as built.
+- **The count a form is held to** (the core's reading, confirmed 2026-12-29). A PQZL form of this spec, the transfer
+  and the taxed payment from a balance, is held to its set's accepted count `32·S_AUD` a group, with the state's
+  copy and without it: a transfer with C alone fills it (`32·s`, `s = S_AUD`, the table's first row), which is 96 or
+  128 hints at the three larger sets, as the built transfer with the auditor. A tag of the pool is held to
+  `32·S_AUD` with the state's copy and to 64 without it, the built pool rule ([SAU-0028](#SAU-0028)). "64 without
+  the state's copy" is so the pool's rule alone; for a transfer with C alone it would refuse the groups of `S_AUD`
+  legs this rule and SAU-0022 give. Sound, because the accepted count is of hints on one `(r_g, e1_g)` whoever the
+  reading keys belong to: C's 16 a leg are counted as the state's auditor's are, and no group passes a count its set
+  accepted. The opening-only forms are the only exemption.
 
 <a id="SAU-0022"></a>**SAU-0022 — The transfer with C, `R_TXM2`, on a token without the opening.** `R_TXM`
 ([CTR-PQZ-0026](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0026)) with `M ∈ {1, 2, 4, 8}` legs, the row of
 SAU-0020 for every leg, and groups of `s` legs with `s = S_AUD` when `A = 0` and `s = S_AUD2` when `A = 1`: `G = ⌈M /
 s⌉`, `g(j) = ⌊j / s⌋`, `w_j = j mod s`, `v_f` in group 0. A form is `(M, A)`. The payment to one payee is `M = 1`.
+The core builds every form, `M ∈ {1, 2, 4, 8}` with `A` 0 and 1, at every set: one core for every chain, and no
+payee limit in `set.toml`.
 
+- <a id="SAU-0022-cap"></a>**The payee cap with both auditors is the deployment's value, default 4 (owner
+  2026-12-29; its form a controller call the owner may override).** A transfer with both auditors (`A = 1`) takes at
+  most as many payees as the release was deployed with: 1, 2, 4 or 8, the most the core builds. Any deployment may
+  set it; no kind of chain is tied to a value, and which chain's figures carry eight stands only in
+  [SAU-0060](#SAU-0060)'s tables. The rule is one on every chain: the token's own value decides.
+  - **Where it is held.** An immutable of the implementation, given when the release is deployed (the deploy
+    script's variable, default 4) and checked there to be 1, 2, 4 or 8, else the deployment reverts by name. It is no
+    source constant and no value of `set.toml` or `PqzSet.sol`, so no rebuild is needed for another value. This fits
+    how releases are pinned: the verifier's precompile and proof system are implementation immutables given at the
+    deployment already ([CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)), and a catalogue entry records the code
+    hashes of what was deployed. The value is held by the implementation and handed to the entry's body as an
+    argument, so that no linked library's and no body module's code hash depends on it and the link closure of a
+    release is the same for every value.
+  - **The view** `secondAuditorBothMaxPayees()` gives it. **The entry** refuses `M` above it when `A = 1` with
+    `SecondAuditorPayeesOverCap(uint256 m, uint256 cap)`, before any key is loaded and any proof is verified; `M`
+    is the statement's. On an opening token several payees are `OpUnsupported()` first, as built.
+  - **The SDK, the node and the CLI read the cap from the token's view**, never from a list of chains, a chain
+    profile or a configuration of their own, and refuse a larger `M` by the entry's name before a proof is made and
+    before anything is signed; the SDK's refusal carries the cap and says that a larger payment is several payments,
+    which it does not split by itself. The verifier service refuses what the contract refuses, by the same name.
+  - **Raising it is a new release.** A release with a larger value is a new version in the factory's catalogue, with
+    its own implementation address and code hash; its deploy record names the value, and the view tells two
+    releases apart on chain. Tokens already created keep the value of their release: nothing deployed is upgraded.
+  - **Not capped:** `A = 0` (C alone, to `M = 8`), Zether's transfer, the taxed forms and the pool forms.
+  - **Why the default is 4.** With eight payees and both auditors the calldata at `n2048-kmax1024` is derived at
+    about 274,000 B, over the about 261,909 B that a cap of 2^24 regular gas a transaction allows, and the default
+    set needs about 100 M gas in one block ([SAU-0060](#SAU-0060)). A deployment with the value 8 at
+    `n2048-kmax1024` therefore needs a chain whose per-transaction cap is above 2^24 regular gas; whether the other
+    sets need that is shown by the probes. On a chain whose own figures do not hold a form its token's cap admits,
+    the run-time refusal of [SAU-0061](#SAU-0061) stands as for every form.
+  - Tests: on a release deployed with 4, `M = 8`, `A = 1` refused by the name with `(8, 4)` and nothing written,
+    `M = 4`, `A = 1` and `M = 8`, `A = 0` landing (the controls); the same statement landing on a release deployed
+    with 8; the view equal to the deployed value for each of 1, 2, 4 and 8; a deployment with 0, 3 or 16 reverting;
+    the libraries' and modules' code hashes equal between a release with 4 and one with 8; the SDK, the node and the
+    CLI refusing on a token whose view says 4 with zero proofs and zero sends, and passing on one whose view says 8
+    with no other input changed. Mutants: the entry's check dropped; the check applied with `A = 0`; the deploy
+    check dropped; a reader taking the cap from the chain profile or a constant of its own.
 - **Statement.** The op 7 statement with: its own op tag; the id of [SAU-0025](#SAU-0025); one word `payId` after
   the debit header; `pk_c` after `pk_a` (or after the legs' keys when `A = 0`); `v_{c,j}` after the state's copies.
   Header word 14 `auditorOn` is `A`. The decoder reads `(M, A)` from the words and then requires the exact length,
@@ -537,13 +611,45 @@ hash is written by hand.
   `keccak256("SCAAS-PQZ-OP-POOL-<NAME>-<flags>-V1")`, `<flags>` the four letters `A<0|1>C<0|1>L<0|1>U<0|1>`, a letter
   an op does not vary on being 0. Op 20 is `NOTE-OUT-AUD2` and varies on `U`, the state's copy: two tags. Op 21 is
   `WITHDRAW-HIDDEN-AUD2` and varies on `C` and `U`: four. One layout per `(op, opTag)`, and the decoder takes the
-  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. Op 22's tags
+  variant from that pair; the six tags are made by the generator, in the closed list with the built ones. A layout's
+  length is no mark of its form (a payout with C alone can be as long as a built one with the state's copy): the pair
+  and the id are, and each is a word of the statement. Op 22's tags
   are [SAU-0028](#SAU-0028)'s closed list: of ten possible names a set generates seven, five or six.
+- **The id word decides the grammar of ops 18 and 19, in the core too** (the core's reading, confirmed
+  2026-12-29). For a built op the PQZL core only hashes the statement's id word; for ops 18 and 19 it reads it:
+  `PQZL_AUD2_ID` is `S = 0`, `PQZL_AUD2_SPLIT_ID` is `S = 1`, any other word is refused by the codec's own name
+  before anything else is read. The form is then `(op, S, the header's words)`, `A` from `auditorOn`, `M` or `F`
+  from their words, and the length is required exact for that form; the proof limit is read from the same word.
+  The length cannot say `S`: at `n2048-kmax1024` the taxed forms `S = 0` and `S = 1` with `F = 0`, `A = 1` have one
+  statement length. Sound: the id word is a word of the statement, the transcript absorbs the statement whole, and
+  the two ids differ, so no statement is of two forms and a proof made under one grammar meets another challenge
+  and another relation under the other. The word is the token's, by its opening flag: the contract builds the
+  statement and a caller passes none. Every reader of a statement (the stmt codec, both cores, the precompile, the
+  software verifier) takes `S` from this word and from nothing else. Tests: at `n2048-kmax1024` a valid statement
+  and proof of the form `S = 0`, `F = 0`, `A = 1` with its id word replaced by the split id decodes as the split
+  form and its proof is refused, and the reverse; an id word that is neither is refused by name with no relation
+  chosen; the two lengths equal there (the test's premise, asserted). Mutants: `S` taken from the length; the id
+  compared after the form is chosen.
 - **Prices and codes.** Each op has its own price row
   ([CTR-PQZ-0011](../../contracts/pq-zero-knowledge.md#CTR-PQZ-0011)) and each PQZL form its own ABDLOP code, assigned
   by the generator and distinct from every existing code. C's disclosure has no op of its own: it is the built
   disclosure op of `R_DR`, op 5, with its own op tag, under `PQZL_AUD2_ID` ([SAU-0050](#SAU-0050)). A price row is
   keyed by op, id and length, so op 5 under that id is a row of its own, calibrated with ops 18 to 22.
+- **Proof limit of the PQZL forms with C: 147,456 B (owner 2026-12-29).** A proof under `PQZL_AUD2_ID` or
+  `PQZL_AUD2_SPLIT_ID` is at most 147,456 B (144 KiB), at every set, C's disclosure under `PQZL_AUD2_ID` included
+  (the limit is the id's, not the op's); the built PQZL ids keep `MAX_PROOF` 98,304 B and
+  the pool ids `MAX_PROOF_PQZH`, so no built bound, vector or refusal moves. The limit is the id's, read after the
+  id as the built per-id limits are ([CTR-PQZ-0010](../../decisions/CTR-PQZ-0010.md)), in the cores, the precompile,
+  the software verifier and the contracts alike. Why: `R_TXM2` with `M = 8`, `A = 1` is computed by the codegen at up
+  to 140,460 B at `n2048-kmax1024` (about 134,300 B expected), about 104,500 B at `n2560-kmax16384` and about
+  113,600 B at `n2816-kmax65536`, and about 96,200 B at `n2304-kmax4096`: over or at 98,304 B. These figures are
+  **computed, not measured** (the Task 0 sizes summary of the plan); the core task's measured proofs replace them.
+  `MAX_INPUT` 524,288 B stays: the largest input at the new limit is 5 + 364,448 + 147,456 = 511,909 B (`R_TXM2`,
+  `M = 8`, `A = 1`, `n2816-kmax65536`). The limit holds the eight-payee form with both auditors, which the core builds
+  at every set and a token admits only where its release was deployed with the value 8 ([SAU-0022](#SAU-0022-cap)). Tests: under each of the two ids a proof of 147,456 B is inside the bound and
+  one of 147,457 B is refused by the bound's own name; a proof over 98,304 B is still refused under every built PQZL
+  id (the control: the same bytes under the new id pass the bound); the largest input of every generated form at
+  the limit is inside `MAX_INPUT`, per set.
 - **Separation.** Every existing id refuses every form of this spec and each id above refuses every built form,
   by the codec's own refusal as built (`ProofSystemId` in the transfer codec, the pool codec's `Id`). The ids a
   set generates are pairwise distinct. `n2816-kmax65536` has no pool: its two pool ids of this spec are the zero
@@ -569,7 +675,11 @@ blob layout with `vAuditor`, proven inside the pool's circuit
 [PQP-0028](2026-11-30-pqz-anonymity-contract.md#PQP-0028)). With C the note-out statement gains `pk_c` and `v_c`
 (SAU-0020 at window 0 of the payout's `(r, e1)`) and the circuit the row that ties `v_c` to the payout's digits: a new
 circuit form under the ids of SAU-0025, in both pool hashes. The merged withdraw (op 21) and step B (op 20) each take
-it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). On an opening token the
+it; step A's proof (op 9) is unchanged and only its `ctx` differs ([SAU-0033](#SAU-0033)). **Where the two
+stand** (the core's reading, confirmed 2026-12-29): `pk_c` after `pk_a`, or after `pk_R` without the state's copy, and
+before `u`; `v_c` after `v_a`, or after `v_R`, and last: `… ‖ pk_R ‖ [pk_a] ‖ pk_c ‖ u ‖ v_R ‖ [v_a] ‖ v_c`, the order
+of SAU-0022 and SAU-0023. The tag says whether `pk_a` and `v_a` are there, so each `(op, opTag)` has one layout of
+one length and no field's place depends on a byte read before it. On an opening token the
 payout gains C's sealed opening as SAU-0023, and C's check there is SAU-0023's whole. 48 hints with both auditors, 32
 with C alone (SAU-0021). The payout's parent seed ([PQP-0064](2026-11-30-pqz-anonymity-ua-rs.md#PQP-0064)) of a payout
 with C is, in full:
@@ -699,14 +809,45 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 | pool, step A and step B with C | — | `mtxPoolWithdrawStepASecondAuditor`, `mtxPoolWithdrawStepBSecondAuditor` |
 | pool, taxed payout with C (kinds 10, 11; 12, 13) | `mtxPoolPayWithTaxSecondAuditor`, one step | `mtxPoolPayWithTaxSecondAuditor`, a step B after a step A with C |
 
-- **Parameters.** Each entry takes the structs of its built twin's shape with the new named fields beside them, never
+- **The new fields enter as one named, typed struct** (controller call 2026-12-29, the owner may override; it
+  replaces "beside them as named parameters" where this rule said it). Each entry takes the structs of its built
+  twin and, beside them, one struct of its own that holds every field this spec adds to that entry, each named and
+  typed, and with them the state's auditor's fields where the twin takes those as flat parameters. Flat parameters
+  do not compile: the PQZ transfer in that form is "stack too deep" under solc 0.8.38's legacy code generation (the
+  size probe of the plan's Task 0), and one shape serves every entry. The struct is an argument's shape only: its
+  members are the fields listed below, nothing is packed into `bytes` beyond a ciphertext, an opening, a key and a
+  proof, so the explicit-parameters rule holds; what the payer signs is SAU-0031's and does not change with it, and
+  the statement view takes the same struct. No struct that another entry shares gains a member. The structs' names
+  are controller calls, made with the contract task. Tests: each entry's ABI holds the twin's structs unchanged
+  (their typehashes pinned as built) and one struct more; a field of this spec passed outside it has no entry.
+- **A flat parameter of the twin may stand in that struct** (controller call 2026-12-29, the owner may override;
+  a general allowance, of which the state's auditor's fields above are one case). Found by the size probe: every
+  entry compiles in the one-struct shape except Zether's `mtxPoolPayWithTaxSecondAuditor`, which is one stack slot
+  too deep beside the twin's flat parameters, and compiles once `envelopePayee`, `envelopeTax` and `splitMemo`
+  stand inside its struct. So: an entry of this spec keeps its twin's flat parameters flat where it compiles so;
+  where it does not, the fewest of them that make it compile move into the entry's own struct, each under the
+  twin's name and type, and the commit names them with the compiler's message. Nothing else changes by it: a
+  moved field is still named and typed and nothing is packed (a field that is `bytes` on the twin is the same one
+  crypto object here); the twin's entry, its structs and their typehashes are untouched, and no shared struct
+  gains a member; what the payer signs is SAU-0031's and holds the same fields whichever side of the struct they
+  are passed on; the statement view takes the same shape as its entry; the node builds the call from named
+  fields as for any entry, and its row names the moved fields as members. Not for one entry alone: one rule for
+  every entry and family. **The shape is fixed once**: at the commit that names the moved fields an entry's shape is
+  settled and pinned by its selector and by the type string of its arguments; a later compiler, set or field never
+  derives it again, and a change of a pinned shape is a change of the interface with its own ruling, new vectors in
+  every client and the node's row. Tests: for each
+  entry, every parameter of its twin is present exactly once, flat or as a member, with the twin's name and
+  type; the type string of what is signed (SAU-0031) is pinned and does not name the argument's struct; a value
+  given both flat and as a member has no entry.
+- **Parameters.** The fields named here are members of that struct; "beside" below means beside the twin's
+  structs, in it. Each entry takes the structs of its built twin's shape with the new named fields beside them, never
   inside a struct that another entry shares (`PqzTransferArgs`, `ZetherMulti` and the pool structs keep their
   typehashes): `bytes32 secondAuditorUA`; on PQZ `uint64 secondAuditorKeyVersion`; per leg C's copy (PQZ `bytes
   vSecondAuditor`; Zether `G1 cAud2`); on an opening token `PqzOpening openingSecondAuditor`; on the transfer and the
   pool payouts `bytes32 payId`; the state's auditor's three fields as on the built twin. A ciphertext, an opening, a
   key and a proof stay `bytes`; nothing else is packed.
 - **The PQZ transfer entry, in full** (D-4). One entry serves `R_TXM2` and, on an opening token, `R_TXS2`. It takes
-  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them as named parameters: `bytes[]
+  the built multi arguments (`PqzMultiArgs`, its legs unchanged), and beside them, as the members of its one struct: `bytes[]
   vSecondAuditor`, one per leg in leg order, its length `M`; and the split fields `bytes uFrom`, `PqzOpening
   openingTo`, `PqzOpening openingAuditor`, `PqzOpening openingSecondAuditor`. On an opening token `M = 1`: several
   payees there are `OpUnsupported()`, tested first, whatever the other fields hold. Then the split fields are
@@ -753,7 +894,8 @@ kinds 2, 3, 10, 11 and the PQZ kinds 4, 5, 12, 13, each with its statement view.
 placed where the state's auditor's checks stand today, before them; cheap first; every refusal before the proof and
 before any state change. Named errors of this spec: `SecondAuditorRequired()`, `SecondAuditorKeyMissing(bytes32)`,
 `SecondAuditorKeyMoved(bytes32, uint64, uint64)`, `SecondAuditorAsParty(bytes32)`, `RecordModeUnsupported(uint8)`,
-`NoSecondAuditorCopy(uint8)`; reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
+`NoSecondAuditorCopy(uint8)`, `SecondAuditorPayeesOverCap(uint256, uint256)` (more payees with both auditors than
+the token's deployed value, [SAU-0022](#SAU-0022-cap)); reused: `KeyReused`, `BadPayload` (a copy of the wrong length, a missing or surplus
 opening), `OpUnsupported()` (several payees on an opening token; a form or tag the set does not generate; an
 opening-only one on a token without the opening, [SAU-0021](#SAU-0021)), and every refusal of the built twin. On an
 `OFFCHAIN` token the verdict's checks are the built ones with the id of SAU-0025 (step A with C: the built pool id and
@@ -1356,101 +1498,193 @@ The token does not require `payId` to be unique.
 
 ## 8. Gas, size and fit — SPECIFIED
 
-<a id="SAU-0060"></a>**SAU-0060 — Estimates from the built tables; nothing is measured.** A transaction is included
+<a id="SAU-0060"></a>**SAU-0060 — Gas: the probes' measured rows, and the estimates that remain.** (Its first
+revision was estimates alone; the rows of Task 0's gas probes replaced them on 2026-12-29, each marked
+**measured**, **derived** or **estimate**.) The figures of this rule
+decide no form's existence: every form is built at every layer, and a figure is only what the SDK and the node refuse
+by on a chain that cannot carry the form ([SAU-0061](#SAU-0061)). A transaction is included
 only if its regular gas is at most 2^24 = 16,777,216 and regular plus state gas is at most the block limit
 ([ARCH-POS-0033](../../decisions/ARCH-POS-0033.md)); 60 M is the reference block. State gas is 1,530 per stored byte
 and 97,920 per new slot. Every payment with C adds two record words and the list word (three slots, about 0.3 M) and
 one count update; a transfer or a pool payout with a `payId` that is not 0 a fourth slot (about 0.1 M); the credit
-index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, once the
-payment-from-state round is built, and are not in the "today" column (SAU-0034). Sources of the "today" column: the
+index's word of a Zether leg and the origin in a PQZ blob are every payment's, with or without C, since the
+payment-from-state round (SAU-0034): the two Zether transfer rows of the "today" column hold them (the probe was run
+again after that round), the other rows are as read on 2026-12-27 and were not read again. Sources of the "today" column: the
 pins in `smartcontracts/evm/test/as/confidential/PqzTaxGas.t.sol`, `test/vectors/sdk_gas/`,
-`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-26-zether-gas-probe.txt` (tracked; its rows `bls12381
+`test/vectors/pqz-pool-gas/`, `smartcontracts/evm/runs/2026-12-28-zether-gas-probe.txt` (tracked; its rows `bls12381
 direct bundle on M=1` and `M=8`), the pins of `ZetherTaxGas.t.sol` and `test/vectors/sdk_gas/ZetherToken.json` for the
 taxed and the pool rows, and [pq-zero-knowledge.md](../../contracts/pq-zero-knowledge.md) §9.3 and §9.6.
 
-| Form with C | Today (its one-auditor twin), regular + state | C adds, about | Fit at 60 M |
+**What "measured" means here.** The whole table is `runs/2026-12-29-second-auditor-probes-summary.txt` ("GAS" on: 290 PQZ rows at the four
+sets, 60 Zether rows, twins beside the forms with C); this rule quotes it and holds no figure of its own. A row is a
+whole transaction, isolated and cold, with C's real fields as the ABI writes them, its reads, the record, the list
+word, the blob and the origin bytes, and no contract of C: C's hooks were not built. **Not calibrated, and no row is
+a pin:** the proofs' lengths of C's forms are the expected ones, the pool's at their upper end; ops 18 to 22 have no
+price, so a row takes its twin's op's price and a two-group form the two-group price; ops 16 and 17 have a measured
+price at the default set only. Most pool rows stand at the calldata floor, which no price moves. A **derived**
+figure is computed from measured bytes and a twin's measured row, not run. Three limits are read off each row:
+2^24 regular gas; regular plus state against the 60 M reference block; and 131,072 B of transaction, the public
+nodes' pool default, which is no consensus rule ([evm.md](../../networks/evm.md)). Figures below are at the default
+set unless a set is named, regular + state.
+
+| Form with C | Today (its one-auditor twin), regular + state | C adds, about | With C: the figure, its basis, the fit |
 |---|---|---|---|
-| Zether, one payee (`M = 1`, full record) | 2.80 M + 3.82 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits |
-| Zether, eight payees, full record | 9.47 M + 25.07 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again |
-| Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.5 M | fits |
-| Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.5 M | fits |
-| PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, three slots: 0.3 to 0.7 M + 0.45 M | fits |
-| PQZ, one payee, opening token, both | 7.12 M + 47.22 M = 54.34 M | 1,748 B stored, three slots: 0.15 M + 2.97 M | about 57.5 M: fits, about 2.5 M left |
-| PQZ, one payee, opening token, C alone | 51.54 M with no auditor | the same | about 54.7 M: fits |
-| PQZ, taxed, no opening, no hidden fee, both | 7.70 M + 22.49 M | 0.3 M + 0.45 M | fits |
-| PQZ, taxed, no opening, hidden fee, two envelopes, both | 10.32 M + 48.76 M = 59.09 M | 0.1 M + 0.45 M | about 59.6 M: fits by about 0.4 M |
-| PQZ `n2048-kmax1024`, taxed, no opening, both (two groups, [SAU-0024](#SAU-0024)) | no row of the built tables at this set | with a fee leg the built two groups; without one a second `u` (10,752 B stored, about 16.5 M state) and a second proof group (about 15,266 B, about 1.0 M regular) | no total of its own: the built tables hold no row at this set to add the parts to. By the default set's rows, an upper figure since this set's `u` and `v` are smaller: without a fee leg about 30.9 M + 17.5 M = about 48 M, with one at most the row above; fits both limits [estimate]; to measure (task 0) |
-| PQZ, taxed, opening token, no hidden fee, both | 7.41 M + 50.33 M = 57.74 M | 0.15 M + 2.97 M | **about 60.9 M: over 60 M** |
-| PQZ, taxed, opening token, no hidden fee, C alone | 54.75 M with no auditor | the same | about 57.9 M: fits |
-| PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.9 M | about 53.3 M: fits |
-| PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | does not fit 60 M; the proof nears `MAX_PROOF` 98,304 B (80,289 B today, about 15,266 B more per group) |
-| PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.45 M state | to measure; 2.7 M regular left |
-| PQZ pool, step B with C, opening token, both | 14.59 M + 46.83 M = 61.42 M: 1.42 M over 60 M today ([§10 of the twin's spec](2026-12-22-pqz-pool-taxed-payment.md)) | 0.16 M + 2.97 M | **about 64.5 M: over 60 M**; there the taxed step B is the record's one way out ([SAU-0070](#SAU-0070)) |
+| Zether, one payee (`M = 1`, full record) | 2.82 M + 4.01 M | one point (128 B), 3 MSM points, three slots: 0.07 M + 0.5 M | fits [estimate: no row of the probes] |
+| Zether, eight payees, full record | 9.59 M + 25.95 M | eight points, three slots: 0.4 M + 1.9 M | fits; the built largest `M` per record mode to be measured again [estimate: no row of the probes] |
+| Zether, taxed, dearest form | 7.48 M + 13.30 M | one point: 0.05 M + 0.5 M | fits [estimate: no row of the probes] |
+| Zether, pool payout, dearest | 4.46 M + 7.44 M | one point and one link line: 0.05 M + 0.5 M | fits [estimate: no row of the probes] |
+| PQZ `n2304-kmax4096`, one payee, `PRECOMPILE` | 9.17 M + 21.44 M | 100 B stored, three slots: 0.3 to 0.7 M + 0.45 M | fits [estimate: no row of the probes] |
+| PQZ, one payee, opening token, both | 7.12 M + 47.22 M = 54.34 M | 1,748 B stored, three slots: 0.15 M + 2.97 M | about 57.5 M: fits, about 2.5 M left [estimate: no row of the probes] |
+| PQZ, one payee, opening token, C alone | 51.54 M with no auditor | the same | about 54.7 M: fits [estimate: no row of the probes] |
+| PQZ, taxed, no opening, no hidden fee, both | 7.70 M + 22.49 M | 0.3 M + 0.45 M | **measured** 7.89 M + 28.17 M = 36.1 M: fits |
+| PQZ, taxed, no opening, hidden fee, two envelopes, both | 10.32 M + 48.76 M = 59.09 M | 0.1 M + 0.45 M | **measured** 10.45 M + 49.34 M = 59.79 M: fits 60 M by about 0.2 M |
+| PQZ `n2048-kmax1024`, taxed, no opening, both (two groups, [SAU-0024](#SAU-0024)) | no row of the built tables at this set | with a fee leg the built two groups; without one a second `u` (10,752 B stored, about 16.5 M state) and a second proof group (about 15,266 B, about 1.0 M regular) | **measured** at this set: without a fee leg 9.47 M + 41.09 M = 50.6 M, with one 9.79 M + 41.60 M = 51.4 M: fits both limits |
+| PQZ, taxed, opening token, no hidden fee, both | 7.41 M + 50.33 M = 57.74 M | 0.15 M + 2.97 M | **measured** 7.58 M + 53.48 M = 61.1 M: **over 60 M** by 1.06 M; its twin fits, C is the reason |
+| PQZ, taxed, opening token, no hidden fee, C alone | 54.75 M with no auditor | the same | **measured** 7.41 M + 50.67 M = 58.1 M: fits |
+| PQZ, four payees, both | 8.70 M + 43.29 M (two groups) | four copies, still two groups: 0.4 M + 0.9 M | calldata **measured** 110,596 B (two groups); gas **derived** (the entry's hooks for C were not built): 8.8 to 11.5 M + 44.2 M = 53 to 56 M: fits. At the other sets 62 to 82 M: over 60 M |
+| PQZ, eight payees, both | 12.73 M + 65.66 M (three groups): over 60 M today | a fourth group, about 20.3 M, and eight copies | calldata **measured** 180,964 B (four groups), the proof 96,101 B, inside the 147,456 B limit of the forms with C ([SAU-0025](#SAU-0025)); gas **derived**: 13.9 to 16.5 M + 87.4 M = 101 to 104 M: over 60 M, under 2^24 at the upper price. At `n2048-kmax1024` the calldata is 276,484 B, 17.71 M regular by its bytes alone: over 2^24. A token refuses the form unless its release was deployed with the payee cap 8; the default is 4 ([SAU-0022](#SAU-0022-cap)) |
+| PQZ pool, step B, `PRECOMPILE` | 14,046,104 regular (the calldata floor), 21.5 M state | 128 B of calldata, the proof's growth, 0.45 M state | **measured** C alone 14.33 M + 22.01 M = 36.3 M, both 14.33 M + 22.16 M = 36.5 M: fits; 2.44 M regular left |
+| PQZ pool, step B with C, opening token, both | 14.59 M + 46.83 M = 61.42 M: 1.42 M over 60 M today ([§10 of the twin's spec](2026-12-22-pqz-pool-taxed-payment.md)) | 0.16 M + 2.97 M | **measured** both 14.65 M + 49.99 M = 64.6 M, C alone 14.54 M + 47.32 M = 61.9 M: **over 60 M**; with C alone the twin fits (58.6 M) and C is the reason; there the taxed step B is the record's one way out ([SAU-0070](#SAU-0070)), where it fits |
 | PQZ pool, step A with C, `PRECOMPILE`, link on | 8,575,240 execution + 1,664,640 state (`test/vectors/pqz-pool-gas/`; its calldata-floor figure is not in the table) | two more words (`secondAuditorUA` and the nullifier record's `recipient`: two slots, about 0.2 M state; with the
-link the built step A writes its fee recipient there already) and 96 B of calldata | to measure against 2^24 with the floor |
-| PQZ pool, merged hidden payout | 16,325,528 regular: 451,688 under 2^24 | the same; the room is about 7,000 B of calldata in all | **to measure; may not fit 2^24** |
-| PQZ `n2560-kmax16384`, `n2816-kmax65536`, opening token | 63.40 M and 73.32 M today | the same bytes | over 60 M today; those sets are for larger blocks |
+link the built step A writes its fee recipient there already) and 96 B of calldata | **measured** 14.49 M regular (the calldata floor) + 1.96 M state = 16.4 M: fits 2^24 with 2.29 M left |
+| PQZ pool, merged hidden payout | 16,325,528 regular: 451,688 under 2^24 | the same; the room is about 7,000 B of calldata in all | **measured** both 16.35 M + 23.14 M = 39.5 M: fits 2^24 by 423,016; built either way ([SAU-0061](#SAU-0061)). At `n2560-kmax16384` its row is 18.99 M, over, and the form is not offered there |
+| PQZ `n2560-kmax16384`, `n2816-kmax65536`, opening token | 63.40 M and 73.32 M today | the same bytes | **measured**, the taxed payment with C alone and with both: 67.1 and 70.1 M at `n2560-kmax16384`, 77.1 and 80.1 M at `n2816-kmax65536`: over 60 M, as today; those sets are for larger blocks |
 
-The PQZ rows are before the origin in the blob (41 or 65 B: about 0.06 to 0.1 M state gas a blob, twice with a second
-blob) and before the reference's word (about 0.1 M with a `payId` on a transfer or a pool payout). The tightest row
-that fits, the taxed payment with a hidden fee and two envelopes, goes from about 59.6 M to about 59.7 M: to measure.
+The measured rows hold the origin in the blob and the reference's word; the rows marked estimate are before both.
+**Every pool form, the twins of today too, is over 131,072 B** (198,000 to 346,000 B of transaction).
 
-**The taxed payout from a pool with C, one table.** The twin's figures are [derived] in [§10 of its
-spec](2026-12-22-pqz-pool-taxed-payment.md) (PQZ) and [estimate] in [§7 of its
-spec](2026-12-22-zether-pool-taxed-payment.md) (Zether); every row below is an **estimate** on them and nothing is
-measured. C adds on PQZ about 900 B of calldata on a registry-key token (about 0.06 M regular) and about 2,560 B on an
-opening token (about 0.16 M), and 0.45 M or 2.97 M of state; on Zether one point and one line, about 0.05 M regular
-and 0.5 M state. Hints are the largest group's, then the second's. A blank total was not estimated. The step A before
-a PQZ row is SAU-0060's row above. **One basis per column:** every PQZ row is with no envelope and no reference,
-before the origin of each blob (65 B, about 0.1 M of state gas; twice with a second blob) and before step A's
-reference word (about 0.1 M, in step A's transaction); every Zether total is with no envelope (both envelopes add
-about 5.2 M) and before the credit index's word of each leg. Every `(key class, A, F)` a set generates has a row.
+**The taxed payout from a pool with C, one table, measured.** Its first revision was estimates on the twins'
+derived figures; every PQZ row below is the probe's row with C at the dearest envelope case of its form, and the
+twin's row stands beside it in the run file. "G": over 2^24 regular; "B": regular plus state over 60 M. Every row is
+over 131,072 B. `n2816-kmax65536` has no pool.
 
-| Form | Set | Regular, M | Total, M | Hints | Fits 2^24 / 60 M | Basis |
-|---|---|---|---|---|---|---|
-| PQZ, registry-key, C alone, no hidden fee | `n2304-kmax4096` | 14.41 | 36.7 | 48 | yes / yes | estimate |
-| PQZ, registry-key, both, no hidden fee | `n2304-kmax4096` | 14.43 | 37.0 | 80 | yes / yes | estimate |
-| PQZ, registry-key, C alone, hidden fee | `n2304-kmax4096` | 14.47 | 37.2 | 64 | yes / yes | estimate |
-| PQZ, registry-key, both, hidden fee (the fee leg's own group) | `n2304-kmax4096` | **17.96** | **61.5** | 80, 32 | **no, about 1.2 over / no, about 1.5 over** | estimate |
-| PQZ, opening, C alone, no hidden fee | `n2304-kmax4096` | about 14.9 | about 44.9 | 48 | yes / yes | estimate |
-| PQZ, opening, both, no hidden fee | `n2304-kmax4096` | 15.06 | 47.7 | 80 | yes / yes | estimate |
-| PQZ, opening, C alone, hidden fee | `n2304-kmax4096` | **about 18.6** | **about 72** | 48, 16 | **no / no**, as its twin | estimate |
-| PQZ, opening, both, hidden fee | `n2304-kmax4096` | **18.80** | **77.6** | 80, 32 | **no / no**, as its twin today (18.64 and 74.5) | estimate |
-| PQZ, registry-key, C alone, with or without a hidden fee | `n2048-kmax1024` | 13.3 | about 32 | 48 or 64 | yes / yes | estimate |
-| PQZ, registry-key, both, no hidden fee (split) | `n2048-kmax1024` | about 16.8 | about 52 | 48, 32 | **at the line: the measurement decides** / yes | estimate |
-| PQZ, registry-key, both, hidden fee (split) | `n2048-kmax1024` | **about 16.84** | about 52 | 48, 64 | **no, about 0.06 over** / yes | estimate |
-| PQZ, opening, C alone, no hidden fee | `n2048-kmax1024` | about 13.8 | | 48 | yes / to measure | estimate |
-| PQZ, opening, both, no hidden fee (opening-only tag) | `n2048-kmax1024` | about 14.0 | | 80 | yes / to measure | estimate |
-| PQZ, opening, hidden fee, C alone or both (two groups; with both an opening-only tag) | `n2048-kmax1024` | **over 16.78** | | 48, 16 or 80, 32 | **no**: its twin's two-group row is 16,782,232 on a registry key, before the openings and C / to measure | the twin's figure |
-| PQZ, registry-key, C alone, with or without a hidden fee | `n2560-kmax16384` | at most 16.3 or 16.4 | | 48 or 64 | yes, under the two rows below / to measure | estimate |
-| PQZ, registry-key, both, no hidden fee | `n2560-kmax16384` | 16.3 | | 80 | yes, about 0.5 under / to measure | estimate |
-| PQZ, registry-key, both, hidden fee (one group) | `n2560-kmax16384` | 16.4 | | 112 | yes, about 0.4 under / to measure | estimate |
-| PQZ, opening, C alone, no hidden fee | `n2560-kmax16384` | about 16.7 | | 48 | **at the line: the measurement decides** / to measure | estimate |
-| PQZ, opening, both, no hidden fee | `n2560-kmax16384` | **16.9** | | 80 | **no, about 0.1 over** (its twin is 50,280 under) / to measure | estimate |
-| PQZ, opening, hidden fee, C alone or both (two groups) | `n2560-kmax16384` | | | 48, 16 or 80, 32 | **no / no**: its twin's two groups are over both limits there | the twin's figure |
-| Zether, T3 above `T_min`, two credits | — | 7.75 | about 17 | none | yes / yes | estimate |
-| Zether, T1 exact, fee (d) | — | 14.95 | about 26 | none | yes, about 1.8 under / yes | estimate |
-| Zether, T2 within bounds, fee (d) | — | **17.15** | about 28 | none | **no, about 0.4 over**, as its twin (17.1) / yes | estimate |
+| Form | Set | Regular, M | Total, M | Over | Against the estimate |
+|---|---|---|---|---|---|
+| PQZ, registry-key, C alone, no hidden fee | `n2048-kmax1024` | 13.63 | 37.4 | | |
+| PQZ, registry-key, both, no hidden fee | `n2048-kmax1024` | **17.26** | 58.1 | **G** | was "at the line"; its twin fits, C is the reason |
+| PQZ, registry-key, C alone, hidden fee | `n2048-kmax1024` | 13.68 | 37.8 | | |
+| PQZ, registry-key, both, hidden fee | `n2048-kmax1024` | **17.86** | 59.2 | **G** | was about 16.84 |
+| PQZ, opening, C alone, no hidden fee | `n2048-kmax1024` | 13.73 | 40.0 | | |
+| PQZ, opening, both, no hidden fee | `n2048-kmax1024` | 13.85 | 43.0 | | |
+| PQZ, opening, C alone, hidden fee | `n2048-kmax1024` | **17.32** | **63.3** | **G, B** | as its twin |
+| PQZ, opening, both, hidden fee | `n2048-kmax1024` | **17.60** | **69.0** | **G, B** | as its twin |
+| PQZ, registry-key, C alone, no hidden fee | `n2304-kmax4096` | 14.75 | 42.4 | | was 14.41 and 36.7 |
+| PQZ, registry-key, both, no hidden fee | `n2304-kmax4096` | 14.76 | 42.7 | | was 14.43 and 37.0 |
+| PQZ, registry-key, C alone, hidden fee | `n2304-kmax4096` | 14.80 | 42.7 | | was 14.47 and 37.2 |
+| PQZ, registry-key, both, hidden fee | `n2304-kmax4096` | **18.42** | **67.4** | **G, B** | was 17.96 and 61.5; its twin fits, C is the reason |
+| PQZ, opening, C alone, no hidden fee | `n2304-kmax4096` | 14.86 | 45.0 | | |
+| PQZ, opening, both, no hidden fee | `n2304-kmax4096` | 14.97 | 48.0 | | was 15.06 and 47.7 |
+| PQZ, opening, C alone, hidden fee | `n2304-kmax4096` | **18.44** | **72.1** | **G, B** | as its twin |
+| PQZ, opening, both, hidden fee | `n2304-kmax4096` | **18.72** | **77.8** | **G, B** | as its twin |
+| PQZ, registry-key, C alone, no hidden fee | `n2560-kmax16384` | 16.60 | 48.5 | | |
+| PQZ, registry-key, both, no hidden fee | `n2560-kmax16384` | 16.62 | 48.8 | | 158,824 left |
+| PQZ, registry-key, C alone, hidden fee | `n2560-kmax16384` | 16.66 | 48.9 | | 113,768 left |
+| PQZ, registry-key, both, hidden fee | `n2560-kmax16384` | 16.74 | 49.4 | | 33,896 left |
+| PQZ, opening, C alone, no hidden fee | `n2560-kmax16384` | 16.71 | 51.1 | | was "at the line": fits, 66,664 left |
+| PQZ, opening, both, no hidden fee | `n2560-kmax16384` | **16.83** | 54.1 | **G** | over by 54,168; its twin fits, C is the reason; the proof's length is taken at its upper end |
+| PQZ, opening, C alone, hidden fee | `n2560-kmax16384` | **21.89** | **84.0** | **G, B** | as its twin |
+| PQZ, opening, both, hidden fee | `n2560-kmax16384` | **22.18** | **89.8** | **G, B** | as its twin |
+| Zether, every measured row (eight and fifteen credits, the three tax cases, the fee leg, one and two envelopes: 30 rows) | — | 6.36 to 10.72 | 12.4 to 28.3 | none; under 131,072 B too | the estimates 7.75, 14.95 and 17.15 were above these; C adds 288 B, 115,469 to 126,184 regular and 489,600 state |
 
-No row is left out of the build for its figure ([SAU-0061](#SAU-0061)); `n2816-kmax65536` has no pool.
+Zether's other forms with C were not run: their rows of the first table stay estimates. **In software** (a chain
+without the PQZ precompile, [ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)), **derived**: a balance row's holder
+signature, checked from the cached key, makes the row 5.65 M dearer; the dearest forms with C are then 14.8, 15.6,
+16.4 and 17.3 M at the four sets, so the two forms with a fee leg at `n2816-kmax65536` (17.03 and 17.33 M) are over
+2^24, as their twins are (16.89 and 17.19 M); uncached no form fits, so the key is cached first, as today. The pool
+forms carry no holder's signature and no other row goes over 2^24 for want of a precompile.
 
-<a id="SAU-0061"></a>**SAU-0061 — A form that does not fit the connected chain is refused by name at send time, never
-dropped from the build.** The fit is decided from the connected chain's own limits before proving
-([PTX-0041](2026-12-22-pqz-taxed-payment.md#PTX-0041)); the node refuses what the chain cannot include
-(`TX_EXCEEDS_CHAIN_LIMIT`). No form is disabled on a chain by this spec
+No row is left out of the build for its figure, at any layer ([SAU-0061](#SAU-0061)); `n2816-kmax65536` has no pool.
+
+<a id="SAU-0061"></a>**SAU-0061 — Every form is built at every layer; one that does not fit the connected chain is
+refused by name at run time, never dropped from the build.** Every form of this spec is built in full through every
+layer, L0 to L7 (owner 2026-12-29): the cores, the verifiers, the contracts, the signers, the SDK, the node, the CLI
+and bindings, the clients. No layer leaves a form out, and no figure of gas, block limit or width decides whether a
+form exists: one build is deployed on different chains, some with the room and the precompiles and some without.
+"Per chain" is run time only: the SDK and the node hold every form and refuse one, by name and before a proof is
+made, where the connected chain's own figures cannot carry it. **Ways to fit come first, the refusal last.** Where a
+form does not fit a chain at L2, ways to make it fit are studied before it is left to the refusal: the call split
+over several transactions, a proof checked ahead of the payment, data written ahead of it, the storage form, linked
+libraries. Each row over a limit is reported with its ways to fit, the saving and the cost of each: the two tables below, from
+the probes' figures. None is decided here; the one the owner takes is then written into this spec. The named
+refusal at run time is the last resort, for a chain where none of them serves. The fit is decided from the connected chain's own
+limits before proving ([PTX-0041](2026-12-22-pqz-taxed-payment.md#PTX-0041)); the node refuses what the chain cannot
+include (`TX_EXCEEDS_CHAIN_LIMIT`). No form is disabled on a chain by this spec
 ([ARCH-POS-0018](../../decisions/ARCH-POS-0018.md)). The token accepts every form its set generates: no entry has a
-gas, block or width condition. The SDK and the node refuse by the connected chain's own figures, and the generator
-leaves no form out for gas. The cases that go to the owner with their measured numbers, as that rule asks: the taxed
+gas, block or width condition, and the generator leaves no form out for gas. One limit of the token is not a
+figure of the connected chain: the payee cap of a PQZ transfer with both auditors, the value its release was
+deployed with, 1, 2, 4 or 8, default 4 ([SAU-0022](#SAU-0022-cap)). The core builds every form
+under it and over it; the SDK, the node and the CLI hold every form too and read the cap from the token's view. The
+merged pool payout with C is built
+beside the two-step payout whatever its figure against 2^24. The measured figures are the data of that refusal and a
+report to the owner; none removes a form and no contract task waits for one. Reported with their numbers: the taxed
 payment on an opening token with both auditors at 60 M; the merged pool payout against 2^24; the step B with C on an
-opening token at 60 M; and of the taxed pool payout the rows of SAU-0060's table marked "no" or "at the line". The
-measured figures come back before the freeze ([§14](#14-open-questions-the-owners-answers)).
+opening token at 60 M; and of the taxed pool payout the rows of SAU-0060's table marked "no" or "at the line"
+([§14](#14-open-questions-the-owners-answers)).
 
 **What must be measured** (the plan's tasks; every pin old → new in its commit): each row above at the default set
 through the isolated gas tests, relayed and direct; the prices of ops 18 to 22 and of op 5 under `PQZL_AUD2_ID` by
 calibration, which is asked for first (no timing run beside other heavy work); the proofs' sizes of `R_TXM2` at `M =
-8` and of the pool forms against `MAX_PROOF` and `MAX_INPUT`; Zether's largest `M` per record mode with C, on the real
+8` against the 147,456 B limit of SAU-0025 and of the pool forms against `MAX_PROOF_PQZH`, both against
+`MAX_INPUT`; Zether's largest `M` per record mode with C, on the real
 contract after its transfer entry is built, then reported to the owner; every row of the taxed pool payout's table;
 the size probe of SAU-0037; the deploy gas of every changed or new module and library against 60 M.
+**Done by Task 0's probes (2026-12-29):** the rows of SAU-0060 marked measured, at the four sets, and the size probe.
+**Still to measure:** the calibration and with it the real prices of ops 18 to 22; the real proofs' lengths of the
+pool forms with C; the transfer with both auditors through its built entry (its gas is derived today); Zether's
+forms with C other than the taxed pool payout; the library that holds the real bodies, against its size line.
+
+**What fits which limit, with C** (measured or derived as SAU-0060 marks each; the whole list is in `runs/2026-12-29-second-auditor-probes-summary.txt`).
+
+| Limit | Over it | Of those, C is the reason (the twin fits) |
+|---|---|---|
+| 2^24 regular | the taxed pool payout: at `n2048-kmax1024` registry-key with both auditors (with and without a hidden fee) and opening with a hidden fee; at `n2304-kmax4096` registry-key both with a hidden fee and opening with a hidden fee; at `n2560-kmax16384` opening both without a hidden fee (by 54,168) and opening with a hidden fee. The transfer to eight payees with both: at `n2048-kmax1024` by its bytes alone; at `n2560-kmax16384` and `n2816-kmax65536` if op 18 is priced above about 10 M [derived]. The merged payout at `n2560-kmax16384` (not offered there) | `n2048-kmax1024` registry-key both without a hidden fee; `n2304-kmax4096` registry-key both with one; `n2560-kmax16384` opening both without one |
+| 60 M a block | the taxed payment from a balance: at `n2048-kmax1024` an opening token with a hidden fee; at `n2304-kmax4096` every opening form but C alone without a hidden fee; at `n2560-kmax16384` and `n2816-kmax65536` every form but a registry key without a hidden fee. The taxed pool payout: an opening token with a hidden fee at the three pool sets, and `n2304-kmax4096` registry-key both with one. Step B on an opening token at `n2304-kmax4096` and `n2560-kmax16384`. The transfer with both: four payees at the three sets other than the default [derived], eight payees at every set [derived] | `n2304-kmax4096`: the taxed payment on an opening token with both and no hidden fee, the taxed pool payout registry-key both with a hidden fee, step B on an opening token with C alone; the four-payee transfers (more groups). The rest are over today |
+| 80 M and 200 M | of the taxed forms the dearest is 118.0 M (`n2816-kmax65536`), so all fit 200 M; over 80 M: an opening token with a hidden fee at `n2304-kmax4096`, `n2560-kmax16384` and `n2816-kmax65536`, and `n2816-kmax65536` opening both without one. Eight payees with both pass 200 M at every set [derived] | |
+| 131,072 B of transaction (the public nodes' pool default, not consensus) | every pool payout form (198,000 to 346,000 B); the taxed payment on an opening token with a hidden fee at every set; at `n2816-kmax65536` every taxed form but a registry key without a hidden fee; four payees with both at `n2048-kmax1024`; eight payees with both at every set | none of the pool forms: today's are over it too |
+| 2 MiB (the SCaaS testnet's nodes) | nothing | |
+
+The payee cap with both auditors (a deployment value, default 4, up to 8, [SAU-0022](#SAU-0022-cap)): four payees
+pass 2^24 at the four sets; eight pass 200 M and 2 MiB at the four sets and 2^24 at the default set (16.5 M at the
+upper price), not at `n2048-kmax1024`, and at the two larger sets only if op 18 is calibrated under about 10 M. By
+the upper price the largest count under 2^24 is 5 at `n2048-kmax1024` and 4 at the two larger sets; by the lower
+price 7 and 8 [derived].
+
+**Ways to fit, as studied** (none built; every saving **derived** from the measured bytes). In each the checks and
+caps stay, every ciphertext stays in contract state, the rule is one on every chain and no entry is routed by a
+fallback. Not possible: the proof written ahead in parts (the state gas of 200,000 B is 306 M). 131,072 B is a
+pool default: a chain's own endpoint or a builder's takes a larger transaction, and no form may rely on that
+everywhere.
+
+| Way | What it is | What it changes | What the user pays or loses | Status |
+|---|---|---|---|---|
+| W1, outputs written ahead | the output's blobs (the `u`s, the copies, the openings) go to state in a transaction of their own; the landing names them by hash, bound into the statement it already checks | a new declared entry, the record of a written output, the read of a blob, the relayer's fee for the first transaction; the written output must be unusable by anyone else's landing. It moves 1,530 state gas and 64 regular gas a byte out of the landing | one more transaction and block, about 2 to 3 M regular more in all; bytes written and never landed are lost gas, not lost funds | **OPEN, the owner's** |
+| W2, a public relayer fee in place of the hidden fee leg | step A's public fee for a pool, the envelope's fee from the public balance for a balance form; both exist today | no contract change | the fee is visible | studied; a caller's choice today |
+| W3, two payments of fewer payees | a transfer split in two | no contract change | two proofs, two fees; the payees see no difference; a taxed payment cannot be split this way | studied; a caller's choice today |
+| W4, `u` packed in calldata on the balance forms | 5,632, 5,184, 4,480 or 3,520 B less a group at the four sets; the contract unpacks before the statement | the entry's encoding, and with it every client's bytes; no state saved | nothing | studied |
+| W5, an `OFFCHAIN` token's landing carries the proof's hash alone | the proof goes to the verifier and not into the transaction: 75,000 to 300,000 B less | a rule: the proof is no longer on the chain, so nobody can check it from the chain afterwards, and whoever needs it later depends on what the verifier or the holder kept | the public check of the proof after the fact | **OPEN, the owner's** |
+
+| Form with C over a limit | Limit | What each way gives [derived] |
+|---|---|---|
+| pool taxed, `n2048-kmax1024`, registry-key both, no hidden fee | 2^24 | W1: 15.5 M. W2 does not apply. W5 only on an `OFFCHAIN` token |
+| pool taxed, `n2048-kmax1024`, registry-key both, hidden fee | 2^24 | W1: 15.5 M. W2 alone gives the row above, still over |
+| pool taxed, `n2048-kmax1024`, opening, hidden fee | 2^24, 60 M | W2: 13.9 M and 43.0 M. W1: 15.5 M, both transactions under 60 M |
+| pool taxed, `n2304-kmax4096`, registry-key both, hidden fee | 2^24, 60 M | W2: 14.8 M and 42.7 M. W1: 16.3 M |
+| pool taxed, `n2304-kmax4096`, opening, hidden fee | 2^24, 60 M | W2: 15.0 M and 48.0 M. W1: 16.3 M, about 0.5 M left |
+| pool taxed, `n2560-kmax16384`, opening both, no hidden fee | 2^24 | over by 847 B of calldata: the real proof may fit (its length is taken at the upper end, up to 2,562 B above the lower). W1: 15.3 M |
+| pool taxed, `n2560-kmax16384`, opening, hidden fee | 2^24, 60 M | the proof alone is over (300,000 B): W1 does not fit it. W2 gives the forms without a hidden fee: C alone fits, both as the row above. W5 |
+| taxed from a balance, `n2560-kmax16384`, registry key, hidden fee | 60 M | W2: 41.6 M. W1 |
+| taxed from a balance, `n2304-kmax4096`, opening both, no hidden fee | 60 M | over by 1.06 M: W1. W2 does not apply |
+| taxed from a balance, opening, hidden fee | 60 M, bytes | W2: enough at `n2048-kmax1024` (52.7 M) and at `n2304-kmax4096` with C alone (58.1 M). Else W1; at `n2816-kmax65536` (118 M) the output in two parts, three transactions |
+| taxed from a balance, `n2560-kmax16384` and `n2816-kmax65536` opening without a hidden fee, `n2816-kmax65536` registry key with one | 60 M; bytes at `n2816-kmax65536` | W1; the registry-key form also W2 (46.5 M) |
+| pool step B, opening, `n2304-kmax4096`, `n2560-kmax16384` | 60 M | W1. Or the taxed step B ([SAU-0070](#SAU-0070)), where it fits |
+| transfer, four payees, both, `n2048-kmax1024` | 60 M, bytes | W3: two payments of two, 35.2 M state each. W1. W4 is not enough for the bytes (134,660 B) |
+| transfer, four payees, both, `n2560-kmax16384`, `n2816-kmax65536` | 60 M | W3: 26.9 and 31.6 M state each. W1 |
+| every pool payout, today's too | 131,072 B | W5 only; W1 does not (the proof is 180,000 B and more) |
+
+W2 and W3 need no contract work. They do not cover: the pool's taxed payout at `n2048-kmax1024` on a registry key
+with both auditors; an opening token at 60 M (`n2304-kmax4096` with both, the two larger sets, step B); the pool at
+`n2560-kmax16384` on an opening token with both auditors. A form that no way taken covers is refused by name at
+run time, as above. **Open, the owner's:** W1 and W5, each with what it changes and what is lost, in the table.
 
 ## 9. The layers — SPECIFIED
 
@@ -1482,7 +1716,7 @@ through the reader), and `disclose`. No gas figure in code: the rows are data (S
 
 | Refused by the SDK, before signing and before proving | Name |
 |---|---|
-| what the contract would refuse at the landing, decided from the build read: the steps of SAU-0004, `FULL` with `A = 0`, the record mode, several payees on an opening token, a form or tag not generated at the set, an opening-only one on a token without the opening | the contract's own name (SAU-0032) |
+| what the contract would refuse at the landing, decided from the build read: the steps of SAU-0004, `FULL` with `A = 0`, the record mode, several payees on an opening token, more payees with both auditors than the token's view `secondAuditorBothMaxPayees()` gives (the refusal says that a larger payment is several payments), a form or tag not generated at the set, an opening-only one on a token without the opening | the contract's own name (SAU-0032) |
 | a call that has no form with C: a pool deposit, a burn, an unshield, a public withdraw (§1) | `SecondAuditorFormUnsupported` |
 | a payment from a balance that does not fit the connected chain (SAU-0061) | `TX_EXCEEDS_CHAIN_LIMIT`, the node's name too |
 | a pool payout whose continuation would not fit, or whose fit cannot be read | the pool SDK's own refusal, as built (on PQZ `AnonContinuationUnfit`) |
@@ -1546,7 +1780,8 @@ L7).** SPECIFIED; built after the SDK option, each in its layer's order.
 `guard.rs`, `mtxSelectors`, `_uaAllowed` and `selector_audit/`, both directions; the taxed row priced as its twin. Job
 JSON in named fields, `secondAuditorUA`, `secondAuditorKeyVersion`, `payId` and on the transfer `recordMode` among
 them; an unknown field or an old hex form is refused by name; a job the chain cannot include is
-`TX_EXCEEDS_CHAIN_LIMIT` (SAU-0061). The refusals of SAU-0032 are reported by name; those SAU-0004 lists as final end
+`TX_EXCEEDS_CHAIN_LIMIT` (SAU-0061); a PQZ transfer job with both auditors and more payees than the token's view
+gives is refused by the entry's name, the cap read from the token ([SAU-0022](#SAU-0022-cap)). The refusals of SAU-0032 are reported by name; those SAU-0004 lists as final end
 the job at once, and for every other the node reports no job `dead` while it is valid. The pool entries follow the
 pool's rows ([NODE-JOB-0030](../../decisions/NODE-JOB-0030.md)); the taxed pool payout with C its twin's, admission
 included ([ZPX-0015](2026-12-22-zether-pool-taxed-payment.md#ZPX-0015),
@@ -1597,7 +1832,8 @@ what.
 
 - Bottom-up, each scheme apart: the cores first, with the PQZ full gate once on the final core tree (every later
   core edit, the gate's relation counts among them, pulled forward); then the contracts, after the size probe of
-  SAU-0037 and the owner's word on it; then signers, SDK and node.
+  SAU-0037, which says which bodies move to linked libraries (the owner's word only for a body module of its own);
+  no contract task waits for a gas figure ([SAU-0061](#SAU-0061)); then signers, SDK and node.
 - "As its twin" rests on parts of the auditor-by-sender spec that are SPECIFIED and not built (its Tasks 3 to 7:
   node verdicts and routes, readers, SDK). The node rows, the readers and the SDK option of this spec are built on
   those, not before them.
@@ -1958,11 +2194,26 @@ checks C against the list. What stays is the key rule of one payment: C is not t
 and not one of its parties (SAU-0004 step 4, SAU-0006).
 
 **Owner 2026-12-27, on the open questions of §14:** code starts after the PQZ pool's L6; the taxed payment on an
-opening token with both auditors is built and refused by name where the block is too small; the merged pool payout
-with C is measured first, and offered with the two-step payout only if it does not fit; size by the probe, then
+opening token with both auditors is built and refused by name where the block is too small; size by the probe, then
 library moves or a split under the rules in force; **the taxed payout from a pool with C is in the first build, on
 both pools**; `S_AUD2` = 1 / 2 / 2 / 2; a token cannot forbid C; Zether's largest number of payees with C is measured
 on the real contract and reported. Every measured figure goes to the owner before the freeze.
+
+**Owner 2026-12-29, every form at every layer:** every form of the second auditor is built in full through every
+layer, L0 to L7; none is left out at any layer for a chain's gas or block limit. The SDK and the node hold every form
+and refuse one, by name and before a proof is made, where the connected chain's own figures cannot carry it. Where
+a form does not fit a chain at L2, ways to make it fit are studied first (split over transactions, a proof checked
+ahead, data written ahead, storage, linked libraries); that refusal is the last resort, for a chain where none of
+them serves ([SAU-0061](#SAU-0061)). This replaces the answer of 2026-12-27 on the merged pool payout with C (measured first, and
+offered with the two-step payout only if it did not fit 2^24): the merged payout with C is built. The contract tasks
+wait for the size probe only, not for a gas figure.
+
+**Owner 2026-12-29, the payee cap with both auditors:** a PQZ transfer with both auditors takes at most a number
+of payees that any deployment may set, up to the 8 the core builds, default 4; no kind of chain is tied to a value;
+the core builds every form to `M = 8`; the token shows the value, its entry refuses a larger `M` by name, and the
+SDK, the node and the CLI read it from the token ([SAU-0022](#SAU-0022-cap)). **Controller call (2026-12-29; the
+owner may override):** the value is an immutable of the implementation given at the release's deployment, not a
+source constant, so no rebuild is needed; the names of the view and the error are this spec's.
 
 **Owner 2026-12-27, payment from state:** one credit index for every Zether transfer, and the origin in every PQZ blob
 ([PFS-0001](2026-12-27-payment-from-state.md#PFS-0001), [PFS-0003](2026-12-27-payment-from-state.md#PFS-0003)). This
@@ -2041,12 +2292,13 @@ spec has no index of its own and no `ref` field of its own (calls 13 and 14 belo
 
 ## 14. Open questions: the owner's answers
 
-Answered (owner 2026-12-27):
+Answered (owner 2026-12-27; answer 2 owner 2026-12-29):
 
-1. **The taxed payment on an opening token with both auditors** (about 60.9 M at the default set, SAU-0060):
-   built, and refused by name where the chain's block is too small; the measured figure before the freeze.
-2. **The merged pool payout** (451,688 gas under 2^24 today): measured with C first; if it does not fit, C is
-   offered with the two-step payout only, the numbers attached.
+1. **The taxed payment on an opening token with both auditors** (61.1 M measured at the default set, SAU-0060; the
+   estimate was about 60.9 M): built, and refused by name where the chain's block is too small.
+2. **The merged pool payout** (451,688 gas under 2^24 today; with C 423,016 under, measured): built with C at every layer beside the two-step
+   payout, whatever its measured figure; the SDK and the node refuse it by name, before proving, on a chain whose
+   figures do not hold it ([SAU-0061](#SAU-0061)); the measured figure is reported.
 3. **Size** (SAU-0037): the probe, then library moves or a split under the rules in force; the numbers to the
    owner.
 4. **The taxed payout from a pool with C: in the first build, on both pools** (SAU-0014, SAU-0028, SAU-0039). It
@@ -2056,7 +2308,9 @@ Answered (owner 2026-12-27):
 7. **Zether's largest number of payees with C:** measured on the real contract after its transfer entry, then
    reported.
 
-Open, with numbers, for the owner's word once measured (SAU-0060's tables): the taxed pool payout with both auditors
+Reported with numbers once measured (SAU-0060's tables); each of these forms is built at every layer whatever its
+figure, and refused at run time by the SDK and the node where the chain's figures do not hold it
+([SAU-0061](#SAU-0061)): the taxed pool payout with both auditors
 and a hidden fee on a registry-key token at `n2304-kmax4096` (about 1.2 M over 2^24 and 1.5 M over 60 M); an opening
 token with a hidden fee at every set (over both limits at the default set, as its twin); the two split forms at
 `n2048-kmax1024` (at the line, and about 0.06 M over); an opening token at `n2560-kmax16384` (at the line with C

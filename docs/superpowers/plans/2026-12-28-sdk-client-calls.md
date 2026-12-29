@@ -46,8 +46,8 @@ Nothing that is not in `dev`, for its design. **For five files it shares with th
 invoice (`confidential/zether_tax_seller.rs`). A task whose commit touches one of them (the CLI and binding steps
 of every part; Part 3's place beside the seller's calls) is committed after those branches are in `dev`, or is
 rebased over them once: the list is read again then. Every other step (new files: the format core, the vectors,
-the new calls' own modules and tests) runs beside them. **Part 6 alone waits for the PQZ pool's L6** in `dev`: its lanes still change the pool's SDK files the
-line is written in. No part waits for the second auditor.
+the new calls' own modules and tests) runs beside them. **Part 6 alone waited for the PQZ pool's L6** in `dev`, whose lanes changed the pool's SDK files the
+line is written in; it is in `dev` since pull request 226 (`79bb4c000`), so Part 6 waits for nothing. No part waits for the second auditor.
 
 ## Global constraints
 
@@ -229,8 +229,10 @@ before any read. **Mutant:** a request made by the notice call.
 
 ### Task 4.2: The CLI and the bindings, both pools
 
-Read 2026-12-28: the PQZ pool's notice call has neither a CLI command nor a binding entry in `dev`, so a client
-that links a binding reaches neither pool's text. Made whole here (controller call 2026-12-28).
+Read 2026-12-28: the PQZ pool's notice call had neither a CLI command nor a binding entry in `dev`. Read again
+2026-12-29: the PQZ pool's L6 landed both (`confidential pqz-anon-view-key-import-notice`, the binding row
+`pqz_anon_view_key_import_notice`), so this task builds the Zether pool's command and entry and only checks the
+PQZ pool's against the properties below.
 
 **Required properties:** for the Zether pool's notice call and for the PQZ pool's, each under its own name: one
 CLI command (class none; it prints the text for a scope and asks nothing) and one binding entry, under the CLI's
@@ -275,7 +277,7 @@ writes none of its own.
 
 ### Task 6.1: The line
 
-**Waits for:** the PQZ pool's L6 in `dev`. **Required properties:** the review of every PQZ pool operation whose
+**Waits for:** the PQZ pool's L6 in `dev`: met (pull request 226). **Required properties:** the review of every PQZ pool operation whose
 request an `OFFCHAIN` token's verifier sees holds one line, under one key, that says what the verifier learns of
 that operation, as PQP-0114 states it for the operation; an operation on a `PRECOMPILE` token and one the
 verifier does not see hold no such line; the words are in one place of the SDK and name no figure the SDK did
@@ -302,7 +304,7 @@ builds (both ways). **Mutants:** the line dropped from one operation; the line d
 
 Parts 2 to 5 are independent of each other and of Part 1. In Part 1: 1.1 and 1.2 together, then 1.3 and 1.4, then 1.5.
 Each part's CLI and binding task is last and is the one that waits for the shared files. Part 6 is last of all,
-after the PQZ pool's L6.
+after the PQZ pool's L6, which is in `dev`.
 
 ## Found while writing (for the controller)
 

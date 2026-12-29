@@ -134,6 +134,10 @@ static MAP: [Entry; 17] = [
     e("mtxPoolPayWithTax", out(17), "PqzVerifyPayWithTax", &[]),
     e("verifyTransferAmount", Auth::Request(PqzPoolVerifyClass::Disclose, 0), "PqzVerifyDisclose", &[]),
 ];
+/// The entries whose operation can carry a verdict request, VS-0003's map's own.
+pub fn pqz_request_entries() -> impl Iterator<Item = &'static str> {
+    MAP.iter().map(|e| e.name)
+}
 /// `PqzVerifyRequestWire`'s authentication fields, zeroed in `requestId`.
 const AUTH: [&str; 3] = ["pqzAuth", "poolAuth", "requestSig"];
 /// Its static fields in order, the three dynamic ones at `None`.

@@ -26,6 +26,7 @@ pub(crate) mod handoff;
 pub(crate) mod hidden;
 pub(crate) mod kept;
 pub(crate) mod keys;
+pub(crate) mod learns;
 pub(crate) mod lines;
 pub(crate) mod link_again;
 pub(crate) mod ops;

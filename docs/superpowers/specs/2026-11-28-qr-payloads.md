@@ -1,6 +1,7 @@
 # QR payloads in SCaaS clients: design
 
-**Status:** SPECIFIED or PLANNED per section; nothing built. A frame written now, built after the pre-freeze tag and before
+**Status:** SPECIFIED or PLANNED per section. BUILT, UNAUDITED (2026-12-29): the format core's `pay-request` in `clients/scaas-qr`,
+its vectors, and the SDK's and the CLI's calls for an invoice on the amount-hidden path; nothing else. A frame written now, built after the pre-freeze tag and before
 the freeze (owner 2026-11-28). Its rules are [CLI-QR-0001](../../decisions/CLI-QR-0001.md) to
 [CLI-QR-0008](../../decisions/CLI-QR-0008.md) in decisions.md; this spec carries the design, the figures, the reasons and the
 owner's questions and rulings (§12). Sources: the payment references and PayMeta ([metatx §6](../../contracts/metatx.md#CTR-MTX-0003),
@@ -331,7 +332,7 @@ public path the scanner computes `entryRef` itself with its chain's own `metaPay
 PLANNED with the regulated kinds' client support.
 
 <a id="taxed-request"></a>**Amount-hidden path, taxed confidential payment** (owner 2026-12-22,
-[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; SPECIFIED, nothing built). An amount-hidden `pay-request`
+[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; BUILT in the format core, the SDK and the CLI, UNAUDITED). An amount-hidden `pay-request`
 that carries one of the two tax fields below is the seller's invoice for a taxed confidential payment
 ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)). On this path a request may carry:
 
@@ -383,6 +384,12 @@ arrives with a signature of that kind is verified where `ua-rs` can and otherwis
 Caution, as §5.2 (3) states for a signer that cannot be checked. The missing piece, a checked `pay-request`
 signing call for the Zether key under the existing purpose, is work of the Zether round; no signature scheme
 is defined here. A payee of any other signing kind on a Zether token is not affected.
+
+**Change (2026-12-29; BUILT in `ua-rs`, `7490ece8c`, UNAUDITED).** That call exists for the invoice: `ZetherKey::sign_pay_request`
+signs an invoice's fields (`TaxInvoice`, an amount-hidden `pay-request`) with the Zether key's Schnorr signature over the
+UA message of the existing purpose and the request's digest, only for the fields the person was shown and only where
+the payee is that key's own UA (`Argument` otherwise, the key not used). The paragraph above stands for a request
+those fields do not hold.
 
 **The payee's signature** (optional on every path, §12 Q3). Sign the request as issued with this EIP-712 type
 string, including the path, presence and value of the suggestion and every applicable pool field.
@@ -634,6 +641,17 @@ is the [UASig](../../contracts/accounts.md#CTR-UA-0036) map of `keyData` (bytes)
 `members` (array). Each member is a map of `index` (uint), `sig` (bytes) and `members` (array of maps
 containing only `index` and `sig` of the same types). Preserve member order, enforce uint16 indices
 and include unused byte strings and arrays as empty values.
+
+**The signature object names no kind** (the SDK's reading, confirmed 2026-12-29). The reader finds the signer's kind
+from `to`: over the closed list of signing kinds whose key the object carries in `keyData`, it derives the UA of
+`(kind, keyData)` and takes the kind whose UA equals `to`, then verifies the signature under that kind's rule. This is
+sound because a UA commits to its kind and its key: two kinds give one UA for one `keyData` only by a collision of
+the UA's hash, so at most one kind is found and no signer chooses the rule it is checked by. No kind found (a
+`keyData` that derives `to` under none, or a kind that stores its key in the registry and carries none) is a signer
+that cannot be checked here: §5.2 (3), shown as unsigned with the Caution, never as verified. Tests: a signature
+valid under kind A with `to` derived under kind B refused; an object with an empty `keyData` for a stored-key kind
+shown unsigned; the list of kinds tried equal to the kinds `ua-rs` verifies (a kind added to one and not the other
+fails).
 
 **Bulk.** The info map has a `bulk` field exactly when `pool.bundle` is present. It is a map of `len` (uint,
 encoded bulk object length), `k` (uint, source fragment count under §5.4) and `pins` (map). Each pin's key
@@ -1089,7 +1107,7 @@ hand-off (`op hand-off`, class `sign`) given to that relayer, the payee when it 
 
 ## 10. Vectors
 
-**PLANNED** ([CLI-QR-0008](../../decisions/CLI-QR-0008.md)). The byte format changes everywhere at once: clientkeys holds the JS
+**PLANNED** but for the `pay-request`'s rows, which are BUILT ([CLI-QR-0008](../../decisions/CLI-QR-0008.md)). The byte format changes everywhere at once: clientkeys holds the JS
 reference of the format core and generates `smartcontracts/vectors/qr/`; `scaas-qr`'s tests and the SDK's QR and import tests
 read the same rows, and `--check` regenerates and compares. Every negative row stands beside its positive control and changes
 one thing.
@@ -1311,5 +1329,12 @@ cannot carry),
 `QrTokenNotAllowed` (a token the request's token policy does not allow), `QrAmountNotAllowed` (an amount other than the one
 the request's token policy binds),
 `QrPayerMismatch`, `QrExpired`, `QrSourceRefused`, `QrNeedsScaas`, `QrNotFound` (no QR in an image), `QrImageTooLarge`,
-`QrTerminalTooSmall`; and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
+`QrTerminalTooSmall`, `QrNotBuilt` (a payload kind, a path or a frame this format defines and the build in hand does not
+read or make, a repair frame among them: refused whole, nothing of it used; added 2026-12-29); and the existing `ChainProfileMismatch` (a different chain pair, unknown chain key or
 unlisted hand-off contract, the message telling which) and `Import*` refusals of the hand-off import.
+
+**An invoice of another chain has two names, one a layer** (2026-12-29, as built; a naming question for the controller
+if one name is wanted). The carrier's reader, which holds the payload's chain pair, refuses it `ChainProfileMismatch`
+as above. The SDK's invoice check, which is given an invoice's fields and no payload, answers `QrTokenNotAllowed`:
+the token is none of this chain's. Both refuse before any node is asked and before anything is signed, and a client
+that reads a QR meets the reader's name first.

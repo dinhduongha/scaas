@@ -472,3 +472,5 @@ and no agent, controller call or scheduled job bumps.
   round, before the freeze: solc 0.9.0 with Foundry 1.10.1; bytecode, gas pins, the size baseline and every KAT
   made with forge move with it, old → new in its commits, and the `solc` and `foundry` rows of
   `scripts/deps_exceptions.toml` end with it.
+
+Change (2026-12-29; status: made, pull request 218, in `dev`): **the moves approved on 2026-12-28 under (a) are made.** alloy 2.6.1 -> 2.8.0 with the alloy crates of that release, `slh-dsa` 0.2.0-rc.5 -> 0.2.0 (which ends the exception of [NET-SOR-0017](NET-SOR-0017.md)), `wasmparser` and `wasm-encoder` 0.245.1 -> 0.264.0, `@noble/post-quantum` 0.7.1 -> 0.8.0 in `clientkeys`, `near-crypto` and `near-primitives` 0.38.1 -> 0.39.1 in the NEAR tests, `@ton/crypto` 3.3.0 -> 4.0.0, `@aptos-labs/ts-sdk` 7.5.0 -> 8.0.2, `cryptography` 50.0.2 -> 51.0.1 and `pygls` 2.1.1 -> 3.0.0 in the Algorand toolchain, `golang.org/x/crypto` 0.59.0 -> 0.61.0 in `ua-go`. The version figures in the dated lines above (alloy 2.6.1 among them) are the record of their day. (b), solc 0.9.0 with Foundry 1.10.1, is not made.

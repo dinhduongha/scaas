@@ -42,16 +42,6 @@ fn name(s: &str) -> &str {
     &s[..end.unwrap_or(s.len())]
 }
 
-/// The taxed payment's calls (PE3): PPX-0030's one confirmation before step A, its step B after it, and PPX-0013's read taken anew. They
-/// are the pool's by their name and another spec's by their rule, so PQP-0116 has no row of them.
-const TAXED: [&str; 5] = [
-    "pqz_anon_tax_confirm",
-    "pqz_anon_tax_continue",
-    "pqz_anon_tax_pay",
-    "pqz_anon_tax_reread",
-    "pqz_anon_tax_review",
-];
-
 #[test]
 fn surface_is_exactly_pqp_0116() {
     let rule = rule();
@@ -73,10 +63,8 @@ fn surface_is_exactly_pqp_0116() {
             }
         }
     }
-    assert!(TAXED.iter().all(|f| !listed.contains(f)), "a row since");
-    let want: BTreeSet<&str> = listed.into_iter().chain(TAXED).collect();
-    let gone: Vec<_> = want.difference(&built).collect();
-    let more: Vec<_> = built.difference(&want).collect();
+    let gone: Vec<_> = listed.difference(&built).collect();
+    let more: Vec<_> = built.difference(&listed).collect();
     assert!(
         gone.is_empty() && more.is_empty(),
         "of PQP-0116 alone: {gone:?}; of the build alone: {more:?}"
@@ -218,6 +206,11 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "first_receive_steps_and_a_dedicated_version_1",
     ),
     (
+        "LaneCommitted",
+        "pool_tax_review_sees_the_attempts_from_a_balance",
+        "pool_tax_one_confirmation",
+    ),
+    (
         "NoFittingPath",
         "pqz_signers_absent_is_named",
         "a_public_ragequit_is_proved_and_waits_for_its_key",
@@ -233,9 +226,19 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "replacement_opening_merged",
     ),
     (
+        "PayIdPaid",
+        "pool_tax_paid_names_the_landed_attempt_alone",
+        "pool_tax_one_confirmation",
+    ),
+    (
         "PayerDelegated",
         "an_own_account_is_refused_as_any_self_relay",
         "a_row_sent_by_its_payer_takes_its_own_figure",
+    ),
+    (
+        "PaymentNonceSpent",
+        "pool_tax_review_sees_the_attempts_from_a_balance",
+        "pool_tax_one_confirmation",
     ),
     (
         "PayoutBundleMismatch",
@@ -278,6 +281,16 @@ const REFUSALS: &[(&str, &str, &str)] = &[
         "a_step_two_goes_where_it_is_listed",
     ),
     (
+        "TaxReadUnconfirmed",
+        "pool_tax_key_replaced_between_steps",
+        "pool_tax_one_confirmation",
+    ),
+    (
+        "VerdictRefused",
+        "a_step_two_at_a_door_is_renewed_there_alone",
+        "a_step_two_goes_where_it_is_listed",
+    ),
+    (
         "ViewKeyCheckUnconfirmed",
         "a_view_keys_export_waits_for_its_check_and_its_versions",
         "late_dedication_republishes_after_its_record",
@@ -292,8 +305,12 @@ const REFUSALS: &[(&str, &str, &str)] = &[
 const THE_CONTRACTS: [&str; 1] = ["UAKemVersion"];
 /// Named in that column and no refusal: the submit path `SubmitPathNone` never falls back to.
 const A_PATH: &str = "Auto";
-/// Told beside the notes of a scan that goes on, by a list's place, never as an error (PQP-0092): its test asserts that field.
-const TOLD_BESIDE: [(&str, &str); 1] = [("AspListRefused", "asp_refused")];
+/// Shown by its test in another form than its name: beside the notes of a scan that goes on, by a list's place, never as an error
+/// (PQP-0092); with the attempts it names.
+const TOLD_BESIDE: [(&str, &str); 2] = [
+    ("AspListRefused", "asp_refused"),
+    ("PayIdPaid", "SdkError::PayIdPaid("),
+];
 
 #[test]
 fn every_refusal_of_pqp_0116_has_a_negative_and_a_control() {

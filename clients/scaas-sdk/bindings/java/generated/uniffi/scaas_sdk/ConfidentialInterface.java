@@ -67,6 +67,8 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<PqzReceivedPage> pqzReceived(PqzReceivedRequest r) ;
     public java.util.concurrent.CompletableFuture<java.lang.Void> pqzTaxConfirm(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String confirm) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReview> pqzTaxFit(PqzTaxPayment r) ;
+    public java.util.concurrent.CompletableFuture<IssuedInvoice> pqzTaxInvoice(PqzTaxInvoiceRequest r) ;
+    public java.util.concurrent.CompletableFuture<CheckedInvoice> pqzTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReceivedPage> pqzTaxReceived(PqzReceivedRequest r) ;
     public java.util.concurrent.CompletableFuture<PqzTaxReread> pqzTaxReread(KeyRef signer, java.lang.String payment, java.lang.String payee, java.lang.String feePayee) ;
     public java.util.concurrent.CompletableFuture<TaxSellerMatch> pqzTaxSellerMatch(TaxReceived received, TaxInvoice invoice, TaxOpened opened) ;
@@ -97,6 +99,19 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherUnshieldUnwrap(ZetherUnshieldUnwrap r) ;
     public java.util.concurrent.CompletableFuture<Prepared> prepareZetherWrapShield(ZetherWrapShield r) ;
     public java.util.concurrent.CompletableFuture<Value> requestVerdict(PqzVerdictRequest r) ;
+    
+    /**
+     * The carrier of an issued invoice, in each form the format has for it.
+     */public InvoiceCarried taxInvoiceCarrier(java.lang.String chain, IssuedInvoice invoice) throws SdkException;
+    
+    /**
+     * The invoice a scanned text or a chat's payment request holds; it says whether a signature is there, never that it is good.
+     */public CarriedInvoice taxInvoiceRead(java.lang.String chain, InvoiceCarrier carrier) throws SdkException;
+    
+    /**
+     * The carrier of a payment request nobody signed.
+     */public InvoiceCarried taxInvoiceRequest(java.lang.String chain, TaxInvoice invoice) throws SdkException;
+    public java.util.concurrent.CompletableFuture<IssuedInvoice> taxInvoiceSign(java.lang.String chain, InvoiceSigner signer, TaxInvoice invoice) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonAudit> zetherAnonAuditScan(ZetherAnonAuditRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonCustodyAttested> zetherAnonCustodyAttest(ZetherAnonCustodyAttest req, ZetherAnonViewKey from) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonCustody> zetherAnonCustodyCheck(ZetherAnonCustodyCheck req, ZetherAnonViewKey from) ;
@@ -120,6 +135,10 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<SubmitQuote> zetherAnonReceiveQuote(AnonReceive plan) ;
     public java.util.concurrent.CompletableFuture<AnonReceived> zetherAnonReceiveResume(AnonReceiveRequest req, java.lang.String group) ;
     public java.util.concurrent.CompletableFuture<AnonReceived> zetherAnonReceiveSubmit(AnonReceive plan, SubmitQuote quote, java.util.List<AnonReceiveTerm> terms) ;
+    
+    /**
+     * The size of the reference string `chain`'s pool proofs are made with, and how much of it a load has received so far.
+     */public ZetherAnonReference zetherAnonReference(java.lang.String chain) throws SdkException;
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherAnonRelayer>> zetherAnonRelayers(java.lang.String chain, java.lang.String token) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonNotes> zetherAnonReplay(ZetherAnonScanRequest req) ;
     public java.util.concurrent.CompletableFuture<AnonReceive> zetherAnonRequest(AnonReceiveRequest req) ;
@@ -133,6 +152,10 @@ public interface ConfidentialInterface {
     public void zetherAnonViewKeyCheckConfirm(ZetherAnonViewKey view, java.lang.String check) throws SdkException;
     public java.util.concurrent.CompletableFuture<SecretBytes> zetherAnonViewKeyExport(ZetherAnonViewScope scope, ZetherAnonViewKey from, java.lang.String check) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonViewKey> zetherAnonViewKeyImport(SecretBytes bytes, ZetherAnonViewScope scope, boolean told) ;
+    
+    /**
+     * The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+     */public java.lang.String zetherAnonViewKeyImportNotice(ZetherAnonViewScope scope) throws SdkException;
     public java.util.concurrent.CompletableFuture<ZetherAnonViewExport> zetherAnonViewKeyTerms(ZetherAnonViewScope scope, ZetherAnonViewKey from) ;
     public java.util.concurrent.CompletableFuture<ZetherAnonNotes> zetherAnonViewNotes(ZetherAnonViewKey view) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> zetherAnonViewRequest(ZetherAnonViewKey view, long version, java.lang.Integer k, boolean notOwnSeed) ;
@@ -144,12 +167,13 @@ public interface ConfidentialInterface {
     public java.util.concurrent.CompletableFuture<ZetherAnonWithdrawState> zetherAnonWithdrawState(java.lang.String op) ;
     public java.util.concurrent.CompletableFuture<ZetherAuditRead> zetherAuditRead(ZetherAuditReadRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherBalance> zetherBalance(ZetherBalanceRequest req) ;
+    public java.util.concurrent.CompletableFuture<InvoiceOffer> zetherInvoiceOffer(java.lang.String chain, java.lang.String buyer, IssuedInvoice invoice) ;
     public java.util.concurrent.CompletableFuture<ZetherKeyInfo> zetherKey(java.lang.String seed, int account) ;
     public java.util.concurrent.CompletableFuture<java.util.List<ZetherPaymentAuditor>> zetherPaymentAuditors(ZetherPaymentAuditors r) ;
     public java.util.concurrent.CompletableFuture<ZetherReceivedPage> zetherReceived(ZetherTaxCreditsRequest r) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxCredits> zetherTaxCredits(ZetherTaxCreditsRequest r) ;
     public java.util.concurrent.CompletableFuture<IssuedInvoice> zetherTaxInvoice(ZetherTaxInvoiceRequest r) ;
-    public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, IssuedInvoice i) ;
+    public java.util.concurrent.CompletableFuture<CheckedInvoice> zetherTaxInvoiceCheck(java.lang.String chain, java.lang.String buyer, IssuedInvoice i) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxMatch> zetherTaxMatch(ZetherTaxReceived credit, ZetherTaxMeant meant) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxReview> zetherTaxReview(ZetherTaxPayment r, java.lang.String reported) ;
     public java.util.concurrent.CompletableFuture<ZetherTaxSent> zetherTaxSent(ZetherTaxSentRequest r) ;

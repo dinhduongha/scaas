@@ -20,7 +20,7 @@ TASKS["10"] = [
             )
         ],
         cli_test(f"{_ISS}a_pqz_exclusion_is_shown_and_asked_in_both_forms"),
-        "sent without a yes",
+        'right: "NotConfirmed"',
     ),
     (
         "audit-unread-as-zero",

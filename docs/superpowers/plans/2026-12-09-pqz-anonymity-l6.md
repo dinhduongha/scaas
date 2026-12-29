@@ -3,7 +3,13 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task by task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** PLAN, not started (2026-12-09); brought on 2026-12-26 to the SDK as drafted, read and not run at
+**Status:** PLAN, **built but for Tasks 16 and 18** (read 2026-12-29 at `dev` `38c3e9327`, nothing run):
+Tasks 1 to 15 and 20 to 29 are in `dev` since pull request 226 (`79bb4c000`), UNAUDITED. Open: Task 16 in part (an
+`OFFCHAIN` token's refusals and the `EXCLUDED` row of `pqz_anon_request_auth` are there; the submitter's handoff and
+the other cells are [the `OFFCHAIN` landing](2026-12-29-offchain-pool-landing.md)'s); Task 17's tags of the spec, the
+overview and the specs' index were set on 2026-12-29; Task 18 (the local end-to-end through the binary) is not built;
+Task 19's summary record is written (`runs/2026-12-09-pqz-pool-l6-summary.txt`), and names what it does not cover. The steps' boxes below were not ticked by the build. What follows is the
+plan's status as written before the build: written 2026-12-09; brought on 2026-12-26 to the SDK as drafted, read and not run at
 `6b287242d` on branch `pqz-pool-l4-draft` (L4's second pull request, not in `dev`): [§ The SDK as
 drafted](#the-sdk-as-drafted) says what each task reads there and holds where a task's older text differs, [§ One
 surface for both pools](#one-surface-for-both-pools) says what this round and the Zether pool's build once, and [§
@@ -808,9 +814,8 @@ named input: a listed relayer with its fees as shown or the caller's own figures
 with the person's choice of the link; "the relayer and fee as the caller's override" above reads so. Public or hidden
 is the payout's form in the same call. Another relayer is not a second call of the withdraw: `pqz_anon_withdraw_next`
 takes the operation's id and prepares its next attempt, for a relayer the caller names or for the next of the list
-that holds no job of it and no attempt of it that can still land (after Task 27 one it refused at its intake among
-them: until then the code frees such a relayer at once, and this task's test of the list gone round moves with Task
-27, old → new), the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
+that holds no job of it and no attempt of it that can still land (one it refused at its intake among
+them: built in `77e0cc64c`, with which this task's test of the list gone round moved), the earlier attempts that can still land beside it in the review (`NoFreeRelayer`: every one
 holds one; `Argument`: a job of it read `dead`, it ended, or a chosen change the new fees do not leave, where `op
 revise` is the path; `WalletLocked`: the wallet's pool was not opened in this session). Where the text above says "a
 rebuild for another relayer", read that call's command. `pqz_anon_withdraw_state` tells the withdraw over all its

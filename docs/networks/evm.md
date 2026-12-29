@@ -1165,6 +1165,15 @@ state a pruned node lacks. Topology, enodes, start / stop order and recovery: [R
 - Public chain profiles stay `draft` until their finality gate is measured and an RPC quorum ≥ 2 is configured.
 - The SCaaS testnet has one signer and one RPC provider (the node's quorum is 1); its threat profile is in
   [NET-EVM-0004](#NET-EVM-0004).
+- **A public node's pool takes no transaction over 131,072 B by default** (geth's and BSC's `txMaxSize`, reth's
+  `DEFAULT_MAX_TX_INPUT_BYTES`; the controller's reading of their sources on 2026-12-29, not measured). The SCaaS
+  testnet's nodes run `TxPool.MaxTxSize` 2 MiB. **Every PQZ pool payout form is over the public figure, today's
+  forms too** (198,000 to 346,000 B of transaction, measured), and so are the transfer to eight payees with both
+  auditors at every set and several taxed forms: the measured table is
+  `runs/2026-12-29-second-auditor-probes-summary.txt`, and which form is over which limit, with the ways studied to
+  fit, is [SAU-0061](../superpowers/specs/2026-12-27-second-auditor.md#SAU-0061). The figure is a pool default,
+  not consensus: a chain's own endpoint or a builder's may take a larger transaction, and no form relies on that
+  everywhere. No rule assumes our figure on another chain.
 - PQZ `PRECOMPILE` tokens run only on the SCaaS testnet; `OFFCHAIN` tokens run wherever the code and deploy gas fit, under the
   trust model of [CTR-PQZ-0027](../contracts/pq-zero-knowledge.md#CTR-PQZ-0027).
 
