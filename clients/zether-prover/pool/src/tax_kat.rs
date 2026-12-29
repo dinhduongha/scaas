@@ -13,7 +13,7 @@ use crate::tax_range::ranged::{self, Proof};
 use crate::tax_sigma::{link, Parties, TaxCredit, TaxEq, TaxForge, TaxSigma, TaxSkip};
 use ark_bls12_381::{Fr, G1Affine};
 use ark_ec::{AffineRepr, CurveGroup};
-use ark_ff::{One, Zero};
+use ark_ff::{One, PrimeField, Zero};
 use serde_json::{json, Value};
 use zether_prover::tax::{Block, Check, PPM, W64};
 use zether_prover::tax_build::{kem_public_key, EnvelopeTo, PayRef, Role};
@@ -41,9 +41,14 @@ fn f(x: u64) -> Fr {
     Fr::from(x)
 }
 
-/// Account `i`'s key: 0 the payee, 1 the tax account, 2 the fee payee, 3 another account, 9 the auditor.
+/// Account `i`'s key: 0 the payee, 1 the tax account, 2 the fee payee, 3 another account, 8 the second auditor, 9 the auditor.
 fn key(i: u64) -> G1Affine {
     (G1Affine::generator() * f(0x7ec0 + i)).into_affine()
+}
+
+/// The second auditor with its UA, or none.
+fn second_of(on: bool) -> Option<(G1Affine, [u8; 32])> {
+    on.then(|| (key(8), zether_ua(&key(8))))
 }
 
 fn with_parties(b: Block, fee_leg: bool) -> Block {
@@ -72,16 +77,24 @@ fn words_json(b: &Block) -> Value {
 }
 
 fn credit_json(c: &TaxCredit) -> Value {
-    json!({"dW": g1(&c.d_w), "cCpW": g1(&c.ccp_w), "legs": c.legs.iter().map(|l| {
+    let mut v = json!({"dW": g1(&c.d_w), "cCpW": g1(&c.ccp_w), "legs": c.legs.iter().map(|l| {
         json!({"c": g1(&l.c), "cA": g1(&l.c_a), "dA": g1(&l.d_a), "V": g1(&l.v)})
-    }).collect::<Vec<_>>()})
+    }).collect::<Vec<_>>()});
+    if let Some(p) = &c.c_a2 {
+        v["legs"][0]["cA2"] = json!(g1(p));
+    }
+    v
 }
 
 fn sigma_json(s: &TaxSigma) -> Value {
-    json!({"a1": g1(&s.a1), "a5": g1(&s.a5), "legs": s.legs.iter().map(|l| {
+    let mut v = json!({"a1": g1(&s.a1), "a5": g1(&s.a5), "legs": s.legs.iter().map(|l| {
         json!({"a2": g1(&l.a2), "a3": g1(&l.a3), "a4": g1(&l.a4), "a6": g1(&l.a6), "zV": fr(&l.z_v), "zT": fr(&l.z_t),
             "zG": fr(&l.z_g)})
-    }).collect::<Vec<_>>(), "zS": fr(&s.z_s), "zR0": fr(&s.z_r0), "zR1": fr(&s.z_r1)})
+    }).collect::<Vec<_>>(), "zS": fr(&s.z_s), "zR0": fr(&s.z_r0), "zR1": fr(&s.z_r1)});
+    if let Some(p) = &s.a7 {
+        v["a7"] = json!(g1(p));
+    }
+    v
 }
 
 fn pok_json(p: &OpeningPok) -> Value {
@@ -109,9 +122,19 @@ pub fn reference() -> PayRef {
 
 type Pair<'a> = &'a dyn Fn(u8) -> Result<(ProvingKey, VerifyingKey), String>;
 
+/// `aud2_tax_proofs.json`: the taxed payout with a second auditor (SAU-0014) under circuits 9 and 12, with and without the state's
+/// copies and the fee leg; its key is account 8's.
+pub fn second_proofs(pair: Pair) -> Result<Value, String> {
+    proofs_of(pair, true)
+}
+
 /// `tax_proofs.json`: each tax mode and fee mode of ZTX-0013's table with and without the auditor copies, on circuit 9
 /// (`LINEAGE` with the auditor link) and 12 (`CREATOR`) in turn, with both envelopes, the payee's alone and none in turn.
 pub fn proofs(pair: Pair) -> Result<Value, String> {
+    proofs_of(pair, false)
+}
+
+fn proofs_of(pair: Pair, second: bool) -> Result<Value, String> {
     let e = |x: SigmaError| format!("{x:?}");
     let keys = [(9u8, pair(9)?), (12, pair(12)?)];
     let taxes = [
@@ -133,8 +156,14 @@ pub fn proofs(pair: Pair) -> Result<Value, String> {
     });
     let m = reference();
     let mut rows = vec![];
-    for (i, (tax, (lo, floor, hi, cap), t)) in taxes.into_iter().enumerate() {
-        for (j, (fee, words, amount)) in fees.into_iter().enumerate() {
+    // with a second auditor the exact tax alone, with and without the fee leg: its part does not read the terms
+    let (taxes, fees) = if second {
+        (&taxes[..1], &fees[..2])
+    } else {
+        (&taxes[..], &fees[..])
+    };
+    for (i, &(tax, (lo, floor, hi, cap), t)) in taxes.iter().enumerate() {
+        for (j, &(fee, words, amount)) in fees.iter().enumerate() {
             for copies in [false, true] {
                 let n = rows.len();
                 let (id, (pk, vk)) = &keys[(i + j + usize::from(copies)) % 2];
@@ -166,6 +195,7 @@ pub fn proofs(pair: Pair) -> Result<Value, String> {
                     y_a: Some(key(9)),
                     key_epoch: 3,
                     credit_copies: copies,
+                    second: second_of(second),
                 };
                 let envelopes = &all[..[2, 1, 0][n % 3]];
                 let split = [400, t, amount];
@@ -249,6 +279,10 @@ fn proof_json(
             "feeLeg": st.block.fee_leg(), "auditorOn": st.credit_copies, "envelopePayee": has(Role::Payee),
             "envelopeTax": has(Role::TaxAccount), "envelopeData": hx(&data)}},
     });
+    if let Some((y_c, ua)) = &st.second {
+        row["secondAuditorKey"] = json!(g1(y_c));
+        row["args"]["secondAuditorUA"] = json!(hx(ua));
+    }
     if let Some(l) = &o.link {
         row["auditorLink"] = json!({"cA": g1(&l.c_a), "dA": g1(&l.d_a), "cCp": g1(&l.ccp), "a1": g1(&l.a1),
             "a2": g1(&l.a2), "a3": g1(&l.a3), "zL": fr(&l.z_l), "zT": fr(&l.z_t), "zR0": fr(&l.z_r0),
@@ -267,14 +301,20 @@ fn parties(fee_leg: bool, copies: bool, bases: cp::Bases) -> Parties {
             .collect(),
         y_a: copies.then(|| key(9)),
         key_epoch: 3,
+        second: None,
         bases,
     }
 }
 
 fn link_json(p: &Parties, b: &Block, o: &Proof) -> Value {
-    json!({"keys": p.legs.iter().map(|l| g1(&l.0)).collect::<Vec<_>>(), "auditorKey": p.y_a.as_ref().map(g1),
+    let mut v = json!({"keys": p.legs.iter().map(|l| g1(&l.0)).collect::<Vec<_>>(), "auditorKey": p.y_a.as_ref().map(g1),
         "keyEpoch": p.key_epoch, "words": words_json(b), "credit": credit_json(&o.credit), "sigma": sigma_json(&o.sigma),
-        "rangeProofs": hx(&o.ranges)})
+        "rangeProofs": hx(&o.ranges)});
+    if let Some((y_c, ua)) = &p.second {
+        v["secondAuditorKey"] = json!(g1(y_c));
+        v["secondAuditorUA"] = json!(hx(ua));
+    }
+    v
 }
 
 struct Negatives {
@@ -653,6 +693,15 @@ pub fn negatives(bases: cp::Bases) -> Result<Value, String> {
 /// `tax_pool_transcript.json`: the link's transcript for two and three legs with and without the copies, and the merged check's
 /// weight. The bases are hashed to the curve here, so no key is made (the wasm32 smoke makes the same rows).
 pub fn transcripts() -> Result<Value, String> {
+    transcripts_as(false)
+}
+
+/// `aud2_tax_transcript.json`: the same forms with a second auditor (SAU-0014), each equation's fold weight beside `ρ`.
+pub fn second_transcripts() -> Result<Value, String> {
+    transcripts_as(true)
+}
+
+fn transcripts_as(second: bool) -> Result<Value, String> {
     let base = |i: u8| {
         let p = zether_prover::curve::hash_to_g1_bls(&[i], b"zether-pool tax vectors");
         let b = zether_prover::curve::encode_point::<zether_prover::curve::Bls12381>(&p);
@@ -662,7 +711,10 @@ pub fn transcripts() -> Result<Value, String> {
     let mut rows = vec![];
     for fee_leg in [false, true] {
         for copies in [false, true] {
-            let p = parties(fee_leg, copies, bases);
+            let p = Parties {
+                second: second_of(second),
+                ..parties(fee_leg, copies, bases)
+            };
             let b = with_parties(
                 Block {
                     tax_rate_lo: 100_000,
@@ -685,6 +737,17 @@ pub fn transcripts() -> Result<Value, String> {
                 row["copies"] = json!(copies);
                 row["transcript"] = record_json(&link::record(&p, &DIGEST, &o.credit, &o.sigma));
                 row["foldRho"] = json!(hx(&rho));
+                if second {
+                    let rho = Fr::from_be_bytes_mod_order(&rho);
+                    let mut w = Fr::one();
+                    let order = link::order(&p, &DIGEST, &o.credit, &o.sigma)?;
+                    let weight = |(eq, leg)| {
+                        let row = json!({"eq": format!("{eq:?}"), "leg": leg, "weight": fr(&w)});
+                        w *= rho;
+                        row
+                    };
+                    row["foldWeights"] = order.into_iter().map(weight).collect();
+                }
                 Ok(row)
             };
             rows.push(run().map_err(|e| format!("{e:?}"))?);
@@ -693,5 +756,183 @@ pub fn transcripts() -> Result<Value, String> {
     let (b1, b2, b3) = bases;
     Ok(
         json!({"domain": domain_json(), "digest": hx(&DIGEST), "bases": g1s(&[b1, b2, b3]), "rows": rows}),
+    )
+}
+
+// ---- the second auditor (SAU-0014) ----
+
+/// `aud2_tax_negative.json`: links with a second auditor and their range proofs over a fixed digest, as [`negatives`].
+pub fn second_negatives(bases: cp::Bases) -> Result<Value, String> {
+    let mut g = Negatives {
+        bases,
+        rows: vec![],
+    };
+    let block = |fee_leg| {
+        with_parties(
+            Block {
+                tax_rate_hi: PPM,
+                tax_cap: MAX,
+                ..Block::default()
+            },
+            fee_leg,
+        )
+    };
+    let with = |fee_leg, copies| Parties {
+        second: second_of(true),
+        ..parties(fee_leg, copies, bases)
+    };
+    let v = vec![f(1_000), f(100), f(10)];
+    let w: Fr = v.iter().sum();
+    let (on, off) = (with(true, true), with(true, false));
+    let (both, alone) = ("both auditors", "C alone");
+    g.good(both, &on, &block(true), &v)?;
+    g.good(alone, &off, &block(true), &v)?;
+    g.good(
+        "C alone, two legs",
+        &with(false, false),
+        &block(false),
+        &v[..2],
+    )?;
+    let case = |id, of, p: &Parties| Case {
+        id,
+        of,
+        parties: p.clone(),
+        block: block(true),
+        v: v.clone(),
+        w,
+        forge: TaxForge::default(),
+        edit: None,
+        want: SigmaError::BadTaxSigma,
+        skip: None,
+    };
+    // every line, its point made for another value before the challenge; L3 of leg 0 without the state's copies is the one line
+    // that holds dA_0 to the randomness of the second auditor's copy
+    for (id, of, p, eq, leg) in [
+        ("L1", both, &on, TaxEq::L1, 0),
+        ("L2, leg 0", both, &on, TaxEq::L2, 0),
+        ("L3, leg 0", both, &on, TaxEq::L3, 0),
+        ("L3, leg 2", both, &on, TaxEq::L3, 2),
+        ("L4, leg 0", both, &on, TaxEq::L4, 0),
+        ("L6, leg 1", both, &on, TaxEq::L6, 1),
+        ("L7: cA2 of another amount", both, &on, TaxEq::L7, 0),
+        (
+            "L7: cA2 of another amount, C alone",
+            alone,
+            &off,
+            TaxEq::L7,
+            0,
+        ),
+        (
+            "L3: dA of another randomness, C alone",
+            alone,
+            &off,
+            TaxEq::L3,
+            0,
+        ),
+    ] {
+        g.bad(Case {
+            forge: TaxForge {
+                bump: Some((eq, leg)),
+                ..TaxForge::default()
+            },
+            skip: Some(TaxSkip {
+                eq: Some(eq),
+                ..TaxSkip::default()
+            }),
+            ..case(id, of, p)
+        })?;
+    }
+    g.bad(Case {
+        w: w + Fr::one(),
+        skip: Some(TaxSkip {
+            eq: Some(TaxEq::L5),
+            ..TaxSkip::default()
+        }),
+        ..case("L5: the legs sum to w - 1", alone, &off)
+    })?;
+    g.bad(Case {
+        w: v[0],
+        forge: TaxForge {
+            l5_leg0: true,
+            ..TaxForge::default()
+        },
+        skip: Some(TaxSkip {
+            l5_leg0: true,
+            ..TaxSkip::default()
+        }),
+        ..case("L5: leg 0 alone is w", both, &on)
+    })?;
+    // the second auditor's key is no party's
+    for (id, i) in [
+        ("Y_c is the payee's key", 0u64),
+        ("Y_c is the tax account's key", 1),
+        ("Y_c is the fee payee's key", 2),
+        ("Y_c is the auditor's key", 9),
+    ] {
+        let p = Parties {
+            second: Some((key(i), zether_ua(&key(i)))),
+            ..on.clone()
+        };
+        g.bad(Case {
+            forge: TaxForge {
+                unchecked: true,
+                ..TaxForge::default()
+            },
+            skip: Some(TaxSkip {
+                equal_keys: true,
+                ..TaxSkip::default()
+            }),
+            ..case(id, both, &p)
+        })?;
+    }
+    // the points, and what the state's copies leave behind
+    type Edit = fn(&mut Proof);
+    let edits: [(&str, SigmaError, Edit); 9] = [
+        ("cA2 is O", SigmaError::BadCredit, |o| {
+            o.credit.c_a2 = Some(G1Affine::zero())
+        }),
+        ("dA of leg 0 is O", SigmaError::BadCredit, |o| {
+            o.credit.legs[0].d_a = G1Affine::zero()
+        }),
+        ("a3 of leg 0 is O", SigmaError::BadTaxSigma, |o| {
+            o.sigma.legs[0].a3 = G1Affine::zero()
+        }),
+        ("a7 is O", SigmaError::BadTaxSigma, |o| {
+            o.sigma.a7 = Some(G1Affine::zero())
+        }),
+        (
+            "cA of leg 0 without the auditor",
+            SigmaError::BadTaxSigma,
+            |o| o.credit.legs[0].c_a = G1Affine::generator(),
+        ),
+        (
+            "a4 of leg 0 without the auditor",
+            SigmaError::BadTaxSigma,
+            |o| o.sigma.legs[0].a4 = G1Affine::generator(),
+        ),
+        (
+            "dA of leg 1 without the auditor",
+            SigmaError::BadTaxSigma,
+            |o| o.credit.legs[1].d_a = G1Affine::generator(),
+        ),
+        (
+            "zT of leg 1 without the auditor",
+            SigmaError::BadTaxSigma,
+            |o| o.sigma.legs[1].z_t = Fr::one(),
+        ),
+        ("a7 changed", SigmaError::BadTaxSigma, |o| {
+            o.sigma.a7 = Some(G1Affine::generator())
+        }),
+    ];
+    for (id, want, edit) in edits {
+        g.bad(Case {
+            edit: Some(edit),
+            want,
+            ..case(id, alone, &off)
+        })?;
+    }
+    let (b1, b2, b3) = g.bases;
+    Ok(
+        json!({"domain": domain_json(), "digest": hx(&DIGEST), "bases": g1s(&[b1, b2, b3]), "rows": g.rows}),
     )
 }

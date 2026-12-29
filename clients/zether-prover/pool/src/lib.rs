@@ -66,6 +66,13 @@ mod wasm {
         Ok(crate::tax_kat::transcripts()?.to_string())
     }
 
+    /// Test only (`test-hooks`): `aud2_tax_transcript.json`'s rows on wasm32, as [`tax_pool_transcripts_js`] (SAU-0014).
+    #[cfg(feature = "test-hooks")]
+    #[wasm_bindgen(js_name = secondTaxPoolTranscripts)]
+    pub fn second_tax_pool_transcripts_js() -> Result<String, String> {
+        Ok(crate::tax_kat::second_transcripts()?.to_string())
+    }
+
     /// Test only (`test-hooks`): the prove-cost harness's case on wasm32 (`smoke/bench.cjs`; ZAP-0034): one circuit's
     /// keys, a proof by the product entry from fresh randomness, and the last proof verified here with its bytes
     /// `[public, cCp, proof]` as hex, for the native check (`zether-pool-bench --check`).

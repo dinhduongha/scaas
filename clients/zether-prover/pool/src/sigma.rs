@@ -1019,19 +1019,27 @@ pub struct SecondAuditor {
 }
 
 impl SecondAuditor {
-    /// SAU-0011: a key, its word's, and neither a party's nor the state's auditor's.
-    pub(crate) fn check(&self, parties: &[G1Affine]) -> Result<(), SigmaError> {
-        key_ok(&self.y_c, "Y_c: O or off the subgroup")?;
-        if zether_ua(&self.y_c) != self.ua {
-            return Err(SigmaError::Input("secondAuditorUA: not the UA of Y_c"));
-        }
-        if parties.contains(&self.y_c) {
-            return Err(SigmaError::Input(
-                "SecondAuditorAsParty: Y_c is a party's or the state's auditor's key",
-            ));
-        }
-        Ok(())
+    fn check(&self, parties: &[G1Affine]) -> Result<(), SigmaError> {
+        second_key(&self.y_c, &self.ua, parties)
     }
+}
+
+/// SAU-0011: the second auditor's key is a key, its word's, and neither a party's nor the state's auditor's.
+pub(crate) fn second_key(
+    y_c: &G1Affine,
+    ua: &[u8; 32],
+    parties: &[G1Affine],
+) -> Result<(), SigmaError> {
+    key_ok(y_c, "Y_c: O or off the subgroup")?;
+    if zether_ua(y_c) != *ua {
+        return Err(SigmaError::Input("secondAuditorUA: not the UA of Y_c"));
+    }
+    if parties.contains(y_c) {
+        return Err(SigmaError::Input(
+            "SecondAuditorAsParty: Y_c is a party's or the state's auditor's key",
+        ));
+    }
+    Ok(())
 }
 
 /// What a second auditor adds to the credit and its Σ link (SAU-0013): `cWa2 = w·G + t_w·Y_c`, `a6 = k_w·G + k_t·Y_c`. With it

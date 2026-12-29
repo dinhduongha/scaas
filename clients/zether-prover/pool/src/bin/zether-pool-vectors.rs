@@ -2087,6 +2087,7 @@ fn taxes(check: bool, dir: &Path, file: &TaxFile, k: &Keys) -> Result<(), String
             },
             key_epoch: num(r, "keyEpoch")?,
             credit_copies: r["copies"].as_bool().ok_or("copies")?,
+            second: None,
         };
         let split = [num(r, "net")?, num(r, "tax")?, num(r, "relayFee")?];
         let wit = WithdrawWit {
@@ -2305,8 +2306,9 @@ fn second_opening(
     )
 }
 
-/// The second auditor's files (plan 2026-12-27-second-auditor, Z3), over the test string's built keys: hidden withdraws with
-/// one (SAU-0013), each row judged by the reference verifier. They read no file of the directory.
+/// The second auditor's files (plan 2026-12-27-second-auditor, Z3, Z3t), over the test string's built keys: hidden withdraws with
+/// one (SAU-0013), then the taxed ones (SAU-0014, `tax_kat`), each row judged by the reference verifier. They read no file of the
+/// directory.
 fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
     const X_C: u64 = 0xc0c0;
     const PAY_ID: [u8; 32] = [0x5a; 32];
@@ -2551,8 +2553,40 @@ fn second(check: bool, dir: &Path, k: &Keys) -> Result<(), String> {
     put_file(check, dir, "aud2_credit_negative.json", "aud2",
         "SAU-0013, SAU-0033: refused hidden withdraws with a second auditor, circuit 8; refusedAt names the one line of the credit's link whose absence takes the row, refusedBy the reference verifier's answer; a row of a wrong value is proved with that value in the credit before the challenge.",
         json!({"srs": SRS, "rows": bad}))?;
+    let bases = keys[&8].1.cp_bases()[0];
+    // account 8 opens leg 0's `N` from what the token stores
+    let mut proofs = tax_kat::second_proofs(&|id| k.pair(id))?;
+    for row in proofs["rows"].as_array_mut().ok_or("the rows")? {
+        let bytes = |v: &Value| {
+            let v = v.as_str().and_then(|v| v.strip_prefix("0x"));
+            hex::decode(v.unwrap_or("-")).map_err(|x| x.to_string())
+        };
+        let nf = bytes(&row["args"]["nullifier"])?.try_into();
+        let nf = nf.map_err(|_| "a nullifier")?;
+        let record = bytes(&row["stored"]["creditRecord"])?;
+        row["opening"] = second_opening(&domain(), nf, &record, 0x7ec8, 400, 0x60)?;
+    }
+    for (name, comment, body) in [
+        (
+            "aud2_tax_transcript.json",
+            "SAU-0014: the taxed credit's transcript with a second auditor (init SCAAS-ZETHER-POOL-TAXCREDIT-AUD2-V1), the state after each absorb, e, the fold's rho and every equation's weight in the merged check, with and without the state's copies.",
+            tax_kat::second_transcripts()?,
+        ),
+        (
+            "aud2_tax_negative.json",
+            "SAU-0014: the taxed credit's link and range proofs with a second auditor over a fixed digest; a row with refused is one change of the row it names in of.",
+            tax_kat::second_negatives(bases)?,
+        ),
+        (
+            "aud2_tax_proofs.json",
+            "SAU-0014, SAU-0039, SAU-0050: taxed withdraws with a second auditor over the INSECURE test string, circuits 9 and 12 under their built keys, what each stores, and the opening of kind 4 by which account 8 proves N off chain. Test secrets only.",
+            proofs,
+        ),
+    ] {
+        put_file(check, dir, name, "aud2", comment, body)?;
+    }
     println!(
-        "zether-pool second auditor's vectors: 2 files {}",
+        "zether-pool second auditor's vectors: 5 files {}",
         if check { "current" } else { "written" }
     );
     Ok(())

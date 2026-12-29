@@ -1713,7 +1713,7 @@ jobs:
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- integrated --check
           # Zether taxed payment, Task P4: the taxed withdraw's rows (tax_proofs.json, tax_negative.json, tax_pool_transcript.json)
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- tax --check
-          # second auditor, Task Z3: the hidden withdraw's credit with a copy for C (aud2_credit.json, aud2_credit_negative.json)
+          # second auditor, Tasks Z3 and Z3t: the hidden and the taxed withdraw's credit with a copy for C (aud2_credit*.json, aud2_tax_*.json)
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- aud2 --check
           # Tasks P6 to P9: the taxed rows bound to the entry (tax-plain-entries.json, tax-entries.json, tax-gas-entries.json)
           cargo run --locked --release --features test-hooks --bin zether-pool-vectors -- tax-plains --check

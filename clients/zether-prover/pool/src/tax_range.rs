@@ -159,7 +159,7 @@ pub mod ranged {
         let r = (Fr::rand(&mut rng), Fr::rand(&mut rng));
         let ccp = crate::plonk::cp::commit(w, r.0, r.1, &p.bases);
         let v = Zeroizing::new(v.to_vec());
-        let x = LinkSecrets::draw(v, p.y_a.is_some(), &mut rng, &mut tr, forge);
+        let x = LinkSecrets::draw(v, p.t_legs(), &mut rng, &mut tr, forge);
         let credit = x.credit(p, ccp, forge);
         let (sigma, state) = prove_link(p, digest, &credit, &x, r, &mut rng, &mut tr, forge)?;
         let ranges = prove_ranges(state, digest, block, &x, &mut rng, &mut tr, forge)?;

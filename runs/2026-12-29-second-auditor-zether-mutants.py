@@ -31,7 +31,7 @@ def pool(file, name):
 
 
 TASKS = {}
-ORDER = ["Z1", "Z2", "Z3"]
+ORDER = ["Z1", "Z2", "Z3", "Z3t"]
 DEFS = Path(__file__).parent / "mutants" / "second-auditor-zether"
 for _task in ORDER:
     _path = DEFS / f"{_task}.py"
