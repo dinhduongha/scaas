@@ -1,0 +1,4 @@
+# Z3 mutants at commit a859b3aa1 (name | outcome | test)
+ctx-without-the-second-auditor | killed | cargo test --locked --release --features test-hooks --test aud2_credit -- --exact second_credit_binds_c_and_the_reference
+opening-of-a-record-without-the-copy | killed | cargo test --locked --release --features test-hooks --test aud2_credit -- --exact second_credit_opening
+2 mutants, 2 killed, 0 survived (0 killed elsewhere), 0 not loaded
