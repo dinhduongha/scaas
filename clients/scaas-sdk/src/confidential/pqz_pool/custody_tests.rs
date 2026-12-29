@@ -206,7 +206,11 @@ fn a_cosigner_reads_who_holds_a_deposit() {
         assert_eq!((c.role, c.member, c.payee), (1, Some(hex(&a.id)), None));
         assert_eq!(
             (c.spends, c.recovers, c.ragequits),
-            (Custodian::Member, Custodian::Member, Custodian::Group)
+            (
+                PqzAnonCustodian::Member,
+                PqzAnonCustodian::Member,
+                PqzAnonCustodian::Group
+            )
         );
     }
     for n in ["A/public/X", "A/hidden/X"] {
@@ -215,12 +219,12 @@ fn a_cosigner_reads_who_holds_a_deposit() {
         assert_eq!(c.payee.as_deref(), p["recipient"].as_str());
         assert_eq!(
             (c.spends, c.recovers),
-            (Custodian::Payee, Custodian::Member)
+            (PqzAnonCustodian::Payee, PqzAnonCustodian::Member)
         );
         // the token's mode decides who takes it back without the payee: nobody under `LINEAGE`
-        assert_eq!(c.ragequits, Custodian::Nobody);
+        assert_eq!(c.ragequits, PqzAnonCustodian::Nobody);
         let c = look_in(n, Some(p), &at, false).unwrap();
-        assert_eq!(c.ragequits, Custodian::Group);
+        assert_eq!(c.ragequits, PqzAnonCustodian::Group);
         // the payee shown is part of what is checked: none, another one
         assert_eq!(code(look(n, None, &at)), "CustodyAttestationRefused");
         let mut x = p.clone();
@@ -253,7 +257,7 @@ fn a_request_is_held_to_the_kept_attestation_of_its_version() {
     let kem = &s.record("A/kem")["kemRecord"];
     let k = s.attest(&a, "A/kem");
     let c = check(&s.g, &Asked::KemVersion(kem), &k).unwrap();
-    assert_eq!((c.role, c.ragequits), (2, Custodian::Nobody));
+    assert_eq!((c.role, c.ragequits), (2, PqzAnonCustodian::Nobody));
     assert_eq!(approve_version(&s.g, kem, &k).unwrap(), 1);
     assert_eq!(
         code(approve_version(&s.g, kem, &s.attest(&b, "B/kem"))),

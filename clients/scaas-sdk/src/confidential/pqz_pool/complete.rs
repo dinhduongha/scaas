@@ -15,7 +15,7 @@ use super::public::{finish, line, At, Built, Place};
 use super::scan::{spend_handle, On, PqzAnonScanRequest};
 use crate::confidential::pqz_debit::no_verdict;
 use crate::confidential::Confidential;
-use crate::op::pool_door::listing;
+use crate::op::pool_door::{chosen, reviewed, routed, ConfirmPayerLink, Way};
 use crate::op::state::Row;
 use crate::op::{evm, final_block, hex, unhex, KeyRef, Op, Prepared, NATIVE_EVM};
 use crate::{Sdk, SdkError};
@@ -27,7 +27,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Where an own hidden deposit's step 2 stands, at the app's call.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, Debug)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
+#[cfg_attr(feature = "wasm", derive(serde::Serialize))]
 pub enum PqzAnonStepTwo {
     /// the note is in the pool at a final block: nothing is owed
     Landed,
@@ -35,7 +38,13 @@ pub enum PqzAnonStepTwo {
     /// sent it, it is at the head alone, and a reorganisation may still take it back
     Waits { op: Option<String> },
     /// to be sent
-    Ready { prepared: Arc<Prepared> },
+    Ready {
+        #[cfg_attr(
+            feature = "wasm",
+            serde(serialize_with = "crate::wasm::handle::serialize")
+        )]
+        prepared: Arc<Prepared>,
+    },
 }
 
 /// The SDK's own rows of the pool of `on`.
@@ -93,6 +102,7 @@ async fn complete(
     req: PqzAnonScanRequest,
     no: u64,
     until: u64,
+    sends: Option<Address>,
 ) -> Result<PqzAnonStepTwo, SdkError> {
     // the depositor's PQZ key opens its credit; the entry itself nobody signs
     if req.signer.is_none() {
@@ -147,16 +157,15 @@ async fn complete(
     if early || op.is_some() {
         return Ok(PqzAnonStepTwo::Waits { op });
     }
-    if let Some(f) = super::availability::asked(sdk, &req.chain, at.token, t.offchain).await? {
-        let entry = Entry::DepositComplete;
-        f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
-    }
-    let list = listing(sdk, &req.chain, &at.token, STEP_TWO).await;
+    // the figure step 1's look ahead priced (PQP-0091), before the credit is opened; the deposit waits for a chain that takes it
+    let f = super::availability::asked(sdk, &req.chain, at.token).await?;
+    let entry = Entry::DepositComplete;
+    f.takes((sdk, &chain_profile), &t.modes(false), entry, 0)?;
     let reads = Op::reads(sdk, &req.chain, "pqz", &signer, None)
         .await?
         .with_quote(sdk, &req.chain, &signer, at.token)
-        .await?
-        .with_listing(list);
+        .await?;
+    let reads = routed(sdk, reads, (&req.chain, &at.token, STEP_TWO), sends).await?;
     super::public::room(sdk, 1).await?;
     // --- no read from here (CLI-SDK-0010) ---
     let (words, key) = w.step_one(no).await?;
@@ -186,6 +195,18 @@ async fn complete(
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let (note_in, leaf) = (of("noteIn")?, of("leaf")?);
     let leaf = unhex(leaf.as_str().ok_or(SdkError::Internal)?)?;
+    let mut review = vec![
+        line("deposit", &no.to_string()),
+        line(
+            "reveals",
+            "that the deposit's note is made, never its amount",
+        ),
+    ];
+    if let Some(a) = sends {
+        review.extend(Way::Own(a).lines(
+            "this account sends it: the chain shows it beside that deposit, and so its depositor, for good",
+        ));
+    }
     let prepared = finish(Built {
         at: &at,
         name: "PqzPoolNoteIn",
@@ -195,13 +216,7 @@ async fn complete(
         signer,
         kind: NATIVE_EVM,
         reads,
-        review: vec![
-            line("deposit", &no.to_string()),
-            line(
-                "reveals",
-                "that the deposit's note is made, never its amount",
-            ),
-        ],
+        review,
         ends: Ends::StepTwo {
             deposit_no: no,
             leaf,
@@ -213,6 +228,7 @@ async fn complete(
         place: place(&rows, &on, no, &commitment),
         verdict: verdict(&t, &built)?,
     })?;
+    let prepared = reviewed(sdk, prepared).await?;
     Ok(PqzAnonStepTwo::Ready { prepared })
 }
 
@@ -230,7 +246,6 @@ fn verdict(t: &super::public::Terms, _built: &Value) -> Result<Option<Value>, Sd
     }
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// Prepares step 2 of the own hidden deposit `deposit_no` (PQP-0091): the transaction that makes the note, by itself, at any later time
     /// and on any install of the wallet. `req` is a scan's, its `signer` the depositor's key; scan first. It is called again until the
@@ -238,16 +253,22 @@ impl Confidential {
     /// `Argument`: no signer, a deposit that is not this UA's hidden one in the last scan, or one whose credit does not open and encrypt
     /// again as its own; `SignerPathUnconfigured`: an `OFFCHAIN` token none of whose verifier's signers the chain profile names an
     /// endpoint for; `NoFittingPath`: those it reaches are below the threshold, or the chain takes no verdict of theirs, both told
-    /// before the credit is opened; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet.
+    /// before the credit is opened; `GasAboveTxCap`: its transaction is above a cap of the chain, told there too, the step still owed; `PqzOpeningUnsupported`: a token whose step 1 has no such read yet. It goes to the gateways that list
+    /// the entry, or from the user's own `own_account` once `own_link` names it (PQP-0093 "The own account"; `ConfirmationMissing`:
+    /// nothing read), a choice of this call alone; `SubmitPathNone`, nothing proved: no gateway lists it and no account is named. The
+    /// deposit loses nothing by a refusal: a step 2 has no deadline.
     pub async fn pqz_anon_deposit_complete(
         &self,
         req: PqzAnonScanRequest,
         deposit_no: u64,
         valid_until_block: u64,
+        own_account: Option<String>,
+        own_link: Option<ConfirmPayerLink>,
     ) -> Result<PqzAnonStepTwo, SdkError> {
+        let own = chosen(own_account.as_ref(), own_link.as_ref())?;
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { complete(&sdk, req, deposit_no, valid_until_block).await })
+            .spawn(async move { complete(&sdk, req, deposit_no, valid_until_block, own).await })
             .await
     }
 }

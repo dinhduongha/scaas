@@ -504,7 +504,7 @@ fn a_revision_names_its_operation_and_its_way_on() {
 }
 
 /// The value under the key `k` anywhere in `v`.
-fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
+pub fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
     match v {
         Value::Object(m) => m.get(k).or_else(|| m.values().find_map(|x| found(x, k))),
         Value::Array(a) => a.iter().find_map(|x| found(x, k)),
@@ -514,7 +514,7 @@ fn found<'a>(v: &'a Value, k: &str) -> Option<&'a Value> {
 
 /// ZAP-0059 "The own account": the confirmation of the account that sends is never an input, nor its field where `--path` names it: no
 /// such flag is listed, and one given, alone or in the request's JSON, is `Argument` by its name. `--own-account` is listed where the
-/// request carries the choice.
+/// request carries the choice; a PQZ hidden deposit names it by its key.
 #[test]
 fn the_accounts_confirmation_is_no_input() {
     let w = World::with("own-flag", |_| ());
@@ -536,6 +536,8 @@ fn the_accounts_confirmation_is_no_input() {
             false,
         ),
         ("admin zether-anon-set-asp-root", "own_account", false),
+        ("confidential pqz-anon-deposit-hidden", "own_link", false),
+        ("confidential pqz-anon-ragequit", "own_link", true),
     ] {
         assert!(!flags(cmd).contains(no), "{cmd} lists {no}");
         assert_eq!(flags(cmd).contains("own_account"), yes, "{cmd}");

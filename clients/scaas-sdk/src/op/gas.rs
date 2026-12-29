@@ -307,21 +307,35 @@ fn data_dependent_row(kind: &str) -> bool {
         .is_some_and(|k| DATA_DEPENDENT.contains(&k))
 }
 
-/// The P-256 kind whose own check a registry write's base row `kind` holds: what a caller of [`registry_gas`] reads the
-/// verifier's path for ([`crate::line::precompiled`]).
-pub(crate) fn p256_row(kind: &str) -> Option<u16> {
-    let of = |k: &u16| kind.ends_with(&format!("-{k:#06x}"));
-    crate::line::P256.into_iter().find(of)
+/// The software path of the kinds whose registry writes are measured on their precompile, each with a second row on this path: a
+/// P-256 kind and ML-DSA-87. ML-DSA-44's and -65's one row is the cached path's, the dearer.
+fn twin_path(kind: u16) -> Option<&'static str> {
+    match kind {
+        0x0100 | 0x0101 => Some(crate::config::GAS_SOLIDITY_PATH),
+        0x0134 => Some(CACHE_PATH),
+        _ => None,
+    }
 }
 
-/// The name of the base row `(entry, kind)` on its verifier's path: a row that holds a P-256 check ([`p256_row`]) is, on Solidity,
-/// the chain's own `<kind>-solidity`, else the chain's own of no path, as measured there, else a table's `<kind>-solidity`.
+/// The kind of two paths ([`twin_path`]) whose own check a registry write's base row `kind` holds: what a caller of
+/// [`registry_gas`] reads the verifier's path for ([`crate::line::precompiled`]).
+pub(crate) fn twin_row(kind: &str) -> Option<u16> {
+    let k = u16::from_str_radix(kind.rsplit_once("-0x")?.1, 16).ok()?;
+    twin_path(k).map(|_| k)
+}
+
+/// The name of the base row `(entry, kind)` on its verifier's path: a row that holds a check of a kind of two paths
+/// ([`twin_row`]) is, in software, the chain's own `<kind>-<path>`, else the chain's own of no path, as measured there, else a table's
+/// `<kind>-<path>`.
 fn kind_on_path(chain: &GasRows, entry: &str, kind: &str, precompiled: &[u16]) -> String {
     let own = |kind: &str| chain.base.iter().any(|b| b.key() == (entry, kind, true));
-    let soft = format!("{kind}-{}", crate::config::GAS_SOLIDITY_PATH);
-    match p256_row(kind) {
-        Some(k) if !precompiled.contains(&k) && (own(&soft) || !own(kind)) => soft,
-        _ => kind.to_owned(),
+    let Some(k) = twin_row(kind).filter(|k| !precompiled.contains(k)) else {
+        return kind.to_owned();
+    };
+    let soft = format!("{kind}-{}", twin_path(k).unwrap_or_default());
+    match own(&soft) || !own(kind) {
+        true => soft,
+        false => kind.to_owned(),
     }
 }
 
@@ -689,6 +703,29 @@ pub(crate) fn signature_gas(
     )
 }
 
+/// The verify part of an `msig` whose `slots` sign, as [`signature_gas`]'s of one key ([`msig_part`]); `None`: no slot, or no row for
+/// one.
+#[cfg(feature = "pqz")]
+pub(crate) fn msig_gas(
+    chain: &GasRows,
+    opt_in: &[String],
+    tables: &[GasTable],
+    slots: &[u16],
+    registry: Option<&str>,
+    precompiled: &[u16],
+) -> Option<((u64, u64), GasFrom)> {
+    let uncounted = std::cell::Cell::new(false);
+    msig_part(
+        chain,
+        opt_in,
+        tables,
+        slots,
+        registry,
+        precompiled,
+        &uncounted,
+    )
+}
+
 /// The entries that check a statement of the holder beside its envelope's signature, each by the same key (CLI-SDK-0009's second
 /// Change of 2026-12-27, read from the contracts: `pqzAuth`): `Some(true)` where the unsigned calldata has the statement's
 /// signature already, `Some(false)` where it does not. A row of theirs, a table's or a chain profile's, holds neither check.
@@ -711,12 +748,16 @@ pub(crate) fn statement(entry: &str, kind: &str) -> Option<bool> {
 }
 
 /// What the signer's signatures add, from one check of its key and the bytes of one signature: the envelope's, and its own
-/// `statement`'s ([`statement`]).
-pub(crate) fn own_checks((gas, bytes): (u64, u64), statement: Option<bool>) -> (u64, u64) {
+/// `statement`'s ([`statement`]). An `msig`'s members sign both once the call is prepared: its unsigned calldata has neither.
+pub(crate) fn own_checks(
+    signer: u16,
+    (gas, bytes): (u64, u64),
+    statement: Option<bool>,
+) -> (u64, u64) {
     match statement {
         None => (gas, bytes),
-        Some(true) => (gas.saturating_mul(2), bytes),
-        Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2)),
+        Some(true) if signer != MSIG => (gas.saturating_mul(2), bytes),
+        Some(_) => (gas.saturating_mul(2), bytes.saturating_mul(2)),
     }
 }
 
@@ -899,7 +940,7 @@ fn lookup_in(
         (Some(((total, regular), base)), Some(((v, sig_bytes), verify)), Some(s)) => {
             let inner = if execute { app } else { Some(0) };
             inner.map(|inner| {
-                let (own, sig_bytes) = own_checks((v, sig_bytes), op.statement);
+                let (own, sig_bytes) = own_checks(signer, (v, sig_bytes), op.statement);
                 let checks = own.saturating_add(s).saturating_add(inner);
                 Execution {
                     total: total.saturating_add(checks),
@@ -1351,7 +1392,7 @@ pub(crate) fn counted_bytes(
             let own = sig_bytes(chain, opt_in, tables, signer, registry, precompiled);
             let of = msig_bytes(chain, opt_in, tables, slots, registry, precompiled);
             let one = own.unwrap_or(0).saturating_add(of.unwrap_or(0));
-            own_checks((0, one), statement).1
+            own_checks(signer, (0, one), statement).1
         }
         _ => 0,
     };
@@ -2858,6 +2899,10 @@ mod tests {
             );
             assert_eq!(n, 1_000 + bytes * 3_328, "{entry}: counted");
         }
+        // an `msig`'s members sign the statement after the call is prepared too
+        let two = Some(true);
+        assert_eq!(own_checks(MLDSA65, (5, 7), two), (10, 7));
+        assert_eq!(own_checks(MSIG, (5, 7), two), (10, 14));
         // a Zether entry of the same name has no such statement
         assert_eq!(statement("mtxConfidentialTransferSingle", "zether"), None);
         assert_eq!(
@@ -4543,11 +4588,14 @@ mod tests {
         };
         let by = |signer, slots: &[u16]| of(signer, slots, None);
         assert_eq!(by(MSIG, &[1, 1]), 1_000 + 32 + 2 * (192 + 96));
-        // a debit's statement is signed by the same slots: twice, once where the unsigned calldata has it already
+        // a statement is signed by the same slots, after the call is prepared: twice, whatever a single key's calldata has
         let two = 2 * (32 + 2 * (192 + 96));
         assert_eq!(of(MSIG, &[1, 1], Some(false)), 1_000 + two);
-        assert_eq!(of(MSIG, &[1, 1], Some(true)), 1_000 + two / 2);
+        assert_eq!(of(MSIG, &[1, 1], Some(true)), 1_000 + two);
         assert_eq!(by(NATIVE_EVM, &[]), 1_000 + 96, "control: another signer");
+        assert_eq!(of(NATIVE_EVM, &[], Some(false)), 1_000 + 2 * 96);
+        let signed = of(NATIVE_EVM, &[], Some(true));
+        assert_eq!(signed, 1_000 + 96, "control: its statement is signed first");
     }
 
     /// bls-multi Task 17: an attached signature of unknown kind may be a `bls12381-multi` group's, whose n the SDK does not read:

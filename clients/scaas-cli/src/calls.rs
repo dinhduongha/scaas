@@ -3,9 +3,12 @@
 //! or one flag per parameter) and what it returns. `tests/cli.rs` holds this table equal to the SDK's public calls both ways,
 //! with [`EXCLUDED`] named and reasoned.
 use crate::flex::Flex;
-use crate::{handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Receive, Withdraw, H};
+use crate::{
+    handle, hexed, js, named, review, unsigned, Cx, Fail, Out, Pool, Receive, Withdraw, H,
+};
 use scaas_sdk::account::*;
 use scaas_sdk::admin::delay::HolderKind;
+use scaas_sdk::admin::pqz_anon::*;
 use scaas_sdk::admin::zether_anon::*;
 use scaas_sdk::admin::*;
 use scaas_sdk::app_core::*;
@@ -41,6 +44,8 @@ use scaas_sdk::vault::{
 use scaas_sdk::wallet::*;
 use scaas_sdk::{GasTable, Sdk, SdkError, SecretBytes};
 use serde_json::{json, Map, Value};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 
 /// SDK calls without a command of their own, each with its reason.
@@ -349,10 +354,27 @@ pub const EXCLUDED: &[(&str, &str)] = &[
         "Sdk::verify_at",
         "test-only (`test-fixtures`): names a fake verifier known once the SDK is open; no program builds it",
     ),
+    (
+        "Confidential::pqz_anon_request_auth",
+        "signs for a submitter that holds step 2 of the user's own deposit, and no command here hands one a step 2 or takes what it kept (the PQZ pool's L6 plan, Task 16)",
+    ),
+    (
+        "Confidential::pqz_anon_replay",
+        "the user's own reread of the pool from its first record: never offered (the PQZ pool's L6 plan, Task 29)",
+    ),
+    (
+        "PqzAnonLinkReview::fields",
+        "shown inside `confidential pqz-anon-link-proof`, before its confirm",
+    ),
+    (
+        "PqzAnonLinkReview::prove",
+        "run inside `confidential pqz-anon-link-proof`, after the confirm on its review",
+    ),
 ];
 
-/// The taxed Zether commands' record inputs: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
-/// that holds a `salt` is refused (the L6 plan's Part E: another user reads the process list).
+/// The record inputs of the taxed commands and of the payments with a `PayMeta`: each also has a file form, `--<name>-file <file>` (`-`: stdin), and an inline value
+/// that holds a `salt` is refused (the L6 plan's Part E: another user reads the process list). So has each record that can hold a pool's
+/// proof, which may be above what one argument carries.
 pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential zether-tax-review", &["payment"]),
     ("confidential prepare-zether-tax-payment", &["payment"]),
@@ -360,6 +382,26 @@ pub const RECORDS: &[(&str, &[&str])] = &[
     ("confidential zether-tax-invoice-check", &["invoice"]),
     ("confidential zether-anon-tax-review", &["req"]),
     ("confidential zether-anon-tax-pay", &["req"]),
+    ("confidential zether-anon-ragequit-sign", &["handoff"]),
+    ("confidential pqz-anon-deposit-hidden", &["group"]),
+    ("confidential pqz-anon-deposit-hidden-propose", &["req"]),
+    ("confidential pqz-anon-custody-attest", &["req"]),
+    ("confidential pqz-anon-custody-check", &["req"]),
+    ("confidential pqz-anon-tax-review", &["req"]),
+    ("confidential pqz-anon-tax-continue", &["req"]),
+    ("confidential pqz-anon-ragequit-sign", &["handoff"]),
+    ("confidential pqz-anon-audit-import", &["item"]),
+    ("confidential prepare-pqz-tax-payment", &["pay"]),
+    ("confidential pqz-tax-fit", &["pay"]),
+    ("confidential pqz-invoice-offer", &["invoice"]),
+    (
+        "confidential pqz-tax-seller-match",
+        &["received", "invoice", "opened"],
+    ),
+    ("wallet prepare-pay", &["meta"]),
+    ("wallet prepare-pay-with-tax", &["meta"]),
+    ("wallet prepare-payee-fee", &["meta"]),
+    ("wallet prepare-pay-under-mandate", &["meta"]),
 ];
 
 /// The fields of a request this program fills itself, never an input (ZAP-0059 "The own account"): the confirmation of the account
@@ -373,6 +415,13 @@ pub const OWN: &[(&str, &[&str])] = &[
     ("confidential zether-anon-ragequit", &["own_account"]),
     ("confidential zether-anon-ragequit-sign", &["own_account"]),
     ("admin zether-anon-set-asp-root", &["own_account"]),
+    ("confidential pqz-anon-deposit-hidden", &["own_link"]),
+    (
+        "confidential pqz-anon-deposit-hidden-propose",
+        &["own_link"],
+    ),
+    ("confidential pqz-anon-ragequit", &["own_link"]),
+    ("confidential pqz-anon-ragequit-sign", &["own_link"]),
 ];
 
 /// The other flags whose value names a payment, or an amount the pool hides.
@@ -387,11 +436,21 @@ const PAYMENT_FLAGS: &[(&str, &[&str])] = &[
         "confidential zether-anon-withdraw-hidden",
         &["amount", "change"],
     ),
+    ("confidential pqz-anon-deposit-hidden", &["amount"]),
+    ("confidential pqz-anon-withdraw", &["amount", "change"]),
+    // a hidden exit states no amount on the chain
+    ("confidential pqz-anon-ragequit", &["value"]),
+    (
+        "confidential prepare-pqz-tax-payment",
+        &["hidden_fee", "reference"],
+    ),
+    ("confidential pqz-tax-fit", &["hidden_fee", "reference"]),
     ("op revise", &["change", "payout"]),
 ];
 
 /// The commands whose answer's type holds an invoice's `salt`: written to a new file (`--out-file <file>`) or, asked for by
-/// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt.
+/// name, to standard output (`--stdout`). Without either: `true`, `Argument`; `false`, printed without the salt. So is the item that
+/// ties whoever hands it over to a withdraw.
 pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-tax-invoice", true),
     ("confidential zether-tax-credits", true),
@@ -405,6 +464,27 @@ pub const SINKS: &[(&str, bool)] = &[
     ("confidential zether-anon-notes", false),
     ("confidential zether-anon-view-scan", false),
     ("confidential zether-anon-view-notes", false),
+    // the same of a PQZ pool: the reference of a taxed payment paid from a note
+    ("confidential pqz-anon-scan", false),
+    ("confidential pqz-anon-notes", false),
+    ("confidential pqz-anon-import-opening", false),
+    ("confidential pqz-anon-view-scan", false),
+    ("confidential pqz-anon-view-notes", false),
+    ("confidential pqz-anon-view-import-opening", false),
+    // a taxed payment's reference, on a token with the opening
+    ("confidential pqz-anon-audit-scan", false),
+    ("confidential pqz-anon-audit-import", false),
+    ("confidential pqz-audit-read", false),
+    ("confidential pqz-tax-received", true),
+    ("confidential pqz-tax-sent", true),
+    // the salt its reference is made with, in its review
+    ("confidential prepare-pqz-tax-payment", false),
+    ("prepared review", false),
+    // the same payment from the pool, reviewed before a proof and again where a value changed
+    ("confidential pqz-anon-tax-review", false),
+    ("confidential pqz-anon-tax-continue", false),
+    ("pqz-anon-tax-review fields", false),
+    ("confidential pqz-anon-link-proof", true),
 ];
 
 fn of(t: &[(&str, &'static [&'static str])], cmd: &str) -> &'static [&'static str] {
@@ -421,9 +501,65 @@ pub fn own(cmd: &str) -> &'static [&'static str] {
     of(OWN, cmd)
 }
 
+/// The input by which command `cmd` takes an account of the user's own as the sender of what it builds for one. `None`: it has none.
+pub fn own_input(cmd: &str) -> Option<&'static str> {
+    match cmd {
+        "confidential pqz-anon-withdraw"
+        | "confidential pqz-anon-withdraw-next"
+        | "confidential pqz-anon-withdraw-owed" => Some("`--by` with the `Own` of its address"),
+        "confidential pqz-anon-tax-review" | "confidential pqz-anon-tax-continue" => {
+            Some("`by` in `--req` with the `Own` of its address")
+        }
+        "confidential pqz-anon-deposit-hidden" => Some("`--payer <its key>` and `--own-steps`"),
+        "confidential pqz-anon-deposit-hidden-propose" => {
+            Some("`payer` (its key) and `own_steps` in `--req`")
+        }
+        "confidential zether-anon-tax-review" | "confidential zether-anon-tax-pay" => {
+            Some("`--req.own-account <its address>`")
+        }
+        "op revise" => Some(
+            "`--own-account <its address>` for a Zether pool's withdraw, `confidential pqz-anon-withdraw-next` with `--by` for a PQZ pool's",
+        ),
+        _ => {
+            let listed = describe(cmd)?.contains(&"own_account") && !own(cmd).contains(&"own_account");
+            listed.then_some("`--own-account <its address>`")
+        }
+    }
+}
+
 /// Whether command `cmd` asks before it signs or sends.
 pub fn confirms(cmd: &str) -> bool {
     CALLS.iter().any(|(c, _, k)| *c == cmd && k.is_some())
+}
+
+const EXPOSURE: Option<&str> = Some("accept_token_key_exposure");
+const EXPOSED: &str = "asks when --accept-token-key-exposure is true";
+
+/// The commands of no confirm class that ask in one case, and what `scaas commands` says of it: the flag that makes the case, or
+/// `None` where a field of the request does.
+const ASKS: &[(&str, Option<&str>, &str)] = &[
+    (
+        "confidential pqz-anon-tax-review",
+        None,
+        "asks when `by` in the request is an account of the user's own",
+    ),
+    ("confidential pqz-anon-audit-scan", EXPOSURE, EXPOSED),
+    ("confidential pqz-anon-audit-import", EXPOSURE, EXPOSED),
+    ("confidential pqz-audit-read", EXPOSURE, EXPOSED),
+];
+
+/// When command `cmd` of no confirm class asks.
+pub fn asks(cmd: &str) -> Option<&'static str> {
+    let row = ASKS.iter().find(|(c, ..)| *c == cmd)?;
+    Some(row.2)
+}
+
+/// Whether command `cmd` with flags `m` may ask, as far as its flags tell: a request not read yet may.
+pub fn may_ask(cmd: &str, m: &Map<String, Value>) -> bool {
+    let no = |v: &Value| *v == Value::Bool(false) || v == "false";
+    let given = |f: &str| m.get(f).is_some_and(|v| !no(v));
+    let case = |(c, f, _): &(&str, Option<&str>, _)| *c == cmd && f.is_none_or(given);
+    confirms(cmd) || ASKS.iter().any(case)
 }
 
 /// The flags of command `cmd` whose value names a payment, which `scaas commands` notes.
@@ -497,7 +633,7 @@ macro_rules! calls {
         /// Runs command `cmd` with flags `m`.
         pub async fn dispatch($cx: &mut Cx, cmd: &str, m: Map<String, Value>) -> Result<Out, Fail> {
             match cmd {
-                $( $cli => args!(m, $args, body!($($class)?; $body)), )*
+                $( $cli => apart(move || async move { args!(m, $args, body!($($class)?; $body)) }).await, )*
                 _ => Err(Fail::cli("UnknownCommand", cmd)),
             }
         }
@@ -512,6 +648,14 @@ macro_rules! calls {
             match cmd { $( $cli => vec![$($($s),*)?], )* _ => vec![] }
         }
     };
+}
+
+/// One command's future, on the heap and made in a frame of its own: a build without optimisation gives `dispatch` a place for each
+/// command's at once, which is more than the main thread's stack.
+fn apart<'a, F: Future<Output = Result<Out, Fail>> + 'a>(
+    f: impl FnOnce() -> F,
+) -> Pin<Box<dyn Future<Output = Result<Out, Fail>> + 'a>> {
+    Box::pin(f())
 }
 
 fn sdk(cx: &Cx) -> Result<Arc<Sdk>, Fail> {
@@ -616,6 +760,8 @@ fn ok() -> Out {
 
 /// The most bytes of an ASP's leaf list: as many 36-byte records as the SDK rebuilds a tree of.
 const ASP_LIST_MAX: u64 = 360_000;
+/// The same count of a PQZ pool's records, whose label is 64 bytes.
+const PQZ_ASP_LIST_MAX: u64 = 680_000;
 
 /// The reference string for a command that proves or checks a proof: the app's one call before its first (ZAP-0078's Change of
 /// 2026-12-22), made here because a command is a process of its own. A session makes it once.
@@ -635,16 +781,17 @@ struct AspFiles {
 }
 
 impl AspFiles {
-    /// `req` with the lists of `files`. A file that cannot be read or is too large is left out alone.
-    fn read(
-        mut req: ZetherAnonScanRequest,
+    /// The lists of `files`, as hex. A file that cannot be read or is too large is left out alone. `named`: the request has lists.
+    fn lists(
+        named: bool,
         files: Option<Vec<String>>,
-    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        max: u64,
+    ) -> Result<(Option<Vec<String>>, AspFiles), Fail> {
         let mut out = AspFiles::default();
         let Some(files) = files else {
-            return Ok((req, out));
+            return Ok((None, out));
         };
-        if req.asp.is_some() {
+        if named {
             return Err(Fail::cli(
                 "Argument",
                 "--asp-file: the request names lists of its own",
@@ -652,7 +799,7 @@ impl AspFiles {
         }
         let mut lists = vec![];
         for f in files {
-            match crate::config::read_bytes(&f, ASP_LIST_MAX) {
+            match crate::config::read_bytes(&f, max) {
                 Ok(b) => {
                     lists.push(crate::hex(&b));
                     out.handed.push(f);
@@ -660,11 +807,31 @@ impl AspFiles {
                 Err(e) => out.refused.push(json!({"file": f, "code": e.code()})),
             }
         }
-        req.asp = Some(ZetherAnonAspLists {
-            limit: ASP_LIST_MAX,
-            lists,
-        });
+        Ok((Some(lists), out))
+    }
+
+    /// `req` with [`Self::lists`] of `files`.
+    fn read(
+        mut req: ZetherAnonScanRequest,
+        files: Option<Vec<String>>,
+    ) -> Result<(ZetherAnonScanRequest, AspFiles), Fail> {
+        let (lists, out) = AspFiles::lists(req.asp.is_some(), files, ASP_LIST_MAX)?;
+        let limit = ASP_LIST_MAX;
+        req.asp = lists
+            .map(|lists| ZetherAnonAspLists { limit, lists })
+            .or(req.asp);
         Ok((req, out))
+    }
+
+    /// `asp`, or [`Self::lists`] of `files`, for a scan of a PQZ pool.
+    fn pqz(
+        asp: Option<PqzAnonAspLists>,
+        files: Option<Vec<String>>,
+    ) -> Result<(Option<PqzAnonAspLists>, AspFiles), Fail> {
+        let (lists, out) = AspFiles::lists(asp.is_some(), files, PQZ_ASP_LIST_MAX)?;
+        let limit = PQZ_ASP_LIST_MAX;
+        let read = lists.map(|lists| PqzAnonAspLists { limit, lists });
+        Ok((read.or(asp), out))
     }
 
     /// [`Self::read`] for the scan of the payment `r`.
@@ -697,26 +864,50 @@ impl AspFiles {
     }
 
     /// The notes as the SDK gives them, each refused list by its file and code, and what an older root means where one is used.
-    fn shown(mut self, notes: &ZetherAnonNotes) -> Value {
-        let mut v = serde_json::to_value(notes).unwrap_or(Value::Null);
-        let dropped = notes
-            .asp_refused
-            .iter()
-            .filter_map(|i| self.handed.get(*i as usize));
+    fn shown(self, notes: &ZetherAnonNotes) -> Value {
+        let older = ZetherAnonNoteState::SpendableOlderRoot;
+        let older = notes.notes.iter().any(|n| n.state == older);
+        self.put(json!(notes), &notes.asp_refused, older)
+    }
+
+    /// [`Self::shown`] of a PQZ pool's notes.
+    fn shown_pqz(self, notes: &PqzAnonNotes) -> Value {
+        let older = PqzAnonNoteState::SpendableOlderRoot;
+        let older = notes.notes.iter().any(|n| n.state == older);
+        self.put(json!(notes), &notes.asp_refused, older)
+    }
+
+    fn put(mut self, mut v: Value, dropped: &[u32], older: bool) -> Value {
+        let dropped = dropped.iter().filter_map(|i| self.handed.get(*i as usize));
         self.refused
             .extend(dropped.map(|f| json!({"file": f, "code": "AspListRefused"})));
         if !self.refused.is_empty() {
             crate::set(&mut v, "asp_files_refused", self.refused.into());
         }
-        if notes
-            .notes
-            .iter()
-            .any(|n| n.state == ZetherAnonNoteState::SpendableOlderRoot)
-        {
+        if older {
             crate::set(&mut v, "older_root", "spendable using an older root, at risk: spend before newer posts of the ASP push that root out".into());
         }
         v
     }
+}
+
+/// What is shown of the export `e` of a PQZ pool's view key: the SDK's `check`, terms and lines, and the rest of PQP-0114's row, which
+/// is the client's to say. A dedicated version's block and the versions before it are `confidential pqz-anon-versions`'.
+fn pqz_view_export(scope: &PqzAnonViewScope, e: &PqzAnonViewExport) -> Value {
+    let reads = match scope.tier {
+        PqzAnonTier::Full => "a full key reads all an incoming key may, and the spends, changes and hidden amounts of every note this seed built or received and of their lines, in every pool on every chain, past and future; a guessed amount of an own hidden deposit can be confirmed from it, and a public ragequit can link earlier steps of its line",
+        PqzAnonTier::Incoming => "an incoming key reads every note delivered to or opened for this UA's addresses of its scope and, on a token whose depositor can revoke, those notes' spends, their amounts and changes, and those of the other steps of their lines, the line's deposit amount included",
+    };
+    let covers = match scope.version {
+        Some(_) => "one payment KEM version: nothing delivered under another version reaches it, and its holder issues requests for the pools it carries alone",
+        None => "every payment KEM version of this seed, later ones included",
+    };
+    let terms = serde_json::from_str(&e.terms).unwrap_or_else(|_| json!(e.terms));
+    json!({"check": e.check, "terms": terms, "lines": e.lines, "means": [reads, covers,
+        "more may be inferred from the key with the chain's public data",
+        "its holder can issue requests in this UA's name and so direct payments away from it: a payer cannot check a request's address",
+        "two devices that issue requests for one UA do not see each other's `k`: let one of them issue, or two payers can be handed one address",
+        "it cannot be revoked; no withdraw is proved from it, and what this wallet refuses on a view handle binds this API, not the bytes"]})
 }
 
 fn key_shown() -> Value {
@@ -916,7 +1107,7 @@ calls! { cx;
     // core-l0 audit G-1: a written-ahead OFFCHAIN debit whose verdict was never attached is dropped on the user's word; nothing
     // is sent then or later (the SDK refuses any other row)
     "op drop-unsent" "Op::drop_unsent" {op: String} => { sdk(cx)?.op().drop_unsent(op).await?; ok() };
-    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
+    "op resend" "Op::resend" {op: String, quote: H<SubmitQuote>} @sign => { cx.sendable(&op, &quote.0).await?; cx.confirm(json!({"resend": op, "quote": quote.0}))?; sdk(cx)?.op().resend(op.clone(), quote.0).await?; cx.sent(op).await };
     // a pool entry sent by the user's own account (ZAP-0059): the account is shown beside it, and that address alone is passed
     "op submit-linked" "Op::submit_linked" {prepared: H<Arc<Prepared>>, quote: H<SubmitQuote>} @sign => {
         cx.confirm_op(&prepared.0, &quote.0).await?;
@@ -925,7 +1116,8 @@ calls! { cx;
         cx.sent(op).await
     };
     "op resend-linked" "Op::resend_linked" {op: String, quote: H<SubmitQuote>, contract: Option<String>} @sign => {
-        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract}))?;
+        cx.sendable(&op, &quote.0).await?;
+        cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "earlier": crate::RESENT}))?;
         let link = cx.confirm_link(quote.0.payer.as_ref(), &op)?.ok_or(SdkError::Argument)?;
         let imported = contract.map(|contract| scaas_sdk::op::ConfirmImportedResign { contract });
         sdk(cx)?.op().resend_linked(op.clone(), quote.0, link, imported).await?;
@@ -937,6 +1129,7 @@ calls! { cx;
     // review B-2: a followed imported operation self-relayed by a payer signs the export author's call: the confirm names the
     // contract and that the calldata is the import's
     "op resend-imported" "Op::resend_imported" {op: String, quote: H<SubmitQuote>, contract: String} @sign => {
+        cx.sendable(&op, &quote.0).await?;
         cx.confirm(json!({"resend": op, "quote": quote.0, "contract": contract, "calldata": "imported"}))?;
         sdk(cx)?.op().resend_imported(op.clone(), quote.0, scaas_sdk::op::ConfirmImportedResign { contract }).await?;
         cx.sent(op).await
@@ -981,7 +1174,7 @@ calls! { cx;
     "prepared id" "Prepared::id" {prepared: H<Arc<Prepared>>} => named("id", prepared.0.id());
     "prepared chain" "Prepared::chain" {prepared: H<Arc<Prepared>>} => named("chain", prepared.0.chain());
     "prepared entry" "Prepared::entry" {prepared: H<Arc<Prepared>>} => named("entry", prepared.0.entry());
-    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", crate::review_op(&prepared.0));
+    "prepared review" "Prepared::review" {prepared: H<Arc<Prepared>>} => named("review", crate::review(&prepared.0.review()));
     "prepared opaque" "Prepared::opaque" {prepared: H<Arc<Prepared>>} => named("opaque", prepared.0.opaque());
     "prepared signer" "Prepared::signer" {prepared: H<Arc<Prepared>>} => named("signer", prepared.0.signer());
     "prepared expires-at" "Prepared::expires_at" {prepared: H<Arc<Prepared>>} => named("expires_at", prepared.0.expires_at());
@@ -1045,15 +1238,15 @@ calls! { cx;
     // ---- the Zether pool (ZAP-0077, ZAP-0082)
     "confidential zether-anon-publish-kem" "Confidential::zether_anon_publish_kem" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_kem(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-request" "Confidential::zether_anon_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_request(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-publish-request" "Confidential::zether_anon_publish_request" (r: AnonReceiveRequest) @op => {
         let plan = sdk(cx)?.confidential().zether_anon_publish_request(r.clone()).await?;
-        Receive { plan, req: r, owed: false }
+        Receive { pool: Pool::Zether, plan, req: r, owed: false }
     };
     "confidential zether-anon-receive-quote" "Confidential::zether_anon_receive_quote" {plan: H<Arc<AnonReceive>>} => match sdk(cx)?.confidential().zether_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
     // the terms are the plan's own, as this confirm shows them
@@ -1068,7 +1261,7 @@ calls! { cx;
     "confidential zether-anon-receive-owed" "Confidential::zether_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().zether_anon_receive_owed(r).await?);
     "confidential zether-anon-receive-next" "Confidential::zether_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
         let next = sdk(cx)?.confidential().zether_anon_receive_next(req.clone(), group).await?;
-        next.map(|plan| Receive { plan, req, owed: true })
+        next.map(|plan| Receive { pool: Pool::Zether, plan, req, owed: true })
     };
     "confidential zether-anon-receive-resume" "Confidential::zether_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
         let owed = sdk(cx)?.confidential().zether_anon_receive_owed(req.clone()).await?;
@@ -1077,11 +1270,12 @@ calls! { cx;
         let did = sdk(cx)?.confidential().zether_anon_receive_resume(req, group).await?;
         match did { Some(did) => cx.received(did).await, None => js(Value::Null) }
     };
-    "zether-anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
-    "zether-anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());
-    "zether-anon-receive steps" "AnonReceive::steps" {plan: H<Arc<AnonReceive>>} => named("steps", plan.0.steps());
-    "zether-anon-receive terms" "AnonReceive::terms" {plan: H<Arc<AnonReceive>>} => named("terms", plan.0.terms());
-    "zether-anon-receive review" "AnonReceive::review" {plan: H<Arc<AnonReceive>>} => named("review", review(&plan.0.review()));
+    // the plan of either pool
+    "anon-receive group" "AnonReceive::group" {plan: H<Arc<AnonReceive>>} => named("group", plan.0.group());
+    "anon-receive call" "AnonReceive::call" {plan: H<Arc<AnonReceive>>} => named("call", plan.0.call());
+    "anon-receive steps" "AnonReceive::steps" {plan: H<Arc<AnonReceive>>} => named("steps", plan.0.steps());
+    "anon-receive terms" "AnonReceive::terms" {plan: H<Arc<AnonReceive>>} => named("terms", plan.0.terms());
+    "anon-receive review" "AnonReceive::review" {plan: H<Arc<AnonReceive>>} => named("review", review(&plan.0.review()));
     // the view key (ZAP-0082, ZAP-0087): its bytes go to a new file of the owner's alone and come from a file or a descriptor
     "confidential zether-anon-view-key-terms" "Confidential::zether_anon_view_key_terms" {scope: ZetherAnonViewScope, from: Option<H<Arc<ZetherAnonViewKey>>>} =>
         js(sdk(cx)?.confidential().zether_anon_view_key_terms(scope, from.map(|f| f.0)).await?);
@@ -1241,6 +1435,254 @@ calls! { cx;
             "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
         js(sdk(cx)?.confidential().zether_anon_dedications_confirm(req, entries).await?)
     };
+    // ---- the PQZ pool (PQP-0116, PQP-0122): the receive (its plan's own rows are `anon-receive`'s)
+    "confidential pqz-anon-publish-kem" "Confidential::pqz_anon_publish_kem" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_publish_kem(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-request" "Confidential::pqz_anon_request" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_request(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-publish-request" "Confidential::pqz_anon_publish_request" (r: AnonReceiveRequest) @op => {
+        let plan = sdk(cx)?.confidential().pqz_anon_publish_request(r.clone()).await?;
+        Receive { pool: Pool::Pqz, plan, req: r, owed: false }
+    };
+    "confidential pqz-anon-receive-quote" "Confidential::pqz_anon_receive_quote" {plan: H<Arc<AnonReceive>>} => match sdk(cx)?.confidential().pqz_anon_receive_quote(plan.0).await? { Some(q) => { let v = serde_json::to_value(&q).unwrap_or(Value::Null); handle(q, v) } None => named("quote", Value::Null) };
+    "confidential pqz-anon-receive-submit" "Confidential::pqz_anon_receive_submit" {plan: H<Arc<AnonReceive>>, quote: Option<H<SubmitQuote>>} @sign => {
+        let (mut shown, quote) = (crate::plan_shown(&plan.0), quote.map(|q| q.0));
+        crate::set(&mut shown, "quote", json!(quote));
+        cx.confirm(shown)?;
+        let terms = plan.0.terms();
+        let did = sdk(cx)?.confidential().pqz_anon_receive_submit(plan.0, quote, terms).await?;
+        cx.received(did).await
+    };
+    "confidential pqz-anon-receive-owed" "Confidential::pqz_anon_receive_owed" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().pqz_anon_receive_owed(r).await?);
+    "confidential pqz-anon-receive-next" "Confidential::pqz_anon_receive_next" {req: AnonReceiveRequest, group: String} @op => {
+        let next = sdk(cx)?.confidential().pqz_anon_receive_next(req.clone(), group).await?;
+        next.map(|plan| Receive { pool: Pool::Pqz, plan, req, owed: true })
+    };
+    "confidential pqz-anon-receive-resume" "Confidential::pqz_anon_receive_resume" {req: AnonReceiveRequest, group: String} @sign => {
+        let owed = sdk(cx)?.confidential().pqz_anon_receive_owed(req.clone()).await?;
+        cx.ask(json!({"owed": owed.iter().find(|o| o.group == group),
+            "note": "the step is signed and sent on the confirmation this process holds of its call: `confidential pqz-anon-receive-next` shows it with its terms and quote first"}), "this step was not signed or sent")?;
+        let did = sdk(cx)?.confidential().pqz_anon_receive_resume(req, group).await?;
+        match did { Some(did) => cx.received(did).await, None => js(Value::Null) }
+    };
+    "confidential pqz-anon-dedications-confirm" "Confidential::pqz_anon_dedications_confirm" {req: AnonReceiveRequest, entries: Vec<AnonDedication>} @sign => {
+        cx.confirm(json!({"chain": req.chain, "key": req.key, "dedications": entries,
+            "note": "each names a payment KEM version that one token alone receives under; every other version the registries list is confirmed as shared"}))?;
+        js(sdk(cx)?.confidential().pqz_anon_dedications_confirm(req, entries).await?)
+    };
+    // the PQZ pool's view key (PQP-0114, PQP-0122, PQP-0126)
+    "confidential pqz-anon-view-key-terms" "Confidential::pqz_anon_view_key_terms" {scope: PqzAnonViewScope, from: Option<H<Arc<PqzAnonViewKey>>>} => {
+        let terms = sdk(cx)?.confidential().pqz_anon_view_key_terms(scope.clone(), from.map(|f| f.0)).await?;
+        Out::Json(pqz_view_export(&scope, &terms))
+    };
+    "confidential pqz-anon-view-key-export" "Confidential::pqz_anon_view_key_export" {scope: PqzAnonViewScope, from: Option<H<Arc<PqzAnonViewKey>>>, out_file: String} @sign => {
+        if crate::config::taken(&out_file) {
+            return Err(Fail::cli("Argument", "--out-file: a new file is asked for"));
+        }
+        let (c, from) = (sdk(cx)?.confidential(), from.map(|f| f.0));
+        let terms = c.pqz_anon_view_key_terms(scope.clone(), from.clone()).await?;
+        cx.ask(json!({"export": pqz_view_export(&scope, &terms), "file": out_file}), "no key was exported")?;
+        // the `check` just shown: another key than that is refused
+        let key = c.pqz_anon_view_key_export(scope.clone(), from, terms.check.clone()).await?;
+        key.with(|b| crate::config::write_new(&out_file, b))?;
+        Out::Json(json!({"file": out_file, "scope": scope, "check": terms.check}))
+    };
+    "confidential pqz-anon-view-key-import-notice" "Confidential::pqz_anon_view_key_import_notice" {scope: PqzAnonViewScope} => named("notice", sdk(cx)?.confidential().pqz_anon_view_key_import_notice(scope)?);
+    "confidential pqz-anon-view-key-import" "Confidential::pqz_anon_view_key_import" {scope: PqzAnonViewScope, file: Option<String>} ["view-key"] @sign => {
+        let source = cx.key_source("view-key", file)?;
+        let c = sdk(cx)?.confidential();
+        let notice = c.pqz_anon_view_key_import_notice(scope.clone())?;
+        // `told` is this answer
+        let told = cx.ask(json!({"import": scope, "notice": notice}), "nothing was read").map(|()| true)?;
+        let key = source.read(scaas_ua::facade::pqz_pool::POOL_VIEW_KEY_MAX)?;
+        let v = c.pqz_anon_view_key_import(key, scope, told).await?;
+        let shown = json!(v.shown());
+        handle(v, shown)
+    };
+    "confidential pqz-anon-view-key-check-confirm" "Confidential::pqz_anon_view_key_check_confirm" {view: H<Arc<PqzAnonViewKey>>, check: String} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "check": view.0.shown().check, "compare": "with the check the exporting device showed"}), "the check is not confirmed")?;
+        sdk(cx)?.confidential().pqz_anon_view_key_check_confirm(view.0, check).await?;
+        ok()
+    };
+    "confidential pqz-anon-view-scan" "Confidential::pqz_anon_view_scan" {view: H<Arc<PqzAnonViewKey>>, token: String, asp: Option<PqzAnonAspLists>, asp_file: Option<Vec<String>>} => {
+        let (asp, files) = AspFiles::pqz(asp, asp_file)?;
+        Out::Json(files.shown_pqz(&sdk(cx)?.confidential().pqz_anon_view_scan(view.0, token, asp).await?))
+    };
+    "confidential pqz-anon-view-notes" "Confidential::pqz_anon_view_notes" {view: H<Arc<PqzAnonViewKey>>, token: String} => Out::Json(AspFiles::default().shown_pqz(&sdk(cx)?.confidential().pqz_anon_view_notes(view.0, token).await?));
+    "confidential pqz-anon-view-import-opening" "Confidential::pqz_anon_view_import_opening" {view: H<Arc<PqzAnonViewKey>>, token: String, opening: String} => js(sdk(cx)?.confidential().pqz_anon_view_import_opening(view.0, token, opening).await?);
+    "confidential pqz-anon-view-request" "Confidential::pqz_anon_view_request" {view: H<Arc<PqzAnonViewKey>>, token: String, version: u64, k: Option<u32>, hidden_payout: Option<bool>} @sign => {
+        let hidden = hidden_payout.unwrap_or(false);
+        cx.ask(json!({"request": view.0.scope(), "token": token, "version": version, "k": k, "hidden_payout": hidden,
+            "address": "the seed the key was exported from spends what is paid to it; a device that issues for the same UA does not see this `k`"}), "no request was issued")?;
+        named("request", sdk(cx)?.confidential().pqz_anon_view_request(view.0, token, version, k, hidden).await?)
+    };
+    "confidential pqz-anon-view-dedications-confirm" "Confidential::pqz_anon_view_dedications_confirm" {view: H<Arc<PqzAnonViewKey>>, entries: Vec<AnonDedication>} @sign => {
+        cx.ask(json!({"view": view.0.scope(), "dedications": entries,
+            "note": "held to the registry's versions; nothing is kept, no version's use changes"}), "nothing was confirmed")?;
+        sdk(cx)?.confidential().pqz_anon_view_dedications_confirm(view.0, entries).await?;
+        ok()
+    };
+    "pqz-anon-view-key scope" "PqzAnonViewKey::scope" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.scope());
+    "pqz-anon-view-key shown" "PqzAnonViewKey::shown" {view: H<Arc<PqzAnonViewKey>>} => js(view.0.shown());
+    // reading the PQZ pool: what a deposit meets, what the wallet holds, a payee's published request (PQP-0116, PQP-0117)
+    "confidential pqz-anon-availability" "Confidential::pqz_anon_availability" {chain: String, token: String} => js(sdk(cx)?.confidential().pqz_anon_availability(chain, token).await?);
+    "confidential pqz-anon-scan" "Confidential::pqz_anon_scan" {req: PqzAnonScanRequest, asp_file: Option<Vec<String>>} => {
+        let (asp, files) = AspFiles::pqz(req.asp, asp_file)?;
+        let req = PqzAnonScanRequest { asp, ..req };
+        Out::Json(files.shown_pqz(&sdk(cx)?.confidential().pqz_anon_scan(req).await?))
+    };
+    "confidential pqz-anon-notes" "Confidential::pqz_anon_notes" (r: PqzAnonScanRequest) => Out::Json(AspFiles::default().shown_pqz(&sdk(cx)?.confidential().pqz_anon_notes(r).await?));
+    "confidential pqz-anon-import-opening" "Confidential::pqz_anon_import_opening" {req: PqzAnonScanRequest, opening: String} => js(sdk(cx)?.confidential().pqz_anon_import_opening(req, opening).await?);
+    "confidential pqz-anon-published-request" "Confidential::pqz_anon_published_request" {chain: String, payee: String, token: String} => named("request", sdk(cx)?.confidential().pqz_anon_published_request(chain, payee, token).await?);
+    "confidential pqz-anon-versions" "Confidential::pqz_anon_versions" (r: AnonReceiveRequest) => js(sdk(cx)?.confidential().pqz_anon_versions(r).await?);
+    // the PQZ pool's deposits (PQP-0024, PQP-0091): step 2 is a transaction of its own, run again until its answer is `Landed`
+    "confidential pqz-anon-payee-terms" "Confidential::pqz_anon_payee_terms" {chain: String, token: String, payee: AnonPayee} => js(sdk(cx)?.confidential().pqz_anon_payee_terms(chain, token, payee).await?);
+    "confidential pqz-anon-deposit-public" "Confidential::pqz_anon_deposit_public" (r: PqzAnonDepositPublic) @op => sdk(cx)?.confidential().pqz_anon_deposit_public(r).await?;
+    "confidential pqz-anon-deposit-hidden" "Confidential::pqz_anon_deposit_hidden" (mut r: PqzAnonDepositHidden) @op => {
+        r.own_link = cx.own_steps(r.payer.as_ref(), r.own_steps).await?;
+        sdk(cx)?.confidential().pqz_anon_deposit_hidden(r).await?
+    };
+    "confidential pqz-anon-deposit-complete" "Confidential::pqz_anon_deposit_complete" {req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64, own_account: Option<String>} @op => {
+        let link = cx.own_link(own_account.as_ref(), "step 2 of a hidden deposit").await?;
+        sdk(cx)?.confidential().pqz_anon_deposit_complete(req, deposit_no, valid_until_block, own_account, link).await?
+    };
+    // a group's deposit: what the SDK holds back until its builder was told it
+    "confidential pqz-anon-deposit-public-propose" "Confidential::pqz_anon_deposit_public_propose" {req: PqzAnonDepositPublic, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {
+        cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "denomination": req.denomination, "payee": req.confirmed,
+            "valid_until_block": req.valid_until_block}, "told": crate::BUILDER_TOLD}), "nothing was built")?;
+        js(sdk(cx)?.confidential().pqz_anon_deposit_public_propose(req, true, from.map(|f| f.0)).await?)
+    };
+    "confidential pqz-anon-deposit-hidden-propose" "Confidential::pqz_anon_deposit_hidden_propose" {req: PqzAnonDepositHidden, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {
+        let mut req = req;
+        cx.ask(json!({"propose": {"chain": req.chain, "token": req.token, "amount": req.amount, "payee": req.confirmed,
+            "valid_until_block": req.valid_until_block}, "told": crate::BUILDER_TOLD}), "nothing was built")?;
+        req.own_link = cx.own_steps(req.payer.as_ref(), req.own_steps).await?;
+        js(sdk(cx)?.confidential().pqz_anon_deposit_hidden_propose(req, true, from.map(|f| f.0)).await?)
+    };
+    // the record as this seed rebuilt it, then the member's answer; the SDK holds the answer to the text shown
+    "confidential pqz-anon-custody-attest" "Confidential::pqz_anon_custody_attest" {req: PqzAnonCustodyAttest, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {
+        let (mut req, from) = (req, from.map(|f| f.0));
+        let given = req.confirmed.take();
+        let shown = sdk(cx)?.confidential().pqz_anon_custody_attest(req.clone(), from.clone()).await?.shown;
+        cx.ask(json!({"attest": serde_json::from_str::<Value>(&shown).unwrap_or_default()}), "nothing was signed")?;
+        req.confirmed = given.or(Some(shown));
+        js(sdk(cx)?.confidential().pqz_anon_custody_attest(req, from).await?.attestation)
+    };
+    // the check approves nothing: `approve` alone keeps the attestation, and is asked
+    "confidential pqz-anon-custody-check" "Confidential::pqz_anon_custody_check" {req: PqzAnonCustodyCheck, from: Option<H<Arc<PqzAnonViewKey>>>} @sign => {
+        if req.approve {
+            cx.ask(json!({"msig": req.msig, "member": req.attestation.member, "record": req.record,
+                "approve": "kept if the check holds: a later published request of this payment KEM version is held to it"}), "nothing was approved")?;
+        }
+        js(sdk(cx)?.confidential().pqz_anon_custody_check(req, from.map(|f| f.0)).await?)
+    };
+    // the bytes are for a channel of the payer's own: nothing is sent
+    "confidential pqz-anon-resend-opening" "Confidential::pqz_anon_resend_opening" {req: PqzAnonScanRequest, at: PqzAnonNoteId} @sign => {
+        cx.ask(json!({"resend_opening": at, "chain": req.chain, "token": req.token}), "no opening was made")?;
+        named("opening", sdk(cx)?.confidential().pqz_anon_resend_opening(req, at).await?)
+    };
+    // the PQZ pool's withdraws (PQP-0092, PQP-0093): one attempt a command, and what the first spend owes, one transaction a command
+    "confidential pqz-anon-withdraw-relayers" "Confidential::pqz_anon_withdraw_relayers" {req: PqzAnonScanRequest, hidden: bool} => js(sdk(cx)?.confidential().pqz_anon_withdraw_relayers(req, hidden).await?);
+    "confidential pqz-anon-withdraw" "Confidential::pqz_anon_withdraw" (mut r: PqzAnonWithdraw) @op => {
+        cx.pqz_carrier(Some(&mut r.by), "a withdrawal").await?;
+        Withdraw { p: sdk(cx)?.confidential().pqz_anon_withdraw(r).await?, of: None }
+    };
+    // in the session that opened the wallet's pool
+    "confidential pqz-anon-withdraw-next" "Confidential::pqz_anon_withdraw_next" {op: String, by: Option<PqzAnonCarrier>} @op => {
+        let mut by = by;
+        cx.pqz_carrier(by.as_mut(), &op).await?;
+        Withdraw { p: sdk(cx)?.confidential().pqz_anon_withdraw_next(op.clone(), by).await?, of: Some(op) }
+    };
+    "confidential pqz-anon-withdraw-owed" "Confidential::pqz_anon_withdraw_owed" {req: PqzAnonScanRequest, nullifier: String, by: PqzAnonOwedBy, valid_blocks: u64} @op => {
+        let mut by = by;
+        cx.pqz_owed_by(&mut by, &nullifier).await?;
+        sdk(cx)?.confidential().pqz_anon_withdraw_owed(req, nullifier, by, valid_blocks).await?
+    };
+    // a landed link proved again for its auditor (PFS-0030): the review is asked before the proof, and the item goes where the caller
+    // named and nowhere else
+    "confidential pqz-anon-link-proof" "Confidential::pqz_anon_link_proof" {req: PqzAnonScanRequest, nullifier: String} @sign => {
+        match sdk(cx)?.confidential().pqz_anon_link_proof(req, nullifier).await? {
+            PqzAnonLinkAgain::Waits => Out::State(json!({"link": "Waits"})),
+            PqzAnonLinkAgain::Ready { review: link } => {
+                cx.ask(json!({"link_proof": review(&link.fields())}), "nothing was proved")?;
+                let item = link.prove().await?;
+                js(serde_json::from_slice::<Value>(&item)?)
+            }
+        }
+    };
+    // the PQZ pool's taxed payment (PPX-0060): its review is an object of this process, and the build takes no other word of it. Every
+    // field is asked before a proof is made, the one that shows which deposit paid by itself
+    "confidential pqz-anon-tax-review" "Confidential::pqz_anon_tax_review" {req: PqzAnonTaxPay} => {
+        let mut req = req;
+        cx.pqz_carrier(Some(&mut req.by), "a payment with tax").await?;
+        crate::tax_review(sdk(cx)?.confidential().pqz_anon_tax_review(req).await?)
+    };
+    "confidential pqz-anon-tax-pay" "Confidential::pqz_anon_tax_pay" {review: H<Arc<PqzAnonTaxReview>>} @op => {
+        let (r, no) = (review.0, "nothing was proved or sent");
+        let one = r.one_deposit();
+        cx.ask(crate::without_salt(crate::tax_shown(&r)), no)?;
+        if one {
+            cx.ask(json!({"one_deposit": "this payment shows, or may show, which deposit paid"}), no)?;
+        }
+        sdk(cx)?.confidential().pqz_anon_tax_pay(r, one).await?
+    };
+    "confidential pqz-anon-tax-continue" "Confidential::pqz_anon_tax_continue" {req: PqzAnonTaxContinue} @op => {
+        let mut req = req;
+        if let Some(by) = &mut req.by {
+            cx.pqz_owed_by(by, &req.nullifier).await?;
+        }
+        sdk(cx)?.confidential().pqz_anon_tax_continue(req).await?
+    };
+    "confidential pqz-anon-tax-reread" "Confidential::pqz_anon_tax_reread" {scan: PqzAnonScanRequest, payment: String, payee: String, fee_payee: Option<String>} => js(sdk(cx)?.confidential().pqz_anon_tax_reread(scan, payment, payee, fee_payee).await?);
+    "confidential pqz-anon-tax-confirm" "Confidential::pqz_anon_tax_confirm" {scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String} => js(sdk(cx)?.confidential().pqz_anon_tax_confirm(scan, payment, payee, confirm).await?);
+    "pqz-anon-tax-review fields" "PqzAnonTaxReview::fields" {review: H<Arc<PqzAnonTaxReview>>} => named("fields", crate::review(&review.0.fields()));
+    "pqz-anon-tax-review one-deposit" "PqzAnonTaxReview::one_deposit" {review: H<Arc<PqzAnonTaxReview>>} => named("one_deposit", review.0.one_deposit());
+    "confidential pqz-anon-withdraw-state" "Confidential::pqz_anon_withdraw_state" {op: String} => js(sdk(cx)?.confidential().pqz_anon_withdraw_state(op).await?);
+    // the PQZ pool's exits: a refused one ends here, the public one is the user's own run
+    "confidential pqz-anon-ragequit" "Confidential::pqz_anon_ragequit" (mut r: PqzAnonRagequit) @op => {
+        r.own_link = cx.own_link(r.own_account.as_ref(), "an exit").await?;
+        sdk(cx)?.confidential().pqz_anon_ragequit(r).await?
+    };
+    "confidential pqz-anon-ragequit-prove" "Confidential::pqz_anon_ragequit_prove" (r: PqzAnonRagequitProve) @sign => {
+        cx.ask(json!({"cooperative_exit": r.note, "chain": r.scan.chain, "token": r.scan.token, "depositor": r.confirmed.depositor, "value": r.confirmed.value, "valid_blocks": r.valid_blocks}), "nothing was proved")?;
+        js(sdk(cx)?.confidential().pqz_anon_ragequit_prove(r).await?)
+    };
+    "confidential pqz-anon-ragequit-sign" "Confidential::pqz_anon_ragequit_sign" (mut r: PqzAnonRagequitSign) @op => {
+        r.own_link = cx.own_link(r.own_account.as_ref(), "an exit").await?;
+        sdk(cx)?.confidential().pqz_anon_ragequit_sign(r).await?
+    };
+    // the auditor's reads of the PQZ pool, by its own UA key
+    // left out, the exposure of a token's own key is not accepted: the SDK's refusal by name; given, it is asked in words (ABS-0017)
+    "confidential pqz-anon-audit-scan" "Confidential::pqz_anon_audit_scan"
+        {signer: KeyRef, chain: String, token: String, from_block: u64, accept_token_key_exposure: Option<bool>} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_anon_audit_scan(r).await?)
+    };
+    // an item of `pqz-anon-link-proof`, or an export, as its file holds it: the SDK checks each link before it keeps one
+    "confidential pqz-anon-audit-import" "Confidential::pqz_anon_audit_import"
+        {signer: KeyRef, chain: String, token: String, from_block: u64, accept_token_key_exposure: Option<bool>, item: Value} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_anon_audit_import(r, serde_json::to_vec(&item)?).await?)
+    };
+    // the SDK's bytes are JSON; public data
+    // it uses no key of the token: the scan alone takes the acceptance
+    "confidential pqz-anon-audit-export" "Confidential::pqz_anon_audit_export" {signer: KeyRef, chain: String, token: String, from_block: u64} => {
+        let r = PqzAnonAuditRequest { signer, chain, token, from_block, accept_token_key_exposure: false };
+        js(serde_json::from_slice::<Value>(&sdk(cx)?.confidential().pqz_anon_audit_export(r).await?)?)
+    };
+    // no pool call: one balance entry by its place (ABS-0017); its kind and its legs are the answer's
+    "confidential pqz-audit-read" "Confidential::pqz_audit_read"
+        {auditor: KeyRef, chain: String, token: String, from_ua: String, send_counter: u64, accept_token_key_exposure: Option<bool>} => {
+        let accept_token_key_exposure = cx.exposure(accept_token_key_exposure, &token)?;
+        let r = PqzAuditReadRequest { auditor, chain, token, from_ua, send_counter, accept_token_key_exposure };
+        js(sdk(cx)?.confidential().pqz_audit_read(r).await?)
+    };
     "confidential pqz-balance" "Confidential::pqz_balance" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance(r).await?);
     "confidential pqz-balance-all" "Confidential::pqz_balance_all" (r: PqzBalanceRequest) => js(sdk(cx)?.confidential().pqz_balance_all(r).await?);
     "confidential prepare-pqz-tax-payment" "Confidential::prepare_pqz_tax_payment" (r: PqzTaxPayment) @op => sdk(cx)?.confidential().prepare_pqz_tax_payment(r).await?;
@@ -1320,6 +1762,8 @@ calls! { cx;
         sdk(cx)?.admin().zether_anon_set_asp_root(r).await?
     };
     "admin sign-rescue-vault" "Admin::sign_rescue_vault" (r: RescueVault) @sign => { cx.confirm(json!({"sign": r}))?; js(sdk(cx)?.admin().sign_rescue_vault(r).await?) };
+    "admin pqz-anon-exclude" "Admin::pqz_anon_exclude" (r: PqzAnonExclude) @op => sdk(cx)?.admin().pqz_anon_exclude(r).await?;
+    "admin pqz-anon-post-asp-root" "Admin::pqz_anon_post_asp_root" (r: PqzAnonPostAspRoot) @op => sdk(cx)?.admin().pqz_anon_post_asp_root(r).await?;
     "admin sign-pqz-auditor-consent" "Admin::sign_pqz_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_pqz_auditor_consent(r).await?) };
     "admin sign-zether-auditor-consent" "Admin::sign_zether_auditor_consent" (r: AuditorConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_consent(r).await?) };
     "admin sign-zether-auditor-list-consent" "Admin::sign_zether_auditor_list_consent" (r: AuditorListConsent) @sign => { cx.confirm(json!({"sign": r}))?; named("signature", sdk(cx)?.admin().sign_zether_auditor_list_consent(r).await?) };

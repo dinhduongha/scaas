@@ -36,15 +36,29 @@ pub(crate) struct Modes {
 // `Exclude`: its own route prices it
 #[cfg_attr(not(test), allow(dead_code))]
 pub(crate) enum Entry {
-    DepositHidden { delivery: Option<bool> },
+    DepositHidden {
+        delivery: Option<bool>,
+    },
     DepositComplete,
-    DepositPublic { delivery: Option<bool> },
-    Withdraw { delivery: Option<bool> },
-    WithdrawHidden { delivery: Option<bool> },
-    StepA { delivery: Option<bool> },
+    DepositPublic {
+        delivery: Option<bool>,
+    },
+    Withdraw {
+        delivery: Option<bool>,
+    },
+    WithdrawHidden {
+        delivery: Option<bool>,
+    },
+    StepA {
+        delivery: Option<bool>,
+    },
     StepB,
+    /// the taxed step B, whose rows are its form's ([`crate::tax::fit::execution`])
+    PayWithTax,
     Link,
-    Ragequit { hidden: bool },
+    Ragequit {
+        hidden: bool,
+    },
     PostAspRoot,
     Exclude,
 }
@@ -59,6 +73,7 @@ impl Entry {
             Entry::WithdrawHidden { .. } => "mtxPoolWithdrawHidden",
             Entry::StepA { .. } => "mtxPoolWithdrawStepA",
             Entry::StepB => "mtxPoolWithdrawStepB",
+            Entry::PayWithTax => super::tax::ENTRY,
             Entry::Link => "mtxPoolLink",
             Entry::Ragequit { .. } => "mtxPoolRagequit",
             Entry::PostAspRoot => "mtxPoolPostAspRoot",
@@ -112,6 +127,8 @@ impl Entry {
             Entry::WithdrawHidden { delivery } => vec![c, u, matrix, sent(delivery).into(), path],
             Entry::StepA { delivery } => vec![a, c, l, u, matrix, path, sent(delivery).into()],
             Entry::StepB | Entry::Link => vec![a, c, l, u, matrix, path],
+            // no row of one variant is its own
+            Entry::PayWithTax => vec![],
             Entry::Ragequit { hidden } => {
                 let payout = if hidden {
                     "payout=hidden"
@@ -161,10 +178,17 @@ impl Tables<'_> {
         gas::signature_gas(r, o, t, kind, self.registry, self.precompiled)
     }
 
+    /// What the signature of an `msig` whose `slots` sign adds, as [`Self::signature`]; `None`: no slot is named yet, or one has no row.
+    pub(crate) fn msig(&self, slots: &[u16]) -> Option<((u64, u64), GasFrom)> {
+        let (r, o, t) = (self.rows, self.opt_in, self.tables);
+        gas::msig_gas(r, o, t, slots, self.registry, self.precompiled)
+    }
+
     /// What the signatures of `e` by a `kind` key add to its row and to its unsigned calldata ([`gas::own_checks`]).
     pub(crate) fn signatures(&self, e: Entry, kind: u16) -> Option<((u64, u64), GasFrom)> {
         let (one, from) = self.signature(kind)?;
-        Some((gas::own_checks(one, gas::statement(e.name(), KIND)), from))
+        let of = gas::statement(e.name(), KIND);
+        Some((gas::own_checks(kind, one, of), from))
     }
 
     /// The quote of a pool entry of `len` calldata bytes a `signer` key signs: its row with its signatures', else the

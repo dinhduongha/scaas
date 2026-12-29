@@ -180,6 +180,20 @@ ZetherAnonViewKeyView zetherAnonViewKeyView({
   required ArcZetherAnonViewKey v,
 }) => ScaasSdk.instance.api.crateApiZetherAnonViewKeyView(v: v);
 
+PqzAnonViewKeyView pqzAnonViewKeyView({required ArcPqzAnonViewKey v}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonViewKeyView(v: v);
+
+PqzAnonTaxReviewView pqzAnonTaxReviewView({required ArcPqzAnonTaxReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonTaxReviewView(r: r);
+
+/// What a landed link's new proof is and what handing it over shows, for the confirmation before the proof (PFS-0030).
+List<ReviewField> pqzAnonLinkReviewFields({required ArcPqzAnonLinkReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonLinkReviewFields(r: r);
+
+/// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+Future<Uint8List> pqzAnonLinkReviewProve({required ArcPqzAnonLinkReview r}) =>
+    ScaasSdk.instance.api.crateApiPqzAnonLinkReviewProve(r: r);
+
 /// The words of a seed made here, once, as a secret (CLI-SGN-0011).
 ArcSecretBytes backupReveal({required ArcSeedBackup b}) =>
     ScaasSdk.instance.api.crateApiBackupReveal(b: b);
@@ -196,6 +210,9 @@ bool backupVerify({
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < AnonReceive >>>
 abstract class ArcAnonReceive implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < PqzAnonViewKey >>>
+abstract class ArcPqzAnonViewKey implements RustOpaqueInterface {}
 
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Subscription >>>
 abstract class ArcSubscription implements RustOpaqueInterface {}
@@ -348,6 +365,49 @@ class PasskeyAnswer {
 }
 
 enum Policy { failover, strictMajority }
+
+/// A taxed payment from a note of the PQZ pool, prepared and shown (PPX-0060): what the person confirms.
+class PqzAnonTaxReviewView {
+  /// every value of the operation, its warnings among them (`warning.…`), for the one confirmation
+  final List<ReviewField> fields;
+
+  /// whether the payment shows, or may show, which deposit paid: that is confirmed on its own
+  final bool oneDeposit;
+
+  const PqzAnonTaxReviewView({required this.fields, required this.oneDeposit});
+
+  @override
+  int get hashCode => fields.hashCode ^ oneDeposit.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonTaxReviewView &&
+          runtimeType == other.runtimeType &&
+          fields == other.fields &&
+          oneDeposit == other.oneDeposit;
+}
+
+/// An imported view key of the PQZ pool: the key it was imported as, and what the import shows (PQP-0126).
+class PqzAnonViewKeyView {
+  final PqzAnonViewScope scope;
+
+  /// the `check` to compare with the exporting device's among it
+  final PqzAnonViewImport shown;
+
+  const PqzAnonViewKeyView({required this.scope, required this.shown});
+
+  @override
+  int get hashCode => scope.hashCode ^ shown.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PqzAnonViewKeyView &&
+          runtimeType == other.runtimeType &&
+          scope == other.scope &&
+          shown == other.shown;
+}
 
 /// A prepared order as the user reviews it (spec §10).
 class PreparedOrderView {

@@ -11,7 +11,7 @@ use crate::op::{addr20, final_block, hex};
 use crate::records::MSIG;
 use crate::records::{records, Recs};
 use crate::{Sdk, SdkError};
-use alloy::primitives::Address;
+use alloy::primitives::{Address, Bytes};
 use alloy::sol_types::SolCall;
 use scaas_rpc::evm::EvmPool;
 use scaas_rpc::pool::ReadError;
@@ -55,10 +55,38 @@ pub(crate) struct Side {
 /// PQP-0097: the keys come from the chain. `RecipientUnverified`: a read that cannot be made, or a token that names no verifier; nothing
 /// is asked then.
 pub(crate) async fn read(sdk: &Sdk, chain: &str, token: &str) -> Result<(Side, Line), SdkError> {
+    let ((side, ..), line) = read_with(sdk, chain, token, None).await?;
+    Ok((side, line))
+}
+
+/// What the token's statement view answered: its bytes as they came, or its revert's text.
+pub(super) type Viewed = Result<Bytes, String>;
+
+/// [`read`] with the number of the final block it was read at and, of `view` (a block, the calldata of a statement view), that view's
+/// answer at the same block; `None`: no view, or the final block is not above the one named.
+pub(super) async fn read_with(
+    sdk: &Sdk,
+    chain: &str,
+    token: &str,
+    view: Option<(u64, Bytes)>,
+) -> Result<((Side, u64, Option<Viewed>), Line), SdkError> {
     let t = Address::from(addr20(&token.to_ascii_lowercase())?);
     let (chain_profile, ..) = crate::op::evm(sdk, chain)?;
-    let side =
-        |pool: Arc<EvmPool>, at: At, line: Line| async move { side_at(&pool, &at, t, &line).await };
+    let view = &view;
+    let side = |pool: Arc<EvmPool>, at: At, line: Line| async move {
+        let side = side_at(&pool, &at, t, &line).await?;
+        let viewed = match view {
+            Some((above, call)) if at.number > *above => {
+                match pool.call_at(&at, t, call.clone()).await {
+                    Ok(b) => Some(Ok(b)),
+                    Err(ReadError::Revert { reason, .. }) => Some(Err(reason)),
+                    Err(e) => return Err(e),
+                }
+            }
+            _ => None,
+        };
+        Ok((side, at.number, viewed))
+    };
     let read = read_line(
         sdk,
         chain,

@@ -28,7 +28,7 @@ use super::receive::{AnonPayee, AnonPayeeTerms};
 use super::words::W;
 use super::zether::{auditor_on, ZetherAuditorChoice};
 use super::{read, ZETHER_KIND};
-use crate::op::pool_door::{linked, own, relayers, Door, Priced, Way};
+use crate::op::pool_door::{linked, own, relayers, reviewed, Door, Priced, Way};
 use crate::op::row::{Ends, PoolRow};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, unhex, ConfirmPayerLink, Draft, Key, KeyRef, Op,
@@ -1367,7 +1367,7 @@ impl super::Confidential {
     ) -> Result<Arc<Prepared>, SdkError> {
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit_public(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit_public(&sdk, req).await?).await })
             .await
     }
 
@@ -1411,7 +1411,7 @@ impl super::Confidential {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { deposit_hidden(&sdk, req).await })
+            .spawn(async move { reviewed(&sdk, deposit_hidden(&sdk, req).await?).await })
             .await
     }
 }

@@ -16,15 +16,15 @@ import { chain, fixture } from "./zether-pool-derive-vectors.mjs";
 
 const VEC = fileURLToPath(new URL("../../../smartcontracts/vectors/", import.meta.url));
 const OUT = process.argv[2] ?? join(VEC, "zether-pool");
-const CHAIN_ID = 31337;
-const GENESIS = "0x" + "60".repeat(32);
+export const CHAIN_ID = 31337;
+export const GENESIS = "0x" + "60".repeat(32);
 const word = (v) => zp.fr32(BigInt(v)); // 32 bytes, big-endian
 const slotOf = (key, base) => keccak_256(concatBytes(key, base));
 const add = (slot, n) => word((zp.int(slot) + BigInt(n)) % (1n << 256n));
 
-/** The registry's words of `kems` ([version, kemPkHash]) published by `ua` in family 1. */
-function storage(ua, kems) {
-  const of = (slot) => slotOf(word(1), slotOf(ua, word(slot)));
+/** The registry's words of `kems` ([version, kemPkHash]) published by `ua` in `family`. */
+export function storage(ua, kems, family) {
+  const of = (slot) => slotOf(word(family), slotOf(ua, word(slot)));
   const [hashes, list] = [of(28), of(29)];
   const out = { [hex(list)]: hex(word(kems.length)) };
   kems.forEach(([v, h], i) => {
@@ -34,11 +34,13 @@ function storage(ua, kems) {
   return out;
 }
 
+/** The chain's `chainUid`: NET-ALL-0022's of block 0's hash and the chain id. */
+export const chainUid = keccak_256(concatBytes(utf8ToBytes("scaas.chain-uid.v1"), fromHex(GENESIS), word(CHAIN_ID)));
+
 export function browserVectors() {
   const f = fixture();
   const keys = JSON.parse(readFileSync(join(VEC, "ua/keys.json")));
   const row = keys.ua.find((r) => r.mnemonic === "pq_kat" && r.name === "p256" && r.account === 0 && r.index === 0);
-  const chainUid = keccak_256(concatBytes(utf8ToBytes("scaas.chain-uid.v1"), fromHex(GENESIS), word(CHAIN_ID)));
   const pool = { ...f, chainUid };
   const seed = { ...f.seeds[0], ua: fromHex(row.ua) };
   const c = chain(seed, pool);
@@ -70,7 +72,7 @@ export function browserVectors() {
     token: hex(f.token),
     sharedVersion: Number(shared),
     ownVersion: Number(own),
-    storage: storage(seed.ua, kems),
+    storage: storage(seed.ua, kems, 1),
     full: row0({ ...wide, tier: 2, seed: c.fvk, key: c.ak }),
     shared: row0(incoming),
     version: row0({

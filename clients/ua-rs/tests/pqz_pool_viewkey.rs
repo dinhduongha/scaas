@@ -12,6 +12,8 @@ use scaas_ua::facade::pqz_pool::{
     PqzPoolViewExport, PqzPoolViewHandle, PqzPoolViewImported, PqzPoolViewTerms, ViewKeyAsk,
     POOL_VIEW_DEDICATIONS_MAX,
 };
+#[cfg(feature = "vectors")]
+use scaas_ua::wallet::PaymentKemKey;
 use scaas_ua::wallet::{Result, Wallet};
 use serde_json::Value;
 
@@ -1433,5 +1435,112 @@ fn an_imported_handle_keeps_its_chain() {
     }
     for d in [&here.0, &there.0] {
         assert!(h.vectors_open_delivery(d).is_ok(), "the seed's own handle");
+    }
+}
+
+/// An export leaves nothing in the store: not its terms, its bytes or a refusal, from the spend handle or an own view handle.
+#[cfg(feature = "vectors")]
+#[test]
+fn an_export_keeps_no_slot() {
+    let w = wallet("pq_kat");
+    let h = w.pqz_pool_spend(ua()).unwrap();
+    let shared = row_bytes("genuine/shared");
+    let ivk_seed = &shared[34..66];
+    let used = || w.vectors_arena_used().unwrap();
+    let before = used();
+    for (tier, version) in [(2, None), (1, None), (1, Some(7))] {
+        let k = [1u64, 7];
+        let known = version.is_none().then_some(&k[..]);
+        let (terms, _) = H::S(&h).confirmed(tier, version, &[], known).unwrap();
+        let other = PqzPoolViewTerms {
+            check: [0; 32],
+            ..terms
+        };
+        let ask = ViewKeyAsk {
+            tier,
+            version,
+            dedications: &[],
+            known_versions: known,
+            confirmed: Some(&other),
+        };
+        assert_eq!(code(h.view_key_export(&ask)), "PolicyRefused");
+        assert_eq!(used(), before, "tier {tier}, version {version:?}");
+    }
+    assert!(!w.vectors_arena_holds(ivk_seed).unwrap());
+    // the control: the view handle of the same form is a slot, until `lock()` whether or not it is dropped, and exports no more
+    let v = h.incoming_view(None).unwrap();
+    assert!(used() > before && w.vectors_arena_holds(ivk_seed).unwrap());
+    let held = used();
+    H::I(&v).confirmed(1, Some(7), &[], None).unwrap();
+    assert_eq!(used(), held, "a view handle's export");
+    drop(v);
+    assert!(
+        w.vectors_arena_holds(ivk_seed).unwrap(),
+        "its seed is there"
+    );
+}
+
+/// An imported view key stands in the arena for its handle's life alone, with the payment KEM keys made from it; a second import
+/// of the same bytes, and this wallet's own keys, are not the first one's to wipe.
+#[cfg(feature = "vectors")]
+#[test]
+fn a_dropped_import_is_wiped() {
+    for (name, kem_at, version) in [
+        ("genuine/full", HEAD, 1),
+        ("genuine/shared", HEAD, 1),
+        ("genuine/version", HEAD + 8, 258),
+    ] {
+        let from = wallet("pq_kat");
+        let b = row_bytes(name);
+        let kem_len = if version == 258 { 96 } else { 32 };
+        // every secret field: the seed, each element, the KEM part
+        let mut parts: Vec<Vec<u8>> = b[34..HEAD].chunks(32).map(<[u8]>::to_vec).collect();
+        parts.push(b[kem_at..kem_at + kem_len].to_vec());
+        // the seed of the KEM key it gives: a one-version key's own is the KEM part
+        let spend = from.pqz_pool_spend(ua()).unwrap();
+        let (_, one) = H::S(&spend).confirmed(1, Some(version), &[], None).unwrap();
+        parts.push(one[HEAD + 8..HEAD + 104].to_vec());
+
+        // the importing wallet is another: nothing of the key is its own
+        let w = wallet("bip39_test");
+        let open = || match import(&w, &b, ua()).unwrap().handle {
+            PqzPoolViewHandle::Full(h) => (Some(h), None),
+            PqzPoolViewHandle::Incoming(h) => (None, Some(h)),
+        };
+        let kem = |(f, i): &(Option<PqzPoolFull>, Option<PqzPoolIncoming>)| match (f, i) {
+            (Some(h), _) => h.payment_kem_key(version).unwrap(),
+            (_, Some(h)) => h.payment_kem_key(version).unwrap(),
+            _ => unreachable!(),
+        };
+        let held = || {
+            let held = |p: &Vec<u8>| w.vectors_arena_holds(p).unwrap();
+            parts.iter().map(held).collect::<Vec<_>>()
+        };
+        let (all, none) = (vec![true; parts.len()], vec![false; parts.len()]);
+        assert_eq!(held(), none, "{name}: before");
+        let (first, second) = (open(), open());
+        let keys = (kem(&first), kem(&second));
+        assert_eq!(held(), all, "{name}: the control");
+        drop(first);
+        assert_eq!(held(), all, "{name}: the second import's own copy");
+        // a KEM key made from it answers nothing after it, never a use of the zero bytes; the second import's is as it was
+        let (ct, eph) = ([0u8; 1568], [9u8; 32]);
+        let of = |k: &PaymentKemKey| (k.vectors_seed(), k.vectors_decaps(&ct, &eph));
+        let (seed, ss) = of(&keys.0);
+        assert_eq!(
+            (code(seed), code(ss)),
+            ("KeyRevoked".into(), "KeyRevoked".into()),
+            "{name}: the KEM key of a dropped import"
+        );
+        let (seed, ss) = of(&keys.1);
+        assert_eq!(seed.unwrap()[..], parts[parts.len() - 1][..]);
+        assert!(ss.is_ok());
+        assert_eq!(keys.0.kem_pk_hash(), keys.1.kem_pk_hash(), "public");
+        drop(second);
+        assert_eq!(held(), none, "{name}: dropped");
+        // after `lock()` a drop finds nothing to wipe
+        let third = open();
+        w.lock();
+        drop(third);
     }
 }

@@ -1766,8 +1766,8 @@ fn lock_waits_withdraw() {
 
 use scaas_ua::facade::pqz_pool::{
     check_ragequit_handoff, pqz_pool_call, sign_ragequit_handoff, PqzPoolHandles,
-    PqzPoolHandoffArgs, PqzPoolLinkArgs, PqzPoolLinkRecord, PqzPoolRagequitArgs, PqzPoolRagequitTo,
-    PqzPoolSignature, PqzPoolSigner,
+    PqzPoolHandoffArgs, PqzPoolLinkArgs, PqzPoolLinkFor, PqzPoolLinkRecord, PqzPoolRagequitArgs,
+    PqzPoolRagequitTo, PqzPoolSignature, PqzPoolSigner,
 };
 use scaas_ua::wallet::{Expect, KeyRef, PqzPoolRagequitPayout, SignRequest, Signer, UaKey};
 use std::sync::Mutex;
@@ -2534,7 +2534,7 @@ impl World {
                 open_kem: None,
                 record: aud,
             },
-            sender: SENDER,
+            made_for: PqzPoolLinkFor::Landing(SENDER),
         }
     }
 }
@@ -2622,6 +2622,47 @@ fn link_n_is_the_record_s() {
         "reads not agreed"
     );
     assert_eq!(uses(), k);
+}
+
+/// A landed link proved again (PFS-0030): its ciphertext in state is the one made again, else nothing is proved.
+#[test]
+fn a_landed_link_is_proved_over_its_stored_ciphertext_alone() {
+    let w = world(PoolMatrix::Mds);
+    let (rec, rules, aud) = linked(&w);
+    let b = w.h.prove_link(&w.link(rules, &rec, &w.pk_a, &aud)).unwrap();
+    let stored = [&b.u[..], &b.v].concat();
+    let mut last = stored.clone();
+    *last.last_mut().unwrap() ^= 1;
+    let again = |c: &[u8]| {
+        let mut a = w.link(rules, &rec, &w.pk_a, &aud);
+        a.made_for = PqzPoolLinkFor::Evidence { stored: c };
+        w.h.prove_link(&a)
+    };
+    let before = proves();
+    for c in [&last[..], &b.u, &[]] {
+        assert_eq!(again(c).err(), Some(Error::Argument));
+        assert_eq!(proves(), before, "nothing proved");
+    }
+    let x = again(&stored).expect("control");
+    assert_eq!((&x.u, &x.v), (&b.u, &b.v));
+    assert_ne!(x.proof, b.proof, "fresh randomness");
+    let mut op = b.op.clone();
+    op["relayer"] = hx(&[0; 20]).into();
+    op["feeRecipient"] = hx(&[0; 32]).into();
+    op["validUntilBlock"] = 0.into();
+    assert_eq!(
+        x.op, op,
+        "the landed link's words, no sender, no last block"
+    );
+    let s = proved(14, &x.stmt, &x.proof);
+    let Body::Link(l) = s.body else {
+        panic!("a link")
+    };
+    assert_eq!(
+        lanes(&l.pk_a),
+        w.pk_a,
+        "for the auditor's key it landed with"
+    );
 }
 
 /// The link group's seed takes the auditor's key: one key, one ciphertext again; a rotated key, another `u`.

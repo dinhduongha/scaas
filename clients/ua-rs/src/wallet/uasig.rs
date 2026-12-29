@@ -432,7 +432,7 @@ fn no_payment_record(purpose: &[u8; 32], record: Option<&TypedData>) -> Result<(
 /// left out of both (its member is not asked for). `inner` gives an `msig` member's first structure (`MemberUnknown` for one it does not give, or
 /// whose id is another).
 #[cfg(feature = "pqz")]
-pub(crate) fn msig_holds_pqz(first: &[u8], current: &MsigAt, inner: &Inner) -> Result<bool> {
+pub fn msig_holds_pqz(first: &[u8], current: &MsigAt, inner: &Inner) -> Result<bool> {
     let live = |id: &[u8; 32], first: &[u8]| {
         let (d, enabled, _) = now(id, first, current);
         let mut s = MsigStructure::from_key_data(&d)?;

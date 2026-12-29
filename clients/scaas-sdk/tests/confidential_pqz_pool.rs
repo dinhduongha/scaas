@@ -17,12 +17,14 @@ mod pqz_world;
 use alloy::sol_types::SolCall;
 use fake_chain::{fake, serve, uid, Fake, CHAIN_ID};
 use pqz_world::*;
-use scaas_sdk::confidential::{AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzUnshield};
-use scaas_sdk::op::{KeyRef, OpState, Prepared, SubmitPath};
+use scaas_sdk::confidential::{
+    AnonPayee, AnonPayeeTerms, PqzAnonDepositHidden, PqzAnonOwnSteps, PqzUnshield,
+};
+use scaas_sdk::op::{ConfirmPayerLink, KeyRef, OpState, Prepared, SubmitPath};
 use scaas_sdk::vault::{MemoryStore, SecureStore};
 use scaas_sdk::{ChainProfile, Sdk};
 use scaas_ua::facade::pqz_pool::PqzPoolHandles;
-use scaas_ua::wallet::Wallet;
+use scaas_ua::wallet::{Network, Wallet};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -244,7 +246,11 @@ impl World {
             valid_until_block: 1_000,
             envelope: env(),
             payer: None,
+            own_steps: None,
+            own_link: None,
             submitter: false,
+            group: None,
+            attestation: None,
         }
     }
 
@@ -337,7 +343,8 @@ async fn self_deposit_and_deposit_to_another_owner() {
     assert_eq!(a["args"]["toUA"], hx(&scaas_ua::pqz_pool_sink()));
     assert_eq!(a["delivery"]["kemCt"], "0x");
     assert_ne!(a["pqzAuth"]["signature"], "0x");
-    assert_ne!(a["auth"], a["pqzAuth"]);
+    assert_ne!(op["auth"], a["pqzAuth"]);
+    assert_ne!(op["auth"]["signature"], Value::Null);
     assert!(!state.contains("\"100\""), "the amount in the clear");
 
     // sent, it ends as a debit does: it holds its nonce until its executed event
@@ -421,6 +428,15 @@ async fn requests_equal_whether_the_balance_covers_it() {
     assert_eq!(asked, trace(&w.c));
 }
 
+/// The confirmation that names the holder's own native account.
+fn own_link() -> ConfirmPayerLink {
+    let key = Wallet::from_mnemonic(PQ_KAT, "").unwrap();
+    let key = key.native_key(Network::Evm, 0, None).unwrap();
+    ConfirmPayerLink {
+        payer: key.address().unwrap().to_string(),
+    }
+}
+
 /// PQP-0091: nothing of a step 1 is proved while its step 2 has no price or nobody who takes it.
 #[tokio::test(flavor = "multi_thread")]
 async fn step_two_has_a_price_and_a_path_before_step_one() {
@@ -435,6 +451,11 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     });
     let mut r = w.deposit(None);
     r.payer = payer;
+    // named for no step it sends none
+    assert_eq!(code(w.prepare(r.clone()).await), "SubmitPathNone");
+    r.own_steps = Some(PqzAnonOwnSteps::Two);
+    assert_eq!(code(w.prepare(r.clone()).await), "ConfirmationMissing");
+    r.own_link = Some(own_link());
     assert_eq!(code(w.prepare(r.clone()).await), "Ok");
     let wide = World::new(0, |c| c.tx_gas_cap = Some(1 << 26)).await;
     lists(&wide.c, &[]);
@@ -446,7 +467,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
         index: 0,
     });
     assert_eq!(code(wide.prepare(r.clone()).await), "Ok");
-    // a key that the step 2's own quote refuses is no path: nothing is signed
+    // a key without an account on the chain is none to confirm: nothing is signed
     for key in [
         KeyRef::Imported {
             seed: wide.seed.clone(),
@@ -461,7 +482,7 @@ async fn step_two_has_a_price_and_a_path_before_step_one() {
     ] {
         r.payer = Some(key.clone());
         let got = code(wide.prepare(r.clone()).await);
-        assert_eq!(got, "SubmitPathNone", "{key:?}");
+        assert_eq!(got, "Argument", "{key:?}");
     }
     // the app's own submitter
     let mut r = w.deposit(None);
@@ -530,12 +551,17 @@ async fn a_step_one_is_priced_with_both_its_checks() {
     const HARD: u64 = 133_000;
     const CACHE: u64 = 4_133_000;
     let quoted = async |w: &World| {
-        let p = w.prepare(w.deposit(None)).await.unwrap();
         let payer = KeyRef::Native {
             seed: w.seed.clone(),
             network: "evm".into(),
             index: 0,
         };
+        // PQP-0093: the account's own quote is of a deposit built for that account alone
+        let mut r = w.deposit(None);
+        r.payer = Some(payer.clone());
+        r.own_steps = Some(PqzAnonOwnSteps::One);
+        r.own_link = Some(own_link());
+        let p = w.prepare(r).await.unwrap();
         let path = SubmitPath::SelfRelay { payer };
         let q = w.s.op().quote(p, path).await.unwrap();
         (q.regular_gas, q.gas.unwrap())

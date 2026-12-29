@@ -89,6 +89,8 @@ public interface AdminInterface {
     public java.util.concurrent.CompletableFuture<OrderRecord> orderRecord(java.lang.String chain, java.lang.String token, java.lang.String recordId) ;
     public java.util.concurrent.CompletableFuture<PauseRecord> pauseRecord(java.lang.String chain, java.lang.String token) ;
     public java.util.concurrent.CompletableFuture<java.util.List<java.lang.String>> powerSentences(short bit) ;
+    public java.util.concurrent.CompletableFuture<AnonExclusion> pqzAnonExclude(PqzAnonExclude req) ;
+    public java.util.concurrent.CompletableFuture<Prepared> pqzAnonPostAspRoot(PqzAnonPostAspRoot req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signPqzAuditorConsent(AuditorConsent req) ;
     public java.util.concurrent.CompletableFuture<SignedRescue> signRescueVault(RescueVault req) ;
     public java.util.concurrent.CompletableFuture<java.lang.String> signZetherAuditorConsent(AuditorConsent req) ;

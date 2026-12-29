@@ -5,13 +5,18 @@
 //! a secret given back by that closure, is `tests/pqz_pool_lease.rs`'s table of its calls. UNAUDITED.
 use super::derive::Branch;
 use crate::wallet::{
-    one_store, payment_kem_key_in, payment_kem_open_key_in, Error, Handle, KemKeyPair, KeyId,
-    Lease, PaymentKemKey, Result, SecretStore, StoreId,
+    below, one_store, payment_kem_key_in, payment_kem_open_key_in, Error, Handle, KemKeyPair,
+    KeyId, Lease, PaymentKemKey, Result, SecretStore, StoreId,
 };
 use std::sync::Arc;
 use zeroize::Zeroizing;
 
 /// One tier's slot: the UA, the branch its seed is, and the handle of `seed ‖ elements`, read through [`Leased`] only.
+///
+/// How long the secret stays. An imported view key's is this slot's alone (no `KeyId`, no second handle) and is wiped as the slot
+/// is dropped: this wallet could not derive it again, and holds it only for this handle. A slot of this wallet's own seed stays in
+/// the store until `lock()`, as every key of the seed: the seed it comes from is in the same store, so a wipe would take nothing
+/// from a reader of the arena.
 pub(super) struct Slot {
     pub(super) ua: [u8; 32],
     pub(super) held: Branch,
@@ -84,6 +89,14 @@ pub(crate) struct Leased<'a> {
     _own: Held<'a>,
 }
 
+impl Drop for Slot {
+    fn drop(&mut self) {
+        if self.chain.is_some() {
+            self.secret.forget();
+        }
+    }
+}
+
 impl Slot {
     /// The slot of `ua` holding the branch `held`: `secret(seed)` under key `id` of `store`.
     pub(super) fn of_seed(
@@ -136,13 +149,13 @@ impl Slot {
         one_store(self.secret.store_id(), other)
     }
 
-    /// `f` over this slot under its store's lease, held until `f` returned (module doc).
+    /// `f` over this slot under its store's lease, held until `f` returned (module doc); its end clears the stack.
     pub(super) fn leased<R>(&self, f: impl FnOnce(&Leased<'_>) -> Result<R>) -> Result<R> {
         let l = Leased {
             slot: self,
             _own: Held::new(self.secret.lease()),
         };
-        f(&l)
+        below(|| f(&l))
     }
 }
 
@@ -189,26 +202,30 @@ impl Leased<'_> {
         held: Branch,
         secret: impl FnOnce(&[u8; 64]) -> Result<Zeroizing<Vec<u8>>>,
     ) -> Result<Slot> {
+        self.own_seed()?;
         let from = |seed: &[u8; 64]| Ok((secret(seed)?, Vec::new()));
         let (secret, _) = self.slot.secret.derive(id, from)?;
         self.at(PqzPoolUse::Copy);
-        let (ua, chain) = (self.slot.ua, self.slot.chain);
         Ok(Slot {
-            ua,
+            ua: self.slot.ua,
             held,
-            chain,
+            chain: None,
             secret,
         })
     }
 
-    /// The bytes of `s`, a slot of the store leased here (`Argument` for another's).
-    pub(super) fn copy_of(&self, s: &Slot) -> Result<Zeroizing<Vec<u8>>> {
-        if !self.covers(s.secret.store_id()) {
-            return Err(Error::Argument);
-        }
-        let b = s.secret.with(|s| Zeroizing::new(s.to_vec()))?;
+    /// `f` over the seed this slot comes from, nothing kept in the store. `KeyRevoked` once the wallet was locked.
+    pub(super) fn with_wallet_seed<R>(&self, f: impl FnOnce(&[u8; 64]) -> Result<R>) -> Result<R> {
+        self.own_seed()?;
+        let r = self.slot.secret.with_store_seed(f)?;
         self.at(PqzPoolUse::Copy);
-        Ok(b)
+        Ok(r)
+    }
+
+    /// `Argument` for an imported view key, which the seed of the store it lies in does not derive.
+    fn own_seed(&self) -> Result<()> {
+        let own = self.slot.chain.is_none();
+        own.then_some(()).ok_or(Error::Argument)
     }
 
     /// The payment KEM key of `seed` for one open: this store's when it holds the version, else kept nowhere.

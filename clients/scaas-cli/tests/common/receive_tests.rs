@@ -362,7 +362,7 @@ fn a_sessions_receive_goes_on_by_its_own_confirmation() {
         ("terms", "terms"),
         ("review", "review"),
     ] {
-        let got = s.say(json!(["zether-anon-receive", row, "--plan", "p"]), 1);
+        let got = s.say(json!(["anon-receive", row, "--plan", "p"]), 1);
         assert_eq!(got[0][key], p[key], "{row}");
     }
     let quote = json!([

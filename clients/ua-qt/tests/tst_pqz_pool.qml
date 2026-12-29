@@ -14,9 +14,19 @@ TestCase {
     function init() { errs = [] }
     function cleanup() { verify(errs.length === 0, errs.join("\n")) }
 
+    // JSON with sorted keys: two values compare by their JSON
+    function canon(v) {
+        if (v === undefined)
+            return "null"
+        if (Array.isArray(v))
+            return "[" + v.map(canon).join(",") + "]"
+        if (v !== null && typeof v === "object")
+            return "{" + Object.keys(v).sort().map(k => JSON.stringify(k) + ":" + canon(v[k])).join(",") + "}"
+        return JSON.stringify(v)
+    }
     function eq(got, want, ctx) {
-        if (JSON.stringify(got) !== JSON.stringify(want))
-            errs.push(ctx + ": got " + JSON.stringify(got) + ", want " + JSON.stringify(want))
+        if (canon(got) !== canon(want))
+            errs.push(ctx + ": got " + canon(got) + ", want " + canon(want))
     }
     // a file by its text: a number of 16 digits or more kept as its digits (u64 exact)
     function rows(name) {
@@ -40,7 +50,7 @@ TestCase {
         for (let m = re.exec(src); m !== null; m = re.exec(src))
             names.push(m[1])
         eq(JSON.parse(UaWallet.pqzPoolCommands()).map(c => c.name), names, "the list")
-        eq(names.length, 57, "count")
+        eq(names.length, 58, "count")
     }
 
     function test_refusals_at_the_door() {
@@ -86,6 +96,13 @@ TestCase {
             const [st, o] = call("poolTypedCustody", r.value)
             eq([st, o && o.digest, o && o.structHash], ["accept", r.digest, r.hashStruct], r.name)
         }
+        const role1 = s.custody.filter(r => r.record.deposit)
+        for (const r of role1) { // role 1's record over the deposit's digest and its payee, null for a self-deposit
+            const c = r.record
+            const [st, o] = call("poolTypedCustodyDeposit", {depositDigest: c.digest, payee: c.payee})
+            eq([st, o && o.structHash, o && o.typed.message], ["accept", c.deposit.hashStruct, c.deposit.value], r.name)
+        }
+        eq(role1.length, 8, "role-1 custody rows")
         for (const r of s.verifyRequests) {
             const [st, o] = call("poolTypedVerifyRequest", {domain: r.domain, "class": r["class"], requestId: r.requestId, request: r.request})
             eq([st, o && o.digest], ["accept", r.digest], r.name)

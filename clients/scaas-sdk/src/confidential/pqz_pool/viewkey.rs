@@ -300,6 +300,7 @@ pub struct PqzAnonViewScope {
 }
 
 /// What a registered version is for.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonVersionUse {
@@ -318,7 +319,6 @@ pub enum PqzAnonVersionUse {
 }
 
 /// A registered version and its use.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -588,8 +588,7 @@ async fn confirm(sdk: &Sdk, v: &PqzAnonViewKey, check: &str) -> Result<(), SdkEr
     Ok(())
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
-impl crate::confidential::Confidential {
+impl super::super::Confidential {
     /// What the user is shown of the view key `scope` (PQP-0126), exported by its set's spend handle or by the wider imported
     /// `from`: the `check` to confirm, no bytes. `Argument`: `from` is another UA's, chain's or set's. `AnonTierRefused`,
     /// `ViewKeyCheckUnconfirmed`, `KemDedicationsUnconfirmed`; a shared or a full key's own read of the registry, whose failure

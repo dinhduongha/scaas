@@ -19,9 +19,23 @@ const MODULES: [&str; 10] = [
     "UserProfile",
 ];
 
-/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl <Module>` block of `src/`, the
+/// The objects a call hands out by `Arc`, which the list does not name: their calls are written by hand in every binding.
+const HANDLES: [&str; 10] = [
+    "Prepared",
+    "PreparedOrder",
+    "RegistryWrite",
+    "SeedBackup",
+    "UnsignedRegistration",
+    "AnonReceive",
+    "ZetherAnonViewKey",
+    "PqzAnonViewKey",
+    "PqzAnonTaxReview",
+    "PqzAnonLinkReview",
+];
+
+/// `(object, call)` of every `pub async fn` (`asynchronous`) or plain `pub fn` in an `impl` block of `objects` in `src/`, the
 /// binding modules and the calls of a feature outside the SDK's default ones excluded. A macro-made call reads as `$f`: [`entry_points`] names those.
-fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
+fn exported(asynchronous: bool, objects: &[&str]) -> BTreeSet<(String, String)> {
     let prefix = if asynchronous {
         "pub async fn "
     } else {
@@ -53,7 +67,7 @@ fn exported(asynchronous: bool) -> BTreeSet<(String, String)> {
                 if let Some(rest) = t.strip_prefix("impl ") {
                     let ty = rest.split([' ', '{']).next().unwrap_or("");
                     let ty = ty.rsplit("::").next().unwrap_or("").to_string();
-                    obj = MODULES.contains(&ty.as_str()).then_some(ty);
+                    obj = objects.contains(&ty.as_str()).then_some(ty);
                 } else if let (Some(o), Some(rest)) = (&obj, t.strip_prefix(prefix)) {
                     let f: String = rest
                         .chars()
@@ -97,60 +111,11 @@ fn exported_async() -> BTreeSet<(String, String)> {
         // chain-uid-derived T6: feature `test-fixtures`, the debug-build tests' checkpoint opener, never a binding call
         ("Sdk", "open_with_checkpoints"),
     ];
-    exported(true)
+    exported(true, &MODULES)
         .into_iter()
         .filter(|(o, f)| !rust_only.contains(&(o.as_str(), f.as_str())))
         .collect()
 }
-
-/// The PQZ pool's public calls awaiting their binding, until its own L6 (PQP-0116): left out of the missing-row check alone,
-/// each by its name; one bound since, or naming no call, fails.
-const PQZ_POOL_UNTIL_L6: [(&str, &str); 44] = [
-    ("Admin", "pqz_anon_exclude"),
-    ("Admin", "pqz_anon_post_asp_root"),
-    ("Confidential", "pqz_anon_audit_export"),
-    ("Confidential", "pqz_anon_audit_import"),
-    ("Confidential", "pqz_anon_audit_scan"),
-    ("Confidential", "pqz_anon_availability"),
-    ("Confidential", "pqz_anon_dedications_confirm"),
-    ("Confidential", "pqz_anon_deposit_complete"),
-    ("Confidential", "pqz_anon_deposit_hidden"),
-    ("Confidential", "pqz_anon_deposit_public"),
-    ("Confidential", "pqz_anon_import_opening"),
-    ("Confidential", "pqz_anon_notes"),
-    ("Confidential", "pqz_anon_payee_terms"),
-    ("Confidential", "pqz_anon_publish_kem"),
-    ("Confidential", "pqz_anon_publish_request"),
-    ("Confidential", "pqz_anon_published_request"),
-    ("Confidential", "pqz_anon_ragequit"),
-    ("Confidential", "pqz_anon_ragequit_prove"),
-    ("Confidential", "pqz_anon_ragequit_sign"),
-    ("Confidential", "pqz_anon_receive_next"),
-    ("Confidential", "pqz_anon_receive_owed"),
-    ("Confidential", "pqz_anon_receive_quote"),
-    ("Confidential", "pqz_anon_receive_resume"),
-    ("Confidential", "pqz_anon_receive_submit"),
-    ("Confidential", "pqz_anon_replay"),
-    ("Confidential", "pqz_anon_request"),
-    ("Confidential", "pqz_anon_request_auth"),
-    ("Confidential", "pqz_anon_scan"),
-    ("Confidential", "pqz_anon_versions"),
-    ("Confidential", "pqz_anon_view_dedications_confirm"),
-    ("Confidential", "pqz_anon_view_import_opening"),
-    ("Confidential", "pqz_anon_view_key_check_confirm"),
-    ("Confidential", "pqz_anon_view_key_export"),
-    ("Confidential", "pqz_anon_view_key_import"),
-    ("Confidential", "pqz_anon_view_key_import_notice"),
-    ("Confidential", "pqz_anon_view_key_terms"),
-    ("Confidential", "pqz_anon_view_notes"),
-    ("Confidential", "pqz_anon_view_request"),
-    ("Confidential", "pqz_anon_view_scan"),
-    ("Confidential", "pqz_anon_withdraw"),
-    ("Confidential", "pqz_anon_withdraw_next"),
-    ("Confidential", "pqz_anon_withdraw_owed"),
-    ("Confidential", "pqz_anon_withdraw_relayers"),
-    ("Confidential", "pqz_anon_withdraw_state"),
-];
 
 #[test]
 fn every_async_call_has_a_blocking_twin() {
@@ -162,23 +127,11 @@ fn every_async_call_has_a_blocking_twin() {
         .iter()
         .map(|(o, f, _)| (o.to_string(), f.to_string()))
         .collect();
-    let (src, sync) = (exported_async(), exported(false));
+    let src = exported_async();
     // the macro-made rows (`$f`) are read from the list's side only: the source names them by the macro's variable
     let src_named: BTreeSet<_> = src.iter().filter(|(_, f)| f != "$f").cloned().collect();
     assert!(src_named.len() > 100, "control: the source is read");
-    let later: BTreeSet<_> = PQZ_POOL_UNTIL_L6
-        .iter()
-        .map(|(o, f)| (o.to_string(), f.to_string()))
-        .collect();
-    let stale: Vec<_> = later
-        .iter()
-        .filter(|c| listed.contains(*c) || !(src_named.contains(*c) || sync.contains(*c)))
-        .collect();
-    assert!(stale.is_empty(), "exceptions to drop: {stale:?}");
-    let missing: Vec<_> = src_named
-        .difference(&listed)
-        .filter(|c| !later.contains(*c))
-        .collect();
+    let missing: Vec<_> = src_named.difference(&listed).collect();
     assert!(
         missing.is_empty(),
         "async calls without a twin: {missing:?}"
@@ -195,21 +148,6 @@ fn every_async_call_has_a_blocking_twin() {
     );
 }
 
-/// The L4 plan's "Coverage until L6": a call that waits for its row is not generated for Dart either (its `impl` block or the call
-/// carries `frb_hint!(ignore)`).
-#[test]
-fn no_waiting_call_is_generated_for_dart() {
-    let p = concat!(env!("CARGO_MANIFEST_DIR"), "/ffi/src/frb_generated.rs");
-    let made = std::fs::read_to_string(p).unwrap();
-    let has = |o: &str, f: &str| made.contains(&format!("__{o}_{f}_impl("));
-    assert!(has("Op", "submit"), "control: the generated names are read");
-    let early: Vec<_> = PQZ_POOL_UNTIL_L6
-        .iter()
-        .filter(|(o, f)| has(o, f))
-        .collect();
-    assert!(early.is_empty(), "generated before L6: {early:?}");
-}
-
 /// Review B7: every typed entry point of the SDK (`ENTRY_POINTS`, the macro-made calls among them) is a call of the list.
 #[test]
 fn every_typed_entry_point_is_listed() {
@@ -219,11 +157,59 @@ fn every_typed_entry_point_is_listed() {
         .collect();
     let eps = entry_points();
     assert!(eps.len() > 60, "control: the table is read ({})", eps.len());
-    let later = |f: &str| PQZ_POOL_UNTIL_L6.iter().any(|(_, l)| *l == f);
-    let missing: Vec<_> = eps.difference(&listed).filter(|f| !later(f)).collect();
+    let missing: Vec<_> = eps.difference(&listed).collect();
     assert!(
         missing.is_empty(),
         "typed entry points not in the binding list: {missing:?}"
+    );
+}
+
+/// `(object, call)` of every call `binding.rs` and `profile_binding.rs` write out, a blocking twin under its call's name.
+fn bound() -> BTreeSet<(String, String)> {
+    // the user profile objects' exports are src/profile_binding.rs's
+    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
+        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
+    let mut exported_here = BTreeSet::new();
+    let mut obj: Option<String> = None;
+    for line in binding.lines() {
+        let t = line.trim_start();
+        if !line.starts_with(' ') {
+            obj = t
+                .strip_prefix("impl ")
+                .map(|r| r.split([' ', '{']).next().unwrap_or("").to_string());
+            continue;
+        }
+        if let (Some(o), Some(rest)) = (
+            &obj,
+            t.strip_prefix("pub fn ")
+                .or(t.strip_prefix("pub async fn ")),
+        ) {
+            let f: String = rest
+                .chars()
+                .take_while(|c| c.is_alphanumeric() || *c == '_')
+                .collect();
+            let f = f
+                .trim_start_matches("binding_")
+                .trim_end_matches("_blocking");
+            exported_here.insert((o.clone(), f.to_string()));
+        }
+    }
+    exported_here
+}
+
+/// Every call of a handle object is exported by hand in `binding.rs`; [`wasm_exports_every_binding_call`] holds the browser's to it.
+#[test]
+fn every_call_of_a_handle_object_is_exported() {
+    let mut calls = exported(false, &HANDLES);
+    calls.extend(exported(true, &HANDLES));
+    for o in HANDLES {
+        assert!(calls.iter().any(|(of, _)| of == o), "control: {o} is read");
+    }
+    let here = bound();
+    let missing: Vec<_> = calls.difference(&here).collect();
+    assert!(
+        missing.is_empty(),
+        "calls of a handle object without a binding export: {missing:?}"
     );
 }
 
@@ -252,28 +238,8 @@ fn every_sync_call_is_exported() {
         ("UserProfile", "set_sdk_hook"),
         ("UserProfile", "open_sets"),
     ];
-    // the user profile objects' exports are src/profile_binding.rs's
-    let binding = std::fs::read_to_string("src/binding.rs").unwrap()
-        + &std::fs::read_to_string("src/profile_binding.rs").unwrap();
-    let mut exported_here = BTreeSet::new();
-    let mut obj: Option<String> = None;
-    for line in binding.lines() {
-        let t = line.trim_start();
-        if !line.starts_with(' ') {
-            obj = t
-                .strip_prefix("impl ")
-                .map(|r| r.split([' ', '{']).next().unwrap_or("").to_string());
-            continue;
-        }
-        if let (Some(o), Some(rest)) = (&obj, t.strip_prefix("pub fn ")) {
-            let f: String = rest
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
-            exported_here.insert((o.clone(), f.trim_end_matches("_blocking").to_string()));
-        }
-    }
-    let sync = exported(false);
+    let exported_here = bound();
+    let sync = exported(false, &MODULES);
     assert!(
         sync.len() > 5,
         "control: the source is read ({})",
@@ -284,7 +250,6 @@ fn every_sync_call_is_exported() {
         .filter(|(o, f)| {
             !exported_here.contains(&(o.clone(), f.clone()))
                 && !rust_only.contains(&(o.as_str(), f.as_str()))
-                && !PQZ_POOL_UNTIL_L6.contains(&(o.as_str(), f.as_str()))
         })
         .collect();
     assert!(
@@ -298,15 +263,6 @@ fn every_sync_call_is_exported() {
 /// `SeedBackup`) as `<object>_<method>(handle)`, a free function under its name. Read from the two sources.
 #[test]
 fn wasm_exports_every_binding_call() {
-    let handle_objects = [
-        "Prepared",
-        "PreparedOrder",
-        "RegistryWrite",
-        "SeedBackup",
-        "UnsignedRegistration",
-        "AnonReceive",
-        "ZetherAnonViewKey",
-    ];
     let snake = |s: &str| {
         let mut o = String::new();
         for (i, c) in s.chars().enumerate() {
@@ -366,7 +322,7 @@ fn wasm_exports_every_binding_call() {
             if m.ends_with("_blocking") {
                 continue;
             }
-            want.insert(match handle_objects.contains(&o.as_str()) {
+            want.insert(match HANDLES.contains(&o.as_str()) {
                 true => (String::new(), format!("{}_{m}", snake(o))),
                 false => (o.clone(), m),
             });
@@ -425,10 +381,12 @@ fn wasm_exports_every_binding_call() {
 }
 
 /// The calls and objects L6 Task 13 asserts by name beside the pool's own rows (ZAP-0077): the account review and its unsigned
-/// registration, the taxed balance calls, the auditor list, the two linked sends and the re-made withdraw.
-const NAMED: [(&str, &str); 15] = [
+/// registration, the taxed balance calls, the auditor list and an auditor's read of a balance entry, the two linked sends and the
+/// re-made withdraw.
+const NAMED: [(&str, &str); 16] = [
     ("Account", "review_register"),
     ("Admin", "sign_zether_auditor_list_consent"),
+    ("Confidential", "pqz_audit_read"),
     ("Confidential", "prepare_zether_tax_payment"),
     ("Confidential", "zether_audit_read"),
     ("Confidential", "zether_payment_auditors"),
@@ -444,7 +402,7 @@ const NAMED: [(&str, &str); 15] = [
     ("Op", "submit_linked"),
 ];
 
-/// L6 Task 13: each of [`NAMED`] is a row with its twin, the pool's calls are the list's (ZAP-0086).
+/// L6 Task 13: each of [`NAMED`] is a row with its twin, both pools' calls are the list's (ZAP-0086, PQP-0125).
 #[test]
 fn the_named_calls_are_rows() {
     let list = scaas_sdk::binding::surface();
@@ -455,8 +413,9 @@ fn the_named_calls_are_rows() {
             "{o}::{f} and its twin"
         );
     }
-    let pool = list.iter().filter(|r| r.1.starts_with("zether_anon_"));
-    assert_eq!(pool.count(), 45, "the pool's rows");
+    let pool = |of: &str| list.iter().filter(|r| r.1.starts_with(of)).count();
+    assert_eq!(pool("zether_anon_"), 45, "the Zether pool's rows");
+    assert_eq!(pool("pqz_anon_"), 54, "the PQZ pool's rows");
 }
 
 /// The lines of `src/binding_list.rs`: the rows, one per line.
@@ -466,48 +425,64 @@ fn rows() -> Vec<String> {
     rows.map(str::to_owned).collect()
 }
 
-/// §23.10: a view key's bytes are the pool's one secret value, typed as a secret handle in every binding: UniFFI's is
-/// `SecretBytes`'s object, wasm's a pool handle no copy call takes. No other pool row and no pool record names one.
+/// §23.10, §28.10: a view key's bytes are a pool's one secret value, typed as a secret handle in every binding: UniFFI's is
+/// `SecretBytes`'s object, wasm's a pool handle no copy call takes, of a type per pool, so that neither pool's import lifts the
+/// other's. No other pool row and no pool record names one.
 #[test]
 fn a_view_keys_bytes_are_a_secret_handle() {
     let secret = |l: &String| l.contains("PoolKeyBytes") || l.contains("SecretBytes");
-    let pool = |l: &String| l.contains("async zether_anon_");
+    let pool = |l: &String| l.contains("async zether_anon_") || l.contains("async pqz_anon_");
     let got: Vec<String> = (rows().into_iter().filter(pool))
         .filter(secret)
         .map(|l| l.trim().to_owned())
         .collect();
-    let row = |name: &str, types: &str| {
-        format!("#[cfg(feature = \"zether-anon\")] async {name} / {name}_blocking {types};")
-    };
-    assert_eq!(
-        got,
-        [
-            row(
-                "zether_anon_view_key_export",
-                "(scope: ZetherAnonViewScope, from: Option<Arc<ZetherAnonViewKey>>, check: String) -> PoolKeyBytes"
+    let mut want = vec![];
+    for (feature, call, ty, key) in [
+        ("zether-anon", "zether_anon", "ZetherAnon", "PoolKeyBytes"),
+        ("pqz", "pqz_anon", "PqzAnon", "PqzPoolKeyBytes"),
+    ] {
+        let row = |name: &str, types: String| {
+            let f = format!("{call}_view_key_{name}");
+            format!("#[cfg(feature = \"{feature}\")] async {f} / {f}_blocking {types};")
+        };
+        want.push(row(
+            "export",
+            format!(
+                "(scope: {ty}ViewScope, from: Option<Arc<{ty}ViewKey>>, check: String) -> {key}"
             ),
-            row(
-                "zether_anon_view_key_import",
-                "(bytes: PoolKeyBytes, scope: ZetherAnonViewScope, told: bool) -> Arc<ZetherAnonViewKey>"
-            ),
-        ]
-    );
-    let native = std::fs::read_to_string("src/binding.rs").unwrap();
-    assert!(native.contains("pub type PoolKeyBytes = Arc<SecretBytes>;"));
-    let mut read = 0;
-    for e in std::fs::read_dir("src/confidential").unwrap() {
-        let p = e.unwrap().path();
-        let name = p.file_name().unwrap().to_string_lossy().to_string();
-        if !name.starts_with("pool_") || !name.ends_with(".rs") || name.ends_with("tests.rs") {
-            continue;
-        }
-        read += 1;
-        for l in std::fs::read_to_string(&p).unwrap().lines() {
-            let field = l.trim_start().starts_with("pub ") && !l.contains(" fn ");
-            assert!(!(field && l.contains("SecretBytes")), "{name}: {l}");
-        }
+        ));
+        want.push(row(
+            "import",
+            format!("(bytes: {key}, scope: {ty}ViewScope, told: bool) -> Arc<{ty}ViewKey>"),
+        ));
     }
-    assert!(read > 10, "control: the pool's files are read ({read})");
+    let sorted = |mut v: Vec<String>| {
+        v.sort();
+        v
+    };
+    assert_eq!(sorted(got), sorted(want));
+    let native = std::fs::read_to_string("src/binding.rs").unwrap();
+    for key in ["PoolKeyBytes", "PqzPoolKeyBytes"] {
+        assert!(native.contains(&format!("pub type {key} = Arc<SecretBytes>;")));
+    }
+    let files = |dir: &str, of: &str| {
+        let mut read = 0;
+        for e in std::fs::read_dir(dir).unwrap() {
+            let p = e.unwrap().path();
+            let name = p.file_name().unwrap().to_string_lossy().to_string();
+            if !name.starts_with(of) || !name.ends_with(".rs") || name.ends_with("tests.rs") {
+                continue;
+            }
+            read += 1;
+            for l in std::fs::read_to_string(&p).unwrap().lines() {
+                let field = l.trim_start().starts_with("pub ") && !l.contains(" fn ");
+                assert!(!(field && l.contains("SecretBytes")), "{name}: {l}");
+            }
+        }
+        assert!(read > 10, "control: {dir}/{of}* is read ({read})");
+    };
+    files("src/confidential", "pool_");
+    files("src/confidential/pqz_pool", "");
 }
 
 /// Every file under `dir`, as one text in lower case without `_`: the generators spell a call `zether_anon_scan`,
@@ -550,9 +525,14 @@ fn every_language_names_the_lists_calls() {
         "end_preview",
         "zether_anon_ready",
         "zether_anon_view_key_check_confirm",
+        "pqz_anon_view_key_import_notice",
         "UnsignedRegistration",
         "AnonReceive",
         "ZetherAnonViewKey",
+        "PqzAnonViewKey",
+        "PqzAnonTaxReview",
+        "PqzAnonLinkAgain",
+        "PqzAnonLinkReview",
     ] {
         want.insert(name.to_lowercase().replace('_', ""));
     }

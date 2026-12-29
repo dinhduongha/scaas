@@ -315,7 +315,10 @@ pub use uasig::{
 #[cfg(feature = "wallet")]
 pub use vault::{check_passphrase, PrfEnvelope, Unlock, Vault};
 #[cfg(feature = "vectors")]
-pub use vectors::{vectors_before_lock_waits, vectors_chunks_released, vectors_pause_after_copy};
+pub use vectors::{
+    vectors_before_lock_waits, vectors_chunks_released, vectors_pause_after_copy,
+    vectors_stack_clears,
+};
 #[cfg(feature = "wallet")]
 pub use webauthn::{webauthn_assertion, webauthn_challenge, WEBAUTHN_MAX_ASSERTION};
 #[cfg(feature = "wallet")]
@@ -341,14 +344,15 @@ pub(crate) use sign::PoolFamily;
 use std::sync::Arc;
 #[cfg(feature = "pqz")]
 // the PQZ facade's lease (T21 L82); unused, and so a -D warnings error, in a build without `pqz`
-pub(crate) use store::{copied, Lease};
+pub(crate) use store::{below, copied, Lease};
 pub use store::{protect, MemoryProtection};
 #[cfg(feature = "wallet")]
 pub(crate) use store::{Handle, SecretStore};
 #[cfg(feature = "pqz")]
+pub use uasig::msig_holds_pqz;
+#[cfg(feature = "pqz")]
 pub(crate) use uasig::{
-    msig_holds_pqz, msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked,
-    ua_sig_pool,
+    msig_slot_sig_checked, msig_slot_sig_pool, signer_id, ua_sig_checked, ua_sig_pool,
 };
 #[cfg(feature = "wallet")]
 use unicode_normalization::UnicodeNormalization;
@@ -1003,63 +1007,69 @@ impl SeedBackup {
 
     /// The words, once (`Argument` after), in a buffer of capacity 24 × 9 reserved before they are written.
     pub fn reveal(&mut self) -> Result<Zeroizing<String>> {
-        if self.state != BackupState::Fresh {
-            return Err(Error::Argument);
-        }
-        // 24 English words of at most 8 letters and their spaces fit 24 × 9 bytes: reserved, so the buffer never moves (T21 L32)
-        let mut words = Zeroizing::new(String::with_capacity(REVEAL_CAP));
-        std::fmt::Write::write_fmt(&mut *words, format_args!("{}", self.words()?))
-            .map_err(|_| Error::Argument)?;
-        self.state = BackupState::Revealed;
-        Ok(words)
+        store::cleared(|| {
+            if self.state != BackupState::Fresh {
+                return Err(Error::Argument);
+            }
+            // 24 English words of at most 8 letters and their spaces fit 24 × 9 bytes: reserved, so the buffer never moves (T21 L32)
+            let mut words = Zeroizing::new(String::with_capacity(REVEAL_CAP));
+            std::fmt::Write::write_fmt(&mut *words, format_args!("{}", self.words()?))
+                .map_err(|_| Error::Argument)?;
+            self.state = BackupState::Revealed;
+            Ok(words)
+        })
     }
 
     /// Three distinct positions to ask, 1-based and ascending (OS RNG); asked again after a miss. `Argument` before `reveal`.
     pub fn challenge(&mut self) -> Result<[usize; 3]> {
-        if !matches!(self.state, BackupState::Revealed | BackupState::Challenged) {
-            return Err(Error::Argument);
-        }
-        let count = self.words()?.word_count();
-        let bound = u32::try_from(count).map_err(|_| Error::Argument)?;
-        let mut picked: Vec<usize> = Vec::with_capacity(3);
-        while picked.len() < 3 {
-            let mut b = [0u8; 4];
-            OsRng.try_fill_bytes(&mut b).map_err(|_| Error::Rng)?;
-            let n = u32::from_be_bytes(b);
-            // uniform: draws above the last whole multiple of `count` are redrawn
-            if n >= u32::MAX - u32::MAX % bound {
-                continue;
+        store::cleared(|| {
+            if !matches!(self.state, BackupState::Revealed | BackupState::Challenged) {
+                return Err(Error::Argument);
             }
-            let i = usize::try_from(n % bound).map_err(|_| Error::Argument)?;
-            if !picked.contains(&i) {
-                picked.push(i);
+            let count = self.words()?.word_count();
+            let bound = u32::try_from(count).map_err(|_| Error::Argument)?;
+            let mut picked: Vec<usize> = Vec::with_capacity(3);
+            while picked.len() < 3 {
+                let mut b = [0u8; 4];
+                OsRng.try_fill_bytes(&mut b).map_err(|_| Error::Rng)?;
+                let n = u32::from_be_bytes(b);
+                // uniform: draws above the last whole multiple of `count` are redrawn
+                if n >= u32::MAX - u32::MAX % bound {
+                    continue;
+                }
+                let i = usize::try_from(n % bound).map_err(|_| Error::Argument)?;
+                if !picked.contains(&i) {
+                    picked.push(i);
+                }
             }
-        }
-        picked.sort_unstable();
-        let mut asked = [0usize; 3];
-        asked.iter_mut().zip(&picked).for_each(|(a, p)| *a = *p);
-        self.asked = asked;
-        self.state = BackupState::Challenged;
-        Ok(asked.map(|i| i + 1))
+            picked.sort_unstable();
+            let mut asked = [0usize; 3];
+            asked.iter_mut().zip(&picked).for_each(|(a, p)| *a = *p);
+            self.asked = asked;
+            self.state = BackupState::Challenged;
+            Ok(asked.map(|i| i + 1))
+        })
     }
 
     /// Whether `answers` are the words at the asked positions, in order (case and surrounding space ignored); `true` makes the
     /// entropy available to [`SeedBackup::take`]. `Argument` before a challenge.
     pub fn verify(&mut self, answers: &[&str]) -> Result<bool> {
-        if self.state != BackupState::Challenged {
-            return Err(Error::Argument);
-        }
-        let m = self.words()?;
-        let words: Vec<&str> = m.words().collect();
-        let ok = answers.len() == self.asked.len()
-            && self.asked.iter().zip(answers).all(|(i, a)| {
-                words.get(*i)
-                    == Some(&sized(|| a.trim().chars().flat_map(char::to_lowercase)).as_str())
-            });
-        if ok {
-            self.state = BackupState::Verified;
-        }
-        Ok(ok)
+        store::cleared(|| {
+            if self.state != BackupState::Challenged {
+                return Err(Error::Argument);
+            }
+            let m = self.words()?;
+            let words: Vec<&str> = m.words().collect();
+            let ok = answers.len() == self.asked.len()
+                && self.asked.iter().zip(answers).all(|(i, a)| {
+                    words.get(*i)
+                        == Some(&sized(|| a.trim().chars().flat_map(char::to_lowercase)).as_str())
+                });
+            if ok {
+                self.state = BackupState::Verified;
+            }
+            Ok(ok)
+        })
     }
 
     /// The entropy, once the words were confirmed; `None` before that and after the first call.
@@ -1172,22 +1182,26 @@ impl Wallet {
 
     /// The wallet of a 12- to 24-word English mnemonic (NFKD, case and spacing as clientkeys) and its BIP-39 passphrase.
     pub fn from_mnemonic(words: &str, bip39_passphrase: &str) -> Result<Wallet> {
-        let entropy = entropy_of(parse_mnemonic(words)?)?;
-        Wallet::from_entropy(&entropy, bip39_passphrase)
+        store::cleared(|| {
+            let entropy = entropy_of(parse_mnemonic(words)?)?;
+            Wallet::from_entropy(&entropy, bip39_passphrase)
+        })
     }
 
     /// The store from the entropy, its BIP-39 seed and its `substrate-bip39` mini-secret (the passphrase as given; spec §4.3).
     fn from_entropy(entropy: &[u8], bip39_passphrase: &str) -> Result<Wallet> {
-        let w = Wallet {
-            store: SecretStore::new(),
-            vault_id: std::sync::OnceLock::new(),
-        };
-        w.store.open(
-            entropy,
-            &*seed_of(entropy, bip39_passphrase)?,
-            &substrate::mini_secret(entropy, bip39_passphrase),
-        )?;
-        Ok(w)
+        store::cleared(|| {
+            let w = Wallet {
+                store: SecretStore::new(),
+                vault_id: std::sync::OnceLock::new(),
+            };
+            w.store.open(
+                entropy,
+                &*seed_of(entropy, bip39_passphrase)?,
+                &substrate::mini_secret(entropy, bip39_passphrase),
+            )?;
+            Ok(w)
+        })
     }
 
     /// Waits for every operation in flight, wipes every secret and revokes every handle made before (spec §8.2).
@@ -1276,11 +1290,13 @@ impl Wallet {
     /// Reopens a locked wallet from its entropy at the raised generation; earlier handles stay revoked. `Argument` if open.
     /// [`Wallet::unlock`] calls it.
     pub(crate) fn unlock_entropy(&self, entropy: &[u8], bip39_passphrase: &str) -> Result<()> {
-        self.store.open(
-            entropy,
-            &*seed_of(entropy, bip39_passphrase)?,
-            &substrate::mini_secret(entropy, bip39_passphrase),
-        )
+        store::cleared(|| {
+            self.store.open(
+                entropy,
+                &*seed_of(entropy, bip39_passphrase)?,
+                &substrate::mini_secret(entropy, bip39_passphrase),
+            )
+        })
     }
 
     /// The UA key `kind` of `account` / `index` (spec §4): `Argument` for a value ≥ 2^31, index ≠ 0 on an EIP-2333 kind
@@ -1836,6 +1852,10 @@ mod vectors {
     pub fn vectors_chunks_released() -> (usize, usize) {
         store::vectors::chunks_released()
     }
+    /// How often this thread cleared its stack after a use of a store secret.
+    pub fn vectors_stack_clears() -> usize {
+        store::vectors::stack_clears()
+    }
 
     /// `f` runs once, on this thread, where the next leased operation holds its copy of a store secret, before it uses the
     /// copy (a vault's or a seal's KDF, a backup's seals, a group round): `lock()` from another thread meanwhile must wait
@@ -1868,6 +1888,10 @@ mod vectors {
         /// Bytes written to the store's arena.
         pub fn vectors_arena_used(&self) -> Result<usize> {
             self.store.used()
+        }
+        /// Whether `bytes` stand somewhere in the open arena.
+        pub fn vectors_arena_holds(&self, bytes: &[u8]) -> Result<bool> {
+            self.store.stands(bytes)
         }
         /// The FIPS 203 §7.3 self-tests run in this wallet's current store.
         pub fn vectors_kem_self_tests(&self) -> Result<usize> {

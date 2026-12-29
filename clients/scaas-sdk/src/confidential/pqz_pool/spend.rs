@@ -12,7 +12,7 @@ use super::kept::Kept;
 use super::keys::Current;
 use super::lines::{number, Line, Words};
 use super::ops::{over, Class, End, OpEnd, Tx};
-use super::pages::{token_json, Reader, HIDDEN};
+use super::pages::{node_fault, token_json, Reader, HIDDEN};
 use super::price;
 use super::public::{finish, line, paid, At, Built, Keep, Outgoing, Place, Terms};
 use super::records::Kind;
@@ -20,6 +20,7 @@ use super::relay::{
     child_least, chosen, next, offers, said, Amounts, Ask, Fees, Job, Next, Offer, Override,
 };
 use super::scan::{live, scan, spend_handle, On, PqzAnonNoteId, PqzAnonScanRequest};
+use super::tax_pay::{Taxed, TaxedDraft};
 use super::tip::Tip;
 use super::tries::{kept, rows_of, Choice, Tries};
 use super::withdraw::{bound_relayer, ends, hidden_payee, Account, Form};
@@ -30,6 +31,7 @@ use crate::confidential::words::W;
 use crate::confidential::Confidential;
 use crate::events::InFlight;
 use crate::line::{receiver_accepted, Receiver};
+use crate::op::pool_door::{reviewed, Way};
 use crate::op::{
     addr20, dec, evm, field, final_block, hex, state, unhex, KeyRef, Op, OpState, Prepared,
     ReviewField, Source, NATIVE_EVM,
@@ -42,7 +44,9 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 /// Where a withdraw pays.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonPayout {
     /// `amount` to the public balance of the recipient, `0x` + 64 hex
     Public { recipient: String },
@@ -52,6 +56,7 @@ pub enum PqzAnonPayout {
 
 /// What one relayer takes a withdraw for, each fee fixed by the first spend.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonRelayer {
     /// `0x` + 40 hex
@@ -68,7 +73,9 @@ pub struct PqzAnonRelayer {
 }
 
 /// Who sends the first spend.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonCarrier {
     /// one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
     Relayer { relayer: PqzAnonRelayer },
@@ -84,8 +91,8 @@ pub enum PqzAnonCarrier {
 }
 
 /// `pqz_anon_withdraw`: a payout of a note, the rest its change.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdraw {
     /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
@@ -125,7 +132,7 @@ pub(super) fn word(s: &str) -> Result<W, SdkError> {
 }
 
 /// Whom the proof is made for, from the confirmed inputs and the announces: a relayer's own terms, or the user's account.
-/// `ConfirmationMissing`: that account without the display; `SubmitPathNone`: no gateway takes the entry by that relayer; `Argument`:
+/// `SubmitPathNone`: no gateway takes the entry by that relayer; `Argument`:
 /// a fee of a continuation there is none of, another fee recipient than the gateway's.
 fn carried(
     by: &PqzAnonCarrier,
@@ -137,13 +144,10 @@ fn carried(
     match by {
         PqzAnonCarrier::Own {
             account,
-            linked,
             fee_b,
             fee_l,
+            ..
         } => {
-            if !linked {
-                return Err(SdkError::ConfirmationMissing);
-            }
             let fees = Fees {
                 fee: 0,
                 fee_b: some_units(fee_b.as_ref())?,
@@ -259,7 +263,7 @@ pub(super) async fn pay_to(
 }
 
 /// Which attempt of an operation is built.
-enum Turn {
+pub(super) enum Turn {
     First,
     /// the next of the operation `of`, for the carrier the person named; none: the next free relayer
     Next {
@@ -268,11 +272,59 @@ enum Turn {
     },
 }
 
+/// A first spend with every read of it made and every refusal but the prover's passed.
+pub(super) struct Drafted {
+    r: PqzAnonWithdraw,
+    /// the proving call's name and its body
+    call: &'static str,
+    pub body: Value,
+    name: &'static str,
+    form: Form,
+    recipient: String,
+    signer: KeyRef,
+    pub o: Offer,
+    by_gateway: bool,
+    rest: u64,
+    owed: usize,
+    lines: Vec<&'static str>,
+    pub until: u64,
+    from: super::facts::From,
+    entry: Entry,
+    pub modes: Modes,
+    reads: crate::op::Reads,
+    pub t: Terms,
+    request: Option<Value>,
+    tries: Option<Tries>,
+    /// of a taxed payment alone
+    pub taxed: Option<TaxedDraft>,
+}
+
+/// `Unconfirmed` until the person was shown what an own account's transaction links.
+pub(super) fn own_confirmed(by: Option<&PqzAnonCarrier>) -> Result<(), SdkError> {
+    match by {
+        Some(PqzAnonCarrier::Own { linked: false, .. }) => Err(SdkError::ConfirmationMissing),
+        _ => Ok(()),
+    }
+}
+
 async fn withdraw(
+    sdk: &Arc<Sdk>,
+    r: PqzAnonWithdraw,
+    turn: Turn,
+) -> Result<Arc<Prepared>, SdkError> {
+    let mut d = draft(sdk, r, turn, None).await?;
+    let h = spend_handle(sdk, &d.r.scan)?;
+    let built = prove(sdk, h, d.call, std::mem::take(&mut d.body)).await?;
+    entered(sdk, d, built).await
+}
+
+/// Everything of a first spend before its proof; `taxed`: a taxed payment's step A, whose payout has no request.
+pub(super) async fn draft(
     sdk: &Arc<Sdk>,
     mut r: PqzAnonWithdraw,
     turn: Turn,
-) -> Result<Arc<Prepared>, SdkError> {
+    taxed: Option<&Taxed<'_>>,
+) -> Result<Drafted, SdkError> {
     let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let mut amounts = Amounts {
         v: 0,
@@ -285,10 +337,20 @@ async fn withdraw(
     }
     let payout = match &r.payout {
         PqzAnonPayout::Public { recipient } => Err(hex(&word(recipient)?)),
+        PqzAnonPayout::Hidden { .. } if taxed.is_some() => {
+            let payee = taxed.map(|t| hex(&t.read.payee));
+            Ok(json!({ "recipient": payee }))
+        }
         PqzAnonPayout::Hidden { request } => {
             Ok(serde_json::from_str::<Value>(request).map_err(|_| SdkError::Argument)?)
         }
     };
+    // the own account is confirmed before anything is read
+    let by = match &turn {
+        Turn::First => Some(&r.by),
+        Turn::Next { by, .. } => by.as_ref(),
+    };
+    own_confirmed(by)?;
     // --- every read first (CLI-SDK-0010, BCF-0003): the same ones whatever the note ---
     // a public recipient by its registry record (PQP-0116); a hidden payout's is not looked up (PQP-0092)
     if let Err(to) = &payout {
@@ -325,9 +387,6 @@ async fn withdraw(
     )?;
     let h = spend_handle(sdk, &r.scan)?;
     let on = On::of(sdk, &r.scan, &h, Tier::Spend)?;
-    scan(&on, &r.scan, None).await?;
-    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
-    let seen = pages.seen.clone().ok_or(SdkError::Internal)?;
     let factory = chain_profile.factory.clone().ok_or(SdkError::Argument)?;
     let reader_ = Reader {
         pool: &pool,
@@ -336,7 +395,71 @@ async fn withdraw(
         token: Address::from(on.token),
         ua: on.who.ua,
     };
+    // the gas check before the pages (CLI-SDK-0042): by the request and the token's own words, never by a note
+    let word = reader_.withdraw_form().await?;
+    let form = Form::of(payout.is_ok(), word)?;
+    // only a step A leaves its payout to a later transaction (PPX-0002)
+    if taxed.is_some() && form != Form::TwoStep {
+        return Err(SdkError::Argument);
+    }
+    let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
+    let (o, by_gateway) = match &by {
+        Some(by) => {
+            let (o, gateway) = carried(by, &gateways, form, t.link)?;
+            let ask = match gateway {
+                true => Ask::NextRelayer,
+                false => Ask::Own { linked: true },
+            };
+            next(Tx::First, &tried, std::slice::from_ref(&o), ask)?;
+            (o, gateway)
+        }
+        None => {
+            let owed: Vec<_> = form.owed(t.link).into_iter().map(|o| o.1).collect();
+            let list = offers(&gateways, form.first(), &owed)?;
+            match next(Tx::First, &tried, &list, Ask::NextRelayer)? {
+                Next::Relayer(o) => (o.clone(), true),
+                Next::Own => return Err(SdkError::Internal),
+            }
+        }
+    };
+    bound_relayer(t.offchain, &o.relayer)?;
+    let modes = modes_of(&t);
+    let d = Some(request.is_some());
+    let entry = match form {
+        Form::Public => Entry::Withdraw { delivery: d },
+        Form::Merged => Entry::WithdrawHidden { delivery: d },
+        Form::TwoStep => Entry::StepA { delivery: d },
+    };
+    let owed: Vec<_> = form.owed(t.link).into_iter().map(|x| x.0).collect();
+    // a taxed payment's transactions have a rule and a name of their own (PTX-0041)
+    if taxed.is_none() {
+        fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
+    }
+    if taxed.is_none() && !owed.is_empty() {
+        let lean = sdk.lean(&r.scan.chain);
+        let all = (owed.as_slice(), &o.fees);
+        let later = fit.owed(
+            (sdk, &chain_profile),
+            lean.as_deref(),
+            sdk.now(),
+            &modes,
+            all,
+        )?;
+        price::withdraw(&later)?;
+    }
+    scan(&on, &r.scan, None).await?;
+    let (pages, st) = Kept::load(&on.at, &pool, false).await?;
+    let seen = pages.seen.clone().ok_or(SdkError::Internal)?;
     let tip = reader_.tip(st.held.leaves.len(), false).await?;
+    // both are fixed at the token's creation
+    if (tip.form, tip.link) != (word, t.link) {
+        return Err(node_fault());
+    }
+    // the ways out of a taxed payment depend on who decides that a payout lands
+    let verifier = match taxed {
+        Some(_) => Some(reader_.verifier().await?),
+        None => None,
+    };
     let signer = |ua: &str| KeyRef::Signed { signer: ua.into() };
     let to = match &payout {
         Ok(q) => q.get("recipient").and_then(Value::as_str),
@@ -348,49 +471,10 @@ async fn withdraw(
         .with_quote(sdk, &r.scan.chain, &signer, at.token)
         .await?;
     // --- and nothing asked from here ---
-    let form = Form::of(payout.is_ok(), tip.form)?;
-    let tried = tries.as_ref().map(Tries::tried).unwrap_or_default();
-    let (o, by_gateway) = match &by {
-        Some(by) => {
-            let (o, gateway) = carried(by, &gateways, form, tip.link)?;
-            let ask = match gateway {
-                true => Ask::NextRelayer,
-                false => Ask::Own { linked: true },
-            };
-            next(Tx::First, &tried, std::slice::from_ref(&o), ask)?;
-            (o, gateway)
-        }
-        None => {
-            let owed: Vec<_> = form.owed(tip.link).into_iter().map(|o| o.1).collect();
-            let list = offers(&gateways, form.first(), &owed)?;
-            match next(Tx::First, &tried, &list, Ask::NextRelayer)? {
-                Next::Relayer(o) => (o.clone(), true),
-                Next::Own => return Err(SdkError::Internal),
-            }
-        }
-    };
-    bound_relayer(t.offchain, &o.relayer)?;
-    // by the terms alone, before the note is opened
-    let modes = modes_of(&t, &tip);
-    let d = Some(request.is_some());
-    let entry = match form {
-        Form::Public => Entry::Withdraw { delivery: d },
-        Form::Merged => Entry::WithdrawHidden { delivery: d },
-        Form::TwoStep => Entry::StepA { delivery: d },
-    };
-    fit.takes((sdk, &chain_profile), &modes, entry, 0)?;
-    let owed: Vec<_> = form.owed(tip.link).into_iter().map(|x| x.0).collect();
-    if !owed.is_empty() {
-        let lean = sdk.lean(&r.scan.chain);
-        let all = (owed.as_slice(), &o.fees);
-        let later = fit.owed(
-            (sdk, &chain_profile),
-            lean.as_deref(),
-            sdk.now(),
-            &modes,
-            all,
-        )?;
-        price::withdraw(&later)?;
+    let mut said_of = vec![];
+    if let (Some(x), Some(v)) = (taxed, &verifier) {
+        let c = (sdk.as_ref(), &chain_profile);
+        said_of = x.fits(c, (&fit, &modes), (entry, &o.fees, t.link), &reads, v)?;
     }
     let token = token_json(&reader_, &seen.facts);
     let w = Words::new(&on.who, (&pages, &st.held, &seen.facts), token.clone());
@@ -417,7 +501,7 @@ async fn withdraw(
         "sender": {"relayer": hex(&o.relayer), "feeRecipient": hex(&o.fee_recipient), "validUntilBlock": until},
         "fee": o.fees.fee, "feeL": o.fees.fee_l.unwrap_or(0),
     }, "amount": amounts.w});
-    let mut lines: Vec<&str> = vec![];
+    let mut lines: Vec<&'static str> = vec![];
     if let Some(q) = &request {
         let hidden = w.deposit(l.deposit_no).is_some_and(|d| d.source == HIDDEN);
         lines.push("publishesDelivery");
@@ -442,6 +526,10 @@ async fn withdraw(
             super::door::set(&mut body, "recipient", recipient.clone().into())?;
             recipient.clone()
         }
+        Ok(q) if taxed.is_some() => {
+            let to = q.get("recipient").and_then(Value::as_str);
+            to.ok_or(SdkError::Internal)?.to_owned()
+        }
         Ok(q) => {
             let (to, recipient) = pay_to(&w, &t.token, &tip, q).await?;
             super::door::set(&mut body, "to", to)?;
@@ -456,18 +544,78 @@ async fn withdraw(
         }
         _ => {}
     }
+    let taxed = match taxed {
+        None => None,
+        Some(x) => Some(TaxedDraft {
+            lines: said_of,
+            deposits: x.deposits(&w, &tip, &l).await?,
+        }),
+    };
     drop(w);
     drop((l, pages, st));
     // with the rows of what it owes, a first spend being the last moment they can be refused at
     super::public::room(sdk, owed.len().saturating_add(1)).await?;
-    let built = prove(sdk, h, call, body).await?;
+    r.by = carrier(&o, by_gateway);
+    Ok(Drafted {
+        r,
+        call,
+        body,
+        name,
+        form,
+        recipient,
+        signer,
+        o,
+        by_gateway,
+        rest,
+        owed: owed.len(),
+        lines,
+        until,
+        from,
+        entry,
+        modes,
+        reads,
+        t,
+        request,
+        tries,
+        taxed,
+    })
+}
+
+/// The prepared entry of `d` from what its proving call answered; nothing is asked.
+pub(super) async fn entered(
+    sdk: &Arc<Sdk>,
+    d: Drafted,
+    built: Value,
+) -> Result<Arc<Prepared>, SdkError> {
+    let Drafted {
+        r,
+        name,
+        form,
+        recipient,
+        signer,
+        o,
+        by_gateway,
+        rest,
+        owed,
+        lines,
+        until,
+        from,
+        entry,
+        modes,
+        reads,
+        t,
+        request,
+        tries,
+        taxed,
+        ..
+    } = d;
+    let at = At::of(sdk, &r.scan.chain, &r.scan.token)?;
     let of = |k: &str| built.get(k).cloned().ok_or(SdkError::Internal);
     let op = of("op")?;
     let mut args = json!({"w": op.clone(), "proof": of("proof")?, "pqzVerdict": no_verdict()});
     if form == Form::Merged {
         super::door::set(&mut args, "out", of("out")?)?;
     }
-    r.by = carrier(&o, by_gateway);
     let keep = Keep {
         seed: r.scan.seed.clone(),
         scope: Scope::Pool {
@@ -483,6 +631,7 @@ async fn withdraw(
             op: String::new(),
             rest,
             ask: r.clone(),
+            taxed: taxed.is_some(),
         }),
     };
     let p = finish(Built {
@@ -497,7 +646,7 @@ async fn withdraw(
             &r,
             (form, &recipient),
             (&o, by_gateway),
-            (rest, owed.len().saturating_add(1), &lines),
+            (rest, owed.saturating_add(1), &lines),
         ),
         ends: ends(form, &op)?,
         message: op,
@@ -521,15 +670,15 @@ async fn withdraw(
     kept.then_some(p).ok_or(SdkError::Internal)
 }
 
-/// What a gas row of the pool's spends goes by, at the head.
-pub(super) fn modes_of(t: &Terms, tip: &Tip) -> Modes {
+/// What a gas row of the pool's spends goes by: the token's own words, no page among them.
+pub(super) fn modes_of(t: &Terms) -> Modes {
     Modes {
-        association: tip.association != 0,
-        creator: tip.creator,
-        link: tip.link,
-        opening: tip.opening,
+        association: t.association != 0,
+        creator: t.creator,
+        link: t.link,
+        opening: t.opening,
         poseidon2: t.token.hash_matrix == 1,
-        ..t.modes(tip.auditor)
+        ..t.modes(t.auditor)
     }
 }
 
@@ -636,6 +785,10 @@ pub(crate) async fn again(
     let last = rows.iter().rfind(first).ok_or(SdkError::Internal)?;
     let locked = SdkError::Ua(scaas_ua::wallet::Error::WalletLocked);
     let mut c = kept(sdk, last).await?.ok_or(locked)?;
+    // a taxed payment's next attempt is its own two calls again, under its id
+    if c.taxed {
+        return Err(SdkError::Argument);
+    }
     if let Some((change, payout)) = revise {
         let now = Amounts {
             v: 0,
@@ -646,11 +799,13 @@ pub(crate) async fn again(
         (c.ask.amount, c.ask.change) = (new.w.to_string(), new.q.map(|q| q.to_string()));
     }
     let turn = Turn::Next { of: group, by };
-    Box::pin(withdraw(sdk, c.ask, turn)).await
+    let p = Box::pin(withdraw(sdk, c.ask, turn)).await?;
+    reviewed(sdk, p).await
 }
 
 /// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonAttempt {
     /// the operation id its `submit` answered
@@ -675,6 +830,7 @@ crate::text::name_only!(PqzAnonAttempt);
 
 /// A withdraw over all its attempts (PQP-0116 "When an operation ends").
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
 pub struct PqzAnonWithdrawState {
     pub group: String,
@@ -790,9 +946,8 @@ fn review(
         }
     }
     if !by_gateway {
-        out.push(line(
-            "self-relay",
-            "your own account sends it: the chain ties that account to this withdrawal",
+        out.extend(Way::Own(Address::from(o.relayer)).lines(
+            "this account sends it: the chain shows it beside this withdrawal, its nullifier and its payout, for good",
         ));
     }
     match &r.confirmed {
@@ -825,7 +980,6 @@ fn told(lines: &[&str]) -> Vec<ReviewField> {
     of.collect()
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl Confidential {
     /// The relayers a withdraw from `token`'s PQZ pool may go through, each with its fees for the payout's form (`hidden`: a hidden
     /// one), for the person to confirm (PQP-0116's Change of 2026-12-09). `SubmitPathNone`: none.
@@ -871,21 +1025,22 @@ impl Confidential {
     /// `Argument`: no such live note of this wallet, a label with no path at the head, an amount the note does not cover, a chosen
     /// change that is not what is left, a change payee without `CREATOR`; `AnonContinuationUnfit`, `PayoutBundleRequired`,
     /// `SignerPathUnconfigured`, `NoFittingPath` (an `OFFCHAIN` token no signer of whose verifier, or too few, can be asked, or whose
-    /// verdict the chain would not take),
+    /// verdict the chain would not take), `GasAboveTxCap` (told before the pages are read),
     /// `PayoutBundleMismatch`, `AnonRequestForeign`, `KemHashMismatch`, `SubmitPathNone`, `ConfirmationMissing`: nothing is proved.
     pub async fn pqz_anon_withdraw(&self, req: PqzAnonWithdraw) -> Result<Arc<Prepared>, SdkError> {
         self.sdk.preview.start();
         let sdk = self.sdk.clone();
         self.sdk
-            .spawn(async move { withdraw(&sdk, req, Turn::First).await })
+            .spawn(async move { reviewed(&sdk, withdraw(&sdk, req, Turn::First).await?).await })
             .await
     }
 
     /// Prepares the next attempt of the withdraw `op` is an attempt of (PQP-0092, PQP-0093): what was confirmed and kept with it, proved
-    /// again at the head for `by`, or without one for the next relayer of the list that holds no job of it; its relayer and fees in the
-    /// review beside every earlier attempt that can still land. `NoFreeRelayer`: every one holds one; `Argument`: a job of it read `dead`,
-    /// it ended (a new withdraw is a new call), or the new fees do not leave a chosen change ([`crate::op::Op::revise`]);
-    /// `WalletLocked`: the wallet's pool was not opened in this session. In each of them nothing is proved or posted.
+    /// again at the head for `by`, or without one for the next relayer of the list that holds no attempt of it which can still land, one it
+    /// refused among them; its relayer and fees in the review beside every earlier attempt that can still land. `NoFreeRelayer`: every one
+    /// holds one, with the first block at which one is free; `Argument`: a job of it read `dead`, it ended (a new withdraw is a new call),
+    /// or the new fees do not leave a chosen change ([`crate::op::Op::revise`]); `WalletLocked`: the wallet's pool was not opened in this
+    /// session. In each of them nothing is proved or posted.
     pub async fn pqz_anon_withdraw_next(
         &self,
         op: String,

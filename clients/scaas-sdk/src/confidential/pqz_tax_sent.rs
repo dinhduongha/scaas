@@ -173,35 +173,45 @@ fn stored(w: &Words) -> Vec<u8> {
 }
 
 /// One reader's place: the pool, the block, the token with its slot 0 and the registry its clone names.
-struct Place<'a> {
-    pool: &'a EvmPool,
-    at: &'a At,
-    token: Address,
-    slot0: W,
-    registry: Address,
+pub(super) struct Place<'a> {
+    pub pool: &'a EvmPool,
+    pub at: &'a At,
+    pub token: Address,
+    pub slot0: W,
+    pub registry: Address,
 }
 
 impl Place<'_> {
-    async fn word(&self, slot: &W) -> Result<W, ReadError> {
+    pub(super) async fn word(&self, slot: &W) -> Result<W, ReadError> {
         word(self.pool, self.at, self.token, slot).await
     }
 
-    async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
+    pub(super) async fn code(&self, a: [u8; 20]) -> Result<Vec<u8>, ReadError> {
         code_within(self.pool, self.at, Address::from(a), CODE_MAX).await
     }
 
     /// The record of the blob at `a`; `None`: no taxed payment's.
     async fn record(&self, a: [u8; 20]) -> Result<Option<TaxedBlob>, ReadError> {
+        Ok(self.record_line(a).await?.map(|(r, _)| r))
+    }
+
+    /// [`Self::record`], and whether its auditor is one of the token's list.
+    pub(super) async fn record_line(
+        &self,
+        a: [u8; 20],
+    ) -> Result<Option<(TaxedBlob, bool)>, ReadError> {
         let base = map_slot(&pad(&a), &add(&super::pqz::root(), TAXED_BLOBS));
         let w = self.word(&base).await?;
         if w == [0; 32] {
             return Ok(None);
         }
         let mut r = record_of(&w, [0; 32]);
+        let mut listed = false;
         if r.auditor_on {
             // a listed auditor by its UA, the shared one by its epoch: the landing's, never the token's current one
             r.auditor_ua = self.word(&add(&base, 1)).await?;
-            if r.auditor_ua == [0; 32] {
+            listed = r.auditor_ua != [0; 32];
+            if !listed {
                 let epoch = u64::from(r.auditor_epoch);
                 let slot = match epoch == field(&self.slot0, "auditorEpoch") {
                     true => ns("auditorUA"),
@@ -210,7 +220,7 @@ impl Place<'_> {
                 r.auditor_ua = self.word(&slot).await?;
             }
         }
-        Ok(Some(r))
+        Ok(Some((r, listed)))
     }
 
     /// `ua`'s PQZ key of `version` in the token's key class; empty: none there.
@@ -351,7 +361,7 @@ async fn fetch(
     Ok(raw)
 }
 
-fn of_set(psid: &W) -> bool {
+pub(super) fn of_set(psid: &W) -> bool {
     let (pqzl, pqzh) = set_ids();
     *psid == pqzl || Some(*psid) == pqzh || *psid == PQZL_SPLIT_ID
 }

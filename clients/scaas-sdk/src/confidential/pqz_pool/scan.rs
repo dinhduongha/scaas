@@ -29,14 +29,16 @@ use super::records::{kept, Kind, Name, PqzShelf};
 use super::request::Dedications;
 use crate::confidential::pool_asp::{over_window, LabelState};
 use crate::confidential::pool_shelf::{Scope, Shelf};
+use crate::confidential::pqz_tax_sent::PqzTaxSentAmounts;
 use crate::confidential::words::{PURPOSE, W};
 use crate::events::PqzAnonNoteChange;
 use crate::op::{addr20, evm, final_block, hex, unhex, KeyRef};
+use crate::tax::invoice::{InvoiceReference, TaxSentReference};
 use crate::{Sdk, SdkError};
 use alloy::primitives::Address;
 use scaas_rpc::pool::BlockChoice;
 use scaas_ua::facade::pqz_pool::{
-    PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolRecordScope, POOL_ENTRY_IMPORTED,
+    PqzPoolHandles, PqzPoolIdentity as Id, PqzPoolRecordScope, PqzPoolTaxPaid, POOL_ENTRY_IMPORTED,
     POOL_ENTRY_REOPENABLE, POOL_RECOVER_BLOBS_MAX, POOL_SCAN_MAX,
 };
 use scaas_ua::wallet::Error;
@@ -81,6 +83,7 @@ pub struct PqzAnonAspLists {
 
 /// A pool amount (PQP-0117 "Display states"), the smallest unit, decimal: known; `unknown`, never to be counted; or
 /// `unverified`, a hidden amount read on a line of unknown value.
+#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum PqzAnonAmount {
@@ -164,7 +167,6 @@ pub enum PqzAnonOwes {
 }
 
 /// A spend on a note's line.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -175,10 +177,57 @@ pub struct PqzAnonSpend {
     /// the payout is hidden
     pub hidden: bool,
     pub owes: Option<PqzAnonOwes>,
+    /// a payment with tax: whom it paid and what
+    pub tax: Option<PqzAnonTaxPaid>,
+}
+
+/// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+/// ones this wallet's seed encrypts.
+#[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+#[serde(deny_unknown_fields)]
+pub struct PqzAnonTaxPaid {
+    /// `0x` + 64 hex each
+    pub payee: String,
+    pub tax_account: String,
+    /// `None`: no hidden fee
+    pub fee_payee: Option<String>,
+    pub tax_class: u8,
+    pub pay_id: String,
+    /// decimal, in shielded units
+    pub amounts: PqzTaxSentAmounts,
+    pub reference: TaxSentReference,
+}
+
+impl PqzAnonTaxPaid {
+    /// `carries`: the payout holds an envelope or the sealed reference.
+    pub(super) fn of(p: PqzPoolTaxPaid, carries: bool) -> PqzAnonTaxPaid {
+        PqzAnonTaxPaid {
+            payee: hex(&p.payee),
+            tax_account: hex(&p.tax_account),
+            fee_payee: p.fee_payee.map(|f| hex(&f)),
+            tax_class: p.class,
+            pay_id: hex(&p.pay_id),
+            amounts: PqzTaxSentAmounts {
+                net: p.net.to_string(),
+                tax: p.tax.to_string(),
+                hidden_fee: p.hidden_fee.to_string(),
+            },
+            reference: match (p.reference, carries) {
+                (Some(r), _) => TaxSentReference::Opened {
+                    reference: InvoiceReference {
+                        salt: hex(&r.salt),
+                        pay_no: hex(&r.pay_no),
+                    },
+                },
+                (None, true) => TaxSentReference::Unavailable,
+                (None, false) => TaxSentReference::NoEnvelope,
+            },
+        }
+    }
 }
 
 /// One line of the pool: its root, its live note (if any) and its state.
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 #[serde(deny_unknown_fields)]
@@ -201,7 +250,7 @@ pub struct PqzAnonNote {
     pub spends: Vec<PqzAnonSpend>,
 }
 
-crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonNote);
+crate::text::name_only!(PqzAnonAmount, PqzAnonSpend, PqzAnonTaxPaid, PqzAnonNote);
 
 /// The pool's notes as of a final block.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -309,13 +358,13 @@ pub(crate) struct Read {
 /// The kept read `was` on to the end of every list, at the chain profile's final block `fin`: at the next source of PKR-0005's round,
 /// then through the list, at most [`super::pages::PINS`] pins in all.
 ///
-/// To an `auditor` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
+/// To an `guarded` a token is refused whose key it has no read with ([`super::keys::KeySpace::exposed`]); the requests of any other
 /// are the same for every reader.
 pub(crate) async fn read(
     reader: &Reader<'_>,
     fin: BlockChoice,
     was: &State,
-    auditor: bool,
+    guarded: bool,
 ) -> Result<Read, SdkError> {
     // a record it holds did not read: every list from position 0, at another source first
     let zero = was.pos.unread.then(|| afresh(was));
@@ -358,14 +407,14 @@ pub(crate) async fn read(
         let mut again = std::mem::take(&mut left);
         loop {
             let mut stop = reader
-                .at_source(fin, &src, &mut st, &mut pins, auditor)
+                .at_source(fin, &src, &mut st, &mut pins, guarded)
                 .await?;
-            if again && matches!(stop, Stop::Whole(_)) && !st.pos.recorded.is_empty() {
+            if again && matches!(stop, Stop::Whole(_)) && st.pos.lacks() {
                 stop = Stop::Untrue;
             }
             match stop {
                 Stop::Whole(f) => {
-                    if !st.pos.recorded.is_empty() {
+                    if st.pos.lacks() {
                         // a version without its key: the key's answer is false, or the blob that names it. Which one is not
                         // known, so the next scan reads both again, at another source first
                         (st.pos.unread, st.pos.asked) = (true, vec![src]);
@@ -413,7 +462,7 @@ fn afresh(st: &State) -> State {
 
 /// The accepted notes by identity, each with its sealed entry.
 #[derive(Default)]
-struct Opened {
+pub(super) struct Opened {
     notes: BTreeMap<Key, (Found, Sealed)>,
     unmatched: BTreeSet<Key>,
     /// the scanned entries of this handle, shown as waiting where `notes` has none for them
@@ -469,7 +518,7 @@ fn one_apart<'c, T>(
 
 impl Words<'_> {
     /// A scan's body over the words of `ids`, and the step-1 credits of `ids` and `needs`.
-    async fn body(&self, ids: &[Id], needs: &BTreeSet<u64>) -> Result<Value, SdkError> {
+    pub(super) async fn body(&self, ids: &[Id], needs: &BTreeSet<u64>) -> Result<Value, SdkError> {
         let mut b = self.base();
         let (mut leaves, mut deposits) = (BTreeSet::new(), needs.clone());
         for i in ids {
@@ -741,7 +790,7 @@ impl Words<'_> {
     }
 
     /// Every line of the read: the own deposits' whose delivery is no note of this handle's, and the received notes'.
-    async fn lines(&self, of: &Opened) -> Result<Vec<Line>, SdkError> {
+    pub(super) async fn lines(&self, of: &Opened) -> Result<Vec<Line>, SdkError> {
         let mut out = vec![];
         if !matches!(self.who.tier, Tier::Incoming | Tier::Version(_)) {
             for (no, d) in (0..self.f.deposits).zip(&self.h.deposits) {
@@ -826,6 +875,7 @@ impl Shown<'_> {
                 },
                 hidden: s.kind == 3 || !r.nullifier.outBlob.is_zero(),
                 owes,
+                tax: s.tax.clone(),
             });
         }
         Ok(out)
@@ -974,7 +1024,7 @@ async fn entries(
 }
 
 /// The kept entries over `w`'s words: a scanned one first, an imported one where none answers for its note.
-async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
+pub(super) async fn held(w: &Words<'_>) -> Result<Opened, SdkError> {
     let mut o = Opened::default();
     for mark in [POOL_ENTRY_REOPENABLE, POOL_ENTRY_IMPORTED] {
         let of = entries(w.kept, mark, &mut o).await?;
@@ -1306,7 +1356,6 @@ pub(crate) async fn notes(on: &On<'_>) -> Result<PqzAnonNotes, SdkError> {
     })
 }
 
-#[cfg_attr(frb_expand, doc = frb_hint!(ignore))]
 impl crate::confidential::Confidential {
     /// Scans the PQZ pool of `req.token` for `req.ua` on its spend handle at the chain profile's final block (PQP-0116's scanning
     /// row, PQP-0092): the notes and their states (PQP-0117). `WalletLocked`, `ChainUnknown`, `ChainProfileMismatch`,

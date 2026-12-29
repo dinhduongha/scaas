@@ -1826,6 +1826,134 @@ static class _UniFFILib {
     
     
     
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
 
     static _UniFFILib() {
         _UniFFILib.uniffiCheckContractApiVersion();
@@ -3362,6 +3490,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_method_admin_sign_pqz_auditor_consent(ulong @ptr,RustBuffer @req
     );
 
@@ -3451,6 +3601,600 @@ static class _UniFFILib {
     public static extern
 #endif
      void uniffi_scaas_sdk_fn_free_confidential(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(ulong @ptr,RustBuffer @req,RustBuffer @exported
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(ulong @ptr,RustBuffer @chain,RustBuffer @token
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(ulong @ptr,RustBuffer @req,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(ulong @ptr,RustBuffer @req,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(ulong @ptr,RustBuffer @req,RustBuffer @entries
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(ulong @ptr,RustBuffer @req,ulong @depositNo,ulong @validUntilBlock,RustBuffer @ownAccount,RustBuffer @ownLink
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(ulong @ptr,RustBuffer @req,sbyte @told,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(ulong @ptr,RustBuffer @req,sbyte @told,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(ulong @ptr,RustBuffer @req,RustBuffer @opening
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(ulong @ptr,RustBuffer @req,RustBuffer @nullifier
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(ulong @ptr,RustBuffer @chain,RustBuffer @token,RustBuffer @payee
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(ulong @ptr,RustBuffer @chain,RustBuffer @payee,RustBuffer @token
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(ulong @ptr,RustBuffer @req,RustBuffer @group
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(ulong @ptr,ulong @plan
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(ulong @ptr,RustBuffer @req,RustBuffer @group
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(ulong @ptr,ulong @plan,RustBuffer @quote,RustBuffer @terms
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(ulong @ptr,RustBuffer @req,RustBuffer @handoff
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(ulong @ptr,RustBuffer @req,RustBuffer @at
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(ulong @ptr,RustBuffer @scan,RustBuffer @payment,RustBuffer @payee,RustBuffer @confirm
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(ulong @ptr,ulong @review,sbyte @oneDeposit
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(ulong @ptr,RustBuffer @scan,RustBuffer @payment,RustBuffer @payee,RustBuffer @feePayee
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(ulong @ptr,ulong @view,RustBuffer @entries
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(ulong @ptr,ulong @view,RustBuffer @token,RustBuffer @opening
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(ulong @ptr,ulong @view,RustBuffer @check
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(ulong @ptr,RustBuffer @scope,RustBuffer @from,RustBuffer @check
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(ulong @ptr,ulong @bytes,RustBuffer @scope,sbyte @told
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(ulong @ptr,RustBuffer @scope,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(ulong @ptr,RustBuffer @scope,RustBuffer @from
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(ulong @ptr,ulong @view,RustBuffer @token
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(ulong @ptr,ulong @view,RustBuffer @token,ulong @version,RustBuffer @k,sbyte @hiddenPayout
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(ulong @ptr,ulong @view,RustBuffer @token,RustBuffer @asp
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(ulong @ptr,RustBuffer @req
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(ulong @ptr,RustBuffer @op,RustBuffer @by
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(ulong @ptr,RustBuffer @req,RustBuffer @nullifier,RustBuffer @by,ulong @validBlocks
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(ulong @ptr,RustBuffer @req,sbyte @hidden
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(ulong @ptr,RustBuffer @op
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(ulong @ptr,RustBuffer @r
     );
 
     #if NET8_0_OR_GREATER
@@ -6057,6 +6801,94 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ulong uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_pqzanonlinkreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(ulong @ptr
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ulong uniffi_scaas_sdk_fn_clone_pqzanontaxreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     void uniffi_scaas_sdk_fn_free_pqzanontaxreview(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     sbyte uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ulong uniffi_scaas_sdk_fn_clone_pqzanonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
     );
 
@@ -6069,6 +6901,28 @@ static class _UniFFILib {
     public static extern
 #endif
      void uniffi_scaas_sdk_fn_free_pqzanonviewkey(ulong @handle,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     RustBuffer uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(ulong @ptr,ref UniffiRustCallStatus _uniffi_out_err
     );
 
     #if NET8_0_OR_GREATER
@@ -9511,6 +10365,28 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent(
     );
 
@@ -9578,6 +10454,600 @@ static class _UniFFILib {
     public static extern
 #endif
      ushort uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read(
     );
 
     #if NET8_0_OR_GREATER
@@ -11942,6 +13412,72 @@ static class _UniFFILib {
     [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
     public static extern
 #endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
+     ushort uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown(
+    );
+
+    #if NET8_0_OR_GREATER
+    [LibraryImport("scaas_sdk_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    public static partial
+#else
+    [DllImport("scaas_sdk_ffi", CallingConvention = CallingConvention.Cdecl)]
+    public static extern
+#endif
      ushort uniffi_scaas_sdk_checksum_method_anonreceive_call(
     );
 
@@ -13530,6 +15066,18 @@ static class _UniFFILib {
             }
         }
         {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude();
+            if (checksum != 29114) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude` checksum `29114`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root();
+            if (checksum != 53913) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root` checksum `53913`, library returned `{checksum}`");
+            }
+        }
+        {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent();
             if (checksum != 60535) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent` checksum `60535`, library returned `{checksum}`");
@@ -13569,6 +15117,330 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root();
             if (checksum != 46000) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root` checksum `46000`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export();
+            if (checksum != 20698) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export` checksum `20698`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import();
+            if (checksum != 34354) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import` checksum `34354`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan();
+            if (checksum != 50782) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan` checksum `50782`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability();
+            if (checksum != 55321) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability` checksum `55321`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest();
+            if (checksum != 40249) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest` checksum `40249`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check();
+            if (checksum != 21337) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check` checksum `21337`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm();
+            if (checksum != 42290) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm` checksum `42290`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete();
+            if (checksum != 34121) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete` checksum `34121`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden();
+            if (checksum != 54153) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden` checksum `54153`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose();
+            if (checksum != 24589) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose` checksum `24589`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public();
+            if (checksum != 62148) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public` checksum `62148`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose();
+            if (checksum != 25623) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose` checksum `25623`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening();
+            if (checksum != 42521) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening` checksum `42521`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof();
+            if (checksum != 57401) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof` checksum `57401`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes();
+            if (checksum != 64429) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes` checksum `64429`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms();
+            if (checksum != 13029) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms` checksum `13029`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem();
+            if (checksum != 27472) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem` checksum `27472`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request();
+            if (checksum != 56180) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request` checksum `56180`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request();
+            if (checksum != 18914) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request` checksum `18914`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit();
+            if (checksum != 32565) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit` checksum `32565`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove();
+            if (checksum != 62868) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove` checksum `62868`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign();
+            if (checksum != 61935) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign` checksum `61935`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next();
+            if (checksum != 44496) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next` checksum `44496`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed();
+            if (checksum != 57543) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed` checksum `57543`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote();
+            if (checksum != 1182) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote` checksum `1182`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume();
+            if (checksum != 26901) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume` checksum `26901`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit();
+            if (checksum != 49594) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit` checksum `49594`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay();
+            if (checksum != 50472) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay` checksum `50472`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request();
+            if (checksum != 4879) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request` checksum `4879`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth();
+            if (checksum != 5741) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth` checksum `5741`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening();
+            if (checksum != 24853) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening` checksum `24853`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan();
+            if (checksum != 43406) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan` checksum `43406`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm();
+            if (checksum != 18408) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm` checksum `18408`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue();
+            if (checksum != 55735) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue` checksum `55735`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay();
+            if (checksum != 59579) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay` checksum `59579`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread();
+            if (checksum != 49602) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread` checksum `49602`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review();
+            if (checksum != 55536) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review` checksum `55536`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions();
+            if (checksum != 16413) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions` checksum `16413`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm();
+            if (checksum != 21010) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm` checksum `21010`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening();
+            if (checksum != 30274) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening` checksum `30274`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm();
+            if (checksum != 44976) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm` checksum `44976`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export();
+            if (checksum != 22302) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export` checksum `22302`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import();
+            if (checksum != 58909) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import` checksum `58909`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice();
+            if (checksum != 32011) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice` checksum `32011`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms();
+            if (checksum != 49290) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms` checksum `49290`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes();
+            if (checksum != 12926) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes` checksum `12926`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request();
+            if (checksum != 56874) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request` checksum `56874`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan();
+            if (checksum != 49862) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan` checksum `49862`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw();
+            if (checksum != 45395) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw` checksum `45395`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next();
+            if (checksum != 17987) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next` checksum `17987`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed();
+            if (checksum != 23381) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed` checksum `23381`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers();
+            if (checksum != 7502) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers` checksum `7502`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state();
+            if (checksum != 8758) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state` checksum `8758`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read();
+            if (checksum != 61428) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read` checksum `61428`, library returned `{checksum}`");
             }
         }
         {
@@ -14853,6 +16725,42 @@ static class _UniFFILib {
             var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown();
             if (checksum != 36359) {
                 throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown` checksum `36359`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields();
+            if (checksum != 1317) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields` checksum `1317`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove();
+            if (checksum != 8199) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove` checksum `8199`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields();
+            if (checksum != 10642) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields` checksum `10642`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit();
+            if (checksum != 22548) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit` checksum `22548`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope();
+            if (checksum != 28351) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope` checksum `28351`, library returned `{checksum}`");
+            }
+        }
+        {
+            var checksum = _UniFFILib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown();
+            if (checksum != 753) {
+                throw new UniffiContractChecksumException($"uniffi.scaas_sdk: uniffi bindings expected function `uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown` checksum `753`, library returned `{checksum}`");
             }
         }
         {
@@ -16627,6 +18535,10 @@ internal interface IAdmin {
     Task<PauseRecord> PauseRecord(string @chain, string @token);
     /// <exception cref="SdkException"></exception>
     Task<string[]> PowerSentences(ushort @bit);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonExclusion> PqzAnonExclude(PqzAnonExclude @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonPostAspRoot(PqzAnonPostAspRoot @req);
     /// <exception cref="SdkException"></exception>
     Task<string> SignPqzAuditorConsent(AuditorConsent @req);
     /// <exception cref="SdkException"></exception>
@@ -18529,6 +20441,50 @@ internal class Admin : IAdmin, IDisposable {
     }
     
     /// <exception cref="SdkException"></exception>
+    public async Task<AnonExclusion> PqzAnonExclude(PqzAnonExclude @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(thisPtr, FfiConverterTypePqzAnonExclude.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonExclusion.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonPostAspRoot(PqzAnonPostAspRoot @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(thisPtr, FfiConverterTypePqzAnonPostAspRoot.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
     public async Task<string> SignPqzAuditorConsent(AuditorConsent @req) {
     return await _UniFFIAsync.UniffiRustCallAsync(
         // Get rust future
@@ -18907,6 +20863,117 @@ class FfiConverterTypeAnonReceive: FfiConverter<AnonReceive, ulong> {
 /// </summary>
 internal interface IConfidential {
     /// <exception cref="SdkException"></exception>
+    Task<byte[]> PqzAnonAuditExport(PqzAnonAuditRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonAudit> PqzAnonAuditImport(PqzAnonAuditRequest @req, byte[] @exported);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonAudit> PqzAnonAuditScan(PqzAnonAuditRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonAvailability> PqzAnonAvailability(string @chain, string @token);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonCustodyAttested> PqzAnonCustodyAttest(PqzAnonCustodyAttest @req, PqzAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonCustody> PqzAnonCustodyCheck(PqzAnonCustodyCheck @req, PqzAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonVersions> PqzAnonDedicationsConfirm(AnonReceiveRequest @req, AnonDedication[] @entries);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonStepTwo> PqzAnonDepositComplete(PqzAnonScanRequest @req, ulong @depositNo, ulong @validUntilBlock, string? @ownAccount, ConfirmPayerLink? @ownLink);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonDepositHidden(PqzAnonDepositHidden @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonGroupDepositHidden> PqzAnonDepositHiddenPropose(PqzAnonDepositHidden @req, bool @told, PqzAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonDepositPublic(PqzAnonDepositPublic @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonGroupDepositPublic> PqzAnonDepositPublicPropose(PqzAnonDepositPublic @req, bool @told, PqzAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNote> PqzAnonImportOpening(PqzAnonScanRequest @req, string @opening);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonLinkAgain> PqzAnonLinkProof(PqzAnonScanRequest @req, string @nullifier);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNotes> PqzAnonNotes(PqzAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonPayeeTerms> PqzAnonPayeeTerms(string @chain, string @token, AnonPayee @payee);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> PqzAnonPublishKem(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> PqzAnonPublishRequest(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<string> PqzAnonPublishedRequest(string @chain, string @payee, string @token);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonRagequit(PqzAnonRagequit @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonRagequitHandoff> PqzAnonRagequitProve(PqzAnonRagequitProve @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonRagequitSign(PqzAnonRagequitSign @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive?> PqzAnonReceiveNext(AnonReceiveRequest @req, string @group);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonOwed[]> PqzAnonReceiveOwed(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<SubmitQuote?> PqzAnonReceiveQuote(AnonReceive @plan);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceived?> PqzAnonReceiveResume(AnonReceiveRequest @req, string @group);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceived> PqzAnonReceiveSubmit(AnonReceive @plan, SubmitQuote? @quote, AnonReceiveTerm[] @terms);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNotes> PqzAnonReplay(PqzAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<AnonReceive> PqzAnonRequest(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff);
+    /// <exception cref="SdkException"></exception>
+    Task<string> PqzAnonResendOpening(PqzAnonScanRequest @req, PqzAnonNoteId @at);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNotes> PqzAnonScan(PqzAnonScanRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task PqzAnonTaxConfirm(PqzAnonScanRequest @scan, string @payment, string @payee, string @confirm);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonTaxNext> PqzAnonTaxContinue(PqzAnonTaxContinue @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonTaxPay(PqzAnonTaxReview @review, bool @oneDeposit);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzTaxReread> PqzAnonTaxReread(PqzAnonScanRequest @scan, string @payment, string @payee, string? @feePayee);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonTaxReview> PqzAnonTaxReview(PqzAnonTaxPay @req);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonVersions> PqzAnonVersions(AnonReceiveRequest @req);
+    /// <exception cref="SdkException"></exception>
+    Task PqzAnonViewDedicationsConfirm(PqzAnonViewKey @view, AnonDedication[] @entries);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNote> PqzAnonViewImportOpening(PqzAnonViewKey @view, string @token, string @opening);
+    /// <exception cref="SdkException"></exception>
+    Task PqzAnonViewKeyCheckConfirm(PqzAnonViewKey @view, string @check);
+    /// <exception cref="SdkException"></exception>
+    Task<SecretBytes> PqzAnonViewKeyExport(PqzAnonViewScope @scope, PqzAnonViewKey? @from, string @check);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonViewKey> PqzAnonViewKeyImport(SecretBytes @bytes, PqzAnonViewScope @scope, bool @told);
+    /// <summary>
+    /// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+    string PqzAnonViewKeyImportNotice(PqzAnonViewScope @scope);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonViewExport> PqzAnonViewKeyTerms(PqzAnonViewScope @scope, PqzAnonViewKey? @from);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNotes> PqzAnonViewNotes(PqzAnonViewKey @view, string @token);
+    /// <exception cref="SdkException"></exception>
+    Task<string> PqzAnonViewRequest(PqzAnonViewKey @view, string @token, ulong @version, uint? @k, bool @hiddenPayout);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonNotes> PqzAnonViewScan(PqzAnonViewKey @view, string @token, PqzAnonAspLists? @asp);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonWithdraw(PqzAnonWithdraw @req);
+    /// <exception cref="SdkException"></exception>
+    Task<Prepared> PqzAnonWithdrawNext(string @op, PqzAnonCarrier? @by);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonOwed> PqzAnonWithdrawOwed(PqzAnonScanRequest @req, string @nullifier, PqzAnonOwedBy @by, ulong @validBlocks);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonRelayer[]> PqzAnonWithdrawRelayers(PqzAnonScanRequest @req, bool @hidden);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAnonWithdrawState> PqzAnonWithdrawState(string @op);
+    /// <exception cref="SdkException"></exception>
+    Task<PqzAuditRead> PqzAuditRead(PqzAuditReadRequest @r);
+    /// <exception cref="SdkException"></exception>
     Task<PqzBalance> PqzBalance(PqzBalanceRequest @r);
     /// <exception cref="SdkException"></exception>
     Task<PqzBalanceAll> PqzBalanceAll(PqzBalanceRequest @r);
@@ -19181,6 +21248,1172 @@ internal class Confidential : IConfidential, IDisposable {
         }
     }
 
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<byte[]> PqzAnonAuditExport(PqzAnonAuditRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(thisPtr, FfiConverterTypePqzAnonAuditRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterByteArray.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonAudit> PqzAnonAuditImport(PqzAnonAuditRequest @req, byte[] @exported) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(thisPtr, FfiConverterTypePqzAnonAuditRequest.INSTANCE.Lower(@req), FfiConverterByteArray.INSTANCE.Lower(@exported));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonAudit.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonAudit> PqzAnonAuditScan(PqzAnonAuditRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(thisPtr, FfiConverterTypePqzAnonAuditRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonAudit.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonAvailability> PqzAnonAvailability(string @chain, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonAvailability.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonCustodyAttested> PqzAnonCustodyAttest(PqzAnonCustodyAttest @req, PqzAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(thisPtr, FfiConverterTypePqzAnonCustodyAttest.INSTANCE.Lower(@req), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonCustodyAttested.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonCustody> PqzAnonCustodyCheck(PqzAnonCustodyCheck @req, PqzAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(thisPtr, FfiConverterTypePqzAnonCustodyCheck.INSTANCE.Lower(@req), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonCustody.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonVersions> PqzAnonDedicationsConfirm(AnonReceiveRequest @req, AnonDedication[] @entries) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterSequenceTypeAnonDedication.INSTANCE.Lower(@entries));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonVersions.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonStepTwo> PqzAnonDepositComplete(PqzAnonScanRequest @req, ulong @depositNo, ulong @validUntilBlock, string? @ownAccount, ConfirmPayerLink? @ownLink) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterUInt64.INSTANCE.Lower(@depositNo), FfiConverterUInt64.INSTANCE.Lower(@validUntilBlock), FfiConverterOptionalString.INSTANCE.Lower(@ownAccount), FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Lower(@ownLink));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonStepTwo.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonDepositHidden(PqzAnonDepositHidden @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(thisPtr, FfiConverterTypePqzAnonDepositHidden.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonGroupDepositHidden> PqzAnonDepositHiddenPropose(PqzAnonDepositHidden @req, bool @told, PqzAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(thisPtr, FfiConverterTypePqzAnonDepositHidden.INSTANCE.Lower(@req), FfiConverterBoolean.INSTANCE.Lower(@told), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonGroupDepositHidden.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonDepositPublic(PqzAnonDepositPublic @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(thisPtr, FfiConverterTypePqzAnonDepositPublic.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonGroupDepositPublic> PqzAnonDepositPublicPropose(PqzAnonDepositPublic @req, bool @told, PqzAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(thisPtr, FfiConverterTypePqzAnonDepositPublic.INSTANCE.Lower(@req), FfiConverterBoolean.INSTANCE.Lower(@told), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonGroupDepositPublic.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNote> PqzAnonImportOpening(PqzAnonScanRequest @req, string @opening) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@opening));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonLinkAgain> PqzAnonLinkProof(PqzAnonScanRequest @req, string @nullifier) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@nullifier));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonLinkAgain.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNotes> PqzAnonNotes(PqzAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonPayeeTerms> PqzAnonPayeeTerms(string @chain, string @token, AnonPayee @payee) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@token), FfiConverterTypeAnonPayee.INSTANCE.Lower(@payee));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonPayeeTerms.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> PqzAnonPublishKem(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> PqzAnonPublishRequest(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> PqzAnonPublishedRequest(string @chain, string @payee, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(thisPtr, FfiConverterString.INSTANCE.Lower(@chain), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonRagequit(PqzAnonRagequit @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(thisPtr, FfiConverterTypePqzAnonRagequit.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonRagequitHandoff> PqzAnonRagequitProve(PqzAnonRagequitProve @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(thisPtr, FfiConverterTypePqzAnonRagequitProve.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonRagequitHandoff.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonRagequitSign(PqzAnonRagequitSign @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(thisPtr, FfiConverterTypePqzAnonRagequitSign.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive?> PqzAnonReceiveNext(AnonReceiveRequest @req, string @group) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@group));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonOwed[]> PqzAnonReceiveOwed(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypeAnonOwed.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<SubmitQuote?> PqzAnonReceiveQuote(AnonReceive @plan) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(thisPtr, FfiConverterTypeAnonReceive.INSTANCE.Lower(@plan));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceived?> PqzAnonReceiveResume(AnonReceiveRequest @req, string @group) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@group));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterOptionalTypeAnonReceived.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceived> PqzAnonReceiveSubmit(AnonReceive @plan, SubmitQuote? @quote, AnonReceiveTerm[] @terms) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(thisPtr, FfiConverterTypeAnonReceive.INSTANCE.Lower(@plan), FfiConverterOptionalTypeSubmitQuote.INSTANCE.Lower(@quote), FfiConverterSequenceTypeAnonReceiveTerm.INSTANCE.Lower(@terms));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceived.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNotes> PqzAnonReplay(PqzAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<AnonReceive> PqzAnonRequest(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeAnonReceive.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonRequestAuth> PqzAnonRequestAuth(PqzAnonScanRequest @req, PqzAnonHandoff @handoff) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonHandoff.INSTANCE.Lower(@handoff));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonRequestAuth.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> PqzAnonResendOpening(PqzAnonScanRequest @req, PqzAnonNoteId @at) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterTypePqzAnonNoteId.INSTANCE.Lower(@at));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNotes> PqzAnonScan(PqzAnonScanRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task PqzAnonTaxConfirm(PqzAnonScanRequest @scan, string @payment, string @payee, string @confirm) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@scan), FfiConverterString.INSTANCE.Lower(@payment), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterString.INSTANCE.Lower(@confirm));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonTaxNext> PqzAnonTaxContinue(PqzAnonTaxContinue @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(thisPtr, FfiConverterTypePqzAnonTaxContinue.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonTaxNext.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonTaxPay(PqzAnonTaxReview @review, bool @oneDeposit) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(thisPtr, FfiConverterTypePqzAnonTaxReview.INSTANCE.Lower(@review), FfiConverterBoolean.INSTANCE.Lower(@oneDeposit));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzTaxReread> PqzAnonTaxReread(PqzAnonScanRequest @scan, string @payment, string @payee, string? @feePayee) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@scan), FfiConverterString.INSTANCE.Lower(@payment), FfiConverterString.INSTANCE.Lower(@payee), FfiConverterOptionalString.INSTANCE.Lower(@feePayee));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzTaxReread.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonTaxReview> PqzAnonTaxReview(PqzAnonTaxPay @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(thisPtr, FfiConverterTypePqzAnonTaxPay.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonTaxReview.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonVersions> PqzAnonVersions(AnonReceiveRequest @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(thisPtr, FfiConverterTypeAnonReceiveRequest.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonVersions.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task PqzAnonViewDedicationsConfirm(PqzAnonViewKey @view, AnonDedication[] @entries) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterSequenceTypeAnonDedication.INSTANCE.Lower(@entries));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNote> PqzAnonViewImportOpening(PqzAnonViewKey @view, string @token, string @opening) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@token), FfiConverterString.INSTANCE.Lower(@opening));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNote.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task PqzAnonViewKeyCheckConfirm(PqzAnonViewKey @view, string @check) {await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@check));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_void(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {_UniFFILib.ffi_scaas_sdk_rust_future_complete_void(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_void(future),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<SecretBytes> PqzAnonViewKeyExport(PqzAnonViewScope @scope, PqzAnonViewKey? @from, string @check) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(thisPtr, FfiConverterTypePqzAnonViewScope.INSTANCE.Lower(@scope), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from), FfiConverterString.INSTANCE.Lower(@check));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypeSecretBytes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonViewKey> PqzAnonViewKeyImport(SecretBytes @bytes, PqzAnonViewScope @scope, bool @told) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(thisPtr, FfiConverterTypeSecretBytes.INSTANCE.Lower(@bytes), FfiConverterTypePqzAnonViewScope.INSTANCE.Lower(@scope), FfiConverterBoolean.INSTANCE.Lower(@told));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonViewKey.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <summary>
+    /// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+    public string PqzAnonViewKeyImportNotice(PqzAnonViewScope @scope) {
+        return CallWithPointer(thisPtr => FfiConverterString.INSTANCE.Lift(
+    _UniffiHelpers.RustCallWithError(FfiConverterTypeSdkError.INSTANCE, (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(thisPtr, FfiConverterTypePqzAnonViewScope.INSTANCE.Lower(@scope), ref _status)
+)));
+    }
+    
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonViewExport> PqzAnonViewKeyTerms(PqzAnonViewScope @scope, PqzAnonViewKey? @from) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(thisPtr, FfiConverterTypePqzAnonViewScope.INSTANCE.Lower(@scope), FfiConverterOptionalTypePqzAnonViewKey.INSTANCE.Lower(@from));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonViewExport.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNotes> PqzAnonViewNotes(PqzAnonViewKey @view, string @token) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@token));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<string> PqzAnonViewRequest(PqzAnonViewKey @view, string @token, ulong @version, uint? @k, bool @hiddenPayout) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@token), FfiConverterUInt64.INSTANCE.Lower(@version), FfiConverterOptionalUInt32.INSTANCE.Lower(@k), FfiConverterBoolean.INSTANCE.Lower(@hiddenPayout));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterString.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonNotes> PqzAnonViewScan(PqzAnonViewKey @view, string @token, PqzAnonAspLists? @asp) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(thisPtr, FfiConverterTypePqzAnonViewKey.INSTANCE.Lower(@view), FfiConverterString.INSTANCE.Lower(@token), FfiConverterOptionalTypePqzAnonAspLists.INSTANCE.Lower(@asp));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonNotes.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonWithdraw(PqzAnonWithdraw @req) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(thisPtr, FfiConverterTypePqzAnonWithdraw.INSTANCE.Lower(@req));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<Prepared> PqzAnonWithdrawNext(string @op, PqzAnonCarrier? @by) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(thisPtr, FfiConverterString.INSTANCE.Lower(@op), FfiConverterOptionalTypePqzAnonCarrier.INSTANCE.Lower(@by));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_u64(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_u64(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_u64(future),
+        // Lift
+        (result) => FfiConverterTypePrepared.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonOwed> PqzAnonWithdrawOwed(PqzAnonScanRequest @req, string @nullifier, PqzAnonOwedBy @by, ulong @validBlocks) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterString.INSTANCE.Lower(@nullifier), FfiConverterTypePqzAnonOwedBy.INSTANCE.Lower(@by), FfiConverterUInt64.INSTANCE.Lower(@validBlocks));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonOwed.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonRelayer[]> PqzAnonWithdrawRelayers(PqzAnonScanRequest @req, bool @hidden) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(thisPtr, FfiConverterTypePqzAnonScanRequest.INSTANCE.Lower(@req), FfiConverterBoolean.INSTANCE.Lower(@hidden));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterSequenceTypePqzAnonRelayer.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAnonWithdrawState> PqzAnonWithdrawState(string @op) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(thisPtr, FfiConverterString.INSTANCE.Lower(@op));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAnonWithdrawState.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+    /// <exception cref="SdkException"></exception>
+    public async Task<PqzAuditRead> PqzAuditRead(PqzAuditReadRequest @r) {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(thisPtr, FfiConverterTypePqzAuditReadRequest.INSTANCE.Lower(@r));
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterTypePqzAuditRead.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
     
     /// <exception cref="SdkException"></exception>
     public async Task<PqzBalance> PqzBalance(PqzBalanceRequest @r) {
@@ -23987,9 +27220,343 @@ class FfiConverterTypeOp: FfiConverter<Op, ulong> {
 
 
 /// <summary>
+/// A link found and shown, nothing of it proved (opaque, of this process).
+/// </summary>
+internal interface IPqzAnonLinkReview {
+    /// <summary>
+    /// What the item is and what handing it over shows, for the confirmation before the proof.
+    /// </summary>
+    ReviewField[] Fields();
+    /// <summary>
+    /// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+    Task<byte[]> Prove();
+}
+/// <summary>
+/// A link found and shown, nothing of it proved (opaque, of this process).
+/// </summary>
+internal class PqzAnonLinkReview : IPqzAnonLinkReview, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public PqzAnonLinkReview(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~PqzAnonLinkReview() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_pqzanonlinkreview(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <summary>
+    /// What the item is and what handing it over shows, for the confirmation before the proof.
+    /// </summary>
+    public ReviewField[] Fields() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewField.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+    /// </summary>
+    /// <exception cref="SdkException"></exception>
+    public async Task<byte[]> Prove() {
+    return await _UniFFIAsync.UniffiRustCallAsync(
+        // Get rust future
+        CallWithPointer(thisPtr => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(thisPtr);
+        }),
+        // Poll
+        (ulong future, IntPtr continuation, ulong data) => _UniFFILib.ffi_scaas_sdk_rust_future_poll_rust_buffer(future, continuation, data),
+        // Complete
+        (ulong future, ref UniffiRustCallStatus status) => {
+            return _UniFFILib.ffi_scaas_sdk_rust_future_complete_rust_buffer(future, ref status);
+        },
+        // Free
+        (ulong future) => _UniFFILib.ffi_scaas_sdk_rust_future_free_rust_buffer(future),
+        // Lift
+        (result) => FfiConverterByteArray.INSTANCE.Lift(result),
+        // Error
+        FfiConverterTypeSdkError.INSTANCE
+    );
+    }
+    
+
+    
+}
+class FfiConverterTypePqzAnonLinkReview: FfiConverter<PqzAnonLinkReview, ulong> {
+    public static FfiConverterTypePqzAnonLinkReview INSTANCE = new FfiConverterTypePqzAnonLinkReview();
+
+
+    public override ulong Lower(PqzAnonLinkReview value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override PqzAnonLinkReview Lift(ulong value) {
+        return new PqzAnonLinkReview(value);
+    }
+
+    public override PqzAnonLinkReview Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(PqzAnonLinkReview value) {
+        return 8;
+    }
+
+    public override void Write(PqzAnonLinkReview value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
+/// A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+/// </summary>
+internal interface IPqzAnonTaxReview {
+    /// <summary>
+    /// Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+    /// </summary>
+    ReviewField[] Fields();
+    /// <summary>
+    /// Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+    /// </summary>
+    bool OneDeposit();
+}
+/// <summary>
+/// A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+/// </summary>
+internal class PqzAnonTaxReview : IPqzAnonTaxReview, IDisposable {
+    protected ulong pointer;
+    private int _wasDestroyed = 0;
+    private long _callCounter = 1;
+
+    public PqzAnonTaxReview(ulong pointer) {
+        this.pointer = pointer;
+    }
+
+    ~PqzAnonTaxReview() {
+        Destroy();
+    }
+
+    protected void FreeRustArcPtr() {
+        _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            _UniFFILib.uniffi_scaas_sdk_fn_free_pqzanontaxreview(this.pointer, ref status);
+        });
+    }
+
+    protected ulong CloneRustArcPtr() {
+        return _UniffiHelpers.RustCall((ref UniffiRustCallStatus status) => {
+            return _UniFFILib.uniffi_scaas_sdk_fn_clone_pqzanontaxreview(this.pointer, ref status);
+        });
+    }
+
+    public void Destroy()
+    {
+        // Only allow a single call to this method.
+        if (Interlocked.CompareExchange(ref _wasDestroyed, 1, 0) == 0)
+        {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (Interlocked.Decrement(ref _callCounter) == 0)
+            {
+                FreeRustArcPtr();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        Destroy();
+        GC.SuppressFinalize(this); // Suppress finalization to avoid unnecessary GC overhead.
+    }
+
+    private void IncrementCallCounter() 
+    {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        long count;
+        do
+        {
+            count = Interlocked.Read(ref _callCounter);
+            if (count == 0L) throw new System.ObjectDisposedException(String.Format("'{0}' object has already been destroyed", this.GetType().Name));
+            if (count == long.MaxValue) throw new System.OverflowException(String.Format("'{0}' call counter would overflow", this.GetType().Name));
+
+        } while (Interlocked.CompareExchange(ref _callCounter, count + 1, count) != count);
+    }
+
+    private void DecrementCallCounter() 
+    {
+        // This decrement always matches the increment we performed above.
+        if (Interlocked.Decrement(ref _callCounter) == 0) {
+            FreeRustArcPtr();
+        }
+    }
+
+    internal void CallWithPointer(Action<ulong> action)
+    {
+        IncrementCallCounter();
+        try {
+            action(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    internal T CallWithPointer<T>(Func<ulong, T> func)
+    {   
+        IncrementCallCounter();
+        try {
+            return func(CloneRustArcPtr());
+        }
+        finally {
+            DecrementCallCounter();
+        }
+    }
+
+    
+    /// <summary>
+    /// Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+    /// </summary>
+    public ReviewField[] Fields() {
+        return CallWithPointer(thisPtr => FfiConverterSequenceTypeReviewField.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+    /// </summary>
+    public bool OneDeposit() {
+        return CallWithPointer(thisPtr => FfiConverterBoolean.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(thisPtr,  ref _status)
+)));
+    }
+    
+    
+
+    
+}
+class FfiConverterTypePqzAnonTaxReview: FfiConverter<PqzAnonTaxReview, ulong> {
+    public static FfiConverterTypePqzAnonTaxReview INSTANCE = new FfiConverterTypePqzAnonTaxReview();
+
+
+    public override ulong Lower(PqzAnonTaxReview value) {
+        return value.CallWithPointer(thisPtr => thisPtr);
+    }
+
+    public override PqzAnonTaxReview Lift(ulong value) {
+        return new PqzAnonTaxReview(value);
+    }
+
+    public override PqzAnonTaxReview Read(BigEndianStream stream) {
+        return Lift(stream.ReadULong());
+    }
+
+    public override int AllocationSize(PqzAnonTaxReview value) {
+        return 8;
+    }
+
+    public override void Write(PqzAnonTaxReview value, BigEndianStream stream) {
+        stream.WriteULong(Lower(value));
+    }
+}
+
+
+
+/// <summary>
 /// An imported view handle (opaque, of this process).
 /// </summary>
 internal interface IPqzAnonViewKey {
+    PqzAnonViewScope Scope();
+    /// <summary>
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    /// </summary>
+    PqzAnonViewImport Shown();
 }
 /// <summary>
 /// An imported view handle (opaque, of this process).
@@ -24082,6 +27649,25 @@ internal class PqzAnonViewKey : IPqzAnonViewKey, IDisposable {
         }
     }
 
+    
+    public PqzAnonViewScope Scope() {
+        return CallWithPointer(thisPtr => FfiConverterTypePqzAnonViewScope.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(thisPtr,  ref _status)
+)));
+    }
+    
+    
+    /// <summary>
+    /// What the import shows, the `check` to compare with the exporting device among it.
+    /// </summary>
+    public PqzAnonViewImport Shown() {
+        return CallWithPointer(thisPtr => FfiConverterTypePqzAnonViewImport.INSTANCE.Lift(
+    _UniffiHelpers.RustCall( (ref UniffiRustCallStatus _status) =>
+    _UniFFILib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(thisPtr,  ref _status)
+)));
+    }
+    
     
 
     
@@ -34867,10 +38453,114 @@ class FfiConverterTypePqzAnonAspLists: FfiConverterRustBuffer<PqzAnonAspLists> {
 
 
 /// <summary>
+/// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+/// </summary>
+/// <param name="Op">
+/// the operation id its `submit` answered
+/// </param>
+/// <param name="Entry">
+/// the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+/// </param>
+/// <param name="State">
+/// by a chain fact alone: whatever its relayer answers, it may land until its last block
+/// </param>
+/// <param name="Relayer">
+/// `0x` + 40 hex; none: a continuation anyone may send
+/// </param>
+/// <param name="Job">
+/// what its gateway reports of the job, its words: a hint that ends nothing
+/// </param>
+/// <param name="Amount">
+/// the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+/// </param>
+internal record PqzAnonAttempt (
+    /// <summary>
+    /// the operation id its `submit` answered
+    /// </summary>
+    string Op, 
+    /// <summary>
+    /// the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+    /// </summary>
+    string Entry, 
+    /// <summary>
+    /// by a chain fact alone: whatever its relayer answers, it may land until its last block
+    /// </summary>
+    OpState State, 
+    /// <summary>
+    /// `0x` + 40 hex; none: a continuation anyone may send
+    /// </summary>
+    string? Relayer, 
+    string Fee, 
+    ulong? ValidUntilBlock, 
+    /// <summary>
+    /// what its gateway reports of the job, its words: a hint that ends nothing
+    /// </summary>
+    string? Job, 
+    string? JobReason, 
+    /// <summary>
+    /// the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+    /// </summary>
+    string? Amount, 
+    string? Change
+) {
+}
+
+class FfiConverterTypePqzAnonAttempt: FfiConverterRustBuffer<PqzAnonAttempt> {
+    public static FfiConverterTypePqzAnonAttempt INSTANCE = new FfiConverterTypePqzAnonAttempt();
+
+    public override PqzAnonAttempt Read(BigEndianStream stream) {
+        return new PqzAnonAttempt(
+            Op: FfiConverterString.INSTANCE.Read(stream),
+            Entry: FfiConverterString.INSTANCE.Read(stream),
+            State: FfiConverterTypeOpState.INSTANCE.Read(stream),
+            Relayer: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterOptionalUInt64.INSTANCE.Read(stream),
+            Job: FfiConverterOptionalString.INSTANCE.Read(stream),
+            JobReason: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonAttempt value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Op)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterTypeOpState.INSTANCE.AllocationSize(value.State)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Relayer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Job)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.JobReason)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change);
+    }
+
+    public override void Write(PqzAnonAttempt value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Op, stream);
+            FfiConverterString.INSTANCE.Write(value.Entry, stream);
+            FfiConverterTypeOpState.INSTANCE.Write(value.State, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Relayer, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Job, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.JobReason, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+    }
+}
+
+
+
+/// <summary>
 /// What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
 /// </summary>
 /// <param name="Block">
 /// the final block the pages were read at
+/// </param>
+/// <param name="KeyExposure">
+/// what the key this audit used is exposed to, where the caller had to accept it
 /// </param>
 internal record PqzAnonAudit (
     /// <summary>
@@ -34878,7 +38568,11 @@ internal record PqzAnonAudit (
     /// </summary>
     ulong Block, 
     PqzAnonAuditDeposit[] Deposits, 
-    PqzAnonAuditSpend[] Spends
+    PqzAnonAuditSpend[] Spends, 
+    /// <summary>
+    /// what the key this audit used is exposed to, where the caller had to accept it
+    /// </summary>
+    string? KeyExposure
 ) {
 }
 
@@ -34889,7 +38583,8 @@ class FfiConverterTypePqzAnonAudit: FfiConverterRustBuffer<PqzAnonAudit> {
         return new PqzAnonAudit(
             Block: FfiConverterUInt64.INSTANCE.Read(stream),
             Deposits: FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.Read(stream),
-            Spends: FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.Read(stream)
+            Spends: FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.Read(stream),
+            KeyExposure: FfiConverterOptionalString.INSTANCE.Read(stream)
         );
     }
 
@@ -34897,13 +38592,15 @@ class FfiConverterTypePqzAnonAudit: FfiConverterRustBuffer<PqzAnonAudit> {
         return 0
             + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
             + FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.AllocationSize(value.Deposits)
-            + FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.AllocationSize(value.Spends);
+            + FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.AllocationSize(value.Spends)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.KeyExposure);
     }
 
     public override void Write(PqzAnonAudit value, BigEndianStream stream) {
             FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
             FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.Write(value.Deposits, stream);
             FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.Write(value.Spends, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.KeyExposure, stream);
     }
 }
 
@@ -34980,7 +38677,8 @@ class FfiConverterTypePqzAnonAuditDeposit: FfiConverterRustBuffer<PqzAnonAuditDe
 /// The auditor's read of one pool.
 /// </summary>
 /// <param name="Signer">
-/// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+/// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+/// `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
 /// </param>
 /// <param name="Token">
 /// `0x` + 40 hex
@@ -34989,9 +38687,15 @@ class FfiConverterTypePqzAnonAuditDeposit: FfiConverterRustBuffer<PqzAnonAuditDe
 /// on an `OFFCHAIN` token: the block its link transactions are looked for from, the token's first one, or a later one where
 /// the evidence of every link before it is kept
 /// </param>
+/// <param name="AcceptTokenKeyExposure">
+/// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+/// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+/// nothing on another token
+/// </param>
 internal record PqzAnonAuditRequest (
     /// <summary>
-    /// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+    /// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+    /// `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
     /// </summary>
     KeyRef Signer, 
     string Chain, 
@@ -35003,7 +38707,13 @@ internal record PqzAnonAuditRequest (
     /// on an `OFFCHAIN` token: the block its link transactions are looked for from, the token's first one, or a later one where
     /// the evidence of every link before it is kept
     /// </summary>
-    ulong FromBlock
+    ulong FromBlock, 
+    /// <summary>
+    /// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+    /// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+    /// nothing on another token
+    /// </summary>
+    bool AcceptTokenKeyExposure
 ) {
 }
 
@@ -35015,7 +38725,8 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
             Signer: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
             Chain: FfiConverterString.INSTANCE.Read(stream),
             Token: FfiConverterString.INSTANCE.Read(stream),
-            FromBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+            FromBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            AcceptTokenKeyExposure: FfiConverterBoolean.INSTANCE.Read(stream)
         );
     }
 
@@ -35024,7 +38735,8 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
             + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Signer)
             + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
             + FfiConverterString.INSTANCE.AllocationSize(value.Token)
-            + FfiConverterUInt64.INSTANCE.AllocationSize(value.FromBlock);
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.FromBlock)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
     }
 
     public override void Write(PqzAnonAuditRequest value, BigEndianStream stream) {
@@ -35032,6 +38744,7 @@ class FfiConverterTypePqzAnonAuditRequest: FfiConverterRustBuffer<PqzAnonAuditRe
             FfiConverterString.INSTANCE.Write(value.Chain, stream);
             FfiConverterString.INSTANCE.Write(value.Token, stream);
             FfiConverterUInt64.INSTANCE.Write(value.FromBlock, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
     }
 }
 
@@ -35105,6 +38818,878 @@ class FfiConverterTypePqzAnonAuditSpend: FfiConverterRustBuffer<PqzAnonAuditSpen
             FfiConverterString.INSTANCE.Write(value.Fee, stream);
             FfiConverterTypePqzAnonAuditAmount.INSTANCE.Write(value.Amount, stream);
             FfiConverterTypePqzAnonAuditLink.INSTANCE.Write(value.Link, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+/// </summary>
+/// <param name="Entry">
+/// the continuation that does not fit
+/// </param>
+/// <param name="Quorum">
+/// where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+/// </param>
+/// <param name="Unreached">
+/// no signer list the token accepts is reached from this configuration
+/// </param>
+internal record PqzAnonAvailability (
+    bool Available, 
+    /// <summary>
+    /// the continuation that does not fit
+    /// </summary>
+    string? Entry, 
+    /// <summary>
+    /// where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+    /// </summary>
+    ushort? Quorum, 
+    /// <summary>
+    /// no signer list the token accepts is reached from this configuration
+    /// </summary>
+    bool Unreached
+) {
+}
+
+class FfiConverterTypePqzAnonAvailability: FfiConverterRustBuffer<PqzAnonAvailability> {
+    public static FfiConverterTypePqzAnonAvailability INSTANCE = new FfiConverterTypePqzAnonAvailability();
+
+    public override PqzAnonAvailability Read(BigEndianStream stream) {
+        return new PqzAnonAvailability(
+            Available: FfiConverterBoolean.INSTANCE.Read(stream),
+            Entry: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Quorum: FfiConverterOptionalUInt16.INSTANCE.Read(stream),
+            Unreached: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonAvailability value) {
+        return 0
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Available)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterOptionalUInt16.INSTANCE.AllocationSize(value.Quorum)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Unreached);
+    }
+
+    public override void Write(PqzAnonAvailability value, BigEndianStream stream) {
+            FfiConverterBoolean.INSTANCE.Write(value.Available, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Entry, stream);
+            FfiConverterOptionalUInt16.INSTANCE.Write(value.Quorum, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Unreached, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a cosigner is shown before it approves.
+/// </summary>
+/// <param name="Member">
+/// `None`: the version's member is not verified, and nothing is approved by default
+/// </param>
+/// <param name="Payee">
+/// of a deposit: the payee the member attested; none: the group itself
+/// </param>
+internal record PqzAnonCustody (
+    byte Role, 
+    /// <summary>
+    /// `None`: the version's member is not verified, and nothing is approved by default
+    /// </summary>
+    string? Member, 
+    /// <summary>
+    /// of a deposit: the payee the member attested; none: the group itself
+    /// </summary>
+    string? Payee, 
+    PqzAnonCustodian Spends, 
+    PqzAnonCustodian Recovers, 
+    PqzAnonCustodian Ragequits
+) {
+}
+
+class FfiConverterTypePqzAnonCustody: FfiConverterRustBuffer<PqzAnonCustody> {
+    public static FfiConverterTypePqzAnonCustody INSTANCE = new FfiConverterTypePqzAnonCustody();
+
+    public override PqzAnonCustody Read(BigEndianStream stream) {
+        return new PqzAnonCustody(
+            Role: FfiConverterUInt8.INSTANCE.Read(stream),
+            Member: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Spends: FfiConverterTypePqzAnonCustodian.INSTANCE.Read(stream),
+            Recovers: FfiConverterTypePqzAnonCustodian.INSTANCE.Read(stream),
+            Ragequits: FfiConverterTypePqzAnonCustodian.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonCustody value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Role)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Member)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterTypePqzAnonCustodian.INSTANCE.AllocationSize(value.Spends)
+            + FfiConverterTypePqzAnonCustodian.INSTANCE.AllocationSize(value.Recovers)
+            + FfiConverterTypePqzAnonCustodian.INSTANCE.AllocationSize(value.Ragequits);
+    }
+
+    public override void Write(PqzAnonCustody value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.Role, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Member, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterTypePqzAnonCustodian.INSTANCE.Write(value.Spends, stream);
+            FfiConverterTypePqzAnonCustodian.INSTANCE.Write(value.Recovers, stream);
+            FfiConverterTypePqzAnonCustodian.INSTANCE.Write(value.Ragequits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_custody_attest`.
+/// </summary>
+/// <param name="Seed">
+/// the open set that built the record
+/// </param>
+/// <param name="Key">
+/// the member's own key: a UA's or a native EVM one, of the same seed
+/// </param>
+/// <param name="Confirmed">
+/// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+/// </param>
+internal record PqzAnonCustodyAttest (
+    /// <summary>
+    /// the open set that built the record
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the member's own key: a UA's or a native EVM one, of the same seed
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    string Msig, 
+    PqzAnonCustodyRecord Record, 
+    /// <summary>
+    /// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+    /// </summary>
+    string? Confirmed
+) {
+}
+
+class FfiConverterTypePqzAnonCustodyAttest: FfiConverterRustBuffer<PqzAnonCustodyAttest> {
+    public static FfiConverterTypePqzAnonCustodyAttest INSTANCE = new FfiConverterTypePqzAnonCustodyAttest();
+
+    public override PqzAnonCustodyAttest Read(BigEndianStream stream) {
+        return new PqzAnonCustodyAttest(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Record: FfiConverterTypePqzAnonCustodyRecord.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonCustodyAttest value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterTypePqzAnonCustodyRecord.INSTANCE.AllocationSize(value.Record)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Confirmed);
+    }
+
+    public override void Write(PqzAnonCustodyAttest value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterTypePqzAnonCustodyRecord.INSTANCE.Write(value.Record, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Confirmed, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+/// </summary>
+internal record PqzAnonCustodyAttestation (
+    string Msig, 
+    string Member, 
+    byte Role, 
+    string RecordDigest, 
+    string Signature
+) {
+}
+
+class FfiConverterTypePqzAnonCustodyAttestation: FfiConverterRustBuffer<PqzAnonCustodyAttestation> {
+    public static FfiConverterTypePqzAnonCustodyAttestation INSTANCE = new FfiConverterTypePqzAnonCustodyAttestation();
+
+    public override PqzAnonCustodyAttestation Read(BigEndianStream stream) {
+        return new PqzAnonCustodyAttestation(
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Member: FfiConverterString.INSTANCE.Read(stream),
+            Role: FfiConverterUInt8.INSTANCE.Read(stream),
+            RecordDigest: FfiConverterString.INSTANCE.Read(stream),
+            Signature: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonCustodyAttestation value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Member)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Role)
+            + FfiConverterString.INSTANCE.AllocationSize(value.RecordDigest)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Signature);
+    }
+
+    public override void Write(PqzAnonCustodyAttestation value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterString.INSTANCE.Write(value.Member, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Role, stream);
+            FfiConverterString.INSTANCE.Write(value.RecordDigest, stream);
+            FfiConverterString.INSTANCE.Write(value.Signature, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What [`Confidential::pqz_anon_custody_attest`] answers.
+/// </summary>
+/// <param name="Shown">
+/// JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+/// </param>
+/// <param name="Attestation">
+/// once `confirmed` was that text
+/// </param>
+internal record PqzAnonCustodyAttested (
+    /// <summary>
+    /// JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+    /// </summary>
+    string Shown, 
+    /// <summary>
+    /// once `confirmed` was that text
+    /// </summary>
+    PqzAnonCustodyAttestation? Attestation
+) {
+}
+
+class FfiConverterTypePqzAnonCustodyAttested: FfiConverterRustBuffer<PqzAnonCustodyAttested> {
+    public static FfiConverterTypePqzAnonCustodyAttested INSTANCE = new FfiConverterTypePqzAnonCustodyAttested();
+
+    public override PqzAnonCustodyAttested Read(BigEndianStream stream) {
+        return new PqzAnonCustodyAttested(
+            Shown: FfiConverterString.INSTANCE.Read(stream),
+            Attestation: FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonCustodyAttested value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Shown)
+            + FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+    }
+
+    public override void Write(PqzAnonCustodyAttested value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Shown, stream);
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_custody_check`.
+/// </summary>
+/// <param name="Record">
+/// the record this device is asked to approve, a deposit with the payee it is shown
+/// </param>
+/// <param name="Approve">
+/// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+/// request of the version is held to
+/// </param>
+internal record PqzAnonCustodyCheck (
+    string Seed, 
+    string Chain, 
+    string Token, 
+    string Msig, 
+    /// <summary>
+    /// the record this device is asked to approve, a deposit with the payee it is shown
+    /// </summary>
+    PqzAnonCustodyRecord Record, 
+    PqzAnonCustodyAttestation Attestation, 
+    /// <summary>
+    /// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+    /// request of the version is held to
+    /// </summary>
+    bool Approve
+) {
+}
+
+class FfiConverterTypePqzAnonCustodyCheck: FfiConverterRustBuffer<PqzAnonCustodyCheck> {
+    public static FfiConverterTypePqzAnonCustodyCheck INSTANCE = new FfiConverterTypePqzAnonCustodyCheck();
+
+    public override PqzAnonCustodyCheck Read(BigEndianStream stream) {
+        return new PqzAnonCustodyCheck(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Msig: FfiConverterString.INSTANCE.Read(stream),
+            Record: FfiConverterTypePqzAnonCustodyRecord.INSTANCE.Read(stream),
+            Attestation: FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.Read(stream),
+            Approve: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonCustodyCheck value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Msig)
+            + FfiConverterTypePqzAnonCustodyRecord.INSTANCE.AllocationSize(value.Record)
+            + FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Approve);
+    }
+
+    public override void Write(PqzAnonCustodyCheck value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Msig, stream);
+            FfiConverterTypePqzAnonCustodyRecord.INSTANCE.Write(value.Record, stream);
+            FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Approve, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A deposit's delivery, as the entry carries it.
+/// </summary>
+internal record PqzAnonDelivery (
+    byte KemScheme, 
+    string KemCt, 
+    string SealedNote, 
+    string CreatorMemo
+) {
+}
+
+class FfiConverterTypePqzAnonDelivery: FfiConverterRustBuffer<PqzAnonDelivery> {
+    public static FfiConverterTypePqzAnonDelivery INSTANCE = new FfiConverterTypePqzAnonDelivery();
+
+    public override PqzAnonDelivery Read(BigEndianStream stream) {
+        return new PqzAnonDelivery(
+            KemScheme: FfiConverterUInt8.INSTANCE.Read(stream),
+            KemCt: FfiConverterString.INSTANCE.Read(stream),
+            SealedNote: FfiConverterString.INSTANCE.Read(stream),
+            CreatorMemo: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonDelivery value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.KemScheme)
+            + FfiConverterString.INSTANCE.AllocationSize(value.KemCt)
+            + FfiConverterString.INSTANCE.AllocationSize(value.SealedNote)
+            + FfiConverterString.INSTANCE.AllocationSize(value.CreatorMemo);
+    }
+
+    public override void Write(PqzAnonDelivery value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.KemScheme, stream);
+            FfiConverterString.INSTANCE.Write(value.KemCt, stream);
+            FfiConverterString.INSTANCE.Write(value.SealedNote, stream);
+            FfiConverterString.INSTANCE.Write(value.CreatorMemo, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+/// </summary>
+/// <param name="Seed">
+/// the open set whose pool keys the note is of
+/// </param>
+/// <param name="Key">
+/// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+/// </param>
+/// <param name="Payee">
+/// none: a deposit for oneself
+/// </param>
+/// <param name="Confirmed">
+/// the payee's terms the person confirmed; with a payee alone
+/// </param>
+/// <param name="Batch">
+/// the nonce batch of the depositor's UA; none: 0
+/// </param>
+/// <param name="Payer">
+/// the user's own native account, a path only of the steps `own_steps` names
+/// </param>
+/// <param name="OwnSteps">
+/// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+/// step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+/// [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+/// </param>
+/// <param name="OwnLink">
+/// the confirmation that names that account, beside `own_steps`
+/// </param>
+/// <param name="Submitter">
+/// the app hands step 2 to a job-API submitter
+/// </param>
+/// <param name="Group">
+/// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+/// </param>
+/// <param name="Attestation">
+/// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+/// </param>
+internal record PqzAnonDepositHidden (
+    /// <summary>
+    /// the open set whose pool keys the note is of
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+    /// </summary>
+    KeyRef Key, 
+    ulong KeyVersion, 
+    string Chain, 
+    string Token, 
+    string Amount, 
+    /// <summary>
+    /// none: a deposit for oneself
+    /// </summary>
+    AnonPayee? Payee, 
+    /// <summary>
+    /// the payee's terms the person confirmed; with a payee alone
+    /// </summary>
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// the nonce batch of the depositor's UA; none: 0
+    /// </summary>
+    string? Batch, 
+    ulong ValidUntilBlock, 
+    Envelope Envelope, 
+    /// <summary>
+    /// the user's own native account, a path only of the steps `own_steps` names
+    /// </summary>
+    KeyRef? Payer, 
+    /// <summary>
+    /// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+    /// step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+    /// [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+    /// </summary>
+    PqzAnonOwnSteps? OwnSteps, 
+    /// <summary>
+    /// the confirmation that names that account, beside `own_steps`
+    /// </summary>
+    ConfirmPayerLink? OwnLink, 
+    /// <summary>
+    /// the app hands step 2 to a job-API submitter
+    /// </summary>
+    bool Submitter, 
+    /// <summary>
+    /// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+    /// </summary>
+    PqzAnonGroupDepositHidden? Group, 
+    /// <summary>
+    /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+    /// </summary>
+    PqzAnonCustodyAttestation? Attestation
+) {
+}
+
+class FfiConverterTypePqzAnonDepositHidden: FfiConverterRustBuffer<PqzAnonDepositHidden> {
+    public static FfiConverterTypePqzAnonDepositHidden INSTANCE = new FfiConverterTypePqzAnonDepositHidden();
+
+    public override PqzAnonDepositHidden Read(BigEndianStream stream) {
+        return new PqzAnonDepositHidden(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Batch: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream),
+            Payer: FfiConverterOptionalTypeKeyRef.INSTANCE.Read(stream),
+            OwnSteps: FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream),
+            Submitter: FfiConverterBoolean.INSTANCE.Read(stream),
+            Group: FfiConverterOptionalTypePqzAnonGroupDepositHidden.INSTANCE.Read(stream),
+            Attestation: FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonDepositHidden value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Batch)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope)
+            + FfiConverterOptionalTypeKeyRef.INSTANCE.AllocationSize(value.Payer)
+            + FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.AllocationSize(value.OwnSteps)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Submitter)
+            + FfiConverterOptionalTypePqzAnonGroupDepositHidden.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+    }
+
+    public override void Write(PqzAnonDepositHidden value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Batch, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
+            FfiConverterOptionalTypeKeyRef.INSTANCE.Write(value.Payer, stream);
+            FfiConverterOptionalTypePqzAnonOwnSteps.INSTANCE.Write(value.OwnSteps, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Submitter, stream);
+            FfiConverterOptionalTypePqzAnonGroupDepositHidden.INSTANCE.Write(value.Group, stream);
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+/// </summary>
+/// <param name="Seed">
+/// the open set whose pool keys the note is of
+/// </param>
+/// <param name="Key">
+/// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+/// </param>
+/// <param name="Payee">
+/// none: a deposit for oneself
+/// </param>
+/// <param name="Confirmed">
+/// the payee's terms the person confirmed; with a payee alone
+/// </param>
+/// <param name="Batch">
+/// the nonce batch of the depositor's UA; none: 0
+/// </param>
+/// <param name="Group">
+/// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+/// </param>
+/// <param name="Attestation">
+/// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+/// </param>
+internal record PqzAnonDepositPublic (
+    /// <summary>
+    /// the open set whose pool keys the note is of
+    /// </summary>
+    string Seed, 
+    /// <summary>
+    /// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    string Denomination, 
+    /// <summary>
+    /// none: a deposit for oneself
+    /// </summary>
+    AnonPayee? Payee, 
+    /// <summary>
+    /// the payee's terms the person confirmed; with a payee alone
+    /// </summary>
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// the nonce batch of the depositor's UA; none: 0
+    /// </summary>
+    string? Batch, 
+    ulong ValidUntilBlock, 
+    /// <summary>
+    /// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+    /// </summary>
+    PqzAnonGroupDepositPublic? Group, 
+    /// <summary>
+    /// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+    /// </summary>
+    PqzAnonCustodyAttestation? Attestation
+) {
+}
+
+class FfiConverterTypePqzAnonDepositPublic: FfiConverterRustBuffer<PqzAnonDepositPublic> {
+    public static FfiConverterTypePqzAnonDepositPublic INSTANCE = new FfiConverterTypePqzAnonDepositPublic();
+
+    public override PqzAnonDepositPublic Read(BigEndianStream stream) {
+        return new PqzAnonDepositPublic(
+            Seed: FfiConverterString.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Denomination: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Batch: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Group: FfiConverterOptionalTypePqzAnonGroupDepositPublic.INSTANCE.Read(stream),
+            Attestation: FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonDepositPublic value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Seed)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Denomination)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Batch)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterOptionalTypePqzAnonGroupDepositPublic.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.AllocationSize(value.Attestation);
+    }
+
+    public override void Write(PqzAnonDepositPublic value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Seed, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Denomination, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Batch, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterOptionalTypePqzAnonGroupDepositPublic.INSTANCE.Write(value.Group, stream);
+            FfiConverterOptionalTypePqzAnonCustodyAttestation.INSTANCE.Write(value.Attestation, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_exclude`: a deposit taken out of the association set, for good.
+/// </summary>
+/// <param name="Key">
+/// the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+/// which sends the call itself
+/// </param>
+/// <param name="Reference">
+/// the issuer's own case reference, `0x` + 64 hex, not zero
+/// </param>
+/// <param name="Batch">
+/// the router's lane, decimal; of no use to a native holder, as is `envelope`
+/// </param>
+/// <param name="Envelope">
+/// no fee: `fee` is 0
+/// </param>
+internal record PqzAnonExclude (
+    /// <summary>
+    /// the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+    /// which sends the call itself
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    ulong DepositNo, 
+    /// <summary>
+    /// the issuer's own case reference, `0x` + 64 hex, not zero
+    /// </summary>
+    string Reference, 
+    /// <summary>
+    /// the router's lane, decimal; of no use to a native holder, as is `envelope`
+    /// </summary>
+    string Batch, 
+    /// <summary>
+    /// no fee: `fee` is 0
+    /// </summary>
+    Envelope Envelope
+) {
+}
+
+class FfiConverterTypePqzAnonExclude: FfiConverterRustBuffer<PqzAnonExclude> {
+    public static FfiConverterTypePqzAnonExclude INSTANCE = new FfiConverterTypePqzAnonExclude();
+
+    public override PqzAnonExclude Read(BigEndianStream stream) {
+        return new PqzAnonExclude(
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            DepositNo: FfiConverterUInt64.INSTANCE.Read(stream),
+            Reference: FfiConverterString.INSTANCE.Read(stream),
+            Batch: FfiConverterString.INSTANCE.Read(stream),
+            Envelope: FfiConverterTypeEnvelope.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonExclude value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.DepositNo)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Reference)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Batch)
+            + FfiConverterTypeEnvelope.INSTANCE.AllocationSize(value.Envelope);
+    }
+
+    public override void Write(PqzAnonExclude value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.DepositNo, stream);
+            FfiConverterString.INSTANCE.Write(value.Reference, stream);
+            FfiConverterString.INSTANCE.Write(value.Batch, stream);
+            FfiConverterTypeEnvelope.INSTANCE.Write(value.Envelope, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+/// </summary>
+/// <param name="Nonce">
+/// the nonce of the `msig` on the request's batch, decimal
+/// </param>
+/// <param name="Statement">
+/// the debit's statement and its proof
+/// </param>
+/// <param name="Memo">
+/// the salt and the sealed memo; empty where the token's disclosure is by a bundle
+/// </param>
+/// <param name="Commitment">
+/// `0x` + 128 hex
+/// </param>
+internal record PqzAnonGroupDepositHidden (
+    /// <summary>
+    /// the nonce of the `msig` on the request's batch, decimal
+    /// </summary>
+    string Nonce, 
+    /// <summary>
+    /// the debit's statement and its proof
+    /// </summary>
+    string Statement, 
+    string Proof, 
+    string OwnTag, 
+    /// <summary>
+    /// the salt and the sealed memo; empty where the token's disclosure is by a bundle
+    /// </summary>
+    string Memo, 
+    /// <summary>
+    /// `0x` + 128 hex
+    /// </summary>
+    string Commitment, 
+    PqzAnonDelivery Delivery
+) {
+}
+
+class FfiConverterTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer<PqzAnonGroupDepositHidden> {
+    public static FfiConverterTypePqzAnonGroupDepositHidden INSTANCE = new FfiConverterTypePqzAnonGroupDepositHidden();
+
+    public override PqzAnonGroupDepositHidden Read(BigEndianStream stream) {
+        return new PqzAnonGroupDepositHidden(
+            Nonce: FfiConverterString.INSTANCE.Read(stream),
+            Statement: FfiConverterString.INSTANCE.Read(stream),
+            Proof: FfiConverterString.INSTANCE.Read(stream),
+            OwnTag: FfiConverterString.INSTANCE.Read(stream),
+            Memo: FfiConverterString.INSTANCE.Read(stream),
+            Commitment: FfiConverterString.INSTANCE.Read(stream),
+            Delivery: FfiConverterTypePqzAnonDelivery.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonGroupDepositHidden value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nonce)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Statement)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Proof)
+            + FfiConverterString.INSTANCE.AllocationSize(value.OwnTag)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Memo)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Commitment)
+            + FfiConverterTypePqzAnonDelivery.INSTANCE.AllocationSize(value.Delivery);
+    }
+
+    public override void Write(PqzAnonGroupDepositHidden value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Nonce, stream);
+            FfiConverterString.INSTANCE.Write(value.Statement, stream);
+            FfiConverterString.INSTANCE.Write(value.Proof, stream);
+            FfiConverterString.INSTANCE.Write(value.OwnTag, stream);
+            FfiConverterString.INSTANCE.Write(value.Memo, stream);
+            FfiConverterString.INSTANCE.Write(value.Commitment, stream);
+            FfiConverterTypePqzAnonDelivery.INSTANCE.Write(value.Delivery, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+/// </summary>
+/// <param name="Nonce">
+/// the nonce of the `msig` on the request's batch, decimal
+/// </param>
+/// <param name="Precommitment">
+/// `0x` + 128 hex
+/// </param>
+internal record PqzAnonGroupDepositPublic (
+    /// <summary>
+    /// the nonce of the `msig` on the request's batch, decimal
+    /// </summary>
+    string Nonce, 
+    string Salt, 
+    /// <summary>
+    /// `0x` + 128 hex
+    /// </summary>
+    string Precommitment, 
+    PqzAnonDelivery Delivery
+) {
+}
+
+class FfiConverterTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer<PqzAnonGroupDepositPublic> {
+    public static FfiConverterTypePqzAnonGroupDepositPublic INSTANCE = new FfiConverterTypePqzAnonGroupDepositPublic();
+
+    public override PqzAnonGroupDepositPublic Read(BigEndianStream stream) {
+        return new PqzAnonGroupDepositPublic(
+            Nonce: FfiConverterString.INSTANCE.Read(stream),
+            Salt: FfiConverterString.INSTANCE.Read(stream),
+            Precommitment: FfiConverterString.INSTANCE.Read(stream),
+            Delivery: FfiConverterTypePqzAnonDelivery.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonGroupDepositPublic value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nonce)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Salt)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Precommitment)
+            + FfiConverterTypePqzAnonDelivery.INSTANCE.AllocationSize(value.Delivery);
+    }
+
+    public override void Write(PqzAnonGroupDepositPublic value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Nonce, stream);
+            FfiConverterString.INSTANCE.Write(value.Salt, stream);
+            FfiConverterString.INSTANCE.Write(value.Precommitment, stream);
+            FfiConverterTypePqzAnonDelivery.INSTANCE.Write(value.Delivery, stream);
     }
 }
 
@@ -35362,6 +39947,481 @@ class FfiConverterTypePqzAnonNotes: FfiConverterRustBuffer<PqzAnonNotes> {
 
 
 /// <summary>
+/// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
+/// </summary>
+/// <param name="Key">
+/// the pool's `aspUA`: a UA's key, or an `msig`
+/// </param>
+/// <param name="Root">
+/// `0x` + 128 hex
+/// </param>
+internal record PqzAnonPostAspRoot (
+    /// <summary>
+    /// the pool's `aspUA`: a UA's key, or an `msig`
+    /// </summary>
+    KeyRef Key, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// `0x` + 128 hex
+    /// </summary>
+    string Root, 
+    string? Batch, 
+    ulong ValidUntilBlock
+) {
+}
+
+class FfiConverterTypePqzAnonPostAspRoot: FfiConverterRustBuffer<PqzAnonPostAspRoot> {
+    public static FfiConverterTypePqzAnonPostAspRoot INSTANCE = new FfiConverterTypePqzAnonPostAspRoot();
+
+    public override PqzAnonPostAspRoot Read(BigEndianStream stream) {
+        return new PqzAnonPostAspRoot(
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Root: FfiConverterString.INSTANCE.Read(stream),
+            Batch: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonPostAspRoot value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Root)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Batch)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock);
+    }
+
+    public override void Write(PqzAnonPostAspRoot value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Root, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Batch, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+/// </summary>
+/// <param name="Scan">
+/// the depositor's pool; its `asp` stays empty
+/// </param>
+/// <param name="Key">
+/// the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+/// [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+/// </param>
+/// <param name="Value">
+/// the note's value the person confirmed
+/// </param>
+/// <param name="Hidden">
+/// a credit of the depositor's own PQZ account, else public units
+/// </param>
+/// <param name="ValidBlocks">
+/// the blocks from the head to its `validUntilBlock`
+/// </param>
+/// <param name="OwnAccount">
+/// the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+/// depositor and this exit for good
+/// </param>
+/// <param name="OwnLink">
+/// the confirmation that names that account
+/// </param>
+internal record PqzAnonRagequit (
+    /// <summary>
+    /// the depositor's pool; its `asp` stays empty
+    /// </summary>
+    PqzAnonScanRequest Scan, 
+    /// <summary>
+    /// the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+    /// [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+    /// </summary>
+    KeyRef Key, 
+    PqzAnonNoteId Note, 
+    /// <summary>
+    /// the note's value the person confirmed
+    /// </summary>
+    string Value, 
+    /// <summary>
+    /// a credit of the depositor's own PQZ account, else public units
+    /// </summary>
+    bool Hidden, 
+    /// <summary>
+    /// the blocks from the head to its `validUntilBlock`
+    /// </summary>
+    ulong ValidBlocks, 
+    /// <summary>
+    /// the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+    /// depositor and this exit for good
+    /// </summary>
+    string? OwnAccount, 
+    /// <summary>
+    /// the confirmation that names that account
+    /// </summary>
+    ConfirmPayerLink? OwnLink
+) {
+}
+
+class FfiConverterTypePqzAnonRagequit: FfiConverterRustBuffer<PqzAnonRagequit> {
+    public static FfiConverterTypePqzAnonRagequit INSTANCE = new FfiConverterTypePqzAnonRagequit();
+
+    public override PqzAnonRagequit Read(BigEndianStream stream) {
+        return new PqzAnonRagequit(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Note: FfiConverterTypePqzAnonNoteId.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream),
+            Hidden: FfiConverterBoolean.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRagequit value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterTypePqzAnonNoteId.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Hidden)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink);
+    }
+
+    public override void Write(PqzAnonRagequit value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterTypePqzAnonNoteId.INSTANCE.Write(value.Note, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Hidden, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+/// </summary>
+/// <param name="Nullifier">
+/// `0x` + 128 hex
+/// </param>
+/// <param name="Payout">
+/// 1, the public one
+/// </param>
+internal record PqzAnonRagequitHandoff (
+    string ChainUid, 
+    string Token, 
+    string Depositor, 
+    ulong DepositNo, 
+    uint LeafIndex, 
+    /// <summary>
+    /// `0x` + 128 hex
+    /// </summary>
+    string Nullifier, 
+    /// <summary>
+    /// 1, the public one
+    /// </summary>
+    byte Payout, 
+    string Amount, 
+    ulong KeyVersion, 
+    string Salt, 
+    string OpeningsHash, 
+    ulong ValidUntilBlock, 
+    string Proof
+) {
+}
+
+class FfiConverterTypePqzAnonRagequitHandoff: FfiConverterRustBuffer<PqzAnonRagequitHandoff> {
+    public static FfiConverterTypePqzAnonRagequitHandoff INSTANCE = new FfiConverterTypePqzAnonRagequitHandoff();
+
+    public override PqzAnonRagequitHandoff Read(BigEndianStream stream) {
+        return new PqzAnonRagequitHandoff(
+            ChainUid: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            Depositor: FfiConverterString.INSTANCE.Read(stream),
+            DepositNo: FfiConverterUInt64.INSTANCE.Read(stream),
+            LeafIndex: FfiConverterUInt32.INSTANCE.Read(stream),
+            Nullifier: FfiConverterString.INSTANCE.Read(stream),
+            Payout: FfiConverterUInt8.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
+            Salt: FfiConverterString.INSTANCE.Read(stream),
+            OpeningsHash: FfiConverterString.INSTANCE.Read(stream),
+            ValidUntilBlock: FfiConverterUInt64.INSTANCE.Read(stream),
+            Proof: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRagequitHandoff value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.ChainUid)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Depositor)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.DepositNo)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.LeafIndex)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nullifier)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.Payout)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Salt)
+            + FfiConverterString.INSTANCE.AllocationSize(value.OpeningsHash)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidUntilBlock)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Proof);
+    }
+
+    public override void Write(PqzAnonRagequitHandoff value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.ChainUid, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.Depositor, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.DepositNo, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.LeafIndex, stream);
+            FfiConverterString.INSTANCE.Write(value.Nullifier, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.Payout, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
+            FfiConverterString.INSTANCE.Write(value.Salt, stream);
+            FfiConverterString.INSTANCE.Write(value.OpeningsHash, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidUntilBlock, stream);
+            FfiConverterString.INSTANCE.Write(value.Proof, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+/// </summary>
+internal record PqzAnonRagequitProve (
+    PqzAnonScanRequest Scan, 
+    PqzAnonNoteId Note, 
+    PqzAnonRagequitTerms Confirmed, 
+    ulong ValidBlocks
+) {
+}
+
+class FfiConverterTypePqzAnonRagequitProve: FfiConverterRustBuffer<PqzAnonRagequitProve> {
+    public static FfiConverterTypePqzAnonRagequitProve INSTANCE = new FfiConverterTypePqzAnonRagequitProve();
+
+    public override PqzAnonRagequitProve Read(BigEndianStream stream) {
+        return new PqzAnonRagequitProve(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypePqzAnonNoteId.INSTANCE.Read(stream),
+            Confirmed: FfiConverterTypePqzAnonRagequitTerms.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRagequitProve value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypePqzAnonNoteId.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterTypePqzAnonRagequitTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+    }
+
+    public override void Write(PqzAnonRagequitProve value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypePqzAnonNoteId.INSTANCE.Write(value.Note, stream);
+            FfiConverterTypePqzAnonRagequitTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_ragequit_sign`: the depositor's half.
+/// </summary>
+/// <param name="Scan">
+/// the depositor's own pool
+/// </param>
+/// <param name="Value">
+/// the value the depositor confirmed
+/// </param>
+/// <param name="OwnAccount">
+/// as [`PqzAnonRagequit::own_account`]
+/// </param>
+internal record PqzAnonRagequitSign (
+    /// <summary>
+    /// the depositor's own pool
+    /// </summary>
+    PqzAnonScanRequest Scan, 
+    KeyRef Key, 
+    PqzAnonRagequitHandoff Handoff, 
+    /// <summary>
+    /// the value the depositor confirmed
+    /// </summary>
+    string Value, 
+    /// <summary>
+    /// as [`PqzAnonRagequit::own_account`]
+    /// </summary>
+    string? OwnAccount, 
+    ConfirmPayerLink? OwnLink
+) {
+}
+
+class FfiConverterTypePqzAnonRagequitSign: FfiConverterRustBuffer<PqzAnonRagequitSign> {
+    public static FfiConverterTypePqzAnonRagequitSign INSTANCE = new FfiConverterTypePqzAnonRagequitSign();
+
+    public override PqzAnonRagequitSign Read(BigEndianStream stream) {
+        return new PqzAnonRagequitSign(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Key: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Handoff: FfiConverterTypePqzAnonRagequitHandoff.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream),
+            OwnAccount: FfiConverterOptionalString.INSTANCE.Read(stream),
+            OwnLink: FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRagequitSign value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Key)
+            + FfiConverterTypePqzAnonRagequitHandoff.INSTANCE.AllocationSize(value.Handoff)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.OwnAccount)
+            + FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.AllocationSize(value.OwnLink);
+    }
+
+    public override void Write(PqzAnonRagequitSign value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Key, stream);
+            FfiConverterTypePqzAnonRagequitHandoff.INSTANCE.Write(value.Handoff, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.OwnAccount, stream);
+            FfiConverterOptionalTypeConfirmPayerLink.INSTANCE.Write(value.OwnLink, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What each side of a cooperative exit is shown and confirms (PQP-0114).
+/// </summary>
+/// <param name="Depositor">
+/// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+/// </param>
+/// <param name="Value">
+/// the note's value
+/// </param>
+internal record PqzAnonRagequitTerms (
+    /// <summary>
+    /// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+    /// </summary>
+    string Depositor, 
+    /// <summary>
+    /// the note's value
+    /// </summary>
+    string Value
+) {
+}
+
+class FfiConverterTypePqzAnonRagequitTerms: FfiConverterRustBuffer<PqzAnonRagequitTerms> {
+    public static FfiConverterTypePqzAnonRagequitTerms INSTANCE = new FfiConverterTypePqzAnonRagequitTerms();
+
+    public override PqzAnonRagequitTerms Read(BigEndianStream stream) {
+        return new PqzAnonRagequitTerms(
+            Depositor: FfiConverterString.INSTANCE.Read(stream),
+            Value: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRagequitTerms value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Depositor)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Value);
+    }
+
+    public override void Write(PqzAnonRagequitTerms value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Depositor, stream);
+            FfiConverterString.INSTANCE.Write(value.Value, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What one relayer takes a withdraw for, each fee fixed by the first spend.
+/// </summary>
+/// <param name="Relayer">
+/// `0x` + 40 hex
+/// </param>
+/// <param name="FeeRecipient">
+/// `0x` + 64 hex
+/// </param>
+/// <param name="FeeB">
+/// step B's; none: the payout has none
+/// </param>
+/// <param name="FeeL">
+/// the auditor link's; none: the token has none
+/// </param>
+internal record PqzAnonRelayer (
+    /// <summary>
+    /// `0x` + 40 hex
+    /// </summary>
+    string Relayer, 
+    /// <summary>
+    /// `0x` + 64 hex
+    /// </summary>
+    string FeeRecipient, 
+    string Fee, 
+    /// <summary>
+    /// step B's; none: the payout has none
+    /// </summary>
+    string? FeeB, 
+    /// <summary>
+    /// the auditor link's; none: the token has none
+    /// </summary>
+    string? FeeL
+) {
+}
+
+class FfiConverterTypePqzAnonRelayer: FfiConverterRustBuffer<PqzAnonRelayer> {
+    public static FfiConverterTypePqzAnonRelayer INSTANCE = new FfiConverterTypePqzAnonRelayer();
+
+    public override PqzAnonRelayer Read(BigEndianStream stream) {
+        return new PqzAnonRelayer(
+            Relayer: FfiConverterString.INSTANCE.Read(stream),
+            FeeRecipient: FfiConverterString.INSTANCE.Read(stream),
+            Fee: FfiConverterString.INSTANCE.Read(stream),
+            FeeB: FfiConverterOptionalString.INSTANCE.Read(stream),
+            FeeL: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonRelayer value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Relayer)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FeeRecipient)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Fee)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeeB)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeeL);
+    }
+
+    public override void Write(PqzAnonRelayer value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Relayer, stream);
+            FfiConverterString.INSTANCE.Write(value.FeeRecipient, stream);
+            FfiConverterString.INSTANCE.Write(value.Fee, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeeB, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeeL, stream);
+    }
+}
+
+
+
+/// <summary>
 /// The five fields the submitter attaches to its job, with the job's name.
 /// </summary>
 /// <param name="RequestSig">
@@ -35500,6 +40560,9 @@ class FfiConverterTypePqzAnonScanRequest: FfiConverterRustBuffer<PqzAnonScanRequ
 /// <param name="Hidden">
 /// the payout is hidden
 /// </param>
+/// <param name="Tax">
+/// a payment with tax: whom it paid and what
+/// </param>
 internal record PqzAnonSpend (
     /// <summary>
     /// the chain's, `0x` + 128 hex
@@ -35510,7 +40573,11 @@ internal record PqzAnonSpend (
     /// the payout is hidden
     /// </summary>
     bool Hidden, 
-    PqzAnonOwes? Owes
+    PqzAnonOwes? Owes, 
+    /// <summary>
+    /// a payment with tax: whom it paid and what
+    /// </summary>
+    PqzAnonTaxPaid? Tax
 ) {
 }
 
@@ -35522,7 +40589,8 @@ class FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend> {
             Nullifier: FfiConverterString.INSTANCE.Read(stream),
             Amount: FfiConverterTypePqzAnonAmount.INSTANCE.Read(stream),
             Hidden: FfiConverterBoolean.INSTANCE.Read(stream),
-            Owes: FfiConverterOptionalTypePqzAnonOwes.INSTANCE.Read(stream)
+            Owes: FfiConverterOptionalTypePqzAnonOwes.INSTANCE.Read(stream),
+            Tax: FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.Read(stream)
         );
     }
 
@@ -35531,7 +40599,8 @@ class FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend> {
             + FfiConverterString.INSTANCE.AllocationSize(value.Nullifier)
             + FfiConverterTypePqzAnonAmount.INSTANCE.AllocationSize(value.Amount)
             + FfiConverterBoolean.INSTANCE.AllocationSize(value.Hidden)
-            + FfiConverterOptionalTypePqzAnonOwes.INSTANCE.AllocationSize(value.Owes);
+            + FfiConverterOptionalTypePqzAnonOwes.INSTANCE.AllocationSize(value.Owes)
+            + FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.AllocationSize(value.Tax);
     }
 
     public override void Write(PqzAnonSpend value, BigEndianStream stream) {
@@ -35539,6 +40608,386 @@ class FfiConverterTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend> {
             FfiConverterTypePqzAnonAmount.INSTANCE.Write(value.Amount, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Hidden, stream);
             FfiConverterOptionalTypePqzAnonOwes.INSTANCE.Write(value.Owes, stream);
+            FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.Write(value.Tax, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+/// </summary>
+/// <param name="Nullifier">
+/// the nullifier step A spent
+/// </param>
+/// <param name="Payee">
+/// the seller, `0x` + 64 hex
+/// </param>
+/// <param name="By">
+/// none: the sender that was confirmed
+/// </param>
+/// <param name="ValidBlocks">
+/// the blocks from the head to its `validUntilBlock` where the confirmed one is past
+/// </param>
+/// <param name="Terms">
+/// another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+/// </param>
+/// <param name="Untaxed">
+/// pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+/// </param>
+internal record PqzAnonTaxContinue (
+    PqzAnonScanRequest Scan, 
+    /// <summary>
+    /// the nullifier step A spent
+    /// </summary>
+    string Nullifier, 
+    string Payment, 
+    /// <summary>
+    /// the seller, `0x` + 64 hex
+    /// </summary>
+    string Payee, 
+    /// <summary>
+    /// none: the sender that was confirmed
+    /// </summary>
+    PqzAnonOwedBy? By, 
+    /// <summary>
+    /// the blocks from the head to its `validUntilBlock` where the confirmed one is past
+    /// </summary>
+    ulong ValidBlocks, 
+    /// <summary>
+    /// another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+    /// </summary>
+    PqzAnonTaxTerms? Terms, 
+    /// <summary>
+    /// pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+    /// </summary>
+    bool Untaxed, 
+    string[] ReadWith, 
+    bool ReadAgreed
+) {
+}
+
+class FfiConverterTypePqzAnonTaxContinue: FfiConverterRustBuffer<PqzAnonTaxContinue> {
+    public static FfiConverterTypePqzAnonTaxContinue INSTANCE = new FfiConverterTypePqzAnonTaxContinue();
+
+    public override PqzAnonTaxContinue Read(BigEndianStream stream) {
+        return new PqzAnonTaxContinue(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Nullifier: FfiConverterString.INSTANCE.Read(stream),
+            Payment: FfiConverterString.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            By: FfiConverterOptionalTypePqzAnonOwedBy.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            Terms: FfiConverterOptionalTypePqzAnonTaxTerms.INSTANCE.Read(stream),
+            Untaxed: FfiConverterBoolean.INSTANCE.Read(stream),
+            ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
+            ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonTaxContinue value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Nullifier)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payment)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypePqzAnonOwedBy.INSTANCE.AllocationSize(value.By)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterOptionalTypePqzAnonTaxTerms.INSTANCE.AllocationSize(value.Terms)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Untaxed)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed);
+    }
+
+    public override void Write(PqzAnonTaxContinue value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterString.INSTANCE.Write(value.Nullifier, stream);
+            FfiConverterString.INSTANCE.Write(value.Payment, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypePqzAnonOwedBy.INSTANCE.Write(value.By, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterOptionalTypePqzAnonTaxTerms.INSTANCE.Write(value.Terms, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Untaxed, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+/// ones this wallet's seed encrypts.
+/// </summary>
+/// <param name="Payee">
+/// `0x` + 64 hex each
+/// </param>
+/// <param name="FeePayee">
+/// `None`: no hidden fee
+/// </param>
+/// <param name="Amounts">
+/// decimal, in shielded units
+/// </param>
+internal record PqzAnonTaxPaid (
+    /// <summary>
+    /// `0x` + 64 hex each
+    /// </summary>
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// `None`: no hidden fee
+    /// </summary>
+    string? FeePayee, 
+    byte TaxClass, 
+    string PayId, 
+    /// <summary>
+    /// decimal, in shielded units
+    /// </summary>
+    PqzTaxSentAmounts Amounts, 
+    TaxSentReference Reference
+) {
+}
+
+class FfiConverterTypePqzAnonTaxPaid: FfiConverterRustBuffer<PqzAnonTaxPaid> {
+    public static FfiConverterTypePqzAnonTaxPaid INSTANCE = new FfiConverterTypePqzAnonTaxPaid();
+
+    public override PqzAnonTaxPaid Read(BigEndianStream stream) {
+        return new PqzAnonTaxPaid(
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Amounts: FfiConverterTypePqzTaxSentAmounts.INSTANCE.Read(stream),
+            Reference: FfiConverterTypeTaxSentReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonTaxPaid value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterTypePqzTaxSentAmounts.INSTANCE.AllocationSize(value.Amounts)
+            + FfiConverterTypeTaxSentReference.INSTANCE.AllocationSize(value.Reference);
+    }
+
+    public override void Write(PqzAnonTaxPaid value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterTypePqzTaxSentAmounts.INSTANCE.Write(value.Amounts, stream);
+            FfiConverterTypeTaxSentReference.INSTANCE.Write(value.Reference, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+/// </summary>
+/// <param name="Scan">
+/// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+/// </param>
+/// <param name="Position">
+/// the live note's leaf as the note list showed it, as a withdraw's
+/// </param>
+/// <param name="Payment">
+/// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+/// </param>
+/// <param name="By">
+/// who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+/// </param>
+/// <param name="Payee">
+/// under `CREATOR`: whom the change pays; none: the wallet itself
+/// </param>
+/// <param name="Change">
+/// the change that payee receives, when the person chose it
+/// </param>
+/// <param name="ValidBlocks">
+/// the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+/// </param>
+/// <param name="ReadWith">
+/// other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+/// </param>
+/// <param name="ReadAgreed">
+/// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+/// </param>
+/// <param name="PaidConfirmed">
+/// the operations `PayIdPaid` named, once the person saw them and goes on
+/// </param>
+/// <param name="LeastDeposits">
+/// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+/// </param>
+internal record PqzAnonTaxPay (
+    /// <summary>
+    /// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+    /// </summary>
+    PqzAnonScanRequest Scan, 
+    PqzAnonNoteId Note, 
+    /// <summary>
+    /// the live note's leaf as the note list showed it, as a withdraw's
+    /// </summary>
+    uint Position, 
+    /// <summary>
+    /// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+    /// </summary>
+    string Payment, 
+    PqzAnonTaxTerms Terms, 
+    /// <summary>
+    /// who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+    /// </summary>
+    PqzAnonCarrier By, 
+    /// <summary>
+    /// under `CREATOR`: whom the change pays; none: the wallet itself
+    /// </summary>
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// the change that payee receives, when the person chose it
+    /// </summary>
+    string? Change, 
+    /// <summary>
+    /// the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+    /// </summary>
+    ulong ValidBlocks, 
+    ulong AfterBlocks, 
+    /// <summary>
+    /// other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+    /// </summary>
+    string[] ReadWith, 
+    /// <summary>
+    /// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+    /// </summary>
+    bool ReadAgreed, 
+    /// <summary>
+    /// the operations `PayIdPaid` named, once the person saw them and goes on
+    /// </summary>
+    string[] PaidConfirmed, 
+    /// <summary>
+    /// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+    /// </summary>
+    ulong? LeastDeposits
+) {
+}
+
+class FfiConverterTypePqzAnonTaxPay: FfiConverterRustBuffer<PqzAnonTaxPay> {
+    public static FfiConverterTypePqzAnonTaxPay INSTANCE = new FfiConverterTypePqzAnonTaxPay();
+
+    public override PqzAnonTaxPay Read(BigEndianStream stream) {
+        return new PqzAnonTaxPay(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypePqzAnonNoteId.INSTANCE.Read(stream),
+            Position: FfiConverterUInt32.INSTANCE.Read(stream),
+            Payment: FfiConverterString.INSTANCE.Read(stream),
+            Terms: FfiConverterTypePqzAnonTaxTerms.INSTANCE.Read(stream),
+            By: FfiConverterTypePqzAnonCarrier.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            AfterBlocks: FfiConverterUInt64.INSTANCE.Read(stream),
+            ReadWith: FfiConverterSequenceString.INSTANCE.Read(stream),
+            ReadAgreed: FfiConverterBoolean.INSTANCE.Read(stream),
+            PaidConfirmed: FfiConverterSequenceString.INSTANCE.Read(stream),
+            LeastDeposits: FfiConverterOptionalUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonTaxPay value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypePqzAnonNoteId.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payment)
+            + FfiConverterTypePqzAnonTaxTerms.INSTANCE.AllocationSize(value.Terms)
+            + FfiConverterTypePqzAnonCarrier.INSTANCE.AllocationSize(value.By)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.AfterBlocks)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.ReadWith)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.ReadAgreed)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.PaidConfirmed)
+            + FfiConverterOptionalUInt64.INSTANCE.AllocationSize(value.LeastDeposits);
+    }
+
+    public override void Write(PqzAnonTaxPay value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypePqzAnonNoteId.INSTANCE.Write(value.Note, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Position, stream);
+            FfiConverterString.INSTANCE.Write(value.Payment, stream);
+            FfiConverterTypePqzAnonTaxTerms.INSTANCE.Write(value.Terms, stream);
+            FfiConverterTypePqzAnonCarrier.INSTANCE.Write(value.By, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.AfterBlocks, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.ReadWith, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.ReadAgreed, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.PaidConfirmed, stream);
+            FfiConverterOptionalUInt64.INSTANCE.Write(value.LeastDeposits, stream);
+    }
+}
+
+
+
+/// <summary>
+/// What a taxed payment pays and says.
+/// </summary>
+/// <param name="HiddenFee">
+/// a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+/// named to the person
+/// </param>
+/// <param name="Quote">
+/// what that relayer asked, in shielded units: a hidden fee above it is warned of
+/// </param>
+internal record PqzAnonTaxTerms (
+    PqzTaxPay Pay, 
+    /// <summary>
+    /// a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+    /// named to the person
+    /// </summary>
+    PqzHiddenFee? HiddenFee, 
+    /// <summary>
+    /// what that relayer asked, in shielded units: a hidden fee above it is warned of
+    /// </summary>
+    string? Quote, 
+    PqzTaxReference Reference
+) {
+}
+
+class FfiConverterTypePqzAnonTaxTerms: FfiConverterRustBuffer<PqzAnonTaxTerms> {
+    public static FfiConverterTypePqzAnonTaxTerms INSTANCE = new FfiConverterTypePqzAnonTaxTerms();
+
+    public override PqzAnonTaxTerms Read(BigEndianStream stream) {
+        return new PqzAnonTaxTerms(
+            Pay: FfiConverterTypePqzTaxPay.INSTANCE.Read(stream),
+            HiddenFee: FfiConverterOptionalTypePqzHiddenFee.INSTANCE.Read(stream),
+            Quote: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Reference: FfiConverterTypePqzTaxReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonTaxTerms value) {
+        return 0
+            + FfiConverterTypePqzTaxPay.INSTANCE.AllocationSize(value.Pay)
+            + FfiConverterOptionalTypePqzHiddenFee.INSTANCE.AllocationSize(value.HiddenFee)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Quote)
+            + FfiConverterTypePqzTaxReference.INSTANCE.AllocationSize(value.Reference);
+    }
+
+    public override void Write(PqzAnonTaxTerms value, BigEndianStream stream) {
+            FfiConverterTypePqzTaxPay.INSTANCE.Write(value.Pay, stream);
+            FfiConverterOptionalTypePqzHiddenFee.INSTANCE.Write(value.HiddenFee, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Quote, stream);
+            FfiConverterTypePqzTaxReference.INSTANCE.Write(value.Reference, stream);
     }
 }
 
@@ -35582,6 +41031,39 @@ class FfiConverterTypePqzAnonVersion: FfiConverterRustBuffer<PqzAnonVersion> {
             FfiConverterUInt64.INSTANCE.Write(value.Version, stream);
             FfiConverterTypePqzAnonVersionUse.INSTANCE.Write(value.Used, stream);
             FfiConverterBoolean.INSTANCE.Write(value.Outside, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A UA's payment KEM versions and what each is for on one chain.
+/// </summary>
+internal record PqzAnonVersions (
+    PqzAnonVersion[] Versions, 
+    AnonPaymentNotice Notice
+) {
+}
+
+class FfiConverterTypePqzAnonVersions: FfiConverterRustBuffer<PqzAnonVersions> {
+    public static FfiConverterTypePqzAnonVersions INSTANCE = new FfiConverterTypePqzAnonVersions();
+
+    public override PqzAnonVersions Read(BigEndianStream stream) {
+        return new PqzAnonVersions(
+            Versions: FfiConverterSequenceTypePqzAnonVersion.INSTANCE.Read(stream),
+            Notice: FfiConverterTypeAnonPaymentNotice.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonVersions value) {
+        return 0
+            + FfiConverterSequenceTypePqzAnonVersion.INSTANCE.AllocationSize(value.Versions)
+            + FfiConverterTypeAnonPaymentNotice.INSTANCE.AllocationSize(value.Notice);
+    }
+
+    public override void Write(PqzAnonVersions value, BigEndianStream stream) {
+            FfiConverterSequenceTypePqzAnonVersion.INSTANCE.Write(value.Versions, stream);
+            FfiConverterTypeAnonPaymentNotice.INSTANCE.Write(value.Notice, stream);
     }
 }
 
@@ -35779,6 +41261,439 @@ class FfiConverterTypePqzAnonViewScope: FfiConverterRustBuffer<PqzAnonViewScope>
             FfiConverterString.INSTANCE.Write(value.Chain, stream);
             FfiConverterTypePqzAnonTier.INSTANCE.Write(value.Tier, stream);
             FfiConverterOptionalUInt64.INSTANCE.Write(value.Version, stream);
+    }
+}
+
+
+
+/// <summary>
+/// `pqz_anon_withdraw`: a payout of a note, the rest its change.
+/// </summary>
+/// <param name="Scan">
+/// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+/// </param>
+/// <param name="Position">
+/// the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+/// the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+/// </param>
+/// <param name="Payee">
+/// under `CREATOR`: whom the change pays; none: the wallet itself
+/// </param>
+/// <param name="Change">
+/// the change that payee receives, when the person chose it (PQP-0093)
+/// </param>
+/// <param name="ValidBlocks">
+/// the blocks from the head to its `validUntilBlock`
+/// </param>
+internal record PqzAnonWithdraw (
+    /// <summary>
+    /// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+    /// </summary>
+    PqzAnonScanRequest Scan, 
+    PqzAnonNoteId Note, 
+    /// <summary>
+    /// the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+    /// the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+    /// </summary>
+    uint Position, 
+    PqzAnonPayout Payout, 
+    string Amount, 
+    PqzAnonCarrier By, 
+    /// <summary>
+    /// under `CREATOR`: whom the change pays; none: the wallet itself
+    /// </summary>
+    AnonPayee? Payee, 
+    AnonPayeeTerms? Confirmed, 
+    /// <summary>
+    /// the change that payee receives, when the person chose it (PQP-0093)
+    /// </summary>
+    string? Change, 
+    /// <summary>
+    /// the blocks from the head to its `validUntilBlock`
+    /// </summary>
+    ulong ValidBlocks
+) {
+}
+
+class FfiConverterTypePqzAnonWithdraw: FfiConverterRustBuffer<PqzAnonWithdraw> {
+    public static FfiConverterTypePqzAnonWithdraw INSTANCE = new FfiConverterTypePqzAnonWithdraw();
+
+    public override PqzAnonWithdraw Read(BigEndianStream stream) {
+        return new PqzAnonWithdraw(
+            Scan: FfiConverterTypePqzAnonScanRequest.INSTANCE.Read(stream),
+            Note: FfiConverterTypePqzAnonNoteId.INSTANCE.Read(stream),
+            Position: FfiConverterUInt32.INSTANCE.Read(stream),
+            Payout: FfiConverterTypePqzAnonPayout.INSTANCE.Read(stream),
+            Amount: FfiConverterString.INSTANCE.Read(stream),
+            By: FfiConverterTypePqzAnonCarrier.INSTANCE.Read(stream),
+            Payee: FfiConverterOptionalTypeAnonPayee.INSTANCE.Read(stream),
+            Confirmed: FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Read(stream),
+            Change: FfiConverterOptionalString.INSTANCE.Read(stream),
+            ValidBlocks: FfiConverterUInt64.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonWithdraw value) {
+        return 0
+            + FfiConverterTypePqzAnonScanRequest.INSTANCE.AllocationSize(value.Scan)
+            + FfiConverterTypePqzAnonNoteId.INSTANCE.AllocationSize(value.Note)
+            + FfiConverterUInt32.INSTANCE.AllocationSize(value.Position)
+            + FfiConverterTypePqzAnonPayout.INSTANCE.AllocationSize(value.Payout)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Amount)
+            + FfiConverterTypePqzAnonCarrier.INSTANCE.AllocationSize(value.By)
+            + FfiConverterOptionalTypeAnonPayee.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.AllocationSize(value.Confirmed)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Change)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.ValidBlocks);
+    }
+
+    public override void Write(PqzAnonWithdraw value, BigEndianStream stream) {
+            FfiConverterTypePqzAnonScanRequest.INSTANCE.Write(value.Scan, stream);
+            FfiConverterTypePqzAnonNoteId.INSTANCE.Write(value.Note, stream);
+            FfiConverterUInt32.INSTANCE.Write(value.Position, stream);
+            FfiConverterTypePqzAnonPayout.INSTANCE.Write(value.Payout, stream);
+            FfiConverterString.INSTANCE.Write(value.Amount, stream);
+            FfiConverterTypePqzAnonCarrier.INSTANCE.Write(value.By, stream);
+            FfiConverterOptionalTypeAnonPayee.INSTANCE.Write(value.Payee, stream);
+            FfiConverterOptionalTypeAnonPayeeTerms.INSTANCE.Write(value.Confirmed, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Change, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.ValidBlocks, stream);
+    }
+}
+
+
+
+/// <summary>
+/// A withdraw over all its attempts (PQP-0116 "When an operation ends").
+/// </summary>
+/// <param name="State">
+/// the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+/// owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+/// that its last attempt's, `InFlight` where none can land
+/// </param>
+/// <param name="Owes">
+/// the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+/// </param>
+/// <param name="Dead">
+/// a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+/// </param>
+internal record PqzAnonWithdrawState (
+    string Group, 
+    /// <summary>
+    /// the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+    /// owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+    /// that its last attempt's, `InFlight` where none can land
+    /// </summary>
+    OpState State, 
+    /// <summary>
+    /// the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+    /// </summary>
+    string[] Owes, 
+    PqzAnonAttempt[] Attempts, 
+    /// <summary>
+    /// a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+    /// </summary>
+    bool Dead
+) {
+}
+
+class FfiConverterTypePqzAnonWithdrawState: FfiConverterRustBuffer<PqzAnonWithdrawState> {
+    public static FfiConverterTypePqzAnonWithdrawState INSTANCE = new FfiConverterTypePqzAnonWithdrawState();
+
+    public override PqzAnonWithdrawState Read(BigEndianStream stream) {
+        return new PqzAnonWithdrawState(
+            Group: FfiConverterString.INSTANCE.Read(stream),
+            State: FfiConverterTypeOpState.INSTANCE.Read(stream),
+            Owes: FfiConverterSequenceString.INSTANCE.Read(stream),
+            Attempts: FfiConverterSequenceTypePqzAnonAttempt.INSTANCE.Read(stream),
+            Dead: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAnonWithdrawState value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.Group)
+            + FfiConverterTypeOpState.INSTANCE.AllocationSize(value.State)
+            + FfiConverterSequenceString.INSTANCE.AllocationSize(value.Owes)
+            + FfiConverterSequenceTypePqzAnonAttempt.INSTANCE.AllocationSize(value.Attempts)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.Dead);
+    }
+
+    public override void Write(PqzAnonWithdrawState value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.Group, stream);
+            FfiConverterTypeOpState.INSTANCE.Write(value.State, stream);
+            FfiConverterSequenceString.INSTANCE.Write(value.Owes, stream);
+            FfiConverterSequenceTypePqzAnonAttempt.INSTANCE.Write(value.Attempts, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.Dead, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One leg of an entry.
+/// </summary>
+/// <param name="Amount">
+/// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+/// </param>
+internal record PqzAuditLeg (
+    PqzAuditPaid To, 
+    /// <summary>
+    /// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+    /// </summary>
+    string? Amount
+) {
+}
+
+class FfiConverterTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg> {
+    public static FfiConverterTypePqzAuditLeg INSTANCE = new FfiConverterTypePqzAuditLeg();
+
+    public override PqzAuditLeg Read(BigEndianStream stream) {
+        return new PqzAuditLeg(
+            To: FfiConverterTypePqzAuditPaid.INSTANCE.Read(stream),
+            Amount: FfiConverterOptionalString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAuditLeg value) {
+        return 0
+            + FfiConverterTypePqzAuditPaid.INSTANCE.AllocationSize(value.To)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.Amount);
+    }
+
+    public override void Write(PqzAuditLeg value, BigEndianStream stream) {
+            FfiConverterTypePqzAuditPaid.INSTANCE.Write(value.To, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.Amount, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One balance entry as its recorded auditor reads it.
+/// </summary>
+/// <param name="Auditor">
+/// the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+/// </param>
+/// <param name="Tax">
+/// of a payment with tax alone
+/// </param>
+/// <param name="KeyExposure">
+/// what the key this read used is exposed to, where the caller had to accept it
+/// </param>
+/// <param name="Block">
+/// the final block all of it was read at
+/// </param>
+internal record PqzAuditRead (
+    string EntryRef, 
+    string FromUa, 
+    ulong SendCounter, 
+    PqzAuditEntry Entry, 
+    /// <summary>
+    /// the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+    /// </summary>
+    string Auditor, 
+    ulong AuditorEpoch, 
+    ulong KeyVersion, 
+    PqzAuditLeg[] Legs, 
+    /// <summary>
+    /// of a payment with tax alone
+    /// </summary>
+    PqzAuditTax? Tax, 
+    /// <summary>
+    /// what the key this read used is exposed to, where the caller had to accept it
+    /// </summary>
+    string? KeyExposure, 
+    /// <summary>
+    /// the final block all of it was read at
+    /// </summary>
+    ulong Block, 
+    string BlockHash
+) {
+}
+
+class FfiConverterTypePqzAuditRead: FfiConverterRustBuffer<PqzAuditRead> {
+    public static FfiConverterTypePqzAuditRead INSTANCE = new FfiConverterTypePqzAuditRead();
+
+    public override PqzAuditRead Read(BigEndianStream stream) {
+        return new PqzAuditRead(
+            EntryRef: FfiConverterString.INSTANCE.Read(stream),
+            FromUa: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            Entry: FfiConverterTypePqzAuditEntry.INSTANCE.Read(stream),
+            Auditor: FfiConverterString.INSTANCE.Read(stream),
+            AuditorEpoch: FfiConverterUInt64.INSTANCE.Read(stream),
+            KeyVersion: FfiConverterUInt64.INSTANCE.Read(stream),
+            Legs: FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Read(stream),
+            Tax: FfiConverterOptionalTypePqzAuditTax.INSTANCE.Read(stream),
+            KeyExposure: FfiConverterOptionalString.INSTANCE.Read(stream),
+            Block: FfiConverterUInt64.INSTANCE.Read(stream),
+            BlockHash: FfiConverterString.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAuditRead value) {
+        return 0
+            + FfiConverterString.INSTANCE.AllocationSize(value.EntryRef)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FromUa)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterTypePqzAuditEntry.INSTANCE.AllocationSize(value.Entry)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.AuditorEpoch)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.KeyVersion)
+            + FfiConverterSequenceTypePqzAuditLeg.INSTANCE.AllocationSize(value.Legs)
+            + FfiConverterOptionalTypePqzAuditTax.INSTANCE.AllocationSize(value.Tax)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.KeyExposure)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.Block)
+            + FfiConverterString.INSTANCE.AllocationSize(value.BlockHash);
+    }
+
+    public override void Write(PqzAuditRead value, BigEndianStream stream) {
+            FfiConverterString.INSTANCE.Write(value.EntryRef, stream);
+            FfiConverterString.INSTANCE.Write(value.FromUa, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterTypePqzAuditEntry.INSTANCE.Write(value.Entry, stream);
+            FfiConverterString.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.AuditorEpoch, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.KeyVersion, stream);
+            FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Write(value.Legs, stream);
+            FfiConverterOptionalTypePqzAuditTax.INSTANCE.Write(value.Tax, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.KeyExposure, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.Block, stream);
+            FfiConverterString.INSTANCE.Write(value.BlockHash, stream);
+    }
+}
+
+
+
+/// <summary>
+/// One balance entry for its auditor to read, by its place alone.
+/// </summary>
+/// <param name="Auditor">
+/// the auditor's UA key (`KeyRef::Ua`)
+/// </param>
+/// <param name="FromUa">
+/// the account that made the entry, and its send counter then
+/// </param>
+/// <param name="AcceptTokenKeyExposure">
+/// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+/// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+/// nothing on another token
+/// </param>
+internal record PqzAuditReadRequest (
+    /// <summary>
+    /// the auditor's UA key (`KeyRef::Ua`)
+    /// </summary>
+    KeyRef Auditor, 
+    string Chain, 
+    string Token, 
+    /// <summary>
+    /// the account that made the entry, and its send counter then
+    /// </summary>
+    string FromUa, 
+    ulong SendCounter, 
+    /// <summary>
+    /// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+    /// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+    /// nothing on another token
+    /// </summary>
+    bool AcceptTokenKeyExposure
+) {
+}
+
+class FfiConverterTypePqzAuditReadRequest: FfiConverterRustBuffer<PqzAuditReadRequest> {
+    public static FfiConverterTypePqzAuditReadRequest INSTANCE = new FfiConverterTypePqzAuditReadRequest();
+
+    public override PqzAuditReadRequest Read(BigEndianStream stream) {
+        return new PqzAuditReadRequest(
+            Auditor: FfiConverterTypeKeyRef.INSTANCE.Read(stream),
+            Chain: FfiConverterString.INSTANCE.Read(stream),
+            Token: FfiConverterString.INSTANCE.Read(stream),
+            FromUa: FfiConverterString.INSTANCE.Read(stream),
+            SendCounter: FfiConverterUInt64.INSTANCE.Read(stream),
+            AcceptTokenKeyExposure: FfiConverterBoolean.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAuditReadRequest value) {
+        return 0
+            + FfiConverterTypeKeyRef.INSTANCE.AllocationSize(value.Auditor)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Chain)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Token)
+            + FfiConverterString.INSTANCE.AllocationSize(value.FromUa)
+            + FfiConverterUInt64.INSTANCE.AllocationSize(value.SendCounter)
+            + FfiConverterBoolean.INSTANCE.AllocationSize(value.AcceptTokenKeyExposure);
+    }
+
+    public override void Write(PqzAuditReadRequest value, BigEndianStream stream) {
+            FfiConverterTypeKeyRef.INSTANCE.Write(value.Auditor, stream);
+            FfiConverterString.INSTANCE.Write(value.Chain, stream);
+            FfiConverterString.INSTANCE.Write(value.Token, stream);
+            FfiConverterString.INSTANCE.Write(value.FromUa, stream);
+            FfiConverterUInt64.INSTANCE.Write(value.SendCounter, stream);
+            FfiConverterBoolean.INSTANCE.Write(value.AcceptTokenKeyExposure, stream);
+    }
+}
+
+
+
+/// <summary>
+/// The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+/// in this order.
+/// </summary>
+/// <param name="FeePayee">
+/// `None`: no hidden fee
+/// </param>
+/// <param name="Reference">
+/// `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+/// </param>
+internal record PqzAuditTax (
+    byte TaxClass, 
+    string Payee, 
+    string TaxAccount, 
+    /// <summary>
+    /// `None`: no hidden fee
+    /// </summary>
+    string? FeePayee, 
+    string PayId, 
+    /// <summary>
+    /// `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+    /// </summary>
+    InvoiceReference? Reference
+) {
+}
+
+class FfiConverterTypePqzAuditTax: FfiConverterRustBuffer<PqzAuditTax> {
+    public static FfiConverterTypePqzAuditTax INSTANCE = new FfiConverterTypePqzAuditTax();
+
+    public override PqzAuditTax Read(BigEndianStream stream) {
+        return new PqzAuditTax(
+            TaxClass: FfiConverterUInt8.INSTANCE.Read(stream),
+            Payee: FfiConverterString.INSTANCE.Read(stream),
+            TaxAccount: FfiConverterString.INSTANCE.Read(stream),
+            FeePayee: FfiConverterOptionalString.INSTANCE.Read(stream),
+            PayId: FfiConverterString.INSTANCE.Read(stream),
+            Reference: FfiConverterOptionalTypeInvoiceReference.INSTANCE.Read(stream)
+        );
+    }
+
+    public override int AllocationSize(PqzAuditTax value) {
+        return 0
+            + FfiConverterUInt8.INSTANCE.AllocationSize(value.TaxClass)
+            + FfiConverterString.INSTANCE.AllocationSize(value.Payee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.TaxAccount)
+            + FfiConverterOptionalString.INSTANCE.AllocationSize(value.FeePayee)
+            + FfiConverterString.INSTANCE.AllocationSize(value.PayId)
+            + FfiConverterOptionalTypeInvoiceReference.INSTANCE.AllocationSize(value.Reference);
+    }
+
+    public override void Write(PqzAuditTax value, BigEndianStream stream) {
+            FfiConverterUInt8.INSTANCE.Write(value.TaxClass, stream);
+            FfiConverterString.INSTANCE.Write(value.Payee, stream);
+            FfiConverterString.INSTANCE.Write(value.TaxAccount, stream);
+            FfiConverterOptionalString.INSTANCE.Write(value.FeePayee, stream);
+            FfiConverterString.INSTANCE.Write(value.PayId, stream);
+            FfiConverterOptionalTypeInvoiceReference.INSTANCE.Write(value.Reference, stream);
     }
 }
 
@@ -55338,10 +61253,13 @@ internal record PqzAnonAuditAmount {
     
     
     /// <summary>
-    /// this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
+    /// a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+    /// to none; and the payment's public words with its reference
     /// </summary>
-    public record NoRead: PqzAnonAuditAmount {}
-    
+    public record Taxed (
+        PqzAuditLeg[] Legs,
+        PqzAuditTax Tax
+    ) : PqzAnonAuditAmount {}
     
     /// <summary>
     /// this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
@@ -55377,7 +61295,9 @@ class FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAnonAuditAm
                 return new PqzAnonAuditAmount.NotThisKey(
                 );
             case 6:
-                return new PqzAnonAuditAmount.NoRead(
+                return new PqzAnonAuditAmount.Taxed(
+                    FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Read(stream),
+                    FfiConverterTypePqzAuditTax.INSTANCE.Read(stream)
                 );
             case 7:
                 return new PqzAnonAuditAmount.Refused(
@@ -55401,8 +61321,10 @@ class FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAnonAuditAm
                 return 4;
             case PqzAnonAuditAmount.NotThisKey variant_value:
                 return 4;
-            case PqzAnonAuditAmount.NoRead variant_value:
-                return 4;
+            case PqzAnonAuditAmount.Taxed variant_value:
+                return 4
+                    + FfiConverterSequenceTypePqzAuditLeg.INSTANCE.AllocationSize(variant_value.Legs)
+                    + FfiConverterTypePqzAuditTax.INSTANCE.AllocationSize(variant_value.Tax);
             case PqzAnonAuditAmount.Refused variant_value:
                 return 4;
             default:
@@ -55429,8 +61351,10 @@ class FfiConverterTypePqzAnonAuditAmount : FfiConverterRustBuffer<PqzAnonAuditAm
             case PqzAnonAuditAmount.NotThisKey variant_value:
                 stream.WriteInt(5);
                 break;
-            case PqzAnonAuditAmount.NoRead variant_value:
+            case PqzAnonAuditAmount.Taxed variant_value:
                 stream.WriteInt(6);
+                FfiConverterSequenceTypePqzAuditLeg.INSTANCE.Write(variant_value.Legs, stream);
+                FfiConverterTypePqzAuditTax.INSTANCE.Write(variant_value.Tax, stream);
                 break;
             case PqzAnonAuditAmount.Refused variant_value:
                 stream.WriteInt(7);
@@ -55636,6 +61560,284 @@ class FfiConverterTypePqzAnonAuditLink : FfiConverterRustBuffer<PqzAnonAuditLink
 
 
 /// <summary>
+/// Who sends the first spend.
+/// </summary>
+internal record PqzAnonCarrier {
+    
+    /// <summary>
+    /// one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+    /// </summary>
+    public record Relayer (
+        PqzAnonRelayer RelayerValue
+    ) : PqzAnonCarrier {}
+    
+    /// <summary>
+    /// the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+    /// </summary>
+    public record Own (
+        string Account,
+        bool Linked,
+        string? FeeB,
+        string? FeeL
+    ) : PqzAnonCarrier {}
+    
+
+    
+}
+
+class FfiConverterTypePqzAnonCarrier : FfiConverterRustBuffer<PqzAnonCarrier>{
+    public static FfiConverterRustBuffer<PqzAnonCarrier> INSTANCE = new FfiConverterTypePqzAnonCarrier();
+
+    public override PqzAnonCarrier Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonCarrier.Relayer(
+                    FfiConverterTypePqzAnonRelayer.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PqzAnonCarrier.Own(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterBoolean.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCarrier.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonCarrier value) {
+        switch (value) {
+            case PqzAnonCarrier.Relayer variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonRelayer.INSTANCE.AllocationSize(variant_value.RelayerValue);
+            case PqzAnonCarrier.Own variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
+                    + FfiConverterBoolean.INSTANCE.AllocationSize(variant_value.Linked)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.FeeB)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.FeeL);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCarrier.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonCarrier value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonCarrier.Relayer variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypePqzAnonRelayer.INSTANCE.Write(variant_value.RelayerValue, stream);
+                break;
+            case PqzAnonCarrier.Own variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Account, stream);
+                FfiConverterBoolean.INSTANCE.Write(variant_value.Linked, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.FeeB, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.FeeL, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCarrier.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Who a verified role lets do what.
+/// </summary>
+internal enum PqzAnonCustodian: int {
+    /// <summary>
+    /// the attested member alone, with its own seed
+    /// </summary>
+    Member,
+    /// <summary>
+    /// the payee of the deposit
+    /// </summary>
+    Payee,
+    /// <summary>
+    /// the `msig`, by its threshold
+    /// </summary>
+    Group,
+    /// <summary>
+    /// the record is no deposit
+    /// </summary>
+    Nobody
+}
+
+class FfiConverterTypePqzAnonCustodian: FfiConverterRustBuffer<PqzAnonCustodian> {
+    public static FfiConverterTypePqzAnonCustodian INSTANCE = new FfiConverterTypePqzAnonCustodian();
+
+    public override PqzAnonCustodian Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PqzAnonCustodian.Member;
+            case 2: return PqzAnonCustodian.Payee;
+            case 3: return PqzAnonCustodian.Group;
+            case 4: return PqzAnonCustodian.Nobody;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCustodian.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonCustodian value) {
+        return 4;
+    }
+
+    public override void Write(PqzAnonCustodian value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonCustodian.Member: stream.WriteInt(1); break;
+            case PqzAnonCustodian.Payee: stream.WriteInt(2); break;
+            case PqzAnonCustodian.Group: stream.WriteInt(3); break;
+            case PqzAnonCustodian.Nobody: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCustodian.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
+/// published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+/// </summary>
+internal record PqzAnonCustodyRecord {
+    
+    /// <summary>
+    /// the deposit as its members prepare it, its `group` set: what the building member's wallet made
+    /// </summary>
+    public record DepositPublic (
+        PqzAnonDepositPublic Deposit
+    ) : PqzAnonCustodyRecord {}
+    
+    /// <summary>
+    /// the same of a hidden one
+    /// </summary>
+    public record DepositHidden (
+        PqzAnonDepositHidden Deposit
+    ) : PqzAnonCustodyRecord {}
+    
+    public record KemVersion (
+        ulong Version,
+        string KemPk,
+        string KemPkHash
+    ) : PqzAnonCustodyRecord {}
+    
+    public record Request (
+        uint Seq,
+        ulong KemVersionValue,
+        string KemPkHash,
+        uint K,
+        string AK
+    ) : PqzAnonCustodyRecord {}
+    
+
+    
+}
+
+class FfiConverterTypePqzAnonCustodyRecord : FfiConverterRustBuffer<PqzAnonCustodyRecord>{
+    public static FfiConverterRustBuffer<PqzAnonCustodyRecord> INSTANCE = new FfiConverterTypePqzAnonCustodyRecord();
+
+    public override PqzAnonCustodyRecord Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonCustodyRecord.DepositPublic(
+                    FfiConverterTypePqzAnonDepositPublic.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PqzAnonCustodyRecord.DepositHidden(
+                    FfiConverterTypePqzAnonDepositHidden.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new PqzAnonCustodyRecord.KemVersion(
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new PqzAnonCustodyRecord.Request(
+                    FfiConverterUInt32.INSTANCE.Read(stream),
+                    FfiConverterUInt64.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterUInt32.INSTANCE.Read(stream),
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCustodyRecord.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonCustodyRecord value) {
+        switch (value) {
+            case PqzAnonCustodyRecord.DepositPublic variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonDepositPublic.INSTANCE.AllocationSize(variant_value.Deposit);
+            case PqzAnonCustodyRecord.DepositHidden variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonDepositHidden.INSTANCE.AllocationSize(variant_value.Deposit);
+            case PqzAnonCustodyRecord.KemVersion variant_value:
+                return 4
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.Version)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPk)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash);
+            case PqzAnonCustodyRecord.Request variant_value:
+                return 4
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.Seq)
+                    + FfiConverterUInt64.INSTANCE.AllocationSize(variant_value.KemVersionValue)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.KemPkHash)
+                    + FfiConverterUInt32.INSTANCE.AllocationSize(variant_value.K)
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.AK);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCustodyRecord.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonCustodyRecord value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonCustodyRecord.DepositPublic variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypePqzAnonDepositPublic.INSTANCE.Write(variant_value.Deposit, stream);
+                break;
+            case PqzAnonCustodyRecord.DepositHidden variant_value:
+                stream.WriteInt(2);
+                FfiConverterTypePqzAnonDepositHidden.INSTANCE.Write(variant_value.Deposit, stream);
+                break;
+            case PqzAnonCustodyRecord.KemVersion variant_value:
+                stream.WriteInt(3);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.Version, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPk, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                break;
+            case PqzAnonCustodyRecord.Request variant_value:
+                stream.WriteInt(4);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.Seq, stream);
+                FfiConverterUInt64.INSTANCE.Write(variant_value.KemVersionValue, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.KemPkHash, stream);
+                FfiConverterUInt32.INSTANCE.Write(variant_value.K, stream);
+                FfiConverterString.INSTANCE.Write(variant_value.AK, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonCustodyRecord.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// The exit a note's state names.
 /// </summary>
 internal enum PqzAnonExit: int {
@@ -55676,6 +61878,92 @@ class FfiConverterTypePqzAnonExit: FfiConverterRustBuffer<PqzAnonExit> {
             case PqzAnonExit.Depositor: stream.WriteInt(2); break;
             case PqzAnonExit.Cooperative: stream.WriteInt(3); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonExit.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A landed link to be proved again.
+/// </summary>
+internal record PqzAnonLinkAgain: IDisposable  {
+    
+    /// <summary>
+    /// the scan was not given the auditor's key at the recorded version yet: after a later one
+    /// </summary>
+    public record Waits: PqzAnonLinkAgain {}
+    
+    
+    /// <summary>
+    /// shown, nothing proved
+    /// </summary>
+    public record Ready (
+        PqzAnonLinkReview Review
+    ) : PqzAnonLinkAgain {}
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case PqzAnonLinkAgain.Waits variant_value:
+                break;
+            case PqzAnonLinkAgain.Ready variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Review);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in PqzAnonLinkAgain.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypePqzAnonLinkAgain : FfiConverterRustBuffer<PqzAnonLinkAgain>{
+    public static FfiConverterRustBuffer<PqzAnonLinkAgain> INSTANCE = new FfiConverterTypePqzAnonLinkAgain();
+
+    public override PqzAnonLinkAgain Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonLinkAgain.Waits(
+                );
+            case 2:
+                return new PqzAnonLinkAgain.Ready(
+                    FfiConverterTypePqzAnonLinkReview.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonLinkAgain.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonLinkAgain value) {
+        switch (value) {
+            case PqzAnonLinkAgain.Waits variant_value:
+                return 4;
+            case PqzAnonLinkAgain.Ready variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonLinkReview.INSTANCE.AllocationSize(variant_value.Review);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonLinkAgain.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonLinkAgain value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonLinkAgain.Waits variant_value:
+                stream.WriteInt(1);
+                break;
+            case PqzAnonLinkAgain.Ready variant_value:
+                stream.WriteInt(2);
+                FfiConverterTypePqzAnonLinkReview.INSTANCE.Write(variant_value.Review, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonLinkAgain.Write()", value));
         }
     }
 }
@@ -55915,6 +62203,293 @@ class FfiConverterTypePqzAnonNoteState: FfiConverterRustBuffer<PqzAnonNoteState>
 
 
 /// <summary>
+/// Where what a spend owes stands, at the app's call.
+/// </summary>
+internal record PqzAnonOwed: IDisposable  {
+    
+    /// <summary>
+    /// nothing is owed: the spend's payout and its link are on the chain, by the last scan
+    /// </summary>
+    public record Landed: PqzAnonOwed {}
+    
+    
+    /// <summary>
+    /// no scan holds, by the present list and policy, what it is built from: after the next one
+    /// </summary>
+    public record Waits: PqzAnonOwed {}
+    
+    
+    /// <summary>
+    /// the fee fixed by the first spend is below every relayer's quote
+    /// </summary>
+    public record FeeBelowEveryQuote (
+        PqzAnonOwedExit[] Exits
+    ) : PqzAnonOwed {}
+    
+    /// <summary>
+    /// to be sent
+    /// </summary>
+    public record Ready (
+        Prepared Prepared
+    ) : PqzAnonOwed {}
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case PqzAnonOwed.Landed variant_value:
+                break;
+            case PqzAnonOwed.Waits variant_value:
+                break;
+            case PqzAnonOwed.FeeBelowEveryQuote variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Exits);
+                break;
+            case PqzAnonOwed.Ready variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Prepared);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in PqzAnonOwed.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypePqzAnonOwed : FfiConverterRustBuffer<PqzAnonOwed>{
+    public static FfiConverterRustBuffer<PqzAnonOwed> INSTANCE = new FfiConverterTypePqzAnonOwed();
+
+    public override PqzAnonOwed Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonOwed.Landed(
+                );
+            case 2:
+                return new PqzAnonOwed.Waits(
+                );
+            case 3:
+                return new PqzAnonOwed.FeeBelowEveryQuote(
+                    FfiConverterSequenceTypePqzAnonOwedExit.INSTANCE.Read(stream)
+                );
+            case 4:
+                return new PqzAnonOwed.Ready(
+                    FfiConverterTypePrepared.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwed.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonOwed value) {
+        switch (value) {
+            case PqzAnonOwed.Landed variant_value:
+                return 4;
+            case PqzAnonOwed.Waits variant_value:
+                return 4;
+            case PqzAnonOwed.FeeBelowEveryQuote variant_value:
+                return 4
+                    + FfiConverterSequenceTypePqzAnonOwedExit.INSTANCE.AllocationSize(variant_value.Exits);
+            case PqzAnonOwed.Ready variant_value:
+                return 4
+                    + FfiConverterTypePrepared.INSTANCE.AllocationSize(variant_value.Prepared);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwed.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonOwed value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonOwed.Landed variant_value:
+                stream.WriteInt(1);
+                break;
+            case PqzAnonOwed.Waits variant_value:
+                stream.WriteInt(2);
+                break;
+            case PqzAnonOwed.FeeBelowEveryQuote variant_value:
+                stream.WriteInt(3);
+                FfiConverterSequenceTypePqzAnonOwedExit.INSTANCE.Write(variant_value.Exits, stream);
+                break;
+            case PqzAnonOwed.Ready variant_value:
+                stream.WriteInt(4);
+                FfiConverterTypePrepared.INSTANCE.Write(variant_value.Prepared, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwed.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Who sends what a spend owes.
+/// </summary>
+internal record PqzAnonOwedBy {
+    
+    /// <summary>
+    /// the next relayer of the list that takes it at its fixed fee and holds no job of it
+    /// </summary>
+    public record Relayer: PqzAnonOwedBy {}
+    
+    
+    /// <summary>
+    /// no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+    /// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+    /// `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+    /// else `Argument`
+    /// </summary>
+    public record Anyone (
+        bool Linked,
+        string? FeeRecipient
+    ) : PqzAnonOwedBy {}
+    
+    /// <summary>
+    /// an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+    /// </summary>
+    public record Own (
+        string Account,
+        bool Linked,
+        string? FeeRecipient
+    ) : PqzAnonOwedBy {}
+    
+
+    
+}
+
+class FfiConverterTypePqzAnonOwedBy : FfiConverterRustBuffer<PqzAnonOwedBy>{
+    public static FfiConverterRustBuffer<PqzAnonOwedBy> INSTANCE = new FfiConverterTypePqzAnonOwedBy();
+
+    public override PqzAnonOwedBy Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonOwedBy.Relayer(
+                );
+            case 2:
+                return new PqzAnonOwedBy.Anyone(
+                    FfiConverterBoolean.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new PqzAnonOwedBy.Own(
+                    FfiConverterString.INSTANCE.Read(stream),
+                    FfiConverterBoolean.INSTANCE.Read(stream),
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwedBy.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonOwedBy value) {
+        switch (value) {
+            case PqzAnonOwedBy.Relayer variant_value:
+                return 4;
+            case PqzAnonOwedBy.Anyone variant_value:
+                return 4
+                    + FfiConverterBoolean.INSTANCE.AllocationSize(variant_value.Linked)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.FeeRecipient);
+            case PqzAnonOwedBy.Own variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Account)
+                    + FfiConverterBoolean.INSTANCE.AllocationSize(variant_value.Linked)
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.FeeRecipient);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwedBy.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonOwedBy value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonOwedBy.Relayer variant_value:
+                stream.WriteInt(1);
+                break;
+            case PqzAnonOwedBy.Anyone variant_value:
+                stream.WriteInt(2);
+                FfiConverterBoolean.INSTANCE.Write(variant_value.Linked, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.FeeRecipient, stream);
+                break;
+            case PqzAnonOwedBy.Own variant_value:
+                stream.WriteInt(3);
+                FfiConverterString.INSTANCE.Write(variant_value.Account, stream);
+                FfiConverterBoolean.INSTANCE.Write(variant_value.Linked, stream);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.FeeRecipient, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwedBy.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// A way out of a fee below every quote (PQP-0093), each only on the person's word.
+/// </summary>
+internal enum PqzAnonOwedExit: int {
+    /// <summary>
+    /// [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+    /// </summary>
+    RecipientsAccount,
+    /// <summary>
+    /// [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+    /// </summary>
+    NamedAccount,
+    /// <summary>
+    /// [`PqzAnonOwedBy::Own`]
+    /// </summary>
+    NamedRelayer,
+    /// <summary>
+    /// a later quote
+    /// </summary>
+    Wait
+}
+
+class FfiConverterTypePqzAnonOwedExit: FfiConverterRustBuffer<PqzAnonOwedExit> {
+    public static FfiConverterTypePqzAnonOwedExit INSTANCE = new FfiConverterTypePqzAnonOwedExit();
+
+    public override PqzAnonOwedExit Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PqzAnonOwedExit.RecipientsAccount;
+            case 2: return PqzAnonOwedExit.NamedAccount;
+            case 3: return PqzAnonOwedExit.NamedRelayer;
+            case 4: return PqzAnonOwedExit.Wait;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwedExit.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonOwedExit value) {
+        return 4;
+    }
+
+    public override void Write(PqzAnonOwedExit value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonOwedExit.RecipientsAccount: stream.WriteInt(1); break;
+            case PqzAnonOwedExit.NamedAccount: stream.WriteInt(2); break;
+            case PqzAnonOwedExit.NamedRelayer: stream.WriteInt(3); break;
+            case PqzAnonOwedExit.Wait: stream.WriteInt(4); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwedExit.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
 /// What a spend still owes (PQP-0091): proved again from the kept words, with no deadline.
 /// </summary>
 internal enum PqzAnonOwes: int {
@@ -55949,6 +62524,327 @@ class FfiConverterTypePqzAnonOwes: FfiConverterRustBuffer<PqzAnonOwes> {
             case PqzAnonOwes.Link: stream.WriteInt(2); break;
             case PqzAnonOwes.LinkThenStepB: stream.WriteInt(3); break;
             default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwes.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// The transactions of a hidden deposit the user's own account sends.
+/// </summary>
+internal enum PqzAnonOwnSteps: int {
+    One,
+    Two,
+    Both
+}
+
+class FfiConverterTypePqzAnonOwnSteps: FfiConverterRustBuffer<PqzAnonOwnSteps> {
+    public static FfiConverterTypePqzAnonOwnSteps INSTANCE = new FfiConverterTypePqzAnonOwnSteps();
+
+    public override PqzAnonOwnSteps Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PqzAnonOwnSteps.One;
+            case 2: return PqzAnonOwnSteps.Two;
+            case 3: return PqzAnonOwnSteps.Both;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwnSteps.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonOwnSteps value) {
+        return 4;
+    }
+
+    public override void Write(PqzAnonOwnSteps value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonOwnSteps.One: stream.WriteInt(1); break;
+            case PqzAnonOwnSteps.Two: stream.WriteInt(2); break;
+            case PqzAnonOwnSteps.Both: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonOwnSteps.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Where a withdraw pays.
+/// </summary>
+internal record PqzAnonPayout {
+    
+    /// <summary>
+    /// `amount` to the public balance of the recipient, `0x` + 64 hex
+    /// </summary>
+    public record Public (
+        string Recipient
+    ) : PqzAnonPayout {}
+    
+    /// <summary>
+    /// a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+    /// </summary>
+    public record Hidden (
+        string Request
+    ) : PqzAnonPayout {}
+    
+
+    
+}
+
+class FfiConverterTypePqzAnonPayout : FfiConverterRustBuffer<PqzAnonPayout>{
+    public static FfiConverterRustBuffer<PqzAnonPayout> INSTANCE = new FfiConverterTypePqzAnonPayout();
+
+    public override PqzAnonPayout Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonPayout.Public(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PqzAnonPayout.Hidden(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonPayout.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonPayout value) {
+        switch (value) {
+            case PqzAnonPayout.Public variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Recipient);
+            case PqzAnonPayout.Hidden variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Request);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonPayout.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonPayout value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonPayout.Public variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Recipient, stream);
+                break;
+            case PqzAnonPayout.Hidden variant_value:
+                stream.WriteInt(2);
+                FfiConverterString.INSTANCE.Write(variant_value.Request, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonPayout.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Where an own hidden deposit's step 2 stands, at the app's call.
+/// </summary>
+internal record PqzAnonStepTwo: IDisposable  {
+    
+    /// <summary>
+    /// the note is in the pool at a final block: nothing is owed
+    /// </summary>
+    public record Landed: PqzAnonStepTwo {}
+    
+    
+    /// <summary>
+    /// not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+    /// sent it, it is at the head alone, and a reorganisation may still take it back
+    /// </summary>
+    public record Waits (
+        string? Op
+    ) : PqzAnonStepTwo {}
+    
+    /// <summary>
+    /// to be sent
+    /// </summary>
+    public record Ready (
+        Prepared Prepared
+    ) : PqzAnonStepTwo {}
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case PqzAnonStepTwo.Landed variant_value:
+                break;
+            case PqzAnonStepTwo.Waits variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Op);
+                break;
+            case PqzAnonStepTwo.Ready variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.Prepared);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in PqzAnonStepTwo.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypePqzAnonStepTwo : FfiConverterRustBuffer<PqzAnonStepTwo>{
+    public static FfiConverterRustBuffer<PqzAnonStepTwo> INSTANCE = new FfiConverterTypePqzAnonStepTwo();
+
+    public override PqzAnonStepTwo Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonStepTwo.Landed(
+                );
+            case 2:
+                return new PqzAnonStepTwo.Waits(
+                    FfiConverterOptionalString.INSTANCE.Read(stream)
+                );
+            case 3:
+                return new PqzAnonStepTwo.Ready(
+                    FfiConverterTypePrepared.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonStepTwo.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonStepTwo value) {
+        switch (value) {
+            case PqzAnonStepTwo.Landed variant_value:
+                return 4;
+            case PqzAnonStepTwo.Waits variant_value:
+                return 4
+                    + FfiConverterOptionalString.INSTANCE.AllocationSize(variant_value.Op);
+            case PqzAnonStepTwo.Ready variant_value:
+                return 4
+                    + FfiConverterTypePrepared.INSTANCE.AllocationSize(variant_value.Prepared);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonStepTwo.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonStepTwo value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonStepTwo.Landed variant_value:
+                stream.WriteInt(1);
+                break;
+            case PqzAnonStepTwo.Waits variant_value:
+                stream.WriteInt(2);
+                FfiConverterOptionalString.INSTANCE.Write(variant_value.Op, stream);
+                break;
+            case PqzAnonStepTwo.Ready variant_value:
+                stream.WriteInt(3);
+                FfiConverterTypePrepared.INSTANCE.Write(variant_value.Prepared, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonStepTwo.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Where a taxed payment stands, at the app's call.
+/// </summary>
+internal record PqzAnonTaxNext: IDisposable  {
+    
+    /// <summary>
+    /// its next transaction, or why there is none now; nothing changed since the confirmation
+    /// </summary>
+    public record Owed (
+        PqzAnonOwed V1
+    ) : PqzAnonTaxNext {}
+    
+    /// <summary>
+    /// a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+    /// [`Confidential::pqz_anon_tax_pay`]
+    /// </summary>
+    public record Confirm (
+        PqzAnonTaxReview V1
+    ) : PqzAnonTaxNext {}
+    
+
+    
+    public void Dispose() {
+        switch (this) {
+            case PqzAnonTaxNext.Owed variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.V1);
+                break;
+            case PqzAnonTaxNext.Confirm variant_value:
+                FFIObjectUtil.DisposeAll(
+                    variant_value.V1);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in PqzAnonTaxNext.Dispose()", this));
+        }
+    }
+    
+}
+
+class FfiConverterTypePqzAnonTaxNext : FfiConverterRustBuffer<PqzAnonTaxNext>{
+    public static FfiConverterRustBuffer<PqzAnonTaxNext> INSTANCE = new FfiConverterTypePqzAnonTaxNext();
+
+    public override PqzAnonTaxNext Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAnonTaxNext.Owed(
+                    FfiConverterTypePqzAnonOwed.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PqzAnonTaxNext.Confirm(
+                    FfiConverterTypePqzAnonTaxReview.INSTANCE.Read(stream)
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonTaxNext.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAnonTaxNext value) {
+        switch (value) {
+            case PqzAnonTaxNext.Owed variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonOwed.INSTANCE.AllocationSize(variant_value.V1);
+            case PqzAnonTaxNext.Confirm variant_value:
+                return 4
+                    + FfiConverterTypePqzAnonTaxReview.INSTANCE.AllocationSize(variant_value.V1);
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonTaxNext.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAnonTaxNext value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAnonTaxNext.Owed variant_value:
+                stream.WriteInt(1);
+                FfiConverterTypePqzAnonOwed.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            case PqzAnonTaxNext.Confirm variant_value:
+                stream.WriteInt(2);
+                FfiConverterTypePqzAnonTaxReview.INSTANCE.Write(variant_value.V1, stream);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonTaxNext.Write()", value));
         }
     }
 }
@@ -56092,6 +62988,127 @@ class FfiConverterTypePqzAnonVersionUse : FfiConverterRustBuffer<PqzAnonVersionU
                 break;
             default:
                 throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAnonVersionUse.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// What an entry is.
+/// </summary>
+internal enum PqzAuditEntry: int {
+    /// <summary>
+    /// a transfer to one recipient
+    /// </summary>
+    Single,
+    /// <summary>
+    /// a transfer in the format of several recipients, decoys among them
+    /// </summary>
+    Multi,
+    /// <summary>
+    /// a payment with tax
+    /// </summary>
+    Taxed
+}
+
+class FfiConverterTypePqzAuditEntry: FfiConverterRustBuffer<PqzAuditEntry> {
+    public static FfiConverterTypePqzAuditEntry INSTANCE = new FfiConverterTypePqzAuditEntry();
+
+    public override PqzAuditEntry Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1: return PqzAuditEntry.Single;
+            case 2: return PqzAuditEntry.Multi;
+            case 3: return PqzAuditEntry.Taxed;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAuditEntry.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAuditEntry value) {
+        return 4;
+    }
+
+    public override void Write(PqzAuditEntry value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAuditEntry.Single: stream.WriteInt(1); break;
+            case PqzAuditEntry.Multi: stream.WriteInt(2); break;
+            case PqzAuditEntry.Taxed: stream.WriteInt(3); break;
+            default: throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAuditEntry.Write()", value));
+        }
+    }
+}
+
+
+
+
+
+
+
+/// <summary>
+/// Who a leg pays.
+/// </summary>
+internal record PqzAuditPaid {
+    
+    public record Account (
+        string Ua
+    ) : PqzAuditPaid {}
+    
+    /// <summary>
+    /// the token's pool, by a hidden deposit
+    /// </summary>
+    public record Pool: PqzAuditPaid {}
+    
+    
+
+    
+}
+
+class FfiConverterTypePqzAuditPaid : FfiConverterRustBuffer<PqzAuditPaid>{
+    public static FfiConverterRustBuffer<PqzAuditPaid> INSTANCE = new FfiConverterTypePqzAuditPaid();
+
+    public override PqzAuditPaid Read(BigEndianStream stream) {
+        var value = stream.ReadInt();
+        switch (value) {
+            case 1:
+                return new PqzAuditPaid.Account(
+                    FfiConverterString.INSTANCE.Read(stream)
+                );
+            case 2:
+                return new PqzAuditPaid.Pool(
+                );
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAuditPaid.Read()", value));
+        }
+    }
+
+    public override int AllocationSize(PqzAuditPaid value) {
+        switch (value) {
+            case PqzAuditPaid.Account variant_value:
+                return 4
+                    + FfiConverterString.INSTANCE.AllocationSize(variant_value.Ua);
+            case PqzAuditPaid.Pool variant_value:
+                return 4;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAuditPaid.AllocationSize()", value));
+        }
+    }
+
+    public override void Write(PqzAuditPaid value, BigEndianStream stream) {
+        switch (value) {
+            case PqzAuditPaid.Account variant_value:
+                stream.WriteInt(1);
+                FfiConverterString.INSTANCE.Write(variant_value.Ua, stream);
+                break;
+            case PqzAuditPaid.Pool variant_value:
+                stream.WriteInt(2);
+                break;
+            default:
+                throw new InternalException(String.Format("invalid enum value '{0}' in FfiConverterTypePqzAuditPaid.Write()", value));
         }
     }
 }
@@ -56992,6 +64009,10 @@ internal class SdkException: UniffiException {
         public FeeAboveCap(string message): base(message) {}
     }
     
+    /// <summary>
+    /// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+    /// once the chain takes it
+    /// </summary>
     public class GasAboveTxCap: SdkException {
         public GasAboveTxCap(string message): base(message) {}
     }
@@ -57615,7 +64636,7 @@ internal class SdkException: UniffiException {
     }
     
     /// <summary>
-    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    /// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
     /// </summary>
     public class AnonExitUnfit: SdkException {
         public AnonExitUnfit(string message): base(message) {}
@@ -57836,6 +64857,14 @@ internal class SdkException: UniffiException {
     /// </summary>
     public class ReceiverKindNotAccepted: SdkException {
         public ReceiverKindNotAccepted(string message): base(message) {}
+    }
+    
+    /// <summary>
+    /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+    /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+    /// </summary>
+    public class TokenKeyExposureNotAccepted: SdkException {
+        public TokenKeyExposureNotAccepted(string message): base(message) {}
     }
     
     /// <summary>
@@ -58060,13 +65089,14 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case 160: return new SdkException.AuditExportVersion(FfiConverterString.INSTANCE.Read(stream));
             case 161: return new SdkException.MsigDexFormRefused(FfiConverterString.INSTANCE.Read(stream));
             case 162: return new SdkException.ReceiverKindNotAccepted(FfiConverterString.INSTANCE.Read(stream));
-            case 163: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
-            case 164: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
-            case 165: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
-            case 166: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
-            case 167: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
-            case 168: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
-            case 169: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
+            case 163: return new SdkException.TokenKeyExposureNotAccepted(FfiConverterString.INSTANCE.Read(stream));
+            case 164: return new SdkException.Tax(FfiConverterString.INSTANCE.Read(stream));
+            case 165: return new SdkException.TxExceedsChainLimit(FfiConverterString.INSTANCE.Read(stream));
+            case 166: return new SdkException.PayIdPaid(FfiConverterString.INSTANCE.Read(stream));
+            case 167: return new SdkException.RegistrationPqzKeyInUse(FfiConverterString.INSTANCE.Read(stream));
+            case 168: return new SdkException.Ua(FfiConverterString.INSTANCE.Read(stream));
+            case 169: return new SdkException.Rpc(FfiConverterString.INSTANCE.Read(stream));
+            case 170: return new SdkException.PayEnvelopeNoKey(FfiConverterString.INSTANCE.Read(stream));
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Read()", value));
         }
@@ -58564,26 +65594,29 @@ class FfiConverterTypeSdkError : FfiConverterRustBuffer<SdkException>, CallStatu
             case SdkException.ReceiverKindNotAccepted:
                 stream.WriteInt(162);
                 break;
-            case SdkException.Tax:
+            case SdkException.TokenKeyExposureNotAccepted:
                 stream.WriteInt(163);
                 break;
-            case SdkException.TxExceedsChainLimit:
+            case SdkException.Tax:
                 stream.WriteInt(164);
                 break;
-            case SdkException.PayIdPaid:
+            case SdkException.TxExceedsChainLimit:
                 stream.WriteInt(165);
                 break;
-            case SdkException.RegistrationPqzKeyInUse:
+            case SdkException.PayIdPaid:
                 stream.WriteInt(166);
                 break;
-            case SdkException.Ua:
+            case SdkException.RegistrationPqzKeyInUse:
                 stream.WriteInt(167);
                 break;
-            case SdkException.Rpc:
+            case SdkException.Ua:
                 stream.WriteInt(168);
                 break;
-            case SdkException.PayEnvelopeNoKey:
+            case SdkException.Rpc:
                 stream.WriteInt(169);
+                break;
+            case SdkException.PayEnvelopeNoKey:
+                stream.WriteInt(170);
                 break;
             default:
                 throw new InternalException(String.Format("invalid error value '{0}' in FfiConverterTypeSdkError.Write()", value));
@@ -62103,6 +69136,37 @@ class FfiConverterOptionalTypeForeignAuthenticator: FfiConverterRustBuffer<Forei
 
 
 
+class FfiConverterOptionalTypePqzAnonViewKey: FfiConverterRustBuffer<PqzAnonViewKey?> {
+    public static FfiConverterOptionalTypePqzAnonViewKey INSTANCE = new FfiConverterOptionalTypePqzAnonViewKey();
+
+    public override PqzAnonViewKey? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonViewKey.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonViewKey? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonViewKey.INSTANCE.AllocationSize((PqzAnonViewKey)value);
+        }
+    }
+
+    public override void Write(PqzAnonViewKey? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonViewKey.INSTANCE.Write((PqzAnonViewKey)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypeProfileKeychain: FfiConverterRustBuffer<ProfileKeychain?> {
     public static FfiConverterOptionalTypeProfileKeychain INSTANCE = new FfiConverterOptionalTypeProfileKeychain();
 
@@ -62809,6 +69873,192 @@ class FfiConverterOptionalTypePqzAnonAspLists: FfiConverterRustBuffer<PqzAnonAsp
         } else {
             stream.WriteByte(1);
             FfiConverterTypePqzAnonAspLists.INSTANCE.Write((PqzAnonAspLists)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonCustodyAttestation: FfiConverterRustBuffer<PqzAnonCustodyAttestation?> {
+    public static FfiConverterOptionalTypePqzAnonCustodyAttestation INSTANCE = new FfiConverterOptionalTypePqzAnonCustodyAttestation();
+
+    public override PqzAnonCustodyAttestation? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonCustodyAttestation? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.AllocationSize((PqzAnonCustodyAttestation)value);
+        }
+    }
+
+    public override void Write(PqzAnonCustodyAttestation? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonCustodyAttestation.INSTANCE.Write((PqzAnonCustodyAttestation)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonGroupDepositHidden: FfiConverterRustBuffer<PqzAnonGroupDepositHidden?> {
+    public static FfiConverterOptionalTypePqzAnonGroupDepositHidden INSTANCE = new FfiConverterOptionalTypePqzAnonGroupDepositHidden();
+
+    public override PqzAnonGroupDepositHidden? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonGroupDepositHidden.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonGroupDepositHidden? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonGroupDepositHidden.INSTANCE.AllocationSize((PqzAnonGroupDepositHidden)value);
+        }
+    }
+
+    public override void Write(PqzAnonGroupDepositHidden? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonGroupDepositHidden.INSTANCE.Write((PqzAnonGroupDepositHidden)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonGroupDepositPublic: FfiConverterRustBuffer<PqzAnonGroupDepositPublic?> {
+    public static FfiConverterOptionalTypePqzAnonGroupDepositPublic INSTANCE = new FfiConverterOptionalTypePqzAnonGroupDepositPublic();
+
+    public override PqzAnonGroupDepositPublic? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonGroupDepositPublic.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonGroupDepositPublic? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonGroupDepositPublic.INSTANCE.AllocationSize((PqzAnonGroupDepositPublic)value);
+        }
+    }
+
+    public override void Write(PqzAnonGroupDepositPublic? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonGroupDepositPublic.INSTANCE.Write((PqzAnonGroupDepositPublic)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonTaxPaid: FfiConverterRustBuffer<PqzAnonTaxPaid?> {
+    public static FfiConverterOptionalTypePqzAnonTaxPaid INSTANCE = new FfiConverterOptionalTypePqzAnonTaxPaid();
+
+    public override PqzAnonTaxPaid? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonTaxPaid.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonTaxPaid? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonTaxPaid.INSTANCE.AllocationSize((PqzAnonTaxPaid)value);
+        }
+    }
+
+    public override void Write(PqzAnonTaxPaid? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonTaxPaid.INSTANCE.Write((PqzAnonTaxPaid)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonTaxTerms: FfiConverterRustBuffer<PqzAnonTaxTerms?> {
+    public static FfiConverterOptionalTypePqzAnonTaxTerms INSTANCE = new FfiConverterOptionalTypePqzAnonTaxTerms();
+
+    public override PqzAnonTaxTerms? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonTaxTerms.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonTaxTerms? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonTaxTerms.INSTANCE.AllocationSize((PqzAnonTaxTerms)value);
+        }
+    }
+
+    public override void Write(PqzAnonTaxTerms? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonTaxTerms.INSTANCE.Write((PqzAnonTaxTerms)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAuditTax: FfiConverterRustBuffer<PqzAuditTax?> {
+    public static FfiConverterOptionalTypePqzAuditTax INSTANCE = new FfiConverterOptionalTypePqzAuditTax();
+
+    public override PqzAuditTax? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAuditTax.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAuditTax? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAuditTax.INSTANCE.AllocationSize((PqzAuditTax)value);
+        }
+    }
+
+    public override void Write(PqzAuditTax? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAuditTax.INSTANCE.Write((PqzAuditTax)value, stream);
         }
     }
 }
@@ -63622,6 +70872,37 @@ class FfiConverterOptionalTypePqzAnonApart: FfiConverterRustBuffer<PqzAnonApart?
 
 
 
+class FfiConverterOptionalTypePqzAnonCarrier: FfiConverterRustBuffer<PqzAnonCarrier?> {
+    public static FfiConverterOptionalTypePqzAnonCarrier INSTANCE = new FfiConverterOptionalTypePqzAnonCarrier();
+
+    public override PqzAnonCarrier? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonCarrier.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonCarrier? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonCarrier.INSTANCE.AllocationSize((PqzAnonCarrier)value);
+        }
+    }
+
+    public override void Write(PqzAnonCarrier? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonCarrier.INSTANCE.Write((PqzAnonCarrier)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypePqzAnonExit: FfiConverterRustBuffer<PqzAnonExit?> {
     public static FfiConverterOptionalTypePqzAnonExit INSTANCE = new FfiConverterOptionalTypePqzAnonExit();
 
@@ -63653,6 +70934,37 @@ class FfiConverterOptionalTypePqzAnonExit: FfiConverterRustBuffer<PqzAnonExit?> 
 
 
 
+class FfiConverterOptionalTypePqzAnonOwedBy: FfiConverterRustBuffer<PqzAnonOwedBy?> {
+    public static FfiConverterOptionalTypePqzAnonOwedBy INSTANCE = new FfiConverterOptionalTypePqzAnonOwedBy();
+
+    public override PqzAnonOwedBy? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonOwedBy.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonOwedBy? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonOwedBy.INSTANCE.AllocationSize((PqzAnonOwedBy)value);
+        }
+    }
+
+    public override void Write(PqzAnonOwedBy? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonOwedBy.INSTANCE.Write((PqzAnonOwedBy)value, stream);
+        }
+    }
+}
+
+
+
+
 class FfiConverterOptionalTypePqzAnonOwes: FfiConverterRustBuffer<PqzAnonOwes?> {
     public static FfiConverterOptionalTypePqzAnonOwes INSTANCE = new FfiConverterOptionalTypePqzAnonOwes();
 
@@ -63677,6 +70989,37 @@ class FfiConverterOptionalTypePqzAnonOwes: FfiConverterRustBuffer<PqzAnonOwes?> 
         } else {
             stream.WriteByte(1);
             FfiConverterTypePqzAnonOwes.INSTANCE.Write((PqzAnonOwes)value, stream);
+        }
+    }
+}
+
+
+
+
+class FfiConverterOptionalTypePqzAnonOwnSteps: FfiConverterRustBuffer<PqzAnonOwnSteps?> {
+    public static FfiConverterOptionalTypePqzAnonOwnSteps INSTANCE = new FfiConverterOptionalTypePqzAnonOwnSteps();
+
+    public override PqzAnonOwnSteps? Read(BigEndianStream stream) {
+        if (stream.ReadByte() == 0) {
+            return null;
+        }
+        return FfiConverterTypePqzAnonOwnSteps.INSTANCE.Read(stream);
+    }
+
+    public override int AllocationSize(PqzAnonOwnSteps? value) {
+        if (value == null) {
+            return 1;
+        } else {
+            return 1 + FfiConverterTypePqzAnonOwnSteps.INSTANCE.AllocationSize((PqzAnonOwnSteps)value);
+        }
+    }
+
+    public override void Write(PqzAnonOwnSteps? value, BigEndianStream stream) {
+        if (value == null) {
+            stream.WriteByte(0);
+        } else {
+            stream.WriteByte(1);
+            FfiConverterTypePqzAnonOwnSteps.INSTANCE.Write((PqzAnonOwnSteps)value, stream);
         }
     }
 }
@@ -65328,6 +72671,52 @@ class FfiConverterSequenceTypePqzAnonAskedSigner: FfiConverterRustBuffer<PqzAnon
 
 
 
+class FfiConverterSequenceTypePqzAnonAttempt: FfiConverterRustBuffer<PqzAnonAttempt[]> {
+    public static FfiConverterSequenceTypePqzAnonAttempt INSTANCE = new FfiConverterSequenceTypePqzAnonAttempt();
+
+    public override PqzAnonAttempt[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzAnonAttempt[length];
+        var readFn = FfiConverterTypePqzAnonAttempt.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzAnonAttempt[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzAnonAttempt.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzAnonAttempt[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzAnonAttempt.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypePqzAnonAuditDeposit: FfiConverterRustBuffer<PqzAnonAuditDeposit[]> {
     public static FfiConverterSequenceTypePqzAnonAuditDeposit INSTANCE = new FfiConverterSequenceTypePqzAnonAuditDeposit();
 
@@ -65466,6 +72855,52 @@ class FfiConverterSequenceTypePqzAnonNote: FfiConverterRustBuffer<PqzAnonNote[]>
 
 
 
+class FfiConverterSequenceTypePqzAnonRelayer: FfiConverterRustBuffer<PqzAnonRelayer[]> {
+    public static FfiConverterSequenceTypePqzAnonRelayer INSTANCE = new FfiConverterSequenceTypePqzAnonRelayer();
+
+    public override PqzAnonRelayer[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzAnonRelayer[length];
+        var readFn = FfiConverterTypePqzAnonRelayer.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzAnonRelayer[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzAnonRelayer.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzAnonRelayer[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzAnonRelayer.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
 class FfiConverterSequenceTypePqzAnonSpend: FfiConverterRustBuffer<PqzAnonSpend[]> {
     public static FfiConverterSequenceTypePqzAnonSpend INSTANCE = new FfiConverterSequenceTypePqzAnonSpend();
 
@@ -65551,6 +72986,52 @@ class FfiConverterSequenceTypePqzAnonVersion: FfiConverterRustBuffer<PqzAnonVers
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypePqzAnonVersion.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypePqzAuditLeg: FfiConverterRustBuffer<PqzAuditLeg[]> {
+    public static FfiConverterSequenceTypePqzAuditLeg INSTANCE = new FfiConverterSequenceTypePqzAuditLeg();
+
+    public override PqzAuditLeg[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzAuditLeg[length];
+        var readFn = FfiConverterTypePqzAuditLeg.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzAuditLeg[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzAuditLeg.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzAuditLeg[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzAuditLeg.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }
@@ -67345,6 +74826,52 @@ class FfiConverterSequenceTypeEvent: FfiConverterRustBuffer<Event[]> {
 
         stream.WriteInt(value.Length);
         var writerFn = FfiConverterTypeEvent.INSTANCE.Write;
+        value.ForEach(item => writerFn(item, stream));
+    }
+}
+
+
+
+
+class FfiConverterSequenceTypePqzAnonOwedExit: FfiConverterRustBuffer<PqzAnonOwedExit[]> {
+    public static FfiConverterSequenceTypePqzAnonOwedExit INSTANCE = new FfiConverterSequenceTypePqzAnonOwedExit();
+
+    public override PqzAnonOwedExit[]  Read(BigEndianStream stream) {
+        var length = stream.ReadInt();
+        if (length == 0) {
+            return [];
+        }
+
+        var result = new PqzAnonOwedExit[length];
+        var readFn = FfiConverterTypePqzAnonOwedExit.INSTANCE.Read;
+        for (int i = 0; i < length; i++) {
+            result[i] = readFn(stream);
+        }
+        return result;
+    }
+
+    public override int AllocationSize(PqzAnonOwedExit[]  value) {
+        var sizeForLength = 4;
+
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            return sizeForLength;
+        }
+
+        var allocationSizeFn = FfiConverterTypePqzAnonOwedExit.INSTANCE.AllocationSize;
+        var sizeForItems = value.Sum(item => allocationSizeFn(item));
+        return sizeForLength + sizeForItems;
+    }
+
+    public override void Write(PqzAnonOwedExit[] value, BigEndianStream stream) {
+        // details/1-empty-list-as-default-method-parameter.md
+        if (value == null) {
+            stream.WriteInt(0);
+            return;
+        }
+
+        stream.WriteInt(value.Length);
+        var writerFn = FfiConverterTypePqzAnonOwedExit.INSTANCE.Write;
         value.ForEach(item => writerFn(item, stream));
     }
 }

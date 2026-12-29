@@ -1110,13 +1110,6 @@ impl Op {
                     false => None,
                 };
                 let payer = match path {
-                    // a fee-0 entry no gateway lists goes by the caller's payer where it has that path
-                    SubmitPath::Auto { payer: Some(p) }
-                        if super::pool_door::self_relays(prepared.t.kind)
-                            && matches!(at, Some(Err(SdkError::SubmitPathNone))) =>
-                    {
-                        p
-                    }
                     SubmitPath::Gateway | SubmitPath::Auto { .. }
                         if gateways > 0 && door_a(&prepared) =>
                     {

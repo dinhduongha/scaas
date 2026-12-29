@@ -303,6 +303,52 @@ async fn first_relayer_refuses_second_build_bound_to_the_second_both_live() {
         .await;
 }
 
+/// PQP-0093, one rule with ZAP-0060: a relayer that refused at its intake was given the whole entry, so it holds the attempt while that
+/// one can still land. With every relayer of the list holding one, nothing is built, named or not, and the refusal says the first
+/// block at which one is free; from that block on the next attempt is its own again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refusing_relayer_is_free_after_its_last_block() {
+    let o = Ops::new(false, &[2, 5]).await;
+    o.answers(0, Gw::Refuse);
+    o.answers(1, Gw::Refuse);
+    let a = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&a).await;
+    // the second one's last block is a later one
+    o.w.later();
+    o.send(&o.next(&a, None).await.unwrap()).await;
+    let last = |st: &PqzAnonWithdrawState| -> Vec<u64> {
+        let of = st.attempts.iter();
+        of.map(|a| a.valid_until_block.unwrap()).collect()
+    };
+    let last = last(&o.state(&a).await);
+    assert!(last[0] < last[1], "{last:?}");
+    let before = o.now().await;
+    let to = |n: u64| {
+        let mut c = o.w.node.c.lock().unwrap();
+        (c.finalized, c.head) = (n, n);
+    };
+    for (what, at, by) in [
+        ("the next one", None, None),
+        ("a named one", None, Some(o.by(0, 2))),
+        ("its last block", Some(last[0]), None),
+    ] {
+        if let Some(n) = at {
+            to(n);
+        }
+        let r = o.next(&a, by).await;
+        let free = last[0] + 1;
+        assert!(
+            matches!(r, Err(SdkError::NoFreeRelayer(Some(n))) if n == free),
+            "{what}: {}",
+            code(r)
+        );
+        assert_eq!(o.now().await, before, "{what}: nothing proved or sent");
+    }
+    to(last[0] + 1);
+    let p = o.next(&a, None).await.unwrap();
+    assert_eq!(text(&p.t.message["relayer"]), hex(&lane(0)));
+}
+
 /// PKR-0006: one false record of the first node of the list costs that node's answer alone. Where it was found at once the next node is
 /// asked on what was kept before, where it was kept since the last scan everything is read once more from position 0; the same
 /// install scans, and withdraws, with no proof spent on the way.
@@ -368,9 +414,20 @@ async fn caller_override_replaces_the_announced_terms() {
     let p = o.next(&a, own(true)).await.unwrap();
     assert_eq!(text(&p.t.message["relayer"]), hex(&LANE));
     assert_eq!(text(&p.t.message["fee"]), "0");
-    assert!(shown(&p, "self-relay").is_some());
-    let q = o.w.sdk.op().quote(p, SubmitPath::Gateway).await;
-    assert_eq!(code(q), "SubmitPathNone", "no gateway's");
+    let who = shown(&p, "own-account").unwrap();
+    assert_eq!(who.to_lowercase(), hex(&LANE));
+    // PQP-0093 "Attempts": the gateway's attempt may still land
+    let first = shown(&p, "live.0.first").unwrap();
+    assert!(first.contains("take its fee"), "{first}");
+    let until = o.w.sdk.op();
+    let row = state::row(&o.w.sdk, &a).await.unwrap();
+    let last = row.pqz_pool.unwrap().until.unwrap().to_string();
+    let said = shown(&p, "live.0.until").unwrap();
+    assert!(said.starts_with(&last), "{said}, {last}");
+    assert!(shown(&p, "own-account.gateway").is_some());
+    assert!(shown(&p, "own-account.stands").is_some());
+    let q = until.quote(p, SubmitPath::Gateway).await;
+    assert_eq!(code(q), "Argument", "no gateway's");
 }
 
 /// PQP-0092 "A job read `dead`": nothing is proved ahead. While the one relayer holds the job, whatever it waits for,
@@ -573,6 +630,103 @@ async fn a_bound_entry_is_self_relayed_by_its_own_account_alone() {
     }
 }
 
+/// PQP-0093 `resend`, "Which answer, case by case" (a) to (c): a first spend that names a gateway goes from no account of the user's by any
+/// of the three calls; the next attempt on the own account is a row of the same operation, sent again by that account alone and unasked.
+#[tokio::test(flavor = "multi_thread")]
+async fn resend_answers_case_by_case() {
+    use crate::op::{quote::payer_address, ConfirmImportedResign, ConfirmPayerLink, SubmitQuote};
+    let mut o = Ops::new(false, &[2]).await;
+    let urls = o.urls.clone();
+    // no table has a row of this pool's shape (`C` 0), and the calldata of a proof beside an app's figure is over 2^24 alone: a chain
+    // with room, for who may send is asked here and not the gas
+    let rows = priced(0x0131, 100_000, None);
+    let room = |p: &mut crate::ChainProfile| p.tx_gas_cap = Some(1 << 26);
+    o.w.over_edited(&urls, rows, room).await;
+    o.w.node.c.lock().unwrap().block_gas_limit = 1 << 27;
+    o.w.scan().await;
+    let path = |i| SubmitPath::SelfRelay {
+        payer: native(&o.w.r.seed, i),
+    };
+    let link = |i| ConfirmPayerLink {
+        payer: payer_address(&o.w.sdk, &native(&o.w.r.seed, i))
+            .unwrap()
+            .to_string(),
+    };
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+    let own = PqzAnonCarrier::Own {
+        account: link(0).payer,
+        linked: true,
+        fee_b: None,
+        fee_l: None,
+    };
+    let next = o.next(&a, Some(own)).await.unwrap();
+    let op = o.w.sdk.op();
+    let q = op.quote_with_gas(next.clone(), path(0), 8_000_000);
+    let q = q.await.unwrap();
+    let sent = || o.w.node.c.lock().unwrap().sent.len();
+    let imported = ConfirmImportedResign {
+        contract: low(TOKEN),
+    };
+    let of = || (a.clone(), q.clone());
+    let ((a1, q1), (a2, q2), (a3, q3), (a4, q4)) = (of(), of(), of(), of());
+    for (what, r) in [
+        ("generic", op.resend(a1, q1).await),
+        ("imported", op.resend_imported(a2, q2, imported).await),
+        ("linked", op.resend_linked(a3, q3, link(0), None).await),
+        (
+            "a wrong link",
+            op.resend_linked(a4, q4, link(1), None).await,
+        ),
+    ] {
+        assert_eq!(code(r), "Argument", "a gateway's first spend, {what}");
+    }
+    assert_eq!(sent(), 0);
+
+    let b = op.submit(next, q.clone()).await.unwrap();
+    state::when(&o.w.sdk, &b, |r| r.state == "sent").await;
+    let row = async |id: &str| state::row(&o.w.sdk, id).await.unwrap();
+    let (first, second) = (row(&a).await, row(&b).await);
+    let (x, y) = (first.pqz_pool.unwrap(), second.pqz_pool.unwrap());
+    assert_eq!((&x.group, x.n, y.n), (&y.group, 0, 1));
+    let who = y.relayer.map(|r| hex(&r));
+    assert_eq!((who, y.fee), (Some(link(0).payer.to_lowercase()), 0));
+    op.resend(b.clone(), q.clone()).await.unwrap();
+    let again = op.resend_linked(b.clone(), q.clone(), link(0), None);
+    again.await.unwrap();
+    let r = op.resend_linked(b.clone(), q.clone(), link(1), None).await;
+    assert_eq!(code(r), "ConfirmationMissing", "another account named");
+    let other = SubmitQuote {
+        path: path(1),
+        ..q.clone()
+    };
+    let r = op.resend(b.clone(), other.clone()).await;
+    assert_eq!(code(r), "Argument", "a second own account");
+    let r = op.resend_linked(b.clone(), other, link(1), None).await;
+    assert_eq!(code(r), "Argument", "confirmed too: its send is a rebuild");
+    let posts = o.posts();
+    let gateway = SubmitQuote {
+        path: SubmitPath::Gateway,
+        ..q
+    };
+    let r = op.resend(b.clone(), gateway.clone()).await;
+    assert_eq!(code(r), "Argument");
+    assert_eq!(o.posts(), posts, "no gateway is given it");
+    let mut judged = row(&b).await;
+    assert_eq!(judged.payer, second.payer);
+    // with a verdict beside it, the same answer before anybody is asked for another
+    judged.op_json = json!({});
+    judged.verdict =
+        Some(json!({"request": {"token": low(TOKEN)}, "attached": {"pqzVerdict": {}}}));
+    state::force(&o.w.sdk, &judged).await.unwrap();
+    assert_eq!(code(op.resend(b.clone(), gateway).await), "Argument");
+    assert_eq!(
+        (o.posts(), row(&b).await),
+        (posts, judged),
+        "with a verdict"
+    );
+}
+
 /// PQP-0092: a `NAMED_ASP` root that left the window ends nothing. No list at the head includes the label: no new proof whatever
 /// relayer is free, the attempt live across a restart; the root posted again, the original lands.
 #[tokio::test(flavor = "multi_thread")]
@@ -762,5 +916,54 @@ async fn every_fee_of_a_withdraw_in_two_transactions_is_shown() {
         ("live.0.feeB", "3"),
     ] {
         assert_eq!(shown(&p, n).as_deref(), Some(v), "{n}");
+    }
+}
+
+/// CLI-SDK-0042 in this pool: a first spend above the cap is refused before the pages, on a gateway's path and on the own account's, and
+/// so is its next attempt. Under the cap it is built on both, though its figure with the margin is above it: the margin is on the gas
+/// limit alone, which the total cap cuts.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_first_spend_above_the_cap_is_refused_before_the_pages() {
+    let mut o = Ops::new(false, &[2, 5]).await;
+    let urls = o.urls.clone();
+    let payer = native(&o.w.r.seed, 0);
+    let account = crate::op::quote::payer_address(&o.w.sdk, &payer).unwrap();
+    let own = || PqzAnonCarrier::Own {
+        account: hex(account.as_slice()),
+        linked: true,
+        fee_b: None,
+        fee_l: None,
+    };
+    // a page this wallet has not read, for the scan of a spend that is built
+    o.w.sim.public(7);
+    o.w.land();
+    o.w.capped(&urls, LOW, &[]).await;
+    let before = o.now().await;
+    o.w.asked();
+    for (what, by) in [("a gateway's", o.by(0, 2)), ("the own account's", own())] {
+        let r = o.prepare(o.ask(by)).await;
+        o.nothing(r, "GasAboveTxCap", &before, what).await;
+    }
+    assert_eq!(o.w.paged(), [""; 0], "no page");
+
+    o.w.capped(&urls, 1 << 24, &[]).await;
+    const BLOCK: u64 = 20_000_000;
+    o.w.node.c.lock().unwrap().block_gas_limit = BLOCK;
+    let mine = o.prepare(o.ask(own())).await.unwrap();
+    assert!(!o.w.paged().is_empty(), "the pages of one that is built");
+    let path = SubmitPath::SelfRelay { payer };
+    let q = o.w.sdk.op().quote(mine, path).await.unwrap();
+    assert_eq!(q.gas_limit, BLOCK, "{q:?}");
+    let p = o.prepare(o.ask(o.by(0, 2))).await.unwrap();
+    let a = o.send(&p).await;
+
+    o.w.capped(&urls, LOW, &[]).await;
+    // what the choice of the first attempt is kept under: the pool opened in this session
+    o.w.scan().await;
+    let before = o.now().await;
+    for by in [None, Some(own())] {
+        let r = o.next(&a, by).await;
+        o.nothing(r, "GasAboveTxCap", &before, "the next attempt")
+            .await;
     }
 }

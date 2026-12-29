@@ -171,23 +171,26 @@ pub fn record_signature(kind: u16, family: u8) -> String {
     hex(&key.sign_payment_kem_record(&own, &shown).unwrap())[2..].into()
 }
 
-/// The words the finalized storage reads of a receive take from `r`: the UA of [`P256`] with its versions of family 1 in the order
-/// of their numbers.
+/// The words the finalized storage reads of a receive take from `r`: the UA of [`P256`] with its versions of each family in the
+/// order of their numbers.
 fn store(c: &mut fake_chain::Chain, r: &Registry) {
     let ua = ua(P256);
     let reg = |c: &mut fake_chain::Chain, slot: [u8; 32], w: [u8; 32]| {
         c.storage
             .insert((World::REGISTRY.into(), hex(&slot)), hex(&w));
     };
-    let of = |base: u64| map_slot(&be(1), &map_slot(&ua, &be(base)));
-    let (list, hash) = (of(29), of(28));
-    let versions: Vec<u64> = r.kem.iter().filter(|(f, _)| *f == 1).map(|k| k.1).collect();
     reg(c, map_slot(&ua, &be(0)), be(P256.into()));
-    reg(c, list, be(versions.len() as u64));
-    for (i, v) in versions.iter().enumerate() {
-        reg(c, add(&scaas_ua::keccak256(&list), i as u64), be(*v));
-        let own = wallet().payment_kem_key(ua, 1, *v).unwrap();
-        reg(c, map_slot(&be(*v), &hash), own.kem_pk_hash());
+    for family in [1u8, 2] {
+        let of = |base: u64| map_slot(&be(family.into()), &map_slot(&ua, &be(base)));
+        let (list, hash) = (of(29), of(28));
+        let here = |(f, _): &&(u64, u64)| *f == u64::from(family);
+        let versions: Vec<u64> = r.kem.iter().filter(here).map(|k| k.1).collect();
+        reg(c, list, be(versions.len() as u64));
+        for (i, v) in versions.iter().enumerate() {
+            reg(c, add(&scaas_ua::keccak256(&list), i as u64), be(*v));
+            let own = wallet().payment_kem_key(ua, family, *v).unwrap();
+            reg(c, map_slot(&be(*v), &hash), own.kem_pk_hash());
+        }
     }
 }
 
@@ -286,17 +289,28 @@ pub fn registry(w: &World) -> Arc<Mutex<Registry>> {
     r
 }
 
-/// The registry now holds the UA of [`P256`] with its payment KEM `versions`, and `request` as the version of the last of
-/// [`TOKEN`]'s published requests, one in all.
+/// [`receiver_of`] the Zether pool's family.
 pub fn receiver(w: &World, r: &Mutex<Registry>, versions: &[u64], request: Option<u64>) {
+    receiver_of(w, r, 1, versions, request);
+}
+
+/// The registry now holds the UA of [`P256`] with its payment KEM `versions` of `family`, and `request` as the version of the last of
+/// [`TOKEN`]'s published requests, one in all.
+pub fn receiver_of(
+    w: &World,
+    r: &Mutex<Registry>,
+    family: u64,
+    versions: &[u64],
+    request: Option<u64>,
+) {
     let mut r = r.lock().unwrap();
     r.registered = true;
-    r.kem = versions.iter().map(|v| (1, *v)).collect();
+    r.kem = versions.iter().map(|v| (family, *v)).collect();
     store(&mut w.chain.lock().unwrap(), &r);
     if let Some(v) = request {
         let mut token = [0; 32];
         token[12..].copy_from_slice(&unhex(TOKEN));
-        let of = map_slot(&be(1), &map_slot(&ua(P256), &be(30)));
+        let of = map_slot(&be(family), &map_slot(&ua(P256), &be(30)));
         let list = map_slot(&token, &of);
         put(&w.chain, World::REGISTRY, &list, &be(1));
         put(

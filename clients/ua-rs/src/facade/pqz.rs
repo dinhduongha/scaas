@@ -87,6 +87,8 @@ use subtle::{Choice, ConstantTimeEq, ConstantTimeLess};
 use pqz_ffi::stmt::{check_ct, parse};
 use zeroize::{Zeroize, Zeroizing};
 
+/// An auditor's reads of a balance entry.
+mod audit;
 /// An `msig` cosigner's check of an op 1 and an op 7 (CLI-SGN-0089), over [`leg`].
 mod cosign;
 /// The amount of a debit's leg, checked by the holder of the debited key (CLI-SGN-0089).
@@ -111,6 +113,7 @@ pub use super::tax_read::{
     HiddenFee, KemLatest, PayReference, PaymentKemRead, PaymentKemRecord, SealTo, Served,
     TaxPayment, TermsRead,
 };
+pub use audit::{entry_parts, EntryParts, TaxAuditAt};
 pub use cosign::{CosignLeg, CosignTerms};
 pub(crate) use leg::CheckedAmount;
 #[cfg(feature = "vectors")]
@@ -304,7 +307,7 @@ pub fn enc(pks: &[Vec<u8>], values: &[u64]) -> Result<(Vec<u8>, Vec<Vec<u8>>)> {
 ///   statement names (`pk_f`, `pkT` or each leg's `pk`, `pkA`) differs from the others (the contract's `KeyReused`: one
 ///   randomness under one key twice would cancel the masks, and a reverted transaction's calldata is public too);
 /// - `auditRead {chainId, entryRef, fromUA, sendCounter, entryPtr, leg, auditorMode, entryAuditorEpoch, auditorUASlot, auditorUA,
-///   keyVersion}` on the auditor's handle → `{amount}`;
+///   keyVersion}` on the auditor's handle → `{amount}`; refused on a token with its own key or with the opening (ABS-0017);
 /// - `proveDisclose {chainId, registry, entryRef, fromUA, sendCounter, entryPtr, leg, kind, [auditorMode, entryAuditorEpoch,
 ///   auditorUASlot, auditorUA, keyVersion]}`, `kind` `RECEIVER_X` (the leg's owner's handle) or `AUDITOR` (the auditor's) →
 ///   `{stmt, proof, amount}` (op 5). An auditor read is the entry's auditor's (CTR-PQZ-0043, set-auditor spec §9, T11): the
@@ -1364,10 +1367,13 @@ fn entry(f: &Fields<'_>, blobs: &mut Blobs) -> Result<Entry> {
         {
             return Err(Error::Argument);
         }
-        // a pool payout is read by the registry's key alone: none of an `OFFCHAIN` token, whose ciphertexts no precompile
-        // admitted (ARCH-POS-0013), by the caller's word or by the token's own slot 0 (`pqzVerifyMode` at byte 22)
-        let mode = f.opt_word("auditorMode")?;
-        if offchain(f)? || lo_u64(&mode, 22, 1)? != 0 {
+        // a pool payout is read by the registry's key on a `PRECOMPILE` token: on an `OFFCHAIN` one no precompile admitted the
+        // ciphertext (ARCH-POS-0013), by the caller's word or by the token's own slot 0. The one read there is an `auditRead` under
+        // the token's own key where it has no opening, whose holder accepted what that exposes (CTR-PQZ-0037, PQP-0035);
+        // `audit::of_registry` keeps the registry's key from it
+        let m = TokenModes::of(&f.opt_word("auditorMode")?)?;
+        let own = m.own_without_opening() && offchain(f)? && !f.has("kind");
+        if !own && (offchain(f)? || m.offchain) {
             return Err(Error::Argument);
         }
         let (ptr, epoch) = payout(f)?;
@@ -1495,6 +1501,11 @@ impl TokenModes {
             own_key: flag(24)?,
             opening: flag(25)?,
         })
+    }
+
+    /// A token with its own key and no opening (CTR-PQZ-0037), whose key exists on its holder's acceptance alone.
+    pub(crate) fn own_without_opening(&self) -> bool {
+        self.offchain && self.own_key && !self.opening
     }
 }
 
@@ -2979,7 +2990,9 @@ impl PqzKey {
     /// `openMemo`: `{auditorOn, legs: [{amount, ua}]}`). A prover refusal (a balance below amount and fee, a statement that is not
     /// the key's) is `Argument`, no detail.
     pub fn call(&self, cmd: &str, request_json: &[u8]) -> Result<String> {
-        self.run(&PqzCmd::from_json(cmd, request_json)?, &Draw::os()?)
+        let c = PqzCmd::from_json(cmd, request_json)?;
+        audit::of_registry(&c)?;
+        self.run(&c, &Draw::os()?)
     }
 
     fn run(&self, c: &PqzCmd, d: &Draw) -> Result<String> {

@@ -140,7 +140,8 @@ abstract class Op implements RustOpaqueInterface {
   /// needed above the signed limit; at most 512 characters, an endpoint's words (shown, never parsed), cut and stripped of
   /// control and format characters on read too, whatever the row holds (reviews R2-E-1, R2-F-1, R3-E-1). For an `OFFCHAIN`
   /// PQZ debit waiting for its verdict (`InFlight { VerdictPending }` or `{ VerdictCommitted }`, core-l0 G-1): the code of why none is attached
-  /// (`VerdictRefused`, `PreparedStale`, ...). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
+  /// (`VerdictRefused`, `PreparedStale`, ...); `StatementMoved`, then the revert's words where there is one: the token no longer builds
+  /// the statement that was proved, so no verifier is asked again and a payment may be built again (PQP-0100). For one every gateway refused (`InFlight { GivenUpByEveryNode }`): the first
   /// refusal's code, detail and revert data. `None` for an operation never refused so (an import's reason is dropped at the
   /// import). `Argument`: no such operation.
   Future<String?> refusal({required String op});
@@ -167,6 +168,8 @@ abstract class Op implements RustOpaqueInterface {
   /// per-transaction cap `GasAboveTxCap`, a cost above the caps `FeeAboveCap`, nothing written or sent; a row without the
   /// signer's kind and unsigned length (written before Q5), or neither `signed` nor `sent` (an `imported` one before
   /// [`Op::follow_imported`]): `Argument`.
+  /// A pool entry that names no sender goes from another own account than the one that sent it only by [`Op::resend_linked`]
+  /// (`ConfirmationMissing` here).
   /// A followed imported gateway operation self-relayed is `ConfirmationMissing` (review B-2: the payer would sign the
   /// export author's `contract` and `calldata`): [`Op::resend_imported`]. A self-relay refused at its simulation whose
   /// nonce, given back, a later write of its payer took in this session: `PreparedStale` (review R2-B-1).
@@ -186,11 +189,12 @@ abstract class Op implements RustOpaqueInterface {
     required ConfirmImportedResign confirm,
   });
 
-  /// [`Op::resend`] of a Zether pool entry by the user's own account (ZAP-0059, ZAP-0084), the one that sent it or another: the
+  /// [`Op::resend`] of a pool entry by the user's own account (ZAP-0059, ZAP-0084, PQP-0093), the one that sent it or another: the
   /// stored call bytes, their proof, relayer and fee unchanged, the outer transaction alone signed. `link` names the payer the display
-  /// showed beside the entry; an imported row also asks `imported`, as [`Op::resend_imported`] does
-  /// (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden deposit built for a gateway, for a
-  /// ragequit or an ASP root prepared for one, and for any other operation.
+  /// showed beside the entry, with the word that a gateway given the entry may still land it first; an imported row also asks
+  /// `imported`, as [`Op::resend_imported`] does (`ConfirmationMissing`: either missing or of another name). `Argument` for a hidden
+  /// deposit built for a gateway, for a spend of the PQZ pool that names another relayer, whose way is its operation's next attempt on
+  /// the own account ([`crate::confidential::Confidential::pqz_anon_withdraw_next`]), and for any other operation.
   Future<void> resendLinked({
     required String op,
     required SubmitQuote quote,
@@ -256,7 +260,7 @@ abstract class Op implements RustOpaqueInterface {
     required ConfirmPayerLink link,
   });
 
-  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059 "The own account"): `link` names the payer the display
+  /// [`Op::submit`] of a pool entry sent by the user's own account (ZAP-0059, PQP-0093 "The own account"): `link` names the payer the display
   /// showed beside the entry, else `ConfirmationMissing`, nothing written or sent. An entry prepared for that account needs no second
   /// one, nor does one whose signer is that account's native id: [`Op::submit`] sends both. `Argument` for any other operation.
   Future<String> submitLinked({

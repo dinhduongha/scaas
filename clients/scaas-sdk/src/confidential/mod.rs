@@ -94,13 +94,22 @@ pub use pqz_pool::availability::PqzAnonAvailability;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::complete::PqzAnonStepTwo;
 #[cfg(feature = "pqz")]
+pub use pqz_pool::custody::{
+    PqzAnonCustodian, PqzAnonCustody, PqzAnonCustodyAttest, PqzAnonCustodyAttestation,
+    PqzAnonCustodyAttested, PqzAnonCustodyCheck, PqzAnonCustodyRecord,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::handoff::{PqzAnonAskedSigner, PqzAnonHandoff, PqzAnonRequestAuth};
 #[cfg(feature = "pqz")]
-pub use pqz_pool::hidden::PqzAnonDepositHidden;
+pub use pqz_pool::hidden::{PqzAnonDepositHidden, PqzAnonGroupDepositHidden, PqzAnonOwnSteps};
+#[cfg(feature = "pqz")]
+pub use pqz_pool::link_again::{PqzAnonLinkAgain, PqzAnonLinkReview};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::owed::{PqzAnonOwed, PqzAnonOwedBy, PqzAnonOwedExit};
 #[cfg(feature = "pqz")]
-pub use pqz_pool::public::{PqzAnonDepositPublic, PqzAnonPostAspRoot};
+pub use pqz_pool::public::{
+    PqzAnonDelivery, PqzAnonDepositPublic, PqzAnonGroupDepositPublic, PqzAnonPostAspRoot,
+};
 #[cfg(feature = "pqz")]
 pub use pqz_pool::ragequit::{
     PqzAnonRagequit, PqzAnonRagequitHandoff, PqzAnonRagequitProve, PqzAnonRagequitSign,
@@ -111,7 +120,7 @@ pub use pqz_pool::receive::PqzAnonVersions;
 #[cfg(feature = "pqz")]
 pub use pqz_pool::scan::{
     PqzAnonAmount, PqzAnonApart, PqzAnonAspLists, PqzAnonExit, PqzAnonNote, PqzAnonNoteId,
-    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend,
+    PqzAnonNoteState, PqzAnonNotes, PqzAnonOwes, PqzAnonScanRequest, PqzAnonSpend, PqzAnonTaxPaid,
 };
 #[cfg(feature = "pqz")]
 pub use pqz_pool::spend::{
@@ -119,10 +128,16 @@ pub use pqz_pool::spend::{
     PqzAnonWithdrawState,
 };
 #[cfg(feature = "pqz")]
+pub use pqz_pool::tax_pay::{
+    PqzAnonTaxContinue, PqzAnonTaxNext, PqzAnonTaxPay, PqzAnonTaxReview, PqzAnonTaxTerms,
+};
+#[cfg(feature = "pqz")]
 pub use pqz_pool::viewkey::{
     PqzAnonTier, PqzAnonVersion, PqzAnonVersionUse, PqzAnonViewExport, PqzAnonViewImport,
     PqzAnonViewKey, PqzAnonViewScope,
 };
+#[cfg(feature = "pqz")]
+mod pqz_audit;
 #[cfg(feature = "pqz")]
 mod pqz_tax;
 #[cfg(feature = "pqz")]
@@ -157,6 +172,8 @@ mod zether_tax_sent;
 
 #[cfg(feature = "pqz")]
 pub use pqz::*;
+#[cfg(feature = "pqz")]
+pub use pqz_audit::*;
 #[cfg(feature = "pqz")]
 pub use pqz_debit::*;
 #[cfg(feature = "pqz")]
@@ -391,7 +408,7 @@ impl Confidential {
 /// account's credits, a lane or head read, a `prepare` that reads, or a verdict request.
 #[cfg(test)]
 mod order {
-    const SOURCES: [(&str, &str); 18] = [
+    const SOURCES: [(&str, &str); 19] = [
         ("mod.rs", include_str!("mod.rs")),
         ("pqz.rs", include_str!("pqz.rs")),
         ("pqz_debit.rs", include_str!("pqz_debit.rs")),
@@ -408,10 +425,11 @@ mod order {
         ("zether_tax.rs", include_str!("zether_tax.rs")),
         ("zether_tax_read.rs", include_str!("zether_tax_read.rs")),
         ("zether_tax_seller.rs", include_str!("zether_tax_seller.rs")),
+        ("pqz_audit.rs", include_str!("pqz_audit.rs")),
         ("pqz_tax_sent.rs", include_str!("pqz_tax_sent.rs")),
         ("zether_tax_sent.rs", include_str!("zether_tax_sent.rs")),
     ];
-    const FACADE: [&str; 10] = [
+    const FACADE: [&str; 11] = [
         ".amount(sdk",
         "call(&sdk, key",
         "call(sdk, key",
@@ -421,6 +439,7 @@ mod order {
         ".prove_",
         "open_pay_envelope(",
         "opened(&words",
+        "reader.open(",
         ".read_credits(",
     ];
     const REQUESTS: [&str; 17] = [
@@ -514,15 +533,17 @@ mod order {
     ];
 
     /// The PQZ pool's (PQZ anonymity L4 Task 34; PQP-0117): what opens a note, a memo or a credit of the wallet's, or proves over it.
-    const PQZ_POOL_SOURCES: [(&str, &str); 8] = [
+    const PQZ_POOL_SOURCES: [(&str, &str); 10] = [
         ("audit.rs", include_str!("pqz_pool/audit.rs")),
         ("complete.rs", include_str!("pqz_pool/complete.rs")),
         ("handoff.rs", include_str!("pqz_pool/handoff.rs")),
         ("hidden.rs", include_str!("pqz_pool/hidden.rs")),
         ("owed.rs", include_str!("pqz_pool/owed.rs")),
         ("ragequit.rs", include_str!("pqz_pool/ragequit.rs")),
+        ("resend.rs", include_str!("pqz_pool/resend.rs")),
         ("scan.rs", include_str!("pqz_pool/scan.rs")),
         ("spend.rs", include_str!("pqz_pool/spend.rs")),
+        ("tax_pay.rs", include_str!("pqz_pool/tax_pay.rs")),
     ];
     const PQZ_POOL_FACADE: [&str; 9] = [
         "held(&w",
@@ -547,7 +568,7 @@ mod order {
         "Fit::read(",
         "scan(&on",
         ".tip(",
-        "listing(sdk",
+        "routed(sdk",
         "front(sdk",
         "reads_of(",
         "Op::reads(",

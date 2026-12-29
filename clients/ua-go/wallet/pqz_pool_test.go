@@ -157,7 +157,7 @@ func TestPqzPoolSurfaceIsFull(t *testing.T) {
 		got = append(got, o(c)["name"])
 	}
 	eq(t, "the list", got, names)
-	eq(t, "count", len(names), 57)
+	eq(t, "count", len(names), 58)
 }
 
 func TestPqzPoolDoorRefusals(t *testing.T) {
@@ -251,6 +251,18 @@ func TestPqzPoolTypedRows(t *testing.T) {
 		a := f.freeOk("poolTypedCustody", r["value"])
 		eq(t, r["name"], []any{a["digest"], a["structHash"]}, []any{r["digest"], r["hashStruct"]})
 	}
+	role1 := 0 // role 1's record over the deposit's digest and its payee, null for a self-deposit
+	for _, r := range rows(s["custody"]) {
+		c := o(r["record"])
+		if c["deposit"] == nil {
+			continue
+		}
+		a := f.freeOk("poolTypedCustodyDeposit", obj{"depositDigest": c["digest"], "payee": c["payee"]})
+		d := o(c["deposit"])
+		eq(t, r["name"], []any{a["structHash"], o(a["typed"])["message"]}, []any{d["hashStruct"], d["value"]})
+		role1++
+	}
+	eq(t, "role-1 custody rows", role1, 8)
 	base := map[any]obj{}
 	for _, r := range rows(s["verifyRequests"]) {
 		base[r["name"]] = r
@@ -336,6 +348,15 @@ func TestPqzPoolDerivationRows(t *testing.T) {
 		eq(t, "payment KEM", f.ok("paymentKem", st, a), obj{"root": o(u["kem"])["root"], "seeds": seeds})
 	}
 	eq(t, "lines", n, 48)
+	n = 0
+	for _, x := range rows(s["chainNotes"]) { // a note's key chain: ak, o and the payee's a_k
+		for i, dk := range x["d_k"].([]any) {
+			st, a := f.door("chain", obj{"set": pqzSet, "matrix": x["matrix"], "ask": x["ask"], "nk": x["nk"], "d": dk}, nil)
+			eq(t, x["matrix"], f.ok("chain", st, a), obj{"ak": x["ak"], "o": x["o"], "a": x["a_k"].([]any)[i]})
+			n++
+		}
+	}
+	eq(t, "chain notes", n, 4)
 }
 
 func TestPqzPoolViewKeyRows(t *testing.T) {

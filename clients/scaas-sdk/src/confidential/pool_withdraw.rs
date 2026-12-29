@@ -26,7 +26,7 @@ use super::ZETHER_KIND;
 use crate::events::OpState;
 use crate::line::{receiver_accepted, Receiver};
 use crate::op::follow;
-use crate::op::pool_door::{intent_id, linked, own, relayers, status, Job, Priced, Way};
+use crate::op::pool_door::{intent_id, linked, own, relayers, reviewed, status, Job, Priced, Way};
 use crate::op::row::{Ends, PoolAttempt, PoolRow};
 use crate::op::state::{self, Row};
 use crate::op::{
@@ -622,7 +622,7 @@ async fn build(
             doors
                 .into_iter()
                 .find(|d| g.free(&d.source, &head))
-                .ok_or(SdkError::NoFreeRelayer)?,
+                .ok_or(SdkError::NoFreeRelayer(None))?,
         ),
     };
     let live = live?;
@@ -1063,7 +1063,7 @@ pub(crate) async fn again(
     }
     let p = Box::pin(build(sdk, c, Some(group.clone()), own)).await?;
     earlier(sdk, &group, &p).await?;
-    Ok(p)
+    reviewed(sdk, p).await
 }
 
 /// The operation `op` is an attempt of, over every attempt.
@@ -1236,7 +1236,9 @@ impl super::Confidential {
             change: req.change,
             valid_blocks: req.valid_blocks,
         };
-        self.sdk.spawn(async move { first(&sdk, r).await }).await
+        self.sdk
+            .spawn(async move { reviewed(&sdk, first(&sdk, r).await?).await })
+            .await
     }
 
     /// [`Self::zether_anon_withdraw`] of a hidden amount to a Zether account (ZAP-0077). `AnonRecipientKeyMismatch`: the key
@@ -1272,7 +1274,7 @@ impl super::Confidential {
                     change: req.change,
                     valid_blocks: req.valid_blocks,
                 };
-                first(&sdk, r).await
+                reviewed(&sdk, first(&sdk, r).await?).await
             })
             .await
     }

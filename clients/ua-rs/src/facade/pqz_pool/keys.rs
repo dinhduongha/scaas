@@ -156,7 +156,7 @@ impl Leased<'_> {
 
     /// The slot of the view form `want` from this view slot (a full slot: either incoming form; a shared incoming slot: a
     /// per-version one), for an export: `seed ‖ elements ‖ KEM part` as the tier's own slot holds it. The spend slot's
-    /// forms are its view tiers' slots ([`Leased::view_bytes`]). The export checks
+    /// forms are its view tiers' ([`Leased::view_bytes`]). The export checks
     /// the form against this slot's tier first ([`export_allowed`]).
     pub(super) fn view_form(&self, want: Branch) -> Result<Zeroizing<Vec<u8>>> {
         self.with(|s| {
@@ -268,44 +268,46 @@ impl Leased<'_> {
         address(set, m, &o, &d)
     }
 
-    /// A view slot of the spend slot's UA in this same store, from its seed (`KeyRevoked` once the wallet was locked).
-    fn view(&self, id: KeyId, held: Branch, elements: ElemOf) -> Result<Slot> {
-        let ua = self.ua();
-        self.sibling(id, held, |seed| {
-            let ps = pool_seed(seed, &ua)?;
-            let mut out = slot_buf(&branch(&ps, held)?);
-            per_instance(&mut out, |set, m| {
-                let ak = ak(set, m, &*elem(derive(set, &ps, &Line::Ask)?)?)?;
-                match elements {
-                    ElemOf::Ak => Ok(ak),
-                    ElemOf::O => ivk(set, m, &ak, &*elem(derive(set, &ps, &Line::Nk)?)?),
-                }
-            })?;
-            let root = payment_kem_root(seed, FAMILY, &ua)?;
-            match held {
-                Branch::IvkV(v) => out.extend(payment_kem_seed(&root, v)?.iter()),
-                _ => out.extend(root.iter()),
-            }
-            Ok(out)
-        })
-    }
-
-    /// The view slot of the form `held` ([`Leased::view`]).
+    /// The view slot of the form `held` of the spend slot's UA in this same store, from its seed (`KeyRevoked` once the wallet was
+    /// locked): a live handle's.
     fn view_of(&self, held: Branch) -> Result<Slot> {
         let ua = self.ua();
-        match held {
-            Branch::Fvk => self.view(KeyId::PqzPoolFull(ua), held, ElemOf::Ak),
-            Branch::Ivk => self.view(KeyId::PqzPoolIncoming(ua, None), held, ElemOf::O),
-            Branch::IvkV(v) => self.view(KeyId::PqzPoolIncoming(ua, Some(v)), held, ElemOf::O),
-            Branch::Pool => Err(Error::Argument),
-        }
+        let id = match held {
+            Branch::Fvk => KeyId::PqzPoolFull(ua),
+            Branch::Ivk => KeyId::PqzPoolIncoming(ua, None),
+            Branch::IvkV(v) => KeyId::PqzPoolIncoming(ua, Some(v)),
+            Branch::Pool => return Err(Error::Argument),
+        };
+        self.sibling(id, held, |seed| view_secret(seed, &ua, held))
     }
 
-    /// The bytes of the view slot of the form `held`, for the spend handle's export: that slot is of this same store.
+    /// The bytes [`Leased::view_of`]'s slot of the form `held` has, for the spend handle's export: nothing kept in the store.
     pub(super) fn view_bytes(&self, held: Branch) -> Result<Zeroizing<Vec<u8>>> {
-        let v = self.view_of(held)?;
-        self.copy_of(&v)
+        self.with_wallet_seed(|seed| view_secret(seed, &self.ua(), held))
     }
+}
+
+/// The secret of `ua`'s view slot of the form `held` from the wallet's seed: `seed ‖ elements ‖ KEM part` (module doc). `Argument`
+/// for the spend tier's branch.
+fn view_secret(seed: &[u8; 64], ua: &[u8; 32], held: Branch) -> Result<Zeroizing<Vec<u8>>> {
+    let ps = pool_seed(seed, ua)?;
+    let mut out = slot_buf(&branch(&ps, held)?);
+    per_instance(&mut out, |set, m| {
+        let ak = ak(set, m, &*elem(derive(set, &ps, &Line::Ask)?)?)?;
+        match held {
+            Branch::Pool => Err(Error::Argument),
+            Branch::Fvk => Ok(ak),
+            Branch::Ivk | Branch::IvkV(_) => {
+                ivk(set, m, &ak, &*elem(derive(set, &ps, &Line::Nk)?)?)
+            }
+        }
+    })?;
+    let root = payment_kem_root(seed, FAMILY, ua)?;
+    match held {
+        Branch::IvkV(v) => out.extend(payment_kem_seed(&root, v)?.iter()),
+        _ => out.extend(root.iter()),
+    }
+    Ok(out)
 }
 
 /// [`crate::wallet::Wallet::pqz_pool_spend`].
@@ -419,13 +421,6 @@ impl PqzPoolSpend {
         count_prove();
         Err(Error::KindUnavailable)
     }
-}
-
-/// The elements a view slot holds per hash instance.
-#[derive(Clone, Copy)]
-enum ElemOf {
-    Ak,
-    O,
 }
 
 impl PqzPoolFull {

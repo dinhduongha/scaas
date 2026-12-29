@@ -91,13 +91,13 @@ TASKS["36a"] = [
     _unshield("a-liquidity-orders-recipient-left-out", _DX, "                let of = (\"LiquidityOrder\", \"dex\", dex);\n                crate::line::credit_accepted(&sdk, &req.chain, of, &order).await?;\n", "", "dex", _ORDERS),
     # every signature an entry has checked
     _m36a("the-statements-check-left-in-its-row", _PT, "\"gas\": 27694000,\n      \"measured\": 27693776,", "\"gas\": 27868000,\n      \"measured\": 27867744,", "op::gas::tests::reference_rows_hold_their_sources"),
-    _m36a("one-check-counted-where-two-are-made", _OG, "Some(true) => (gas.saturating_mul(2), bytes)", "Some(true) => (gas, bytes)", _TWICE),
-    _m36a("one-check-counted-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas, bytes.saturating_mul(2))", _TWICE),
-    _m36a("one-signatures-bytes-on-a-debit", _OG, "Some(false) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(false) => (gas.saturating_mul(2), bytes)", _TWICE),
+    _m36a("one-check-counted-where-two-are-made", _OG, "Some(true) if signer != MSIG => (gas.saturating_mul(2), bytes)", "Some(true) if signer != MSIG => (gas, bytes)", _TWICE),
+    _m36a("one-check-counted-on-a-debit", _OG, "Some(_) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(_) => (gas, bytes.saturating_mul(2))", _TWICE),
+    _m36a("one-signatures-bytes-on-a-debit", _OG, "Some(_) => (gas.saturating_mul(2), bytes.saturating_mul(2))", "Some(_) => (gas.saturating_mul(2), bytes)", _TWICE),
     _m36a("the-signers-kind-for-anothers-signature", _OG, "            tables,\n            k,\n            op.registry,\n", "            tables,\n            if k > 0 { signer } else { k },\n            op.registry,\n", "op::gas::tests::gas_second_signature"),
     _m36a("the-precompiles-row-in-software", _OG, "        _ => Some(CACHE_PATH),\n", "        _ => None,\n", _TWICE),
-    _m36a("the-submit-counts-one-signatures-bytes", _OG, "own_checks((0, one), statement).1", "own_checks((0, one), statement.filter(|s| *s)).1", _TWICE),
-    _unshield("a-step-ones-own-checks-after-its-proof", _HD6, "    f.step_one((sdk, &chain_profile), (0, kind), own_step, &later)?;\n", "    let _ = own_step;\n", "confidential_pqz_pool", "a_step_one_whose_two_checks_pass_the_cap_is_not_proved"),
+    _m36a("the-submit-counts-one-signatures-bytes", _OG, "own_checks(signer, (0, one), statement).1", "own_checks(signer, (0, one), statement.filter(|s| *s)).1", _TWICE),
+    _unshield("a-step-ones-own-checks-after-its-proof", _HD6, "    f.step_one((sdk, &chain_profile), (0, &by), own_step, &later)?;\n", "    let _ = own_step;\n", "confidential_pqz_pool", "a_step_one_whose_two_checks_pass_the_cap_is_not_proved"),
     _m36a("an-estimate-loses-a-half-it-never-had", _OQ, "        _ => asked,\n", "        _ => super::gas::without_margin(asked),\n", _FG + "a_figure_without_a_half_is_held_whole"),
     _m36a("a-payers-l1-gas-left-out", _OQ, "        Some(crate::L1Fee::InEstimate) if !estimated => {\n            let l1 = u64::try_from(o.l1_of(data.len())).unwrap_or(u64::MAX);\n", "        Some(crate::L1Fee::InEstimate) if !estimated => {\n            let l1 = u64::from(o.l1_of(data.len()).is_zero());\n", _PQZT + "availability::tests::a_payers_l1_gas_is_in_its_step_two"),
     # one PQZ key, one UA

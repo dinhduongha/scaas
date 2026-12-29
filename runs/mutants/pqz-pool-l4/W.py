@@ -21,20 +21,20 @@ def _j(name, old, new, test):
 TASKS["W"] = [
     _u(
         'request-id-drops-the-auditor-ua',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n            if k == "auditorUA" {\n                v[k] = format!("0x{}", "00".repeat(32)).into();\n            }\n',
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n",
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n        if k == \"auditorUA\" {\n            v[k] = format!(\"0x{}\", \"00\".repeat(32)).into();\n        }\n",
         'request_id_moves_with_each_auditor_field',
     ),
     _u(
         'request-id-drops-the-auditor-key-version',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n            if k == "auditorKeyVersion" {\n                v[k] = "0".into();\n            }\n',
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n",
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n        if k == \"auditorKeyVersion\" {\n            v[k] = \"0\".into();\n        }\n",
         'request_id_moves_with_each_auditor_field',
     ),
     _u(
         'request-id-drops-the-auditor-check',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n',
-        '            v[k] = self.op.get(k).ok_or(Error::Argument)?.clone();\n            if k == "auditorCheck" {\n                v[k] = 0.into();\n            }\n',
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n",
+        "        v[k] = op.get(k).ok_or(Error::Argument)?.clone();\n        if k == \"auditorCheck\" {\n            v[k] = 0.into();\n        }\n",
         'request_id_moves_with_each_auditor_field',
     ),
     _u(
@@ -45,8 +45,8 @@ TASKS["W"] = [
     ),
     _u(
         'auditor-check-unbounded',
-        '        if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(2) {',
-        '        if encode_atom("uint8", v.get(AUDITOR[2]))? > u64_word(3) {',
+        "    if encode_atom(\"uint8\", v.get(AUDITOR[2]))? > u64_word(2) {",
+        "    if encode_atom(\"uint8\", v.get(AUDITOR[2]))? > u64_word(3) {",
         'payment_without_an_auditor_field_is_bad_request',
     ),
     _u(

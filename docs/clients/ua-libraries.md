@@ -448,11 +448,34 @@ never revives an old handle; a vault of another wallet is `WalletMismatch`. A wa
 `KeyRevoked` until its own `_free`. An imported or rebuilt key is listed after `unlock` and held only once its label vault is opened
 (`backup_seal` refuses until then). An ephemeral `KemKeyPair` and a `LinkSession` have a store of their own. A FROST session is such a handle (its nonces in the arena); its share is not yet: the caller's `KeyPackage` until share custody comes with the real DKG work (owner 2026-11-16). BUILT.
 
+What a handle's release wipes before `lock()` (BUILT):
+
+| Handle | Its secret | On release |
+|---|---|---|
+| a MuSig2 or FROST session, an app-core `KeyHandle` | an entry of the wallet's store, this handle's alone | wiped |
+| an imported PQZ pool view key | an entry of the wallet's store, this handle's alone, and the payment KEM keys made from it | wiped, each `KeyRevoked` |
+| an imported Zether pool view key, an ephemeral `KemKeyPair`, a `LinkSession`, a PQZ leaf opened alone, `MlDsaSigner` | a store of its own | wiped with its store |
+| every key of the wallet's seed, a pool's own view handles among them | an entry derived from the seed | kept until `lock()`: the seed is in the same store and gives it again |
+| an imported native key, a rebuilt or drawn PQZ key | an entry the manifest lists, which a backup needs | kept until `lock()`; a native import also by `forget_import` |
+
+An export of a pool's view key keeps no entry.
+
 <a id="CLI-UAL-0010"></a>**CLI-UAL-0010** — **Memory protection covers the arena, not the object graph.** The arena is page-aligned 16 KiB
 chunks that never move or grow, each `mlock`ed and `MADV_DONTDUMP` (Linux, Android) at allocation, wiped, unmarked and unlocked at
 release. Every long-lived secret lives in it as bytes: the entropy, the seed, each handle's key bytes, imported keys, group secret
 nonces, the Zether `x`, the PQZ `seed32`. Best effort: a failed lock is reported by `Wallet::memory_protection()` (`{chunks, locked,
-no_dump}`) and never fails the wallet. **Outside, stated:** a crate's key type rebuilt for one operation and its temporaries, the
+no_dump}`) and never fails the wallet. **The dead stack** is cleared, best effort: 64 KiB of it as each use of a store secret ends
+(`store.rs`'s `cleared`), at a lease's end, after each way into a wallet, refused or not (the words and PBKDF2, a new wallet's backup
+screens, a vault sealed, opened or rewrapped, a restore, a link), and at `lock()`, which clears 512 KiB on wasm32, one stack for every
+call. A crate's dead frame would keep a secret there (`hkdf` keeps a 32-byte output whole), and a larger value boxed over it would take
+the secret to the heap. Measured on x86-64 in a release build, 64 KiB covers opening a wallet or a vault, the classical keys and
+signatures (`0x0101` to `0x0105`), a PQZ pool scan (60 KiB), a payment KEM key (55), SLH-DSA-128s (key 56, signature 47) and FN-DSA-512
+(key 51). **ML-DSA-65 is not covered**: its key goes 195 KiB down, its signature 152; what they leave below 64 KiB stays until other calls
+overwrite it, on wasm32 until `lock()`. On wasm32 a clear that would not fit the stack left takes less, or nothing; elsewhere 64 KiB is
+an eighth of the smallest thread shipped to (512 KiB on iOS). **Outside, stated:** registers, a frame deeper than the clear, a hole in the
+frame it starts from, a copy moved to the heap before it; a secret used in none of these (an app-core or user profile key once `AppKeys`
+copied it out; a sender's KEM shared secret, a TreeKEM path secret, the SDK's classical roots, a FROST share, anything exported to the
+caller); a crate's key type rebuilt for one operation and its heap temporaries, the
 scrypt work buffer (128 MiB at `N = 2^17`, the crate offers no caller buffer), caller buffers, Windows (no `VirtualLock`, reports 0),
 a kernel page that does not divide 16 KiB (nothing locked), everything on wasm32. `ua-rs` never sets `PR_SET_DUMPABLE`; a host app
 may. BUILT.
@@ -791,8 +814,9 @@ but the rules both share (the payment KEM record, the published request, a group
 - **The reading calls** (PQP-0112; [no-decryption-oracle](#CLI-UAL-0020)): `poolScan` and the kept entries (T16 `46903f5a1`),
   `poolRecover` (T17 `76982d36c`), `poolImport` (T18 `18357f43d`), `poolLinkRead` and a pool payout's location (T19 `b8fdfd6f1`):
   the auditor's `OFFCHAIN` key is used only after the link's proof is verified here over the words read, the record's five:
-  the fourth holds the verifier's epoch above the key version, the fifth the hash of the proof, never 0 on an `OFFCHAIN` token; `pqz_pool_link_statement` gives the
-  hash of the statement a call's arguments make, with no use of the key ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)).
+  the fourth holds the verifier's epoch above the key version, the fifth the hash of the proof, never 0 on an `OFFCHAIN` token; `pqz_pool_link_statement`, under
+  a token's own key without the opening `pqz_pool_token_link_statement`, gives the hash of the statement a call's arguments make, with
+  no use of the key ([PFS-0031](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0031)).
   The auditor's read of a hidden deposit's sink credit is `PqzKeyHandle::read_sink_credit`: digits only when the stored `O_a` opens and
   rebuilds the stored ciphertext (`check_auditor_sink`), one "unreadable" answer for everything else. The caller asks only for a
   credit of the auditor epoch its key belongs to: two epochs' auditors can hold equal versions, and the other's good credit

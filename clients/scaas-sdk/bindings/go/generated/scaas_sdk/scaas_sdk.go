@@ -1800,6 +1800,24 @@ func uniffiCheckChecksums() {
 	}
 	{
 		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude()
+		})
+		if checksum != 29114 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root()
+		})
+		if checksum != 53913 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
 			return C.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent()
 		})
 		if checksum != 60535 {
@@ -1859,6 +1877,492 @@ func uniffiCheckChecksums() {
 		if checksum != 46000 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_admin_zether_anon_set_asp_root: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export()
+		})
+		if checksum != 20698 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import()
+		})
+		if checksum != 34354 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan()
+		})
+		if checksum != 50782 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability()
+		})
+		if checksum != 55321 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest()
+		})
+		if checksum != 40249 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check()
+		})
+		if checksum != 21337 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm()
+		})
+		if checksum != 42290 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete()
+		})
+		if checksum != 34121 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden()
+		})
+		if checksum != 54153 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose()
+		})
+		if checksum != 24589 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public()
+		})
+		if checksum != 62148 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose()
+		})
+		if checksum != 25623 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening()
+		})
+		if checksum != 42521 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof()
+		})
+		if checksum != 57401 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes()
+		})
+		if checksum != 64429 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms()
+		})
+		if checksum != 13029 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem()
+		})
+		if checksum != 27472 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request()
+		})
+		if checksum != 56180 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request()
+		})
+		if checksum != 18914 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit()
+		})
+		if checksum != 32565 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove()
+		})
+		if checksum != 62868 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign()
+		})
+		if checksum != 61935 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next()
+		})
+		if checksum != 44496 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed()
+		})
+		if checksum != 57543 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote()
+		})
+		if checksum != 1182 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume()
+		})
+		if checksum != 26901 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit()
+		})
+		if checksum != 49594 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay()
+		})
+		if checksum != 50472 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request()
+		})
+		if checksum != 4879 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth()
+		})
+		if checksum != 5741 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening()
+		})
+		if checksum != 24853 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan()
+		})
+		if checksum != 43406 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm()
+		})
+		if checksum != 18408 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue()
+		})
+		if checksum != 55735 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay()
+		})
+		if checksum != 59579 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread()
+		})
+		if checksum != 49602 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review()
+		})
+		if checksum != 55536 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions()
+		})
+		if checksum != 16413 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm()
+		})
+		if checksum != 21010 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening()
+		})
+		if checksum != 30274 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm()
+		})
+		if checksum != 44976 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export()
+		})
+		if checksum != 22302 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import()
+		})
+		if checksum != 58909 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice()
+		})
+		if checksum != 32011 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms()
+		})
+		if checksum != 49290 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes()
+		})
+		if checksum != 12926 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request()
+		})
+		if checksum != 56874 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan()
+		})
+		if checksum != 49862 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw()
+		})
+		if checksum != 45395 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next()
+		})
+		if checksum != 17987 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed()
+		})
+		if checksum != 23381 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers()
+		})
+		if checksum != 7502 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state()
+		})
+		if checksum != 8758 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read()
+		})
+		if checksum != 61428 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -3785,6 +4289,60 @@ func uniffiCheckChecksums() {
 		if checksum != 36359 {
 			// If this happens try cleaning and rebuilding your project
 			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_zetheranonviewkey_shown: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields()
+		})
+		if checksum != 1317 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove()
+		})
+		if checksum != 8199 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields()
+		})
+		if checksum != 10642 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit()
+		})
+		if checksum != 22548 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope()
+		})
+		if checksum != 28351 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope: UniFFI API checksum mismatch")
+		}
+	}
+	{
+		checksum := rustCall(func(_uniffiStatus *C.RustCallStatus) C.uint16_t {
+			return C.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown()
+		})
+		if checksum != 753 {
+			// If this happens try cleaning and rebuilding your project
+			panic("scaas_sdk: uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown: UniFFI API checksum mismatch")
 		}
 	}
 	{
@@ -6068,6 +6626,8 @@ type AdminInterface interface {
 	OrderRecord(chain string, token string, recordId string) (*OrderRecord, error)
 	PauseRecord(chain string, token string) (PauseRecord, error)
 	PowerSentences(bit uint16) ([]string, error)
+	PqzAnonExclude(req PqzAnonExclude) (AnonExclusion, error)
+	PqzAnonPostAspRoot(req PqzAnonPostAspRoot) (*Prepared, error)
 	SignPqzAuditorConsent(req AuditorConsent) (string, error)
 	SignRescueVault(req RescueVault) (SignedRescue, error)
 	SignZetherAuditorConsent(req AuditorConsent) (string, error)
@@ -8785,6 +9345,74 @@ func (_self *Admin) PowerSentences(bit uint16) ([]string, error) {
 	return res, err
 }
 
+func (_self *Admin) PqzAnonExclude(req PqzAnonExclude) (AnonExclusion, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonExclusion {
+			return FfiConverterTypeAnonExclusionINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(
+			_pointer, FfiConverterPqzAnonExcludeINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Admin) PqzAnonPostAspRoot(req PqzAnonPostAspRoot) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Admin")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(
+			_pointer, FfiConverterPqzAnonPostAspRootINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
 func (_self *Admin) SignPqzAuditorConsent(req AuditorConsent) (string, error) {
 	_pointer := _self.ffiObject.incrementPointer("*Admin")
 	defer _self.ffiObject.decrementPointer()
@@ -9215,6 +9843,61 @@ func (_ FfiDestroyerAnonReceive) Destroy(value *AnonReceive) {
 
 // Zether and PQZ (spec §9).
 type ConfidentialInterface interface {
+	PqzAnonAuditExport(req PqzAnonAuditRequest) ([]byte, error)
+	PqzAnonAuditImport(req PqzAnonAuditRequest, exported []byte) (PqzAnonAudit, error)
+	PqzAnonAuditScan(req PqzAnonAuditRequest) (PqzAnonAudit, error)
+	PqzAnonAvailability(chain string, token string) (PqzAnonAvailability, error)
+	PqzAnonCustodyAttest(req PqzAnonCustodyAttest, from **PqzAnonViewKey) (PqzAnonCustodyAttested, error)
+	PqzAnonCustodyCheck(req PqzAnonCustodyCheck, from **PqzAnonViewKey) (PqzAnonCustody, error)
+	PqzAnonDedicationsConfirm(req AnonReceiveRequest, entries []AnonDedication) (PqzAnonVersions, error)
+	PqzAnonDepositComplete(req PqzAnonScanRequest, depositNo uint64, validUntilBlock uint64, ownAccount *string, ownLink *ConfirmPayerLink) (PqzAnonStepTwo, error)
+	PqzAnonDepositHidden(req PqzAnonDepositHidden) (*Prepared, error)
+	PqzAnonDepositHiddenPropose(req PqzAnonDepositHidden, told bool, from **PqzAnonViewKey) (PqzAnonGroupDepositHidden, error)
+	PqzAnonDepositPublic(req PqzAnonDepositPublic) (*Prepared, error)
+	PqzAnonDepositPublicPropose(req PqzAnonDepositPublic, told bool, from **PqzAnonViewKey) (PqzAnonGroupDepositPublic, error)
+	PqzAnonImportOpening(req PqzAnonScanRequest, opening string) (PqzAnonNote, error)
+	PqzAnonLinkProof(req PqzAnonScanRequest, nullifier string) (PqzAnonLinkAgain, error)
+	PqzAnonNotes(req PqzAnonScanRequest) (PqzAnonNotes, error)
+	PqzAnonPayeeTerms(chain string, token string, payee AnonPayee) (AnonPayeeTerms, error)
+	PqzAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error)
+	PqzAnonPublishRequest(req AnonReceiveRequest) (*AnonReceive, error)
+	PqzAnonPublishedRequest(chain string, payee string, token string) (string, error)
+	PqzAnonRagequit(req PqzAnonRagequit) (*Prepared, error)
+	PqzAnonRagequitProve(req PqzAnonRagequitProve) (PqzAnonRagequitHandoff, error)
+	PqzAnonRagequitSign(req PqzAnonRagequitSign) (*Prepared, error)
+	PqzAnonReceiveNext(req AnonReceiveRequest, group string) (**AnonReceive, error)
+	PqzAnonReceiveOwed(req AnonReceiveRequest) ([]AnonOwed, error)
+	PqzAnonReceiveQuote(plan *AnonReceive) (*SubmitQuote, error)
+	PqzAnonReceiveResume(req AnonReceiveRequest, group string) (*AnonReceived, error)
+	PqzAnonReceiveSubmit(plan *AnonReceive, quote *SubmitQuote, terms []AnonReceiveTerm) (AnonReceived, error)
+	PqzAnonReplay(req PqzAnonScanRequest) (PqzAnonNotes, error)
+	PqzAnonRequest(req AnonReceiveRequest) (*AnonReceive, error)
+	PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestAuth, error)
+	PqzAnonResendOpening(req PqzAnonScanRequest, at PqzAnonNoteId) (string, error)
+	PqzAnonScan(req PqzAnonScanRequest) (PqzAnonNotes, error)
+	PqzAnonTaxConfirm(scan PqzAnonScanRequest, payment string, payee string, confirm string) error
+	PqzAnonTaxContinue(req PqzAnonTaxContinue) (PqzAnonTaxNext, error)
+	PqzAnonTaxPay(review *PqzAnonTaxReview, oneDeposit bool) (*Prepared, error)
+	PqzAnonTaxReread(scan PqzAnonScanRequest, payment string, payee string, feePayee *string) (PqzTaxReread, error)
+	PqzAnonTaxReview(req PqzAnonTaxPay) (*PqzAnonTaxReview, error)
+	PqzAnonVersions(req AnonReceiveRequest) (PqzAnonVersions, error)
+	PqzAnonViewDedicationsConfirm(view *PqzAnonViewKey, entries []AnonDedication) error
+	PqzAnonViewImportOpening(view *PqzAnonViewKey, token string, opening string) (PqzAnonNote, error)
+	PqzAnonViewKeyCheckConfirm(view *PqzAnonViewKey, check string) error
+	PqzAnonViewKeyExport(scope PqzAnonViewScope, from **PqzAnonViewKey, check string) (*SecretBytes, error)
+	PqzAnonViewKeyImport(bytes *SecretBytes, scope PqzAnonViewScope, told bool) (*PqzAnonViewKey, error)
+	// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+	PqzAnonViewKeyImportNotice(scope PqzAnonViewScope) (string, error)
+	PqzAnonViewKeyTerms(scope PqzAnonViewScope, from **PqzAnonViewKey) (PqzAnonViewExport, error)
+	PqzAnonViewNotes(view *PqzAnonViewKey, token string) (PqzAnonNotes, error)
+	PqzAnonViewRequest(view *PqzAnonViewKey, token string, version uint64, k *uint32, hiddenPayout bool) (string, error)
+	PqzAnonViewScan(view *PqzAnonViewKey, token string, asp *PqzAnonAspLists) (PqzAnonNotes, error)
+	PqzAnonWithdraw(req PqzAnonWithdraw) (*Prepared, error)
+	PqzAnonWithdrawNext(op string, by *PqzAnonCarrier) (*Prepared, error)
+	PqzAnonWithdrawOwed(req PqzAnonScanRequest, nullifier string, by PqzAnonOwedBy, validBlocks uint64) (PqzAnonOwed, error)
+	PqzAnonWithdrawRelayers(req PqzAnonScanRequest, hidden bool) ([]PqzAnonRelayer, error)
+	PqzAnonWithdrawState(op string) (PqzAnonWithdrawState, error)
+	PqzAuditRead(r PqzAuditReadRequest) (PqzAuditRead, error)
 	PqzBalance(r PqzBalanceRequest) (PqzBalance, error)
 	PqzBalanceAll(r PqzBalanceRequest) (PqzBalanceAll, error)
 	PqzInvoiceOffer(chain string, buyer string, invoice IssuedInvoice) (InvoiceOffer, error)
@@ -9312,6 +9995,1841 @@ type ConfidentialInterface interface {
 // Zether and PQZ (spec §9).
 type Confidential struct {
 	ffiObject FfiObject
+}
+
+func (_self *Confidential) PqzAnonAuditExport(req PqzAnonAuditRequest) ([]byte, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []byte {
+			return FfiConverterBytesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(
+			_pointer, FfiConverterPqzAnonAuditRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonAuditImport(req PqzAnonAuditRequest, exported []byte) (PqzAnonAudit, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonAudit {
+			return FfiConverterPqzAnonAuditINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(
+			_pointer, FfiConverterPqzAnonAuditRequestINSTANCE.Lower(req), FfiConverterBytesINSTANCE.Lower(exported)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonAuditScan(req PqzAnonAuditRequest) (PqzAnonAudit, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonAudit {
+			return FfiConverterPqzAnonAuditINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(
+			_pointer, FfiConverterPqzAnonAuditRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonAvailability(chain string, token string) (PqzAnonAvailability, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonAvailability {
+			return FfiConverterPqzAnonAvailabilityINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonCustodyAttest(req PqzAnonCustodyAttest, from **PqzAnonViewKey) (PqzAnonCustodyAttested, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonCustodyAttested {
+			return FfiConverterPqzAnonCustodyAttestedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(
+			_pointer, FfiConverterPqzAnonCustodyAttestINSTANCE.Lower(req), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonCustodyCheck(req PqzAnonCustodyCheck, from **PqzAnonViewKey) (PqzAnonCustody, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonCustody {
+			return FfiConverterPqzAnonCustodyINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(
+			_pointer, FfiConverterPqzAnonCustodyCheckINSTANCE.Lower(req), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDedicationsConfirm(req AnonReceiveRequest, entries []AnonDedication) (PqzAnonVersions, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonVersions {
+			return FfiConverterPqzAnonVersionsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterSequenceAnonDedicationINSTANCE.Lower(entries)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDepositComplete(req PqzAnonScanRequest, depositNo uint64, validUntilBlock uint64, ownAccount *string, ownLink *ConfirmPayerLink) (PqzAnonStepTwo, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonStepTwo {
+			return FfiConverterPqzAnonStepTwoINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterUint64INSTANCE.Lower(depositNo), FfiConverterUint64INSTANCE.Lower(validUntilBlock), FfiConverterOptionalStringINSTANCE.Lower(ownAccount), FfiConverterOptionalConfirmPayerLinkINSTANCE.Lower(ownLink)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDepositHidden(req PqzAnonDepositHidden) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(
+			_pointer, FfiConverterPqzAnonDepositHiddenINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDepositHiddenPropose(req PqzAnonDepositHidden, told bool, from **PqzAnonViewKey) (PqzAnonGroupDepositHidden, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonGroupDepositHidden {
+			return FfiConverterPqzAnonGroupDepositHiddenINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(
+			_pointer, FfiConverterPqzAnonDepositHiddenINSTANCE.Lower(req), FfiConverterBoolINSTANCE.Lower(told), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDepositPublic(req PqzAnonDepositPublic) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(
+			_pointer, FfiConverterPqzAnonDepositPublicINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonDepositPublicPropose(req PqzAnonDepositPublic, told bool, from **PqzAnonViewKey) (PqzAnonGroupDepositPublic, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonGroupDepositPublic {
+			return FfiConverterPqzAnonGroupDepositPublicINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(
+			_pointer, FfiConverterPqzAnonDepositPublicINSTANCE.Lower(req), FfiConverterBoolINSTANCE.Lower(told), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonImportOpening(req PqzAnonScanRequest, opening string) (PqzAnonNote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNote {
+			return FfiConverterPqzAnonNoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(opening)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonLinkProof(req PqzAnonScanRequest, nullifier string) (PqzAnonLinkAgain, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonLinkAgain {
+			return FfiConverterPqzAnonLinkAgainINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(nullifier)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonNotes(req PqzAnonScanRequest) (PqzAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNotes {
+			return FfiConverterPqzAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPayeeTerms(chain string, token string, payee AnonPayee) (AnonPayeeTerms, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonPayeeTerms {
+			return FfiConverterAnonPayeeTermsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(token), FfiConverterAnonPayeeINSTANCE.Lower(payee)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPublishKem(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPublishRequest(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonPublishedRequest(chain string, payee string, token string) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(
+			_pointer, FfiConverterStringINSTANCE.Lower(chain), FfiConverterStringINSTANCE.Lower(payee), FfiConverterStringINSTANCE.Lower(token)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRagequit(req PqzAnonRagequit) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(
+			_pointer, FfiConverterPqzAnonRagequitINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRagequitProve(req PqzAnonRagequitProve) (PqzAnonRagequitHandoff, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonRagequitHandoff {
+			return FfiConverterPqzAnonRagequitHandoffINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(
+			_pointer, FfiConverterPqzAnonRagequitProveINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRagequitSign(req PqzAnonRagequitSign) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(
+			_pointer, FfiConverterPqzAnonRagequitSignINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReceiveNext(req AnonReceiveRequest, group string) (**AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) **AnonReceive {
+			return FfiConverterOptionalAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(group)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReceiveOwed(req AnonReceiveRequest) ([]AnonOwed, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []AnonOwed {
+			return FfiConverterSequenceAnonOwedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReceiveQuote(plan *AnonReceive) (*SubmitQuote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *SubmitQuote {
+			return FfiConverterOptionalSubmitQuoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(
+			_pointer, FfiConverterAnonReceiveINSTANCE.Lower(plan)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReceiveResume(req AnonReceiveRequest, group string) (*AnonReceived, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) *AnonReceived {
+			return FfiConverterOptionalAnonReceivedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(group)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReceiveSubmit(plan *AnonReceive, quote *SubmitQuote, terms []AnonReceiveTerm) (AnonReceived, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) AnonReceived {
+			return FfiConverterAnonReceivedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(
+			_pointer, FfiConverterAnonReceiveINSTANCE.Lower(plan), FfiConverterOptionalSubmitQuoteINSTANCE.Lower(quote), FfiConverterSequenceAnonReceiveTermINSTANCE.Lower(terms)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonReplay(req PqzAnonScanRequest) (PqzAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNotes {
+			return FfiConverterPqzAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRequest(req AnonReceiveRequest) (*AnonReceive, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *AnonReceive {
+			return FfiConverterAnonReceiveINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonRequestAuth(req PqzAnonScanRequest, handoff PqzAnonHandoff) (PqzAnonRequestAuth, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonRequestAuth {
+			return FfiConverterPqzAnonRequestAuthINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonHandoffINSTANCE.Lower(handoff)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonResendOpening(req PqzAnonScanRequest, at PqzAnonNoteId) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterPqzAnonNoteIdINSTANCE.Lower(at)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonScan(req PqzAnonScanRequest) (PqzAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNotes {
+			return FfiConverterPqzAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonTaxConfirm(scan PqzAnonScanRequest, payment string, payee string, confirm string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(scan), FfiConverterStringINSTANCE.Lower(payment), FfiConverterStringINSTANCE.Lower(payee), FfiConverterStringINSTANCE.Lower(confirm)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) PqzAnonTaxContinue(req PqzAnonTaxContinue) (PqzAnonTaxNext, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonTaxNext {
+			return FfiConverterPqzAnonTaxNextINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(
+			_pointer, FfiConverterPqzAnonTaxContinueINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonTaxPay(review *PqzAnonTaxReview, oneDeposit bool) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(
+			_pointer, FfiConverterPqzAnonTaxReviewINSTANCE.Lower(review), FfiConverterBoolINSTANCE.Lower(oneDeposit)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonTaxReread(scan PqzAnonScanRequest, payment string, payee string, feePayee *string) (PqzTaxReread, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzTaxReread {
+			return FfiConverterPqzTaxRereadINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(scan), FfiConverterStringINSTANCE.Lower(payment), FfiConverterStringINSTANCE.Lower(payee), FfiConverterOptionalStringINSTANCE.Lower(feePayee)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonTaxReview(req PqzAnonTaxPay) (*PqzAnonTaxReview, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *PqzAnonTaxReview {
+			return FfiConverterPqzAnonTaxReviewINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(
+			_pointer, FfiConverterPqzAnonTaxPayINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonVersions(req AnonReceiveRequest) (PqzAnonVersions, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonVersions {
+			return FfiConverterPqzAnonVersionsINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(
+			_pointer, FfiConverterAnonReceiveRequestINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewDedicationsConfirm(view *PqzAnonViewKey, entries []AnonDedication) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterSequenceAnonDedicationINSTANCE.Lower(entries)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) PqzAnonViewImportOpening(view *PqzAnonViewKey, token string, opening string) (PqzAnonNote, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNote {
+			return FfiConverterPqzAnonNoteINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(token), FfiConverterStringINSTANCE.Lower(opening)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewKeyCheckConfirm(view *PqzAnonViewKey, check string) error {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) struct{} {
+			C.ffi_scaas_sdk_rust_future_complete_void(handle, status)
+			return struct{}{}
+		},
+		// liftFn
+		func(_ struct{}) struct{} { return struct{}{} },
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(check)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_void(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_void(handle)
+		},
+	)
+
+	if err == nil {
+		return nil
+	}
+
+	return err
+}
+
+func (_self *Confidential) PqzAnonViewKeyExport(scope PqzAnonViewScope, from **PqzAnonViewKey, check string) (*SecretBytes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *SecretBytes {
+			return FfiConverterSecretBytesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(
+			_pointer, FfiConverterPqzAnonViewScopeINSTANCE.Lower(scope), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from), FfiConverterStringINSTANCE.Lower(check)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewKeyImport(bytes *SecretBytes, scope PqzAnonViewScope, told bool) (*PqzAnonViewKey, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *PqzAnonViewKey {
+			return FfiConverterPqzAnonViewKeyINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(
+			_pointer, FfiConverterSecretBytesINSTANCE.Lower(bytes), FfiConverterPqzAnonViewScopeINSTANCE.Lower(scope), FfiConverterBoolINSTANCE.Lower(told)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+// The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+func (_self *Confidential) PqzAnonViewKeyImportNotice(scope PqzAnonViewScope) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	_uniffiRV, _uniffiErr := rustCallWithError[*SdkError](FfiConverterSdkError{}, func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice(
+				_pointer, FfiConverterPqzAnonViewScopeINSTANCE.Lower(scope), _uniffiStatus),
+		}
+	})
+	if _uniffiErr != nil {
+		var _uniffiDefaultValue string
+		return _uniffiDefaultValue, _uniffiErr
+	} else {
+		return FfiConverterStringINSTANCE.Lift(_uniffiRV), nil
+	}
+}
+
+func (_self *Confidential) PqzAnonViewKeyTerms(scope PqzAnonViewScope, from **PqzAnonViewKey) (PqzAnonViewExport, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonViewExport {
+			return FfiConverterPqzAnonViewExportINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(
+			_pointer, FfiConverterPqzAnonViewScopeINSTANCE.Lower(scope), FfiConverterOptionalPqzAnonViewKeyINSTANCE.Lower(from)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewNotes(view *PqzAnonViewKey, token string) (PqzAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNotes {
+			return FfiConverterPqzAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(token)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewRequest(view *PqzAnonViewKey, token string, version uint64, k *uint32, hiddenPayout bool) (string, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) string {
+			return FfiConverterStringINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(token), FfiConverterUint64INSTANCE.Lower(version), FfiConverterOptionalUint32INSTANCE.Lower(k), FfiConverterBoolINSTANCE.Lower(hiddenPayout)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonViewScan(view *PqzAnonViewKey, token string, asp *PqzAnonAspLists) (PqzAnonNotes, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonNotes {
+			return FfiConverterPqzAnonNotesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(
+			_pointer, FfiConverterPqzAnonViewKeyINSTANCE.Lower(view), FfiConverterStringINSTANCE.Lower(token), FfiConverterOptionalPqzAnonAspListsINSTANCE.Lower(asp)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonWithdraw(req PqzAnonWithdraw) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(
+			_pointer, FfiConverterPqzAnonWithdrawINSTANCE.Lower(req)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonWithdrawNext(op string, by *PqzAnonCarrier) (*Prepared, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+			res := C.ffi_scaas_sdk_rust_future_complete_u64(handle, status)
+			return res
+		},
+		// liftFn
+		func(ffi C.uint64_t) *Prepared {
+			return FfiConverterPreparedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(
+			_pointer, FfiConverterStringINSTANCE.Lower(op), FfiConverterOptionalPqzAnonCarrierINSTANCE.Lower(by)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_u64(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_u64(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonWithdrawOwed(req PqzAnonScanRequest, nullifier string, by PqzAnonOwedBy, validBlocks uint64) (PqzAnonOwed, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonOwed {
+			return FfiConverterPqzAnonOwedINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterStringINSTANCE.Lower(nullifier), FfiConverterPqzAnonOwedByINSTANCE.Lower(by), FfiConverterUint64INSTANCE.Lower(validBlocks)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonWithdrawRelayers(req PqzAnonScanRequest, hidden bool) ([]PqzAnonRelayer, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []PqzAnonRelayer {
+			return FfiConverterSequencePqzAnonRelayerINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(
+			_pointer, FfiConverterPqzAnonScanRequestINSTANCE.Lower(req), FfiConverterBoolINSTANCE.Lower(hidden)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAnonWithdrawState(op string) (PqzAnonWithdrawState, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAnonWithdrawState {
+			return FfiConverterPqzAnonWithdrawStateINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(
+			_pointer, FfiConverterStringINSTANCE.Lower(op)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+
+func (_self *Confidential) PqzAuditRead(r PqzAuditReadRequest) (PqzAuditRead, error) {
+	_pointer := _self.ffiObject.incrementPointer("*Confidential")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) PqzAuditRead {
+			return FfiConverterPqzAuditReadINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(
+			_pointer, FfiConverterPqzAuditReadRequestINSTANCE.Lower(r)),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
 }
 
 func (_self *Confidential) PqzBalance(r PqzBalanceRequest) (PqzBalance, error) {
@@ -15313,8 +17831,217 @@ func (_ FfiDestroyerOp) Destroy(value *Op) {
 	value.Destroy()
 }
 
+// A link found and shown, nothing of it proved (opaque, of this process).
+type PqzAnonLinkReviewInterface interface {
+	// What the item is and what handing it over shows, for the confirmation before the proof.
+	Fields() []ReviewField
+	// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+	Prove() ([]byte, error)
+}
+
+// A link found and shown, nothing of it proved (opaque, of this process).
+type PqzAnonLinkReview struct {
+	ffiObject FfiObject
+}
+
+// What the item is and what handing it over shows, for the confirmation before the proof.
+func (_self *PqzAnonLinkReview) Fields() []ReviewField {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonLinkReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceReviewFieldINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+func (_self *PqzAnonLinkReview) Prove() ([]byte, error) {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonLinkReview")
+	defer _self.ffiObject.decrementPointer()
+	res, err := uniffiRustCallAsync[*SdkError](
+		FfiConverterSdkErrorINSTANCE,
+		// completeFn
+		func(handle C.uint64_t, status *C.RustCallStatus) RustBufferI {
+			res := C.ffi_scaas_sdk_rust_future_complete_rust_buffer(handle, status)
+			return GoRustBuffer{
+				inner: res,
+			}
+		},
+		// liftFn
+		func(ffi RustBufferI) []byte {
+			return FfiConverterBytesINSTANCE.Lift(ffi)
+		},
+		C.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(
+			_pointer),
+		// pollFn
+		func(handle C.uint64_t, continuation C.UniffiRustFutureContinuationCallback, data C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_poll_rust_buffer(handle, continuation, data)
+		},
+		// freeFn
+		func(handle C.uint64_t) {
+			C.ffi_scaas_sdk_rust_future_free_rust_buffer(handle)
+		},
+	)
+
+	if err == nil {
+		return res, nil
+	}
+
+	return res, err
+}
+func (object *PqzAnonLinkReview) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterPqzAnonLinkReview struct{}
+
+var FfiConverterPqzAnonLinkReviewINSTANCE = FfiConverterPqzAnonLinkReview{}
+
+func (c FfiConverterPqzAnonLinkReview) Lift(handle C.uint64_t) *PqzAnonLinkReview {
+	result := &PqzAnonLinkReview{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_pqzanonlinkreview(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*PqzAnonLinkReview).Destroy)
+	return result
+}
+
+func (c FfiConverterPqzAnonLinkReview) Read(reader io.Reader) *PqzAnonLinkReview {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterPqzAnonLinkReview) Lower(value *PqzAnonLinkReview) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*PqzAnonLinkReview")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterPqzAnonLinkReview) Write(writer io.Writer, value *PqzAnonLinkReview) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalPqzAnonLinkReview(handle uint64) *PqzAnonLinkReview {
+	return FfiConverterPqzAnonLinkReviewINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalPqzAnonLinkReview(value *PqzAnonLinkReview) uint64 {
+	return uint64(FfiConverterPqzAnonLinkReviewINSTANCE.Lower(value))
+}
+
+type FfiDestroyerPqzAnonLinkReview struct{}
+
+func (_ FfiDestroyerPqzAnonLinkReview) Destroy(value *PqzAnonLinkReview) {
+	value.Destroy()
+}
+
+// A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+type PqzAnonTaxReviewInterface interface {
+	// Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+	Fields() []ReviewField
+	// Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+	OneDeposit() bool
+}
+
+// A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+type PqzAnonTaxReview struct {
+	ffiObject FfiObject
+}
+
+// Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+func (_self *PqzAnonTaxReview) Fields() []ReviewField {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonTaxReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterSequenceReviewFieldINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+func (_self *PqzAnonTaxReview) OneDeposit() bool {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonTaxReview")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterBoolINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) C.int8_t {
+		return C.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit(
+			_pointer, _uniffiStatus)
+	}))
+}
+func (object *PqzAnonTaxReview) Destroy() {
+	runtime.SetFinalizer(object, nil)
+	object.ffiObject.destroy()
+}
+
+type FfiConverterPqzAnonTaxReview struct{}
+
+var FfiConverterPqzAnonTaxReviewINSTANCE = FfiConverterPqzAnonTaxReview{}
+
+func (c FfiConverterPqzAnonTaxReview) Lift(handle C.uint64_t) *PqzAnonTaxReview {
+	result := &PqzAnonTaxReview{
+		newFfiObject(
+			handle,
+			func(handle C.uint64_t, status *C.RustCallStatus) C.uint64_t {
+				return C.uniffi_scaas_sdk_fn_clone_pqzanontaxreview(handle, status)
+			},
+			func(handle C.uint64_t, status *C.RustCallStatus) {
+				C.uniffi_scaas_sdk_fn_free_pqzanontaxreview(handle, status)
+			},
+		),
+	}
+	runtime.SetFinalizer(result, (*PqzAnonTaxReview).Destroy)
+	return result
+}
+
+func (c FfiConverterPqzAnonTaxReview) Read(reader io.Reader) *PqzAnonTaxReview {
+	return c.Lift(C.uint64_t(readUint64(reader)))
+}
+
+func (c FfiConverterPqzAnonTaxReview) Lower(value *PqzAnonTaxReview) C.uint64_t {
+	// TODO: this is bad - all synchronization from ObjectRuntime.go is discarded here,
+	// because the handle will be decremented immediately after this function returns,
+	// and someone will be left holding onto a non-locked handle.
+	handle := value.ffiObject.incrementPointer("*PqzAnonTaxReview")
+	defer value.ffiObject.decrementPointer()
+	return handle
+}
+
+func (c FfiConverterPqzAnonTaxReview) Write(writer io.Writer, value *PqzAnonTaxReview) {
+	writeUint64(writer, uint64(c.Lower(value)))
+}
+
+func LiftFromExternalPqzAnonTaxReview(handle uint64) *PqzAnonTaxReview {
+	return FfiConverterPqzAnonTaxReviewINSTANCE.Lift(C.uint64_t(handle))
+}
+
+func LowerToExternalPqzAnonTaxReview(value *PqzAnonTaxReview) uint64 {
+	return uint64(FfiConverterPqzAnonTaxReviewINSTANCE.Lower(value))
+}
+
+type FfiDestroyerPqzAnonTaxReview struct{}
+
+func (_ FfiDestroyerPqzAnonTaxReview) Destroy(value *PqzAnonTaxReview) {
+	value.Destroy()
+}
+
 // An imported view handle (opaque, of this process).
 type PqzAnonViewKeyInterface interface {
+	Scope() PqzAnonViewScope
+	// What the import shows, the `check` to compare with the exporting device among it.
+	Shown() PqzAnonViewImport
 }
 
 // An imported view handle (opaque, of this process).
@@ -15322,6 +18049,28 @@ type PqzAnonViewKey struct {
 	ffiObject FfiObject
 }
 
+func (_self *PqzAnonViewKey) Scope() PqzAnonViewScope {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonViewKey")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterPqzAnonViewScopeINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
+
+// What the import shows, the `check` to compare with the exporting device among it.
+func (_self *PqzAnonViewKey) Shown() PqzAnonViewImport {
+	_pointer := _self.ffiObject.incrementPointer("*PqzAnonViewKey")
+	defer _self.ffiObject.decrementPointer()
+	return FfiConverterPqzAnonViewImportINSTANCE.Lift(rustCall(func(_uniffiStatus *C.RustCallStatus) RustBufferI {
+		return GoRustBuffer{
+			inner: C.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(
+				_pointer, _uniffiStatus),
+		}
+	}))
+}
 func (object *PqzAnonViewKey) Destroy() {
 	runtime.SetFinalizer(object, nil)
 	object.ffiObject.destroy()
@@ -26732,18 +29481,104 @@ func (_ FfiDestroyerPqzAnonAspLists) Destroy(value PqzAnonAspLists) {
 	value.Destroy()
 }
 
+// One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+type PqzAnonAttempt struct {
+	// the operation id its `submit` answered
+	Op string
+	// the contract function: the first spend's, `mtxPoolWithdrawStepB` or `mtxPoolLink`
+	Entry string
+	// by a chain fact alone: whatever its relayer answers, it may land until its last block
+	State OpState
+	// `0x` + 40 hex; none: a continuation anyone may send
+	Relayer         *string
+	Fee             string
+	ValidUntilBlock *uint64
+	// what its gateway reports of the job, its words: a hint that ends nothing
+	Job       *string
+	JobReason *string
+	// the payout and the change a first spend was confirmed with; none while the wallet that keeps them is not open
+	Amount *string
+	Change *string
+}
+
+func (r *PqzAnonAttempt) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Op)
+	FfiDestroyerString{}.Destroy(r.Entry)
+	FfiDestroyerOpState{}.Destroy(r.State)
+	FfiDestroyerOptionalString{}.Destroy(r.Relayer)
+	FfiDestroyerString{}.Destroy(r.Fee)
+	FfiDestroyerOptionalUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerOptionalString{}.Destroy(r.Job)
+	FfiDestroyerOptionalString{}.Destroy(r.JobReason)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+}
+
+type FfiConverterPqzAnonAttempt struct{}
+
+var FfiConverterPqzAnonAttemptINSTANCE = FfiConverterPqzAnonAttempt{}
+
+func (c FfiConverterPqzAnonAttempt) Lift(rb RustBufferI) PqzAnonAttempt {
+	return LiftFromRustBuffer[PqzAnonAttempt](c, rb)
+}
+
+func (c FfiConverterPqzAnonAttempt) Read(reader io.Reader) PqzAnonAttempt {
+	return PqzAnonAttempt{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOpStateINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonAttempt) Lower(value PqzAnonAttempt) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonAttempt](c, value)
+}
+
+func (c FfiConverterPqzAnonAttempt) LowerExternal(value PqzAnonAttempt) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonAttempt](c, value))
+}
+
+func (c FfiConverterPqzAnonAttempt) Write(writer io.Writer, value PqzAnonAttempt) {
+	FfiConverterStringINSTANCE.Write(writer, value.Op)
+	FfiConverterStringINSTANCE.Write(writer, value.Entry)
+	FfiConverterOpStateINSTANCE.Write(writer, value.State)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Relayer)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Job)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.JobReason)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+}
+
+type FfiDestroyerPqzAnonAttempt struct{}
+
+func (_ FfiDestroyerPqzAnonAttempt) Destroy(value PqzAnonAttempt) {
+	value.Destroy()
+}
+
 // What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
 type PqzAnonAudit struct {
 	// the final block the pages were read at
 	Block    uint64
 	Deposits []PqzAnonAuditDeposit
 	Spends   []PqzAnonAuditSpend
+	// what the key this audit used is exposed to, where the caller had to accept it
+	KeyExposure *string
 }
 
 func (r *PqzAnonAudit) Destroy() {
 	FfiDestroyerUint64{}.Destroy(r.Block)
 	FfiDestroyerSequencePqzAnonAuditDeposit{}.Destroy(r.Deposits)
 	FfiDestroyerSequencePqzAnonAuditSpend{}.Destroy(r.Spends)
+	FfiDestroyerOptionalString{}.Destroy(r.KeyExposure)
 }
 
 type FfiConverterPqzAnonAudit struct{}
@@ -26759,6 +29594,7 @@ func (c FfiConverterPqzAnonAudit) Read(reader io.Reader) PqzAnonAudit {
 		FfiConverterUint64INSTANCE.Read(reader),
 		FfiConverterSequencePqzAnonAuditDepositINSTANCE.Read(reader),
 		FfiConverterSequencePqzAnonAuditSpendINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
 	}
 }
 
@@ -26774,6 +29610,7 @@ func (c FfiConverterPqzAnonAudit) Write(writer io.Writer, value PqzAnonAudit) {
 	FfiConverterUint64INSTANCE.Write(writer, value.Block)
 	FfiConverterSequencePqzAnonAuditDepositINSTANCE.Write(writer, value.Deposits)
 	FfiConverterSequencePqzAnonAuditSpendINSTANCE.Write(writer, value.Spends)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.KeyExposure)
 }
 
 type FfiDestroyerPqzAnonAudit struct{}
@@ -26848,7 +29685,8 @@ func (_ FfiDestroyerPqzAnonAuditDeposit) Destroy(value PqzAnonAuditDeposit) {
 
 // The auditor's read of one pool.
 type PqzAnonAuditRequest struct {
-	// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+	// the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+	// `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
 	Signer KeyRef
 	Chain  string
 	// `0x` + 40 hex
@@ -26856,6 +29694,10 @@ type PqzAnonAuditRequest struct {
 	// on an `OFFCHAIN` token: the block its link transactions are looked for from, the token's first one, or a later one where
 	// the evidence of every link before it is kept
 	FromBlock uint64
+	// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+	// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+	// nothing on another token
+	AcceptTokenKeyExposure bool
 }
 
 func (r *PqzAnonAuditRequest) Destroy() {
@@ -26863,6 +29705,7 @@ func (r *PqzAnonAuditRequest) Destroy() {
 	FfiDestroyerString{}.Destroy(r.Chain)
 	FfiDestroyerString{}.Destroy(r.Token)
 	FfiDestroyerUint64{}.Destroy(r.FromBlock)
+	FfiDestroyerBool{}.Destroy(r.AcceptTokenKeyExposure)
 }
 
 type FfiConverterPqzAnonAuditRequest struct{}
@@ -26879,6 +29722,7 @@ func (c FfiConverterPqzAnonAuditRequest) Read(reader io.Reader) PqzAnonAuditRequ
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterStringINSTANCE.Read(reader),
 		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
 	}
 }
 
@@ -26895,6 +29739,7 @@ func (c FfiConverterPqzAnonAuditRequest) Write(writer io.Writer, value PqzAnonAu
 	FfiConverterStringINSTANCE.Write(writer, value.Chain)
 	FfiConverterStringINSTANCE.Write(writer, value.Token)
 	FfiConverterUint64INSTANCE.Write(writer, value.FromBlock)
+	FfiConverterBoolINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
 }
 
 type FfiDestroyerPqzAnonAuditRequest struct{}
@@ -26965,6 +29810,818 @@ func (c FfiConverterPqzAnonAuditSpend) Write(writer io.Writer, value PqzAnonAudi
 type FfiDestroyerPqzAnonAuditSpend struct{}
 
 func (_ FfiDestroyerPqzAnonAuditSpend) Destroy(value PqzAnonAuditSpend) {
+	value.Destroy()
+}
+
+// What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+type PqzAnonAvailability struct {
+	Available bool
+	// the continuation that does not fit
+	Entry *string
+	// where a verdict is what does not fit: the most signers of the verifier's dearest kind that do; 0: none
+	Quorum *uint16
+	// no signer list the token accepts is reached from this configuration
+	Unreached bool
+}
+
+func (r *PqzAnonAvailability) Destroy() {
+	FfiDestroyerBool{}.Destroy(r.Available)
+	FfiDestroyerOptionalString{}.Destroy(r.Entry)
+	FfiDestroyerOptionalUint16{}.Destroy(r.Quorum)
+	FfiDestroyerBool{}.Destroy(r.Unreached)
+}
+
+type FfiConverterPqzAnonAvailability struct{}
+
+var FfiConverterPqzAnonAvailabilityINSTANCE = FfiConverterPqzAnonAvailability{}
+
+func (c FfiConverterPqzAnonAvailability) Lift(rb RustBufferI) PqzAnonAvailability {
+	return LiftFromRustBuffer[PqzAnonAvailability](c, rb)
+}
+
+func (c FfiConverterPqzAnonAvailability) Read(reader io.Reader) PqzAnonAvailability {
+	return PqzAnonAvailability{
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint16INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonAvailability) Lower(value PqzAnonAvailability) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonAvailability](c, value)
+}
+
+func (c FfiConverterPqzAnonAvailability) LowerExternal(value PqzAnonAvailability) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonAvailability](c, value))
+}
+
+func (c FfiConverterPqzAnonAvailability) Write(writer io.Writer, value PqzAnonAvailability) {
+	FfiConverterBoolINSTANCE.Write(writer, value.Available)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Entry)
+	FfiConverterOptionalUint16INSTANCE.Write(writer, value.Quorum)
+	FfiConverterBoolINSTANCE.Write(writer, value.Unreached)
+}
+
+type FfiDestroyerPqzAnonAvailability struct{}
+
+func (_ FfiDestroyerPqzAnonAvailability) Destroy(value PqzAnonAvailability) {
+	value.Destroy()
+}
+
+// What a cosigner is shown before it approves.
+type PqzAnonCustody struct {
+	Role uint8
+	// `None`: the version's member is not verified, and nothing is approved by default
+	Member *string
+	// of a deposit: the payee the member attested; none: the group itself
+	Payee     *string
+	Spends    PqzAnonCustodian
+	Recovers  PqzAnonCustodian
+	Ragequits PqzAnonCustodian
+}
+
+func (r *PqzAnonCustody) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.Role)
+	FfiDestroyerOptionalString{}.Destroy(r.Member)
+	FfiDestroyerOptionalString{}.Destroy(r.Payee)
+	FfiDestroyerPqzAnonCustodian{}.Destroy(r.Spends)
+	FfiDestroyerPqzAnonCustodian{}.Destroy(r.Recovers)
+	FfiDestroyerPqzAnonCustodian{}.Destroy(r.Ragequits)
+}
+
+type FfiConverterPqzAnonCustody struct{}
+
+var FfiConverterPqzAnonCustodyINSTANCE = FfiConverterPqzAnonCustody{}
+
+func (c FfiConverterPqzAnonCustody) Lift(rb RustBufferI) PqzAnonCustody {
+	return LiftFromRustBuffer[PqzAnonCustody](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustody) Read(reader io.Reader) PqzAnonCustody {
+	return PqzAnonCustody{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodianINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodianINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodianINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonCustody) Lower(value PqzAnonCustody) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustody](c, value)
+}
+
+func (c FfiConverterPqzAnonCustody) LowerExternal(value PqzAnonCustody) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustody](c, value))
+}
+
+func (c FfiConverterPqzAnonCustody) Write(writer io.Writer, value PqzAnonCustody) {
+	FfiConverterUint8INSTANCE.Write(writer, value.Role)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Member)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterPqzAnonCustodianINSTANCE.Write(writer, value.Spends)
+	FfiConverterPqzAnonCustodianINSTANCE.Write(writer, value.Recovers)
+	FfiConverterPqzAnonCustodianINSTANCE.Write(writer, value.Ragequits)
+}
+
+type FfiDestroyerPqzAnonCustody struct{}
+
+func (_ FfiDestroyerPqzAnonCustody) Destroy(value PqzAnonCustody) {
+	value.Destroy()
+}
+
+// `pqz_anon_custody_attest`.
+type PqzAnonCustodyAttest struct {
+	// the open set that built the record
+	Seed string
+	// the member's own key: a UA's or a native EVM one, of the same seed
+	Key    KeyRef
+	Chain  string
+	Token  string
+	Msig   string
+	Record PqzAnonCustodyRecord
+	// none: the fields are shown and nothing is signed; else what that answer's `shown` said and the member approved
+	Confirmed *string
+}
+
+func (r *PqzAnonCustodyAttest) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerPqzAnonCustodyRecord{}.Destroy(r.Record)
+	FfiDestroyerOptionalString{}.Destroy(r.Confirmed)
+}
+
+type FfiConverterPqzAnonCustodyAttest struct{}
+
+var FfiConverterPqzAnonCustodyAttestINSTANCE = FfiConverterPqzAnonCustodyAttest{}
+
+func (c FfiConverterPqzAnonCustodyAttest) Lift(rb RustBufferI) PqzAnonCustodyAttest {
+	return LiftFromRustBuffer[PqzAnonCustodyAttest](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodyAttest) Read(reader io.Reader) PqzAnonCustodyAttest {
+	return PqzAnonCustodyAttest{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodyRecordINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonCustodyAttest) Lower(value PqzAnonCustodyAttest) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodyAttest](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodyAttest) LowerExternal(value PqzAnonCustodyAttest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodyAttest](c, value))
+}
+
+func (c FfiConverterPqzAnonCustodyAttest) Write(writer io.Writer, value PqzAnonCustodyAttest) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterPqzAnonCustodyRecordINSTANCE.Write(writer, value.Record)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Confirmed)
+}
+
+type FfiDestroyerPqzAnonCustodyAttest struct{}
+
+func (_ FfiDestroyerPqzAnonCustodyAttest) Destroy(value PqzAnonCustodyAttest) {
+	value.Destroy()
+}
+
+// `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+type PqzAnonCustodyAttestation struct {
+	Msig         string
+	Member       string
+	Role         uint8
+	RecordDigest string
+	Signature    string
+}
+
+func (r *PqzAnonCustodyAttestation) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerString{}.Destroy(r.Member)
+	FfiDestroyerUint8{}.Destroy(r.Role)
+	FfiDestroyerString{}.Destroy(r.RecordDigest)
+	FfiDestroyerString{}.Destroy(r.Signature)
+}
+
+type FfiConverterPqzAnonCustodyAttestation struct{}
+
+var FfiConverterPqzAnonCustodyAttestationINSTANCE = FfiConverterPqzAnonCustodyAttestation{}
+
+func (c FfiConverterPqzAnonCustodyAttestation) Lift(rb RustBufferI) PqzAnonCustodyAttestation {
+	return LiftFromRustBuffer[PqzAnonCustodyAttestation](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodyAttestation) Read(reader io.Reader) PqzAnonCustodyAttestation {
+	return PqzAnonCustodyAttestation{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonCustodyAttestation) Lower(value PqzAnonCustodyAttestation) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodyAttestation](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodyAttestation) LowerExternal(value PqzAnonCustodyAttestation) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodyAttestation](c, value))
+}
+
+func (c FfiConverterPqzAnonCustodyAttestation) Write(writer io.Writer, value PqzAnonCustodyAttestation) {
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterStringINSTANCE.Write(writer, value.Member)
+	FfiConverterUint8INSTANCE.Write(writer, value.Role)
+	FfiConverterStringINSTANCE.Write(writer, value.RecordDigest)
+	FfiConverterStringINSTANCE.Write(writer, value.Signature)
+}
+
+type FfiDestroyerPqzAnonCustodyAttestation struct{}
+
+func (_ FfiDestroyerPqzAnonCustodyAttestation) Destroy(value PqzAnonCustodyAttestation) {
+	value.Destroy()
+}
+
+// What [`Confidential::pqz_anon_custody_attest`] answers.
+type PqzAnonCustodyAttested struct {
+	// JSON text `{msig, member, role, payee, record}`, `record` the decoded fields this seed rebuilt
+	Shown string
+	// once `confirmed` was that text
+	Attestation *PqzAnonCustodyAttestation
+}
+
+func (r *PqzAnonCustodyAttested) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Shown)
+	FfiDestroyerOptionalPqzAnonCustodyAttestation{}.Destroy(r.Attestation)
+}
+
+type FfiConverterPqzAnonCustodyAttested struct{}
+
+var FfiConverterPqzAnonCustodyAttestedINSTANCE = FfiConverterPqzAnonCustodyAttested{}
+
+func (c FfiConverterPqzAnonCustodyAttested) Lift(rb RustBufferI) PqzAnonCustodyAttested {
+	return LiftFromRustBuffer[PqzAnonCustodyAttested](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodyAttested) Read(reader io.Reader) PqzAnonCustodyAttested {
+	return PqzAnonCustodyAttested{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonCustodyAttested) Lower(value PqzAnonCustodyAttested) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodyAttested](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodyAttested) LowerExternal(value PqzAnonCustodyAttested) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodyAttested](c, value))
+}
+
+func (c FfiConverterPqzAnonCustodyAttested) Write(writer io.Writer, value PqzAnonCustodyAttested) {
+	FfiConverterStringINSTANCE.Write(writer, value.Shown)
+	FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+}
+
+type FfiDestroyerPqzAnonCustodyAttested struct{}
+
+func (_ FfiDestroyerPqzAnonCustodyAttested) Destroy(value PqzAnonCustodyAttested) {
+	value.Destroy()
+}
+
+// `pqz_anon_custody_check`.
+type PqzAnonCustodyCheck struct {
+	Seed  string
+	Chain string
+	Token string
+	Msig  string
+	// the record this device is asked to approve, a deposit with the payee it is shown
+	Record      PqzAnonCustodyRecord
+	Attestation PqzAnonCustodyAttestation
+	// of a payment KEM version alone: this cosigner approves it, so the attestation is kept, sealed: what a later published
+	// request of the version is held to
+	Approve bool
+}
+
+func (r *PqzAnonCustodyCheck) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Msig)
+	FfiDestroyerPqzAnonCustodyRecord{}.Destroy(r.Record)
+	FfiDestroyerPqzAnonCustodyAttestation{}.Destroy(r.Attestation)
+	FfiDestroyerBool{}.Destroy(r.Approve)
+}
+
+type FfiConverterPqzAnonCustodyCheck struct{}
+
+var FfiConverterPqzAnonCustodyCheckINSTANCE = FfiConverterPqzAnonCustodyCheck{}
+
+func (c FfiConverterPqzAnonCustodyCheck) Lift(rb RustBufferI) PqzAnonCustodyCheck {
+	return LiftFromRustBuffer[PqzAnonCustodyCheck](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodyCheck) Read(reader io.Reader) PqzAnonCustodyCheck {
+	return PqzAnonCustodyCheck{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodyRecordINSTANCE.Read(reader),
+		FfiConverterPqzAnonCustodyAttestationINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonCustodyCheck) Lower(value PqzAnonCustodyCheck) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodyCheck](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodyCheck) LowerExternal(value PqzAnonCustodyCheck) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodyCheck](c, value))
+}
+
+func (c FfiConverterPqzAnonCustodyCheck) Write(writer io.Writer, value PqzAnonCustodyCheck) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Msig)
+	FfiConverterPqzAnonCustodyRecordINSTANCE.Write(writer, value.Record)
+	FfiConverterPqzAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+	FfiConverterBoolINSTANCE.Write(writer, value.Approve)
+}
+
+type FfiDestroyerPqzAnonCustodyCheck struct{}
+
+func (_ FfiDestroyerPqzAnonCustodyCheck) Destroy(value PqzAnonCustodyCheck) {
+	value.Destroy()
+}
+
+// A deposit's delivery, as the entry carries it.
+type PqzAnonDelivery struct {
+	KemScheme   uint8
+	KemCt       string
+	SealedNote  string
+	CreatorMemo string
+}
+
+func (r *PqzAnonDelivery) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.KemScheme)
+	FfiDestroyerString{}.Destroy(r.KemCt)
+	FfiDestroyerString{}.Destroy(r.SealedNote)
+	FfiDestroyerString{}.Destroy(r.CreatorMemo)
+}
+
+type FfiConverterPqzAnonDelivery struct{}
+
+var FfiConverterPqzAnonDeliveryINSTANCE = FfiConverterPqzAnonDelivery{}
+
+func (c FfiConverterPqzAnonDelivery) Lift(rb RustBufferI) PqzAnonDelivery {
+	return LiftFromRustBuffer[PqzAnonDelivery](c, rb)
+}
+
+func (c FfiConverterPqzAnonDelivery) Read(reader io.Reader) PqzAnonDelivery {
+	return PqzAnonDelivery{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonDelivery) Lower(value PqzAnonDelivery) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonDelivery](c, value)
+}
+
+func (c FfiConverterPqzAnonDelivery) LowerExternal(value PqzAnonDelivery) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonDelivery](c, value))
+}
+
+func (c FfiConverterPqzAnonDelivery) Write(writer io.Writer, value PqzAnonDelivery) {
+	FfiConverterUint8INSTANCE.Write(writer, value.KemScheme)
+	FfiConverterStringINSTANCE.Write(writer, value.KemCt)
+	FfiConverterStringINSTANCE.Write(writer, value.SealedNote)
+	FfiConverterStringINSTANCE.Write(writer, value.CreatorMemo)
+}
+
+type FfiDestroyerPqzAnonDelivery struct{}
+
+func (_ FfiDestroyerPqzAnonDelivery) Destroy(value PqzAnonDelivery) {
+	value.Destroy()
+}
+
+// `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+type PqzAnonDepositHidden struct {
+	// the open set whose pool keys the note is of
+	Seed string
+	// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+	Key        KeyRef
+	KeyVersion uint64
+	Chain      string
+	Token      string
+	Amount     string
+	// none: a deposit for oneself
+	Payee *AnonPayee
+	// the payee's terms the person confirmed; with a payee alone
+	Confirmed *AnonPayeeTerms
+	// the nonce batch of the depositor's UA; none: 0
+	Batch           *string
+	ValidUntilBlock uint64
+	Envelope        Envelope
+	// the user's own native account, a path only of the steps `own_steps` names
+	Payer *KeyRef
+	// which of the deposit's two transactions the person chose `payer` to send, in place of a gateway (PQP-0093 "The own account"). Of
+	// step 2 it counts as a path only where its quote passes both caps, and sends it on a new choice in
+	// [`Confidential::pqz_anon_deposit_complete`]. None: `payer` is no path
+	OwnSteps *PqzAnonOwnSteps
+	// the confirmation that names that account, beside `own_steps`
+	OwnLink *ConfirmPayerLink
+	// the app hands step 2 to a job-API submitter
+	Submitter bool
+	// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_hidden_propose`])
+	Group *PqzAnonGroupDepositHidden
+	// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+	Attestation *PqzAnonCustodyAttestation
+}
+
+func (r *PqzAnonDepositHidden) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Batch)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+	FfiDestroyerOptionalKeyRef{}.Destroy(r.Payer)
+	FfiDestroyerOptionalPqzAnonOwnSteps{}.Destroy(r.OwnSteps)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+	FfiDestroyerBool{}.Destroy(r.Submitter)
+	FfiDestroyerOptionalPqzAnonGroupDepositHidden{}.Destroy(r.Group)
+	FfiDestroyerOptionalPqzAnonCustodyAttestation{}.Destroy(r.Attestation)
+}
+
+type FfiConverterPqzAnonDepositHidden struct{}
+
+var FfiConverterPqzAnonDepositHiddenINSTANCE = FfiConverterPqzAnonDepositHidden{}
+
+func (c FfiConverterPqzAnonDepositHidden) Lift(rb RustBufferI) PqzAnonDepositHidden {
+	return LiftFromRustBuffer[PqzAnonDepositHidden](c, rb)
+}
+
+func (c FfiConverterPqzAnonDepositHidden) Read(reader io.Reader) PqzAnonDepositHidden {
+	return PqzAnonDepositHidden{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+		FfiConverterOptionalKeyRefINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonOwnStepsINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonGroupDepositHiddenINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonDepositHidden) Lower(value PqzAnonDepositHidden) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonDepositHidden](c, value)
+}
+
+func (c FfiConverterPqzAnonDepositHidden) LowerExternal(value PqzAnonDepositHidden) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonDepositHidden](c, value))
+}
+
+func (c FfiConverterPqzAnonDepositHidden) Write(writer io.Writer, value PqzAnonDepositHidden) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+	FfiConverterOptionalKeyRefINSTANCE.Write(writer, value.Payer)
+	FfiConverterOptionalPqzAnonOwnStepsINSTANCE.Write(writer, value.OwnSteps)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+	FfiConverterBoolINSTANCE.Write(writer, value.Submitter)
+	FfiConverterOptionalPqzAnonGroupDepositHiddenINSTANCE.Write(writer, value.Group)
+	FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+}
+
+type FfiDestroyerPqzAnonDepositHidden struct{}
+
+func (_ FfiDestroyerPqzAnonDepositHidden) Destroy(value PqzAnonDepositHidden) {
+	value.Destroy()
+}
+
+// `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+type PqzAnonDepositPublic struct {
+	// the open set whose pool keys the note is of
+	Seed string
+	// the depositor's key: a UA's own, or an `msig` that may hold a PQZ key
+	Key          KeyRef
+	Chain        string
+	Token        string
+	Denomination string
+	// none: a deposit for oneself
+	Payee *AnonPayee
+	// the payee's terms the person confirmed; with a payee alone
+	Confirmed *AnonPayeeTerms
+	// the nonce batch of the depositor's UA; none: 0
+	Batch           *string
+	ValidUntilBlock uint64
+	// of an `msig`: what its building member's wallet made ([`Confidential::pqz_anon_deposit_public_propose`])
+	Group *PqzAnonGroupDepositPublic
+	// of an `msig`: that member's attestation of this deposit ([`Confidential::pqz_anon_custody_attest`])
+	Attestation *PqzAnonCustodyAttestation
+}
+
+func (r *PqzAnonDepositPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Seed)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Denomination)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Batch)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerOptionalPqzAnonGroupDepositPublic{}.Destroy(r.Group)
+	FfiDestroyerOptionalPqzAnonCustodyAttestation{}.Destroy(r.Attestation)
+}
+
+type FfiConverterPqzAnonDepositPublic struct{}
+
+var FfiConverterPqzAnonDepositPublicINSTANCE = FfiConverterPqzAnonDepositPublic{}
+
+func (c FfiConverterPqzAnonDepositPublic) Lift(rb RustBufferI) PqzAnonDepositPublic {
+	return LiftFromRustBuffer[PqzAnonDepositPublic](c, rb)
+}
+
+func (c FfiConverterPqzAnonDepositPublic) Read(reader io.Reader) PqzAnonDepositPublic {
+	return PqzAnonDepositPublic{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonGroupDepositPublicINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonDepositPublic) Lower(value PqzAnonDepositPublic) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonDepositPublic](c, value)
+}
+
+func (c FfiConverterPqzAnonDepositPublic) LowerExternal(value PqzAnonDepositPublic) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonDepositPublic](c, value))
+}
+
+func (c FfiConverterPqzAnonDepositPublic) Write(writer io.Writer, value PqzAnonDepositPublic) {
+	FfiConverterStringINSTANCE.Write(writer, value.Seed)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Denomination)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterOptionalPqzAnonGroupDepositPublicINSTANCE.Write(writer, value.Group)
+	FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE.Write(writer, value.Attestation)
+}
+
+type FfiDestroyerPqzAnonDepositPublic struct{}
+
+func (_ FfiDestroyerPqzAnonDepositPublic) Destroy(value PqzAnonDepositPublic) {
+	value.Destroy()
+}
+
+// `pqz_anon_exclude`: a deposit taken out of the association set, for good.
+type PqzAnonExclude struct {
+	// the holder of `FREEZE` on the token: an `msig` UA by its slots or another UA's key, by the router; a native EVM key,
+	// which sends the call itself
+	Key       KeyRef
+	Chain     string
+	Token     string
+	DepositNo uint64
+	// the issuer's own case reference, `0x` + 64 hex, not zero
+	Reference string
+	// the router's lane, decimal; of no use to a native holder, as is `envelope`
+	Batch string
+	// no fee: `fee` is 0
+	Envelope Envelope
+}
+
+func (r *PqzAnonExclude) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerUint64{}.Destroy(r.DepositNo)
+	FfiDestroyerString{}.Destroy(r.Reference)
+	FfiDestroyerString{}.Destroy(r.Batch)
+	FfiDestroyerEnvelope{}.Destroy(r.Envelope)
+}
+
+type FfiConverterPqzAnonExclude struct{}
+
+var FfiConverterPqzAnonExcludeINSTANCE = FfiConverterPqzAnonExclude{}
+
+func (c FfiConverterPqzAnonExclude) Lift(rb RustBufferI) PqzAnonExclude {
+	return LiftFromRustBuffer[PqzAnonExclude](c, rb)
+}
+
+func (c FfiConverterPqzAnonExclude) Read(reader io.Reader) PqzAnonExclude {
+	return PqzAnonExclude{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterEnvelopeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonExclude) Lower(value PqzAnonExclude) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonExclude](c, value)
+}
+
+func (c FfiConverterPqzAnonExclude) LowerExternal(value PqzAnonExclude) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonExclude](c, value))
+}
+
+func (c FfiConverterPqzAnonExclude) Write(writer io.Writer, value PqzAnonExclude) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterUint64INSTANCE.Write(writer, value.DepositNo)
+	FfiConverterStringINSTANCE.Write(writer, value.Reference)
+	FfiConverterStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterEnvelopeINSTANCE.Write(writer, value.Envelope)
+}
+
+type FfiDestroyerPqzAnonExclude struct{}
+
+func (_ FfiDestroyerPqzAnonExclude) Destroy(value PqzAnonExclude) {
+	value.Destroy()
+}
+
+// What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+type PqzAnonGroupDepositHidden struct {
+	// the nonce of the `msig` on the request's batch, decimal
+	Nonce string
+	// the debit's statement and its proof
+	Statement string
+	Proof     string
+	OwnTag    string
+	// the salt and the sealed memo; empty where the token's disclosure is by a bundle
+	Memo string
+	// `0x` + 128 hex
+	Commitment string
+	Delivery   PqzAnonDelivery
+}
+
+func (r *PqzAnonGroupDepositHidden) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Nonce)
+	FfiDestroyerString{}.Destroy(r.Statement)
+	FfiDestroyerString{}.Destroy(r.Proof)
+	FfiDestroyerString{}.Destroy(r.OwnTag)
+	FfiDestroyerString{}.Destroy(r.Memo)
+	FfiDestroyerString{}.Destroy(r.Commitment)
+	FfiDestroyerPqzAnonDelivery{}.Destroy(r.Delivery)
+}
+
+type FfiConverterPqzAnonGroupDepositHidden struct{}
+
+var FfiConverterPqzAnonGroupDepositHiddenINSTANCE = FfiConverterPqzAnonGroupDepositHidden{}
+
+func (c FfiConverterPqzAnonGroupDepositHidden) Lift(rb RustBufferI) PqzAnonGroupDepositHidden {
+	return LiftFromRustBuffer[PqzAnonGroupDepositHidden](c, rb)
+}
+
+func (c FfiConverterPqzAnonGroupDepositHidden) Read(reader io.Reader) PqzAnonGroupDepositHidden {
+	return PqzAnonGroupDepositHidden{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonDeliveryINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonGroupDepositHidden) Lower(value PqzAnonGroupDepositHidden) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonGroupDepositHidden](c, value)
+}
+
+func (c FfiConverterPqzAnonGroupDepositHidden) LowerExternal(value PqzAnonGroupDepositHidden) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonGroupDepositHidden](c, value))
+}
+
+func (c FfiConverterPqzAnonGroupDepositHidden) Write(writer io.Writer, value PqzAnonGroupDepositHidden) {
+	FfiConverterStringINSTANCE.Write(writer, value.Nonce)
+	FfiConverterStringINSTANCE.Write(writer, value.Statement)
+	FfiConverterStringINSTANCE.Write(writer, value.Proof)
+	FfiConverterStringINSTANCE.Write(writer, value.OwnTag)
+	FfiConverterStringINSTANCE.Write(writer, value.Memo)
+	FfiConverterStringINSTANCE.Write(writer, value.Commitment)
+	FfiConverterPqzAnonDeliveryINSTANCE.Write(writer, value.Delivery)
+}
+
+type FfiDestroyerPqzAnonGroupDepositHidden struct{}
+
+func (_ FfiDestroyerPqzAnonGroupDepositHidden) Destroy(value PqzAnonGroupDepositHidden) {
+	value.Destroy()
+}
+
+// What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+type PqzAnonGroupDepositPublic struct {
+	// the nonce of the `msig` on the request's batch, decimal
+	Nonce string
+	Salt  string
+	// `0x` + 128 hex
+	Precommitment string
+	Delivery      PqzAnonDelivery
+}
+
+func (r *PqzAnonGroupDepositPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Nonce)
+	FfiDestroyerString{}.Destroy(r.Salt)
+	FfiDestroyerString{}.Destroy(r.Precommitment)
+	FfiDestroyerPqzAnonDelivery{}.Destroy(r.Delivery)
+}
+
+type FfiConverterPqzAnonGroupDepositPublic struct{}
+
+var FfiConverterPqzAnonGroupDepositPublicINSTANCE = FfiConverterPqzAnonGroupDepositPublic{}
+
+func (c FfiConverterPqzAnonGroupDepositPublic) Lift(rb RustBufferI) PqzAnonGroupDepositPublic {
+	return LiftFromRustBuffer[PqzAnonGroupDepositPublic](c, rb)
+}
+
+func (c FfiConverterPqzAnonGroupDepositPublic) Read(reader io.Reader) PqzAnonGroupDepositPublic {
+	return PqzAnonGroupDepositPublic{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonDeliveryINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonGroupDepositPublic) Lower(value PqzAnonGroupDepositPublic) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonGroupDepositPublic](c, value)
+}
+
+func (c FfiConverterPqzAnonGroupDepositPublic) LowerExternal(value PqzAnonGroupDepositPublic) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonGroupDepositPublic](c, value))
+}
+
+func (c FfiConverterPqzAnonGroupDepositPublic) Write(writer io.Writer, value PqzAnonGroupDepositPublic) {
+	FfiConverterStringINSTANCE.Write(writer, value.Nonce)
+	FfiConverterStringINSTANCE.Write(writer, value.Salt)
+	FfiConverterStringINSTANCE.Write(writer, value.Precommitment)
+	FfiConverterPqzAnonDeliveryINSTANCE.Write(writer, value.Delivery)
+}
+
+type FfiDestroyerPqzAnonGroupDepositPublic struct{}
+
+func (_ FfiDestroyerPqzAnonGroupDepositPublic) Destroy(value PqzAnonGroupDepositPublic) {
 	value.Destroy()
 }
 
@@ -27199,6 +30856,463 @@ func (_ FfiDestroyerPqzAnonNotes) Destroy(value PqzAnonNotes) {
 	value.Destroy()
 }
 
+// `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
+type PqzAnonPostAspRoot struct {
+	// the pool's `aspUA`: a UA's key, or an `msig`
+	Key   KeyRef
+	Chain string
+	Token string
+	// `0x` + 128 hex
+	Root            string
+	Batch           *string
+	ValidUntilBlock uint64
+}
+
+func (r *PqzAnonPostAspRoot) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Root)
+	FfiDestroyerOptionalString{}.Destroy(r.Batch)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+}
+
+type FfiConverterPqzAnonPostAspRoot struct{}
+
+var FfiConverterPqzAnonPostAspRootINSTANCE = FfiConverterPqzAnonPostAspRoot{}
+
+func (c FfiConverterPqzAnonPostAspRoot) Lift(rb RustBufferI) PqzAnonPostAspRoot {
+	return LiftFromRustBuffer[PqzAnonPostAspRoot](c, rb)
+}
+
+func (c FfiConverterPqzAnonPostAspRoot) Read(reader io.Reader) PqzAnonPostAspRoot {
+	return PqzAnonPostAspRoot{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonPostAspRoot) Lower(value PqzAnonPostAspRoot) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonPostAspRoot](c, value)
+}
+
+func (c FfiConverterPqzAnonPostAspRoot) LowerExternal(value PqzAnonPostAspRoot) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonPostAspRoot](c, value))
+}
+
+func (c FfiConverterPqzAnonPostAspRoot) Write(writer io.Writer, value PqzAnonPostAspRoot) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Root)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Batch)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+}
+
+type FfiDestroyerPqzAnonPostAspRoot struct{}
+
+func (_ FfiDestroyerPqzAnonPostAspRoot) Destroy(value PqzAnonPostAspRoot) {
+	value.Destroy()
+}
+
+// `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+type PqzAnonRagequit struct {
+	// the depositor's pool; its `asp` stays empty
+	Scan PqzAnonScanRequest
+	// the depositor's key: it signs the operation; an `msig`'s slots do, and its members on other devices take
+	// [`Confidential::pqz_anon_ragequit_prove`]'s handoff instead
+	Key  KeyRef
+	Note PqzAnonNoteId
+	// the note's value the person confirmed
+	Value string
+	// a credit of the depositor's own PQZ account, else public units
+	Hidden bool
+	// the blocks from the head to its `validUntilBlock`
+	ValidBlocks uint64
+	// the user's own native account that sends it, in place of a gateway (PQP-0093 "The own account"): the chain shows it beside the
+	// depositor and this exit for good
+	OwnAccount *string
+	// the confirmation that names that account
+	OwnLink *ConfirmPayerLink
+}
+
+func (r *PqzAnonRagequit) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerPqzAnonNoteId{}.Destroy(r.Note)
+	FfiDestroyerString{}.Destroy(r.Value)
+	FfiDestroyerBool{}.Destroy(r.Hidden)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+}
+
+type FfiConverterPqzAnonRagequit struct{}
+
+var FfiConverterPqzAnonRagequitINSTANCE = FfiConverterPqzAnonRagequit{}
+
+func (c FfiConverterPqzAnonRagequit) Lift(rb RustBufferI) PqzAnonRagequit {
+	return LiftFromRustBuffer[PqzAnonRagequit](c, rb)
+}
+
+func (c FfiConverterPqzAnonRagequit) Read(reader io.Reader) PqzAnonRagequit {
+	return PqzAnonRagequit{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterPqzAnonNoteIdINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRagequit) Lower(value PqzAnonRagequit) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRagequit](c, value)
+}
+
+func (c FfiConverterPqzAnonRagequit) LowerExternal(value PqzAnonRagequit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRagequit](c, value))
+}
+
+func (c FfiConverterPqzAnonRagequit) Write(writer io.Writer, value PqzAnonRagequit) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterPqzAnonNoteIdINSTANCE.Write(writer, value.Note)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+	FfiConverterBoolINSTANCE.Write(writer, value.Hidden)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+}
+
+type FfiDestroyerPqzAnonRagequit struct{}
+
+func (_ FfiDestroyerPqzAnonRagequit) Destroy(value PqzAnonRagequit) {
+	value.Destroy()
+}
+
+// What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+type PqzAnonRagequitHandoff struct {
+	ChainUid  string
+	Token     string
+	Depositor string
+	DepositNo uint64
+	LeafIndex uint32
+	// `0x` + 128 hex
+	Nullifier string
+	// 1, the public one
+	Payout          uint8
+	Amount          string
+	KeyVersion      uint64
+	Salt            string
+	OpeningsHash    string
+	ValidUntilBlock uint64
+	Proof           string
+}
+
+func (r *PqzAnonRagequitHandoff) Destroy() {
+	FfiDestroyerString{}.Destroy(r.ChainUid)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.Depositor)
+	FfiDestroyerUint64{}.Destroy(r.DepositNo)
+	FfiDestroyerUint32{}.Destroy(r.LeafIndex)
+	FfiDestroyerString{}.Destroy(r.Nullifier)
+	FfiDestroyerUint8{}.Destroy(r.Payout)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerString{}.Destroy(r.Salt)
+	FfiDestroyerString{}.Destroy(r.OpeningsHash)
+	FfiDestroyerUint64{}.Destroy(r.ValidUntilBlock)
+	FfiDestroyerString{}.Destroy(r.Proof)
+}
+
+type FfiConverterPqzAnonRagequitHandoff struct{}
+
+var FfiConverterPqzAnonRagequitHandoffINSTANCE = FfiConverterPqzAnonRagequitHandoff{}
+
+func (c FfiConverterPqzAnonRagequitHandoff) Lift(rb RustBufferI) PqzAnonRagequitHandoff {
+	return LiftFromRustBuffer[PqzAnonRagequitHandoff](c, rb)
+}
+
+func (c FfiConverterPqzAnonRagequitHandoff) Read(reader io.Reader) PqzAnonRagequitHandoff {
+	return PqzAnonRagequitHandoff{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRagequitHandoff) Lower(value PqzAnonRagequitHandoff) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRagequitHandoff](c, value)
+}
+
+func (c FfiConverterPqzAnonRagequitHandoff) LowerExternal(value PqzAnonRagequitHandoff) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRagequitHandoff](c, value))
+}
+
+func (c FfiConverterPqzAnonRagequitHandoff) Write(writer io.Writer, value PqzAnonRagequitHandoff) {
+	FfiConverterStringINSTANCE.Write(writer, value.ChainUid)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
+	FfiConverterUint64INSTANCE.Write(writer, value.DepositNo)
+	FfiConverterUint32INSTANCE.Write(writer, value.LeafIndex)
+	FfiConverterStringINSTANCE.Write(writer, value.Nullifier)
+	FfiConverterUint8INSTANCE.Write(writer, value.Payout)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterStringINSTANCE.Write(writer, value.Salt)
+	FfiConverterStringINSTANCE.Write(writer, value.OpeningsHash)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidUntilBlock)
+	FfiConverterStringINSTANCE.Write(writer, value.Proof)
+}
+
+type FfiDestroyerPqzAnonRagequitHandoff struct{}
+
+func (_ FfiDestroyerPqzAnonRagequitHandoff) Destroy(value PqzAnonRagequitHandoff) {
+	value.Destroy()
+}
+
+// `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+type PqzAnonRagequitProve struct {
+	Scan        PqzAnonScanRequest
+	Note        PqzAnonNoteId
+	Confirmed   PqzAnonRagequitTerms
+	ValidBlocks uint64
+}
+
+func (r *PqzAnonRagequitProve) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerPqzAnonNoteId{}.Destroy(r.Note)
+	FfiDestroyerPqzAnonRagequitTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+}
+
+type FfiConverterPqzAnonRagequitProve struct{}
+
+var FfiConverterPqzAnonRagequitProveINSTANCE = FfiConverterPqzAnonRagequitProve{}
+
+func (c FfiConverterPqzAnonRagequitProve) Lift(rb RustBufferI) PqzAnonRagequitProve {
+	return LiftFromRustBuffer[PqzAnonRagequitProve](c, rb)
+}
+
+func (c FfiConverterPqzAnonRagequitProve) Read(reader io.Reader) PqzAnonRagequitProve {
+	return PqzAnonRagequitProve{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterPqzAnonNoteIdINSTANCE.Read(reader),
+		FfiConverterPqzAnonRagequitTermsINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRagequitProve) Lower(value PqzAnonRagequitProve) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRagequitProve](c, value)
+}
+
+func (c FfiConverterPqzAnonRagequitProve) LowerExternal(value PqzAnonRagequitProve) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRagequitProve](c, value))
+}
+
+func (c FfiConverterPqzAnonRagequitProve) Write(writer io.Writer, value PqzAnonRagequitProve) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterPqzAnonNoteIdINSTANCE.Write(writer, value.Note)
+	FfiConverterPqzAnonRagequitTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+}
+
+type FfiDestroyerPqzAnonRagequitProve struct{}
+
+func (_ FfiDestroyerPqzAnonRagequitProve) Destroy(value PqzAnonRagequitProve) {
+	value.Destroy()
+}
+
+// `pqz_anon_ragequit_sign`: the depositor's half.
+type PqzAnonRagequitSign struct {
+	// the depositor's own pool
+	Scan    PqzAnonScanRequest
+	Key     KeyRef
+	Handoff PqzAnonRagequitHandoff
+	// the value the depositor confirmed
+	Value string
+	// as [`PqzAnonRagequit::own_account`]
+	OwnAccount *string
+	OwnLink    *ConfirmPayerLink
+}
+
+func (r *PqzAnonRagequitSign) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerKeyRef{}.Destroy(r.Key)
+	FfiDestroyerPqzAnonRagequitHandoff{}.Destroy(r.Handoff)
+	FfiDestroyerString{}.Destroy(r.Value)
+	FfiDestroyerOptionalString{}.Destroy(r.OwnAccount)
+	FfiDestroyerOptionalConfirmPayerLink{}.Destroy(r.OwnLink)
+}
+
+type FfiConverterPqzAnonRagequitSign struct{}
+
+var FfiConverterPqzAnonRagequitSignINSTANCE = FfiConverterPqzAnonRagequitSign{}
+
+func (c FfiConverterPqzAnonRagequitSign) Lift(rb RustBufferI) PqzAnonRagequitSign {
+	return LiftFromRustBuffer[PqzAnonRagequitSign](c, rb)
+}
+
+func (c FfiConverterPqzAnonRagequitSign) Read(reader io.Reader) PqzAnonRagequitSign {
+	return PqzAnonRagequitSign{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterPqzAnonRagequitHandoffINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalConfirmPayerLinkINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRagequitSign) Lower(value PqzAnonRagequitSign) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRagequitSign](c, value)
+}
+
+func (c FfiConverterPqzAnonRagequitSign) LowerExternal(value PqzAnonRagequitSign) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRagequitSign](c, value))
+}
+
+func (c FfiConverterPqzAnonRagequitSign) Write(writer io.Writer, value PqzAnonRagequitSign) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Key)
+	FfiConverterPqzAnonRagequitHandoffINSTANCE.Write(writer, value.Handoff)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.OwnAccount)
+	FfiConverterOptionalConfirmPayerLinkINSTANCE.Write(writer, value.OwnLink)
+}
+
+type FfiDestroyerPqzAnonRagequitSign struct{}
+
+func (_ FfiDestroyerPqzAnonRagequitSign) Destroy(value PqzAnonRagequitSign) {
+	value.Destroy()
+}
+
+// What each side of a cooperative exit is shown and confirms (PQP-0114).
+type PqzAnonRagequitTerms struct {
+	// the deposit's depositor, `0x` + 64 hex: the whole note goes to it
+	Depositor string
+	// the note's value
+	Value string
+}
+
+func (r *PqzAnonRagequitTerms) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Depositor)
+	FfiDestroyerString{}.Destroy(r.Value)
+}
+
+type FfiConverterPqzAnonRagequitTerms struct{}
+
+var FfiConverterPqzAnonRagequitTermsINSTANCE = FfiConverterPqzAnonRagequitTerms{}
+
+func (c FfiConverterPqzAnonRagequitTerms) Lift(rb RustBufferI) PqzAnonRagequitTerms {
+	return LiftFromRustBuffer[PqzAnonRagequitTerms](c, rb)
+}
+
+func (c FfiConverterPqzAnonRagequitTerms) Read(reader io.Reader) PqzAnonRagequitTerms {
+	return PqzAnonRagequitTerms{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRagequitTerms) Lower(value PqzAnonRagequitTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRagequitTerms](c, value)
+}
+
+func (c FfiConverterPqzAnonRagequitTerms) LowerExternal(value PqzAnonRagequitTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRagequitTerms](c, value))
+}
+
+func (c FfiConverterPqzAnonRagequitTerms) Write(writer io.Writer, value PqzAnonRagequitTerms) {
+	FfiConverterStringINSTANCE.Write(writer, value.Depositor)
+	FfiConverterStringINSTANCE.Write(writer, value.Value)
+}
+
+type FfiDestroyerPqzAnonRagequitTerms struct{}
+
+func (_ FfiDestroyerPqzAnonRagequitTerms) Destroy(value PqzAnonRagequitTerms) {
+	value.Destroy()
+}
+
+// What one relayer takes a withdraw for, each fee fixed by the first spend.
+type PqzAnonRelayer struct {
+	// `0x` + 40 hex
+	Relayer string
+	// `0x` + 64 hex
+	FeeRecipient string
+	Fee          string
+	// step B's; none: the payout has none
+	FeeB *string
+	// the auditor link's; none: the token has none
+	FeeL *string
+}
+
+func (r *PqzAnonRelayer) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Relayer)
+	FfiDestroyerString{}.Destroy(r.FeeRecipient)
+	FfiDestroyerString{}.Destroy(r.Fee)
+	FfiDestroyerOptionalString{}.Destroy(r.FeeB)
+	FfiDestroyerOptionalString{}.Destroy(r.FeeL)
+}
+
+type FfiConverterPqzAnonRelayer struct{}
+
+var FfiConverterPqzAnonRelayerINSTANCE = FfiConverterPqzAnonRelayer{}
+
+func (c FfiConverterPqzAnonRelayer) Lift(rb RustBufferI) PqzAnonRelayer {
+	return LiftFromRustBuffer[PqzAnonRelayer](c, rb)
+}
+
+func (c FfiConverterPqzAnonRelayer) Read(reader io.Reader) PqzAnonRelayer {
+	return PqzAnonRelayer{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonRelayer) Lower(value PqzAnonRelayer) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonRelayer](c, value)
+}
+
+func (c FfiConverterPqzAnonRelayer) LowerExternal(value PqzAnonRelayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonRelayer](c, value))
+}
+
+func (c FfiConverterPqzAnonRelayer) Write(writer io.Writer, value PqzAnonRelayer) {
+	FfiConverterStringINSTANCE.Write(writer, value.Relayer)
+	FfiConverterStringINSTANCE.Write(writer, value.FeeRecipient)
+	FfiConverterStringINSTANCE.Write(writer, value.Fee)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeeB)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeeL)
+}
+
+type FfiDestroyerPqzAnonRelayer struct{}
+
+func (_ FfiDestroyerPqzAnonRelayer) Destroy(value PqzAnonRelayer) {
+	value.Destroy()
+}
+
 // The five fields the submitter attaches to its job, with the job's name.
 type PqzAnonRequestAuth struct {
 	Verifier          string
@@ -27335,6 +31449,8 @@ type PqzAnonSpend struct {
 	// the payout is hidden
 	Hidden bool
 	Owes   *PqzAnonOwes
+	// a payment with tax: whom it paid and what
+	Tax *PqzAnonTaxPaid
 }
 
 func (r *PqzAnonSpend) Destroy() {
@@ -27342,6 +31458,7 @@ func (r *PqzAnonSpend) Destroy() {
 	FfiDestroyerPqzAnonAmount{}.Destroy(r.Amount)
 	FfiDestroyerBool{}.Destroy(r.Hidden)
 	FfiDestroyerOptionalPqzAnonOwes{}.Destroy(r.Owes)
+	FfiDestroyerOptionalPqzAnonTaxPaid{}.Destroy(r.Tax)
 }
 
 type FfiConverterPqzAnonSpend struct{}
@@ -27358,6 +31475,7 @@ func (c FfiConverterPqzAnonSpend) Read(reader io.Reader) PqzAnonSpend {
 		FfiConverterPqzAnonAmountINSTANCE.Read(reader),
 		FfiConverterBoolINSTANCE.Read(reader),
 		FfiConverterOptionalPqzAnonOwesINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonTaxPaidINSTANCE.Read(reader),
 	}
 }
 
@@ -27374,11 +31492,328 @@ func (c FfiConverterPqzAnonSpend) Write(writer io.Writer, value PqzAnonSpend) {
 	FfiConverterPqzAnonAmountINSTANCE.Write(writer, value.Amount)
 	FfiConverterBoolINSTANCE.Write(writer, value.Hidden)
 	FfiConverterOptionalPqzAnonOwesINSTANCE.Write(writer, value.Owes)
+	FfiConverterOptionalPqzAnonTaxPaidINSTANCE.Write(writer, value.Tax)
 }
 
 type FfiDestroyerPqzAnonSpend struct{}
 
 func (_ FfiDestroyerPqzAnonSpend) Destroy(value PqzAnonSpend) {
+	value.Destroy()
+}
+
+// The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+type PqzAnonTaxContinue struct {
+	Scan PqzAnonScanRequest
+	// the nullifier step A spent
+	Nullifier string
+	Payment   string
+	// the seller, `0x` + 64 hex
+	Payee string
+	// none: the sender that was confirmed
+	By *PqzAnonOwedBy
+	// the blocks from the head to its `validUntilBlock` where the confirmed one is past
+	ValidBlocks uint64
+	// another split, class, fee or reference than confirmed, or, where the kept payment is lost, all of it again. It is shown and waits
+	Terms *PqzAnonTaxTerms
+	// pay the seller by the plain step B, no tax paid by it: the person's own choice, never the SDK's
+	Untaxed    bool
+	ReadWith   []string
+	ReadAgreed bool
+}
+
+func (r *PqzAnonTaxContinue) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerString{}.Destroy(r.Nullifier)
+	FfiDestroyerString{}.Destroy(r.Payment)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerOptionalPqzAnonOwedBy{}.Destroy(r.By)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+	FfiDestroyerOptionalPqzAnonTaxTerms{}.Destroy(r.Terms)
+	FfiDestroyerBool{}.Destroy(r.Untaxed)
+	FfiDestroyerSequenceString{}.Destroy(r.ReadWith)
+	FfiDestroyerBool{}.Destroy(r.ReadAgreed)
+}
+
+type FfiConverterPqzAnonTaxContinue struct{}
+
+var FfiConverterPqzAnonTaxContinueINSTANCE = FfiConverterPqzAnonTaxContinue{}
+
+func (c FfiConverterPqzAnonTaxContinue) Lift(rb RustBufferI) PqzAnonTaxContinue {
+	return LiftFromRustBuffer[PqzAnonTaxContinue](c, rb)
+}
+
+func (c FfiConverterPqzAnonTaxContinue) Read(reader io.Reader) PqzAnonTaxContinue {
+	return PqzAnonTaxContinue{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonOwedByINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterOptionalPqzAnonTaxTermsINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonTaxContinue) Lower(value PqzAnonTaxContinue) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonTaxContinue](c, value)
+}
+
+func (c FfiConverterPqzAnonTaxContinue) LowerExternal(value PqzAnonTaxContinue) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonTaxContinue](c, value))
+}
+
+func (c FfiConverterPqzAnonTaxContinue) Write(writer io.Writer, value PqzAnonTaxContinue) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterStringINSTANCE.Write(writer, value.Nullifier)
+	FfiConverterStringINSTANCE.Write(writer, value.Payment)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalPqzAnonOwedByINSTANCE.Write(writer, value.By)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+	FfiConverterOptionalPqzAnonTaxTermsINSTANCE.Write(writer, value.Terms)
+	FfiConverterBoolINSTANCE.Write(writer, value.Untaxed)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.ReadWith)
+	FfiConverterBoolINSTANCE.Write(writer, value.ReadAgreed)
+}
+
+type FfiDestroyerPqzAnonTaxContinue struct{}
+
+func (_ FfiDestroyerPqzAnonTaxContinue) Destroy(value PqzAnonTaxContinue) {
+	value.Destroy()
+}
+
+// A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+// ones this wallet's seed encrypts.
+type PqzAnonTaxPaid struct {
+	// `0x` + 64 hex each
+	Payee      string
+	TaxAccount string
+	// `None`: no hidden fee
+	FeePayee *string
+	TaxClass uint8
+	PayId    string
+	// decimal, in shielded units
+	Amounts   PqzTaxSentAmounts
+	Reference TaxSentReference
+}
+
+func (r *PqzAnonTaxPaid) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerOptionalString{}.Destroy(r.FeePayee)
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerPqzTaxSentAmounts{}.Destroy(r.Amounts)
+	FfiDestroyerTaxSentReference{}.Destroy(r.Reference)
+}
+
+type FfiConverterPqzAnonTaxPaid struct{}
+
+var FfiConverterPqzAnonTaxPaidINSTANCE = FfiConverterPqzAnonTaxPaid{}
+
+func (c FfiConverterPqzAnonTaxPaid) Lift(rb RustBufferI) PqzAnonTaxPaid {
+	return LiftFromRustBuffer[PqzAnonTaxPaid](c, rb)
+}
+
+func (c FfiConverterPqzAnonTaxPaid) Read(reader io.Reader) PqzAnonTaxPaid {
+	return PqzAnonTaxPaid{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzTaxSentAmountsINSTANCE.Read(reader),
+		FfiConverterTaxSentReferenceINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonTaxPaid) Lower(value PqzAnonTaxPaid) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonTaxPaid](c, value)
+}
+
+func (c FfiConverterPqzAnonTaxPaid) LowerExternal(value PqzAnonTaxPaid) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonTaxPaid](c, value))
+}
+
+func (c FfiConverterPqzAnonTaxPaid) Write(writer io.Writer, value PqzAnonTaxPaid) {
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeePayee)
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterPqzTaxSentAmountsINSTANCE.Write(writer, value.Amounts)
+	FfiConverterTaxSentReferenceINSTANCE.Write(writer, value.Reference)
+}
+
+type FfiDestroyerPqzAnonTaxPaid struct{}
+
+func (_ FfiDestroyerPqzAnonTaxPaid) Destroy(value PqzAnonTaxPaid) {
+	value.Destroy()
+}
+
+// A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+type PqzAnonTaxPay struct {
+	// the pool and the UA whose note it is; its `asp` stays empty, as a withdraw's
+	Scan PqzAnonScanRequest
+	Note PqzAnonNoteId
+	// the live note's leaf as the note list showed it, as a withdraw's
+	Position uint32
+	// the caller's id of this payment, one for every try of it: the seller's side is read once under it
+	Payment string
+	Terms   PqzAnonTaxTerms
+	// who sends step A and, at the fees it fixes, what follows. The own account pays itself no fee: `fee_b` "0", no hidden fee
+	By PqzAnonCarrier
+	// under `CREATOR`: whom the change pays; none: the wallet itself
+	Payee     *AnonPayee
+	Confirmed *AnonPayeeTerms
+	// the change that payee receives, when the person chose it
+	Change *string
+	// the blocks from the head to step A's `validUntilBlock`, and from there to the taxed step B's
+	ValidBlocks uint64
+	AfterBlocks uint64
+	// other sellers to ask about in the seller's read, as [`crate::PqzTaxPayment::read_with`]
+	ReadWith []string
+	// read by the agreement of three nodes or more even with a node of the user's own: what an envelope to an `msig` needs
+	ReadAgreed bool
+	// the operations `PayIdPaid` named, once the person saw them and goes on
+	PaidConfirmed []string
+	// the review shows how many deposits can have funded the payment where they are fewer than this; none: 10
+	LeastDeposits *uint64
+}
+
+func (r *PqzAnonTaxPay) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerPqzAnonNoteId{}.Destroy(r.Note)
+	FfiDestroyerUint32{}.Destroy(r.Position)
+	FfiDestroyerString{}.Destroy(r.Payment)
+	FfiDestroyerPqzAnonTaxTerms{}.Destroy(r.Terms)
+	FfiDestroyerPqzAnonCarrier{}.Destroy(r.By)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+	FfiDestroyerUint64{}.Destroy(r.AfterBlocks)
+	FfiDestroyerSequenceString{}.Destroy(r.ReadWith)
+	FfiDestroyerBool{}.Destroy(r.ReadAgreed)
+	FfiDestroyerSequenceString{}.Destroy(r.PaidConfirmed)
+	FfiDestroyerOptionalUint64{}.Destroy(r.LeastDeposits)
+}
+
+type FfiConverterPqzAnonTaxPay struct{}
+
+var FfiConverterPqzAnonTaxPayINSTANCE = FfiConverterPqzAnonTaxPay{}
+
+func (c FfiConverterPqzAnonTaxPay) Lift(rb RustBufferI) PqzAnonTaxPay {
+	return LiftFromRustBuffer[PqzAnonTaxPay](c, rb)
+}
+
+func (c FfiConverterPqzAnonTaxPay) Read(reader io.Reader) PqzAnonTaxPay {
+	return PqzAnonTaxPay{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterPqzAnonNoteIdINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonTaxTermsINSTANCE.Read(reader),
+		FfiConverterPqzAnonCarrierINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterOptionalUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonTaxPay) Lower(value PqzAnonTaxPay) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonTaxPay](c, value)
+}
+
+func (c FfiConverterPqzAnonTaxPay) LowerExternal(value PqzAnonTaxPay) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonTaxPay](c, value))
+}
+
+func (c FfiConverterPqzAnonTaxPay) Write(writer io.Writer, value PqzAnonTaxPay) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterPqzAnonNoteIdINSTANCE.Write(writer, value.Note)
+	FfiConverterUint32INSTANCE.Write(writer, value.Position)
+	FfiConverterStringINSTANCE.Write(writer, value.Payment)
+	FfiConverterPqzAnonTaxTermsINSTANCE.Write(writer, value.Terms)
+	FfiConverterPqzAnonCarrierINSTANCE.Write(writer, value.By)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+	FfiConverterUint64INSTANCE.Write(writer, value.AfterBlocks)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.ReadWith)
+	FfiConverterBoolINSTANCE.Write(writer, value.ReadAgreed)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.PaidConfirmed)
+	FfiConverterOptionalUint64INSTANCE.Write(writer, value.LeastDeposits)
+}
+
+type FfiDestroyerPqzAnonTaxPay struct{}
+
+func (_ FfiDestroyerPqzAnonTaxPay) Destroy(value PqzAnonTaxPay) {
+	value.Destroy()
+}
+
+// What a taxed payment pays and says.
+type PqzAnonTaxTerms struct {
+	Pay PqzTaxPay
+	// a relayer's fee paid inside the payment, its amount hidden, beside a public `fee_b` of 0; its payee is the account the relayer
+	// named to the person
+	HiddenFee *PqzHiddenFee
+	// what that relayer asked, in shielded units: a hidden fee above it is warned of
+	Quote     *string
+	Reference PqzTaxReference
+}
+
+func (r *PqzAnonTaxTerms) Destroy() {
+	FfiDestroyerPqzTaxPay{}.Destroy(r.Pay)
+	FfiDestroyerOptionalPqzHiddenFee{}.Destroy(r.HiddenFee)
+	FfiDestroyerOptionalString{}.Destroy(r.Quote)
+	FfiDestroyerPqzTaxReference{}.Destroy(r.Reference)
+}
+
+type FfiConverterPqzAnonTaxTerms struct{}
+
+var FfiConverterPqzAnonTaxTermsINSTANCE = FfiConverterPqzAnonTaxTerms{}
+
+func (c FfiConverterPqzAnonTaxTerms) Lift(rb RustBufferI) PqzAnonTaxTerms {
+	return LiftFromRustBuffer[PqzAnonTaxTerms](c, rb)
+}
+
+func (c FfiConverterPqzAnonTaxTerms) Read(reader io.Reader) PqzAnonTaxTerms {
+	return PqzAnonTaxTerms{
+		FfiConverterPqzTaxPayINSTANCE.Read(reader),
+		FfiConverterOptionalPqzHiddenFeeINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterPqzTaxReferenceINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonTaxTerms) Lower(value PqzAnonTaxTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonTaxTerms](c, value)
+}
+
+func (c FfiConverterPqzAnonTaxTerms) LowerExternal(value PqzAnonTaxTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonTaxTerms](c, value))
+}
+
+func (c FfiConverterPqzAnonTaxTerms) Write(writer io.Writer, value PqzAnonTaxTerms) {
+	FfiConverterPqzTaxPayINSTANCE.Write(writer, value.Pay)
+	FfiConverterOptionalPqzHiddenFeeINSTANCE.Write(writer, value.HiddenFee)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Quote)
+	FfiConverterPqzTaxReferenceINSTANCE.Write(writer, value.Reference)
+}
+
+type FfiDestroyerPqzAnonTaxTerms struct{}
+
+func (_ FfiDestroyerPqzAnonTaxTerms) Destroy(value PqzAnonTaxTerms) {
 	value.Destroy()
 }
 
@@ -27429,6 +31864,51 @@ func (c FfiConverterPqzAnonVersion) Write(writer io.Writer, value PqzAnonVersion
 type FfiDestroyerPqzAnonVersion struct{}
 
 func (_ FfiDestroyerPqzAnonVersion) Destroy(value PqzAnonVersion) {
+	value.Destroy()
+}
+
+// A UA's payment KEM versions and what each is for on one chain.
+type PqzAnonVersions struct {
+	Versions []PqzAnonVersion
+	Notice   AnonPaymentNotice
+}
+
+func (r *PqzAnonVersions) Destroy() {
+	FfiDestroyerSequencePqzAnonVersion{}.Destroy(r.Versions)
+	FfiDestroyerAnonPaymentNotice{}.Destroy(r.Notice)
+}
+
+type FfiConverterPqzAnonVersions struct{}
+
+var FfiConverterPqzAnonVersionsINSTANCE = FfiConverterPqzAnonVersions{}
+
+func (c FfiConverterPqzAnonVersions) Lift(rb RustBufferI) PqzAnonVersions {
+	return LiftFromRustBuffer[PqzAnonVersions](c, rb)
+}
+
+func (c FfiConverterPqzAnonVersions) Read(reader io.Reader) PqzAnonVersions {
+	return PqzAnonVersions{
+		FfiConverterSequencePqzAnonVersionINSTANCE.Read(reader),
+		FfiConverterAnonPaymentNoticeINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonVersions) Lower(value PqzAnonVersions) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonVersions](c, value)
+}
+
+func (c FfiConverterPqzAnonVersions) LowerExternal(value PqzAnonVersions) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonVersions](c, value))
+}
+
+func (c FfiConverterPqzAnonVersions) Write(writer io.Writer, value PqzAnonVersions) {
+	FfiConverterSequencePqzAnonVersionINSTANCE.Write(writer, value.Versions)
+	FfiConverterAnonPaymentNoticeINSTANCE.Write(writer, value.Notice)
+}
+
+type FfiDestroyerPqzAnonVersions struct{}
+
+func (_ FfiDestroyerPqzAnonVersions) Destroy(value PqzAnonVersions) {
 	value.Destroy()
 }
 
@@ -27605,6 +32085,416 @@ func (c FfiConverterPqzAnonViewScope) Write(writer io.Writer, value PqzAnonViewS
 type FfiDestroyerPqzAnonViewScope struct{}
 
 func (_ FfiDestroyerPqzAnonViewScope) Destroy(value PqzAnonViewScope) {
+	value.Destroy()
+}
+
+// `pqz_anon_withdraw`: a payout of a note, the rest its change.
+type PqzAnonWithdraw struct {
+	// the pool and the UA whose note it is; its `asp` stays empty: the lists are the last scan's
+	Scan PqzAnonScanRequest
+	Note PqzAnonNoteId
+	// the live note's leaf as the note list showed it ([`super::scan::PqzAnonNote`]): the one this payout is of. Once a spend moved
+	// the note on, the same request is `Argument`, never a second payment from its change (PQP-0092)
+	Position uint32
+	Payout   PqzAnonPayout
+	Amount   string
+	By       PqzAnonCarrier
+	// under `CREATOR`: whom the change pays; none: the wallet itself
+	Payee     *AnonPayee
+	Confirmed *AnonPayeeTerms
+	// the change that payee receives, when the person chose it (PQP-0093)
+	Change *string
+	// the blocks from the head to its `validUntilBlock`
+	ValidBlocks uint64
+}
+
+func (r *PqzAnonWithdraw) Destroy() {
+	FfiDestroyerPqzAnonScanRequest{}.Destroy(r.Scan)
+	FfiDestroyerPqzAnonNoteId{}.Destroy(r.Note)
+	FfiDestroyerUint32{}.Destroy(r.Position)
+	FfiDestroyerPqzAnonPayout{}.Destroy(r.Payout)
+	FfiDestroyerString{}.Destroy(r.Amount)
+	FfiDestroyerPqzAnonCarrier{}.Destroy(r.By)
+	FfiDestroyerOptionalAnonPayee{}.Destroy(r.Payee)
+	FfiDestroyerOptionalAnonPayeeTerms{}.Destroy(r.Confirmed)
+	FfiDestroyerOptionalString{}.Destroy(r.Change)
+	FfiDestroyerUint64{}.Destroy(r.ValidBlocks)
+}
+
+type FfiConverterPqzAnonWithdraw struct{}
+
+var FfiConverterPqzAnonWithdrawINSTANCE = FfiConverterPqzAnonWithdraw{}
+
+func (c FfiConverterPqzAnonWithdraw) Lift(rb RustBufferI) PqzAnonWithdraw {
+	return LiftFromRustBuffer[PqzAnonWithdraw](c, rb)
+}
+
+func (c FfiConverterPqzAnonWithdraw) Read(reader io.Reader) PqzAnonWithdraw {
+	return PqzAnonWithdraw{
+		FfiConverterPqzAnonScanRequestINSTANCE.Read(reader),
+		FfiConverterPqzAnonNoteIdINSTANCE.Read(reader),
+		FfiConverterUint32INSTANCE.Read(reader),
+		FfiConverterPqzAnonPayoutINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterPqzAnonCarrierINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeINSTANCE.Read(reader),
+		FfiConverterOptionalAnonPayeeTermsINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonWithdraw) Lower(value PqzAnonWithdraw) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonWithdraw](c, value)
+}
+
+func (c FfiConverterPqzAnonWithdraw) LowerExternal(value PqzAnonWithdraw) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonWithdraw](c, value))
+}
+
+func (c FfiConverterPqzAnonWithdraw) Write(writer io.Writer, value PqzAnonWithdraw) {
+	FfiConverterPqzAnonScanRequestINSTANCE.Write(writer, value.Scan)
+	FfiConverterPqzAnonNoteIdINSTANCE.Write(writer, value.Note)
+	FfiConverterUint32INSTANCE.Write(writer, value.Position)
+	FfiConverterPqzAnonPayoutINSTANCE.Write(writer, value.Payout)
+	FfiConverterStringINSTANCE.Write(writer, value.Amount)
+	FfiConverterPqzAnonCarrierINSTANCE.Write(writer, value.By)
+	FfiConverterOptionalAnonPayeeINSTANCE.Write(writer, value.Payee)
+	FfiConverterOptionalAnonPayeeTermsINSTANCE.Write(writer, value.Confirmed)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Change)
+	FfiConverterUint64INSTANCE.Write(writer, value.ValidBlocks)
+}
+
+type FfiDestroyerPqzAnonWithdraw struct{}
+
+func (_ FfiDestroyerPqzAnonWithdraw) Destroy(value PqzAnonWithdraw) {
+	value.Destroy()
+}
+
+// A withdraw over all its attempts (PQP-0116 "When an operation ends").
+type PqzAnonWithdrawState struct {
+	Group string
+	// the first spend's until it landed: what may still land, else how the last one ended. Then `Landed` only once each transaction it
+	// owes has landed by an operation of this install ([`Confidential::pqz_anon_withdraw_owed`] says it by the chain's records); before
+	// that its last attempt's, `InFlight` where none can land
+	State OpState
+	// the contract functions still owed after a first spend that landed: `mtxPoolWithdrawStepB`, `mtxPoolLink`
+	Owes     []string
+	Attempts []PqzAnonAttempt
+	// a job of it read `dead`: no further first spend is built for it, a new withdraw is a new call
+	Dead bool
+}
+
+func (r *PqzAnonWithdrawState) Destroy() {
+	FfiDestroyerString{}.Destroy(r.Group)
+	FfiDestroyerOpState{}.Destroy(r.State)
+	FfiDestroyerSequenceString{}.Destroy(r.Owes)
+	FfiDestroyerSequencePqzAnonAttempt{}.Destroy(r.Attempts)
+	FfiDestroyerBool{}.Destroy(r.Dead)
+}
+
+type FfiConverterPqzAnonWithdrawState struct{}
+
+var FfiConverterPqzAnonWithdrawStateINSTANCE = FfiConverterPqzAnonWithdrawState{}
+
+func (c FfiConverterPqzAnonWithdrawState) Lift(rb RustBufferI) PqzAnonWithdrawState {
+	return LiftFromRustBuffer[PqzAnonWithdrawState](c, rb)
+}
+
+func (c FfiConverterPqzAnonWithdrawState) Read(reader io.Reader) PqzAnonWithdrawState {
+	return PqzAnonWithdrawState{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOpStateINSTANCE.Read(reader),
+		FfiConverterSequenceStringINSTANCE.Read(reader),
+		FfiConverterSequencePqzAnonAttemptINSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAnonWithdrawState) Lower(value PqzAnonWithdrawState) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonWithdrawState](c, value)
+}
+
+func (c FfiConverterPqzAnonWithdrawState) LowerExternal(value PqzAnonWithdrawState) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonWithdrawState](c, value))
+}
+
+func (c FfiConverterPqzAnonWithdrawState) Write(writer io.Writer, value PqzAnonWithdrawState) {
+	FfiConverterStringINSTANCE.Write(writer, value.Group)
+	FfiConverterOpStateINSTANCE.Write(writer, value.State)
+	FfiConverterSequenceStringINSTANCE.Write(writer, value.Owes)
+	FfiConverterSequencePqzAnonAttemptINSTANCE.Write(writer, value.Attempts)
+	FfiConverterBoolINSTANCE.Write(writer, value.Dead)
+}
+
+type FfiDestroyerPqzAnonWithdrawState struct{}
+
+func (_ FfiDestroyerPqzAnonWithdrawState) Destroy(value PqzAnonWithdrawState) {
+	value.Destroy()
+}
+
+// One leg of an entry.
+type PqzAuditLeg struct {
+	To PqzAuditPaid
+	// decimal, in shielded units, a decoy's 0 too; `None`: unreadable, its copy opens to no amount
+	Amount *string
+}
+
+func (r *PqzAuditLeg) Destroy() {
+	FfiDestroyerPqzAuditPaid{}.Destroy(r.To)
+	FfiDestroyerOptionalString{}.Destroy(r.Amount)
+}
+
+type FfiConverterPqzAuditLeg struct{}
+
+var FfiConverterPqzAuditLegINSTANCE = FfiConverterPqzAuditLeg{}
+
+func (c FfiConverterPqzAuditLeg) Lift(rb RustBufferI) PqzAuditLeg {
+	return LiftFromRustBuffer[PqzAuditLeg](c, rb)
+}
+
+func (c FfiConverterPqzAuditLeg) Read(reader io.Reader) PqzAuditLeg {
+	return PqzAuditLeg{
+		FfiConverterPqzAuditPaidINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAuditLeg) Lower(value PqzAuditLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditLeg](c, value)
+}
+
+func (c FfiConverterPqzAuditLeg) LowerExternal(value PqzAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditLeg](c, value))
+}
+
+func (c FfiConverterPqzAuditLeg) Write(writer io.Writer, value PqzAuditLeg) {
+	FfiConverterPqzAuditPaidINSTANCE.Write(writer, value.To)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.Amount)
+}
+
+type FfiDestroyerPqzAuditLeg struct{}
+
+func (_ FfiDestroyerPqzAuditLeg) Destroy(value PqzAuditLeg) {
+	value.Destroy()
+}
+
+// One balance entry as its recorded auditor reads it.
+type PqzAuditRead struct {
+	EntryRef    string
+	FromUa      string
+	SendCounter uint64
+	Entry       PqzAuditEntry
+	// the auditor the entry records, which is this key's UA, the epoch it was the token's in and the version of its key
+	Auditor      string
+	AuditorEpoch uint64
+	KeyVersion   uint64
+	Legs         []PqzAuditLeg
+	// of a payment with tax alone
+	Tax *PqzAuditTax
+	// what the key this read used is exposed to, where the caller had to accept it
+	KeyExposure *string
+	// the final block all of it was read at
+	Block     uint64
+	BlockHash string
+}
+
+func (r *PqzAuditRead) Destroy() {
+	FfiDestroyerString{}.Destroy(r.EntryRef)
+	FfiDestroyerString{}.Destroy(r.FromUa)
+	FfiDestroyerUint64{}.Destroy(r.SendCounter)
+	FfiDestroyerPqzAuditEntry{}.Destroy(r.Entry)
+	FfiDestroyerString{}.Destroy(r.Auditor)
+	FfiDestroyerUint64{}.Destroy(r.AuditorEpoch)
+	FfiDestroyerUint64{}.Destroy(r.KeyVersion)
+	FfiDestroyerSequencePqzAuditLeg{}.Destroy(r.Legs)
+	FfiDestroyerOptionalPqzAuditTax{}.Destroy(r.Tax)
+	FfiDestroyerOptionalString{}.Destroy(r.KeyExposure)
+	FfiDestroyerUint64{}.Destroy(r.Block)
+	FfiDestroyerString{}.Destroy(r.BlockHash)
+}
+
+type FfiConverterPqzAuditRead struct{}
+
+var FfiConverterPqzAuditReadINSTANCE = FfiConverterPqzAuditRead{}
+
+func (c FfiConverterPqzAuditRead) Lift(rb RustBufferI) PqzAuditRead {
+	return LiftFromRustBuffer[PqzAuditRead](c, rb)
+}
+
+func (c FfiConverterPqzAuditRead) Read(reader io.Reader) PqzAuditRead {
+	return PqzAuditRead{
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterPqzAuditEntryINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterSequencePqzAuditLegINSTANCE.Read(reader),
+		FfiConverterOptionalPqzAuditTaxINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAuditRead) Lower(value PqzAuditRead) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditRead](c, value)
+}
+
+func (c FfiConverterPqzAuditRead) LowerExternal(value PqzAuditRead) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditRead](c, value))
+}
+
+func (c FfiConverterPqzAuditRead) Write(writer io.Writer, value PqzAuditRead) {
+	FfiConverterStringINSTANCE.Write(writer, value.EntryRef)
+	FfiConverterStringINSTANCE.Write(writer, value.FromUa)
+	FfiConverterUint64INSTANCE.Write(writer, value.SendCounter)
+	FfiConverterPqzAuditEntryINSTANCE.Write(writer, value.Entry)
+	FfiConverterStringINSTANCE.Write(writer, value.Auditor)
+	FfiConverterUint64INSTANCE.Write(writer, value.AuditorEpoch)
+	FfiConverterUint64INSTANCE.Write(writer, value.KeyVersion)
+	FfiConverterSequencePqzAuditLegINSTANCE.Write(writer, value.Legs)
+	FfiConverterOptionalPqzAuditTaxINSTANCE.Write(writer, value.Tax)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.KeyExposure)
+	FfiConverterUint64INSTANCE.Write(writer, value.Block)
+	FfiConverterStringINSTANCE.Write(writer, value.BlockHash)
+}
+
+type FfiDestroyerPqzAuditRead struct{}
+
+func (_ FfiDestroyerPqzAuditRead) Destroy(value PqzAuditRead) {
+	value.Destroy()
+}
+
+// One balance entry for its auditor to read, by its place alone.
+type PqzAuditReadRequest struct {
+	// the auditor's UA key (`KeyRef::Ua`)
+	Auditor KeyRef
+	Chain   string
+	Token   string
+	// the account that made the entry, and its send counter then
+	FromUa      string
+	SendCounter uint64
+	// the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+	// token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+	// nothing on another token
+	AcceptTokenKeyExposure bool
+}
+
+func (r *PqzAuditReadRequest) Destroy() {
+	FfiDestroyerKeyRef{}.Destroy(r.Auditor)
+	FfiDestroyerString{}.Destroy(r.Chain)
+	FfiDestroyerString{}.Destroy(r.Token)
+	FfiDestroyerString{}.Destroy(r.FromUa)
+	FfiDestroyerUint64{}.Destroy(r.SendCounter)
+	FfiDestroyerBool{}.Destroy(r.AcceptTokenKeyExposure)
+}
+
+type FfiConverterPqzAuditReadRequest struct{}
+
+var FfiConverterPqzAuditReadRequestINSTANCE = FfiConverterPqzAuditReadRequest{}
+
+func (c FfiConverterPqzAuditReadRequest) Lift(rb RustBufferI) PqzAuditReadRequest {
+	return LiftFromRustBuffer[PqzAuditReadRequest](c, rb)
+}
+
+func (c FfiConverterPqzAuditReadRequest) Read(reader io.Reader) PqzAuditReadRequest {
+	return PqzAuditReadRequest{
+		FfiConverterKeyRefINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterUint64INSTANCE.Read(reader),
+		FfiConverterBoolINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAuditReadRequest) Lower(value PqzAuditReadRequest) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditReadRequest](c, value)
+}
+
+func (c FfiConverterPqzAuditReadRequest) LowerExternal(value PqzAuditReadRequest) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditReadRequest](c, value))
+}
+
+func (c FfiConverterPqzAuditReadRequest) Write(writer io.Writer, value PqzAuditReadRequest) {
+	FfiConverterKeyRefINSTANCE.Write(writer, value.Auditor)
+	FfiConverterStringINSTANCE.Write(writer, value.Chain)
+	FfiConverterStringINSTANCE.Write(writer, value.Token)
+	FfiConverterStringINSTANCE.Write(writer, value.FromUa)
+	FfiConverterUint64INSTANCE.Write(writer, value.SendCounter)
+	FfiConverterBoolINSTANCE.Write(writer, value.AcceptTokenKeyExposure)
+}
+
+type FfiDestroyerPqzAuditReadRequest struct{}
+
+func (_ FfiDestroyerPqzAuditReadRequest) Destroy(value PqzAuditReadRequest) {
+	value.Destroy()
+}
+
+// The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+// in this order.
+type PqzAuditTax struct {
+	TaxClass   uint8
+	Payee      string
+	TaxAccount string
+	// `None`: no hidden fee
+	FeePayee *string
+	PayId    string
+	// `None`: the payment gave none on chain, or the token has no opening, on which no auditor reads one
+	Reference *InvoiceReference
+}
+
+func (r *PqzAuditTax) Destroy() {
+	FfiDestroyerUint8{}.Destroy(r.TaxClass)
+	FfiDestroyerString{}.Destroy(r.Payee)
+	FfiDestroyerString{}.Destroy(r.TaxAccount)
+	FfiDestroyerOptionalString{}.Destroy(r.FeePayee)
+	FfiDestroyerString{}.Destroy(r.PayId)
+	FfiDestroyerOptionalInvoiceReference{}.Destroy(r.Reference)
+}
+
+type FfiConverterPqzAuditTax struct{}
+
+var FfiConverterPqzAuditTaxINSTANCE = FfiConverterPqzAuditTax{}
+
+func (c FfiConverterPqzAuditTax) Lift(rb RustBufferI) PqzAuditTax {
+	return LiftFromRustBuffer[PqzAuditTax](c, rb)
+}
+
+func (c FfiConverterPqzAuditTax) Read(reader io.Reader) PqzAuditTax {
+	return PqzAuditTax{
+		FfiConverterUint8INSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalStringINSTANCE.Read(reader),
+		FfiConverterStringINSTANCE.Read(reader),
+		FfiConverterOptionalInvoiceReferenceINSTANCE.Read(reader),
+	}
+}
+
+func (c FfiConverterPqzAuditTax) Lower(value PqzAuditTax) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditTax](c, value)
+}
+
+func (c FfiConverterPqzAuditTax) LowerExternal(value PqzAuditTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditTax](c, value))
+}
+
+func (c FfiConverterPqzAuditTax) Write(writer io.Writer, value PqzAuditTax) {
+	FfiConverterUint8INSTANCE.Write(writer, value.TaxClass)
+	FfiConverterStringINSTANCE.Write(writer, value.Payee)
+	FfiConverterStringINSTANCE.Write(writer, value.TaxAccount)
+	FfiConverterOptionalStringINSTANCE.Write(writer, value.FeePayee)
+	FfiConverterStringINSTANCE.Write(writer, value.PayId)
+	FfiConverterOptionalInvoiceReferenceINSTANCE.Write(writer, value.Reference)
+}
+
+type FfiDestroyerPqzAuditTax struct{}
+
+func (_ FfiDestroyerPqzAuditTax) Destroy(value PqzAuditTax) {
 	value.Destroy()
 }
 
@@ -47197,11 +52087,16 @@ type PqzAnonAuditAmountNotThisKey struct {
 func (e PqzAnonAuditAmountNotThisKey) Destroy() {
 }
 
-// this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
-type PqzAnonAuditAmountNoRead struct {
+// a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+// to none; and the payment's public words with its reference
+type PqzAnonAuditAmountTaxed struct {
+	Legs []PqzAuditLeg
+	Tax  PqzAuditTax
 }
 
-func (e PqzAnonAuditAmountNoRead) Destroy() {
+func (e PqzAnonAuditAmountTaxed) Destroy() {
+	FfiDestroyerSequencePqzAuditLeg{}.Destroy(e.Legs)
+	FfiDestroyerPqzAuditTax{}.Destroy(e.Tax)
 }
 
 // this auditor's by its words, and the copy does not open to an amount, or its blob does not parse
@@ -47244,7 +52139,10 @@ func (FfiConverterPqzAnonAuditAmount) Read(reader io.Reader) PqzAnonAuditAmount 
 	case 5:
 		return PqzAnonAuditAmountNotThisKey{}
 	case 6:
-		return PqzAnonAuditAmountNoRead{}
+		return PqzAnonAuditAmountTaxed{
+			FfiConverterSequencePqzAuditLegINSTANCE.Read(reader),
+			FfiConverterPqzAuditTaxINSTANCE.Read(reader),
+		}
 	case 7:
 		return PqzAnonAuditAmountRefused{}
 	default:
@@ -47266,8 +52164,10 @@ func (FfiConverterPqzAnonAuditAmount) Write(writer io.Writer, value PqzAnonAudit
 		writeInt32(writer, 4)
 	case PqzAnonAuditAmountNotThisKey:
 		writeInt32(writer, 5)
-	case PqzAnonAuditAmountNoRead:
+	case PqzAnonAuditAmountTaxed:
 		writeInt32(writer, 6)
+		FfiConverterSequencePqzAuditLegINSTANCE.Write(writer, variant_value.Legs)
+		FfiConverterPqzAuditTaxINSTANCE.Write(writer, variant_value.Tax)
 	case PqzAnonAuditAmountRefused:
 		writeInt32(writer, 7)
 	default:
@@ -47449,6 +52349,264 @@ func (_ FfiDestroyerPqzAnonAuditLink) Destroy(value PqzAnonAuditLink) {
 	value.Destroy()
 }
 
+// Who sends the first spend.
+type PqzAnonCarrier interface {
+	Destroy()
+}
+
+// one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+type PqzAnonCarrierRelayer struct {
+	Relayer PqzAnonRelayer
+}
+
+func (e PqzAnonCarrierRelayer) Destroy() {
+	FfiDestroyerPqzAnonRelayer{}.Destroy(e.Relayer)
+}
+
+// the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+type PqzAnonCarrierOwn struct {
+	Account string
+	Linked  bool
+	FeeB    *string
+	FeeL    *string
+}
+
+func (e PqzAnonCarrierOwn) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Account)
+	FfiDestroyerBool{}.Destroy(e.Linked)
+	FfiDestroyerOptionalString{}.Destroy(e.FeeB)
+	FfiDestroyerOptionalString{}.Destroy(e.FeeL)
+}
+
+type FfiConverterPqzAnonCarrier struct{}
+
+var FfiConverterPqzAnonCarrierINSTANCE = FfiConverterPqzAnonCarrier{}
+
+func (c FfiConverterPqzAnonCarrier) Lift(rb RustBufferI) PqzAnonCarrier {
+	return LiftFromRustBuffer[PqzAnonCarrier](c, rb)
+}
+
+func (c FfiConverterPqzAnonCarrier) Lower(value PqzAnonCarrier) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCarrier](c, value)
+}
+
+func (c FfiConverterPqzAnonCarrier) LowerExternal(value PqzAnonCarrier) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCarrier](c, value))
+}
+func (FfiConverterPqzAnonCarrier) Read(reader io.Reader) PqzAnonCarrier {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonCarrierRelayer{
+			FfiConverterPqzAnonRelayerINSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzAnonCarrierOwn{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterBoolINSTANCE.Read(reader),
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonCarrier.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonCarrier) Write(writer io.Writer, value PqzAnonCarrier) {
+	switch variant_value := value.(type) {
+	case PqzAnonCarrierRelayer:
+		writeInt32(writer, 1)
+		FfiConverterPqzAnonRelayerINSTANCE.Write(writer, variant_value.Relayer)
+	case PqzAnonCarrierOwn:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
+		FfiConverterBoolINSTANCE.Write(writer, variant_value.Linked)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.FeeB)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.FeeL)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonCarrier.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonCarrier struct{}
+
+func (_ FfiDestroyerPqzAnonCarrier) Destroy(value PqzAnonCarrier) {
+	value.Destroy()
+}
+
+// Who a verified role lets do what.
+type PqzAnonCustodian uint
+
+const (
+	// the attested member alone, with its own seed
+	PqzAnonCustodianMember PqzAnonCustodian = 1
+	// the payee of the deposit
+	PqzAnonCustodianPayee PqzAnonCustodian = 2
+	// the `msig`, by its threshold
+	PqzAnonCustodianGroup PqzAnonCustodian = 3
+	// the record is no deposit
+	PqzAnonCustodianNobody PqzAnonCustodian = 4
+)
+
+type FfiConverterPqzAnonCustodian struct{}
+
+var FfiConverterPqzAnonCustodianINSTANCE = FfiConverterPqzAnonCustodian{}
+
+func (c FfiConverterPqzAnonCustodian) Lift(rb RustBufferI) PqzAnonCustodian {
+	return LiftFromRustBuffer[PqzAnonCustodian](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodian) Lower(value PqzAnonCustodian) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodian](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodian) LowerExternal(value PqzAnonCustodian) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodian](c, value))
+}
+func (FfiConverterPqzAnonCustodian) Read(reader io.Reader) PqzAnonCustodian {
+	id := readInt32(reader)
+	return PqzAnonCustodian(id)
+}
+
+func (FfiConverterPqzAnonCustodian) Write(writer io.Writer, value PqzAnonCustodian) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzAnonCustodian struct{}
+
+func (_ FfiDestroyerPqzAnonCustodian) Destroy(value PqzAnonCustodian) {
+}
+
+// A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
+// published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+type PqzAnonCustodyRecord interface {
+	Destroy()
+}
+
+// the deposit as its members prepare it, its `group` set: what the building member's wallet made
+type PqzAnonCustodyRecordDepositPublic struct {
+	Deposit PqzAnonDepositPublic
+}
+
+func (e PqzAnonCustodyRecordDepositPublic) Destroy() {
+	FfiDestroyerPqzAnonDepositPublic{}.Destroy(e.Deposit)
+}
+
+// the same of a hidden one
+type PqzAnonCustodyRecordDepositHidden struct {
+	Deposit PqzAnonDepositHidden
+}
+
+func (e PqzAnonCustodyRecordDepositHidden) Destroy() {
+	FfiDestroyerPqzAnonDepositHidden{}.Destroy(e.Deposit)
+}
+
+type PqzAnonCustodyRecordKemVersion struct {
+	Version   uint64
+	KemPk     string
+	KemPkHash string
+}
+
+func (e PqzAnonCustodyRecordKemVersion) Destroy() {
+	FfiDestroyerUint64{}.Destroy(e.Version)
+	FfiDestroyerString{}.Destroy(e.KemPk)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+}
+
+type PqzAnonCustodyRecordRequest struct {
+	Seq        uint32
+	KemVersion uint64
+	KemPkHash  string
+	K          uint32
+	AK         string
+}
+
+func (e PqzAnonCustodyRecordRequest) Destroy() {
+	FfiDestroyerUint32{}.Destroy(e.Seq)
+	FfiDestroyerUint64{}.Destroy(e.KemVersion)
+	FfiDestroyerString{}.Destroy(e.KemPkHash)
+	FfiDestroyerUint32{}.Destroy(e.K)
+	FfiDestroyerString{}.Destroy(e.AK)
+}
+
+type FfiConverterPqzAnonCustodyRecord struct{}
+
+var FfiConverterPqzAnonCustodyRecordINSTANCE = FfiConverterPqzAnonCustodyRecord{}
+
+func (c FfiConverterPqzAnonCustodyRecord) Lift(rb RustBufferI) PqzAnonCustodyRecord {
+	return LiftFromRustBuffer[PqzAnonCustodyRecord](c, rb)
+}
+
+func (c FfiConverterPqzAnonCustodyRecord) Lower(value PqzAnonCustodyRecord) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonCustodyRecord](c, value)
+}
+
+func (c FfiConverterPqzAnonCustodyRecord) LowerExternal(value PqzAnonCustodyRecord) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonCustodyRecord](c, value))
+}
+func (FfiConverterPqzAnonCustodyRecord) Read(reader io.Reader) PqzAnonCustodyRecord {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonCustodyRecordDepositPublic{
+			FfiConverterPqzAnonDepositPublicINSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzAnonCustodyRecordDepositHidden{
+			FfiConverterPqzAnonDepositHiddenINSTANCE.Read(reader),
+		}
+	case 3:
+		return PqzAnonCustodyRecordKemVersion{
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 4:
+		return PqzAnonCustodyRecordRequest{
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterUint64INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterUint32INSTANCE.Read(reader),
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonCustodyRecord.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonCustodyRecord) Write(writer io.Writer, value PqzAnonCustodyRecord) {
+	switch variant_value := value.(type) {
+	case PqzAnonCustodyRecordDepositPublic:
+		writeInt32(writer, 1)
+		FfiConverterPqzAnonDepositPublicINSTANCE.Write(writer, variant_value.Deposit)
+	case PqzAnonCustodyRecordDepositHidden:
+		writeInt32(writer, 2)
+		FfiConverterPqzAnonDepositHiddenINSTANCE.Write(writer, variant_value.Deposit)
+	case PqzAnonCustodyRecordKemVersion:
+		writeInt32(writer, 3)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.Version)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPk)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+	case PqzAnonCustodyRecordRequest:
+		writeInt32(writer, 4)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.Seq)
+		FfiConverterUint64INSTANCE.Write(writer, variant_value.KemVersion)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.KemPkHash)
+		FfiConverterUint32INSTANCE.Write(writer, variant_value.K)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.AK)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonCustodyRecord.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonCustodyRecord struct{}
+
+func (_ FfiDestroyerPqzAnonCustodyRecord) Destroy(value PqzAnonCustodyRecord) {
+	value.Destroy()
+}
+
 // The exit a note's state names.
 type PqzAnonExit uint
 
@@ -47488,6 +52646,75 @@ func (FfiConverterPqzAnonExit) Write(writer io.Writer, value PqzAnonExit) {
 type FfiDestroyerPqzAnonExit struct{}
 
 func (_ FfiDestroyerPqzAnonExit) Destroy(value PqzAnonExit) {
+}
+
+// A landed link to be proved again.
+type PqzAnonLinkAgain interface {
+	Destroy()
+}
+
+// the scan was not given the auditor's key at the recorded version yet: after a later one
+type PqzAnonLinkAgainWaits struct {
+}
+
+func (e PqzAnonLinkAgainWaits) Destroy() {
+}
+
+// shown, nothing proved
+type PqzAnonLinkAgainReady struct {
+	Review *PqzAnonLinkReview
+}
+
+func (e PqzAnonLinkAgainReady) Destroy() {
+	FfiDestroyerPqzAnonLinkReview{}.Destroy(e.Review)
+}
+
+type FfiConverterPqzAnonLinkAgain struct{}
+
+var FfiConverterPqzAnonLinkAgainINSTANCE = FfiConverterPqzAnonLinkAgain{}
+
+func (c FfiConverterPqzAnonLinkAgain) Lift(rb RustBufferI) PqzAnonLinkAgain {
+	return LiftFromRustBuffer[PqzAnonLinkAgain](c, rb)
+}
+
+func (c FfiConverterPqzAnonLinkAgain) Lower(value PqzAnonLinkAgain) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonLinkAgain](c, value)
+}
+
+func (c FfiConverterPqzAnonLinkAgain) LowerExternal(value PqzAnonLinkAgain) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonLinkAgain](c, value))
+}
+func (FfiConverterPqzAnonLinkAgain) Read(reader io.Reader) PqzAnonLinkAgain {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonLinkAgainWaits{}
+	case 2:
+		return PqzAnonLinkAgainReady{
+			FfiConverterPqzAnonLinkReviewINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonLinkAgain.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonLinkAgain) Write(writer io.Writer, value PqzAnonLinkAgain) {
+	switch variant_value := value.(type) {
+	case PqzAnonLinkAgainWaits:
+		writeInt32(writer, 1)
+	case PqzAnonLinkAgainReady:
+		writeInt32(writer, 2)
+		FfiConverterPqzAnonLinkReviewINSTANCE.Write(writer, variant_value.Review)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonLinkAgain.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonLinkAgain struct{}
+
+func (_ FfiDestroyerPqzAnonLinkAgain) Destroy(value PqzAnonLinkAgain) {
+	value.Destroy()
 }
 
 // What happened to a received note of a PQZ pool.
@@ -47662,6 +52889,245 @@ type FfiDestroyerPqzAnonNoteState struct{}
 func (_ FfiDestroyerPqzAnonNoteState) Destroy(value PqzAnonNoteState) {
 }
 
+// Where what a spend owes stands, at the app's call.
+type PqzAnonOwed interface {
+	Destroy()
+}
+
+// nothing is owed: the spend's payout and its link are on the chain, by the last scan
+type PqzAnonOwedLanded struct {
+}
+
+func (e PqzAnonOwedLanded) Destroy() {
+}
+
+// no scan holds, by the present list and policy, what it is built from: after the next one
+type PqzAnonOwedWaits struct {
+}
+
+func (e PqzAnonOwedWaits) Destroy() {
+}
+
+// the fee fixed by the first spend is below every relayer's quote
+type PqzAnonOwedFeeBelowEveryQuote struct {
+	Exits []PqzAnonOwedExit
+}
+
+func (e PqzAnonOwedFeeBelowEveryQuote) Destroy() {
+	FfiDestroyerSequencePqzAnonOwedExit{}.Destroy(e.Exits)
+}
+
+// to be sent
+type PqzAnonOwedReady struct {
+	Prepared *Prepared
+}
+
+func (e PqzAnonOwedReady) Destroy() {
+	FfiDestroyerPrepared{}.Destroy(e.Prepared)
+}
+
+type FfiConverterPqzAnonOwed struct{}
+
+var FfiConverterPqzAnonOwedINSTANCE = FfiConverterPqzAnonOwed{}
+
+func (c FfiConverterPqzAnonOwed) Lift(rb RustBufferI) PqzAnonOwed {
+	return LiftFromRustBuffer[PqzAnonOwed](c, rb)
+}
+
+func (c FfiConverterPqzAnonOwed) Lower(value PqzAnonOwed) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonOwed](c, value)
+}
+
+func (c FfiConverterPqzAnonOwed) LowerExternal(value PqzAnonOwed) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonOwed](c, value))
+}
+func (FfiConverterPqzAnonOwed) Read(reader io.Reader) PqzAnonOwed {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonOwedLanded{}
+	case 2:
+		return PqzAnonOwedWaits{}
+	case 3:
+		return PqzAnonOwedFeeBelowEveryQuote{
+			FfiConverterSequencePqzAnonOwedExitINSTANCE.Read(reader),
+		}
+	case 4:
+		return PqzAnonOwedReady{
+			FfiConverterPreparedINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonOwed.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonOwed) Write(writer io.Writer, value PqzAnonOwed) {
+	switch variant_value := value.(type) {
+	case PqzAnonOwedLanded:
+		writeInt32(writer, 1)
+	case PqzAnonOwedWaits:
+		writeInt32(writer, 2)
+	case PqzAnonOwedFeeBelowEveryQuote:
+		writeInt32(writer, 3)
+		FfiConverterSequencePqzAnonOwedExitINSTANCE.Write(writer, variant_value.Exits)
+	case PqzAnonOwedReady:
+		writeInt32(writer, 4)
+		FfiConverterPreparedINSTANCE.Write(writer, variant_value.Prepared)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonOwed.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonOwed struct{}
+
+func (_ FfiDestroyerPqzAnonOwed) Destroy(value PqzAnonOwed) {
+	value.Destroy()
+}
+
+// Who sends what a spend owes.
+type PqzAnonOwedBy interface {
+	Destroy()
+}
+
+// the next relayer of the list that takes it at its fixed fee and holds no job of it
+type PqzAnonOwedByRelayer struct {
+}
+
+func (e PqzAnonOwedByRelayer) Destroy() {
+}
+
+// no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+// was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+// `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+// else `Argument`
+type PqzAnonOwedByAnyone struct {
+	Linked       bool
+	FeeRecipient *string
+}
+
+func (e PqzAnonOwedByAnyone) Destroy() {
+	FfiDestroyerBool{}.Destroy(e.Linked)
+	FfiDestroyerOptionalString{}.Destroy(e.FeeRecipient)
+}
+
+// an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+type PqzAnonOwedByOwn struct {
+	Account      string
+	Linked       bool
+	FeeRecipient *string
+}
+
+func (e PqzAnonOwedByOwn) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Account)
+	FfiDestroyerBool{}.Destroy(e.Linked)
+	FfiDestroyerOptionalString{}.Destroy(e.FeeRecipient)
+}
+
+type FfiConverterPqzAnonOwedBy struct{}
+
+var FfiConverterPqzAnonOwedByINSTANCE = FfiConverterPqzAnonOwedBy{}
+
+func (c FfiConverterPqzAnonOwedBy) Lift(rb RustBufferI) PqzAnonOwedBy {
+	return LiftFromRustBuffer[PqzAnonOwedBy](c, rb)
+}
+
+func (c FfiConverterPqzAnonOwedBy) Lower(value PqzAnonOwedBy) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonOwedBy](c, value)
+}
+
+func (c FfiConverterPqzAnonOwedBy) LowerExternal(value PqzAnonOwedBy) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonOwedBy](c, value))
+}
+func (FfiConverterPqzAnonOwedBy) Read(reader io.Reader) PqzAnonOwedBy {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonOwedByRelayer{}
+	case 2:
+		return PqzAnonOwedByAnyone{
+			FfiConverterBoolINSTANCE.Read(reader),
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return PqzAnonOwedByOwn{
+			FfiConverterStringINSTANCE.Read(reader),
+			FfiConverterBoolINSTANCE.Read(reader),
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonOwedBy.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonOwedBy) Write(writer io.Writer, value PqzAnonOwedBy) {
+	switch variant_value := value.(type) {
+	case PqzAnonOwedByRelayer:
+		writeInt32(writer, 1)
+	case PqzAnonOwedByAnyone:
+		writeInt32(writer, 2)
+		FfiConverterBoolINSTANCE.Write(writer, variant_value.Linked)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.FeeRecipient)
+	case PqzAnonOwedByOwn:
+		writeInt32(writer, 3)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Account)
+		FfiConverterBoolINSTANCE.Write(writer, variant_value.Linked)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.FeeRecipient)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonOwedBy.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonOwedBy struct{}
+
+func (_ FfiDestroyerPqzAnonOwedBy) Destroy(value PqzAnonOwedBy) {
+	value.Destroy()
+}
+
+// A way out of a fee below every quote (PQP-0093), each only on the person's word.
+type PqzAnonOwedExit uint
+
+const (
+	// [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+	PqzAnonOwedExitRecipientsAccount PqzAnonOwedExit = 1
+	// [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+	PqzAnonOwedExitNamedAccount PqzAnonOwedExit = 2
+	// [`PqzAnonOwedBy::Own`]
+	PqzAnonOwedExitNamedRelayer PqzAnonOwedExit = 3
+	// a later quote
+	PqzAnonOwedExitWait PqzAnonOwedExit = 4
+)
+
+type FfiConverterPqzAnonOwedExit struct{}
+
+var FfiConverterPqzAnonOwedExitINSTANCE = FfiConverterPqzAnonOwedExit{}
+
+func (c FfiConverterPqzAnonOwedExit) Lift(rb RustBufferI) PqzAnonOwedExit {
+	return LiftFromRustBuffer[PqzAnonOwedExit](c, rb)
+}
+
+func (c FfiConverterPqzAnonOwedExit) Lower(value PqzAnonOwedExit) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonOwedExit](c, value)
+}
+
+func (c FfiConverterPqzAnonOwedExit) LowerExternal(value PqzAnonOwedExit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonOwedExit](c, value))
+}
+func (FfiConverterPqzAnonOwedExit) Read(reader io.Reader) PqzAnonOwedExit {
+	id := readInt32(reader)
+	return PqzAnonOwedExit(id)
+}
+
+func (FfiConverterPqzAnonOwedExit) Write(writer io.Writer, value PqzAnonOwedExit) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzAnonOwedExit struct{}
+
+func (_ FfiDestroyerPqzAnonOwedExit) Destroy(value PqzAnonOwedExit) {
+}
+
 // What a spend still owes (PQP-0091): proved again from the kept words, with no deadline.
 type PqzAnonOwes uint
 
@@ -47699,6 +53165,279 @@ func (FfiConverterPqzAnonOwes) Write(writer io.Writer, value PqzAnonOwes) {
 type FfiDestroyerPqzAnonOwes struct{}
 
 func (_ FfiDestroyerPqzAnonOwes) Destroy(value PqzAnonOwes) {
+}
+
+// The transactions of a hidden deposit the user's own account sends.
+type PqzAnonOwnSteps uint
+
+const (
+	PqzAnonOwnStepsOne  PqzAnonOwnSteps = 1
+	PqzAnonOwnStepsTwo  PqzAnonOwnSteps = 2
+	PqzAnonOwnStepsBoth PqzAnonOwnSteps = 3
+)
+
+type FfiConverterPqzAnonOwnSteps struct{}
+
+var FfiConverterPqzAnonOwnStepsINSTANCE = FfiConverterPqzAnonOwnSteps{}
+
+func (c FfiConverterPqzAnonOwnSteps) Lift(rb RustBufferI) PqzAnonOwnSteps {
+	return LiftFromRustBuffer[PqzAnonOwnSteps](c, rb)
+}
+
+func (c FfiConverterPqzAnonOwnSteps) Lower(value PqzAnonOwnSteps) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonOwnSteps](c, value)
+}
+
+func (c FfiConverterPqzAnonOwnSteps) LowerExternal(value PqzAnonOwnSteps) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonOwnSteps](c, value))
+}
+func (FfiConverterPqzAnonOwnSteps) Read(reader io.Reader) PqzAnonOwnSteps {
+	id := readInt32(reader)
+	return PqzAnonOwnSteps(id)
+}
+
+func (FfiConverterPqzAnonOwnSteps) Write(writer io.Writer, value PqzAnonOwnSteps) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzAnonOwnSteps struct{}
+
+func (_ FfiDestroyerPqzAnonOwnSteps) Destroy(value PqzAnonOwnSteps) {
+}
+
+// Where a withdraw pays.
+type PqzAnonPayout interface {
+	Destroy()
+}
+
+// `amount` to the public balance of the recipient, `0x` + 64 hex
+type PqzAnonPayoutPublic struct {
+	Recipient string
+}
+
+func (e PqzAnonPayoutPublic) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Recipient)
+}
+
+// a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+type PqzAnonPayoutHidden struct {
+	Request string
+}
+
+func (e PqzAnonPayoutHidden) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Request)
+}
+
+type FfiConverterPqzAnonPayout struct{}
+
+var FfiConverterPqzAnonPayoutINSTANCE = FfiConverterPqzAnonPayout{}
+
+func (c FfiConverterPqzAnonPayout) Lift(rb RustBufferI) PqzAnonPayout {
+	return LiftFromRustBuffer[PqzAnonPayout](c, rb)
+}
+
+func (c FfiConverterPqzAnonPayout) Lower(value PqzAnonPayout) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonPayout](c, value)
+}
+
+func (c FfiConverterPqzAnonPayout) LowerExternal(value PqzAnonPayout) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonPayout](c, value))
+}
+func (FfiConverterPqzAnonPayout) Read(reader io.Reader) PqzAnonPayout {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonPayoutPublic{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzAnonPayoutHidden{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonPayout.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonPayout) Write(writer io.Writer, value PqzAnonPayout) {
+	switch variant_value := value.(type) {
+	case PqzAnonPayoutPublic:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Recipient)
+	case PqzAnonPayoutHidden:
+		writeInt32(writer, 2)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Request)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonPayout.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonPayout struct{}
+
+func (_ FfiDestroyerPqzAnonPayout) Destroy(value PqzAnonPayout) {
+	value.Destroy()
+}
+
+// Where an own hidden deposit's step 2 stands, at the app's call.
+type PqzAnonStepTwo interface {
+	Destroy()
+}
+
+// the note is in the pool at a final block: nothing is owed
+type PqzAnonStepTwoLanded struct {
+}
+
+func (e PqzAnonStepTwoLanded) Destroy() {
+}
+
+// not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+// sent it, it is at the head alone, and a reorganisation may still take it back
+type PqzAnonStepTwoWaits struct {
+	Op *string
+}
+
+func (e PqzAnonStepTwoWaits) Destroy() {
+	FfiDestroyerOptionalString{}.Destroy(e.Op)
+}
+
+// to be sent
+type PqzAnonStepTwoReady struct {
+	Prepared *Prepared
+}
+
+func (e PqzAnonStepTwoReady) Destroy() {
+	FfiDestroyerPrepared{}.Destroy(e.Prepared)
+}
+
+type FfiConverterPqzAnonStepTwo struct{}
+
+var FfiConverterPqzAnonStepTwoINSTANCE = FfiConverterPqzAnonStepTwo{}
+
+func (c FfiConverterPqzAnonStepTwo) Lift(rb RustBufferI) PqzAnonStepTwo {
+	return LiftFromRustBuffer[PqzAnonStepTwo](c, rb)
+}
+
+func (c FfiConverterPqzAnonStepTwo) Lower(value PqzAnonStepTwo) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonStepTwo](c, value)
+}
+
+func (c FfiConverterPqzAnonStepTwo) LowerExternal(value PqzAnonStepTwo) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonStepTwo](c, value))
+}
+func (FfiConverterPqzAnonStepTwo) Read(reader io.Reader) PqzAnonStepTwo {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonStepTwoLanded{}
+	case 2:
+		return PqzAnonStepTwoWaits{
+			FfiConverterOptionalStringINSTANCE.Read(reader),
+		}
+	case 3:
+		return PqzAnonStepTwoReady{
+			FfiConverterPreparedINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonStepTwo.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonStepTwo) Write(writer io.Writer, value PqzAnonStepTwo) {
+	switch variant_value := value.(type) {
+	case PqzAnonStepTwoLanded:
+		writeInt32(writer, 1)
+	case PqzAnonStepTwoWaits:
+		writeInt32(writer, 2)
+		FfiConverterOptionalStringINSTANCE.Write(writer, variant_value.Op)
+	case PqzAnonStepTwoReady:
+		writeInt32(writer, 3)
+		FfiConverterPreparedINSTANCE.Write(writer, variant_value.Prepared)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonStepTwo.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonStepTwo struct{}
+
+func (_ FfiDestroyerPqzAnonStepTwo) Destroy(value PqzAnonStepTwo) {
+	value.Destroy()
+}
+
+// Where a taxed payment stands, at the app's call.
+type PqzAnonTaxNext interface {
+	Destroy()
+}
+
+// its next transaction, or why there is none now; nothing changed since the confirmation
+type PqzAnonTaxNextOwed struct {
+	Field0 PqzAnonOwed
+}
+
+func (e PqzAnonTaxNextOwed) Destroy() {
+	FfiDestroyerPqzAnonOwed{}.Destroy(e.Field0)
+}
+
+// a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+// [`Confidential::pqz_anon_tax_pay`]
+type PqzAnonTaxNextConfirm struct {
+	Field0 *PqzAnonTaxReview
+}
+
+func (e PqzAnonTaxNextConfirm) Destroy() {
+	FfiDestroyerPqzAnonTaxReview{}.Destroy(e.Field0)
+}
+
+type FfiConverterPqzAnonTaxNext struct{}
+
+var FfiConverterPqzAnonTaxNextINSTANCE = FfiConverterPqzAnonTaxNext{}
+
+func (c FfiConverterPqzAnonTaxNext) Lift(rb RustBufferI) PqzAnonTaxNext {
+	return LiftFromRustBuffer[PqzAnonTaxNext](c, rb)
+}
+
+func (c FfiConverterPqzAnonTaxNext) Lower(value PqzAnonTaxNext) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAnonTaxNext](c, value)
+}
+
+func (c FfiConverterPqzAnonTaxNext) LowerExternal(value PqzAnonTaxNext) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAnonTaxNext](c, value))
+}
+func (FfiConverterPqzAnonTaxNext) Read(reader io.Reader) PqzAnonTaxNext {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAnonTaxNextOwed{
+			FfiConverterPqzAnonOwedINSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzAnonTaxNextConfirm{
+			FfiConverterPqzAnonTaxReviewINSTANCE.Read(reader),
+		}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAnonTaxNext.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAnonTaxNext) Write(writer io.Writer, value PqzAnonTaxNext) {
+	switch variant_value := value.(type) {
+	case PqzAnonTaxNextOwed:
+		writeInt32(writer, 1)
+		FfiConverterPqzAnonOwedINSTANCE.Write(writer, variant_value.Field0)
+	case PqzAnonTaxNextConfirm:
+		writeInt32(writer, 2)
+		FfiConverterPqzAnonTaxReviewINSTANCE.Write(writer, variant_value.Field0)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAnonTaxNext.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAnonTaxNext struct{}
+
+func (_ FfiDestroyerPqzAnonTaxNext) Destroy(value PqzAnonTaxNext) {
+	value.Destroy()
 }
 
 // A view key's tier (PQP-0126).
@@ -47830,6 +53569,114 @@ func (FfiConverterPqzAnonVersionUse) Write(writer io.Writer, value PqzAnonVersio
 type FfiDestroyerPqzAnonVersionUse struct{}
 
 func (_ FfiDestroyerPqzAnonVersionUse) Destroy(value PqzAnonVersionUse) {
+	value.Destroy()
+}
+
+// What an entry is.
+type PqzAuditEntry uint
+
+const (
+	// a transfer to one recipient
+	PqzAuditEntrySingle PqzAuditEntry = 1
+	// a transfer in the format of several recipients, decoys among them
+	PqzAuditEntryMulti PqzAuditEntry = 2
+	// a payment with tax
+	PqzAuditEntryTaxed PqzAuditEntry = 3
+)
+
+type FfiConverterPqzAuditEntry struct{}
+
+var FfiConverterPqzAuditEntryINSTANCE = FfiConverterPqzAuditEntry{}
+
+func (c FfiConverterPqzAuditEntry) Lift(rb RustBufferI) PqzAuditEntry {
+	return LiftFromRustBuffer[PqzAuditEntry](c, rb)
+}
+
+func (c FfiConverterPqzAuditEntry) Lower(value PqzAuditEntry) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditEntry](c, value)
+}
+
+func (c FfiConverterPqzAuditEntry) LowerExternal(value PqzAuditEntry) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditEntry](c, value))
+}
+func (FfiConverterPqzAuditEntry) Read(reader io.Reader) PqzAuditEntry {
+	id := readInt32(reader)
+	return PqzAuditEntry(id)
+}
+
+func (FfiConverterPqzAuditEntry) Write(writer io.Writer, value PqzAuditEntry) {
+	writeInt32(writer, int32(value))
+}
+
+type FfiDestroyerPqzAuditEntry struct{}
+
+func (_ FfiDestroyerPqzAuditEntry) Destroy(value PqzAuditEntry) {
+}
+
+// Who a leg pays.
+type PqzAuditPaid interface {
+	Destroy()
+}
+type PqzAuditPaidAccount struct {
+	Ua string
+}
+
+func (e PqzAuditPaidAccount) Destroy() {
+	FfiDestroyerString{}.Destroy(e.Ua)
+}
+
+// the token's pool, by a hidden deposit
+type PqzAuditPaidPool struct {
+}
+
+func (e PqzAuditPaidPool) Destroy() {
+}
+
+type FfiConverterPqzAuditPaid struct{}
+
+var FfiConverterPqzAuditPaidINSTANCE = FfiConverterPqzAuditPaid{}
+
+func (c FfiConverterPqzAuditPaid) Lift(rb RustBufferI) PqzAuditPaid {
+	return LiftFromRustBuffer[PqzAuditPaid](c, rb)
+}
+
+func (c FfiConverterPqzAuditPaid) Lower(value PqzAuditPaid) C.RustBuffer {
+	return LowerIntoRustBuffer[PqzAuditPaid](c, value)
+}
+
+func (c FfiConverterPqzAuditPaid) LowerExternal(value PqzAuditPaid) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[PqzAuditPaid](c, value))
+}
+func (FfiConverterPqzAuditPaid) Read(reader io.Reader) PqzAuditPaid {
+	id := readInt32(reader)
+	switch id {
+	case 1:
+		return PqzAuditPaidAccount{
+			FfiConverterStringINSTANCE.Read(reader),
+		}
+	case 2:
+		return PqzAuditPaidPool{}
+	default:
+		panic(fmt.Sprintf("invalid enum value %v in FfiConverterPqzAuditPaid.Read()", id))
+	}
+}
+
+func (FfiConverterPqzAuditPaid) Write(writer io.Writer, value PqzAuditPaid) {
+	switch variant_value := value.(type) {
+	case PqzAuditPaidAccount:
+		writeInt32(writer, 1)
+		FfiConverterStringINSTANCE.Write(writer, variant_value.Ua)
+	case PqzAuditPaidPool:
+		writeInt32(writer, 2)
+	default:
+		_ = variant_value
+		panic(fmt.Sprintf("invalid enum value `%v` in FfiConverterPqzAuditPaid.Write", value))
+	}
+}
+
+type FfiDestroyerPqzAuditPaid struct{}
+
+func (_ FfiDestroyerPqzAuditPaid) Destroy(value PqzAuditPaid) {
 	value.Destroy()
 }
 
@@ -48732,6 +54579,7 @@ var ErrSdkErrorSignerPathUnconfigured = fmt.Errorf("SdkErrorSignerPathUnconfigur
 var ErrSdkErrorAuditExportVersion = fmt.Errorf("SdkErrorAuditExportVersion")
 var ErrSdkErrorMsigDexFormRefused = fmt.Errorf("SdkErrorMsigDexFormRefused")
 var ErrSdkErrorReceiverKindNotAccepted = fmt.Errorf("SdkErrorReceiverKindNotAccepted")
+var ErrSdkErrorTokenKeyExposureNotAccepted = fmt.Errorf("SdkErrorTokenKeyExposureNotAccepted")
 var ErrSdkErrorTax = fmt.Errorf("SdkErrorTax")
 var ErrSdkErrorTxExceedsChainLimit = fmt.Errorf("SdkErrorTxExceedsChainLimit")
 var ErrSdkErrorPayIdPaid = fmt.Errorf("SdkErrorPayIdPaid")
@@ -49201,10 +55049,14 @@ func (self SdkErrorFeeAboveCap) Is(target error) bool {
 	return target == ErrSdkErrorFeeAboveCap
 }
 
+// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+// once the chain takes it
 type SdkErrorGasAboveTxCap struct {
 	message string
 }
 
+// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+// once the chain takes it
 func NewSdkErrorGasAboveTxCap() *SdkError {
 	return &SdkError{err: &SdkErrorGasAboveTxCap{}}
 }
@@ -51319,12 +57171,12 @@ func (self SdkErrorAnonContinuationUnfit) Is(target error) bool {
 	return target == ErrSdkErrorAnonContinuationUnfit
 }
 
-// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
 type SdkErrorAnonExitUnfit struct {
 	message string
 }
 
-// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
 func NewSdkErrorAnonExitUnfit() *SdkError {
 	return &SdkError{err: &SdkErrorAnonExitUnfit{}}
 }
@@ -52075,6 +57927,29 @@ func (self SdkErrorReceiverKindNotAccepted) Is(target error) bool {
 	return target == ErrSdkErrorReceiverKindNotAccepted
 }
 
+// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+type SdkErrorTokenKeyExposureNotAccepted struct {
+	message string
+}
+
+// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+func NewSdkErrorTokenKeyExposureNotAccepted() *SdkError {
+	return &SdkError{err: &SdkErrorTokenKeyExposureNotAccepted{}}
+}
+
+func (e SdkErrorTokenKeyExposureNotAccepted) destroy() {
+}
+
+func (err SdkErrorTokenKeyExposureNotAccepted) Error() string {
+	return fmt.Sprintf("TokenKeyExposureNotAccepted: %s", err.message)
+}
+
+func (self SdkErrorTokenKeyExposureNotAccepted) Is(target error) bool {
+	return target == ErrSdkErrorTokenKeyExposureNotAccepted
+}
+
 // A taxed payment that is not built, by the names of its rule (PTX-0012).
 type SdkErrorTax struct {
 	message string
@@ -52574,18 +58449,20 @@ func (c FfiConverterSdkError) Read(reader io.Reader) *SdkError {
 	case 162:
 		return &SdkError{&SdkErrorReceiverKindNotAccepted{message}}
 	case 163:
-		return &SdkError{&SdkErrorTax{message}}
+		return &SdkError{&SdkErrorTokenKeyExposureNotAccepted{message}}
 	case 164:
-		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
+		return &SdkError{&SdkErrorTax{message}}
 	case 165:
-		return &SdkError{&SdkErrorPayIdPaid{message}}
+		return &SdkError{&SdkErrorTxExceedsChainLimit{message}}
 	case 166:
-		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
+		return &SdkError{&SdkErrorPayIdPaid{message}}
 	case 167:
-		return &SdkError{&SdkErrorUa{message}}
+		return &SdkError{&SdkErrorRegistrationPqzKeyInUse{message}}
 	case 168:
-		return &SdkError{&SdkErrorRpc{message}}
+		return &SdkError{&SdkErrorUa{message}}
 	case 169:
+		return &SdkError{&SdkErrorRpc{message}}
+	case 170:
 		return &SdkError{&SdkErrorPayEnvelopeNoKey{message}}
 	default:
 		panic(fmt.Sprintf("Unknown error code %d in FfiConverterSdkError.Read()", errorID))
@@ -52919,20 +58796,22 @@ func (c FfiConverterSdkError) Write(writer io.Writer, value *SdkError) {
 		writeInt32(writer, 161)
 	case *SdkErrorReceiverKindNotAccepted:
 		writeInt32(writer, 162)
-	case *SdkErrorTax:
+	case *SdkErrorTokenKeyExposureNotAccepted:
 		writeInt32(writer, 163)
-	case *SdkErrorTxExceedsChainLimit:
+	case *SdkErrorTax:
 		writeInt32(writer, 164)
-	case *SdkErrorPayIdPaid:
+	case *SdkErrorTxExceedsChainLimit:
 		writeInt32(writer, 165)
-	case *SdkErrorRegistrationPqzKeyInUse:
+	case *SdkErrorPayIdPaid:
 		writeInt32(writer, 166)
-	case *SdkErrorUa:
+	case *SdkErrorRegistrationPqzKeyInUse:
 		writeInt32(writer, 167)
-	case *SdkErrorRpc:
+	case *SdkErrorUa:
 		writeInt32(writer, 168)
-	case *SdkErrorPayEnvelopeNoKey:
+	case *SdkErrorRpc:
 		writeInt32(writer, 169)
+	case *SdkErrorPayEnvelopeNoKey:
+		writeInt32(writer, 170)
 	default:
 		_ = variantValue
 		panic(fmt.Sprintf("invalid error value `%v` in FfiConverterSdkError.Write", value))
@@ -53266,6 +59145,8 @@ func (_ FfiDestroyerSdkError) Destroy(value *SdkError) {
 	case SdkErrorMsigDexFormRefused:
 		variantValue.destroy()
 	case SdkErrorReceiverKindNotAccepted:
+		variantValue.destroy()
+	case SdkErrorTokenKeyExposureNotAccepted:
 		variantValue.destroy()
 	case SdkErrorTax:
 		variantValue.destroy()
@@ -56747,6 +62628,47 @@ func (_ FfiDestroyerOptionalForeignAuthenticator) Destroy(value *ForeignAuthenti
 	}
 }
 
+type FfiConverterOptionalPqzAnonViewKey struct{}
+
+var FfiConverterOptionalPqzAnonViewKeyINSTANCE = FfiConverterOptionalPqzAnonViewKey{}
+
+func (c FfiConverterOptionalPqzAnonViewKey) Lift(rb RustBufferI) **PqzAnonViewKey {
+	return LiftFromRustBuffer[**PqzAnonViewKey](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonViewKey) Read(reader io.Reader) **PqzAnonViewKey {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonViewKeyINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonViewKey) Lower(value **PqzAnonViewKey) C.RustBuffer {
+	return LowerIntoRustBuffer[**PqzAnonViewKey](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonViewKey) LowerExternal(value **PqzAnonViewKey) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[**PqzAnonViewKey](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonViewKey) Write(writer io.Writer, value **PqzAnonViewKey) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonViewKeyINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonViewKey struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonViewKey) Destroy(value **PqzAnonViewKey) {
+	if value != nil {
+		FfiDestroyerPqzAnonViewKey{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalProfileKeychain struct{}
 
 var FfiConverterOptionalProfileKeychainINSTANCE = FfiConverterOptionalProfileKeychain{}
@@ -57687,6 +63609,252 @@ type FfiDestroyerOptionalPqzAnonAspLists struct{}
 func (_ FfiDestroyerOptionalPqzAnonAspLists) Destroy(value *PqzAnonAspLists) {
 	if value != nil {
 		FfiDestroyerPqzAnonAspLists{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonCustodyAttestation struct{}
+
+var FfiConverterOptionalPqzAnonCustodyAttestationINSTANCE = FfiConverterOptionalPqzAnonCustodyAttestation{}
+
+func (c FfiConverterOptionalPqzAnonCustodyAttestation) Lift(rb RustBufferI) *PqzAnonCustodyAttestation {
+	return LiftFromRustBuffer[*PqzAnonCustodyAttestation](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonCustodyAttestation) Read(reader io.Reader) *PqzAnonCustodyAttestation {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonCustodyAttestationINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonCustodyAttestation) Lower(value *PqzAnonCustodyAttestation) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonCustodyAttestation](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonCustodyAttestation) LowerExternal(value *PqzAnonCustodyAttestation) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonCustodyAttestation](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonCustodyAttestation) Write(writer io.Writer, value *PqzAnonCustodyAttestation) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonCustodyAttestationINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonCustodyAttestation struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonCustodyAttestation) Destroy(value *PqzAnonCustodyAttestation) {
+	if value != nil {
+		FfiDestroyerPqzAnonCustodyAttestation{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonGroupDepositHidden struct{}
+
+var FfiConverterOptionalPqzAnonGroupDepositHiddenINSTANCE = FfiConverterOptionalPqzAnonGroupDepositHidden{}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositHidden) Lift(rb RustBufferI) *PqzAnonGroupDepositHidden {
+	return LiftFromRustBuffer[*PqzAnonGroupDepositHidden](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonGroupDepositHidden) Read(reader io.Reader) *PqzAnonGroupDepositHidden {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonGroupDepositHiddenINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositHidden) Lower(value *PqzAnonGroupDepositHidden) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonGroupDepositHidden](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositHidden) LowerExternal(value *PqzAnonGroupDepositHidden) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonGroupDepositHidden](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonGroupDepositHidden) Write(writer io.Writer, value *PqzAnonGroupDepositHidden) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonGroupDepositHiddenINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonGroupDepositHidden struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonGroupDepositHidden) Destroy(value *PqzAnonGroupDepositHidden) {
+	if value != nil {
+		FfiDestroyerPqzAnonGroupDepositHidden{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonGroupDepositPublic struct{}
+
+var FfiConverterOptionalPqzAnonGroupDepositPublicINSTANCE = FfiConverterOptionalPqzAnonGroupDepositPublic{}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositPublic) Lift(rb RustBufferI) *PqzAnonGroupDepositPublic {
+	return LiftFromRustBuffer[*PqzAnonGroupDepositPublic](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonGroupDepositPublic) Read(reader io.Reader) *PqzAnonGroupDepositPublic {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonGroupDepositPublicINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositPublic) Lower(value *PqzAnonGroupDepositPublic) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonGroupDepositPublic](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonGroupDepositPublic) LowerExternal(value *PqzAnonGroupDepositPublic) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonGroupDepositPublic](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonGroupDepositPublic) Write(writer io.Writer, value *PqzAnonGroupDepositPublic) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonGroupDepositPublicINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonGroupDepositPublic struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonGroupDepositPublic) Destroy(value *PqzAnonGroupDepositPublic) {
+	if value != nil {
+		FfiDestroyerPqzAnonGroupDepositPublic{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonTaxPaid struct{}
+
+var FfiConverterOptionalPqzAnonTaxPaidINSTANCE = FfiConverterOptionalPqzAnonTaxPaid{}
+
+func (c FfiConverterOptionalPqzAnonTaxPaid) Lift(rb RustBufferI) *PqzAnonTaxPaid {
+	return LiftFromRustBuffer[*PqzAnonTaxPaid](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonTaxPaid) Read(reader io.Reader) *PqzAnonTaxPaid {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonTaxPaidINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonTaxPaid) Lower(value *PqzAnonTaxPaid) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonTaxPaid](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonTaxPaid) LowerExternal(value *PqzAnonTaxPaid) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonTaxPaid](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonTaxPaid) Write(writer io.Writer, value *PqzAnonTaxPaid) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonTaxPaidINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonTaxPaid struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonTaxPaid) Destroy(value *PqzAnonTaxPaid) {
+	if value != nil {
+		FfiDestroyerPqzAnonTaxPaid{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonTaxTerms struct{}
+
+var FfiConverterOptionalPqzAnonTaxTermsINSTANCE = FfiConverterOptionalPqzAnonTaxTerms{}
+
+func (c FfiConverterOptionalPqzAnonTaxTerms) Lift(rb RustBufferI) *PqzAnonTaxTerms {
+	return LiftFromRustBuffer[*PqzAnonTaxTerms](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonTaxTerms) Read(reader io.Reader) *PqzAnonTaxTerms {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonTaxTermsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonTaxTerms) Lower(value *PqzAnonTaxTerms) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonTaxTerms](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonTaxTerms) LowerExternal(value *PqzAnonTaxTerms) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonTaxTerms](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonTaxTerms) Write(writer io.Writer, value *PqzAnonTaxTerms) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonTaxTermsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonTaxTerms struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonTaxTerms) Destroy(value *PqzAnonTaxTerms) {
+	if value != nil {
+		FfiDestroyerPqzAnonTaxTerms{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAuditTax struct{}
+
+var FfiConverterOptionalPqzAuditTaxINSTANCE = FfiConverterOptionalPqzAuditTax{}
+
+func (c FfiConverterOptionalPqzAuditTax) Lift(rb RustBufferI) *PqzAuditTax {
+	return LiftFromRustBuffer[*PqzAuditTax](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAuditTax) Read(reader io.Reader) *PqzAuditTax {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAuditTaxINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAuditTax) Lower(value *PqzAuditTax) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAuditTax](c, value)
+}
+
+func (c FfiConverterOptionalPqzAuditTax) LowerExternal(value *PqzAuditTax) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAuditTax](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAuditTax) Write(writer io.Writer, value *PqzAuditTax) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAuditTaxINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAuditTax struct{}
+
+func (_ FfiDestroyerOptionalPqzAuditTax) Destroy(value *PqzAuditTax) {
+	if value != nil {
+		FfiDestroyerPqzAuditTax{}.Destroy(*value)
 	}
 }
 
@@ -58756,6 +64924,47 @@ func (_ FfiDestroyerOptionalPqzAnonApart) Destroy(value *PqzAnonApart) {
 	}
 }
 
+type FfiConverterOptionalPqzAnonCarrier struct{}
+
+var FfiConverterOptionalPqzAnonCarrierINSTANCE = FfiConverterOptionalPqzAnonCarrier{}
+
+func (c FfiConverterOptionalPqzAnonCarrier) Lift(rb RustBufferI) *PqzAnonCarrier {
+	return LiftFromRustBuffer[*PqzAnonCarrier](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonCarrier) Read(reader io.Reader) *PqzAnonCarrier {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonCarrierINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonCarrier) Lower(value *PqzAnonCarrier) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonCarrier](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonCarrier) LowerExternal(value *PqzAnonCarrier) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonCarrier](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonCarrier) Write(writer io.Writer, value *PqzAnonCarrier) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonCarrierINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonCarrier struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonCarrier) Destroy(value *PqzAnonCarrier) {
+	if value != nil {
+		FfiDestroyerPqzAnonCarrier{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalPqzAnonExit struct{}
 
 var FfiConverterOptionalPqzAnonExitINSTANCE = FfiConverterOptionalPqzAnonExit{}
@@ -58797,6 +65006,47 @@ func (_ FfiDestroyerOptionalPqzAnonExit) Destroy(value *PqzAnonExit) {
 	}
 }
 
+type FfiConverterOptionalPqzAnonOwedBy struct{}
+
+var FfiConverterOptionalPqzAnonOwedByINSTANCE = FfiConverterOptionalPqzAnonOwedBy{}
+
+func (c FfiConverterOptionalPqzAnonOwedBy) Lift(rb RustBufferI) *PqzAnonOwedBy {
+	return LiftFromRustBuffer[*PqzAnonOwedBy](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonOwedBy) Read(reader io.Reader) *PqzAnonOwedBy {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonOwedByINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonOwedBy) Lower(value *PqzAnonOwedBy) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonOwedBy](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonOwedBy) LowerExternal(value *PqzAnonOwedBy) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonOwedBy](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonOwedBy) Write(writer io.Writer, value *PqzAnonOwedBy) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonOwedByINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonOwedBy struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonOwedBy) Destroy(value *PqzAnonOwedBy) {
+	if value != nil {
+		FfiDestroyerPqzAnonOwedBy{}.Destroy(*value)
+	}
+}
+
 type FfiConverterOptionalPqzAnonOwes struct{}
 
 var FfiConverterOptionalPqzAnonOwesINSTANCE = FfiConverterOptionalPqzAnonOwes{}
@@ -58835,6 +65085,47 @@ type FfiDestroyerOptionalPqzAnonOwes struct{}
 func (_ FfiDestroyerOptionalPqzAnonOwes) Destroy(value *PqzAnonOwes) {
 	if value != nil {
 		FfiDestroyerPqzAnonOwes{}.Destroy(*value)
+	}
+}
+
+type FfiConverterOptionalPqzAnonOwnSteps struct{}
+
+var FfiConverterOptionalPqzAnonOwnStepsINSTANCE = FfiConverterOptionalPqzAnonOwnSteps{}
+
+func (c FfiConverterOptionalPqzAnonOwnSteps) Lift(rb RustBufferI) *PqzAnonOwnSteps {
+	return LiftFromRustBuffer[*PqzAnonOwnSteps](c, rb)
+}
+
+func (_ FfiConverterOptionalPqzAnonOwnSteps) Read(reader io.Reader) *PqzAnonOwnSteps {
+	if readInt8(reader) == 0 {
+		return nil
+	}
+	temp := FfiConverterPqzAnonOwnStepsINSTANCE.Read(reader)
+	return &temp
+}
+
+func (c FfiConverterOptionalPqzAnonOwnSteps) Lower(value *PqzAnonOwnSteps) C.RustBuffer {
+	return LowerIntoRustBuffer[*PqzAnonOwnSteps](c, value)
+}
+
+func (c FfiConverterOptionalPqzAnonOwnSteps) LowerExternal(value *PqzAnonOwnSteps) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[*PqzAnonOwnSteps](c, value))
+}
+
+func (_ FfiConverterOptionalPqzAnonOwnSteps) Write(writer io.Writer, value *PqzAnonOwnSteps) {
+	if value == nil {
+		writeInt8(writer, 0)
+	} else {
+		writeInt8(writer, 1)
+		FfiConverterPqzAnonOwnStepsINSTANCE.Write(writer, *value)
+	}
+}
+
+type FfiDestroyerOptionalPqzAnonOwnSteps struct{}
+
+func (_ FfiDestroyerOptionalPqzAnonOwnSteps) Destroy(value *PqzAnonOwnSteps) {
+	if value != nil {
+		FfiDestroyerPqzAnonOwnSteps{}.Destroy(*value)
 	}
 }
 
@@ -60611,6 +66902,53 @@ func (FfiDestroyerSequencePqzAnonAskedSigner) Destroy(sequence []PqzAnonAskedSig
 	}
 }
 
+type FfiConverterSequencePqzAnonAttempt struct{}
+
+var FfiConverterSequencePqzAnonAttemptINSTANCE = FfiConverterSequencePqzAnonAttempt{}
+
+func (c FfiConverterSequencePqzAnonAttempt) Lift(rb RustBufferI) []PqzAnonAttempt {
+	return LiftFromRustBuffer[[]PqzAnonAttempt](c, rb)
+}
+
+func (c FfiConverterSequencePqzAnonAttempt) Read(reader io.Reader) []PqzAnonAttempt {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzAnonAttempt, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzAnonAttemptINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzAnonAttempt) Lower(value []PqzAnonAttempt) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzAnonAttempt](c, value)
+}
+
+func (c FfiConverterSequencePqzAnonAttempt) LowerExternal(value []PqzAnonAttempt) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzAnonAttempt](c, value))
+}
+
+func (c FfiConverterSequencePqzAnonAttempt) Write(writer io.Writer, value []PqzAnonAttempt) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzAnonAttempt is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzAnonAttemptINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzAnonAttempt struct{}
+
+func (FfiDestroyerSequencePqzAnonAttempt) Destroy(sequence []PqzAnonAttempt) {
+	for _, value := range sequence {
+		FfiDestroyerPqzAnonAttempt{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequencePqzAnonAuditDeposit struct{}
 
 var FfiConverterSequencePqzAnonAuditDepositINSTANCE = FfiConverterSequencePqzAnonAuditDeposit{}
@@ -60752,6 +67090,53 @@ func (FfiDestroyerSequencePqzAnonNote) Destroy(sequence []PqzAnonNote) {
 	}
 }
 
+type FfiConverterSequencePqzAnonRelayer struct{}
+
+var FfiConverterSequencePqzAnonRelayerINSTANCE = FfiConverterSequencePqzAnonRelayer{}
+
+func (c FfiConverterSequencePqzAnonRelayer) Lift(rb RustBufferI) []PqzAnonRelayer {
+	return LiftFromRustBuffer[[]PqzAnonRelayer](c, rb)
+}
+
+func (c FfiConverterSequencePqzAnonRelayer) Read(reader io.Reader) []PqzAnonRelayer {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzAnonRelayer, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzAnonRelayerINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzAnonRelayer) Lower(value []PqzAnonRelayer) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzAnonRelayer](c, value)
+}
+
+func (c FfiConverterSequencePqzAnonRelayer) LowerExternal(value []PqzAnonRelayer) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzAnonRelayer](c, value))
+}
+
+func (c FfiConverterSequencePqzAnonRelayer) Write(writer io.Writer, value []PqzAnonRelayer) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzAnonRelayer is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzAnonRelayerINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzAnonRelayer struct{}
+
+func (FfiDestroyerSequencePqzAnonRelayer) Destroy(sequence []PqzAnonRelayer) {
+	for _, value := range sequence {
+		FfiDestroyerPqzAnonRelayer{}.Destroy(value)
+	}
+}
+
 type FfiConverterSequencePqzAnonSpend struct{}
 
 var FfiConverterSequencePqzAnonSpendINSTANCE = FfiConverterSequencePqzAnonSpend{}
@@ -60843,6 +67228,53 @@ type FfiDestroyerSequencePqzAnonVersion struct{}
 func (FfiDestroyerSequencePqzAnonVersion) Destroy(sequence []PqzAnonVersion) {
 	for _, value := range sequence {
 		FfiDestroyerPqzAnonVersion{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequencePqzAuditLeg struct{}
+
+var FfiConverterSequencePqzAuditLegINSTANCE = FfiConverterSequencePqzAuditLeg{}
+
+func (c FfiConverterSequencePqzAuditLeg) Lift(rb RustBufferI) []PqzAuditLeg {
+	return LiftFromRustBuffer[[]PqzAuditLeg](c, rb)
+}
+
+func (c FfiConverterSequencePqzAuditLeg) Read(reader io.Reader) []PqzAuditLeg {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzAuditLeg, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzAuditLegINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzAuditLeg) Lower(value []PqzAuditLeg) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzAuditLeg](c, value)
+}
+
+func (c FfiConverterSequencePqzAuditLeg) LowerExternal(value []PqzAuditLeg) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzAuditLeg](c, value))
+}
+
+func (c FfiConverterSequencePqzAuditLeg) Write(writer io.Writer, value []PqzAuditLeg) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzAuditLeg is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzAuditLegINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzAuditLeg struct{}
+
+func (FfiDestroyerSequencePqzAuditLeg) Destroy(sequence []PqzAuditLeg) {
+	for _, value := range sequence {
+		FfiDestroyerPqzAuditLeg{}.Destroy(value)
 	}
 }
 
@@ -62676,6 +69108,53 @@ type FfiDestroyerSequenceEvent struct{}
 func (FfiDestroyerSequenceEvent) Destroy(sequence []Event) {
 	for _, value := range sequence {
 		FfiDestroyerEvent{}.Destroy(value)
+	}
+}
+
+type FfiConverterSequencePqzAnonOwedExit struct{}
+
+var FfiConverterSequencePqzAnonOwedExitINSTANCE = FfiConverterSequencePqzAnonOwedExit{}
+
+func (c FfiConverterSequencePqzAnonOwedExit) Lift(rb RustBufferI) []PqzAnonOwedExit {
+	return LiftFromRustBuffer[[]PqzAnonOwedExit](c, rb)
+}
+
+func (c FfiConverterSequencePqzAnonOwedExit) Read(reader io.Reader) []PqzAnonOwedExit {
+	length := readInt32(reader)
+	if length == 0 {
+		return nil
+	}
+	result := make([]PqzAnonOwedExit, 0, length)
+	for i := int32(0); i < length; i++ {
+		result = append(result, FfiConverterPqzAnonOwedExitINSTANCE.Read(reader))
+	}
+	return result
+}
+
+func (c FfiConverterSequencePqzAnonOwedExit) Lower(value []PqzAnonOwedExit) C.RustBuffer {
+	return LowerIntoRustBuffer[[]PqzAnonOwedExit](c, value)
+}
+
+func (c FfiConverterSequencePqzAnonOwedExit) LowerExternal(value []PqzAnonOwedExit) ExternalCRustBuffer {
+	return RustBufferFromC(LowerIntoRustBuffer[[]PqzAnonOwedExit](c, value))
+}
+
+func (c FfiConverterSequencePqzAnonOwedExit) Write(writer io.Writer, value []PqzAnonOwedExit) {
+	if len(value) > math.MaxInt32 {
+		panic("[]PqzAnonOwedExit is too large to fit into Int32")
+	}
+
+	writeInt32(writer, int32(len(value)))
+	for _, item := range value {
+		FfiConverterPqzAnonOwedExitINSTANCE.Write(writer, item)
+	}
+}
+
+type FfiDestroyerSequencePqzAnonOwedExit struct{}
+
+func (FfiDestroyerSequencePqzAnonOwedExit) Destroy(sequence []PqzAnonOwedExit) {
+	for _, value := range sequence {
+		FfiDestroyerPqzAnonOwedExit{}.Destroy(value)
 	}
 }
 

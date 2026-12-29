@@ -24,8 +24,8 @@ TASKS["27H"] = [
     ),
     _m27h(
         "one-request-after-the-proof",
-        "    let s = |k: &str| out.get(k).and_then(Value::as_str).ok_or(SdkError::Internal);\n",
-        "    crate::op::head(&evm(sdk, &r.chain)?.2).await?;\n    let s = |k: &str| out.get(k).and_then(Value::as_str).ok_or(SdkError::Internal);\n",
+        "    let s = |k: &str| {\n        let v = out.get(k).and_then(Value::as_str);\n",
+        "    crate::op::head(&evm(sdk, &r.chain)?.2).await?;\n    let s = |k: &str| {\n        let v = out.get(k).and_then(Value::as_str);\n",
         "requests_equal_whether_the_balance_covers_it",
     ),
 ]

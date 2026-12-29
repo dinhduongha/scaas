@@ -109,7 +109,7 @@ class PqzPoolRows:
         block = block[: block.index("\n];")]
         names = re.findall(r'\bc\(\s*"([A-Za-z]+)",', block)
         self.assertEqual([c["name"] for c in self.X.commands()], names)
-        self.assertEqual((len(names), len(set(names))), (57, 57))
+        self.assertEqual((len(names), len(set(names))), (58, 58))
 
     def test_view_handle_refused_and_a_spend_command_on_no_handle(self):
         v = rows("delivery.json")
@@ -171,6 +171,14 @@ class PqzPoolRows:
         for r in s["custody"]:
             o = self.ok(self.X.free("poolTypedCustody", r["value"]))
             self.assertEqual((o["digest"], o["structHash"]), (r["digest"], r["hashStruct"]), r["name"])
+        role1 = [r for r in s["custody"] if "deposit" in r["record"]]
+        for r in role1:  # role 1: the record over the deposit's digest and its payee, null for a self-deposit
+            c = r["record"]
+            o = self.ok(self.X.free("poolTypedCustodyDeposit", {"depositDigest": c["digest"], "payee": c["payee"]}))
+            self.assertEqual(
+                (o["structHash"], o["typed"]["message"]), (c["deposit"]["hashStruct"], c["deposit"]["value"]), r["name"]
+            )
+        self.assertEqual(len(role1), 8)
         for r in s["verifyRequests"]:
             o = self.ok(self.X.free("poolRequestId", {"request": r["request"]}))
             self.assertEqual(o["requestId"], r["requestId"])
@@ -257,6 +265,14 @@ class PqzPoolRows:
             o = self.ok(door("paymentKem", {"ua": x["ua"], "versions": [k["version"] for k in v]}, w))
             self.assertEqual((o["root"], o["seeds"]), (x["kem"]["root"], [k["seed"] for k in v]))
         self.assertEqual(n, 48)
+        n = 0
+        for x in s["chainNotes"]:  # a note's key chain: ak, o and the payee's a_k
+            for d_k, a_k in zip(x["d_k"], x["a_k"], strict=True):
+                body = {"set": s["set"], "matrix": x["matrix"], "ask": x["ask"], "nk": x["nk"], "d": d_k}
+                o = self.ok(door("chain", body))
+                self.assertEqual((o["ak"], o["o"], o["a"]), (x["ak"], x["o"], a_k), x["matrix"])
+                n += 1
+        self.assertEqual(n, 4)
 
     def test_view_key_rows(self):
         v = json.loads((VEC / "pqz-pool" / "viewkeys.json").read_text())

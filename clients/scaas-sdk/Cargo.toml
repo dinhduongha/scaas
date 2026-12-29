@@ -250,7 +250,7 @@ required-features = ["evm"]
 
 [[test]]
 name = "history"
-required-features = ["evm"]
+required-features = ["evm", "file-store"]
 
 [[test]]
 name = "confidential"

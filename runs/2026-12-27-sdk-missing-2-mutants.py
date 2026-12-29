@@ -63,8 +63,8 @@ TASKS["MSIGDEX"] = [
         [
             (
                 MSIG,
-                "    let slot = own_slot(slots)?;\n    check_first(sdk, slots, check).await?;",
-                "    let slot = own_slot(slots)?;",
+                "    for check in checks {\n        check_first(sdk, slots, check).await?;\n    }\n",
+                "",
             )
         ],
         WINDOW,
@@ -92,7 +92,7 @@ TASKS["MSIGDEX"] = [
         MINIMAL,
         "MsigSlotInactive",
     ),
-    ("a-set-not-minimal", [(MSIG, "    slots_minimal(&views, v, slots)?;", "")], MINIMAL, "UAPoP"),
+    ("a-set-not-minimal", [(MSIG, "        slots_minimal(&views, v, &slots)?;", "")], MINIMAL, "UAPoP"),
     (
         "a-member-not-accepted",
         [(MSIG, "    slots_active(&views, v, slots)?;\n    let d = match has_native", "    let d = match has_native")],

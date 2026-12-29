@@ -7,6 +7,12 @@ import 'frb_generated.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < PqzAnonLinkReview >>>
+abstract class ArcPqzAnonLinkReview implements RustOpaqueInterface {}
+
+// Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < PqzAnonTaxReview >>>
+abstract class ArcPqzAnonTaxReview implements RustOpaqueInterface {}
+
 // Rust type: RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Arc < Prepared >>>
 abstract class ArcPrepared implements RustOpaqueInterface {}
 

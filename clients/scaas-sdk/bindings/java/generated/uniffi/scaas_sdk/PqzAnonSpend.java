@@ -14,12 +14,17 @@ public class PqzAnonSpend {
      */
     private boolean hidden;
     private PqzAnonOwes owes;
+    /**
+     * a payment with tax: whom it paid and what
+     */
+    private PqzAnonTaxPaid tax;
 
     public PqzAnonSpend(
         java.lang.String nullifier, 
         PqzAnonAmount amount, 
         boolean hidden, 
-        PqzAnonOwes owes
+        PqzAnonOwes owes, 
+        PqzAnonTaxPaid tax
     ) {
         
         this.nullifier = nullifier;
@@ -29,6 +34,8 @@ public class PqzAnonSpend {
         this.hidden = hidden;
         
         this.owes = owes;
+        
+        this.tax = tax;
     }
     
     public java.lang.String nullifier() {
@@ -46,6 +53,10 @@ public class PqzAnonSpend {
     public PqzAnonOwes owes() {
         return this.owes;
     }
+    
+    public PqzAnonTaxPaid tax() {
+        return this.tax;
+    }
     public void setNullifier(java.lang.String nullifier) {
         this.nullifier = nullifier;
     }
@@ -57,6 +68,9 @@ public class PqzAnonSpend {
     }
     public void setOwes(PqzAnonOwes owes) {
         this.owes = owes;
+    }
+    public void setTax(PqzAnonTaxPaid tax) {
+        this.tax = tax;
     }
 
     
@@ -73,7 +87,9 @@ public class PqzAnonSpend {
               
               hidden == t.hidden && 
               
-              java.util.Objects.equals(owes, t.owes)
+              java.util.Objects.equals(owes, t.owes) && 
+              
+              java.util.Objects.equals(tax, t.tax)
               
             );
         };
@@ -86,6 +102,7 @@ public class PqzAnonSpend {
         result = 31 * result + java.util.Objects.hashCode(amount);
         result = 31 * result + java.lang.Boolean.hashCode(hidden);
         result = 31 * result + java.util.Objects.hashCode(owes);
+        result = 31 * result + java.util.Objects.hashCode(tax);
         return result;
     }
 

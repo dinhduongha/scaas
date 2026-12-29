@@ -26,15 +26,15 @@ _HANDLES = _js("no copy call reaches a pool handle")
 _WIPED = _js("a released handle leaves no view key")
 _ALIAS = _js("the browser package gives no way")
 _P = '                #[cfg(feature = "zether-anon")] async '
-_OPENED = "    let bytes = SecretBytes::from_zeroizing(key.open(PURPOSE, &[], &sealed)?)?;"
-_KEEP = "TABLE.with(|t| t.borrow_mut().held.insert(session.to_owned(), Held::Session(key)));"
-_OVER = "bytes(ciphertext) && ciphertext.length > sdk.pool_ciphertext_max()"
+_OPENED = "    let bytes = SecretBytes::from_zeroizing(key.open(family.purpose(), &[], &sealed)?)?;"
+_KEEP = "TABLE.with(|t| t.borrow_mut().held.insert(session.to_owned(), (family, Held::Session(key))));"
+_OVER = "bytes(ciphertext) && ciphertext.length > sdk.pool_ciphertext_max(session)"
 _END = "    sdk.pool_receive_end(session);\n"
 
 
 def _kept_when(outcome):
     """The session put back after an attempt of that outcome."""
-    return [(_CUSTODY, _OPENED, f"    let opened = key.open(PURPOSE, &[], &sealed);\n    if opened.{outcome}() {{\n        {_KEEP}\n    }}\n    let bytes = SecretBytes::from_zeroizing(opened?)?;")]
+    return [(_CUSTODY, _OPENED, f"    let opened = key.open(family.purpose(), &[], &sealed);\n    if opened.{outcome}() {{\n        {_KEEP}\n    }}\n    let bytes = SecretBytes::from_zeroizing(opened?)?;")]
 
 
 def _copy_call(name, args, act):
@@ -62,14 +62,14 @@ TASKS["13"] = [
         (_VIEW, "e.1.map(Arc::new).ok_or(SdkError::Internal)", "e.1.map(|b| b.with(<[u8]>::to_vec)).ok_or(SdkError::Internal)"),
     ], sdk_test("--test binding a_view_keys_bytes_are_a_secret_handle", _U), "left"),
     # --- the browser's custody
-    ("pool-export-copyable", [(_JS, "        Ok(custody::put_export(v).map_err(err)?.into())", "        Ok(super::put(v).into())")], _HANDLES, "the export: read"),
-    ("pool-import-generic", [(_JS, "        custody::key_bytes(&from_js::<String>(v)?)", "        if let Some(s) = v.as_f64().and_then(|n| super::get::<SecretBytes>(n as u32)) {\n            return Ok(s);\n        }\n        custody::key_bytes(&from_js::<String>(v)?)")], _HANDLES, "an ordinary handle"),
+    ("pool-export-copyable", [(_JS, "        Ok(custody::put_export(K::FAMILY, v).map_err(err)?.into())", "        Ok(super::put(v).into())")], _HANDLES, "the export: read"),
+    ("pool-import-generic", [(_JS, "        custody::key_bytes(K::FAMILY, &from_js::<String>(v)?)", "        if let Some(s) = v.as_f64().and_then(|n| super::get::<SecretBytes>(n as u32)) {\n            return Ok(s);\n        }\n        custody::key_bytes(K::FAMILY, &from_js::<String>(v)?)")], _HANDLES, "an ordinary handle"),
     ("pool-transfer-local", [(_JS, '        ("ciphertext", bytes(&s.ciphertext)),', '        ("ciphertext", bytes(key.as_bytes())),')], _TRANSFER, "SealOpen"),
-    ("pool-recipient-unchecked", [(_CUSTODY, "if e == export && k == kem_pk)", "if e == export && k.len() == kem_pk.len())")], _EXPORTER, "another recipient"),
-    ("pool-approval-reuse", [(_CUSTODY, "    let bytes = TABLE.with(|t| match t.borrow().held.get(export) {", "    TABLE.with(|t| {\n        let (export, kem_pk) = (export.to_owned(), kem_pk.to_vec());\n        t.borrow_mut().held.insert(approval.to_owned(), Held::Approval { export, kem_pk })\n    });\n    let bytes = TABLE.with(|t| match t.borrow().held.get(export) {")], _EXPORTER, "a second seal"),
+    ("pool-recipient-unchecked", [(_CUSTODY, "if e == id && k == kem_pk)", "if e == id && k.len() == kem_pk.len())")], _EXPORTER, "another recipient"),
+    ("pool-approval-reuse", [(_CUSTODY, "    let (family, bytes) = export(id)?;\n", "    let (family, bytes) = export(id)?;\n    TABLE.with(|t| {\n        let (export, kem_pk) = (id.to_owned(), kem_pk.to_vec());\n        t.borrow_mut().held.insert(approval.to_owned(), (family, Held::Approval { export, kem_pk }))\n    });\n")], _EXPORTER, "a second seal"),
     ("pool-session-copyable-read", _copy_call("secret_read", "into: &Uint8Array)", ("?;", "into.fill(0, 0, 32);\n        return Ok(32);")), _HANDLES, "a live session: read"),
     ("pool-session-copyable-write", _copy_call("secret_write", "bytes: &mut [u8])", (";", "return Ok(());")), _HANDLES, "a live session: write"),
-    ("pool-session-reuse-success", _kept_when("is_ok"), _WATCHER, "a retry after it"),
+    ("pool-session-reuse-success", _kept_when("is_ok"), _WATCHER, "a spent session opens nothing"),
     ("pool-session-reuse-failure", _kept_when("is_err"), _WATCHER, "a changed tag: the valid seal after it"),
     ("pool-session-reuse-oversize", [(_ENTRY, _END, f"    if (!({_OVER})) sdk.pool_receive_end(session);\n")], _WATCHER, "one byte over the bound: the valid seal after it"),
     ("pool-session-reuse-length", [(_ENTRY, _END, f"    if ({_OVER}) sdk.pool_receive_end(session);\n")], _WATCHER, "mlkemCt one byte short: the valid seal after it"),
@@ -81,8 +81,8 @@ TASKS["13"] = [
         (_JS, "custody::open(session, version, scheme, mlkem_ct, x25519_eph, ciphertext)", "custody::open(session, version, scheme, mlkem_ct, &x25519_eph.to_vec(), ciphertext)"),
     ], _GLUE, "x25519_eph is not copied by the glue"),
     ("pool-loader-gives-the-exports", [(_ENTRY, "  await load(input);\n", "  return load(input);\n")], _ALIAS, "the loader gives nothing"),
-    # a copy of the opened key that nothing wipes, and a release that drops the handle's name alone
-    ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(PURPOSE, &[], &sealed)?;\n    core::mem::forget(opened.to_vec());\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
+    # a copy of the opened key that nothing wipes (`black_box`: the compiler drops one nothing reads), and a release that drops the handle's name alone
+    ("pool-opened-copy-kept", [(_CUSTODY, _OPENED, "    let opened = key.open(family.purpose(), &[], &sealed)?;\n    core::mem::forget(core::hint::black_box(opened.to_vec()));\n    let bytes = SecretBytes::from_zeroizing(opened)?;")], _WIPED, "the released key and view"),
     ("pool-export-kept", [(_CUSTODY, "TABLE.with(|t| t.borrow_mut().held.remove(id).is_some())", "TABLE.with(|t| {\n        let v = t.borrow_mut().held.remove(id);\n        let held = v.is_some();\n        core::mem::forget(v);\n        held\n    })")], _WIPED, "the released export"),
     # the incoming key `o`, a hash's output, left where its word was written out
     ("pool-hash-word-left-on-the-heap", [("clients/zether-prover/pool/src/tree.rs", "&zeroize::Zeroizing::new(f.into_bigint().to_bytes_be())", "&f.into_bigint().to_bytes_be()")], _WIPED, "the released export"),

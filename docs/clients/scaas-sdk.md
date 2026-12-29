@@ -55,7 +55,7 @@ drop, neither `Clone` nor `Debug`, which a binding reaches by an id and two copy
 through its generator's codec and never by a pointer handed to a garbage-collected language ([CLI-UAL-0005](ua-libraries.md#CLI-UAL-0005)'s
 rule). Outside the view-key exception below, the only sealed exits are the backup and the device link
 ([CLI-UAL-0012](ua-libraries.md#CLI-UAL-0012)). No call exports
-a raw key, with one exception (the Zether pool's BUILT, UNAUDITED; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
+a raw key, with one exception (BUILT, UNAUDITED; owner 2026-12-02, the pool designs' three key tiers): a pool view key, an
 incoming or full viewing key that opens and reads but never signs or proves, leaves as `SecretBytes` from the view-key
 export call only after the user confirmed its disclosure row (the Zether pool's
 [ZAP-0087](../superpowers/specs/2026-11-30-zether-anonymity-ua-rs.md#ZAP-0087), the PQZ pool's
@@ -65,8 +65,11 @@ No error, event, log line or `Debug` output carries a secret, an input, a URL, a
 `ua-rs` vault, or an address of a hidden set; a request record prints only what its caller put in it that is public (ids, UAs,
 chains, tokens), and its amounts, references and keys never ([CLI-UAL-0004](ua-libraries.md#CLI-UAL-0004), [CLI-RPC-0011](scaas-rpc.md#CLI-RPC-0011)).
 
-<a id="pool-web-custody"></a>**Pool secrets in the browser** (the Zether pool BUILT, UNAUDITED: `src/wasm/custody.rs` and the
-package entry `bindings/js/web/index.js`; the PQZ pool SPECIFIED; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)).
+<a id="pool-web-custody"></a>**Pool secrets in the browser** (BUILT for both pools, UNAUDITED: `src/wasm/custody.rs` and the
+package entry `bindings/js/web/index.js`; [owner 2026-12-14](ua-libraries.md#wasm-browser-binding)). A
+released handle, an export's or an import's, leaves no copy of its view key in wasm memory; what the exporting wallet derives it
+from stays until `lock`, and after that neither the view key nor the wallet's seed is there
+([CLI-UAL-0009](ua-libraries.md#CLI-UAL-0009)). `test/pool.test.mjs` reads the whole linear memory of both devices for these.
 Before enabling a pool in the SDK's JS binding, verify that its secrets stay in wasm linear memory. JS and Dart
 through `dart:js_interop` receive only public data, sealed data and opaque handles. A pool handle identifies
 its issuing wasm instance, pool family and use. A table index alone cannot identify it.
@@ -76,8 +79,8 @@ import, and both `secret_read` and `secret_write` on pool handles, fail with `Ar
 expose the same secret. The production binding must pass an automated check for memory aliases, including
 through initialization results, and a transfer test between two fresh instances before enablement.
 
-**Transfer to a watching device** (2026-12-15; the Zether pool BUILT: `pool_receive_start`, `pool_export_approve`,
-`pool_seal`, `pool_receive_open`, `pool_receive_end`; the PQZ pool SPECIFIED). The SDK uses the following procedure inside wasm.
+**Transfer to a watching device** (2026-12-15; BUILT for both pools: `pool_receive_start`, `pool_export_approve`,
+`pool_seal`, `pool_receive_open`, `pool_receive_end`). The SDK uses the following procedure inside wasm.
 
 1. The watching device starts a single-use receive session for the chosen pool family. `ua-rs` generates a
    fresh ephemeral KEM pair and keeps the secret behind the session handle. The exporter obtains the public
@@ -247,7 +250,7 @@ which reverts B-4; "Two gas caps" below); the quote carries the figure and names
 sources on every path (owner 2026-11-19, ruling B, the gas-table rulings and part 3b; BUILT in the SDK; the forge measurement, the generator and
 the reference table BUILT for the entries and signer kinds spec §13.3 lists (the confidential, order, `account`, `dex` and
 router entries since item 8), the entries it names unmeasured PLANNED;
-EVM only today, the same principle per family PLANNED; spec §13.3). `mtxExecute`'s figure is the wallet's rows plus the app's figure for the inner call (`quote_with_gas`; ruling 5). After signing and before anything is written, a self-relay's gas is recomputed from the signed calldata, for every signer kind: the signature's bytes beyond what the quote counted, each side of the regular figure counted again at the signed length, never below the quote's figure; the whole figure above `max_gas` `SignedGasAboveCap`, nothing written or sent (owner 2026-11-19, G3; `ua-rs` caps a WebAuthn assertion at 1,024 bytes of `authData` and `clientDataJSON`, `WebAuthnTooLong`, in every `UASig` builder too, Q3; clientkeys the same on `SmartKeyAccount` and NEAR / Algorand passkey assertions, Q4); a gateway operation's self-relay `resend` recomputes its gas the same way from the row's stored signed calldata (Q5), from the larger of the payer's quote and the row's own figure (its entry, kind, signer kind, lane state, stored message and arguments: PR A review, finding 2); the signed gas is held to the chain's per-transaction cap and block gas limit, `GasAboveTxCap` (finding 3). FN-DSA's verify `margin` of 1,000 is the owner's figure (G5). A row whose cost grows with a count names it (`item`: `legs`, `accounts`, `entries`, `members`, `env_items`, `orders`) with its `per_item` gas (1 to 2^24); the row's figure is at a count of 0 (`base_count` 0, any other refused), the quote adds `per_item × count`, the count read from the operation and at most 65,536 (a PQZ rollover's `entries` = min(`n`, the set's `ROLL_MAX`) + its `skip` marks, K1, P1; `env_items` the four `Env` arrays' elements together, P1; `legs` of `mtxCreateToken` its `extra.config.legs`, K2; `orders` the DEX cancel's one order, K2); a count the SDK cannot read refuses the operation, `GasCountUnknown`, on every path; the parse refuses `GasItemUnpaired` and `GasItemUnknown` by name (owner 2026-11-19, I1), and a key outside the format, at the top, on a row or in a row's part, `GasFieldUnknown` (PR A review, finding 1). A base row's optional `variant` is a part of its key: the Zether pool's entries have one row a measured variant, named by [ZAP-0080](../superpowers/specs/2026-11-30-zether-anonymity.md#ZAP-0080)'s columns in that table's order (`src/confidential/pool_gas.rs`; ZAP-0078 "The row's key"; BUILT as the lookup and the quote, carried by the pool's deposits, withdraws and ragequit, `src/op/tests.rs` `a_pool_entry_is_quoted_at_the_row_of_its_variant`); a column that is a state of the recipient's account is not read, the dearest row stands; a variant with no row has the app's figure or none. A third party the entry debits counts for `ua_extra` like the signer (`mtxOperatorTransfer`'s `account`; `mtxForceTransfer`'s record holder, counted as derived: finding 4). The counted rows are measured at several counts, at the entry's bound where feasible (I1 part 2, P3; BUILT: the router's lists, wrap limits, env publishes and Wrapped creation, the DEX cancel, Zether's multi transfers to 16 legs and `mtxRollOverBatch`, PQZ's to 8 legs and `mtxRollOver` to `ROLL_MAX`); the figure is the line's intercept and `per_item` its slope: the chord from the first to the last measured point where that chord is at or above every point (P4), else the worst slope between two points; the line is at or above every measured point, and where it overshoots the largest count (P1, P2, P4) the table's assumptions state by how much. Where the cost steps with the count, the key has a row a band of it, the first whose `measured_max` reaches the count read, a count between two bands (3 legs, which the token refuses) priced at the upper one's first point: PQZ's two multi transfers, 1 to 2 and 4 to 8 legs, each at its measurement (one line over the four would refuse two legs of a holder of kind `0x0135` that fit). PQZ `mtxRollOverSigned` has no row yet (U1, owner 2026-11-19: its fixture needs an opening token and the holder's ML-DSA authorization): it is `GasUnquoted` on self-relay. `mtxSetAuditorUA`'s new auditor's consent is an attached signature like the payee fee's (I3): its row has no consent verify, the quote adds the consent's verify row by the auditor's kind (read from `extra.consent` and `newAuditor`; a stored kind's: the worst accepted kind). The PQZ single debits are measured with stand-ins for the PQZ precompile (the set's calibrated row) and the holder's ML-DSA-65, their rows marked `stand_in` (I2). Without a figure a self-relay is `GasUnquoted`; a gateway
+EVM only today, the same principle per family PLANNED; spec §13.3). `mtxExecute`'s figure is the wallet's rows plus the app's figure for the inner call (`quote_with_gas`; ruling 5). After signing and before anything is written, a self-relay's gas is recomputed from the signed calldata, for every signer kind: the signature's bytes beyond what the quote counted, each side of the regular figure counted again at the signed length, never below the quote's figure; the whole figure above `max_gas` `SignedGasAboveCap`, nothing written or sent (owner 2026-11-19, G3; `ua-rs` caps a WebAuthn assertion at 1,024 bytes of `authData` and `clientDataJSON`, `WebAuthnTooLong`, in every `UASig` builder too, Q3; clientkeys the same on `SmartKeyAccount` and NEAR / Algorand passkey assertions, Q4); a gateway operation's self-relay `resend` recomputes its gas the same way from the row's stored signed calldata (Q5), from the larger of the payer's quote and the row's own figure (its entry, kind, signer kind, lane state, stored message and arguments: PR A review, finding 2); the signed gas is held to the chain's per-transaction cap and block gas limit, `GasAboveTxCap` (finding 3). FN-DSA's verify `margin` of 1,000 is the owner's figure (G5). A row whose cost grows with a count names it (`item`: `legs`, `accounts`, `entries`, `members`, `env_items`, `orders`) with its `per_item` gas (1 to 2^24); the row's figure is at a count of 0 (`base_count` 0, any other refused), the quote adds `per_item × count`, the count read from the operation and at most 65,536 (a PQZ rollover's `entries` = min(`n`, the set's `ROLL_MAX`) + its `skip` marks, K1, P1; `env_items` the four `Env` arrays' elements together, P1; `legs` of `mtxCreateToken` its `extra.config.legs`, K2; `orders` the DEX cancel's one order, K2); a count the SDK cannot read refuses the operation, `GasCountUnknown`, on every path; the parse refuses `GasItemUnpaired` and `GasItemUnknown` by name (owner 2026-11-19, I1), and a key outside the format, at the top, on a row or in a row's part, `GasFieldUnknown` (PR A review, finding 1). A base row's optional `variant` is a part of its key: the Zether pool's entries have one row a measured variant, named by [ZAP-0080](../superpowers/specs/2026-11-30-zether-anonymity.md#ZAP-0080)'s columns in that table's order (`src/confidential/pool_gas.rs`; ZAP-0078 "The row's key"; BUILT as the lookup and the quote, carried by the pool's deposits, withdraws and ragequit, `src/op/tests.rs` `a_pool_entry_is_quoted_at_the_row_of_its_variant`); a column that is a state of the recipient's account is not read, the dearest row stands; a variant with no row has the app's figure or none. A third party the entry debits counts for `ua_extra` like the signer (`mtxOperatorTransfer`'s `account`; `mtxForceTransfer`'s record holder, counted as derived: finding 4). The counted rows are measured at several counts, at the entry's bound where feasible (I1 part 2, P3; BUILT: the router's lists, wrap limits, env publishes and Wrapped creation, the DEX cancel, Zether's multi transfers to 16 legs and `mtxRollOverBatch`, PQZ's to 8 legs and `mtxRollOver` to `ROLL_MAX`); the figure is the line's intercept and `per_item` its slope: the chord from the first to the last measured point where that chord is at or above every point (P4), else the worst slope between two points; the line is at or above every measured point, and where it overshoots the largest count (P1, P2, P4) the table's assumptions state by how much. Where the cost steps with the count, the key has a row a band of it, the first whose `measured_max` reaches the count read, a count between two bands (3 legs, which the token refuses) priced at the upper one's first point: PQZ's two multi transfers, 1 to 2 and 4 to 8 legs, each at its measurement (one line over the four would refuse two legs of a holder of kind `0x0135` that fit). PQZ `mtxRollOverSigned` has no row yet (U1, owner 2026-11-19: its fixture needs an opening token and the holder's ML-DSA authorization): it is `GasUnquoted` on self-relay. The PQZ pool's `mtxPoolWithdraw` from the own account is `GasUnquoted` too without a figure, in every shape but the eighteen measured, all with an empty delivery: with `C=0`, each value of `A`, `L`, the matrix and the verify path; with `C=1`, on the precompile, `A=0,L=0,hashMatrix=mds` and `A=1,L=1,hashMatrix=p2`. An app's figure (`quote_with_gas`) does not open the others on a chain whose cap is 2^24: its regular part is not told apart, so all of it is held to the cap with the proof's calldata at the floor (187,620 bytes and more), and the quote is `GasAboveTxCap`. A measured row is held to that cap without its margin. `mtxSetAuditorUA`'s new auditor's consent is an attached signature like the payee fee's (I3): its row has no consent verify, the quote adds the consent's verify row by the auditor's kind (read from `extra.consent` and `newAuditor`; a stored kind's: the worst accepted kind). The PQZ single debits are measured with stand-ins for the PQZ precompile (the set's calibrated row) and the holder's ML-DSA-65, their rows marked `stand_in` (I2). Without a figure a self-relay is `GasUnquoted`; a gateway
 quote reports the gas as unquoted and is not refused, the figure is for the user and the app only, never sent to the gateway,
 and the SDK never converts a token fee to or from gas. `submit` signs once, writes the row, then simulates the signed calldata
 (owner 2026-11-19, ruling A). A send nothing accepted leaves the row `signed` for the next `resume` (review T26 B-6: an error
@@ -279,8 +282,8 @@ chain's path (the precompile, or in Solidity) is in both figures twice; a debit'
 quote. The base rows of the PQZ token hold no check: the pinned measurement less the pinned check it contained, both named in the
 row's source (`gas/generate.py` `without_check`). A PQZ taxed payment, from the balance or from the pool, has a row a form (`pqz.<S><F><A>`:
 the opening, the hidden fee, the auditor's copy) and a row a part a payment may have besides; the fit before the proof and the
-quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for the payment from the balance, UNAUDITED; the pool payment's
-quote PLANNED, its rows measured). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
+quote read one sum of them (`src/tax/fit.rs` `execution`; BUILT for both, UNAUDITED; from the pool it is
+the taxed step B's). A row of a form with openings holds the off-chain verdict of one native signature; a verifier of
 another kind adds its own kind's verify row. A kind with no row on the chain's path is `GasUnquoted`; for a hidden deposit both
 checks are held to the caps before step 1's proof. By default the total cap is the block gas limit as the
 answering endpoint reports it (the `latest` header, under the chain profile's read policy): `strict_majority` or a
@@ -729,13 +732,37 @@ E1 to E7, `src/confidential/{pqz_tax,tax_read,tax_seller}.rs`, `src/tax/`, `test
   statement rebuilt from the landing call is the one the landed verdict names in its receipt; it names the verifier of the
   link's epoch (`verifierAt`). Anything less is `Mismatched`
   or `HistoryUnavailable`, which blame nobody. An export of an older form is `AuditExportVersion`.
+- **A landed link proved again** ([PFS-0030](../superpowers/specs/2026-12-27-payment-from-state.md#PFS-0030);
+  `src/confidential/pqz_pool/link_again.rs`; BUILT, UNAUDITED). On an `OFFCHAIN` token `pqz_anon_link_proof` runs a scan, finds
+  the landed link of an own spend by its nullifier and shows what the item is and what handing it over tells; the review's
+  `prove` makes a new valid proof over the ciphertext in state, as an export of one item for `pqz_anon_audit_import`. It names no
+  sender and its last block is 0, so the token refuses it as a transaction. A wallet restored from its seed needs the scan and
+  nothing kept. `Waits`: the scan was not given the auditor's key at the recorded version yet. The SDK sends the item nowhere. Its
+  command and binding row are BUILT with the pool's others.
 - **The configuration.** Six calls of `admin` set a class, retire one, set the least amount, the fee floors, the token's tax
   account and one payee's; the warning on a least amount that hides too little comes before the signature.
-- **A payment from the pool** ([PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060)): only its rules
-  that need neither the pool's pending record nor its scan are BUILT, as internal functions with no caller yet
-  (`src/confidential/pqz_pool/tax.rs`): the fit of every transaction before the first is sent, the lines on the ways out,
-  the auditor epoch of the landing against the kept read's, the refusal of an unknown spend event, the reads a landed
-  payout asks for. The operation, its confirmation and its scan are PLANNED with the pool's own.
+- **A payment from the pool** ([PPX-0013, PPX-0050, PPX-0060](../superpowers/specs/2026-12-22-pqz-pool-taxed-payment.md#PPX-0060);
+  `src/confidential/pqz_pool/tax_pay.rs`, its rules in `tax.rs`; BUILT, UNAUDITED). `pqz_anon_tax_review` reads the seller's side once
+  a payment and keeps it sealed, holds step A, the link, the taxed and the untaxed step B to the chain's limits, and shows every value;
+  `pqz_anon_tax_pay` proves step A after that one confirmation; `pqz_anon_tax_continue` builds the link and the taxed step B from
+  what was kept, with no question and no read that names a party.
+  - What is no longer what was confirmed (another split, a key the scan saw replaced, another auditor when step A landed) is shown
+    again and waits: `pqz_anon_tax_reread`, `pqz_anon_tax_confirm`. The untaxed step B is built on the person's word alone.
+  - An attempt of the payment from a balance binds it ([OPL-0010](../superpowers/specs/2026-12-08-confidential-op-lifecycle.md#OPL-0010),
+    2): while one may land the review, and after step A the step B of either kind, are `LaneCommitted`; the link, which pays nobody,
+    is not held. One whose nonce is spent with no landing seen is `PaymentNonceSpent` at the review; after step A
+    it, or one that landed, is named in `warning.paid` before the step B of either kind, which is asked for anew.
+  - `pqz_anon_withdraw_owed` refuses a payment that this wallet's row knows as a taxed one. Without a row of its step A (a restored
+    wallet, a pruned one) it builds the plain step B and says so: `warning.origin_unknown`, it may pay the seller without tax.
+  - It shows a raise of the least amount already announced with its time (`payment.minAmtAnnounced`, `payment.minAmtChangesAt`), as
+    a change of the class, and the hidden fee also as millionths of the whole amount (`payment.hiddenFeePpm`). A record kept before
+    the raise was in it knows of none.
+  - The review counts the deposits that can have funded the payment, from the scanned pages; one, possibly one or unknown is
+    confirmed on its own (`one_deposit`). The count of a step A is kept with it, and after a restore it is unknown.
+  - An exit of a note that is the change of a hidden withdraw says that it shows which deposit that payment came from (`warning.change`).
+  - Its step B is held to the caps and quoted over its form's rows of the reference gas table; a verifier of a kind without a row is
+    `GasUnquoted`, before step A.
+  - Its commands and binding rows are BUILT with the pool's others.
 - **PLANNED:** the seller's opening of its own amount (the caller hands it in today: `ua-rs` reads no single taxed credit of
   a registry key, and the SDK holds no scoped key); a payment on a token whose keys are scoped or whose credits carry a
   sealed opening; a payment by an `msig`.
@@ -977,6 +1004,20 @@ Built for the PQZ debits, the Zether debits, the Zether pool's hidden deposit, i
 entry that scans is held to the caps before the scan opens anything; whether a ragequit's deposit was public or hidden is not
 known then, so it is refused only where both of its rows are above a cap. The owner's proof handed to another depositor
 (`zether_anon_ragequit_prove`) prepares no operation and is not held.
+**The PQZ pool's entries whose `prepare` reads the pool's pages** are held too, before the pages, the notes and the credit
+([the gas check before the pages](../superpowers/specs/2026-11-30-pqz-anonymity-sdk.md#gas-before-pages), the entry's Change of
+2026-12-28; BUILT, UNAUDITED: `src/confidential/pqz_pool/availability.rs` `Fit::takes`, `Fit::exits`): a
+first spend and its next attempt, the ragequit, both halves of a cooperative exit, the link, step B, step 2.
+- The shape is the request's, the signing key's kind and the token's own words, `poolWithdrawForm()` among them; of what a spend
+  owes, the nullifier's public record in the last scan, or this wallet's own row while the first spend is not in it. The proof and
+  the signature are taken at their longest.
+- `GasAboveTxCap` is the name of an entry over by itself. On an `OFFCHAIN` token the check counts the verdict with the entry and
+  keeps its names: `NoFittingPath`, `AnonContinuationUnfit`, `AnonExitUnfit`.
+- The holder's half of a cooperative exit names no depositor before the pages, so it is refused only where no kind of key a
+  depositor may have sends it; the depositor's half is held to its own kind.
+- A step that landed says so and one whose first spend is still out waits, whatever its row. A link, a step B or a step 2 refused
+  here stays owed: nothing kept is dropped, and the same call answers it once the chain takes it.
+- A hidden ragequit without a row is `GasUnquoted` here, as before (PQP-0116); every other entry without one goes on to its quote.
 - **The check.** Before its first call that decrypts or proves, every `prepare` that makes a proof takes the gas row of
   the operation's shape from the gas table, by the quote's own lookup and order (the chain's rows, the module tables
   opted in, the reference table; no figure in code), and holds it to the two caps as the quote does
@@ -1237,10 +1278,13 @@ verifier deployed on a chain that gains it later still runs Solidity, and is quo
 `solidity` row, never the reference table's row of no path (BUILT, UNAUDITED, `line::precompiled`;
 `op::tests::pq_verify_path_is_read_per_kind`, `a_p256_quote_reads_the_verifiers_own_path`, `op::gas::tests::a_p256_check_without_its_precompile_is_quoted_by_its_solidity_row`). A
 WebAuthn assertion of ua-rs's longest size whose client data is mostly origin is above the kind's cap of 400,000 on Solidity: the
-registry refuses it there, and the row stands at the cap. A base row that holds such a kind's own check (`register` and
+registry refuses it there, and the row stands at the cap. A base row that holds the kind's own check (`register` and
 `registerWebAuthn` of the two kinds, their payment KEM entries and `setPaymentKemKey`) has a second one, `<kind>-solidity`, chosen by the
-same answer (`account::register::tests::a_registrations_p256_check_is_quoted_by_its_verifiers_path`), as is the registration that stands
-for a slot's check of a kind without a verify row (`a_slot_without_a_verify_row_by_its_registration`). A `resend` by the holder's own
+same answer, as is the registration that stands for a slot's check of a kind without a verify row
+(`a_slot_without_a_verify_row_by_its_registration`). ML-DSA-87's base rows (`setKemKey` and `cacheExpandedKey` too) have `<kind>-cache`,
+where its verifier names no precompile: there a registration with a payment KEM entry, 17,680,457 regular gas with one and 26,530,314
+with two, does not fit a cap of 2^24, so the review takes the entries out of it, each a `setPaymentKemKey` of its own. ML-DSA-44's and -65's one row is
+the cached path's, the dearer (`account::register::tests::a_registrys_own_check_is_quoted_by_its_verifiers_path`). A `resend` by the holder's own
 account quotes a taxed payment by the figure of its first quote, the sum of its rows or its form's row, which the operation's row
 keeps (`a_taxed_payments_resend_keeps_its_own_figure`, `ztax_resend_keeps_its_own_figure`). Before this round one
 answer covered every ML-DSA kind of an operation, and a Falcon row was taken whatever the registry's verifier named. Zether needs nothing here: no EVM deploy target lacks
@@ -1359,7 +1403,7 @@ by `code`. The SDK's own names include `StoreConflict`, `KeystoreMismatch`, `Key
 `AppPurposeRefused`, `AppSaltMismatch`, `AppHandleForeign`, `AppLabelRefused`, `AppKeyUsage`, `AppArenaFull`, `KemKeyGone`,
 `ReceiverUnregistered`, `ReceiverKindNotAccepted`, `RegistrationUaMismatch`, `RegistrationKindDisabled`, `RegistrationPopInvalid`,
 `RegistrationKemMissing`, `RegistrationPqzKeyInUse`,
-`NoFreeRelayer` (every gateway of the list holds a live job of the pool withdraw, ZAP-0060), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
+`NoFreeRelayer` (every gateway of the list was given an attempt of the pool withdraw that can still land, whatever it answered, ZAP-0060, PQP-0093; the PQZ pool's names the first block at which one is free again), `GasAboveBlockShare`, `RegistrationVerifyOnly` (the kind's home, `kindHome(kind)`, is another generation of the line), `UaUnregistered`
 (no generation of the bound registry's line holds the UA), `PqzHomeNone` (no PQZ home on the walk), `LaneCommitted` (a confidential prepare
 that an own operation past its commitment point keeps back, by its lane and nonce or by its account, [CLI-SDK-0010](#CLI-SDK-0010)), and for Arweave
 (CLI-SDK-0021) `PayerUnavailable`, `PaymentRequired`, `UploadRejected`, `UploadUnsettled`, with `ArweaveItem`, `FileTooLarge` and
@@ -1393,8 +1437,8 @@ whose API version or feature bits differ from what it was generated against, or 
 `the_opening_runs_the_load_check`). `ua-rs`'s existing wrappers stay as they
 are for clients that use the signer without the SDK ([the wallet surface](ua-libraries.md#the-wallet-surface-of-ua-rs-built)).
 
-The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (the Zether pool BUILT, the PQZ pool
-SPECIFIED): the browser package's one public entry is `bindings/js/web/index.js`, over wasm-bindgen's glue, which it does not expose.
+The JS binding follows [CLI-SDK-0002's browser custody rule](#pool-web-custody) for pool secrets (BUILT for both pools): the browser
+package's one public entry is `bindings/js/web/index.js`, over wasm-bindgen's glue, which it does not expose.
 
 **In the browser** (owner 2026-11-27; PLANNED): scaas-app's web build and extension sign only through the SDK, a native EOA signs a
 dApp's typed EIP-712 data only (never `eth_sign` or `personal_sign`), the provider sits in the top frame only, bridge mode to the

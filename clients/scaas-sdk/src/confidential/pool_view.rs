@@ -166,8 +166,7 @@ fn named(sdk: &Sdk, s: &ZetherAnonViewScope) -> Result<(W, W, [u8; 20]), SdkErro
 
 /// The registry's slot of the UA's `kemPkHash` of `version` in the Zether family.
 pub(crate) fn kem_slot(ua: &W, version: u64) -> W {
-    let of = map_slot(&be(1), &map_slot(ua, &be(28)));
-    map_slot(&be(version), &of)
+    super::receive::kem_hash_slot(ua, 1, version)
 }
 
 /// The registry's `kemPkHash` of the UA's `version` at the final block, and whether it is the last published: what a

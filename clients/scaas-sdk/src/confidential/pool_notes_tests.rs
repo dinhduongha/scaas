@@ -2469,7 +2469,7 @@ fn a_log_line_holds_no_hidden_value_of_pqz() {
 #[test]
 fn a_kept_plaintext_is_in_no_command() {
     /// Its file, what it writes, and why it is public.
-    const PUBLIC: [(&str, &str); 16] = [
+    const PUBLIC: [(&str, &str); 17] = [
         // storage words as the chain holds them
         ("zether_received.rs", "serde_json::to_vec(&v)"),
         ("zether_tax_sent.rs", "serde_json::to_vec(&v)"),
@@ -2494,6 +2494,7 @@ fn a_kept_plaintext_is_in_no_command() {
         ("zether_tax_read.rs", "serde_json::to_string(v)"),
         // not public: the terms a member reads before it attests, which are what the call returns
         ("pool_custody.rs", "serde_json::to_string(&shown)"),
+        ("custody.rs", "serde_json::to_string(&shown)"),
     ];
     let mut dirs = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/confidential")];
     let mut met = std::collections::BTreeSet::new();

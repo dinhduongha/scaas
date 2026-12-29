@@ -10,7 +10,8 @@ public enum FfiConverterTypePqzAnonSpend implements FfiConverterRustBuffer<PqzAn
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterTypePqzAnonAmount.INSTANCE.read(buf),
       FfiConverterBoolean.INSTANCE.read(buf),
-      FfiConverterOptionalTypePqzAnonOwes.INSTANCE.read(buf)
+      FfiConverterOptionalTypePqzAnonOwes.INSTANCE.read(buf),
+      FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.read(buf)
     );
   }
 
@@ -20,7 +21,8 @@ public enum FfiConverterTypePqzAnonSpend implements FfiConverterRustBuffer<PqzAn
             FfiConverterString.INSTANCE.allocationSize(value.nullifier()) +
             FfiConverterTypePqzAnonAmount.INSTANCE.allocationSize(value.amount()) +
             FfiConverterBoolean.INSTANCE.allocationSize(value.hidden()) +
-            FfiConverterOptionalTypePqzAnonOwes.INSTANCE.allocationSize(value.owes())
+            FfiConverterOptionalTypePqzAnonOwes.INSTANCE.allocationSize(value.owes()) +
+            FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.allocationSize(value.tax())
       );
   }
 
@@ -30,6 +32,7 @@ public enum FfiConverterTypePqzAnonSpend implements FfiConverterRustBuffer<PqzAn
       FfiConverterTypePqzAnonAmount.INSTANCE.write(value.amount(), buf);
       FfiConverterBoolean.INSTANCE.write(value.hidden(), buf);
       FfiConverterOptionalTypePqzAnonOwes.INSTANCE.write(value.owes(), buf);
+      FfiConverterOptionalTypePqzAnonTaxPaid.INSTANCE.write(value.tax(), buf);
   }
 }
 

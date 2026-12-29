@@ -3,7 +3,7 @@
 //! verifying, one a slot, by index, the shortest prefix that reaches the threshold, the version's tag. Every assembled answer is
 //! accepted by the ordinary check (`check_authorization_current`). UNAUDITED.
 use pqz_ffi::stmt as st;
-use scaas_ua::facade::pqz_pool::{assemble_verdict, PqzPoolDomain};
+use scaas_ua::facade::pqz_pool::{assemble_verdict, pqz_pool_call, PqzPoolDomain, PqzPoolHandles};
 use scaas_ua::ua_portable::{
     check_authorization_current, MemberSig, MsigMember, MsigStructure, UASig,
 };
@@ -12,6 +12,9 @@ use scaas_ua::wallet::{
 };
 use scaas_ua::{derive_ua, purpose_tag, Domain};
 use serde_json::{json, Value};
+
+#[path = "support/pool_body.rs"]
+mod pool_body;
 
 type Word = [u8; 32];
 /// A member's id, kind and `keyData`.
@@ -317,4 +320,50 @@ fn weighted_quorum_threshold_3_two_members_weight_3() {
     assert_eq!(q.assemble(&v, &p[..1], ALL), None, "weight 1");
     // the prefix by index, though slot 1 alone would do: no minimality in this predicate
     assert_eq!(slots(&q.assemble(&v, &p, ALL)), Some(vec![0, 1]));
+}
+
+/// `poolAssembleVerdict` by name (L6; PQP-0115): each field of its body read, the answer the call's.
+#[test]
+fn assemble_verdict_by_name() {
+    let (q, v) = (Quorum::new(2, [1, 1, 1]).at(3, &[]), verdict(UNTIL));
+    let parts = [0, 1].map(|i| q.part(i, &v));
+    let domain =
+        json!({"contract": hx(&DOMAIN.contract), "chainId": DOMAIN.chain_id, "chainUid": hx(&UID)});
+    // the structure as it stands, and at the version the tag names
+    let now =
+        json!({"id": hx(&q.ua()), "keyData": hx(&q.first), "enabled": hx(&[0xff; 32]), "tag": 3});
+    let mut at = now.clone();
+    at["version"] = json!(3);
+    let body = json!({
+        "domain": domain, "verdict": v, "first": hx(&q.first),
+        "structures": [now, at],
+        "members": q.ids.iter().map(|m| json!({"kind": m.1, "id": hx(&m.0), "keyData": hx(&m.2)})).collect::<Vec<_>>(),
+        "accepted": ALL.iter().map(|i| json!({"id": hx(&q.ua()), "index": i})).collect::<Vec<_>>(),
+        "registry": {"generation": REG.generation, "chainId": REG.chain_id, "registry": hx(&REG.registry),
+            "chainUid": hx(&REG.chain_uid)},
+        "parts": parts.iter().map(|p| json!({"index": p.index, "members": [], "sig": hx(&p.sig)})).collect::<Vec<_>>(),
+    });
+    let objects = [
+        "",
+        "/domain",
+        "/structures/0",
+        "/structures/1",
+        "/members/0",
+        "/accepted/0",
+        "/registry",
+        "/parts/0",
+    ];
+    let cmd = "poolAssembleVerdict";
+    let got = pool_body::decoded(cmd, &body, &objects, &[], |b| {
+        pqz_pool_call(cmd, b, &PqzPoolHandles::default())
+    });
+    let s = q.assemble(&v, &parts, ALL).expect("two of three");
+    let members = |m: &MemberSig| json!({"index": m.index, "members": [], "sig": hx(&m.sig)});
+    let got = &got["signature"];
+    assert_eq!(got["signature"], hx(&s.signature));
+    assert_eq!(got["keyData"], hx(&s.key_data));
+    assert_eq!(
+        got["members"],
+        s.members.iter().map(members).collect::<Value>()
+    );
 }

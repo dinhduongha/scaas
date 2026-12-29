@@ -30,7 +30,7 @@ use crate::facade::pool_door::{
     sign_exclusion, signer, structures, u64v, with_record_signer, with_request_custody, F,
     KEM_CUSTODY, MEMBERS_MAX,
 };
-use crate::facade::pqz::{Mode, PqzKey, Verification, CMD_DEPTH, CMD_MAX};
+use crate::facade::pqz::{Mode, PqzKey, PqzTokenKey, Verification, CMD_DEPTH, CMD_MAX};
 use crate::json::{members_json, sig_json};
 use crate::pqz3k::PqzKeyHandle;
 use crate::ua_portable::{InnerSig, MemberSig};
@@ -428,8 +428,10 @@ pub const PQZ_POOL_COMMANDS: &[PqzPoolCommand] = &[
             "depositNo",
             "auditor",
             "sender",
+            "stored",
         ],
     ),
+    c("poolResend", SPEND, 0, &["request", "paid", "pages"]),
     c("poolCustodyDecode", SPEND, 0, &["record"]),
     c(
         "poolCustodyAttest",
@@ -1496,6 +1498,29 @@ fn link_words<T>(f: &F<'_>, go: impl FnOnce(&PqzPoolLinkWords<'_>) -> Result<T>)
         reads_agreed: w.bool("readsAgreed")?,
     };
     go(&words)
+}
+
+/// `poolLinkRead` under the key of a token with its own key and no opening ([`PqzTokenKey::pool_link_read`]), its fields all
+/// given: `record` beside the link's own `domain`, `op` and `proof`. The deposit number.
+pub fn pqz_pool_token_link_read(json: &[u8], key: &PqzTokenKey) -> Result<u32> {
+    let (_, v) = read("poolLinkRead", json, FREE, &PqzPoolHandles::default())?;
+    let f = &F(&v);
+    let ua = f.word("ua")?;
+    link_words(f, |w| {
+        let r = key_record(f.v("record")?)?;
+        key.pool_link_read(&ua, w, &r, &domain(f)?, f.v("op")?, &f.hex("proof")?)
+    })
+}
+
+/// [`pqz_pool_link_statement`] over the body of [`pqz_pool_token_link_read`], for that read's `key`.
+pub fn pqz_pool_token_link_statement(json: &[u8], key: &PqzTokenKey) -> Result<[u8; 32]> {
+    let (_, v) = read("poolLinkRead", json, FREE, &PqzPoolHandles::default())?;
+    let f = &F(&v);
+    let (_, stmt) = link_words(f, |w| {
+        let r = key_record(f.v("record")?)?;
+        key.pool_link_statement(&f.word("ua")?, w, &r, &domain(f)?, f.v("op")?)
+    })?;
+    Ok(crate::keccak256(&stmt))
 }
 
 fn cosign_hidden(f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {
@@ -2825,6 +2850,16 @@ fn withdraw_json(w: &PqzPoolWithdrawBuilt) -> Value {
 }
 
 impl PqzPoolSpend {
+    /// `call` with the typed args of the command's `{"args": …}`, for a build that no command makes: the taxed payment's.
+    pub fn with_spend_args<T>(
+        &self,
+        args: &Value,
+        h: &PqzPoolHandles<'_>,
+        call: impl FnOnce(&PqzPoolSpendArgs<'_>) -> T,
+    ) -> Result<T> {
+        with_spend(&of(args, &["args"])?, h, |a| Ok(call(a)))
+    }
+
     /// A command of the spend handle's door; `h`: the signers a `by` names, the UA key a published request is signed with,
     /// the depositor's PQZ key.
     pub fn pool_call(&self, cmd: &str, json: &[u8], h: &PqzPoolHandles<'_>) -> Result<String> {
@@ -2863,6 +2898,7 @@ impl PqzPoolSpend {
                 json!({"stmt": hx(&d.stmt), "proof": hx(&d.proof), "noteIn": d.note_in, "leaf": ex(&d.leaf)})
             }
             "poolDepositPublic" => self.deposit_public_cmd(&f, h)?,
+            "poolResend" => self.resend_cmd(&f)?,
             "poolWithdraw" => {
                 let (recipient, amount) = (f.word("recipient")?, f.u64("amount")?);
                 withdraw_json(&with_spend(&f, h, |a| {
@@ -2891,6 +2927,13 @@ impl PqzPoolSpend {
             "poolLink" => {
                 let r = f.obj("record", &["nullifier", "salt", "linkCommit"])?;
                 let auditor = reader_key(f.v("auditor")?)?;
+                let stored = f.opt("stored").map(hexv).transpose()?;
+                // one of the two, never both: a link that landed has no sender, one to land no stored ciphertext
+                let made_for = match (&stored, f.opt("sender")) {
+                    (Some(stored), None) => PqzPoolLinkFor::Evidence { stored },
+                    (None, Some(_)) => PqzPoolLinkFor::Landing(sender(&f)?),
+                    _ => return Err(Error::Argument),
+                };
                 let l = self.prove_link(&PqzPoolLinkArgs {
                     token: &token(&f)?,
                     domain: &domain(&f)?,
@@ -2902,7 +2945,7 @@ impl PqzPoolSpend {
                     },
                     deposit_no: f.u32("depositNo")?,
                     auditor: auditor.get(),
-                    sender: sender(&f)?,
+                    made_for,
                 })?;
                 json!({"op": l.op, "stmt": hx(&l.stmt), "proof": hx(&l.proof), "u": hx(&l.u), "v": hx(&l.v)})
             }
@@ -2958,6 +3001,33 @@ impl PqzPoolSpend {
             "opMemoHash": hx(&d.op_memo_hash), "auth": d.auth, "digest": hx(&d.digest), "keyVersion": n(d.key_version),
             "pqzKeyHash": hx(&d.pqz_key_hash), "signature": d.signature.as_ref().map(signature_json)}),
         )
+    }
+
+    /// The payer's resend of `paid`, one of `{deposit: {depositNo, salt, value}}` and `{change: {entry}}`.
+    fn resend_cmd(&self, f: &F<'_>) -> Result<Value> {
+        let request = PqzPoolRequest::read(f.v("request")?, PqzPoolRequestOrigin::OffChain)?;
+        let x = f.obj("pages", SCAN)?;
+        let p = Pages::read(&x)?;
+        let one = f.obj("paid", &["deposit", "change"])?;
+        let paid = match (one.opt("deposit"), one.opt("change")) {
+            (Some(d), None) => {
+                let d = of(d, &["depositNo", "salt", "value"])?;
+                PqzPoolPaid::Deposit {
+                    deposit_no: d.u64("depositNo")?,
+                    salt: d.arr("salt")?,
+                    value: d.u64("value")?,
+                }
+            }
+            (None, Some(c)) => {
+                let c = of(c, &["entry"])?;
+                PqzPoolPaid::Change {
+                    entry: text(c.v("entry")?)?,
+                }
+            }
+            _ => return Err(Error::Argument),
+        };
+        let r = self.pool_resend(&request, &paid, &p.get(&x, &sinks_of(&p.sinks))?)?;
+        Ok(json!({"resend": r.fields()}))
     }
 
     fn deposit_public_cmd(&self, f: &F<'_>, h: &PqzPoolHandles<'_>) -> Result<Value> {

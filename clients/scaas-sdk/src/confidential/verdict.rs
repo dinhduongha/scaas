@@ -53,10 +53,10 @@ struct Raw {
 
 /// `STATE_LAYOUT`'s namespace slot and `(byte, width)` of `label` under the `scaas.pqz` root.
 pub(crate) fn slot_of(label: &str) -> (W, usize, usize) {
-    let r = STATE_LAYOUT
-        .iter()
-        .find(|r| r.0 == label)
-        .map_or((0, 0, 0), |r| (r.1, r.3, r.4));
+    let row = STATE_LAYOUT.iter().find(|r| r.0 == label);
+    // a label the table renamed would read slot 0
+    debug_assert!(row.is_some(), "no field {label}");
+    let r = row.map_or((0, 0, 0), |r| (r.1, r.3, r.4));
     (add(&super::pqz::root(), r.0), r.1, r.2)
 }
 

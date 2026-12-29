@@ -5,7 +5,8 @@ package uniffi.scaas_sdk;
  */
 public class PqzAnonAuditRequest {
     /**
-     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle
+     * the auditor's UA key (`KeyRef::Ua`): its PQZ keys at every version, never a pool handle. An `msig` auditor's is
+     * `KeyRef::Msig` with one `Member` slot, whose seed is the wallet that holds the group's PQZ keys; nothing is signed
      */
     private KeyRef signer;
     private java.lang.String chain;
@@ -18,12 +19,19 @@ public class PqzAnonAuditRequest {
      * the evidence of every link before it is kept
      */
     private long fromBlock;
+    /**
+     * the caller's word that the auditor accepts the exposure of its key of `token`, a token with its own key and no opening: the
+     * token's verifier can recover that key, and whoever holds it reads every amount the auditor reads in that token. It accepts
+     * nothing on another token
+     */
+    private boolean acceptTokenKeyExposure;
 
     public PqzAnonAuditRequest(
         KeyRef signer, 
         java.lang.String chain, 
         java.lang.String token, 
-        long fromBlock
+        long fromBlock, 
+        boolean acceptTokenKeyExposure
     ) {
         
         this.signer = signer;
@@ -33,6 +41,8 @@ public class PqzAnonAuditRequest {
         this.token = token;
         
         this.fromBlock = fromBlock;
+        
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
     
     public KeyRef signer() {
@@ -50,6 +60,10 @@ public class PqzAnonAuditRequest {
     public long fromBlock() {
         return this.fromBlock;
     }
+    
+    public boolean acceptTokenKeyExposure() {
+        return this.acceptTokenKeyExposure;
+    }
     public void setSigner(KeyRef signer) {
         this.signer = signer;
     }
@@ -61,6 +75,9 @@ public class PqzAnonAuditRequest {
     }
     public void setFromBlock(long fromBlock) {
         this.fromBlock = fromBlock;
+    }
+    public void setAcceptTokenKeyExposure(boolean acceptTokenKeyExposure) {
+        this.acceptTokenKeyExposure = acceptTokenKeyExposure;
     }
 
     
@@ -77,7 +94,9 @@ public class PqzAnonAuditRequest {
               
               java.util.Objects.equals(token, t.token) && 
               
-              fromBlock == t.fromBlock
+              fromBlock == t.fromBlock && 
+              
+              acceptTokenKeyExposure == t.acceptTokenKeyExposure
               
             );
         };
@@ -90,6 +109,7 @@ public class PqzAnonAuditRequest {
         result = 31 * result + java.util.Objects.hashCode(chain);
         result = 31 * result + java.util.Objects.hashCode(token);
         result = 31 * result + java.lang.Long.hashCode(fromBlock);
+        result = 31 * result + java.lang.Boolean.hashCode(acceptTokenKeyExposure);
         return result;
     }
 

@@ -110,6 +110,11 @@ mod chain {
     /// The words of `mtxConfidentialPayWithTax(UAEnvelope, …)` with every `bytes` empty.
     const WORDS: usize = 125;
 
+    /// The bytes a `bytes` of `n` takes in calldata, its length apart.
+    pub(crate) fn pad(n: usize) -> usize {
+        n.div_ceil(32) * 32
+    }
+
     /// The execution `(regular, regular + state)` of the payment `f` of `entry`, for the fit and for the quote alike: its form's row
     /// (`pqz.<S><F><A>`, with what a derived buyer and a public fee add) and the row of each part it has as often as it has it; and
     /// the coarsest source among them. No signature is in it, the buyer's or a verifier's, no calldata and no margin. `None`: no row of its form;
@@ -154,16 +159,20 @@ mod chain {
         /// The bytes of the entry's unsigned calldata at a proof of `proof` bytes, as a `HASH` token's, whose memo the other mode
         /// leaves out. No verdict's signature is among them.
         pub(crate) fn calldata_at(&self, proof: usize) -> usize {
-            let pad = |n: usize| n.div_ceil(32) * 32;
             let [s, f, a] = [self.opening, self.hidden_fee, self.audited].map(usize::from);
             let legs = 2 + f;
             let ciphertexts = pqz_set().pk_len * (1 + f + s) + V_BYTES * (1 + legs + a * legs);
-            let openings = s * (legs + a * (1 + f)) * (MLKEM_CT + pad(SEALED));
             // `sealedMemo`: two bytes and forty a leg, its salt in a word of its own
             let memo = pad(2 + 40 * legs);
-            let refs = usize::from(self.envelopes) * pad(ENVELOPE)
-                + usize::from(self.reference) * pad(SEALED_REF);
-            4 + 32 * WORDS + ciphertexts + openings + memo + refs + pad(proof)
+            4 + 32 * WORDS + ciphertexts + self.sealed() + memo + pad(proof)
+        }
+
+        /// The bytes of what the payment seals to its readers: the openings, the envelopes and the reference.
+        pub(crate) fn sealed(&self) -> usize {
+            let [s, f, a] = [self.opening, self.hidden_fee, self.audited].map(usize::from);
+            s * (2 + f + a * (1 + f)) * (MLKEM_CT + pad(SEALED))
+                + usize::from(self.envelopes) * pad(ENVELOPE)
+                + usize::from(self.reference) * pad(SEALED_REF)
         }
 
         /// [`Self::calldata_at`] the longest proof the verifier takes: none is made yet (PQP-0098's rule).
@@ -206,7 +215,7 @@ mod chain {
                 self.precompiled,
             )
             .ok_or(SdkError::GasUnquoted)?;
-            let (v, sig) = gas::own_checks(one, gas::statement(self.entry, "pqz"));
+            let (v, sig) = gas::own_checks(f.signer, one, gas::statement(self.entry, "pqz"));
             let v = v.saturating_add(self.verdict.0);
             let (regular, total) = (regular.saturating_add(v), total.saturating_add(v));
             let tx =

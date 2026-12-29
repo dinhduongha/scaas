@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! `SdkError` (spec §15, CLI-SDK-0013): `code()` is the variant's name, stable and appended only. The SDK's own variants carry
-//! nothing; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
+//! nothing but what a comment beside one names; the layers below pass through by their own codes (`Ua`, `Rpc`). `BroadcastRejected` is not an error (an outcome of
 //! `scaas-rpc`'s send, shown in an operation's state), so no variant has that name.
 
 macro_rules! own_codes {
-    ($($(#[$m:meta])* $v:ident,)*) => {
+    ($($(#[$m:meta])* $v:ident $(($t:ty))?,)*) => {
         /// An SDK error. `Display` is the code; no variant carries an input, a URL, a body, a key or a ciphertext.
-        #[derive(Debug)]
         #[non_exhaustive]
         // a binding sees each variant by name, its message the code (`Ua` / `Rpc`: the layer's own code)
         #[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(flat_error))]
         pub enum SdkError {
-            $($(#[$m])* $v,)*
+            $($(#[$m])* $v $(($t))?,)*
             /// A taxed payment that is not built, by the names of its rule (PTX-0012).
             Tax(scaas_ua::tax::TaxRefusal),
             /// `TX_EXCEEDS_CHAIN_LIMIT`: a taxed payment above a limit of the connected chain, refused before its proof is made; the
@@ -31,6 +30,23 @@ macro_rules! own_codes {
             PayEnvelopeNoKey { ua: String },
         }
 
+        /// An own code is its bare name, whatever it carries: a value is read from the variant, never from a text.
+        impl std::fmt::Debug for SdkError {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                let (name, of): (_, &dyn std::fmt::Debug) = match self {
+                    $(SdkError::$v { .. } => return f.write_str(stringify!($v)),)*
+                    SdkError::Tax(e) => ("Tax", e),
+                    SdkError::TxExceedsChainLimit(e) => ("TxExceedsChainLimit", e),
+                    SdkError::PayIdPaid(e) => ("PayIdPaid", e),
+                    SdkError::RegistrationPqzKeyInUse(e) => ("RegistrationPqzKeyInUse", e),
+                    SdkError::Ua(e) => ("Ua", e),
+                    SdkError::Rpc(e) => ("Rpc", e),
+                    SdkError::PayEnvelopeNoKey { ua } => ("PayEnvelopeNoKey", ua),
+                };
+                f.debug_tuple(name).field(of).finish()
+            }
+        }
+
         /// The SDK's own codes, in declaration order.
         pub const OWN_CODES: &[&str] = &[$(stringify!($v),)*];
 
@@ -39,7 +55,7 @@ macro_rules! own_codes {
             /// The stable code: the variant's name, or the lower layer's code.
             pub fn code(&self) -> &'static str {
                 match self {
-                    $(SdkError::$v => stringify!($v),)*
+                    $(SdkError::$v { .. } => stringify!($v),)*
                     SdkError::Tax(e) => e.name(),
                     SdkError::TxExceedsChainLimit(_) => "TX_EXCEEDS_CHAIN_LIMIT",
                     SdkError::PayIdPaid(_) => "PayIdPaid",
@@ -53,7 +69,7 @@ macro_rules! own_codes {
             }
             /// Every own variant, for the tests of the names.
             pub fn own_variants() -> Vec<SdkError> {
-                vec![$(SdkError::$v,)*]
+                vec![$(SdkError::$v $((<$t>::default()))?,)*]
             }
         }
     };
@@ -86,6 +102,8 @@ own_codes! {
     PreparedUnknown,
     OpaqueCallRefused,
     FeeAboveCap,
+    /// a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+    /// once the chain takes it
     GasAboveTxCap,
     PayerDelegated,
     /// No path takes the operation. A Zether pool entry has two (ZAP-0059 "The own account"): a gateway that lists it, or the user's own
@@ -280,7 +298,7 @@ own_codes! {
     AnonBlockTooSmall,
     /// a mandatory continuation of a withdraw that fits no path at its bound: nothing of the withdraw is sent
     AnonContinuationUnfit,
-    /// a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+    /// a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
     AnonExitUnfit,
     /// no list of the verifier's signers this configuration reaches is one the token accepts and the chain takes: nothing asked
     NoFittingPath,
@@ -316,7 +334,8 @@ own_codes! {
     ViewKeyCheckUnconfirmed,
     AnonRecipientKeyMismatch,
     /// every gateway of the list holds a live job of the withdraw (ZAP-0060): nothing is built; its attempts are followed on
-    NoFreeRelayer,
+    // PQP-0093: the first block at which one is free again, once it is final; none where the pool does not say it
+    NoFreeRelayer(Option<u64>),
     /// the token refused a taxed payment for a value that a whole new read shows unchanged: the same values are not proven again
     TaxRefusalStands,
     /// the balance does not cover a payment and what was received and not rolled over does: roll over, then prepare it again
@@ -352,6 +371,9 @@ own_codes! {
     MsigDexFormRefused,
     /// A registered derived UA whose kind the entry's receiver rule does not take (spec §7.1; CTR-UA-0027).
     ReceiverKindNotAccepted,
+    /// ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+    /// exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+    TokenKeyExposureNotAccepted,
 }
 
 /// Own codes that are also a lower layer's code, with the same meaning (the test holds every other own code apart from theirs).

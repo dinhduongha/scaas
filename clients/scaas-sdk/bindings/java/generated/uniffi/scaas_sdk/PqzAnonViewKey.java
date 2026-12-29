@@ -107,6 +107,69 @@ public class PqzAnonViewKey implements AutoCloseable, PqzAnonViewKeyInterface {
   }
 
   
+    @Override
+    public PqzAnonViewScope scope()  {
+            try {
+                return FfiConverterTypePqzAnonViewScope.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCall( (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope(_allocator, uniffiHandle,
+            _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
+    /**
+     * What the import shows, the `check` to compare with the exporting device among it.
+     */
+    @Override
+    public PqzAnonViewImport shown()  {
+            try {
+                return FfiConverterTypePqzAnonViewImport.INSTANCE.lift(
+    callWithHandle(uniffiHandle -> {
+        try {
+    
+            return
+    UniffiHelpers.uniffiRustCall( (_allocator, _status) -> {
+        return UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown(_allocator, uniffiHandle,
+            _status);
+    });
+    
+        } catch (java.lang.Exception _uniffi_ex) {
+            throw new java.lang.RuntimeException(_uniffi_ex);
+        }
+    })
+    );
+            } catch (java.lang.RuntimeException _uniffi_ex) {
+                
+                
+                if (InternalException.class.isInstance(_uniffi_ex.getCause())) {
+                    throw (InternalException)_uniffi_ex.getCause();
+                }
+                throw _uniffi_ex;
+            }
+    }
+    
+
+  
 
   
 

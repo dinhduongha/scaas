@@ -11,9 +11,9 @@ use scaas_ua::facade::pqz_pack::unpack;
 use scaas_ua::facade::pqz_pool::tree::{TreeFollow, TreePath, TreeState, Trees};
 use scaas_ua::facade::pqz_pool::{
     deposit_lines, pqz_key_hash, Elem, PqzPoolDeliveryWords, PqzPoolDepositWords, PqzPoolDomain,
-    PqzPoolKeyRecord, PqzPoolLinkArgs, PqzPoolLinkAuditor, PqzPoolLinkBuilt, PqzPoolLinkRecord,
-    PqzPoolLinkWords, PqzPoolModes, PqzPoolNoteSpent, PqzPoolOpening, PqzPoolPages,
-    PqzPoolPublicArgs, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, PqzPoolSpend,
+    PqzPoolKeyRecord, PqzPoolLinkArgs, PqzPoolLinkAuditor, PqzPoolLinkBuilt, PqzPoolLinkFor,
+    PqzPoolLinkRecord, PqzPoolLinkWords, PqzPoolModes, PqzPoolNoteSpent, PqzPoolOpening,
+    PqzPoolPages, PqzPoolPublicArgs, PqzPoolReaderKey, PqzPoolRules, PqzPoolSender, PqzPoolSpend,
     PqzPoolSpendArgs, PqzPoolToken,
 };
 use scaas_ua::keccak256;
@@ -195,7 +195,7 @@ impl Spender {
                     open_kem: None,
                     record: &record,
                 },
-                sender,
+                made_for: PqzPoolLinkFor::Landing(sender),
             })
             .unwrap()
     }

@@ -10,11 +10,16 @@ public class PqzAnonAudit {
     private long block;
     private java.util.List<PqzAnonAuditDeposit> deposits;
     private java.util.List<PqzAnonAuditSpend> spends;
+    /**
+     * what the key this audit used is exposed to, where the caller had to accept it
+     */
+    private java.lang.String keyExposure;
 
     public PqzAnonAudit(
         long block, 
         java.util.List<PqzAnonAuditDeposit> deposits, 
-        java.util.List<PqzAnonAuditSpend> spends
+        java.util.List<PqzAnonAuditSpend> spends, 
+        java.lang.String keyExposure
     ) {
         
         this.block = block;
@@ -22,6 +27,8 @@ public class PqzAnonAudit {
         this.deposits = deposits;
         
         this.spends = spends;
+        
+        this.keyExposure = keyExposure;
     }
     
     public long block() {
@@ -35,6 +42,10 @@ public class PqzAnonAudit {
     public java.util.List<PqzAnonAuditSpend> spends() {
         return this.spends;
     }
+    
+    public java.lang.String keyExposure() {
+        return this.keyExposure;
+    }
     public void setBlock(long block) {
         this.block = block;
     }
@@ -43,6 +54,9 @@ public class PqzAnonAudit {
     }
     public void setSpends(java.util.List<PqzAnonAuditSpend> spends) {
         this.spends = spends;
+    }
+    public void setKeyExposure(java.lang.String keyExposure) {
+        this.keyExposure = keyExposure;
     }
 
     
@@ -57,7 +71,9 @@ public class PqzAnonAudit {
               
               java.util.Objects.equals(deposits, t.deposits) && 
               
-              java.util.Objects.equals(spends, t.spends)
+              java.util.Objects.equals(spends, t.spends) && 
+              
+              java.util.Objects.equals(keyExposure, t.keyExposure)
               
             );
         };
@@ -69,6 +85,7 @@ public class PqzAnonAudit {
         result = 31 * result + java.lang.Long.hashCode(block);
         result = 31 * result + java.util.Objects.hashCode(deposits);
         result = 31 * result + java.util.Objects.hashCode(spends);
+        result = 31 * result + java.util.Objects.hashCode(keyExposure);
         return result;
     }
 

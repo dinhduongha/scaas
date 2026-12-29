@@ -771,6 +771,10 @@ def _uniffi_check_api_checksums(lib):
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_power_sentences() != 37932:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude() != 29114:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root() != 53913:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent() != 60535:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_admin_sign_rescue_vault() != 43593:
@@ -794,6 +798,114 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_anonreceive_steps() != 27998:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_anonreceive_terms() != 51900:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export() != 20698:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import() != 34354:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan() != 50782:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability() != 55321:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest() != 40249:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check() != 21337:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm() != 42290:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete() != 34121:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden() != 54153:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose() != 24589:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public() != 62148:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose() != 25623:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening() != 42521:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof() != 57401:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes() != 64429:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms() != 13029:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem() != 27472:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request() != 56180:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request() != 18914:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit() != 32565:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove() != 62868:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign() != 61935:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next() != 44496:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed() != 57543:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote() != 1182:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume() != 26901:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit() != 49594:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay() != 50472:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request() != 4879:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth() != 5741:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening() != 24853:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan() != 43406:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm() != 18408:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue() != 55735:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay() != 59579:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread() != 49602:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review() != 55536:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions() != 16413:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm() != 21010:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening() != 30274:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm() != 44976:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export() != 22302:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import() != 58909:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice() != 32011:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms() != 49290:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes() != 12926:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request() != 56874:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan() != 49862:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw() != 45395:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next() != 17987:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed() != 23381:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers() != 7502:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state() != 8758:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read() != 61428:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance() != 484:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -1092,6 +1204,18 @@ def _uniffi_check_api_checksums(lib):
     if lib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked() != 41697:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_op_submit_linked() != 2880:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields() != 1317:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove() != 8199:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields() != 10642:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit() != 22548:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope() != 28351:
+        raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    if lib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown() != 753:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     if lib.uniffi_scaas_sdk_checksum_method_prepared_chain() != 53667:
         raise InternalError("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
@@ -1704,6 +1828,26 @@ _UniffiLib.uniffi_scaas_sdk_fn_free_op.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_free_op.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonlinkreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonlinkreview.restype = None
+_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanontaxreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanontaxreview.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanontaxreview.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanontaxreview.restype = None
 _UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonviewkey.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -2732,6 +2876,16 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_admin_power_sentences.argtypes = (
     ctypes.c_uint16,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_power_sentences.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_admin_sign_pqz_auditor_consent.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -2794,6 +2948,330 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_anonreceive_terms.argtypes = (
     ctypes.POINTER(_UniffiRustCallStatus),
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_anonreceive_terms.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan.argtypes = (
+    ctypes.c_uint64,
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    _UniffiRustBuffer,
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+    ctypes.c_int8,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read.argtypes = (
+    ctypes.c_uint64,
+    _UniffiRustBuffer,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read.restype = ctypes.c_uint64
 _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_balance.argtypes = (
     ctypes.c_uint64,
     _UniffiRustBuffer,
@@ -3643,6 +4121,35 @@ _UniffiLib.uniffi_scaas_sdk_fn_method_op_submit_linked.argtypes = (
     _UniffiRustBuffer,
 )
 _UniffiLib.uniffi_scaas_sdk_fn_method_op_submit_linked.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove.argtypes = (
+    ctypes.c_uint64,
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove.restype = ctypes.c_uint64
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit.restype = ctypes.c_int8
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope.restype = _UniffiRustBuffer
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown.argtypes = (
+    ctypes.c_uint64,
+    ctypes.POINTER(_UniffiRustCallStatus),
+)
+_UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown.restype = _UniffiRustBuffer
 _UniffiLib.uniffi_scaas_sdk_fn_method_prepared_chain.argtypes = (
     ctypes.c_uint64,
     ctypes.POINTER(_UniffiRustCallStatus),
@@ -4777,6 +5284,12 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pause_record.restype = ctypes.
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_power_sentences.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_power_sentences.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_exclude.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_admin_pqz_anon_post_asp_root.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_admin_sign_pqz_auditor_consent.restype = ctypes.c_uint16
@@ -4813,6 +5326,168 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_anonreceive_steps.restype = ctypes.c
 _UniffiLib.uniffi_scaas_sdk_checksum_method_anonreceive_terms.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_anonreceive_terms.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_export.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_import.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_audit_scan.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_availability.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_attest.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_custody_check.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_dedications_confirm.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_complete.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_hidden_propose.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_deposit_public_propose.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_import_opening.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_link_proof.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_notes.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_payee_terms.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_kem.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_publish_request.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_published_request.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_prove.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_ragequit_sign.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_next.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_owed.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_quote.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_resume.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_receive_submit.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_replay.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_request_auth.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_resend_opening.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_scan.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_confirm.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_continue.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_pay.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_reread.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_tax_review.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_versions.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_dedications_confirm.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_import_opening.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_check_confirm.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_export.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_import_notice.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_key_terms.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_notes.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_request.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_view_scan.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_next.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_owed.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_relayers.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_anon_withdraw_state.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_audit_read.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_confidential_pqz_balance.restype = ctypes.c_uint16
@@ -5260,6 +5935,24 @@ _UniffiLib.uniffi_scaas_sdk_checksum_method_op_submit_bls_multi_linked.restype =
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_submit_linked.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_op_submit_linked.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_fields.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonlinkreview_prove.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_fields.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanontaxreview_one_deposit.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_scope.restype = ctypes.c_uint16
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown.argtypes = (
+)
+_UniffiLib.uniffi_scaas_sdk_checksum_method_pqzanonviewkey_shown.restype = ctypes.c_uint16
 _UniffiLib.uniffi_scaas_sdk_checksum_method_prepared_chain.argtypes = (
 )
 _UniffiLib.uniffi_scaas_sdk_checksum_method_prepared_chain.restype = ctypes.c_uint16
@@ -17118,6 +17811,10 @@ class SdkError:  # type: ignore
             return "SdkError.FeeAboveCap({})".format(repr(str(self)))
     _UniffiTempSdkError.FeeAboveCap = FeeAboveCap # type: ignore
     class GasAboveTxCap(_UniffiTempSdkError):
+        """
+        a transaction above one of the chain's caps. A link, a step B or a step 2 of a pool refused so stays owed: the same call answers it
+        once the chain takes it
+"""
         def __repr__(self):
             return "SdkError.GasAboveTxCap({})".format(repr(str(self)))
     _UniffiTempSdkError.GasAboveTxCap = GasAboveTxCap # type: ignore
@@ -17741,7 +18438,7 @@ class SdkError:  # type: ignore
     _UniffiTempSdkError.AnonContinuationUnfit = AnonContinuationUnfit # type: ignore
     class AnonExitUnfit(_UniffiTempSdkError):
         """
-        a hidden ragequit that does not fit for the depositor's key class; the public one is a call of its own
+        a ragequit of an `OFFCHAIN` token that does not fit for the depositor's key class; a public one is a call of its own
 """
         def __repr__(self):
             return "SdkError.AnonExitUnfit({})".format(repr(str(self)))
@@ -17963,6 +18660,14 @@ class SdkError:  # type: ignore
         def __repr__(self):
             return "SdkError.ReceiverKindNotAccepted({})".format(repr(str(self)))
     _UniffiTempSdkError.ReceiverKindNotAccepted = ReceiverKindNotAccepted # type: ignore
+    class TokenKeyExposureNotAccepted(_UniffiTempSdkError):
+        """
+        ABS-0017: an auditor's read on a PQZ token with its own key and no opening, asked without `accept_token_key_exposure`. That key
+        exists only once its holder accepts that the token's verifier can recover it: it was not derived.
+"""
+        def __repr__(self):
+            return "SdkError.TokenKeyExposureNotAccepted({})".format(repr(str(self)))
+    _UniffiTempSdkError.TokenKeyExposureNotAccepted = TokenKeyExposureNotAccepted # type: ignore
     class Tax(_UniffiTempSdkError):
         """
         A taxed payment that is not built, by the names of its rule (PTX-0012).
@@ -18673,30 +19378,34 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 163:
-            return SdkError.Tax(
+            return SdkError.TokenKeyExposureNotAccepted(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 164:
-            return SdkError.TxExceedsChainLimit(
+            return SdkError.Tax(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 165:
-            return SdkError.PayIdPaid(
+            return SdkError.TxExceedsChainLimit(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 166:
-            return SdkError.RegistrationPqzKeyInUse(
+            return SdkError.PayIdPaid(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 167:
-            return SdkError.Ua(
+            return SdkError.RegistrationPqzKeyInUse(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 168:
-            return SdkError.Rpc(
+            return SdkError.Ua(
                 _UniffiFfiConverterString.read(buf),
             )
         if variant == 169:
+            return SdkError.Rpc(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 170:
             return SdkError.PayEnvelopeNoKey(
                 _UniffiFfiConverterString.read(buf),
             )
@@ -19027,6 +19736,8 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
         if isinstance(value, SdkError.MsigDexFormRefused):
             return
         if isinstance(value, SdkError.ReceiverKindNotAccepted):
+            return
+        if isinstance(value, SdkError.TokenKeyExposureNotAccepted):
             return
         if isinstance(value, SdkError.Tax):
             return
@@ -19369,20 +20080,22 @@ class _UniffiFfiConverterTypeSdkError(_UniffiConverterRustBuffer):
             buf.write_i32(161)
         if isinstance(value, SdkError.ReceiverKindNotAccepted):
             buf.write_i32(162)
-        if isinstance(value, SdkError.Tax):
+        if isinstance(value, SdkError.TokenKeyExposureNotAccepted):
             buf.write_i32(163)
-        if isinstance(value, SdkError.TxExceedsChainLimit):
+        if isinstance(value, SdkError.Tax):
             buf.write_i32(164)
-        if isinstance(value, SdkError.PayIdPaid):
+        if isinstance(value, SdkError.TxExceedsChainLimit):
             buf.write_i32(165)
-        if isinstance(value, SdkError.RegistrationPqzKeyInUse):
+        if isinstance(value, SdkError.PayIdPaid):
             buf.write_i32(166)
-        if isinstance(value, SdkError.Ua):
+        if isinstance(value, SdkError.RegistrationPqzKeyInUse):
             buf.write_i32(167)
-        if isinstance(value, SdkError.Rpc):
+        if isinstance(value, SdkError.Ua):
             buf.write_i32(168)
-        if isinstance(value, SdkError.PayEnvelopeNoKey):
+        if isinstance(value, SdkError.Rpc):
             buf.write_i32(169)
+        if isinstance(value, SdkError.PayEnvelopeNoKey):
+            buf.write_i32(170)
 
 
 class SeedBackupProtocol(typing.Protocol):
@@ -20682,6 +21395,811 @@ class _UniffiFfiConverterTypePqzAnonAspLists(_UniffiConverterRustBuffer):
 
 
 
+class Basis(enum.Enum):
+    """
+    What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
+    read at the `finalized` block, or endpoint 0's alone under `failover`.
+"""
+    
+    MAJORITY = 0
+    
+    ONE_ENDPOINT = 1
+    
+
+
+class _UniffiFfiConverterTypeBasis(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return Basis.MAJORITY
+        if variant == 2:
+            return Basis.ONE_ENDPOINT
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == Basis.MAJORITY:
+            return
+        if value == Basis.ONE_ENDPOINT:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == Basis.MAJORITY:
+            buf.write_i32(1)
+        if value == Basis.ONE_ENDPOINT:
+            buf.write_i32(2)
+
+
+
+
+
+
+
+
+class InFlight(enum.Enum):
+    """
+    What is known of an operation in flight (spec §13.5): none of it ends the operation.
+"""
+    
+    SIGNED = 0
+    """
+    signed and written, not sent yet
+"""
+    
+    QUEUED = 1
+    """
+    a gateway queued it
+"""
+    
+    GIVEN_UP_BY_EVERY_NODE = 2
+    """
+    every gateway it went to refused it or could not be reached (one node's `dead` covers its own sends only)
+"""
+    
+    SENT = 3
+    """
+    the self-relay transaction was accepted by an endpoint
+"""
+    
+    BROADCAST_REJECTED = 4
+    """
+    no endpoint accepted the self-relay transaction (`BroadcastRejected`, an outcome, never final)
+"""
+    
+    TX_INCLUDED = 5
+    """
+    the self-relay transaction is in a block, not final, or final and successful while the event is not read yet
+"""
+    
+    TX_FINAL_FAILED = 6
+    """
+    the self-relay transaction is final and failed: the signed operation may still land by another relayer
+"""
+    
+    TX_REPLACED = 7
+    """
+    the self-relay transaction was replaced
+"""
+    
+    SIM_REFUSED = 8
+    """
+    the signed operation's simulation from the payer reverted, failed or needed more gas than the confirmed quote: not sent
+    by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
+    `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
+"""
+    
+    IMPORTED = 9
+    """
+    imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
+    until the user's word, `Op::follow_imported`
+"""
+    
+    VERDICT_PENDING = 10
+    """
+    an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
+    transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
+    `resend` asks again, `Op::drop_unsent` ends it
+"""
+    
+    VERDICT_COMMITTED = 11
+    """
+    an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
+    ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
+    it holds its nonce until a chain fact; `resume` or `resend` asks on
+"""
+    
+
+
+class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return InFlight.SIGNED
+        if variant == 2:
+            return InFlight.QUEUED
+        if variant == 3:
+            return InFlight.GIVEN_UP_BY_EVERY_NODE
+        if variant == 4:
+            return InFlight.SENT
+        if variant == 5:
+            return InFlight.BROADCAST_REJECTED
+        if variant == 6:
+            return InFlight.TX_INCLUDED
+        if variant == 7:
+            return InFlight.TX_FINAL_FAILED
+        if variant == 8:
+            return InFlight.TX_REPLACED
+        if variant == 9:
+            return InFlight.SIM_REFUSED
+        if variant == 10:
+            return InFlight.IMPORTED
+        if variant == 11:
+            return InFlight.VERDICT_PENDING
+        if variant == 12:
+            return InFlight.VERDICT_COMMITTED
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == InFlight.SIGNED:
+            return
+        if value == InFlight.QUEUED:
+            return
+        if value == InFlight.GIVEN_UP_BY_EVERY_NODE:
+            return
+        if value == InFlight.SENT:
+            return
+        if value == InFlight.BROADCAST_REJECTED:
+            return
+        if value == InFlight.TX_INCLUDED:
+            return
+        if value == InFlight.TX_FINAL_FAILED:
+            return
+        if value == InFlight.TX_REPLACED:
+            return
+        if value == InFlight.SIM_REFUSED:
+            return
+        if value == InFlight.IMPORTED:
+            return
+        if value == InFlight.VERDICT_PENDING:
+            return
+        if value == InFlight.VERDICT_COMMITTED:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == InFlight.SIGNED:
+            buf.write_i32(1)
+        if value == InFlight.QUEUED:
+            buf.write_i32(2)
+        if value == InFlight.GIVEN_UP_BY_EVERY_NODE:
+            buf.write_i32(3)
+        if value == InFlight.SENT:
+            buf.write_i32(4)
+        if value == InFlight.BROADCAST_REJECTED:
+            buf.write_i32(5)
+        if value == InFlight.TX_INCLUDED:
+            buf.write_i32(6)
+        if value == InFlight.TX_FINAL_FAILED:
+            buf.write_i32(7)
+        if value == InFlight.TX_REPLACED:
+            buf.write_i32(8)
+        if value == InFlight.SIM_REFUSED:
+            buf.write_i32(9)
+        if value == InFlight.IMPORTED:
+            buf.write_i32(10)
+        if value == InFlight.VERDICT_PENDING:
+            buf.write_i32(11)
+        if value == InFlight.VERDICT_COMMITTED:
+            buf.write_i32(12)
+
+
+
+
+
+
+
+
+class OpState:
+    """
+    An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
+    block.
+"""
+    def __init__(self):
+        raise RuntimeError("OpState cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class LANDED:
+        """
+        the executed event of the operation's digest at or below the final block
+"""
+        
+        def __init__(self, block:int, hash:str):
+            self.block = block
+            
+            
+            self.hash = hash
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "OpState.LANDED(block={}, hash={})".format(self.block, self.hash)
+        def __eq__(self, other):
+            if not isinstance(other, OpState):
+                return NotImplemented
+            if not other.is_LANDED():
+                return False
+            if self.block != other.block:
+                return False
+            if self.hash != other.hash:
+                return False
+            return True
+
+    @dataclass
+    class CONSUMED:
+        """
+        the lane's nonce spent at the final block without that event; a replaced native send
+"""
+        
+        def __init__(self, basis:Basis):
+            self.basis = basis
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "OpState.CONSUMED(basis={})".format(self.basis)
+        def __eq__(self, other):
+            if not isinstance(other, OpState):
+                return NotImplemented
+            if not other.is_CONSUMED():
+                return False
+            if self.basis != other.basis:
+                return False
+            return True
+
+    @dataclass
+    class REVERTED:
+        """
+        an EVM native send final at or below the final block and reverted (owner 2026-11-18, ruling 4; the node's `reverted`)
+"""
+        
+        def __init__(self, block:int, hash:str):
+            self.block = block
+            
+            
+            self.hash = hash
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "OpState.REVERTED(block={}, hash={})".format(self.block, self.hash)
+        def __eq__(self, other):
+            if not isinstance(other, OpState):
+                return NotImplemented
+            if not other.is_REVERTED():
+                return False
+            if self.block != other.block:
+                return False
+            if self.hash != other.hash:
+                return False
+            return True
+
+    @dataclass
+    class EXPIRED:
+        """
+        `validUntil` below the final block's timestamp while the nonce is unspent
+"""
+        
+        def __init__(self, basis:Basis):
+            self.basis = basis
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "OpState.EXPIRED(basis={})".format(self.basis)
+        def __eq__(self, other):
+            if not isinstance(other, OpState):
+                return NotImplemented
+            if not other.is_EXPIRED():
+                return False
+            if self.basis != other.basis:
+                return False
+            return True
+
+    @dataclass
+    class IN_FLIGHT:
+        """
+        anything else, with what is known (never an end)
+"""
+        
+        def __init__(self, detail:InFlight):
+            self.detail = detail
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "OpState.IN_FLIGHT(detail={})".format(self.detail)
+        def __eq__(self, other):
+            if not isinstance(other, OpState):
+                return NotImplemented
+            if not other.is_IN_FLIGHT():
+                return False
+            if self.detail != other.detail:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_LANDED(self) -> bool:
+        return isinstance(self, OpState.LANDED)
+    def is_landed(self) -> bool:
+        return isinstance(self, OpState.LANDED)
+    def is_CONSUMED(self) -> bool:
+        return isinstance(self, OpState.CONSUMED)
+    def is_consumed(self) -> bool:
+        return isinstance(self, OpState.CONSUMED)
+    def is_REVERTED(self) -> bool:
+        return isinstance(self, OpState.REVERTED)
+    def is_reverted(self) -> bool:
+        return isinstance(self, OpState.REVERTED)
+    def is_EXPIRED(self) -> bool:
+        return isinstance(self, OpState.EXPIRED)
+    def is_expired(self) -> bool:
+        return isinstance(self, OpState.EXPIRED)
+    def is_IN_FLIGHT(self) -> bool:
+        return isinstance(self, OpState.IN_FLIGHT)
+    def is_in_flight(self) -> bool:
+        return isinstance(self, OpState.IN_FLIGHT)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+OpState.LANDED = type("OpState.LANDED", (OpState.LANDED, OpState,), {})  # type: ignore
+OpState.CONSUMED = type("OpState.CONSUMED", (OpState.CONSUMED, OpState,), {})  # type: ignore
+OpState.REVERTED = type("OpState.REVERTED", (OpState.REVERTED, OpState,), {})  # type: ignore
+OpState.EXPIRED = type("OpState.EXPIRED", (OpState.EXPIRED, OpState,), {})  # type: ignore
+OpState.IN_FLIGHT = type("OpState.IN_FLIGHT", (OpState.IN_FLIGHT, OpState,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeOpState(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return OpState.LANDED(
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return OpState.CONSUMED(
+                _UniffiFfiConverterTypeBasis.read(buf),
+            )
+        if variant == 3:
+            return OpState.REVERTED(
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 4:
+            return OpState.EXPIRED(
+                _UniffiFfiConverterTypeBasis.read(buf),
+            )
+        if variant == 5:
+            return OpState.IN_FLIGHT(
+                _UniffiFfiConverterTypeInFlight.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_LANDED():
+            _UniffiFfiConverterUInt64.check_lower(value.block)
+            _UniffiFfiConverterString.check_lower(value.hash)
+            return
+        if value.is_CONSUMED():
+            _UniffiFfiConverterTypeBasis.check_lower(value.basis)
+            return
+        if value.is_REVERTED():
+            _UniffiFfiConverterUInt64.check_lower(value.block)
+            _UniffiFfiConverterString.check_lower(value.hash)
+            return
+        if value.is_EXPIRED():
+            _UniffiFfiConverterTypeBasis.check_lower(value.basis)
+            return
+        if value.is_IN_FLIGHT():
+            _UniffiFfiConverterTypeInFlight.check_lower(value.detail)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_LANDED():
+            buf.write_i32(1)
+            _UniffiFfiConverterUInt64.write(value.block, buf)
+            _UniffiFfiConverterString.write(value.hash, buf)
+        if value.is_CONSUMED():
+            buf.write_i32(2)
+            _UniffiFfiConverterTypeBasis.write(value.basis, buf)
+        if value.is_REVERTED():
+            buf.write_i32(3)
+            _UniffiFfiConverterUInt64.write(value.block, buf)
+            _UniffiFfiConverterString.write(value.hash, buf)
+        if value.is_EXPIRED():
+            buf.write_i32(4)
+            _UniffiFfiConverterTypeBasis.write(value.basis, buf)
+        if value.is_IN_FLIGHT():
+            buf.write_i32(5)
+            _UniffiFfiConverterTypeInFlight.write(value.detail, buf)
+
+
+
+@dataclass
+class PqzAnonAttempt:
+    """
+    One attempt of a withdraw as [`Confidential::pqz_anon_withdraw_state`] shows it.
+"""
+    def __init__(self, *, op:str, entry:str, state:OpState, relayer:typing.Optional[str], fee:str, valid_until_block:typing.Optional[int], job:typing.Optional[str], job_reason:typing.Optional[str], amount:typing.Optional[str], change:typing.Optional[str]):
+        self.op = op
+        self.entry = entry
+        self.state = state
+        self.relayer = relayer
+        self.fee = fee
+        self.valid_until_block = valid_until_block
+        self.job = job
+        self.job_reason = job_reason
+        self.amount = amount
+        self.change = change
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonAttempt(op={}, entry={}, state={}, relayer={}, fee={}, valid_until_block={}, job={}, job_reason={}, amount={}, change={})".format(self.op, self.entry, self.state, self.relayer, self.fee, self.valid_until_block, self.job, self.job_reason, self.amount, self.change)
+    def __eq__(self, other):
+        if self.op != other.op:
+            return False
+        if self.entry != other.entry:
+            return False
+        if self.state != other.state:
+            return False
+        if self.relayer != other.relayer:
+            return False
+        if self.fee != other.fee:
+            return False
+        if self.valid_until_block != other.valid_until_block:
+            return False
+        if self.job != other.job:
+            return False
+        if self.job_reason != other.job_reason:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.change != other.change:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonAttempt(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonAttempt(
+            op=_UniffiFfiConverterString.read(buf),
+            entry=_UniffiFfiConverterString.read(buf),
+            state=_UniffiFfiConverterTypeOpState.read(buf),
+            relayer=_UniffiFfiConverterOptionalString.read(buf),
+            fee=_UniffiFfiConverterString.read(buf),
+            valid_until_block=_UniffiFfiConverterOptionalUInt64.read(buf),
+            job=_UniffiFfiConverterOptionalString.read(buf),
+            job_reason=_UniffiFfiConverterOptionalString.read(buf),
+            amount=_UniffiFfiConverterOptionalString.read(buf),
+            change=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.op)
+        _UniffiFfiConverterString.check_lower(value.entry)
+        _UniffiFfiConverterTypeOpState.check_lower(value.state)
+        _UniffiFfiConverterOptionalString.check_lower(value.relayer)
+        _UniffiFfiConverterString.check_lower(value.fee)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.valid_until_block)
+        _UniffiFfiConverterOptionalString.check_lower(value.job)
+        _UniffiFfiConverterOptionalString.check_lower(value.job_reason)
+        _UniffiFfiConverterOptionalString.check_lower(value.amount)
+        _UniffiFfiConverterOptionalString.check_lower(value.change)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.op, buf)
+        _UniffiFfiConverterString.write(value.entry, buf)
+        _UniffiFfiConverterTypeOpState.write(value.state, buf)
+        _UniffiFfiConverterOptionalString.write(value.relayer, buf)
+        _UniffiFfiConverterString.write(value.fee, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.valid_until_block, buf)
+        _UniffiFfiConverterOptionalString.write(value.job, buf)
+        _UniffiFfiConverterOptionalString.write(value.job_reason, buf)
+        _UniffiFfiConverterOptionalString.write(value.amount, buf)
+        _UniffiFfiConverterOptionalString.write(value.change, buf)
+
+
+
+
+
+
+class PqzAuditPaid:
+    """
+    Who a leg pays.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAuditPaid cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class ACCOUNT:
+        
+        def __init__(self, ua:str):
+            self.ua = ua
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAuditPaid.ACCOUNT(ua={})".format(self.ua)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAuditPaid):
+                return NotImplemented
+            if not other.is_ACCOUNT():
+                return False
+            if self.ua != other.ua:
+                return False
+            return True
+
+    @dataclass
+    class POOL:
+        """
+        the token's pool, by a hidden deposit
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAuditPaid.POOL()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAuditPaid):
+                return NotImplemented
+            if not other.is_POOL():
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_ACCOUNT(self) -> bool:
+        return isinstance(self, PqzAuditPaid.ACCOUNT)
+    def is_account(self) -> bool:
+        return isinstance(self, PqzAuditPaid.ACCOUNT)
+    def is_POOL(self) -> bool:
+        return isinstance(self, PqzAuditPaid.POOL)
+    def is_pool(self) -> bool:
+        return isinstance(self, PqzAuditPaid.POOL)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAuditPaid.ACCOUNT = type("PqzAuditPaid.ACCOUNT", (PqzAuditPaid.ACCOUNT, PqzAuditPaid,), {})  # type: ignore
+PqzAuditPaid.POOL = type("PqzAuditPaid.POOL", (PqzAuditPaid.POOL, PqzAuditPaid,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAuditPaid(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAuditPaid.ACCOUNT(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return PqzAuditPaid.POOL(
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_ACCOUNT():
+            _UniffiFfiConverterString.check_lower(value.ua)
+            return
+        if value.is_POOL():
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_ACCOUNT():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.ua, buf)
+        if value.is_POOL():
+            buf.write_i32(2)
+
+
+
+@dataclass
+class PqzAuditLeg:
+    """
+    One leg of an entry.
+"""
+    def __init__(self, *, to:PqzAuditPaid, amount:typing.Optional[str]):
+        self.to = to
+        self.amount = amount
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAuditLeg(to={}, amount={})".format(self.to, self.amount)
+    def __eq__(self, other):
+        if self.to != other.to:
+            return False
+        if self.amount != other.amount:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAuditLeg(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAuditLeg(
+            to=_UniffiFfiConverterTypePqzAuditPaid.read(buf),
+            amount=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAuditPaid.check_lower(value.to)
+        _UniffiFfiConverterOptionalString.check_lower(value.amount)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAuditPaid.write(value.to, buf)
+        _UniffiFfiConverterOptionalString.write(value.amount, buf)
+
+class _UniffiFfiConverterSequenceTypePqzAuditLeg(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzAuditLeg.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzAuditLeg.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzAuditLeg.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzAuditTax:
+    """
+    The public parts of a payment with tax, and its reference. The legs are the net, the tax and, with a fee payee, the hidden fee,
+    in this order.
+"""
+    def __init__(self, *, tax_class:int, payee:str, tax_account:str, fee_payee:typing.Optional[str], pay_id:str, reference:typing.Optional[InvoiceReference]):
+        self.tax_class = tax_class
+        self.payee = payee
+        self.tax_account = tax_account
+        self.fee_payee = fee_payee
+        self.pay_id = pay_id
+        self.reference = reference
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAuditTax(tax_class={}, payee={}, tax_account={}, fee_payee={}, pay_id={}, reference={})".format(self.tax_class, self.payee, self.tax_account, self.fee_payee, self.pay_id, self.reference)
+    def __eq__(self, other):
+        if self.tax_class != other.tax_class:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.tax_account != other.tax_account:
+            return False
+        if self.fee_payee != other.fee_payee:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        if self.reference != other.reference:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAuditTax(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAuditTax(
+            tax_class=_UniffiFfiConverterUInt8.read(buf),
+            payee=_UniffiFfiConverterString.read(buf),
+            tax_account=_UniffiFfiConverterString.read(buf),
+            fee_payee=_UniffiFfiConverterOptionalString.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+            reference=_UniffiFfiConverterOptionalTypeInvoiceReference.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+        _UniffiFfiConverterString.check_lower(value.payee)
+        _UniffiFfiConverterString.check_lower(value.tax_account)
+        _UniffiFfiConverterOptionalString.check_lower(value.fee_payee)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+        _UniffiFfiConverterOptionalTypeInvoiceReference.check_lower(value.reference)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        _UniffiFfiConverterString.write(value.payee, buf)
+        _UniffiFfiConverterString.write(value.tax_account, buf)
+        _UniffiFfiConverterOptionalString.write(value.fee_payee, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+        _UniffiFfiConverterOptionalTypeInvoiceReference.write(value.reference, buf)
+
+
+
+
+
+
 class PqzAnonAuditAmount:
     """
     An amount as the auditor sees it, the smallest unit, decimal.
@@ -20812,12 +22330,19 @@ class PqzAnonAuditAmount:
             return True
 
     @dataclass
-    class NO_READ:
+    class TAXED:
         """
-        this SDK has no read of it: a hidden payout on an `OFFCHAIN` token, or a taxed one on any
+        a taxed payout: what each leg is, the net, the tax and, with a fee payee, the hidden fee, an amount `None` where its copy opens
+        to none; and the payment's public words with its reference
 """
         
-        def __init__(self, ):
+        def __init__(self, legs:typing.List[PqzAuditLeg], tax:PqzAuditTax):
+            self.legs = legs
+            
+            
+            self.tax = tax
+            
+            
             pass
 
     
@@ -20825,11 +22350,15 @@ class PqzAnonAuditAmount:
             
     
         def __str__(self):
-            return "PqzAnonAuditAmount.NO_READ()".format()
+            return "PqzAnonAuditAmount.TAXED(legs={}, tax={})".format(self.legs, self.tax)
         def __eq__(self, other):
             if not isinstance(other, PqzAnonAuditAmount):
                 return NotImplemented
-            if not other.is_NO_READ():
+            if not other.is_TAXED():
+                return False
+            if self.legs != other.legs:
+                return False
+            if self.tax != other.tax:
                 return False
             return True
 
@@ -20879,10 +22408,10 @@ class PqzAnonAuditAmount:
         return isinstance(self, PqzAnonAuditAmount.NOT_THIS_KEY)
     def is_not_this_key(self) -> bool:
         return isinstance(self, PqzAnonAuditAmount.NOT_THIS_KEY)
-    def is_NO_READ(self) -> bool:
-        return isinstance(self, PqzAnonAuditAmount.NO_READ)
-    def is_no_read(self) -> bool:
-        return isinstance(self, PqzAnonAuditAmount.NO_READ)
+    def is_TAXED(self) -> bool:
+        return isinstance(self, PqzAnonAuditAmount.TAXED)
+    def is_taxed(self) -> bool:
+        return isinstance(self, PqzAnonAuditAmount.TAXED)
     def is_REFUSED(self) -> bool:
         return isinstance(self, PqzAnonAuditAmount.REFUSED)
     def is_refused(self) -> bool:
@@ -20897,7 +22426,7 @@ PqzAnonAuditAmount.VALUE = type("PqzAnonAuditAmount.VALUE", (PqzAnonAuditAmount.
 PqzAnonAuditAmount.ABSENT = type("PqzAnonAuditAmount.ABSENT", (PqzAnonAuditAmount.ABSENT, PqzAnonAuditAmount,), {})  # type: ignore
 PqzAnonAuditAmount.PENDING = type("PqzAnonAuditAmount.PENDING", (PqzAnonAuditAmount.PENDING, PqzAnonAuditAmount,), {})  # type: ignore
 PqzAnonAuditAmount.NOT_THIS_KEY = type("PqzAnonAuditAmount.NOT_THIS_KEY", (PqzAnonAuditAmount.NOT_THIS_KEY, PqzAnonAuditAmount,), {})  # type: ignore
-PqzAnonAuditAmount.NO_READ = type("PqzAnonAuditAmount.NO_READ", (PqzAnonAuditAmount.NO_READ, PqzAnonAuditAmount,), {})  # type: ignore
+PqzAnonAuditAmount.TAXED = type("PqzAnonAuditAmount.TAXED", (PqzAnonAuditAmount.TAXED, PqzAnonAuditAmount,), {})  # type: ignore
 PqzAnonAuditAmount.REFUSED = type("PqzAnonAuditAmount.REFUSED", (PqzAnonAuditAmount.REFUSED, PqzAnonAuditAmount,), {})  # type: ignore
 
 
@@ -20925,7 +22454,9 @@ class _UniffiFfiConverterTypePqzAnonAuditAmount(_UniffiConverterRustBuffer):
             return PqzAnonAuditAmount.NOT_THIS_KEY(
             )
         if variant == 6:
-            return PqzAnonAuditAmount.NO_READ(
+            return PqzAnonAuditAmount.TAXED(
+                _UniffiFfiConverterSequenceTypePqzAuditLeg.read(buf),
+                _UniffiFfiConverterTypePqzAuditTax.read(buf),
             )
         if variant == 7:
             return PqzAnonAuditAmount.REFUSED(
@@ -20946,7 +22477,9 @@ class _UniffiFfiConverterTypePqzAnonAuditAmount(_UniffiConverterRustBuffer):
             return
         if value.is_NOT_THIS_KEY():
             return
-        if value.is_NO_READ():
+        if value.is_TAXED():
+            _UniffiFfiConverterSequenceTypePqzAuditLeg.check_lower(value.legs)
+            _UniffiFfiConverterTypePqzAuditTax.check_lower(value.tax)
             return
         if value.is_REFUSED():
             return
@@ -20966,8 +22499,10 @@ class _UniffiFfiConverterTypePqzAnonAuditAmount(_UniffiConverterRustBuffer):
             buf.write_i32(4)
         if value.is_NOT_THIS_KEY():
             buf.write_i32(5)
-        if value.is_NO_READ():
+        if value.is_TAXED():
             buf.write_i32(6)
+            _UniffiFfiConverterSequenceTypePqzAuditLeg.write(value.legs, buf)
+            _UniffiFfiConverterTypePqzAuditTax.write(value.tax, buf)
         if value.is_REFUSED():
             buf.write_i32(7)
 
@@ -21536,22 +23071,25 @@ class PqzAnonAudit:
     """
     What [`pqz_anon_audit_scan`](crate::confidential::Confidential::pqz_anon_audit_scan) returns.
 """
-    def __init__(self, *, block:int, deposits:typing.List[PqzAnonAuditDeposit], spends:typing.List[PqzAnonAuditSpend]):
+    def __init__(self, *, block:int, deposits:typing.List[PqzAnonAuditDeposit], spends:typing.List[PqzAnonAuditSpend], key_exposure:typing.Optional[str]):
         self.block = block
         self.deposits = deposits
         self.spends = spends
+        self.key_exposure = key_exposure
         
         
 
     
     def __str__(self):
-        return "PqzAnonAudit(block={}, deposits={}, spends={})".format(self.block, self.deposits, self.spends)
+        return "PqzAnonAudit(block={}, deposits={}, spends={}, key_exposure={})".format(self.block, self.deposits, self.spends, self.key_exposure)
     def __eq__(self, other):
         if self.block != other.block:
             return False
         if self.deposits != other.deposits:
             return False
         if self.spends != other.spends:
+            return False
+        if self.key_exposure != other.key_exposure:
             return False
         return True
 
@@ -21562,6 +23100,7 @@ class _UniffiFfiConverterTypePqzAnonAudit(_UniffiConverterRustBuffer):
             block=_UniffiFfiConverterUInt64.read(buf),
             deposits=_UniffiFfiConverterSequenceTypePqzAnonAuditDeposit.read(buf),
             spends=_UniffiFfiConverterSequenceTypePqzAnonAuditSpend.read(buf),
+            key_exposure=_UniffiFfiConverterOptionalString.read(buf),
         )
 
     @staticmethod
@@ -21569,29 +23108,32 @@ class _UniffiFfiConverterTypePqzAnonAudit(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.check_lower(value.block)
         _UniffiFfiConverterSequenceTypePqzAnonAuditDeposit.check_lower(value.deposits)
         _UniffiFfiConverterSequenceTypePqzAnonAuditSpend.check_lower(value.spends)
+        _UniffiFfiConverterOptionalString.check_lower(value.key_exposure)
 
     @staticmethod
     def write(value, buf):
         _UniffiFfiConverterUInt64.write(value.block, buf)
         _UniffiFfiConverterSequenceTypePqzAnonAuditDeposit.write(value.deposits, buf)
         _UniffiFfiConverterSequenceTypePqzAnonAuditSpend.write(value.spends, buf)
+        _UniffiFfiConverterOptionalString.write(value.key_exposure, buf)
 
 @dataclass
 class PqzAnonAuditRequest:
     """
     The auditor's read of one pool.
 """
-    def __init__(self, *, signer:KeyRef, chain:str, token:str, from_block:int):
+    def __init__(self, *, signer:KeyRef, chain:str, token:str, from_block:int, accept_token_key_exposure:bool):
         self.signer = signer
         self.chain = chain
         self.token = token
         self.from_block = from_block
+        self.accept_token_key_exposure = accept_token_key_exposure
         
         
 
     
     def __str__(self):
-        return "PqzAnonAuditRequest(signer={}, chain={}, token={}, from_block={})".format(self.signer, self.chain, self.token, self.from_block)
+        return "PqzAnonAuditRequest(signer={}, chain={}, token={}, from_block={}, accept_token_key_exposure={})".format(self.signer, self.chain, self.token, self.from_block, self.accept_token_key_exposure)
     def __eq__(self, other):
         if self.signer != other.signer:
             return False
@@ -21600,6 +23142,8 @@ class PqzAnonAuditRequest:
         if self.token != other.token:
             return False
         if self.from_block != other.from_block:
+            return False
+        if self.accept_token_key_exposure != other.accept_token_key_exposure:
             return False
         return True
 
@@ -21611,6 +23155,7 @@ class _UniffiFfiConverterTypePqzAnonAuditRequest(_UniffiConverterRustBuffer):
             chain=_UniffiFfiConverterString.read(buf),
             token=_UniffiFfiConverterString.read(buf),
             from_block=_UniffiFfiConverterUInt64.read(buf),
+            accept_token_key_exposure=_UniffiFfiConverterBoolean.read(buf),
         )
 
     @staticmethod
@@ -21619,6 +23164,7 @@ class _UniffiFfiConverterTypePqzAnonAuditRequest(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.check_lower(value.chain)
         _UniffiFfiConverterString.check_lower(value.token)
         _UniffiFfiConverterUInt64.check_lower(value.from_block)
+        _UniffiFfiConverterBoolean.check_lower(value.accept_token_key_exposure)
 
     @staticmethod
     def write(value, buf):
@@ -21626,6 +23172,1494 @@ class _UniffiFfiConverterTypePqzAnonAuditRequest(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.chain, buf)
         _UniffiFfiConverterString.write(value.token, buf)
         _UniffiFfiConverterUInt64.write(value.from_block, buf)
+        _UniffiFfiConverterBoolean.write(value.accept_token_key_exposure, buf)
+
+@dataclass
+class PqzAnonAvailability:
+    """
+    What [`Confidential::pqz_anon_availability`] says of a token's hidden deposits, for the pool's view and the deposit's screen.
+"""
+    def __init__(self, *, available:bool, entry:typing.Optional[str], quorum:typing.Optional[int], unreached:bool):
+        self.available = available
+        self.entry = entry
+        self.quorum = quorum
+        self.unreached = unreached
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonAvailability(available={}, entry={}, quorum={}, unreached={})".format(self.available, self.entry, self.quorum, self.unreached)
+    def __eq__(self, other):
+        if self.available != other.available:
+            return False
+        if self.entry != other.entry:
+            return False
+        if self.quorum != other.quorum:
+            return False
+        if self.unreached != other.unreached:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonAvailability(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonAvailability(
+            available=_UniffiFfiConverterBoolean.read(buf),
+            entry=_UniffiFfiConverterOptionalString.read(buf),
+            quorum=_UniffiFfiConverterOptionalUInt16.read(buf),
+            unreached=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterBoolean.check_lower(value.available)
+        _UniffiFfiConverterOptionalString.check_lower(value.entry)
+        _UniffiFfiConverterOptionalUInt16.check_lower(value.quorum)
+        _UniffiFfiConverterBoolean.check_lower(value.unreached)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterBoolean.write(value.available, buf)
+        _UniffiFfiConverterOptionalString.write(value.entry, buf)
+        _UniffiFfiConverterOptionalUInt16.write(value.quorum, buf)
+        _UniffiFfiConverterBoolean.write(value.unreached, buf)
+
+
+
+
+
+
+class PqzAnonCustodian(enum.Enum):
+    """
+    Who a verified role lets do what.
+"""
+    
+    MEMBER = 0
+    """
+    the attested member alone, with its own seed
+"""
+    
+    PAYEE = 1
+    """
+    the payee of the deposit
+"""
+    
+    GROUP = 2
+    """
+    the `msig`, by its threshold
+"""
+    
+    NOBODY = 3
+    """
+    the record is no deposit
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzAnonCustodian(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonCustodian.MEMBER
+        if variant == 2:
+            return PqzAnonCustodian.PAYEE
+        if variant == 3:
+            return PqzAnonCustodian.GROUP
+        if variant == 4:
+            return PqzAnonCustodian.NOBODY
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzAnonCustodian.MEMBER:
+            return
+        if value == PqzAnonCustodian.PAYEE:
+            return
+        if value == PqzAnonCustodian.GROUP:
+            return
+        if value == PqzAnonCustodian.NOBODY:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzAnonCustodian.MEMBER:
+            buf.write_i32(1)
+        if value == PqzAnonCustodian.PAYEE:
+            buf.write_i32(2)
+        if value == PqzAnonCustodian.GROUP:
+            buf.write_i32(3)
+        if value == PqzAnonCustodian.NOBODY:
+            buf.write_i32(4)
+
+
+
+@dataclass
+class PqzAnonCustody:
+    """
+    What a cosigner is shown before it approves.
+"""
+    def __init__(self, *, role:int, member:typing.Optional[str], payee:typing.Optional[str], spends:PqzAnonCustodian, recovers:PqzAnonCustodian, ragequits:PqzAnonCustodian):
+        self.role = role
+        self.member = member
+        self.payee = payee
+        self.spends = spends
+        self.recovers = recovers
+        self.ragequits = ragequits
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonCustody(role={}, member={}, payee={}, spends={}, recovers={}, ragequits={})".format(self.role, self.member, self.payee, self.spends, self.recovers, self.ragequits)
+    def __eq__(self, other):
+        if self.role != other.role:
+            return False
+        if self.member != other.member:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.spends != other.spends:
+            return False
+        if self.recovers != other.recovers:
+            return False
+        if self.ragequits != other.ragequits:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonCustody(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonCustody(
+            role=_UniffiFfiConverterUInt8.read(buf),
+            member=_UniffiFfiConverterOptionalString.read(buf),
+            payee=_UniffiFfiConverterOptionalString.read(buf),
+            spends=_UniffiFfiConverterTypePqzAnonCustodian.read(buf),
+            recovers=_UniffiFfiConverterTypePqzAnonCustodian.read(buf),
+            ragequits=_UniffiFfiConverterTypePqzAnonCustodian.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt8.check_lower(value.role)
+        _UniffiFfiConverterOptionalString.check_lower(value.member)
+        _UniffiFfiConverterOptionalString.check_lower(value.payee)
+        _UniffiFfiConverterTypePqzAnonCustodian.check_lower(value.spends)
+        _UniffiFfiConverterTypePqzAnonCustodian.check_lower(value.recovers)
+        _UniffiFfiConverterTypePqzAnonCustodian.check_lower(value.ragequits)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt8.write(value.role, buf)
+        _UniffiFfiConverterOptionalString.write(value.member, buf)
+        _UniffiFfiConverterOptionalString.write(value.payee, buf)
+        _UniffiFfiConverterTypePqzAnonCustodian.write(value.spends, buf)
+        _UniffiFfiConverterTypePqzAnonCustodian.write(value.recovers, buf)
+        _UniffiFfiConverterTypePqzAnonCustodian.write(value.ragequits, buf)
+
+
+
+
+
+
+class AnonPayee:
+    """
+    Whom a deposit pays.
+"""
+    def __init__(self):
+        raise RuntimeError("AnonPayee cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class REQUEST:
+        """
+        a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
+"""
+        
+        def __init__(self, request:str):
+            self.request = request
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "AnonPayee.REQUEST(request={})".format(self.request)
+        def __eq__(self, other):
+            if not isinstance(other, AnonPayee):
+                return NotImplemented
+            if not other.is_REQUEST():
+                return False
+            if self.request != other.request:
+                return False
+            return True
+
+    @dataclass
+    class PUBLISHED:
+        """
+        the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
+"""
+        
+        def __init__(self, ua:str):
+            self.ua = ua
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "AnonPayee.PUBLISHED(ua={})".format(self.ua)
+        def __eq__(self, other):
+            if not isinstance(other, AnonPayee):
+                return NotImplemented
+            if not other.is_PUBLISHED():
+                return False
+            if self.ua != other.ua:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_REQUEST(self) -> bool:
+        return isinstance(self, AnonPayee.REQUEST)
+    def is_request(self) -> bool:
+        return isinstance(self, AnonPayee.REQUEST)
+    def is_PUBLISHED(self) -> bool:
+        return isinstance(self, AnonPayee.PUBLISHED)
+    def is_published(self) -> bool:
+        return isinstance(self, AnonPayee.PUBLISHED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+AnonPayee.REQUEST = type("AnonPayee.REQUEST", (AnonPayee.REQUEST, AnonPayee,), {})  # type: ignore
+AnonPayee.PUBLISHED = type("AnonPayee.PUBLISHED", (AnonPayee.PUBLISHED, AnonPayee,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeAnonPayee(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return AnonPayee.REQUEST(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return AnonPayee.PUBLISHED(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_REQUEST():
+            _UniffiFfiConverterString.check_lower(value.request)
+            return
+        if value.is_PUBLISHED():
+            _UniffiFfiConverterString.check_lower(value.ua)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_REQUEST():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.request, buf)
+        if value.is_PUBLISHED():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.ua, buf)
+
+
+
+class _UniffiFfiConverterOptionalTypeAnonPayee(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeAnonPayee.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeAnonPayee.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeAnonPayee.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeAnonPayeeTerms(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeAnonPayeeTerms.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeAnonPayeeTerms.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeAnonPayeeTerms.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonDelivery:
+    """
+    A deposit's delivery, as the entry carries it.
+"""
+    def __init__(self, *, kem_scheme:int, kem_ct:str, sealed_note:str, creator_memo:str):
+        self.kem_scheme = kem_scheme
+        self.kem_ct = kem_ct
+        self.sealed_note = sealed_note
+        self.creator_memo = creator_memo
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonDelivery(kem_scheme={}, kem_ct={}, sealed_note={}, creator_memo={})".format(self.kem_scheme, self.kem_ct, self.sealed_note, self.creator_memo)
+    def __eq__(self, other):
+        if self.kem_scheme != other.kem_scheme:
+            return False
+        if self.kem_ct != other.kem_ct:
+            return False
+        if self.sealed_note != other.sealed_note:
+            return False
+        if self.creator_memo != other.creator_memo:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonDelivery(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonDelivery(
+            kem_scheme=_UniffiFfiConverterUInt8.read(buf),
+            kem_ct=_UniffiFfiConverterString.read(buf),
+            sealed_note=_UniffiFfiConverterString.read(buf),
+            creator_memo=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterUInt8.check_lower(value.kem_scheme)
+        _UniffiFfiConverterString.check_lower(value.kem_ct)
+        _UniffiFfiConverterString.check_lower(value.sealed_note)
+        _UniffiFfiConverterString.check_lower(value.creator_memo)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterUInt8.write(value.kem_scheme, buf)
+        _UniffiFfiConverterString.write(value.kem_ct, buf)
+        _UniffiFfiConverterString.write(value.sealed_note, buf)
+        _UniffiFfiConverterString.write(value.creator_memo, buf)
+
+@dataclass
+class PqzAnonGroupDepositPublic:
+    """
+    What a member's wallet made of its `msig`'s public deposit; the rest of the struct is the request's own.
+"""
+    def __init__(self, *, nonce:str, salt:str, precommitment:str, delivery:PqzAnonDelivery):
+        self.nonce = nonce
+        self.salt = salt
+        self.precommitment = precommitment
+        self.delivery = delivery
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonGroupDepositPublic(nonce={}, salt={}, precommitment={}, delivery={})".format(self.nonce, self.salt, self.precommitment, self.delivery)
+    def __eq__(self, other):
+        if self.nonce != other.nonce:
+            return False
+        if self.salt != other.salt:
+            return False
+        if self.precommitment != other.precommitment:
+            return False
+        if self.delivery != other.delivery:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonGroupDepositPublic(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonGroupDepositPublic(
+            nonce=_UniffiFfiConverterString.read(buf),
+            salt=_UniffiFfiConverterString.read(buf),
+            precommitment=_UniffiFfiConverterString.read(buf),
+            delivery=_UniffiFfiConverterTypePqzAnonDelivery.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.nonce)
+        _UniffiFfiConverterString.check_lower(value.salt)
+        _UniffiFfiConverterString.check_lower(value.precommitment)
+        _UniffiFfiConverterTypePqzAnonDelivery.check_lower(value.delivery)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.nonce, buf)
+        _UniffiFfiConverterString.write(value.salt, buf)
+        _UniffiFfiConverterString.write(value.precommitment, buf)
+        _UniffiFfiConverterTypePqzAnonDelivery.write(value.delivery, buf)
+
+class _UniffiFfiConverterOptionalTypePqzAnonGroupDepositPublic(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonGroupDepositPublic.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonGroupDepositPublic.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonGroupDepositPublic.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonCustodyAttestation:
+    """
+    `PqzPoolCustody` and the member's signature (PQP-0112): off-chain evidence of who built a record.
+"""
+    def __init__(self, *, msig:str, member:str, role:int, record_digest:str, signature:str):
+        self.msig = msig
+        self.member = member
+        self.role = role
+        self.record_digest = record_digest
+        self.signature = signature
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonCustodyAttestation(msig={}, member={}, role={}, record_digest={}, signature={})".format(self.msig, self.member, self.role, self.record_digest, self.signature)
+    def __eq__(self, other):
+        if self.msig != other.msig:
+            return False
+        if self.member != other.member:
+            return False
+        if self.role != other.role:
+            return False
+        if self.record_digest != other.record_digest:
+            return False
+        if self.signature != other.signature:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonCustodyAttestation(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonCustodyAttestation(
+            msig=_UniffiFfiConverterString.read(buf),
+            member=_UniffiFfiConverterString.read(buf),
+            role=_UniffiFfiConverterUInt8.read(buf),
+            record_digest=_UniffiFfiConverterString.read(buf),
+            signature=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.msig)
+        _UniffiFfiConverterString.check_lower(value.member)
+        _UniffiFfiConverterUInt8.check_lower(value.role)
+        _UniffiFfiConverterString.check_lower(value.record_digest)
+        _UniffiFfiConverterString.check_lower(value.signature)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.msig, buf)
+        _UniffiFfiConverterString.write(value.member, buf)
+        _UniffiFfiConverterUInt8.write(value.role, buf)
+        _UniffiFfiConverterString.write(value.record_digest, buf)
+        _UniffiFfiConverterString.write(value.signature, buf)
+
+class _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonCustodyAttestation.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonCustodyAttestation.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonCustodyAttestation.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonDepositPublic:
+    """
+    `pqz_anon_deposit_public`: a public denomination of the depositor's own balance into the pool.
+"""
+    def __init__(self, *, seed:str, key:KeyRef, chain:str, token:str, denomination:str, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], batch:typing.Optional[str], valid_until_block:int, group:typing.Optional[PqzAnonGroupDepositPublic], attestation:typing.Optional[PqzAnonCustodyAttestation]):
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.denomination = denomination
+        self.payee = payee
+        self.confirmed = confirmed
+        self.batch = batch
+        self.valid_until_block = valid_until_block
+        self.group = group
+        self.attestation = attestation
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonDepositPublic(seed={}, key={}, chain={}, token={}, denomination={}, payee={}, confirmed={}, batch={}, valid_until_block={}, group={}, attestation={})".format(self.seed, self.key, self.chain, self.token, self.denomination, self.payee, self.confirmed, self.batch, self.valid_until_block, self.group, self.attestation)
+    def __eq__(self, other):
+        if self.seed != other.seed:
+            return False
+        if self.key != other.key:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.denomination != other.denomination:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        if self.batch != other.batch:
+            return False
+        if self.valid_until_block != other.valid_until_block:
+            return False
+        if self.group != other.group:
+            return False
+        if self.attestation != other.attestation:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonDepositPublic(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonDepositPublic(
+            seed=_UniffiFfiConverterString.read(buf),
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            denomination=_UniffiFfiConverterString.read(buf),
+            payee=_UniffiFfiConverterOptionalTypeAnonPayee.read(buf),
+            confirmed=_UniffiFfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            batch=_UniffiFfiConverterOptionalString.read(buf),
+            valid_until_block=_UniffiFfiConverterUInt64.read(buf),
+            group=_UniffiFfiConverterOptionalTypePqzAnonGroupDepositPublic.read(buf),
+            attestation=_UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.seed)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.denomination)
+        _UniffiFfiConverterOptionalTypeAnonPayee.check_lower(value.payee)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.check_lower(value.confirmed)
+        _UniffiFfiConverterOptionalString.check_lower(value.batch)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_until_block)
+        _UniffiFfiConverterOptionalTypePqzAnonGroupDepositPublic.check_lower(value.group)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.check_lower(value.attestation)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.seed, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.denomination, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayee.write(value.payee, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.write(value.confirmed, buf)
+        _UniffiFfiConverterOptionalString.write(value.batch, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_until_block, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonGroupDepositPublic.write(value.group, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.attestation, buf)
+
+
+
+
+
+
+class PqzAnonOwnSteps(enum.Enum):
+    """
+    The transactions of a hidden deposit the user's own account sends.
+"""
+    
+    ONE = 0
+    
+    TWO = 1
+    
+    BOTH = 2
+    
+
+
+class _UniffiFfiConverterTypePqzAnonOwnSteps(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonOwnSteps.ONE
+        if variant == 2:
+            return PqzAnonOwnSteps.TWO
+        if variant == 3:
+            return PqzAnonOwnSteps.BOTH
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzAnonOwnSteps.ONE:
+            return
+        if value == PqzAnonOwnSteps.TWO:
+            return
+        if value == PqzAnonOwnSteps.BOTH:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzAnonOwnSteps.ONE:
+            buf.write_i32(1)
+        if value == PqzAnonOwnSteps.TWO:
+            buf.write_i32(2)
+        if value == PqzAnonOwnSteps.BOTH:
+            buf.write_i32(3)
+
+
+
+class _UniffiFfiConverterOptionalTypePqzAnonOwnSteps(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonOwnSteps.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonOwnSteps.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonOwnSteps.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeConfirmPayerLink(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeConfirmPayerLink.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeConfirmPayerLink.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeConfirmPayerLink.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonGroupDepositHidden:
+    """
+    What a member's wallet made of its `msig`'s hidden deposit; the rest of the operation is the request's own.
+"""
+    def __init__(self, *, nonce:str, statement:str, proof:str, own_tag:str, memo:str, commitment:str, delivery:PqzAnonDelivery):
+        self.nonce = nonce
+        self.statement = statement
+        self.proof = proof
+        self.own_tag = own_tag
+        self.memo = memo
+        self.commitment = commitment
+        self.delivery = delivery
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonGroupDepositHidden(nonce={}, statement={}, proof={}, own_tag={}, memo={}, commitment={}, delivery={})".format(self.nonce, self.statement, self.proof, self.own_tag, self.memo, self.commitment, self.delivery)
+    def __eq__(self, other):
+        if self.nonce != other.nonce:
+            return False
+        if self.statement != other.statement:
+            return False
+        if self.proof != other.proof:
+            return False
+        if self.own_tag != other.own_tag:
+            return False
+        if self.memo != other.memo:
+            return False
+        if self.commitment != other.commitment:
+            return False
+        if self.delivery != other.delivery:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonGroupDepositHidden(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonGroupDepositHidden(
+            nonce=_UniffiFfiConverterString.read(buf),
+            statement=_UniffiFfiConverterString.read(buf),
+            proof=_UniffiFfiConverterString.read(buf),
+            own_tag=_UniffiFfiConverterString.read(buf),
+            memo=_UniffiFfiConverterString.read(buf),
+            commitment=_UniffiFfiConverterString.read(buf),
+            delivery=_UniffiFfiConverterTypePqzAnonDelivery.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.nonce)
+        _UniffiFfiConverterString.check_lower(value.statement)
+        _UniffiFfiConverterString.check_lower(value.proof)
+        _UniffiFfiConverterString.check_lower(value.own_tag)
+        _UniffiFfiConverterString.check_lower(value.memo)
+        _UniffiFfiConverterString.check_lower(value.commitment)
+        _UniffiFfiConverterTypePqzAnonDelivery.check_lower(value.delivery)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.nonce, buf)
+        _UniffiFfiConverterString.write(value.statement, buf)
+        _UniffiFfiConverterString.write(value.proof, buf)
+        _UniffiFfiConverterString.write(value.own_tag, buf)
+        _UniffiFfiConverterString.write(value.memo, buf)
+        _UniffiFfiConverterString.write(value.commitment, buf)
+        _UniffiFfiConverterTypePqzAnonDelivery.write(value.delivery, buf)
+
+class _UniffiFfiConverterOptionalTypePqzAnonGroupDepositHidden(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonGroupDepositHidden.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonGroupDepositHidden.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonGroupDepositHidden.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonDepositHidden:
+    """
+    `pqz_anon_deposit_hidden`: `amount` of the depositor's hidden balance into the pool.
+"""
+    def __init__(self, *, seed:str, key:KeyRef, key_version:int, chain:str, token:str, amount:str, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], batch:typing.Optional[str], valid_until_block:int, envelope:Envelope, payer:typing.Optional[KeyRef], own_steps:typing.Optional[PqzAnonOwnSteps], own_link:typing.Optional[ConfirmPayerLink], submitter:bool, group:typing.Optional[PqzAnonGroupDepositHidden], attestation:typing.Optional[PqzAnonCustodyAttestation]):
+        self.seed = seed
+        self.key = key
+        self.key_version = key_version
+        self.chain = chain
+        self.token = token
+        self.amount = amount
+        self.payee = payee
+        self.confirmed = confirmed
+        self.batch = batch
+        self.valid_until_block = valid_until_block
+        self.envelope = envelope
+        self.payer = payer
+        self.own_steps = own_steps
+        self.own_link = own_link
+        self.submitter = submitter
+        self.group = group
+        self.attestation = attestation
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonDepositHidden(seed={}, key={}, key_version={}, chain={}, token={}, amount={}, payee={}, confirmed={}, batch={}, valid_until_block={}, envelope={}, payer={}, own_steps={}, own_link={}, submitter={}, group={}, attestation={})".format(self.seed, self.key, self.key_version, self.chain, self.token, self.amount, self.payee, self.confirmed, self.batch, self.valid_until_block, self.envelope, self.payer, self.own_steps, self.own_link, self.submitter, self.group, self.attestation)
+    def __eq__(self, other):
+        if self.seed != other.seed:
+            return False
+        if self.key != other.key:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        if self.batch != other.batch:
+            return False
+        if self.valid_until_block != other.valid_until_block:
+            return False
+        if self.envelope != other.envelope:
+            return False
+        if self.payer != other.payer:
+            return False
+        if self.own_steps != other.own_steps:
+            return False
+        if self.own_link != other.own_link:
+            return False
+        if self.submitter != other.submitter:
+            return False
+        if self.group != other.group:
+            return False
+        if self.attestation != other.attestation:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonDepositHidden(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonDepositHidden(
+            seed=_UniffiFfiConverterString.read(buf),
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+            payee=_UniffiFfiConverterOptionalTypeAnonPayee.read(buf),
+            confirmed=_UniffiFfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            batch=_UniffiFfiConverterOptionalString.read(buf),
+            valid_until_block=_UniffiFfiConverterUInt64.read(buf),
+            envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
+            payer=_UniffiFfiConverterOptionalTypeKeyRef.read(buf),
+            own_steps=_UniffiFfiConverterOptionalTypePqzAnonOwnSteps.read(buf),
+            own_link=_UniffiFfiConverterOptionalTypeConfirmPayerLink.read(buf),
+            submitter=_UniffiFfiConverterBoolean.read(buf),
+            group=_UniffiFfiConverterOptionalTypePqzAnonGroupDepositHidden.read(buf),
+            attestation=_UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.seed)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterOptionalTypeAnonPayee.check_lower(value.payee)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.check_lower(value.confirmed)
+        _UniffiFfiConverterOptionalString.check_lower(value.batch)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_until_block)
+        _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
+        _UniffiFfiConverterOptionalTypeKeyRef.check_lower(value.payer)
+        _UniffiFfiConverterOptionalTypePqzAnonOwnSteps.check_lower(value.own_steps)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.check_lower(value.own_link)
+        _UniffiFfiConverterBoolean.check_lower(value.submitter)
+        _UniffiFfiConverterOptionalTypePqzAnonGroupDepositHidden.check_lower(value.group)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.check_lower(value.attestation)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.seed, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayee.write(value.payee, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.write(value.confirmed, buf)
+        _UniffiFfiConverterOptionalString.write(value.batch, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_until_block, buf)
+        _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
+        _UniffiFfiConverterOptionalTypeKeyRef.write(value.payer, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonOwnSteps.write(value.own_steps, buf)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.write(value.own_link, buf)
+        _UniffiFfiConverterBoolean.write(value.submitter, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonGroupDepositHidden.write(value.group, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.attestation, buf)
+
+
+
+
+
+
+class PqzAnonCustodyRecord:
+    """
+    A record of the `msig` a member attests, by its named fields; its form is its role: 1 a deposit, 2 a payment KEM version, 3 a
+    published request. The `msig`, the family and, of a request, the chain and the token are the call's own.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonCustodyRecord cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class DEPOSIT_PUBLIC:
+        """
+        the deposit as its members prepare it, its `group` set: what the building member's wallet made
+"""
+        
+        def __init__(self, deposit:PqzAnonDepositPublic):
+            self.deposit = deposit
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCustodyRecord.DEPOSIT_PUBLIC(deposit={})".format(self.deposit)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCustodyRecord):
+                return NotImplemented
+            if not other.is_DEPOSIT_PUBLIC():
+                return False
+            if self.deposit != other.deposit:
+                return False
+            return True
+
+    @dataclass
+    class DEPOSIT_HIDDEN:
+        """
+        the same of a hidden one
+"""
+        
+        def __init__(self, deposit:PqzAnonDepositHidden):
+            self.deposit = deposit
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCustodyRecord.DEPOSIT_HIDDEN(deposit={})".format(self.deposit)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCustodyRecord):
+                return NotImplemented
+            if not other.is_DEPOSIT_HIDDEN():
+                return False
+            if self.deposit != other.deposit:
+                return False
+            return True
+
+    @dataclass
+    class KEM_VERSION:
+        
+        def __init__(self, version:int, kem_pk:str, kem_pk_hash:str):
+            self.version = version
+            
+            
+            self.kem_pk = kem_pk
+            
+            
+            self.kem_pk_hash = kem_pk_hash
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCustodyRecord.KEM_VERSION(version={}, kem_pk={}, kem_pk_hash={})".format(self.version, self.kem_pk, self.kem_pk_hash)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCustodyRecord):
+                return NotImplemented
+            if not other.is_KEM_VERSION():
+                return False
+            if self.version != other.version:
+                return False
+            if self.kem_pk != other.kem_pk:
+                return False
+            if self.kem_pk_hash != other.kem_pk_hash:
+                return False
+            return True
+
+    @dataclass
+    class REQUEST:
+        
+        def __init__(self, seq:int, kem_version:int, kem_pk_hash:str, k:int, a_k:str):
+            self.seq = seq
+            
+            
+            self.kem_version = kem_version
+            
+            
+            self.kem_pk_hash = kem_pk_hash
+            
+            """
+        the record's own word: the key's hash, or zero
+"""
+        
+            self.k = k
+            
+            
+            self.a_k = a_k
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCustodyRecord.REQUEST(seq={}, kem_version={}, kem_pk_hash={}, k={}, a_k={})".format(self.seq, self.kem_version, self.kem_pk_hash, self.k, self.a_k)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCustodyRecord):
+                return NotImplemented
+            if not other.is_REQUEST():
+                return False
+            if self.seq != other.seq:
+                return False
+            if self.kem_version != other.kem_version:
+                return False
+            if self.kem_pk_hash != other.kem_pk_hash:
+                return False
+            if self.k != other.k:
+                return False
+            if self.a_k != other.a_k:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_DEPOSIT_PUBLIC(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.DEPOSIT_PUBLIC)
+    def is_deposit_public(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.DEPOSIT_PUBLIC)
+    def is_DEPOSIT_HIDDEN(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.DEPOSIT_HIDDEN)
+    def is_deposit_hidden(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.DEPOSIT_HIDDEN)
+    def is_KEM_VERSION(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.KEM_VERSION)
+    def is_kem_version(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.KEM_VERSION)
+    def is_REQUEST(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.REQUEST)
+    def is_request(self) -> bool:
+        return isinstance(self, PqzAnonCustodyRecord.REQUEST)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonCustodyRecord.DEPOSIT_PUBLIC = type("PqzAnonCustodyRecord.DEPOSIT_PUBLIC", (PqzAnonCustodyRecord.DEPOSIT_PUBLIC, PqzAnonCustodyRecord,), {})  # type: ignore
+PqzAnonCustodyRecord.DEPOSIT_HIDDEN = type("PqzAnonCustodyRecord.DEPOSIT_HIDDEN", (PqzAnonCustodyRecord.DEPOSIT_HIDDEN, PqzAnonCustodyRecord,), {})  # type: ignore
+PqzAnonCustodyRecord.KEM_VERSION = type("PqzAnonCustodyRecord.KEM_VERSION", (PqzAnonCustodyRecord.KEM_VERSION, PqzAnonCustodyRecord,), {})  # type: ignore
+PqzAnonCustodyRecord.REQUEST = type("PqzAnonCustodyRecord.REQUEST", (PqzAnonCustodyRecord.REQUEST, PqzAnonCustodyRecord,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonCustodyRecord(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonCustodyRecord.DEPOSIT_PUBLIC(
+                _UniffiFfiConverterTypePqzAnonDepositPublic.read(buf),
+            )
+        if variant == 2:
+            return PqzAnonCustodyRecord.DEPOSIT_HIDDEN(
+                _UniffiFfiConverterTypePqzAnonDepositHidden.read(buf),
+            )
+        if variant == 3:
+            return PqzAnonCustodyRecord.KEM_VERSION(
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 4:
+            return PqzAnonCustodyRecord.REQUEST(
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterUInt64.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt32.read(buf),
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_DEPOSIT_PUBLIC():
+            _UniffiFfiConverterTypePqzAnonDepositPublic.check_lower(value.deposit)
+            return
+        if value.is_DEPOSIT_HIDDEN():
+            _UniffiFfiConverterTypePqzAnonDepositHidden.check_lower(value.deposit)
+            return
+        if value.is_KEM_VERSION():
+            _UniffiFfiConverterUInt64.check_lower(value.version)
+            _UniffiFfiConverterString.check_lower(value.kem_pk)
+            _UniffiFfiConverterString.check_lower(value.kem_pk_hash)
+            return
+        if value.is_REQUEST():
+            _UniffiFfiConverterUInt32.check_lower(value.seq)
+            _UniffiFfiConverterUInt64.check_lower(value.kem_version)
+            _UniffiFfiConverterString.check_lower(value.kem_pk_hash)
+            _UniffiFfiConverterUInt32.check_lower(value.k)
+            _UniffiFfiConverterString.check_lower(value.a_k)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_DEPOSIT_PUBLIC():
+            buf.write_i32(1)
+            _UniffiFfiConverterTypePqzAnonDepositPublic.write(value.deposit, buf)
+        if value.is_DEPOSIT_HIDDEN():
+            buf.write_i32(2)
+            _UniffiFfiConverterTypePqzAnonDepositHidden.write(value.deposit, buf)
+        if value.is_KEM_VERSION():
+            buf.write_i32(3)
+            _UniffiFfiConverterUInt64.write(value.version, buf)
+            _UniffiFfiConverterString.write(value.kem_pk, buf)
+            _UniffiFfiConverterString.write(value.kem_pk_hash, buf)
+        if value.is_REQUEST():
+            buf.write_i32(4)
+            _UniffiFfiConverterUInt32.write(value.seq, buf)
+            _UniffiFfiConverterUInt64.write(value.kem_version, buf)
+            _UniffiFfiConverterString.write(value.kem_pk_hash, buf)
+            _UniffiFfiConverterUInt32.write(value.k, buf)
+            _UniffiFfiConverterString.write(value.a_k, buf)
+
+
+
+@dataclass
+class PqzAnonCustodyAttest:
+    """
+    `pqz_anon_custody_attest`.
+"""
+    def __init__(self, *, seed:str, key:KeyRef, chain:str, token:str, msig:str, record:PqzAnonCustodyRecord, confirmed:typing.Optional[str]):
+        self.seed = seed
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.confirmed = confirmed
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonCustodyAttest(seed={}, key={}, chain={}, token={}, msig={}, record={}, confirmed={})".format(self.seed, self.key, self.chain, self.token, self.msig, self.record, self.confirmed)
+    def __eq__(self, other):
+        if self.seed != other.seed:
+            return False
+        if self.key != other.key:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.msig != other.msig:
+            return False
+        if self.record != other.record:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonCustodyAttest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonCustodyAttest(
+            seed=_UniffiFfiConverterString.read(buf),
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            msig=_UniffiFfiConverterString.read(buf),
+            record=_UniffiFfiConverterTypePqzAnonCustodyRecord.read(buf),
+            confirmed=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.seed)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.msig)
+        _UniffiFfiConverterTypePqzAnonCustodyRecord.check_lower(value.record)
+        _UniffiFfiConverterOptionalString.check_lower(value.confirmed)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.seed, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.msig, buf)
+        _UniffiFfiConverterTypePqzAnonCustodyRecord.write(value.record, buf)
+        _UniffiFfiConverterOptionalString.write(value.confirmed, buf)
+
+@dataclass
+class PqzAnonCustodyAttested:
+    """
+    What [`Confidential::pqz_anon_custody_attest`] answers.
+"""
+    def __init__(self, *, shown:str, attestation:typing.Optional[PqzAnonCustodyAttestation]):
+        self.shown = shown
+        self.attestation = attestation
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonCustodyAttested(shown={}, attestation={})".format(self.shown, self.attestation)
+    def __eq__(self, other):
+        if self.shown != other.shown:
+            return False
+        if self.attestation != other.attestation:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonCustodyAttested(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonCustodyAttested(
+            shown=_UniffiFfiConverterString.read(buf),
+            attestation=_UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.shown)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.check_lower(value.attestation)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.shown, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonCustodyAttestation.write(value.attestation, buf)
+
+@dataclass
+class PqzAnonCustodyCheck:
+    """
+    `pqz_anon_custody_check`.
+"""
+    def __init__(self, *, seed:str, chain:str, token:str, msig:str, record:PqzAnonCustodyRecord, attestation:PqzAnonCustodyAttestation, approve:bool):
+        self.seed = seed
+        self.chain = chain
+        self.token = token
+        self.msig = msig
+        self.record = record
+        self.attestation = attestation
+        self.approve = approve
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonCustodyCheck(seed={}, chain={}, token={}, msig={}, record={}, attestation={}, approve={})".format(self.seed, self.chain, self.token, self.msig, self.record, self.attestation, self.approve)
+    def __eq__(self, other):
+        if self.seed != other.seed:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.msig != other.msig:
+            return False
+        if self.record != other.record:
+            return False
+        if self.attestation != other.attestation:
+            return False
+        if self.approve != other.approve:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonCustodyCheck(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonCustodyCheck(
+            seed=_UniffiFfiConverterString.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            msig=_UniffiFfiConverterString.read(buf),
+            record=_UniffiFfiConverterTypePqzAnonCustodyRecord.read(buf),
+            attestation=_UniffiFfiConverterTypePqzAnonCustodyAttestation.read(buf),
+            approve=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.seed)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.msig)
+        _UniffiFfiConverterTypePqzAnonCustodyRecord.check_lower(value.record)
+        _UniffiFfiConverterTypePqzAnonCustodyAttestation.check_lower(value.attestation)
+        _UniffiFfiConverterBoolean.check_lower(value.approve)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.seed, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.msig, buf)
+        _UniffiFfiConverterTypePqzAnonCustodyRecord.write(value.record, buf)
+        _UniffiFfiConverterTypePqzAnonCustodyAttestation.write(value.attestation, buf)
+        _UniffiFfiConverterBoolean.write(value.approve, buf)
+
+@dataclass
+class PqzAnonExclude:
+    """
+    `pqz_anon_exclude`: a deposit taken out of the association set, for good.
+"""
+    def __init__(self, *, key:KeyRef, chain:str, token:str, deposit_no:int, reference:str, batch:str, envelope:Envelope):
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.deposit_no = deposit_no
+        self.reference = reference
+        self.batch = batch
+        self.envelope = envelope
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonExclude(key={}, chain={}, token={}, deposit_no={}, reference={}, batch={}, envelope={})".format(self.key, self.chain, self.token, self.deposit_no, self.reference, self.batch, self.envelope)
+    def __eq__(self, other):
+        if self.key != other.key:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.deposit_no != other.deposit_no:
+            return False
+        if self.reference != other.reference:
+            return False
+        if self.batch != other.batch:
+            return False
+        if self.envelope != other.envelope:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonExclude(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonExclude(
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            deposit_no=_UniffiFfiConverterUInt64.read(buf),
+            reference=_UniffiFfiConverterString.read(buf),
+            batch=_UniffiFfiConverterString.read(buf),
+            envelope=_UniffiFfiConverterTypeEnvelope.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterUInt64.check_lower(value.deposit_no)
+        _UniffiFfiConverterString.check_lower(value.reference)
+        _UniffiFfiConverterString.check_lower(value.batch)
+        _UniffiFfiConverterTypeEnvelope.check_lower(value.envelope)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterUInt64.write(value.deposit_no, buf)
+        _UniffiFfiConverterString.write(value.reference, buf)
+        _UniffiFfiConverterString.write(value.batch, buf)
+        _UniffiFfiConverterTypeEnvelope.write(value.envelope, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonAskedSigner(_UniffiConverterRustBuffer):
     @classmethod
@@ -22418,21 +25452,310 @@ class _UniffiFfiConverterOptionalTypePqzAnonOwes(_UniffiConverterRustBuffer):
             raise InternalError("Unexpected flag byte for optional type")
 
 @dataclass
-class PqzAnonSpend:
+class PqzTaxSentAmounts:
     """
-    A spend on a note's line.
+    What a payment's memo says it moved: decimal, in shielded units.
 """
-    def __init__(self, *, nullifier:str, amount:PqzAnonAmount, hidden:bool, owes:typing.Optional[PqzAnonOwes]):
-        self.nullifier = nullifier
-        self.amount = amount
-        self.hidden = hidden
-        self.owes = owes
+    def __init__(self, *, net:str, tax:str, hidden_fee:str):
+        self.net = net
+        self.tax = tax
+        self.hidden_fee = hidden_fee
         
         
 
     
     def __str__(self):
-        return "PqzAnonSpend(nullifier={}, amount={}, hidden={}, owes={})".format(self.nullifier, self.amount, self.hidden, self.owes)
+        return "PqzTaxSentAmounts(net={}, tax={}, hidden_fee={})".format(self.net, self.tax, self.hidden_fee)
+    def __eq__(self, other):
+        if self.net != other.net:
+            return False
+        if self.tax != other.tax:
+            return False
+        if self.hidden_fee != other.hidden_fee:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzTaxSentAmounts(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzTaxSentAmounts(
+            net=_UniffiFfiConverterString.read(buf),
+            tax=_UniffiFfiConverterString.read(buf),
+            hidden_fee=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.net)
+        _UniffiFfiConverterString.check_lower(value.tax)
+        _UniffiFfiConverterString.check_lower(value.hidden_fee)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.net, buf)
+        _UniffiFfiConverterString.write(value.tax, buf)
+        _UniffiFfiConverterString.write(value.hidden_fee, buf)
+
+
+
+
+
+
+class TaxSentReference:
+    """
+    The reference of a payment its payer lists again, as its envelope or sealed form still holds it.
+"""
+    def __init__(self):
+        raise RuntimeError("TaxSentReference cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class NO_ENVELOPE:
+        """
+        the payment carries none
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "TaxSentReference.NO_ENVELOPE()".format()
+        def __eq__(self, other):
+            if not isinstance(other, TaxSentReference):
+                return NotImplemented
+            if not other.is_NO_ENVELOPE():
+                return False
+            return True
+
+    @dataclass
+    class UNAVAILABLE:
+        """
+        it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "TaxSentReference.UNAVAILABLE()".format()
+        def __eq__(self, other):
+            if not isinstance(other, TaxSentReference):
+                return NotImplemented
+            if not other.is_UNAVAILABLE():
+                return False
+            return True
+
+    @dataclass
+    class OPENED:
+        
+        def __init__(self, reference:InvoiceReference):
+            self.reference = reference
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "TaxSentReference.OPENED(reference={})".format(self.reference)
+        def __eq__(self, other):
+            if not isinstance(other, TaxSentReference):
+                return NotImplemented
+            if not other.is_OPENED():
+                return False
+            if self.reference != other.reference:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_NO_ENVELOPE(self) -> bool:
+        return isinstance(self, TaxSentReference.NO_ENVELOPE)
+    def is_no_envelope(self) -> bool:
+        return isinstance(self, TaxSentReference.NO_ENVELOPE)
+    def is_UNAVAILABLE(self) -> bool:
+        return isinstance(self, TaxSentReference.UNAVAILABLE)
+    def is_unavailable(self) -> bool:
+        return isinstance(self, TaxSentReference.UNAVAILABLE)
+    def is_OPENED(self) -> bool:
+        return isinstance(self, TaxSentReference.OPENED)
+    def is_opened(self) -> bool:
+        return isinstance(self, TaxSentReference.OPENED)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+TaxSentReference.NO_ENVELOPE = type("TaxSentReference.NO_ENVELOPE", (TaxSentReference.NO_ENVELOPE, TaxSentReference,), {})  # type: ignore
+TaxSentReference.UNAVAILABLE = type("TaxSentReference.UNAVAILABLE", (TaxSentReference.UNAVAILABLE, TaxSentReference,), {})  # type: ignore
+TaxSentReference.OPENED = type("TaxSentReference.OPENED", (TaxSentReference.OPENED, TaxSentReference,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypeTaxSentReference(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return TaxSentReference.NO_ENVELOPE(
+            )
+        if variant == 2:
+            return TaxSentReference.UNAVAILABLE(
+            )
+        if variant == 3:
+            return TaxSentReference.OPENED(
+                _UniffiFfiConverterTypeInvoiceReference.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_NO_ENVELOPE():
+            return
+        if value.is_UNAVAILABLE():
+            return
+        if value.is_OPENED():
+            _UniffiFfiConverterTypeInvoiceReference.check_lower(value.reference)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_NO_ENVELOPE():
+            buf.write_i32(1)
+        if value.is_UNAVAILABLE():
+            buf.write_i32(2)
+        if value.is_OPENED():
+            buf.write_i32(3)
+            _UniffiFfiConverterTypeInvoiceReference.write(value.reference, buf)
+
+
+
+@dataclass
+class PqzAnonTaxPaid:
+    """
+    A payment with tax from the pool, as its payer reads it back from state alone (PPX-0013, PPX-0044): the stored ciphertexts are the
+    ones this wallet's seed encrypts.
+"""
+    def __init__(self, *, payee:str, tax_account:str, fee_payee:typing.Optional[str], tax_class:int, pay_id:str, amounts:PqzTaxSentAmounts, reference:TaxSentReference):
+        self.payee = payee
+        self.tax_account = tax_account
+        self.fee_payee = fee_payee
+        self.tax_class = tax_class
+        self.pay_id = pay_id
+        self.amounts = amounts
+        self.reference = reference
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonTaxPaid(payee={}, tax_account={}, fee_payee={}, tax_class={}, pay_id={}, amounts={}, reference={})".format(self.payee, self.tax_account, self.fee_payee, self.tax_class, self.pay_id, self.amounts, self.reference)
+    def __eq__(self, other):
+        if self.payee != other.payee:
+            return False
+        if self.tax_account != other.tax_account:
+            return False
+        if self.fee_payee != other.fee_payee:
+            return False
+        if self.tax_class != other.tax_class:
+            return False
+        if self.pay_id != other.pay_id:
+            return False
+        if self.amounts != other.amounts:
+            return False
+        if self.reference != other.reference:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonTaxPaid(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonTaxPaid(
+            payee=_UniffiFfiConverterString.read(buf),
+            tax_account=_UniffiFfiConverterString.read(buf),
+            fee_payee=_UniffiFfiConverterOptionalString.read(buf),
+            tax_class=_UniffiFfiConverterUInt8.read(buf),
+            pay_id=_UniffiFfiConverterString.read(buf),
+            amounts=_UniffiFfiConverterTypePqzTaxSentAmounts.read(buf),
+            reference=_UniffiFfiConverterTypeTaxSentReference.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.payee)
+        _UniffiFfiConverterString.check_lower(value.tax_account)
+        _UniffiFfiConverterOptionalString.check_lower(value.fee_payee)
+        _UniffiFfiConverterUInt8.check_lower(value.tax_class)
+        _UniffiFfiConverterString.check_lower(value.pay_id)
+        _UniffiFfiConverterTypePqzTaxSentAmounts.check_lower(value.amounts)
+        _UniffiFfiConverterTypeTaxSentReference.check_lower(value.reference)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.payee, buf)
+        _UniffiFfiConverterString.write(value.tax_account, buf)
+        _UniffiFfiConverterOptionalString.write(value.fee_payee, buf)
+        _UniffiFfiConverterUInt8.write(value.tax_class, buf)
+        _UniffiFfiConverterString.write(value.pay_id, buf)
+        _UniffiFfiConverterTypePqzTaxSentAmounts.write(value.amounts, buf)
+        _UniffiFfiConverterTypeTaxSentReference.write(value.reference, buf)
+
+class _UniffiFfiConverterOptionalTypePqzAnonTaxPaid(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonTaxPaid.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonTaxPaid.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonTaxPaid.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonSpend:
+    """
+    A spend on a note's line.
+"""
+    def __init__(self, *, nullifier:str, amount:PqzAnonAmount, hidden:bool, owes:typing.Optional[PqzAnonOwes], tax:typing.Optional[PqzAnonTaxPaid]):
+        self.nullifier = nullifier
+        self.amount = amount
+        self.hidden = hidden
+        self.owes = owes
+        self.tax = tax
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonSpend(nullifier={}, amount={}, hidden={}, owes={}, tax={})".format(self.nullifier, self.amount, self.hidden, self.owes, self.tax)
     def __eq__(self, other):
         if self.nullifier != other.nullifier:
             return False
@@ -22441,6 +25764,8 @@ class PqzAnonSpend:
         if self.hidden != other.hidden:
             return False
         if self.owes != other.owes:
+            return False
+        if self.tax != other.tax:
             return False
         return True
 
@@ -22452,6 +25777,7 @@ class _UniffiFfiConverterTypePqzAnonSpend(_UniffiConverterRustBuffer):
             amount=_UniffiFfiConverterTypePqzAnonAmount.read(buf),
             hidden=_UniffiFfiConverterBoolean.read(buf),
             owes=_UniffiFfiConverterOptionalTypePqzAnonOwes.read(buf),
+            tax=_UniffiFfiConverterOptionalTypePqzAnonTaxPaid.read(buf),
         )
 
     @staticmethod
@@ -22460,6 +25786,7 @@ class _UniffiFfiConverterTypePqzAnonSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypePqzAnonAmount.check_lower(value.amount)
         _UniffiFfiConverterBoolean.check_lower(value.hidden)
         _UniffiFfiConverterOptionalTypePqzAnonOwes.check_lower(value.owes)
+        _UniffiFfiConverterOptionalTypePqzAnonTaxPaid.check_lower(value.tax)
 
     @staticmethod
     def write(value, buf):
@@ -22467,6 +25794,7 @@ class _UniffiFfiConverterTypePqzAnonSpend(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypePqzAnonAmount.write(value.amount, buf)
         _UniffiFfiConverterBoolean.write(value.hidden, buf)
         _UniffiFfiConverterOptionalTypePqzAnonOwes.write(value.owes, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonTaxPaid.write(value.tax, buf)
 
 class _UniffiFfiConverterSequenceTypePqzAnonSpend(_UniffiConverterRustBuffer):
     @classmethod
@@ -22659,67 +25987,67 @@ class _UniffiFfiConverterTypePqzAnonNotes(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceUInt32.write(value.asp_refused, buf)
 
 @dataclass
-class PqzAnonRequestAuth:
+class PqzAnonPostAspRoot:
     """
-    The five fields the submitter attaches to its job, with the job's name.
+    `pqz_anon_post_asp_root`: the ASP's next root on this token's pool.
 """
-    def __init__(self, *, verifier:str, pqz_verifier_epoch:int, verdict_valid_until:int, expires_at:int, request_sig:str, origin:str):
-        self.verifier = verifier
-        self.pqz_verifier_epoch = pqz_verifier_epoch
-        self.verdict_valid_until = verdict_valid_until
-        self.expires_at = expires_at
-        self.request_sig = request_sig
-        self.origin = origin
+    def __init__(self, *, key:KeyRef, chain:str, token:str, root:str, batch:typing.Optional[str], valid_until_block:int):
+        self.key = key
+        self.chain = chain
+        self.token = token
+        self.root = root
+        self.batch = batch
+        self.valid_until_block = valid_until_block
         
         
 
     
     def __str__(self):
-        return "PqzAnonRequestAuth(verifier={}, pqz_verifier_epoch={}, verdict_valid_until={}, expires_at={}, request_sig={}, origin={})".format(self.verifier, self.pqz_verifier_epoch, self.verdict_valid_until, self.expires_at, self.request_sig, self.origin)
+        return "PqzAnonPostAspRoot(key={}, chain={}, token={}, root={}, batch={}, valid_until_block={})".format(self.key, self.chain, self.token, self.root, self.batch, self.valid_until_block)
     def __eq__(self, other):
-        if self.verifier != other.verifier:
+        if self.key != other.key:
             return False
-        if self.pqz_verifier_epoch != other.pqz_verifier_epoch:
+        if self.chain != other.chain:
             return False
-        if self.verdict_valid_until != other.verdict_valid_until:
+        if self.token != other.token:
             return False
-        if self.expires_at != other.expires_at:
+        if self.root != other.root:
             return False
-        if self.request_sig != other.request_sig:
+        if self.batch != other.batch:
             return False
-        if self.origin != other.origin:
+        if self.valid_until_block != other.valid_until_block:
             return False
         return True
 
-class _UniffiFfiConverterTypePqzAnonRequestAuth(_UniffiConverterRustBuffer):
+class _UniffiFfiConverterTypePqzAnonPostAspRoot(_UniffiConverterRustBuffer):
     @staticmethod
     def read(buf):
-        return PqzAnonRequestAuth(
-            verifier=_UniffiFfiConverterString.read(buf),
-            pqz_verifier_epoch=_UniffiFfiConverterUInt32.read(buf),
-            verdict_valid_until=_UniffiFfiConverterUInt64.read(buf),
-            expires_at=_UniffiFfiConverterUInt64.read(buf),
-            request_sig=_UniffiFfiConverterString.read(buf),
-            origin=_UniffiFfiConverterString.read(buf),
+        return PqzAnonPostAspRoot(
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            root=_UniffiFfiConverterString.read(buf),
+            batch=_UniffiFfiConverterOptionalString.read(buf),
+            valid_until_block=_UniffiFfiConverterUInt64.read(buf),
         )
 
     @staticmethod
     def check_lower(value):
-        _UniffiFfiConverterString.check_lower(value.verifier)
-        _UniffiFfiConverterUInt32.check_lower(value.pqz_verifier_epoch)
-        _UniffiFfiConverterUInt64.check_lower(value.verdict_valid_until)
-        _UniffiFfiConverterUInt64.check_lower(value.expires_at)
-        _UniffiFfiConverterString.check_lower(value.request_sig)
-        _UniffiFfiConverterString.check_lower(value.origin)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.root)
+        _UniffiFfiConverterOptionalString.check_lower(value.batch)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_until_block)
 
     @staticmethod
     def write(value, buf):
-        _UniffiFfiConverterString.write(value.verifier, buf)
-        _UniffiFfiConverterUInt32.write(value.pqz_verifier_epoch, buf)
-        _UniffiFfiConverterUInt64.write(value.verdict_valid_until, buf)
-        _UniffiFfiConverterUInt64.write(value.expires_at, buf)
-        _UniffiFfiConverterString.write(value.request_sig, buf)
-        _UniffiFfiConverterString.write(value.origin, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.root, buf)
+        _UniffiFfiConverterOptionalString.write(value.batch, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_until_block, buf)
 
 class _UniffiFfiConverterOptionalTypePqzAnonAspLists(_UniffiConverterRustBuffer):
     @classmethod
@@ -22808,6 +26136,1427 @@ class _UniffiFfiConverterTypePqzAnonScanRequest(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.token, buf)
         _UniffiFfiConverterOptionalTypeKeyRef.write(value.signer, buf)
         _UniffiFfiConverterOptionalTypePqzAnonAspLists.write(value.asp, buf)
+
+@dataclass
+class PqzAnonRagequit:
+    """
+    `pqz_anon_ragequit`: a note's whole live value back to the account that deposited it.
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, key:KeyRef, note:PqzAnonNoteId, value:str, hidden:bool, valid_blocks:int, own_account:typing.Optional[str], own_link:typing.Optional[ConfirmPayerLink]):
+        self.scan = scan
+        self.key = key
+        self.note = note
+        self.value = value
+        self.hidden = hidden
+        self.valid_blocks = valid_blocks
+        self.own_account = own_account
+        self.own_link = own_link
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRagequit(scan={}, key={}, note={}, value={}, hidden={}, valid_blocks={}, own_account={}, own_link={})".format(self.scan, self.key, self.note, self.value, self.hidden, self.valid_blocks, self.own_account, self.own_link)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.key != other.key:
+            return False
+        if self.note != other.note:
+            return False
+        if self.value != other.value:
+            return False
+        if self.hidden != other.hidden:
+            return False
+        if self.valid_blocks != other.valid_blocks:
+            return False
+        if self.own_account != other.own_account:
+            return False
+        if self.own_link != other.own_link:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRagequit(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRagequit(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            note=_UniffiFfiConverterTypePqzAnonNoteId.read(buf),
+            value=_UniffiFfiConverterString.read(buf),
+            hidden=_UniffiFfiConverterBoolean.read(buf),
+            valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+            own_account=_UniffiFfiConverterOptionalString.read(buf),
+            own_link=_UniffiFfiConverterOptionalTypeConfirmPayerLink.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterTypePqzAnonNoteId.check_lower(value.note)
+        _UniffiFfiConverterString.check_lower(value.value)
+        _UniffiFfiConverterBoolean.check_lower(value.hidden)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+        _UniffiFfiConverterOptionalString.check_lower(value.own_account)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.check_lower(value.own_link)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterTypePqzAnonNoteId.write(value.note, buf)
+        _UniffiFfiConverterString.write(value.value, buf)
+        _UniffiFfiConverterBoolean.write(value.hidden, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+        _UniffiFfiConverterOptionalString.write(value.own_account, buf)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.write(value.own_link, buf)
+
+@dataclass
+class PqzAnonRagequitHandoff:
+    """
+    What the owner hands to the depositor: the `PqzPoolRagequit` it proved over, every field, and the proof (PQP-0116).
+"""
+    def __init__(self, *, chain_uid:str, token:str, depositor:str, deposit_no:int, leaf_index:int, nullifier:str, payout:int, amount:str, key_version:int, salt:str, openings_hash:str, valid_until_block:int, proof:str):
+        self.chain_uid = chain_uid
+        self.token = token
+        self.depositor = depositor
+        self.deposit_no = deposit_no
+        self.leaf_index = leaf_index
+        self.nullifier = nullifier
+        self.payout = payout
+        self.amount = amount
+        self.key_version = key_version
+        self.salt = salt
+        self.openings_hash = openings_hash
+        self.valid_until_block = valid_until_block
+        self.proof = proof
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRagequitHandoff(chain_uid={}, token={}, depositor={}, deposit_no={}, leaf_index={}, nullifier={}, payout={}, amount={}, key_version={}, salt={}, openings_hash={}, valid_until_block={}, proof={})".format(self.chain_uid, self.token, self.depositor, self.deposit_no, self.leaf_index, self.nullifier, self.payout, self.amount, self.key_version, self.salt, self.openings_hash, self.valid_until_block, self.proof)
+    def __eq__(self, other):
+        if self.chain_uid != other.chain_uid:
+            return False
+        if self.token != other.token:
+            return False
+        if self.depositor != other.depositor:
+            return False
+        if self.deposit_no != other.deposit_no:
+            return False
+        if self.leaf_index != other.leaf_index:
+            return False
+        if self.nullifier != other.nullifier:
+            return False
+        if self.payout != other.payout:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.salt != other.salt:
+            return False
+        if self.openings_hash != other.openings_hash:
+            return False
+        if self.valid_until_block != other.valid_until_block:
+            return False
+        if self.proof != other.proof:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRagequitHandoff(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRagequitHandoff(
+            chain_uid=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            depositor=_UniffiFfiConverterString.read(buf),
+            deposit_no=_UniffiFfiConverterUInt64.read(buf),
+            leaf_index=_UniffiFfiConverterUInt32.read(buf),
+            nullifier=_UniffiFfiConverterString.read(buf),
+            payout=_UniffiFfiConverterUInt8.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            salt=_UniffiFfiConverterString.read(buf),
+            openings_hash=_UniffiFfiConverterString.read(buf),
+            valid_until_block=_UniffiFfiConverterUInt64.read(buf),
+            proof=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.chain_uid)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.depositor)
+        _UniffiFfiConverterUInt64.check_lower(value.deposit_no)
+        _UniffiFfiConverterUInt32.check_lower(value.leaf_index)
+        _UniffiFfiConverterString.check_lower(value.nullifier)
+        _UniffiFfiConverterUInt8.check_lower(value.payout)
+        _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterString.check_lower(value.salt)
+        _UniffiFfiConverterString.check_lower(value.openings_hash)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_until_block)
+        _UniffiFfiConverterString.check_lower(value.proof)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.chain_uid, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.depositor, buf)
+        _UniffiFfiConverterUInt64.write(value.deposit_no, buf)
+        _UniffiFfiConverterUInt32.write(value.leaf_index, buf)
+        _UniffiFfiConverterString.write(value.nullifier, buf)
+        _UniffiFfiConverterUInt8.write(value.payout, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterString.write(value.salt, buf)
+        _UniffiFfiConverterString.write(value.openings_hash, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_until_block, buf)
+        _UniffiFfiConverterString.write(value.proof, buf)
+
+@dataclass
+class PqzAnonRagequitTerms:
+    """
+    What each side of a cooperative exit is shown and confirms (PQP-0114).
+"""
+    def __init__(self, *, depositor:str, value:str):
+        self.depositor = depositor
+        self.value = value
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRagequitTerms(depositor={}, value={})".format(self.depositor, self.value)
+    def __eq__(self, other):
+        if self.depositor != other.depositor:
+            return False
+        if self.value != other.value:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRagequitTerms(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRagequitTerms(
+            depositor=_UniffiFfiConverterString.read(buf),
+            value=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.depositor)
+        _UniffiFfiConverterString.check_lower(value.value)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.depositor, buf)
+        _UniffiFfiConverterString.write(value.value, buf)
+
+@dataclass
+class PqzAnonRagequitProve:
+    """
+    `pqz_anon_ragequit_prove`: the owner's half of a cooperative exit.
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, confirmed:PqzAnonRagequitTerms, valid_blocks:int):
+        self.scan = scan
+        self.note = note
+        self.confirmed = confirmed
+        self.valid_blocks = valid_blocks
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRagequitProve(scan={}, note={}, confirmed={}, valid_blocks={})".format(self.scan, self.note, self.confirmed, self.valid_blocks)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.note != other.note:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        if self.valid_blocks != other.valid_blocks:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRagequitProve(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRagequitProve(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            note=_UniffiFfiConverterTypePqzAnonNoteId.read(buf),
+            confirmed=_UniffiFfiConverterTypePqzAnonRagequitTerms.read(buf),
+            valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterTypePqzAnonNoteId.check_lower(value.note)
+        _UniffiFfiConverterTypePqzAnonRagequitTerms.check_lower(value.confirmed)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterTypePqzAnonNoteId.write(value.note, buf)
+        _UniffiFfiConverterTypePqzAnonRagequitTerms.write(value.confirmed, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+
+@dataclass
+class PqzAnonRagequitSign:
+    """
+    `pqz_anon_ragequit_sign`: the depositor's half.
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, key:KeyRef, handoff:PqzAnonRagequitHandoff, value:str, own_account:typing.Optional[str], own_link:typing.Optional[ConfirmPayerLink]):
+        self.scan = scan
+        self.key = key
+        self.handoff = handoff
+        self.value = value
+        self.own_account = own_account
+        self.own_link = own_link
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRagequitSign(scan={}, key={}, handoff={}, value={}, own_account={}, own_link={})".format(self.scan, self.key, self.handoff, self.value, self.own_account, self.own_link)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.key != other.key:
+            return False
+        if self.handoff != other.handoff:
+            return False
+        if self.value != other.value:
+            return False
+        if self.own_account != other.own_account:
+            return False
+        if self.own_link != other.own_link:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRagequitSign(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRagequitSign(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            key=_UniffiFfiConverterTypeKeyRef.read(buf),
+            handoff=_UniffiFfiConverterTypePqzAnonRagequitHandoff.read(buf),
+            value=_UniffiFfiConverterString.read(buf),
+            own_account=_UniffiFfiConverterOptionalString.read(buf),
+            own_link=_UniffiFfiConverterOptionalTypeConfirmPayerLink.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.key)
+        _UniffiFfiConverterTypePqzAnonRagequitHandoff.check_lower(value.handoff)
+        _UniffiFfiConverterString.check_lower(value.value)
+        _UniffiFfiConverterOptionalString.check_lower(value.own_account)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.check_lower(value.own_link)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterTypeKeyRef.write(value.key, buf)
+        _UniffiFfiConverterTypePqzAnonRagequitHandoff.write(value.handoff, buf)
+        _UniffiFfiConverterString.write(value.value, buf)
+        _UniffiFfiConverterOptionalString.write(value.own_account, buf)
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.write(value.own_link, buf)
+
+@dataclass
+class PqzAnonRelayer:
+    """
+    What one relayer takes a withdraw for, each fee fixed by the first spend.
+"""
+    def __init__(self, *, relayer:str, fee_recipient:str, fee:str, fee_b:typing.Optional[str], fee_l:typing.Optional[str]):
+        self.relayer = relayer
+        self.fee_recipient = fee_recipient
+        self.fee = fee
+        self.fee_b = fee_b
+        self.fee_l = fee_l
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRelayer(relayer={}, fee_recipient={}, fee={}, fee_b={}, fee_l={})".format(self.relayer, self.fee_recipient, self.fee, self.fee_b, self.fee_l)
+    def __eq__(self, other):
+        if self.relayer != other.relayer:
+            return False
+        if self.fee_recipient != other.fee_recipient:
+            return False
+        if self.fee != other.fee:
+            return False
+        if self.fee_b != other.fee_b:
+            return False
+        if self.fee_l != other.fee_l:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRelayer(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRelayer(
+            relayer=_UniffiFfiConverterString.read(buf),
+            fee_recipient=_UniffiFfiConverterString.read(buf),
+            fee=_UniffiFfiConverterString.read(buf),
+            fee_b=_UniffiFfiConverterOptionalString.read(buf),
+            fee_l=_UniffiFfiConverterOptionalString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.relayer)
+        _UniffiFfiConverterString.check_lower(value.fee_recipient)
+        _UniffiFfiConverterString.check_lower(value.fee)
+        _UniffiFfiConverterOptionalString.check_lower(value.fee_b)
+        _UniffiFfiConverterOptionalString.check_lower(value.fee_l)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.relayer, buf)
+        _UniffiFfiConverterString.write(value.fee_recipient, buf)
+        _UniffiFfiConverterString.write(value.fee, buf)
+        _UniffiFfiConverterOptionalString.write(value.fee_b, buf)
+        _UniffiFfiConverterOptionalString.write(value.fee_l, buf)
+
+@dataclass
+class PqzAnonRequestAuth:
+    """
+    The five fields the submitter attaches to its job, with the job's name.
+"""
+    def __init__(self, *, verifier:str, pqz_verifier_epoch:int, verdict_valid_until:int, expires_at:int, request_sig:str, origin:str):
+        self.verifier = verifier
+        self.pqz_verifier_epoch = pqz_verifier_epoch
+        self.verdict_valid_until = verdict_valid_until
+        self.expires_at = expires_at
+        self.request_sig = request_sig
+        self.origin = origin
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonRequestAuth(verifier={}, pqz_verifier_epoch={}, verdict_valid_until={}, expires_at={}, request_sig={}, origin={})".format(self.verifier, self.pqz_verifier_epoch, self.verdict_valid_until, self.expires_at, self.request_sig, self.origin)
+    def __eq__(self, other):
+        if self.verifier != other.verifier:
+            return False
+        if self.pqz_verifier_epoch != other.pqz_verifier_epoch:
+            return False
+        if self.verdict_valid_until != other.verdict_valid_until:
+            return False
+        if self.expires_at != other.expires_at:
+            return False
+        if self.request_sig != other.request_sig:
+            return False
+        if self.origin != other.origin:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonRequestAuth(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonRequestAuth(
+            verifier=_UniffiFfiConverterString.read(buf),
+            pqz_verifier_epoch=_UniffiFfiConverterUInt32.read(buf),
+            verdict_valid_until=_UniffiFfiConverterUInt64.read(buf),
+            expires_at=_UniffiFfiConverterUInt64.read(buf),
+            request_sig=_UniffiFfiConverterString.read(buf),
+            origin=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.verifier)
+        _UniffiFfiConverterUInt32.check_lower(value.pqz_verifier_epoch)
+        _UniffiFfiConverterUInt64.check_lower(value.verdict_valid_until)
+        _UniffiFfiConverterUInt64.check_lower(value.expires_at)
+        _UniffiFfiConverterString.check_lower(value.request_sig)
+        _UniffiFfiConverterString.check_lower(value.origin)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.verifier, buf)
+        _UniffiFfiConverterUInt32.write(value.pqz_verifier_epoch, buf)
+        _UniffiFfiConverterUInt64.write(value.verdict_valid_until, buf)
+        _UniffiFfiConverterUInt64.write(value.expires_at, buf)
+        _UniffiFfiConverterString.write(value.request_sig, buf)
+        _UniffiFfiConverterString.write(value.origin, buf)
+
+
+
+
+
+
+class PqzAnonOwedBy:
+    """
+    Who sends what a spend owes.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonOwedBy cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class RELAYER:
+        """
+        the next relayer of the list that takes it at its fixed fee and holds no job of it
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwedBy.RELAYER()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwedBy):
+                return NotImplemented
+            if not other.is_RELAYER():
+                return False
+            return True
+
+    @dataclass
+    class ANYONE:
+        """
+        no relayer: whoever has its bytes may send it, from the recipient's own account or one the person names. `linked`: the person
+        was shown what that account's transaction links and chose it; the account is confirmed again at `submit_linked`.
+        `fee_recipient`: whom the fee fixed by the first spend pays, `0x` + 64 hex as confirmed; the proof binds it. None: that fee is 0,
+        else `Argument`
+"""
+        
+        def __init__(self, linked:bool, fee_recipient:typing.Optional[str]):
+            self.linked = linked
+            
+            
+            self.fee_recipient = fee_recipient
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwedBy.ANYONE(linked={}, fee_recipient={})".format(self.linked, self.fee_recipient)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwedBy):
+                return NotImplemented
+            if not other.is_ANYONE():
+                return False
+            if self.linked != other.linked:
+                return False
+            if self.fee_recipient != other.fee_recipient:
+                return False
+            return True
+
+    @dataclass
+    class OWN:
+        """
+        an account the person names, bound as its relayer. `linked`, `fee_recipient`: as above
+"""
+        
+        def __init__(self, account:str, linked:bool, fee_recipient:typing.Optional[str]):
+            self.account = account
+            
+            
+            self.linked = linked
+            
+            
+            self.fee_recipient = fee_recipient
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwedBy.OWN(account={}, linked={}, fee_recipient={})".format(self.account, self.linked, self.fee_recipient)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwedBy):
+                return NotImplemented
+            if not other.is_OWN():
+                return False
+            if self.account != other.account:
+                return False
+            if self.linked != other.linked:
+                return False
+            if self.fee_recipient != other.fee_recipient:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_RELAYER(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.RELAYER)
+    def is_relayer(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.RELAYER)
+    def is_ANYONE(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.ANYONE)
+    def is_anyone(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.ANYONE)
+    def is_OWN(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.OWN)
+    def is_own(self) -> bool:
+        return isinstance(self, PqzAnonOwedBy.OWN)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonOwedBy.RELAYER = type("PqzAnonOwedBy.RELAYER", (PqzAnonOwedBy.RELAYER, PqzAnonOwedBy,), {})  # type: ignore
+PqzAnonOwedBy.ANYONE = type("PqzAnonOwedBy.ANYONE", (PqzAnonOwedBy.ANYONE, PqzAnonOwedBy,), {})  # type: ignore
+PqzAnonOwedBy.OWN = type("PqzAnonOwedBy.OWN", (PqzAnonOwedBy.OWN, PqzAnonOwedBy,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonOwedBy(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonOwedBy.RELAYER(
+            )
+        if variant == 2:
+            return PqzAnonOwedBy.ANYONE(
+                _UniffiFfiConverterBoolean.read(buf),
+                _UniffiFfiConverterOptionalString.read(buf),
+            )
+        if variant == 3:
+            return PqzAnonOwedBy.OWN(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterBoolean.read(buf),
+                _UniffiFfiConverterOptionalString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_RELAYER():
+            return
+        if value.is_ANYONE():
+            _UniffiFfiConverterBoolean.check_lower(value.linked)
+            _UniffiFfiConverterOptionalString.check_lower(value.fee_recipient)
+            return
+        if value.is_OWN():
+            _UniffiFfiConverterString.check_lower(value.account)
+            _UniffiFfiConverterBoolean.check_lower(value.linked)
+            _UniffiFfiConverterOptionalString.check_lower(value.fee_recipient)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_RELAYER():
+            buf.write_i32(1)
+        if value.is_ANYONE():
+            buf.write_i32(2)
+            _UniffiFfiConverterBoolean.write(value.linked, buf)
+            _UniffiFfiConverterOptionalString.write(value.fee_recipient, buf)
+        if value.is_OWN():
+            buf.write_i32(3)
+            _UniffiFfiConverterString.write(value.account, buf)
+            _UniffiFfiConverterBoolean.write(value.linked, buf)
+            _UniffiFfiConverterOptionalString.write(value.fee_recipient, buf)
+
+
+
+class _UniffiFfiConverterOptionalTypePqzAnonOwedBy(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonOwedBy.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonOwedBy.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonOwedBy.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+
+
+
+
+
+class PqzTaxPay:
+    """
+    What is paid.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzTaxPay cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class AMOUNTS:
+        """
+        the caller's own amounts, in shielded units (decimal), in tax class `class`
+"""
+        
+        def __init__(self, payee:str, net:str, tax:str, _class:int):
+            self.payee = payee
+            
+            
+            self.net = net
+            
+            
+            self.tax = tax
+            
+            
+            self._class = _class
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzTaxPay.AMOUNTS(payee={}, net={}, tax={}, _class={})".format(self.payee, self.net, self.tax, self._class)
+        def __eq__(self, other):
+            if not isinstance(other, PqzTaxPay):
+                return NotImplemented
+            if not other.is_AMOUNTS():
+                return False
+            if self.payee != other.payee:
+                return False
+            if self.net != other.net:
+                return False
+            if self.tax != other.tax:
+                return False
+            if self._class != other._class:
+                return False
+            return True
+
+    @dataclass
+    class INVOICE:
+        """
+        a seller's invoice and what the buyer chose of it
+"""
+        
+        def __init__(self, invoice:IssuedInvoice, choice:InvoiceChoice):
+            self.invoice = invoice
+            
+            
+            self.choice = choice
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzTaxPay.INVOICE(invoice={}, choice={})".format(self.invoice, self.choice)
+        def __eq__(self, other):
+            if not isinstance(other, PqzTaxPay):
+                return NotImplemented
+            if not other.is_INVOICE():
+                return False
+            if self.invoice != other.invoice:
+                return False
+            if self.choice != other.choice:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_AMOUNTS(self) -> bool:
+        return isinstance(self, PqzTaxPay.AMOUNTS)
+    def is_amounts(self) -> bool:
+        return isinstance(self, PqzTaxPay.AMOUNTS)
+    def is_INVOICE(self) -> bool:
+        return isinstance(self, PqzTaxPay.INVOICE)
+    def is_invoice(self) -> bool:
+        return isinstance(self, PqzTaxPay.INVOICE)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzTaxPay.AMOUNTS = type("PqzTaxPay.AMOUNTS", (PqzTaxPay.AMOUNTS, PqzTaxPay,), {})  # type: ignore
+PqzTaxPay.INVOICE = type("PqzTaxPay.INVOICE", (PqzTaxPay.INVOICE, PqzTaxPay,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzTaxPay(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzTaxPay.AMOUNTS(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterUInt8.read(buf),
+            )
+        if variant == 2:
+            return PqzTaxPay.INVOICE(
+                _UniffiFfiConverterTypeIssuedInvoice.read(buf),
+                _UniffiFfiConverterTypeInvoiceChoice.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_AMOUNTS():
+            _UniffiFfiConverterString.check_lower(value.payee)
+            _UniffiFfiConverterString.check_lower(value.net)
+            _UniffiFfiConverterString.check_lower(value.tax)
+            _UniffiFfiConverterUInt8.check_lower(value._class)
+            return
+        if value.is_INVOICE():
+            _UniffiFfiConverterTypeIssuedInvoice.check_lower(value.invoice)
+            _UniffiFfiConverterTypeInvoiceChoice.check_lower(value.choice)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_AMOUNTS():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.payee, buf)
+            _UniffiFfiConverterString.write(value.net, buf)
+            _UniffiFfiConverterString.write(value.tax, buf)
+            _UniffiFfiConverterUInt8.write(value._class, buf)
+        if value.is_INVOICE():
+            buf.write_i32(2)
+            _UniffiFfiConverterTypeIssuedInvoice.write(value.invoice, buf)
+            _UniffiFfiConverterTypeInvoiceChoice.write(value.choice, buf)
+
+
+
+@dataclass
+class PqzHiddenFee:
+    """
+    A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
+    units. An amount of 0 is no fee, and the payment carries none.
+"""
+    def __init__(self, *, payee:str, amount:str):
+        self.payee = payee
+        self.amount = amount
+        
+        
+
+    
+    def __str__(self):
+        return "PqzHiddenFee(payee={}, amount={})".format(self.payee, self.amount)
+    def __eq__(self, other):
+        if self.payee != other.payee:
+            return False
+        if self.amount != other.amount:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzHiddenFee(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzHiddenFee(
+            payee=_UniffiFfiConverterString.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.payee)
+        _UniffiFfiConverterString.check_lower(value.amount)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.payee, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+
+class _UniffiFfiConverterOptionalTypePqzHiddenFee(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzHiddenFee.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzHiddenFee.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzHiddenFee.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+
+
+
+
+
+class PqzTaxSeal(enum.Enum):
+    """
+    Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
+"""
+    
+    HANDED_OVER = 0
+    """
+    not carried: the buyer hands `payNo` and the salt to the seller
+"""
+    
+    PAYEE = 1
+    """
+    in an envelope to the payee
+"""
+    
+    PAYEE_AND_TAX_ACCOUNT = 2
+    """
+    in an envelope to the payee and one to its tax account
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzTaxSeal(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzTaxSeal.HANDED_OVER
+        if variant == 2:
+            return PqzTaxSeal.PAYEE
+        if variant == 3:
+            return PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzTaxSeal.HANDED_OVER:
+            return
+        if value == PqzTaxSeal.PAYEE:
+            return
+        if value == PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzTaxSeal.HANDED_OVER:
+            buf.write_i32(1)
+        if value == PqzTaxSeal.PAYEE:
+            buf.write_i32(2)
+        if value == PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT:
+            buf.write_i32(3)
+
+
+
+@dataclass
+class PqzTaxReference:
+    """
+    The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
+    `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
+"""
+    def __init__(self, *, pay_no:typing.Optional[str], seal:PqzTaxSeal, without:bool):
+        self.pay_no = pay_no
+        self.seal = seal
+        self.without = without
+        
+        
+
+    
+    def __str__(self):
+        return "PqzTaxReference(pay_no={}, seal={}, without={})".format(self.pay_no, self.seal, self.without)
+    def __eq__(self, other):
+        if self.pay_no != other.pay_no:
+            return False
+        if self.seal != other.seal:
+            return False
+        if self.without != other.without:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzTaxReference(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzTaxReference(
+            pay_no=_UniffiFfiConverterOptionalString.read(buf),
+            seal=_UniffiFfiConverterTypePqzTaxSeal.read(buf),
+            without=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterOptionalString.check_lower(value.pay_no)
+        _UniffiFfiConverterTypePqzTaxSeal.check_lower(value.seal)
+        _UniffiFfiConverterBoolean.check_lower(value.without)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterOptionalString.write(value.pay_no, buf)
+        _UniffiFfiConverterTypePqzTaxSeal.write(value.seal, buf)
+        _UniffiFfiConverterBoolean.write(value.without, buf)
+
+@dataclass
+class PqzAnonTaxTerms:
+    """
+    What a taxed payment pays and says.
+"""
+    def __init__(self, *, pay:PqzTaxPay, hidden_fee:typing.Optional[PqzHiddenFee], quote:typing.Optional[str], reference:PqzTaxReference):
+        self.pay = pay
+        self.hidden_fee = hidden_fee
+        self.quote = quote
+        self.reference = reference
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonTaxTerms(pay={}, hidden_fee={}, quote={}, reference={})".format(self.pay, self.hidden_fee, self.quote, self.reference)
+    def __eq__(self, other):
+        if self.pay != other.pay:
+            return False
+        if self.hidden_fee != other.hidden_fee:
+            return False
+        if self.quote != other.quote:
+            return False
+        if self.reference != other.reference:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonTaxTerms(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonTaxTerms(
+            pay=_UniffiFfiConverterTypePqzTaxPay.read(buf),
+            hidden_fee=_UniffiFfiConverterOptionalTypePqzHiddenFee.read(buf),
+            quote=_UniffiFfiConverterOptionalString.read(buf),
+            reference=_UniffiFfiConverterTypePqzTaxReference.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzTaxPay.check_lower(value.pay)
+        _UniffiFfiConverterOptionalTypePqzHiddenFee.check_lower(value.hidden_fee)
+        _UniffiFfiConverterOptionalString.check_lower(value.quote)
+        _UniffiFfiConverterTypePqzTaxReference.check_lower(value.reference)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzTaxPay.write(value.pay, buf)
+        _UniffiFfiConverterOptionalTypePqzHiddenFee.write(value.hidden_fee, buf)
+        _UniffiFfiConverterOptionalString.write(value.quote, buf)
+        _UniffiFfiConverterTypePqzTaxReference.write(value.reference, buf)
+
+class _UniffiFfiConverterOptionalTypePqzAnonTaxTerms(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonTaxTerms.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonTaxTerms.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonTaxTerms.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAnonTaxContinue:
+    """
+    The next transaction of a taxed payment whose step A was sent: [`Confidential::pqz_anon_tax_continue`].
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, nullifier:str, payment:str, payee:str, by:typing.Optional[PqzAnonOwedBy], valid_blocks:int, terms:typing.Optional[PqzAnonTaxTerms], untaxed:bool, read_with:typing.List[str], read_agreed:bool):
+        self.scan = scan
+        self.nullifier = nullifier
+        self.payment = payment
+        self.payee = payee
+        self.by = by
+        self.valid_blocks = valid_blocks
+        self.terms = terms
+        self.untaxed = untaxed
+        self.read_with = read_with
+        self.read_agreed = read_agreed
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonTaxContinue(scan={}, nullifier={}, payment={}, payee={}, by={}, valid_blocks={}, terms={}, untaxed={}, read_with={}, read_agreed={})".format(self.scan, self.nullifier, self.payment, self.payee, self.by, self.valid_blocks, self.terms, self.untaxed, self.read_with, self.read_agreed)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.nullifier != other.nullifier:
+            return False
+        if self.payment != other.payment:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.by != other.by:
+            return False
+        if self.valid_blocks != other.valid_blocks:
+            return False
+        if self.terms != other.terms:
+            return False
+        if self.untaxed != other.untaxed:
+            return False
+        if self.read_with != other.read_with:
+            return False
+        if self.read_agreed != other.read_agreed:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonTaxContinue(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonTaxContinue(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            nullifier=_UniffiFfiConverterString.read(buf),
+            payment=_UniffiFfiConverterString.read(buf),
+            payee=_UniffiFfiConverterString.read(buf),
+            by=_UniffiFfiConverterOptionalTypePqzAnonOwedBy.read(buf),
+            valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+            terms=_UniffiFfiConverterOptionalTypePqzAnonTaxTerms.read(buf),
+            untaxed=_UniffiFfiConverterBoolean.read(buf),
+            read_with=_UniffiFfiConverterSequenceString.read(buf),
+            read_agreed=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterString.check_lower(value.nullifier)
+        _UniffiFfiConverterString.check_lower(value.payment)
+        _UniffiFfiConverterString.check_lower(value.payee)
+        _UniffiFfiConverterOptionalTypePqzAnonOwedBy.check_lower(value.by)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+        _UniffiFfiConverterOptionalTypePqzAnonTaxTerms.check_lower(value.terms)
+        _UniffiFfiConverterBoolean.check_lower(value.untaxed)
+        _UniffiFfiConverterSequenceString.check_lower(value.read_with)
+        _UniffiFfiConverterBoolean.check_lower(value.read_agreed)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterString.write(value.nullifier, buf)
+        _UniffiFfiConverterString.write(value.payment, buf)
+        _UniffiFfiConverterString.write(value.payee, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonOwedBy.write(value.by, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+        _UniffiFfiConverterOptionalTypePqzAnonTaxTerms.write(value.terms, buf)
+        _UniffiFfiConverterBoolean.write(value.untaxed, buf)
+        _UniffiFfiConverterSequenceString.write(value.read_with, buf)
+        _UniffiFfiConverterBoolean.write(value.read_agreed, buf)
+
+
+
+
+
+
+class PqzAnonCarrier:
+    """
+    Who sends the first spend.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonCarrier cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class RELAYER:
+        """
+        one of [`Confidential::pqz_anon_withdraw_relayers`], its fees as shown or the caller's own
+"""
+        
+        def __init__(self, relayer:PqzAnonRelayer):
+            self.relayer = relayer
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCarrier.RELAYER(relayer={})".format(self.relayer)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCarrier):
+                return NotImplemented
+            if not other.is_RELAYER():
+                return False
+            if self.relayer != other.relayer:
+                return False
+            return True
+
+    @dataclass
+    class OWN:
+        """
+        the user's own account at fee 0: the chain then ties it to the withdrawal. `linked`: the person was shown that and chose it
+"""
+        
+        def __init__(self, account:str, linked:bool, fee_b:typing.Optional[str], fee_l:typing.Optional[str]):
+            self.account = account
+            
+            
+            self.linked = linked
+            
+            
+            self.fee_b = fee_b
+            
+            
+            self.fee_l = fee_l
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonCarrier.OWN(account={}, linked={}, fee_b={}, fee_l={})".format(self.account, self.linked, self.fee_b, self.fee_l)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonCarrier):
+                return NotImplemented
+            if not other.is_OWN():
+                return False
+            if self.account != other.account:
+                return False
+            if self.linked != other.linked:
+                return False
+            if self.fee_b != other.fee_b:
+                return False
+            if self.fee_l != other.fee_l:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_RELAYER(self) -> bool:
+        return isinstance(self, PqzAnonCarrier.RELAYER)
+    def is_relayer(self) -> bool:
+        return isinstance(self, PqzAnonCarrier.RELAYER)
+    def is_OWN(self) -> bool:
+        return isinstance(self, PqzAnonCarrier.OWN)
+    def is_own(self) -> bool:
+        return isinstance(self, PqzAnonCarrier.OWN)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonCarrier.RELAYER = type("PqzAnonCarrier.RELAYER", (PqzAnonCarrier.RELAYER, PqzAnonCarrier,), {})  # type: ignore
+PqzAnonCarrier.OWN = type("PqzAnonCarrier.OWN", (PqzAnonCarrier.OWN, PqzAnonCarrier,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonCarrier(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonCarrier.RELAYER(
+                _UniffiFfiConverterTypePqzAnonRelayer.read(buf),
+            )
+        if variant == 2:
+            return PqzAnonCarrier.OWN(
+                _UniffiFfiConverterString.read(buf),
+                _UniffiFfiConverterBoolean.read(buf),
+                _UniffiFfiConverterOptionalString.read(buf),
+                _UniffiFfiConverterOptionalString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_RELAYER():
+            _UniffiFfiConverterTypePqzAnonRelayer.check_lower(value.relayer)
+            return
+        if value.is_OWN():
+            _UniffiFfiConverterString.check_lower(value.account)
+            _UniffiFfiConverterBoolean.check_lower(value.linked)
+            _UniffiFfiConverterOptionalString.check_lower(value.fee_b)
+            _UniffiFfiConverterOptionalString.check_lower(value.fee_l)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_RELAYER():
+            buf.write_i32(1)
+            _UniffiFfiConverterTypePqzAnonRelayer.write(value.relayer, buf)
+        if value.is_OWN():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.account, buf)
+            _UniffiFfiConverterBoolean.write(value.linked, buf)
+            _UniffiFfiConverterOptionalString.write(value.fee_b, buf)
+            _UniffiFfiConverterOptionalString.write(value.fee_l, buf)
+
+
+
+@dataclass
+class PqzAnonTaxPay:
+    """
+    A taxed payment from a note of the PQZ pool: [`Confidential::pqz_anon_tax_review`].
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payment:str, terms:PqzAnonTaxTerms, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int, after_blocks:int, read_with:typing.List[str], read_agreed:bool, paid_confirmed:typing.List[str], least_deposits:typing.Optional[int]):
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.payment = payment
+        self.terms = terms
+        self.by = by
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.valid_blocks = valid_blocks
+        self.after_blocks = after_blocks
+        self.read_with = read_with
+        self.read_agreed = read_agreed
+        self.paid_confirmed = paid_confirmed
+        self.least_deposits = least_deposits
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonTaxPay(scan={}, note={}, position={}, payment={}, terms={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={}, after_blocks={}, read_with={}, read_agreed={}, paid_confirmed={}, least_deposits={})".format(self.scan, self.note, self.position, self.payment, self.terms, self.by, self.payee, self.confirmed, self.change, self.valid_blocks, self.after_blocks, self.read_with, self.read_agreed, self.paid_confirmed, self.least_deposits)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.note != other.note:
+            return False
+        if self.position != other.position:
+            return False
+        if self.payment != other.payment:
+            return False
+        if self.terms != other.terms:
+            return False
+        if self.by != other.by:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        if self.change != other.change:
+            return False
+        if self.valid_blocks != other.valid_blocks:
+            return False
+        if self.after_blocks != other.after_blocks:
+            return False
+        if self.read_with != other.read_with:
+            return False
+        if self.read_agreed != other.read_agreed:
+            return False
+        if self.paid_confirmed != other.paid_confirmed:
+            return False
+        if self.least_deposits != other.least_deposits:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonTaxPay(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonTaxPay(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            note=_UniffiFfiConverterTypePqzAnonNoteId.read(buf),
+            position=_UniffiFfiConverterUInt32.read(buf),
+            payment=_UniffiFfiConverterString.read(buf),
+            terms=_UniffiFfiConverterTypePqzAnonTaxTerms.read(buf),
+            by=_UniffiFfiConverterTypePqzAnonCarrier.read(buf),
+            payee=_UniffiFfiConverterOptionalTypeAnonPayee.read(buf),
+            confirmed=_UniffiFfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            change=_UniffiFfiConverterOptionalString.read(buf),
+            valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+            after_blocks=_UniffiFfiConverterUInt64.read(buf),
+            read_with=_UniffiFfiConverterSequenceString.read(buf),
+            read_agreed=_UniffiFfiConverterBoolean.read(buf),
+            paid_confirmed=_UniffiFfiConverterSequenceString.read(buf),
+            least_deposits=_UniffiFfiConverterOptionalUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterTypePqzAnonNoteId.check_lower(value.note)
+        _UniffiFfiConverterUInt32.check_lower(value.position)
+        _UniffiFfiConverterString.check_lower(value.payment)
+        _UniffiFfiConverterTypePqzAnonTaxTerms.check_lower(value.terms)
+        _UniffiFfiConverterTypePqzAnonCarrier.check_lower(value.by)
+        _UniffiFfiConverterOptionalTypeAnonPayee.check_lower(value.payee)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.check_lower(value.confirmed)
+        _UniffiFfiConverterOptionalString.check_lower(value.change)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+        _UniffiFfiConverterUInt64.check_lower(value.after_blocks)
+        _UniffiFfiConverterSequenceString.check_lower(value.read_with)
+        _UniffiFfiConverterBoolean.check_lower(value.read_agreed)
+        _UniffiFfiConverterSequenceString.check_lower(value.paid_confirmed)
+        _UniffiFfiConverterOptionalUInt64.check_lower(value.least_deposits)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterTypePqzAnonNoteId.write(value.note, buf)
+        _UniffiFfiConverterUInt32.write(value.position, buf)
+        _UniffiFfiConverterString.write(value.payment, buf)
+        _UniffiFfiConverterTypePqzAnonTaxTerms.write(value.terms, buf)
+        _UniffiFfiConverterTypePqzAnonCarrier.write(value.by, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayee.write(value.payee, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.write(value.confirmed, buf)
+        _UniffiFfiConverterOptionalString.write(value.change, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+        _UniffiFfiConverterUInt64.write(value.after_blocks, buf)
+        _UniffiFfiConverterSequenceString.write(value.read_with, buf)
+        _UniffiFfiConverterBoolean.write(value.read_agreed, buf)
+        _UniffiFfiConverterSequenceString.write(value.paid_confirmed, buf)
+        _UniffiFfiConverterOptionalUInt64.write(value.least_deposits, buf)
 
 
 
@@ -23028,6 +27777,68 @@ class _UniffiFfiConverterTypePqzAnonVersion(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypePqzAnonVersionUse.write(value.used, buf)
         _UniffiFfiConverterBoolean.write(value.outside, buf)
 
+class _UniffiFfiConverterSequenceTypePqzAnonVersion(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonVersion.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonVersion.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzAnonVersion.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzAnonVersions:
+    """
+    A UA's payment KEM versions and what each is for on one chain.
+"""
+    def __init__(self, *, versions:typing.List[PqzAnonVersion], notice:AnonPaymentNotice):
+        self.versions = versions
+        self.notice = notice
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonVersions(versions={}, notice={})".format(self.versions, self.notice)
+    def __eq__(self, other):
+        if self.versions != other.versions:
+            return False
+        if self.notice != other.notice:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonVersions(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonVersions(
+            versions=_UniffiFfiConverterSequenceTypePqzAnonVersion.read(buf),
+            notice=_UniffiFfiConverterTypeAnonPaymentNotice.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterSequenceTypePqzAnonVersion.check_lower(value.versions)
+        _UniffiFfiConverterTypeAnonPaymentNotice.check_lower(value.notice)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterSequenceTypePqzAnonVersion.write(value.versions, buf)
+        _UniffiFfiConverterTypeAnonPaymentNotice.write(value.notice, buf)
+
 @dataclass
 class PqzAnonViewExport:
     """
@@ -23072,29 +27883,6 @@ class _UniffiFfiConverterTypePqzAnonViewExport(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.check, buf)
         _UniffiFfiConverterString.write(value.terms, buf)
         _UniffiFfiConverterSequenceString.write(value.lines, buf)
-
-class _UniffiFfiConverterSequenceTypePqzAnonVersion(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        for item in value:
-            _UniffiFfiConverterTypePqzAnonVersion.check_lower(item)
-
-    @classmethod
-    def write(cls, value, buf):
-        items = len(value)
-        buf.write_i32(items)
-        for item in value:
-            _UniffiFfiConverterTypePqzAnonVersion.write(item, buf)
-
-    @classmethod
-    def read(cls, buf):
-        count = buf.read_i32()
-        if count < 0:
-            raise InternalError("Unexpected negative sequence length")
-
-        return [
-            _UniffiFfiConverterTypePqzAnonVersion.read(buf) for i in range(count)
-        ]
 
 @dataclass
 class PqzAnonViewImport:
@@ -23258,6 +28046,545 @@ class _UniffiFfiConverterTypePqzAnonViewScope(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.chain, buf)
         _UniffiFfiConverterTypePqzAnonTier.write(value.tier, buf)
         _UniffiFfiConverterOptionalUInt64.write(value.version, buf)
+
+
+
+
+
+
+class PqzAnonPayout:
+    """
+    Where a withdraw pays.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonPayout cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class PUBLIC:
+        """
+        `amount` to the public balance of the recipient, `0x` + 64 hex
+"""
+        
+        def __init__(self, recipient:str):
+            self.recipient = recipient
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonPayout.PUBLIC(recipient={})".format(self.recipient)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonPayout):
+                return NotImplemented
+            if not other.is_PUBLIC():
+                return False
+            if self.recipient != other.recipient:
+                return False
+            return True
+
+    @dataclass
+    class HIDDEN:
+        """
+        a hidden credit of the payee's PQZ account, by its payment request with a payout-key bundle (PQP-0092), as JSON text
+"""
+        
+        def __init__(self, request:str):
+            self.request = request
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonPayout.HIDDEN(request={})".format(self.request)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonPayout):
+                return NotImplemented
+            if not other.is_HIDDEN():
+                return False
+            if self.request != other.request:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_PUBLIC(self) -> bool:
+        return isinstance(self, PqzAnonPayout.PUBLIC)
+    def is_public(self) -> bool:
+        return isinstance(self, PqzAnonPayout.PUBLIC)
+    def is_HIDDEN(self) -> bool:
+        return isinstance(self, PqzAnonPayout.HIDDEN)
+    def is_hidden(self) -> bool:
+        return isinstance(self, PqzAnonPayout.HIDDEN)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonPayout.PUBLIC = type("PqzAnonPayout.PUBLIC", (PqzAnonPayout.PUBLIC, PqzAnonPayout,), {})  # type: ignore
+PqzAnonPayout.HIDDEN = type("PqzAnonPayout.HIDDEN", (PqzAnonPayout.HIDDEN, PqzAnonPayout,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonPayout(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonPayout.PUBLIC(
+                _UniffiFfiConverterString.read(buf),
+            )
+        if variant == 2:
+            return PqzAnonPayout.HIDDEN(
+                _UniffiFfiConverterString.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_PUBLIC():
+            _UniffiFfiConverterString.check_lower(value.recipient)
+            return
+        if value.is_HIDDEN():
+            _UniffiFfiConverterString.check_lower(value.request)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_PUBLIC():
+            buf.write_i32(1)
+            _UniffiFfiConverterString.write(value.recipient, buf)
+        if value.is_HIDDEN():
+            buf.write_i32(2)
+            _UniffiFfiConverterString.write(value.request, buf)
+
+
+
+@dataclass
+class PqzAnonWithdraw:
+    """
+    `pqz_anon_withdraw`: a payout of a note, the rest its change.
+"""
+    def __init__(self, *, scan:PqzAnonScanRequest, note:PqzAnonNoteId, position:int, payout:PqzAnonPayout, amount:str, by:PqzAnonCarrier, payee:typing.Optional[AnonPayee], confirmed:typing.Optional[AnonPayeeTerms], change:typing.Optional[str], valid_blocks:int):
+        self.scan = scan
+        self.note = note
+        self.position = position
+        self.payout = payout
+        self.amount = amount
+        self.by = by
+        self.payee = payee
+        self.confirmed = confirmed
+        self.change = change
+        self.valid_blocks = valid_blocks
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonWithdraw(scan={}, note={}, position={}, payout={}, amount={}, by={}, payee={}, confirmed={}, change={}, valid_blocks={})".format(self.scan, self.note, self.position, self.payout, self.amount, self.by, self.payee, self.confirmed, self.change, self.valid_blocks)
+    def __eq__(self, other):
+        if self.scan != other.scan:
+            return False
+        if self.note != other.note:
+            return False
+        if self.position != other.position:
+            return False
+        if self.payout != other.payout:
+            return False
+        if self.amount != other.amount:
+            return False
+        if self.by != other.by:
+            return False
+        if self.payee != other.payee:
+            return False
+        if self.confirmed != other.confirmed:
+            return False
+        if self.change != other.change:
+            return False
+        if self.valid_blocks != other.valid_blocks:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonWithdraw(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonWithdraw(
+            scan=_UniffiFfiConverterTypePqzAnonScanRequest.read(buf),
+            note=_UniffiFfiConverterTypePqzAnonNoteId.read(buf),
+            position=_UniffiFfiConverterUInt32.read(buf),
+            payout=_UniffiFfiConverterTypePqzAnonPayout.read(buf),
+            amount=_UniffiFfiConverterString.read(buf),
+            by=_UniffiFfiConverterTypePqzAnonCarrier.read(buf),
+            payee=_UniffiFfiConverterOptionalTypeAnonPayee.read(buf),
+            confirmed=_UniffiFfiConverterOptionalTypeAnonPayeeTerms.read(buf),
+            change=_UniffiFfiConverterOptionalString.read(buf),
+            valid_blocks=_UniffiFfiConverterUInt64.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(value.scan)
+        _UniffiFfiConverterTypePqzAnonNoteId.check_lower(value.note)
+        _UniffiFfiConverterUInt32.check_lower(value.position)
+        _UniffiFfiConverterTypePqzAnonPayout.check_lower(value.payout)
+        _UniffiFfiConverterString.check_lower(value.amount)
+        _UniffiFfiConverterTypePqzAnonCarrier.check_lower(value.by)
+        _UniffiFfiConverterOptionalTypeAnonPayee.check_lower(value.payee)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.check_lower(value.confirmed)
+        _UniffiFfiConverterOptionalString.check_lower(value.change)
+        _UniffiFfiConverterUInt64.check_lower(value.valid_blocks)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypePqzAnonScanRequest.write(value.scan, buf)
+        _UniffiFfiConverterTypePqzAnonNoteId.write(value.note, buf)
+        _UniffiFfiConverterUInt32.write(value.position, buf)
+        _UniffiFfiConverterTypePqzAnonPayout.write(value.payout, buf)
+        _UniffiFfiConverterString.write(value.amount, buf)
+        _UniffiFfiConverterTypePqzAnonCarrier.write(value.by, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayee.write(value.payee, buf)
+        _UniffiFfiConverterOptionalTypeAnonPayeeTerms.write(value.confirmed, buf)
+        _UniffiFfiConverterOptionalString.write(value.change, buf)
+        _UniffiFfiConverterUInt64.write(value.valid_blocks, buf)
+
+class _UniffiFfiConverterSequenceTypePqzAnonAttempt(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonAttempt.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonAttempt.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzAnonAttempt.read(buf) for i in range(count)
+        ]
+
+@dataclass
+class PqzAnonWithdrawState:
+    """
+    A withdraw over all its attempts (PQP-0116 "When an operation ends").
+"""
+    def __init__(self, *, group:str, state:OpState, owes:typing.List[str], attempts:typing.List[PqzAnonAttempt], dead:bool):
+        self.group = group
+        self.state = state
+        self.owes = owes
+        self.attempts = attempts
+        self.dead = dead
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAnonWithdrawState(group={}, state={}, owes={}, attempts={}, dead={})".format(self.group, self.state, self.owes, self.attempts, self.dead)
+    def __eq__(self, other):
+        if self.group != other.group:
+            return False
+        if self.state != other.state:
+            return False
+        if self.owes != other.owes:
+            return False
+        if self.attempts != other.attempts:
+            return False
+        if self.dead != other.dead:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAnonWithdrawState(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAnonWithdrawState(
+            group=_UniffiFfiConverterString.read(buf),
+            state=_UniffiFfiConverterTypeOpState.read(buf),
+            owes=_UniffiFfiConverterSequenceString.read(buf),
+            attempts=_UniffiFfiConverterSequenceTypePqzAnonAttempt.read(buf),
+            dead=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.group)
+        _UniffiFfiConverterTypeOpState.check_lower(value.state)
+        _UniffiFfiConverterSequenceString.check_lower(value.owes)
+        _UniffiFfiConverterSequenceTypePqzAnonAttempt.check_lower(value.attempts)
+        _UniffiFfiConverterBoolean.check_lower(value.dead)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.group, buf)
+        _UniffiFfiConverterTypeOpState.write(value.state, buf)
+        _UniffiFfiConverterSequenceString.write(value.owes, buf)
+        _UniffiFfiConverterSequenceTypePqzAnonAttempt.write(value.attempts, buf)
+        _UniffiFfiConverterBoolean.write(value.dead, buf)
+
+
+
+
+
+
+class PqzAuditEntry(enum.Enum):
+    """
+    What an entry is.
+"""
+    
+    SINGLE = 0
+    """
+    a transfer to one recipient
+"""
+    
+    MULTI = 1
+    """
+    a transfer in the format of several recipients, decoys among them
+"""
+    
+    TAXED = 2
+    """
+    a payment with tax
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzAuditEntry(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAuditEntry.SINGLE
+        if variant == 2:
+            return PqzAuditEntry.MULTI
+        if variant == 3:
+            return PqzAuditEntry.TAXED
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzAuditEntry.SINGLE:
+            return
+        if value == PqzAuditEntry.MULTI:
+            return
+        if value == PqzAuditEntry.TAXED:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzAuditEntry.SINGLE:
+            buf.write_i32(1)
+        if value == PqzAuditEntry.MULTI:
+            buf.write_i32(2)
+        if value == PqzAuditEntry.TAXED:
+            buf.write_i32(3)
+
+
+
+class _UniffiFfiConverterOptionalTypePqzAuditTax(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAuditTax.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAuditTax.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAuditTax.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+@dataclass
+class PqzAuditRead:
+    """
+    One balance entry as its recorded auditor reads it.
+"""
+    def __init__(self, *, entry_ref:str, from_ua:str, send_counter:int, entry:PqzAuditEntry, auditor:str, auditor_epoch:int, key_version:int, legs:typing.List[PqzAuditLeg], tax:typing.Optional[PqzAuditTax], key_exposure:typing.Optional[str], block:int, block_hash:str):
+        self.entry_ref = entry_ref
+        self.from_ua = from_ua
+        self.send_counter = send_counter
+        self.entry = entry
+        self.auditor = auditor
+        self.auditor_epoch = auditor_epoch
+        self.key_version = key_version
+        self.legs = legs
+        self.tax = tax
+        self.key_exposure = key_exposure
+        self.block = block
+        self.block_hash = block_hash
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAuditRead(entry_ref={}, from_ua={}, send_counter={}, entry={}, auditor={}, auditor_epoch={}, key_version={}, legs={}, tax={}, key_exposure={}, block={}, block_hash={})".format(self.entry_ref, self.from_ua, self.send_counter, self.entry, self.auditor, self.auditor_epoch, self.key_version, self.legs, self.tax, self.key_exposure, self.block, self.block_hash)
+    def __eq__(self, other):
+        if self.entry_ref != other.entry_ref:
+            return False
+        if self.from_ua != other.from_ua:
+            return False
+        if self.send_counter != other.send_counter:
+            return False
+        if self.entry != other.entry:
+            return False
+        if self.auditor != other.auditor:
+            return False
+        if self.auditor_epoch != other.auditor_epoch:
+            return False
+        if self.key_version != other.key_version:
+            return False
+        if self.legs != other.legs:
+            return False
+        if self.tax != other.tax:
+            return False
+        if self.key_exposure != other.key_exposure:
+            return False
+        if self.block != other.block:
+            return False
+        if self.block_hash != other.block_hash:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAuditRead(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAuditRead(
+            entry_ref=_UniffiFfiConverterString.read(buf),
+            from_ua=_UniffiFfiConverterString.read(buf),
+            send_counter=_UniffiFfiConverterUInt64.read(buf),
+            entry=_UniffiFfiConverterTypePqzAuditEntry.read(buf),
+            auditor=_UniffiFfiConverterString.read(buf),
+            auditor_epoch=_UniffiFfiConverterUInt64.read(buf),
+            key_version=_UniffiFfiConverterUInt64.read(buf),
+            legs=_UniffiFfiConverterSequenceTypePqzAuditLeg.read(buf),
+            tax=_UniffiFfiConverterOptionalTypePqzAuditTax.read(buf),
+            key_exposure=_UniffiFfiConverterOptionalString.read(buf),
+            block=_UniffiFfiConverterUInt64.read(buf),
+            block_hash=_UniffiFfiConverterString.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterString.check_lower(value.entry_ref)
+        _UniffiFfiConverterString.check_lower(value.from_ua)
+        _UniffiFfiConverterUInt64.check_lower(value.send_counter)
+        _UniffiFfiConverterTypePqzAuditEntry.check_lower(value.entry)
+        _UniffiFfiConverterString.check_lower(value.auditor)
+        _UniffiFfiConverterUInt64.check_lower(value.auditor_epoch)
+        _UniffiFfiConverterUInt64.check_lower(value.key_version)
+        _UniffiFfiConverterSequenceTypePqzAuditLeg.check_lower(value.legs)
+        _UniffiFfiConverterOptionalTypePqzAuditTax.check_lower(value.tax)
+        _UniffiFfiConverterOptionalString.check_lower(value.key_exposure)
+        _UniffiFfiConverterUInt64.check_lower(value.block)
+        _UniffiFfiConverterString.check_lower(value.block_hash)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterString.write(value.entry_ref, buf)
+        _UniffiFfiConverterString.write(value.from_ua, buf)
+        _UniffiFfiConverterUInt64.write(value.send_counter, buf)
+        _UniffiFfiConverterTypePqzAuditEntry.write(value.entry, buf)
+        _UniffiFfiConverterString.write(value.auditor, buf)
+        _UniffiFfiConverterUInt64.write(value.auditor_epoch, buf)
+        _UniffiFfiConverterUInt64.write(value.key_version, buf)
+        _UniffiFfiConverterSequenceTypePqzAuditLeg.write(value.legs, buf)
+        _UniffiFfiConverterOptionalTypePqzAuditTax.write(value.tax, buf)
+        _UniffiFfiConverterOptionalString.write(value.key_exposure, buf)
+        _UniffiFfiConverterUInt64.write(value.block, buf)
+        _UniffiFfiConverterString.write(value.block_hash, buf)
+
+@dataclass
+class PqzAuditReadRequest:
+    """
+    One balance entry for its auditor to read, by its place alone.
+"""
+    def __init__(self, *, auditor:KeyRef, chain:str, token:str, from_ua:str, send_counter:int, accept_token_key_exposure:bool):
+        self.auditor = auditor
+        self.chain = chain
+        self.token = token
+        self.from_ua = from_ua
+        self.send_counter = send_counter
+        self.accept_token_key_exposure = accept_token_key_exposure
+        
+        
+
+    
+    def __str__(self):
+        return "PqzAuditReadRequest(auditor={}, chain={}, token={}, from_ua={}, send_counter={}, accept_token_key_exposure={})".format(self.auditor, self.chain, self.token, self.from_ua, self.send_counter, self.accept_token_key_exposure)
+    def __eq__(self, other):
+        if self.auditor != other.auditor:
+            return False
+        if self.chain != other.chain:
+            return False
+        if self.token != other.token:
+            return False
+        if self.from_ua != other.from_ua:
+            return False
+        if self.send_counter != other.send_counter:
+            return False
+        if self.accept_token_key_exposure != other.accept_token_key_exposure:
+            return False
+        return True
+
+class _UniffiFfiConverterTypePqzAuditReadRequest(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        return PqzAuditReadRequest(
+            auditor=_UniffiFfiConverterTypeKeyRef.read(buf),
+            chain=_UniffiFfiConverterString.read(buf),
+            token=_UniffiFfiConverterString.read(buf),
+            from_ua=_UniffiFfiConverterString.read(buf),
+            send_counter=_UniffiFfiConverterUInt64.read(buf),
+            accept_token_key_exposure=_UniffiFfiConverterBoolean.read(buf),
+        )
+
+    @staticmethod
+    def check_lower(value):
+        _UniffiFfiConverterTypeKeyRef.check_lower(value.auditor)
+        _UniffiFfiConverterString.check_lower(value.chain)
+        _UniffiFfiConverterString.check_lower(value.token)
+        _UniffiFfiConverterString.check_lower(value.from_ua)
+        _UniffiFfiConverterUInt64.check_lower(value.send_counter)
+        _UniffiFfiConverterBoolean.check_lower(value.accept_token_key_exposure)
+
+    @staticmethod
+    def write(value, buf):
+        _UniffiFfiConverterTypeKeyRef.write(value.auditor, buf)
+        _UniffiFfiConverterString.write(value.chain, buf)
+        _UniffiFfiConverterString.write(value.token, buf)
+        _UniffiFfiConverterString.write(value.from_ua, buf)
+        _UniffiFfiConverterUInt64.write(value.send_counter, buf)
+        _UniffiFfiConverterBoolean.write(value.accept_token_key_exposure, buf)
 
 @dataclass
 class PqzBalance:
@@ -23426,46 +28753,6 @@ class _UniffiFfiConverterTypePqzBalanceRequest(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.chain, buf)
         _UniffiFfiConverterString.write(value.token, buf)
         _UniffiFfiConverterUInt64.write(value.key_version, buf)
-
-@dataclass
-class PqzHiddenFee:
-    """
-    A relayer's fee paid inside the payment, its amount hidden from everyone but the relayer (and the auditor): decimal shielded
-    units. An amount of 0 is no fee, and the payment carries none.
-"""
-    def __init__(self, *, payee:str, amount:str):
-        self.payee = payee
-        self.amount = amount
-        
-        
-
-    
-    def __str__(self):
-        return "PqzHiddenFee(payee={}, amount={})".format(self.payee, self.amount)
-    def __eq__(self, other):
-        if self.payee != other.payee:
-            return False
-        if self.amount != other.amount:
-            return False
-        return True
-
-class _UniffiFfiConverterTypePqzHiddenFee(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        return PqzHiddenFee(
-            payee=_UniffiFfiConverterString.read(buf),
-            amount=_UniffiFfiConverterString.read(buf),
-        )
-
-    @staticmethod
-    def check_lower(value):
-        _UniffiFfiConverterString.check_lower(value.payee)
-        _UniffiFfiConverterString.check_lower(value.amount)
-
-    @staticmethod
-    def write(value, buf):
-        _UniffiFfiConverterString.write(value.payee, buf)
-        _UniffiFfiConverterString.write(value.amount, buf)
 
 @dataclass
 class PqzLeg:
@@ -24365,294 +29652,6 @@ class _UniffiFfiConverterTypePqzTaxChange(_UniffiConverterRustBuffer):
         _UniffiFfiConverterString.write(value.was, buf)
         _UniffiFfiConverterString.write(value.now, buf)
 
-
-
-
-
-
-class PqzTaxPay:
-    """
-    What is paid.
-"""
-    def __init__(self):
-        raise RuntimeError("PqzTaxPay cannot be instantiated directly")
-
-    # Each enum variant is a nested class of the enum itself.
-    @dataclass
-    class AMOUNTS:
-        """
-        the caller's own amounts, in shielded units (decimal), in tax class `class`
-"""
-        
-        def __init__(self, payee:str, net:str, tax:str, _class:int):
-            self.payee = payee
-            
-            
-            self.net = net
-            
-            
-            self.tax = tax
-            
-            
-            self._class = _class
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "PqzTaxPay.AMOUNTS(payee={}, net={}, tax={}, _class={})".format(self.payee, self.net, self.tax, self._class)
-        def __eq__(self, other):
-            if not isinstance(other, PqzTaxPay):
-                return NotImplemented
-            if not other.is_AMOUNTS():
-                return False
-            if self.payee != other.payee:
-                return False
-            if self.net != other.net:
-                return False
-            if self.tax != other.tax:
-                return False
-            if self._class != other._class:
-                return False
-            return True
-
-    @dataclass
-    class INVOICE:
-        """
-        a seller's invoice and what the buyer chose of it
-"""
-        
-        def __init__(self, invoice:IssuedInvoice, choice:InvoiceChoice):
-            self.invoice = invoice
-            
-            
-            self.choice = choice
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "PqzTaxPay.INVOICE(invoice={}, choice={})".format(self.invoice, self.choice)
-        def __eq__(self, other):
-            if not isinstance(other, PqzTaxPay):
-                return NotImplemented
-            if not other.is_INVOICE():
-                return False
-            if self.invoice != other.invoice:
-                return False
-            if self.choice != other.choice:
-                return False
-            return True
-
-    
-
-    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
-    # whether an instance is that variant.
-    def is_AMOUNTS(self) -> bool:
-        return isinstance(self, PqzTaxPay.AMOUNTS)
-    def is_amounts(self) -> bool:
-        return isinstance(self, PqzTaxPay.AMOUNTS)
-    def is_INVOICE(self) -> bool:
-        return isinstance(self, PqzTaxPay.INVOICE)
-    def is_invoice(self) -> bool:
-        return isinstance(self, PqzTaxPay.INVOICE)
-    
-
-# Now, a little trick - we make each nested variant class be a subclass of the main
-# enum class, so that method calls and instance checks etc will work intuitively.
-# We might be able to do this a little more neatly with a metaclass, but this'll do.
-PqzTaxPay.AMOUNTS = type("PqzTaxPay.AMOUNTS", (PqzTaxPay.AMOUNTS, PqzTaxPay,), {})  # type: ignore
-PqzTaxPay.INVOICE = type("PqzTaxPay.INVOICE", (PqzTaxPay.INVOICE, PqzTaxPay,), {})  # type: ignore
-
-
-
-
-class _UniffiFfiConverterTypePqzTaxPay(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return PqzTaxPay.AMOUNTS(
-                _UniffiFfiConverterString.read(buf),
-                _UniffiFfiConverterString.read(buf),
-                _UniffiFfiConverterString.read(buf),
-                _UniffiFfiConverterUInt8.read(buf),
-            )
-        if variant == 2:
-            return PqzTaxPay.INVOICE(
-                _UniffiFfiConverterTypeIssuedInvoice.read(buf),
-                _UniffiFfiConverterTypeInvoiceChoice.read(buf),
-            )
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value.is_AMOUNTS():
-            _UniffiFfiConverterString.check_lower(value.payee)
-            _UniffiFfiConverterString.check_lower(value.net)
-            _UniffiFfiConverterString.check_lower(value.tax)
-            _UniffiFfiConverterUInt8.check_lower(value._class)
-            return
-        if value.is_INVOICE():
-            _UniffiFfiConverterTypeIssuedInvoice.check_lower(value.invoice)
-            _UniffiFfiConverterTypeInvoiceChoice.check_lower(value.choice)
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value.is_AMOUNTS():
-            buf.write_i32(1)
-            _UniffiFfiConverterString.write(value.payee, buf)
-            _UniffiFfiConverterString.write(value.net, buf)
-            _UniffiFfiConverterString.write(value.tax, buf)
-            _UniffiFfiConverterUInt8.write(value._class, buf)
-        if value.is_INVOICE():
-            buf.write_i32(2)
-            _UniffiFfiConverterTypeIssuedInvoice.write(value.invoice, buf)
-            _UniffiFfiConverterTypeInvoiceChoice.write(value.choice, buf)
-
-
-
-class _UniffiFfiConverterOptionalTypePqzHiddenFee(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypePqzHiddenFee.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypePqzHiddenFee.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypePqzHiddenFee.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
-
-
-
-
-
-class PqzTaxSeal(enum.Enum):
-    """
-    Whether the payment carries its reference (`payNo` with its salt) sealed, and to whom.
-"""
-    
-    HANDED_OVER = 0
-    """
-    not carried: the buyer hands `payNo` and the salt to the seller
-"""
-    
-    PAYEE = 1
-    """
-    in an envelope to the payee
-"""
-    
-    PAYEE_AND_TAX_ACCOUNT = 2
-    """
-    in an envelope to the payee and one to its tax account
-"""
-    
-
-
-class _UniffiFfiConverterTypePqzTaxSeal(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return PqzTaxSeal.HANDED_OVER
-        if variant == 2:
-            return PqzTaxSeal.PAYEE
-        if variant == 3:
-            return PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value == PqzTaxSeal.HANDED_OVER:
-            return
-        if value == PqzTaxSeal.PAYEE:
-            return
-        if value == PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT:
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value == PqzTaxSeal.HANDED_OVER:
-            buf.write_i32(1)
-        if value == PqzTaxSeal.PAYEE:
-            buf.write_i32(2)
-        if value == PqzTaxSeal.PAYEE_AND_TAX_ACCOUNT:
-            buf.write_i32(3)
-
-
-
-@dataclass
-class PqzTaxReference:
-    """
-    The payment's reference. Its commitment goes on chain with a fresh salt; the salt and the number are in the review as
-    `reference.salt` and `reference.payNo`, for the seller, and nowhere on chain.
-"""
-    def __init__(self, *, pay_no:typing.Optional[str], seal:PqzTaxSeal, without:bool):
-        self.pay_no = pay_no
-        self.seal = seal
-        self.without = without
-        
-        
-
-    
-    def __str__(self):
-        return "PqzTaxReference(pay_no={}, seal={}, without={})".format(self.pay_no, self.seal, self.without)
-    def __eq__(self, other):
-        if self.pay_no != other.pay_no:
-            return False
-        if self.seal != other.seal:
-            return False
-        if self.without != other.without:
-            return False
-        return True
-
-class _UniffiFfiConverterTypePqzTaxReference(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        return PqzTaxReference(
-            pay_no=_UniffiFfiConverterOptionalString.read(buf),
-            seal=_UniffiFfiConverterTypePqzTaxSeal.read(buf),
-            without=_UniffiFfiConverterBoolean.read(buf),
-        )
-
-    @staticmethod
-    def check_lower(value):
-        _UniffiFfiConverterOptionalString.check_lower(value.pay_no)
-        _UniffiFfiConverterTypePqzTaxSeal.check_lower(value.seal)
-        _UniffiFfiConverterBoolean.check_lower(value.without)
-
-    @staticmethod
-    def write(value, buf):
-        _UniffiFfiConverterOptionalString.write(value.pay_no, buf)
-        _UniffiFfiConverterTypePqzTaxSeal.write(value.seal, buf)
-        _UniffiFfiConverterBoolean.write(value.without, buf)
-
 @dataclass
 class PqzTaxPayment:
     """
@@ -25286,51 +30285,6 @@ class _UniffiFfiConverterTypePqzTaxReview(_UniffiConverterRustBuffer):
         _UniffiFfiConverterSequenceTypeReviewField.write(value.warnings, buf)
         _UniffiFfiConverterSequenceString.write(value.paid, buf)
 
-@dataclass
-class PqzTaxSentAmounts:
-    """
-    What a payment's memo says it moved: decimal, in shielded units.
-"""
-    def __init__(self, *, net:str, tax:str, hidden_fee:str):
-        self.net = net
-        self.tax = tax
-        self.hidden_fee = hidden_fee
-        
-        
-
-    
-    def __str__(self):
-        return "PqzTaxSentAmounts(net={}, tax={}, hidden_fee={})".format(self.net, self.tax, self.hidden_fee)
-    def __eq__(self, other):
-        if self.net != other.net:
-            return False
-        if self.tax != other.tax:
-            return False
-        if self.hidden_fee != other.hidden_fee:
-            return False
-        return True
-
-class _UniffiFfiConverterTypePqzTaxSentAmounts(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        return PqzTaxSentAmounts(
-            net=_UniffiFfiConverterString.read(buf),
-            tax=_UniffiFfiConverterString.read(buf),
-            hidden_fee=_UniffiFfiConverterString.read(buf),
-        )
-
-    @staticmethod
-    def check_lower(value):
-        _UniffiFfiConverterString.check_lower(value.net)
-        _UniffiFfiConverterString.check_lower(value.tax)
-        _UniffiFfiConverterString.check_lower(value.hidden_fee)
-
-    @staticmethod
-    def write(value, buf):
-        _UniffiFfiConverterString.write(value.net, buf)
-        _UniffiFfiConverterString.write(value.tax, buf)
-        _UniffiFfiConverterString.write(value.hidden_fee, buf)
-
 class _UniffiFfiConverterOptionalTypePqzTaxSentAmounts(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -25355,154 +30309,6 @@ class _UniffiFfiConverterOptionalTypePqzTaxSentAmounts(_UniffiConverterRustBuffe
             return _UniffiFfiConverterTypePqzTaxSentAmounts.read(buf)
         else:
             raise InternalError("Unexpected flag byte for optional type")
-
-
-
-
-
-
-class TaxSentReference:
-    """
-    The reference of a payment its payer lists again, as its envelope or sealed form still holds it.
-"""
-    def __init__(self):
-        raise RuntimeError("TaxSentReference cannot be instantiated directly")
-
-    # Each enum variant is a nested class of the enum itself.
-    @dataclass
-    class NO_ENVELOPE:
-        """
-        the payment carries none
-"""
-        
-        def __init__(self, ):
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "TaxSentReference.NO_ENVELOPE()".format()
-        def __eq__(self, other):
-            if not isinstance(other, TaxSentReference):
-                return NotImplemented
-            if not other.is_NO_ENVELOPE():
-                return False
-            return True
-
-    @dataclass
-    class UNAVAILABLE:
-        """
-        it does not open again: its recipient's key of that version is another now, or is not there. Nothing is known of it
-"""
-        
-        def __init__(self, ):
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "TaxSentReference.UNAVAILABLE()".format()
-        def __eq__(self, other):
-            if not isinstance(other, TaxSentReference):
-                return NotImplemented
-            if not other.is_UNAVAILABLE():
-                return False
-            return True
-
-    @dataclass
-    class OPENED:
-        
-        def __init__(self, reference:InvoiceReference):
-            self.reference = reference
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "TaxSentReference.OPENED(reference={})".format(self.reference)
-        def __eq__(self, other):
-            if not isinstance(other, TaxSentReference):
-                return NotImplemented
-            if not other.is_OPENED():
-                return False
-            if self.reference != other.reference:
-                return False
-            return True
-
-    
-
-    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
-    # whether an instance is that variant.
-    def is_NO_ENVELOPE(self) -> bool:
-        return isinstance(self, TaxSentReference.NO_ENVELOPE)
-    def is_no_envelope(self) -> bool:
-        return isinstance(self, TaxSentReference.NO_ENVELOPE)
-    def is_UNAVAILABLE(self) -> bool:
-        return isinstance(self, TaxSentReference.UNAVAILABLE)
-    def is_unavailable(self) -> bool:
-        return isinstance(self, TaxSentReference.UNAVAILABLE)
-    def is_OPENED(self) -> bool:
-        return isinstance(self, TaxSentReference.OPENED)
-    def is_opened(self) -> bool:
-        return isinstance(self, TaxSentReference.OPENED)
-    
-
-# Now, a little trick - we make each nested variant class be a subclass of the main
-# enum class, so that method calls and instance checks etc will work intuitively.
-# We might be able to do this a little more neatly with a metaclass, but this'll do.
-TaxSentReference.NO_ENVELOPE = type("TaxSentReference.NO_ENVELOPE", (TaxSentReference.NO_ENVELOPE, TaxSentReference,), {})  # type: ignore
-TaxSentReference.UNAVAILABLE = type("TaxSentReference.UNAVAILABLE", (TaxSentReference.UNAVAILABLE, TaxSentReference,), {})  # type: ignore
-TaxSentReference.OPENED = type("TaxSentReference.OPENED", (TaxSentReference.OPENED, TaxSentReference,), {})  # type: ignore
-
-
-
-
-class _UniffiFfiConverterTypeTaxSentReference(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return TaxSentReference.NO_ENVELOPE(
-            )
-        if variant == 2:
-            return TaxSentReference.UNAVAILABLE(
-            )
-        if variant == 3:
-            return TaxSentReference.OPENED(
-                _UniffiFfiConverterTypeInvoiceReference.read(buf),
-            )
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value.is_NO_ENVELOPE():
-            return
-        if value.is_UNAVAILABLE():
-            return
-        if value.is_OPENED():
-            _UniffiFfiConverterTypeInvoiceReference.check_lower(value.reference)
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value.is_NO_ENVELOPE():
-            buf.write_i32(1)
-        if value.is_UNAVAILABLE():
-            buf.write_i32(2)
-        if value.is_OPENED():
-            buf.write_i32(3)
-            _UniffiFfiConverterTypeInvoiceReference.write(value.reference, buf)
-
-
 
 @dataclass
 class PqzTaxSentPayment:
@@ -36924,484 +41730,6 @@ class _UniffiFfiConverterTypeZetherAnonAspLists(_UniffiConverterRustBuffer):
         _UniffiFfiConverterUInt64.write(value.limit, buf)
         _UniffiFfiConverterSequenceString.write(value.lists, buf)
 
-
-
-
-
-
-class Basis(enum.Enum):
-    """
-    What a `Consumed` or `Expired` rests on (CLI-RPC-0009, owner 2026-11-17, T13 S7; review T26 B-14): the strict majority's agreed
-    read at the `finalized` block, or endpoint 0's alone under `failover`.
-"""
-    
-    MAJORITY = 0
-    
-    ONE_ENDPOINT = 1
-    
-
-
-class _UniffiFfiConverterTypeBasis(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return Basis.MAJORITY
-        if variant == 2:
-            return Basis.ONE_ENDPOINT
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value == Basis.MAJORITY:
-            return
-        if value == Basis.ONE_ENDPOINT:
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value == Basis.MAJORITY:
-            buf.write_i32(1)
-        if value == Basis.ONE_ENDPOINT:
-            buf.write_i32(2)
-
-
-
-
-
-
-
-
-class InFlight(enum.Enum):
-    """
-    What is known of an operation in flight (spec §13.5): none of it ends the operation.
-"""
-    
-    SIGNED = 0
-    """
-    signed and written, not sent yet
-"""
-    
-    QUEUED = 1
-    """
-    a gateway queued it
-"""
-    
-    GIVEN_UP_BY_EVERY_NODE = 2
-    """
-    every gateway it went to refused it or could not be reached (one node's `dead` covers its own sends only)
-"""
-    
-    SENT = 3
-    """
-    the self-relay transaction was accepted by an endpoint
-"""
-    
-    BROADCAST_REJECTED = 4
-    """
-    no endpoint accepted the self-relay transaction (`BroadcastRejected`, an outcome, never final)
-"""
-    
-    TX_INCLUDED = 5
-    """
-    the self-relay transaction is in a block, not final, or final and successful while the event is not read yet
-"""
-    
-    TX_FINAL_FAILED = 6
-    """
-    the self-relay transaction is final and failed: the signed operation may still land by another relayer
-"""
-    
-    TX_REPLACED = 7
-    """
-    the self-relay transaction was replaced
-"""
-    
-    SIM_REFUSED = 8
-    """
-    the signed operation's simulation from the payer reverted, failed or needed more gas than the confirmed quote: not sent
-    by this SDK (owner 2026-11-19, ruling A). It is signed and may still land by another relayer until its nonce is spent or
-    `validUntil` passes; `resend` tries again, a cancel of the lane's nonce ends it.
-"""
-    
-    IMPORTED = 9
-    """
-    imported with a profile (user-profiles spec §10.1, CLI-UPR-0018): its stored state only, never read on the chain or sent
-    until the user's word, `Op::follow_imported`
-"""
-    
-    VERDICT_PENDING = 10
-    """
-    an `OFFCHAIN` PQZ debit signed and written ahead whose verdict is not attached (refused or unreachable, or the payer's
-    transaction refused at the attach: `Op::refusal` names why; core-l0 G-1): nothing has left the SDK; `resume` or
-    `resend` asks again, `Op::drop_unsent` ends it
-"""
-    
-    VERDICT_COMMITTED = 11
-    """
-    an `OFFCHAIN` PQZ operation whose verdict request carries its own signature (the review's `commitment` `at-request`), written
-    ahead before that request left, no verdict attached yet: a verifier or a reader of a store may land it, so nothing drops it and
-    it holds its nonce until a chain fact; `resume` or `resend` asks on
-"""
-    
-
-
-class _UniffiFfiConverterTypeInFlight(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return InFlight.SIGNED
-        if variant == 2:
-            return InFlight.QUEUED
-        if variant == 3:
-            return InFlight.GIVEN_UP_BY_EVERY_NODE
-        if variant == 4:
-            return InFlight.SENT
-        if variant == 5:
-            return InFlight.BROADCAST_REJECTED
-        if variant == 6:
-            return InFlight.TX_INCLUDED
-        if variant == 7:
-            return InFlight.TX_FINAL_FAILED
-        if variant == 8:
-            return InFlight.TX_REPLACED
-        if variant == 9:
-            return InFlight.SIM_REFUSED
-        if variant == 10:
-            return InFlight.IMPORTED
-        if variant == 11:
-            return InFlight.VERDICT_PENDING
-        if variant == 12:
-            return InFlight.VERDICT_COMMITTED
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value == InFlight.SIGNED:
-            return
-        if value == InFlight.QUEUED:
-            return
-        if value == InFlight.GIVEN_UP_BY_EVERY_NODE:
-            return
-        if value == InFlight.SENT:
-            return
-        if value == InFlight.BROADCAST_REJECTED:
-            return
-        if value == InFlight.TX_INCLUDED:
-            return
-        if value == InFlight.TX_FINAL_FAILED:
-            return
-        if value == InFlight.TX_REPLACED:
-            return
-        if value == InFlight.SIM_REFUSED:
-            return
-        if value == InFlight.IMPORTED:
-            return
-        if value == InFlight.VERDICT_PENDING:
-            return
-        if value == InFlight.VERDICT_COMMITTED:
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value == InFlight.SIGNED:
-            buf.write_i32(1)
-        if value == InFlight.QUEUED:
-            buf.write_i32(2)
-        if value == InFlight.GIVEN_UP_BY_EVERY_NODE:
-            buf.write_i32(3)
-        if value == InFlight.SENT:
-            buf.write_i32(4)
-        if value == InFlight.BROADCAST_REJECTED:
-            buf.write_i32(5)
-        if value == InFlight.TX_INCLUDED:
-            buf.write_i32(6)
-        if value == InFlight.TX_FINAL_FAILED:
-            buf.write_i32(7)
-        if value == InFlight.TX_REPLACED:
-            buf.write_i32(8)
-        if value == InFlight.SIM_REFUSED:
-            buf.write_i32(9)
-        if value == InFlight.IMPORTED:
-            buf.write_i32(10)
-        if value == InFlight.VERDICT_PENDING:
-            buf.write_i32(11)
-        if value == InFlight.VERDICT_COMMITTED:
-            buf.write_i32(12)
-
-
-
-
-
-
-
-
-class OpState:
-    """
-    An operation's state (spec §13.5, CLI-SDK-0018): terminal only on a chain fact from a decisive read at the chain profile's final
-    block.
-"""
-    def __init__(self):
-        raise RuntimeError("OpState cannot be instantiated directly")
-
-    # Each enum variant is a nested class of the enum itself.
-    @dataclass
-    class LANDED:
-        """
-        the executed event of the operation's digest at or below the final block
-"""
-        
-        def __init__(self, block:int, hash:str):
-            self.block = block
-            
-            
-            self.hash = hash
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "OpState.LANDED(block={}, hash={})".format(self.block, self.hash)
-        def __eq__(self, other):
-            if not isinstance(other, OpState):
-                return NotImplemented
-            if not other.is_LANDED():
-                return False
-            if self.block != other.block:
-                return False
-            if self.hash != other.hash:
-                return False
-            return True
-
-    @dataclass
-    class CONSUMED:
-        """
-        the lane's nonce spent at the final block without that event; a replaced native send
-"""
-        
-        def __init__(self, basis:Basis):
-            self.basis = basis
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "OpState.CONSUMED(basis={})".format(self.basis)
-        def __eq__(self, other):
-            if not isinstance(other, OpState):
-                return NotImplemented
-            if not other.is_CONSUMED():
-                return False
-            if self.basis != other.basis:
-                return False
-            return True
-
-    @dataclass
-    class REVERTED:
-        """
-        an EVM native send final at or below the final block and reverted (owner 2026-11-18, ruling 4; the node's `reverted`)
-"""
-        
-        def __init__(self, block:int, hash:str):
-            self.block = block
-            
-            
-            self.hash = hash
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "OpState.REVERTED(block={}, hash={})".format(self.block, self.hash)
-        def __eq__(self, other):
-            if not isinstance(other, OpState):
-                return NotImplemented
-            if not other.is_REVERTED():
-                return False
-            if self.block != other.block:
-                return False
-            if self.hash != other.hash:
-                return False
-            return True
-
-    @dataclass
-    class EXPIRED:
-        """
-        `validUntil` below the final block's timestamp while the nonce is unspent
-"""
-        
-        def __init__(self, basis:Basis):
-            self.basis = basis
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "OpState.EXPIRED(basis={})".format(self.basis)
-        def __eq__(self, other):
-            if not isinstance(other, OpState):
-                return NotImplemented
-            if not other.is_EXPIRED():
-                return False
-            if self.basis != other.basis:
-                return False
-            return True
-
-    @dataclass
-    class IN_FLIGHT:
-        """
-        anything else, with what is known (never an end)
-"""
-        
-        def __init__(self, detail:InFlight):
-            self.detail = detail
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "OpState.IN_FLIGHT(detail={})".format(self.detail)
-        def __eq__(self, other):
-            if not isinstance(other, OpState):
-                return NotImplemented
-            if not other.is_IN_FLIGHT():
-                return False
-            if self.detail != other.detail:
-                return False
-            return True
-
-    
-
-    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
-    # whether an instance is that variant.
-    def is_LANDED(self) -> bool:
-        return isinstance(self, OpState.LANDED)
-    def is_landed(self) -> bool:
-        return isinstance(self, OpState.LANDED)
-    def is_CONSUMED(self) -> bool:
-        return isinstance(self, OpState.CONSUMED)
-    def is_consumed(self) -> bool:
-        return isinstance(self, OpState.CONSUMED)
-    def is_REVERTED(self) -> bool:
-        return isinstance(self, OpState.REVERTED)
-    def is_reverted(self) -> bool:
-        return isinstance(self, OpState.REVERTED)
-    def is_EXPIRED(self) -> bool:
-        return isinstance(self, OpState.EXPIRED)
-    def is_expired(self) -> bool:
-        return isinstance(self, OpState.EXPIRED)
-    def is_IN_FLIGHT(self) -> bool:
-        return isinstance(self, OpState.IN_FLIGHT)
-    def is_in_flight(self) -> bool:
-        return isinstance(self, OpState.IN_FLIGHT)
-    
-
-# Now, a little trick - we make each nested variant class be a subclass of the main
-# enum class, so that method calls and instance checks etc will work intuitively.
-# We might be able to do this a little more neatly with a metaclass, but this'll do.
-OpState.LANDED = type("OpState.LANDED", (OpState.LANDED, OpState,), {})  # type: ignore
-OpState.CONSUMED = type("OpState.CONSUMED", (OpState.CONSUMED, OpState,), {})  # type: ignore
-OpState.REVERTED = type("OpState.REVERTED", (OpState.REVERTED, OpState,), {})  # type: ignore
-OpState.EXPIRED = type("OpState.EXPIRED", (OpState.EXPIRED, OpState,), {})  # type: ignore
-OpState.IN_FLIGHT = type("OpState.IN_FLIGHT", (OpState.IN_FLIGHT, OpState,), {})  # type: ignore
-
-
-
-
-class _UniffiFfiConverterTypeOpState(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return OpState.LANDED(
-                _UniffiFfiConverterUInt64.read(buf),
-                _UniffiFfiConverterString.read(buf),
-            )
-        if variant == 2:
-            return OpState.CONSUMED(
-                _UniffiFfiConverterTypeBasis.read(buf),
-            )
-        if variant == 3:
-            return OpState.REVERTED(
-                _UniffiFfiConverterUInt64.read(buf),
-                _UniffiFfiConverterString.read(buf),
-            )
-        if variant == 4:
-            return OpState.EXPIRED(
-                _UniffiFfiConverterTypeBasis.read(buf),
-            )
-        if variant == 5:
-            return OpState.IN_FLIGHT(
-                _UniffiFfiConverterTypeInFlight.read(buf),
-            )
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value.is_LANDED():
-            _UniffiFfiConverterUInt64.check_lower(value.block)
-            _UniffiFfiConverterString.check_lower(value.hash)
-            return
-        if value.is_CONSUMED():
-            _UniffiFfiConverterTypeBasis.check_lower(value.basis)
-            return
-        if value.is_REVERTED():
-            _UniffiFfiConverterUInt64.check_lower(value.block)
-            _UniffiFfiConverterString.check_lower(value.hash)
-            return
-        if value.is_EXPIRED():
-            _UniffiFfiConverterTypeBasis.check_lower(value.basis)
-            return
-        if value.is_IN_FLIGHT():
-            _UniffiFfiConverterTypeInFlight.check_lower(value.detail)
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value.is_LANDED():
-            buf.write_i32(1)
-            _UniffiFfiConverterUInt64.write(value.block, buf)
-            _UniffiFfiConverterString.write(value.hash, buf)
-        if value.is_CONSUMED():
-            buf.write_i32(2)
-            _UniffiFfiConverterTypeBasis.write(value.basis, buf)
-        if value.is_REVERTED():
-            buf.write_i32(3)
-            _UniffiFfiConverterUInt64.write(value.block, buf)
-            _UniffiFfiConverterString.write(value.hash, buf)
-        if value.is_EXPIRED():
-            buf.write_i32(4)
-            _UniffiFfiConverterTypeBasis.write(value.basis, buf)
-        if value.is_IN_FLIGHT():
-            buf.write_i32(5)
-            _UniffiFfiConverterTypeInFlight.write(value.detail, buf)
-
-
-
 @dataclass
 class ZetherAnonAttempt:
     """
@@ -38894,31 +43222,6 @@ class _UniffiFfiConverterTypeZetherAnonCustody(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeZetherAnonCustodian.write(value.recovers, buf)
         _UniffiFfiConverterTypeZetherAnonCustodian.write(value.ragequits, buf)
 
-class _UniffiFfiConverterOptionalTypeAnonPayeeTerms(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeAnonPayeeTerms.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeAnonPayeeTerms.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeAnonPayeeTerms.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
 @dataclass
 class ZetherAnonDelivery:
     """
@@ -39564,156 +43867,6 @@ class _UniffiFfiConverterTypeZetherAnonCustodyCheck(_UniffiConverterRustBuffer):
         _UniffiFfiConverterTypeZetherAnonCustodyAttestation.write(value.attestation, buf)
         _UniffiFfiConverterBoolean.write(value.approve, buf)
 
-
-
-
-
-
-class AnonPayee:
-    """
-    Whom a deposit pays.
-"""
-    def __init__(self):
-        raise RuntimeError("AnonPayee cannot be instantiated directly")
-
-    # Each enum variant is a nested class of the enum itself.
-    @dataclass
-    class REQUEST:
-        """
-        a payment request got off chain: ZAP-0055's or PQP-0092's named fields as JSON text
-"""
-        
-        def __init__(self, request:str):
-            self.request = request
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "AnonPayee.REQUEST(request={})".format(self.request)
-        def __eq__(self, other):
-            if not isinstance(other, AnonPayee):
-                return NotImplemented
-            if not other.is_REQUEST():
-                return False
-            if self.request != other.request:
-                return False
-            return True
-
-    @dataclass
-    class PUBLISHED:
-        """
-        the latest request the UA published for the token (ZAP-0056 "Paying by UA alone", PQP-0090), `0x` + 64 hex
-"""
-        
-        def __init__(self, ua:str):
-            self.ua = ua
-            
-            
-            pass
-
-    
-            
-            
-    
-        def __str__(self):
-            return "AnonPayee.PUBLISHED(ua={})".format(self.ua)
-        def __eq__(self, other):
-            if not isinstance(other, AnonPayee):
-                return NotImplemented
-            if not other.is_PUBLISHED():
-                return False
-            if self.ua != other.ua:
-                return False
-            return True
-
-    
-
-    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
-    # whether an instance is that variant.
-    def is_REQUEST(self) -> bool:
-        return isinstance(self, AnonPayee.REQUEST)
-    def is_request(self) -> bool:
-        return isinstance(self, AnonPayee.REQUEST)
-    def is_PUBLISHED(self) -> bool:
-        return isinstance(self, AnonPayee.PUBLISHED)
-    def is_published(self) -> bool:
-        return isinstance(self, AnonPayee.PUBLISHED)
-    
-
-# Now, a little trick - we make each nested variant class be a subclass of the main
-# enum class, so that method calls and instance checks etc will work intuitively.
-# We might be able to do this a little more neatly with a metaclass, but this'll do.
-AnonPayee.REQUEST = type("AnonPayee.REQUEST", (AnonPayee.REQUEST, AnonPayee,), {})  # type: ignore
-AnonPayee.PUBLISHED = type("AnonPayee.PUBLISHED", (AnonPayee.PUBLISHED, AnonPayee,), {})  # type: ignore
-
-
-
-
-class _UniffiFfiConverterTypeAnonPayee(_UniffiConverterRustBuffer):
-    @staticmethod
-    def read(buf):
-        variant = buf.read_i32()
-        if variant == 1:
-            return AnonPayee.REQUEST(
-                _UniffiFfiConverterString.read(buf),
-            )
-        if variant == 2:
-            return AnonPayee.PUBLISHED(
-                _UniffiFfiConverterString.read(buf),
-            )
-        raise InternalError("Raw enum value doesn't match any cases")
-
-    @staticmethod
-    def check_lower(value):
-        if value.is_REQUEST():
-            _UniffiFfiConverterString.check_lower(value.request)
-            return
-        if value.is_PUBLISHED():
-            _UniffiFfiConverterString.check_lower(value.ua)
-            return
-        raise ValueError(value)
-
-    @staticmethod
-    def write(value, buf):
-        if value.is_REQUEST():
-            buf.write_i32(1)
-            _UniffiFfiConverterString.write(value.request, buf)
-        if value.is_PUBLISHED():
-            buf.write_i32(2)
-            _UniffiFfiConverterString.write(value.ua, buf)
-
-
-
-class _UniffiFfiConverterOptionalTypeAnonPayee(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeAnonPayee.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeAnonPayee.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeAnonPayee.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
 @dataclass
 class ZetherAnonRelayer:
     """
@@ -39781,31 +43934,6 @@ class _UniffiFfiConverterOptionalTypeZetherAnonRelayer(_UniffiConverterRustBuffe
             return None
         elif flag == 1:
             return _UniffiFfiConverterTypeZetherAnonRelayer.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
-class _UniffiFfiConverterOptionalTypeConfirmPayerLink(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeConfirmPayerLink.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeConfirmPayerLink.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeConfirmPayerLink.read(buf)
         else:
             raise InternalError("Unexpected flag byte for optional type")
 
@@ -49109,6 +53237,908 @@ class _UniffiFfiConverterTypeImportSource(_UniffiConverterRustBuffer):
 
 
 
+class PqzAnonLinkReviewProtocol(typing.Protocol):
+    """
+    A link found and shown, nothing of it proved (opaque, of this process).
+"""
+    
+    def fields(self, ) -> typing.List[ReviewField]:
+        """
+        What the item is and what handing it over shows, for the confirmation before the proof.
+"""
+        raise NotImplementedError
+    async def prove(self, ) -> bytes:
+        """
+        The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+"""
+        raise NotImplementedError
+
+class PqzAnonLinkReview(PqzAnonLinkReviewProtocol):
+    """
+    A link found and shown, nothing of it proved (opaque, of this process).
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonlinkreview, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonlinkreview, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def fields(self, ) -> typing.List[ReviewField]:
+        """
+        What the item is and what handing it over shows, for the confirmation before the proof.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeReviewField.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_fields,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    async def prove(self, ) -> bytes:
+        """
+        The new proof, as an export of one item for `pqz_anon_audit_import`; sent nowhere.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBytes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonlinkreview_prove(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonLinkReview:
+    @staticmethod
+    def lift(value: int) -> PqzAnonLinkReview:
+        return PqzAnonLinkReview._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: PqzAnonLinkReview):
+        if not isinstance(value, PqzAnonLinkReview):
+            raise TypeError("Expected PqzAnonLinkReview instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: PqzAnonLinkReview) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> PqzAnonLinkReview:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: PqzAnonLinkReview, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+
+
+
+
+
+class PqzAnonLinkAgain:
+    """
+    A landed link to be proved again.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonLinkAgain cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class WAITS:
+        """
+        the scan was not given the auditor's key at the recorded version yet: after a later one
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonLinkAgain.WAITS()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonLinkAgain):
+                return NotImplemented
+            if not other.is_WAITS():
+                return False
+            return True
+
+    @dataclass
+    class READY:
+        """
+        shown, nothing proved
+"""
+        
+        def __init__(self, review:PqzAnonLinkReview):
+            self.review = review
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonLinkAgain.READY(review={})".format(self.review)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonLinkAgain):
+                return NotImplemented
+            if not other.is_READY():
+                return False
+            if self.review != other.review:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_WAITS(self) -> bool:
+        return isinstance(self, PqzAnonLinkAgain.WAITS)
+    def is_waits(self) -> bool:
+        return isinstance(self, PqzAnonLinkAgain.WAITS)
+    def is_READY(self) -> bool:
+        return isinstance(self, PqzAnonLinkAgain.READY)
+    def is_ready(self) -> bool:
+        return isinstance(self, PqzAnonLinkAgain.READY)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonLinkAgain.WAITS = type("PqzAnonLinkAgain.WAITS", (PqzAnonLinkAgain.WAITS, PqzAnonLinkAgain,), {})  # type: ignore
+PqzAnonLinkAgain.READY = type("PqzAnonLinkAgain.READY", (PqzAnonLinkAgain.READY, PqzAnonLinkAgain,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonLinkAgain(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonLinkAgain.WAITS(
+            )
+        if variant == 2:
+            return PqzAnonLinkAgain.READY(
+                _UniffiFfiConverterTypePqzAnonLinkReview.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_WAITS():
+            return
+        if value.is_READY():
+            _UniffiFfiConverterTypePqzAnonLinkReview.check_lower(value.review)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_WAITS():
+            buf.write_i32(1)
+        if value.is_READY():
+            buf.write_i32(2)
+            _UniffiFfiConverterTypePqzAnonLinkReview.write(value.review, buf)
+
+
+
+
+
+
+
+
+class PqzAnonOwedExit(enum.Enum):
+    """
+    A way out of a fee below every quote (PQP-0093), each only on the person's word.
+"""
+    
+    RECIPIENTS_ACCOUNT = 0
+    """
+    [`PqzAnonOwedBy::Anyone`], sent from the recipient's own account
+"""
+    
+    NAMED_ACCOUNT = 1
+    """
+    [`PqzAnonOwedBy::Anyone`], sent from an account the person names
+"""
+    
+    NAMED_RELAYER = 2
+    """
+    [`PqzAnonOwedBy::Own`]
+"""
+    
+    WAIT = 3
+    """
+    a later quote
+"""
+    
+
+
+class _UniffiFfiConverterTypePqzAnonOwedExit(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonOwedExit.RECIPIENTS_ACCOUNT
+        if variant == 2:
+            return PqzAnonOwedExit.NAMED_ACCOUNT
+        if variant == 3:
+            return PqzAnonOwedExit.NAMED_RELAYER
+        if variant == 4:
+            return PqzAnonOwedExit.WAIT
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value == PqzAnonOwedExit.RECIPIENTS_ACCOUNT:
+            return
+        if value == PqzAnonOwedExit.NAMED_ACCOUNT:
+            return
+        if value == PqzAnonOwedExit.NAMED_RELAYER:
+            return
+        if value == PqzAnonOwedExit.WAIT:
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value == PqzAnonOwedExit.RECIPIENTS_ACCOUNT:
+            buf.write_i32(1)
+        if value == PqzAnonOwedExit.NAMED_ACCOUNT:
+            buf.write_i32(2)
+        if value == PqzAnonOwedExit.NAMED_RELAYER:
+            buf.write_i32(3)
+        if value == PqzAnonOwedExit.WAIT:
+            buf.write_i32(4)
+
+
+
+class _UniffiFfiConverterSequenceTypePqzAnonOwedExit(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonOwedExit.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonOwedExit.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzAnonOwedExit.read(buf) for i in range(count)
+        ]
+
+
+
+
+
+
+class PqzAnonOwed:
+    """
+    Where what a spend owes stands, at the app's call.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonOwed cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class LANDED:
+        """
+        nothing is owed: the spend's payout and its link are on the chain, by the last scan
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwed.LANDED()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwed):
+                return NotImplemented
+            if not other.is_LANDED():
+                return False
+            return True
+
+    @dataclass
+    class WAITS:
+        """
+        no scan holds, by the present list and policy, what it is built from: after the next one
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwed.WAITS()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwed):
+                return NotImplemented
+            if not other.is_WAITS():
+                return False
+            return True
+
+    @dataclass
+    class FEE_BELOW_EVERY_QUOTE:
+        """
+        the fee fixed by the first spend is below every relayer's quote
+"""
+        
+        def __init__(self, exits:typing.List[PqzAnonOwedExit]):
+            self.exits = exits
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwed.FEE_BELOW_EVERY_QUOTE(exits={})".format(self.exits)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwed):
+                return NotImplemented
+            if not other.is_FEE_BELOW_EVERY_QUOTE():
+                return False
+            if self.exits != other.exits:
+                return False
+            return True
+
+    @dataclass
+    class READY:
+        """
+        to be sent
+"""
+        
+        def __init__(self, prepared:Prepared):
+            self.prepared = prepared
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonOwed.READY(prepared={})".format(self.prepared)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonOwed):
+                return NotImplemented
+            if not other.is_READY():
+                return False
+            if self.prepared != other.prepared:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_LANDED(self) -> bool:
+        return isinstance(self, PqzAnonOwed.LANDED)
+    def is_landed(self) -> bool:
+        return isinstance(self, PqzAnonOwed.LANDED)
+    def is_WAITS(self) -> bool:
+        return isinstance(self, PqzAnonOwed.WAITS)
+    def is_waits(self) -> bool:
+        return isinstance(self, PqzAnonOwed.WAITS)
+    def is_FEE_BELOW_EVERY_QUOTE(self) -> bool:
+        return isinstance(self, PqzAnonOwed.FEE_BELOW_EVERY_QUOTE)
+    def is_fee_below_every_quote(self) -> bool:
+        return isinstance(self, PqzAnonOwed.FEE_BELOW_EVERY_QUOTE)
+    def is_READY(self) -> bool:
+        return isinstance(self, PqzAnonOwed.READY)
+    def is_ready(self) -> bool:
+        return isinstance(self, PqzAnonOwed.READY)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonOwed.LANDED = type("PqzAnonOwed.LANDED", (PqzAnonOwed.LANDED, PqzAnonOwed,), {})  # type: ignore
+PqzAnonOwed.WAITS = type("PqzAnonOwed.WAITS", (PqzAnonOwed.WAITS, PqzAnonOwed,), {})  # type: ignore
+PqzAnonOwed.FEE_BELOW_EVERY_QUOTE = type("PqzAnonOwed.FEE_BELOW_EVERY_QUOTE", (PqzAnonOwed.FEE_BELOW_EVERY_QUOTE, PqzAnonOwed,), {})  # type: ignore
+PqzAnonOwed.READY = type("PqzAnonOwed.READY", (PqzAnonOwed.READY, PqzAnonOwed,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonOwed(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonOwed.LANDED(
+            )
+        if variant == 2:
+            return PqzAnonOwed.WAITS(
+            )
+        if variant == 3:
+            return PqzAnonOwed.FEE_BELOW_EVERY_QUOTE(
+                _UniffiFfiConverterSequenceTypePqzAnonOwedExit.read(buf),
+            )
+        if variant == 4:
+            return PqzAnonOwed.READY(
+                _UniffiFfiConverterTypePrepared.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_LANDED():
+            return
+        if value.is_WAITS():
+            return
+        if value.is_FEE_BELOW_EVERY_QUOTE():
+            _UniffiFfiConverterSequenceTypePqzAnonOwedExit.check_lower(value.exits)
+            return
+        if value.is_READY():
+            _UniffiFfiConverterTypePrepared.check_lower(value.prepared)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_LANDED():
+            buf.write_i32(1)
+        if value.is_WAITS():
+            buf.write_i32(2)
+        if value.is_FEE_BELOW_EVERY_QUOTE():
+            buf.write_i32(3)
+            _UniffiFfiConverterSequenceTypePqzAnonOwedExit.write(value.exits, buf)
+        if value.is_READY():
+            buf.write_i32(4)
+            _UniffiFfiConverterTypePrepared.write(value.prepared, buf)
+
+
+
+
+
+
+
+
+class PqzAnonStepTwo:
+    """
+    Where an own hidden deposit's step 2 stands, at the app's call.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonStepTwo cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class LANDED:
+        """
+        the note is in the pool at a final block: nothing is owed
+"""
+        
+        def __init__(self, ):
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonStepTwo.LANDED()".format()
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonStepTwo):
+                return NotImplemented
+            if not other.is_LANDED():
+                return False
+            return True
+
+    @dataclass
+    class WAITS:
+        """
+        not final yet: `op`, an operation of this install that is out, may land: follow it, or send it again by `resend`; none: whoever
+        sent it, it is at the head alone, and a reorganisation may still take it back
+"""
+        
+        def __init__(self, op:typing.Optional[str]):
+            self.op = op
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonStepTwo.WAITS(op={})".format(self.op)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonStepTwo):
+                return NotImplemented
+            if not other.is_WAITS():
+                return False
+            if self.op != other.op:
+                return False
+            return True
+
+    @dataclass
+    class READY:
+        """
+        to be sent
+"""
+        
+        def __init__(self, prepared:Prepared):
+            self.prepared = prepared
+            
+            
+            pass
+
+    
+            
+            
+    
+        def __str__(self):
+            return "PqzAnonStepTwo.READY(prepared={})".format(self.prepared)
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonStepTwo):
+                return NotImplemented
+            if not other.is_READY():
+                return False
+            if self.prepared != other.prepared:
+                return False
+            return True
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_LANDED(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.LANDED)
+    def is_landed(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.LANDED)
+    def is_WAITS(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.WAITS)
+    def is_waits(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.WAITS)
+    def is_READY(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.READY)
+    def is_ready(self) -> bool:
+        return isinstance(self, PqzAnonStepTwo.READY)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonStepTwo.LANDED = type("PqzAnonStepTwo.LANDED", (PqzAnonStepTwo.LANDED, PqzAnonStepTwo,), {})  # type: ignore
+PqzAnonStepTwo.WAITS = type("PqzAnonStepTwo.WAITS", (PqzAnonStepTwo.WAITS, PqzAnonStepTwo,), {})  # type: ignore
+PqzAnonStepTwo.READY = type("PqzAnonStepTwo.READY", (PqzAnonStepTwo.READY, PqzAnonStepTwo,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonStepTwo(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonStepTwo.LANDED(
+            )
+        if variant == 2:
+            return PqzAnonStepTwo.WAITS(
+                _UniffiFfiConverterOptionalString.read(buf),
+            )
+        if variant == 3:
+            return PqzAnonStepTwo.READY(
+                _UniffiFfiConverterTypePrepared.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_LANDED():
+            return
+        if value.is_WAITS():
+            _UniffiFfiConverterOptionalString.check_lower(value.op)
+            return
+        if value.is_READY():
+            _UniffiFfiConverterTypePrepared.check_lower(value.prepared)
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_LANDED():
+            buf.write_i32(1)
+        if value.is_WAITS():
+            buf.write_i32(2)
+            _UniffiFfiConverterOptionalString.write(value.op, buf)
+        if value.is_READY():
+            buf.write_i32(3)
+            _UniffiFfiConverterTypePrepared.write(value.prepared, buf)
+
+
+
+
+class PqzAnonTaxReviewProtocol(typing.Protocol):
+    """
+    A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+"""
+    
+    def fields(self, ) -> typing.List[ReviewField]:
+        """
+        Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+"""
+        raise NotImplementedError
+    def one_deposit(self, ) -> bool:
+        """
+        Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+"""
+        raise NotImplementedError
+
+class PqzAnonTaxReview(PqzAnonTaxReviewProtocol):
+    """
+    A taxed payment prepared and shown, nothing of it proved (opaque, of this process). It serves one [`Confidential::pqz_anon_tax_pay`].
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanontaxreview, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanontaxreview, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def fields(self, ) -> typing.List[ReviewField]:
+        """
+        Every value of the operation, its warnings among them (`warning.…`), for the one confirmation.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeReviewField.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_fields,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def one_deposit(self, ) -> bool:
+        """
+        Whether the payment shows, or may show, which deposit paid: that is confirmed on its own.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBoolean.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanontaxreview_one_deposit,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonTaxReview:
+    @staticmethod
+    def lift(value: int) -> PqzAnonTaxReview:
+        return PqzAnonTaxReview._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: PqzAnonTaxReview):
+        if not isinstance(value, PqzAnonTaxReview):
+            raise TypeError("Expected PqzAnonTaxReview instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: PqzAnonTaxReview) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> PqzAnonTaxReview:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: PqzAnonTaxReview, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+
+
+
+
+
+class PqzAnonTaxNext:
+    """
+    Where a taxed payment stands, at the app's call.
+"""
+    def __init__(self):
+        raise RuntimeError("PqzAnonTaxNext cannot be instantiated directly")
+
+    # Each enum variant is a nested class of the enum itself.
+    @dataclass
+    class OWED:
+        """
+        its next transaction, or why there is none now; nothing changed since the confirmation
+"""
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"PqzAnonTaxNext.OWED{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonTaxNext):
+                return NotImplemented
+            if not other.is_OWED():
+                return False
+            return self._values == other._values
+
+    @dataclass
+    class CONFIRM:
+        """
+        a value is not what was confirmed, or nothing kept says what was: shown, and nothing is built before
+        [`Confidential::pqz_anon_tax_pay`]
+"""
+        
+        def __init__(self, *values):
+            if len(values) != 1:
+                raise TypeError(f"Expected 1 arguments, found {len(values)}")
+            self._values = values
+
+        def __getitem__(self, index):
+            return self._values[index]
+
+    
+            
+            
+
+    
+        def __str__(self):
+            return f"PqzAnonTaxNext.CONFIRM{self._values!r}"
+        def __eq__(self, other):
+            if not isinstance(other, PqzAnonTaxNext):
+                return NotImplemented
+            if not other.is_CONFIRM():
+                return False
+            return self._values == other._values
+
+    
+
+    # For each variant, we have `is_NAME` and `is_name` methods for easily checking
+    # whether an instance is that variant.
+    def is_OWED(self) -> bool:
+        return isinstance(self, PqzAnonTaxNext.OWED)
+    def is_owed(self) -> bool:
+        return isinstance(self, PqzAnonTaxNext.OWED)
+    def is_CONFIRM(self) -> bool:
+        return isinstance(self, PqzAnonTaxNext.CONFIRM)
+    def is_confirm(self) -> bool:
+        return isinstance(self, PqzAnonTaxNext.CONFIRM)
+    
+
+# Now, a little trick - we make each nested variant class be a subclass of the main
+# enum class, so that method calls and instance checks etc will work intuitively.
+# We might be able to do this a little more neatly with a metaclass, but this'll do.
+PqzAnonTaxNext.OWED = type("PqzAnonTaxNext.OWED", (PqzAnonTaxNext.OWED, PqzAnonTaxNext,), {})  # type: ignore
+PqzAnonTaxNext.CONFIRM = type("PqzAnonTaxNext.CONFIRM", (PqzAnonTaxNext.CONFIRM, PqzAnonTaxNext,), {})  # type: ignore
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonTaxNext(_UniffiConverterRustBuffer):
+    @staticmethod
+    def read(buf):
+        variant = buf.read_i32()
+        if variant == 1:
+            return PqzAnonTaxNext.OWED(
+                _UniffiFfiConverterTypePqzAnonOwed.read(buf),
+            )
+        if variant == 2:
+            return PqzAnonTaxNext.CONFIRM(
+                _UniffiFfiConverterTypePqzAnonTaxReview.read(buf),
+            )
+        raise InternalError("Raw enum value doesn't match any cases")
+
+    @staticmethod
+    def check_lower(value):
+        if value.is_OWED():
+            _UniffiFfiConverterTypePqzAnonOwed.check_lower(value._values[0])
+            return
+        if value.is_CONFIRM():
+            _UniffiFfiConverterTypePqzAnonTaxReview.check_lower(value._values[0])
+            return
+        raise ValueError(value)
+
+    @staticmethod
+    def write(value, buf):
+        if value.is_OWED():
+            buf.write_i32(1)
+            _UniffiFfiConverterTypePqzAnonOwed.write(value._values[0], buf)
+        if value.is_CONFIRM():
+            buf.write_i32(2)
+            _UniffiFfiConverterTypePqzAnonTaxReview.write(value._values[0], buf)
+
+
+
+
 
 
 
@@ -51300,6 +56330,10 @@ class AdminProtocol(typing.Protocol):
         raise NotImplementedError
     async def power_sentences(self, bit: int) -> typing.List[str]:
         raise NotImplementedError
+    async def pqz_anon_exclude(self, req: PqzAnonExclude) -> AnonExclusion:
+        raise NotImplementedError
+    async def pqz_anon_post_asp_root(self, req: PqzAnonPostAspRoot) -> Prepared:
+        raise NotImplementedError
     async def sign_pqz_auditor_consent(self, req: AuditorConsent) -> str:
         raise NotImplementedError
     async def sign_rescue_vault(self, req: RescueVault) -> SignedRescue:
@@ -52779,6 +57813,40 @@ class Admin(AdminProtocol):
             _uniffi_lift_return,
             _uniffi_error_converter,
         )
+    async def pqz_anon_exclude(self, req: PqzAnonExclude) -> AnonExclusion:
+        
+        _UniffiFfiConverterTypePqzAnonExclude.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonExclude.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonExclusion.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_exclude(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_post_asp_root(self, req: PqzAnonPostAspRoot) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonPostAspRoot.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonPostAspRoot.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_admin_pqz_anon_post_asp_root(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def sign_pqz_auditor_consent(self, req: AuditorConsent) -> str:
         
         _UniffiFfiConverterTypeAuditorConsent.check_lower(req)
@@ -53132,6 +58200,250 @@ class _UniffiFfiConverterTypeAnonReceive:
     def write(cls, value: AnonReceive, buf: _UniffiRustBuffer):
         buf.write_u64(cls.lower(value))
 
+
+class PqzAnonViewKeyProtocol(typing.Protocol):
+    """
+    An imported view handle (opaque, of this process).
+"""
+    
+    def scope(self, ) -> PqzAnonViewScope:
+        raise NotImplementedError
+    def shown(self, ) -> PqzAnonViewImport:
+        """
+        What the import shows, the `check` to compare with the exporting device among it.
+"""
+        raise NotImplementedError
+
+class PqzAnonViewKey(PqzAnonViewKeyProtocol):
+    """
+    An imported view handle (opaque, of this process).
+"""
+    
+    _handle: ctypes.c_uint64
+    
+    def __init__(self, *args, **kwargs):
+        raise ValueError("This class has no default constructor")
+
+    def __del__(self):
+        # In case of partial initialization of instances.
+        handle = getattr(self, "_handle", None)
+        if handle is not None:
+            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonviewkey, handle)
+
+    def _uniffi_clone_handle(self):
+        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonviewkey, self._handle)
+
+    # Used by alternative constructors or any methods which return this type.
+    @classmethod
+    def _uniffi_make_instance(cls, handle):
+        # Lightly yucky way to bypass the usual __init__ logic
+        # and just create a new instance with the required handle.
+        inst = cls.__new__(cls)
+        inst._handle = handle
+        return inst
+    def scope(self, ) -> PqzAnonViewScope:
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonViewScope.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_scope,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    def shown(self, ) -> PqzAnonViewImport:
+        """
+        What the import shows, the `check` to compare with the exporting device among it.
+"""
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonViewImport.lift
+        _uniffi_error_converter = None
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_pqzanonviewkey_shown,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+
+
+
+
+
+class _UniffiFfiConverterTypePqzAnonViewKey:
+    @staticmethod
+    def lift(value: int) -> PqzAnonViewKey:
+        return PqzAnonViewKey._uniffi_make_instance(value)
+
+    @staticmethod
+    def check_lower(value: PqzAnonViewKey):
+        if not isinstance(value, PqzAnonViewKey):
+            raise TypeError("Expected PqzAnonViewKey instance, {} found".format(type(value).__name__))
+
+    @staticmethod
+    def lower(value: PqzAnonViewKey) -> ctypes.c_uint64:
+        return value._uniffi_clone_handle()
+
+    @classmethod
+    def read(cls, buf: _UniffiRustBuffer) -> PqzAnonViewKey:
+        ptr = buf.read_u64()
+        if ptr == 0:
+            raise InternalError("Raw handle value was null")
+        return cls.lift(ptr)
+
+    @classmethod
+    def write(cls, value: PqzAnonViewKey, buf: _UniffiRustBuffer):
+        buf.write_u64(cls.lower(value))
+
+class _UniffiFfiConverterOptionalTypePqzAnonViewKey(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonViewKey.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonViewKey.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonViewKey.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypeAnonReceive(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeAnonReceive.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeAnonReceive.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeAnonReceive.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterSequenceTypeAnonOwed(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypeAnonOwed.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypeAnonOwed.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypeAnonOwed.read(buf) for i in range(count)
+        ]
+
+class _UniffiFfiConverterOptionalTypeAnonReceived(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypeAnonReceived.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypeAnonReceived.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypeAnonReceived.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterOptionalTypePqzAnonCarrier(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        if value is not None:
+            _UniffiFfiConverterTypePqzAnonCarrier.check_lower(value)
+
+    @classmethod
+    def write(cls, value, buf):
+        if value is None:
+            buf.write_u8(0)
+            return
+
+        buf.write_u8(1)
+        _UniffiFfiConverterTypePqzAnonCarrier.write(value, buf)
+
+    @classmethod
+    def read(cls, buf):
+        flag = buf.read_u8()
+        if flag == 0:
+            return None
+        elif flag == 1:
+            return _UniffiFfiConverterTypePqzAnonCarrier.read(buf)
+        else:
+            raise InternalError("Unexpected flag byte for optional type")
+
+class _UniffiFfiConverterSequenceTypePqzAnonRelayer(_UniffiConverterRustBuffer):
+    @classmethod
+    def check_lower(cls, value):
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonRelayer.check_lower(item)
+
+    @classmethod
+    def write(cls, value, buf):
+        items = len(value)
+        buf.write_i32(items)
+        for item in value:
+            _UniffiFfiConverterTypePqzAnonRelayer.write(item, buf)
+
+    @classmethod
+    def read(cls, buf):
+        count = buf.read_i32()
+        if count < 0:
+            raise InternalError("Unexpected negative sequence length")
+
+        return [
+            _UniffiFfiConverterTypePqzAnonRelayer.read(buf) for i in range(count)
+        ]
+
 class _UniffiFfiConverterOptionalTypeTaxOpened(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -53280,79 +58592,6 @@ class _UniffiFfiConverterOptionalTypeZetherAnonViewKey(_UniffiConverterRustBuffe
         else:
             raise InternalError("Unexpected flag byte for optional type")
 
-class _UniffiFfiConverterOptionalTypeAnonReceive(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeAnonReceive.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeAnonReceive.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeAnonReceive.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
-class _UniffiFfiConverterSequenceTypeAnonOwed(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        for item in value:
-            _UniffiFfiConverterTypeAnonOwed.check_lower(item)
-
-    @classmethod
-    def write(cls, value, buf):
-        items = len(value)
-        buf.write_i32(items)
-        for item in value:
-            _UniffiFfiConverterTypeAnonOwed.write(item, buf)
-
-    @classmethod
-    def read(cls, buf):
-        count = buf.read_i32()
-        if count < 0:
-            raise InternalError("Unexpected negative sequence length")
-
-        return [
-            _UniffiFfiConverterTypeAnonOwed.read(buf) for i in range(count)
-        ]
-
-class _UniffiFfiConverterOptionalTypeAnonReceived(_UniffiConverterRustBuffer):
-    @classmethod
-    def check_lower(cls, value):
-        if value is not None:
-            _UniffiFfiConverterTypeAnonReceived.check_lower(value)
-
-    @classmethod
-    def write(cls, value, buf):
-        if value is None:
-            buf.write_u8(0)
-            return
-
-        buf.write_u8(1)
-        _UniffiFfiConverterTypeAnonReceived.write(value, buf)
-
-    @classmethod
-    def read(cls, buf):
-        flag = buf.read_u8()
-        if flag == 0:
-            return None
-        elif flag == 1:
-            return _UniffiFfiConverterTypeAnonReceived.read(buf)
-        else:
-            raise InternalError("Unexpected flag byte for optional type")
-
 class _UniffiFfiConverterSequenceTypeZetherPaymentAuditor(_UniffiConverterRustBuffer):
     @classmethod
     def check_lower(cls, value):
@@ -53382,6 +58621,117 @@ class ConfidentialProtocol(typing.Protocol):
     Zether and PQZ (spec §9).
 """
     
+    async def pqz_anon_audit_export(self, req: PqzAnonAuditRequest) -> bytes:
+        raise NotImplementedError
+    async def pqz_anon_audit_import(self, req: PqzAnonAuditRequest,exported: bytes) -> PqzAnonAudit:
+        raise NotImplementedError
+    async def pqz_anon_audit_scan(self, req: PqzAnonAuditRequest) -> PqzAnonAudit:
+        raise NotImplementedError
+    async def pqz_anon_availability(self, chain: str,token: str) -> PqzAnonAvailability:
+        raise NotImplementedError
+    async def pqz_anon_custody_attest(self, req: PqzAnonCustodyAttest,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonCustodyAttested:
+        raise NotImplementedError
+    async def pqz_anon_custody_check(self, req: PqzAnonCustodyCheck,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonCustody:
+        raise NotImplementedError
+    async def pqz_anon_dedications_confirm(self, req: AnonReceiveRequest,entries: typing.List[AnonDedication]) -> PqzAnonVersions:
+        raise NotImplementedError
+    async def pqz_anon_deposit_complete(self, req: PqzAnonScanRequest,deposit_no: int,valid_until_block: int,own_account: typing.Optional[str],own_link: typing.Optional[ConfirmPayerLink]) -> PqzAnonStepTwo:
+        raise NotImplementedError
+    async def pqz_anon_deposit_hidden(self, req: PqzAnonDepositHidden) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_deposit_hidden_propose(self, req: PqzAnonDepositHidden,told: bool,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonGroupDepositHidden:
+        raise NotImplementedError
+    async def pqz_anon_deposit_public(self, req: PqzAnonDepositPublic) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_deposit_public_propose(self, req: PqzAnonDepositPublic,told: bool,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonGroupDepositPublic:
+        raise NotImplementedError
+    async def pqz_anon_import_opening(self, req: PqzAnonScanRequest,opening: str) -> PqzAnonNote:
+        raise NotImplementedError
+    async def pqz_anon_link_proof(self, req: PqzAnonScanRequest,nullifier: str) -> PqzAnonLinkAgain:
+        raise NotImplementedError
+    async def pqz_anon_notes(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        raise NotImplementedError
+    async def pqz_anon_payee_terms(self, chain: str,token: str,payee: AnonPayee) -> AnonPayeeTerms:
+        raise NotImplementedError
+    async def pqz_anon_publish_kem(self, req: AnonReceiveRequest) -> AnonReceive:
+        raise NotImplementedError
+    async def pqz_anon_publish_request(self, req: AnonReceiveRequest) -> AnonReceive:
+        raise NotImplementedError
+    async def pqz_anon_published_request(self, chain: str,payee: str,token: str) -> str:
+        raise NotImplementedError
+    async def pqz_anon_ragequit(self, req: PqzAnonRagequit) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_ragequit_prove(self, req: PqzAnonRagequitProve) -> PqzAnonRagequitHandoff:
+        raise NotImplementedError
+    async def pqz_anon_ragequit_sign(self, req: PqzAnonRagequitSign) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_receive_next(self, req: AnonReceiveRequest,group: str) -> typing.Optional[AnonReceive]:
+        raise NotImplementedError
+    async def pqz_anon_receive_owed(self, req: AnonReceiveRequest) -> typing.List[AnonOwed]:
+        raise NotImplementedError
+    async def pqz_anon_receive_quote(self, plan: AnonReceive) -> typing.Optional[SubmitQuote]:
+        raise NotImplementedError
+    async def pqz_anon_receive_resume(self, req: AnonReceiveRequest,group: str) -> typing.Optional[AnonReceived]:
+        raise NotImplementedError
+    async def pqz_anon_receive_submit(self, plan: AnonReceive,quote: typing.Optional[SubmitQuote],terms: typing.List[AnonReceiveTerm]) -> AnonReceived:
+        raise NotImplementedError
+    async def pqz_anon_replay(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        raise NotImplementedError
+    async def pqz_anon_request(self, req: AnonReceiveRequest) -> AnonReceive:
+        raise NotImplementedError
+    async def pqz_anon_request_auth(self, req: PqzAnonScanRequest,handoff: PqzAnonHandoff) -> PqzAnonRequestAuth:
+        raise NotImplementedError
+    async def pqz_anon_resend_opening(self, req: PqzAnonScanRequest,at: PqzAnonNoteId) -> str:
+        raise NotImplementedError
+    async def pqz_anon_scan(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        raise NotImplementedError
+    async def pqz_anon_tax_confirm(self, scan: PqzAnonScanRequest,payment: str,payee: str,confirm: str) -> None:
+        raise NotImplementedError
+    async def pqz_anon_tax_continue(self, req: PqzAnonTaxContinue) -> PqzAnonTaxNext:
+        raise NotImplementedError
+    async def pqz_anon_tax_pay(self, review: PqzAnonTaxReview,one_deposit: bool) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_tax_reread(self, scan: PqzAnonScanRequest,payment: str,payee: str,fee_payee: typing.Optional[str]) -> PqzTaxReread:
+        raise NotImplementedError
+    async def pqz_anon_tax_review(self, req: PqzAnonTaxPay) -> PqzAnonTaxReview:
+        raise NotImplementedError
+    async def pqz_anon_versions(self, req: AnonReceiveRequest) -> PqzAnonVersions:
+        raise NotImplementedError
+    async def pqz_anon_view_dedications_confirm(self, view: PqzAnonViewKey,entries: typing.List[AnonDedication]) -> None:
+        raise NotImplementedError
+    async def pqz_anon_view_import_opening(self, view: PqzAnonViewKey,token: str,opening: str) -> PqzAnonNote:
+        raise NotImplementedError
+    async def pqz_anon_view_key_check_confirm(self, view: PqzAnonViewKey,check: str) -> None:
+        raise NotImplementedError
+    async def pqz_anon_view_key_export(self, scope: PqzAnonViewScope,_from: typing.Optional[PqzAnonViewKey],check: str) -> SecretBytes:
+        raise NotImplementedError
+    async def pqz_anon_view_key_import(self, bytes: SecretBytes,scope: PqzAnonViewScope,told: bool) -> PqzAnonViewKey:
+        raise NotImplementedError
+    def pqz_anon_view_key_import_notice(self, scope: PqzAnonViewScope) -> str:
+        """
+        The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+"""
+        raise NotImplementedError
+    async def pqz_anon_view_key_terms(self, scope: PqzAnonViewScope,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonViewExport:
+        raise NotImplementedError
+    async def pqz_anon_view_notes(self, view: PqzAnonViewKey,token: str) -> PqzAnonNotes:
+        raise NotImplementedError
+    async def pqz_anon_view_request(self, view: PqzAnonViewKey,token: str,version: int,k: typing.Optional[int],hidden_payout: bool) -> str:
+        raise NotImplementedError
+    async def pqz_anon_view_scan(self, view: PqzAnonViewKey,token: str,asp: typing.Optional[PqzAnonAspLists]) -> PqzAnonNotes:
+        raise NotImplementedError
+    async def pqz_anon_withdraw(self, req: PqzAnonWithdraw) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_withdraw_next(self, op: str,by: typing.Optional[PqzAnonCarrier]) -> Prepared:
+        raise NotImplementedError
+    async def pqz_anon_withdraw_owed(self, req: PqzAnonScanRequest,nullifier: str,by: PqzAnonOwedBy,valid_blocks: int) -> PqzAnonOwed:
+        raise NotImplementedError
+    async def pqz_anon_withdraw_relayers(self, req: PqzAnonScanRequest,hidden: bool) -> typing.List[PqzAnonRelayer]:
+        raise NotImplementedError
+    async def pqz_anon_withdraw_state(self, op: str) -> PqzAnonWithdrawState:
+        raise NotImplementedError
+    async def pqz_audit_read(self, r: PqzAuditReadRequest) -> PqzAuditRead:
+        raise NotImplementedError
     async def pqz_balance(self, r: PqzBalanceRequest) -> PqzBalance:
         raise NotImplementedError
     async def pqz_balance_all(self, r: PqzBalanceRequest) -> PqzBalanceAll:
@@ -53594,6 +58944,1084 @@ class Confidential(ConfidentialProtocol):
         inst = cls.__new__(cls)
         inst._handle = handle
         return inst
+    async def pqz_anon_audit_export(self, req: PqzAnonAuditRequest) -> bytes:
+        
+        _UniffiFfiConverterTypePqzAnonAuditRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonAuditRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterBytes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_export(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_audit_import(self, req: PqzAnonAuditRequest,exported: bytes) -> PqzAnonAudit:
+        
+        _UniffiFfiConverterTypePqzAnonAuditRequest.check_lower(req)
+
+        _UniffiFfiConverterBytes.check_lower(exported)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonAuditRequest.lower(req),
+            _UniffiFfiConverterBytes.lower(exported),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonAudit.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_import(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_audit_scan(self, req: PqzAnonAuditRequest) -> PqzAnonAudit:
+        
+        _UniffiFfiConverterTypePqzAnonAuditRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonAuditRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonAudit.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_audit_scan(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_availability(self, chain: str,token: str) -> PqzAnonAvailability:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonAvailability.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_availability(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_custody_attest(self, req: PqzAnonCustodyAttest,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonCustodyAttested:
+        
+        _UniffiFfiConverterTypePqzAnonCustodyAttest.check_lower(req)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonCustodyAttest.lower(req),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonCustodyAttested.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_attest(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_custody_check(self, req: PqzAnonCustodyCheck,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonCustody:
+        
+        _UniffiFfiConverterTypePqzAnonCustodyCheck.check_lower(req)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonCustodyCheck.lower(req),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonCustody.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_custody_check(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_dedications_confirm(self, req: AnonReceiveRequest,entries: typing.List[AnonDedication]) -> PqzAnonVersions:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+
+        _UniffiFfiConverterSequenceTypeAnonDedication.check_lower(entries)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+            _UniffiFfiConverterSequenceTypeAnonDedication.lower(entries),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonVersions.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_dedications_confirm(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_deposit_complete(self, req: PqzAnonScanRequest,deposit_no: int,valid_until_block: int,own_account: typing.Optional[str],own_link: typing.Optional[ConfirmPayerLink]) -> PqzAnonStepTwo:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterUInt64.check_lower(deposit_no)
+
+        _UniffiFfiConverterUInt64.check_lower(valid_until_block)
+
+        _UniffiFfiConverterOptionalString.check_lower(own_account)
+
+        _UniffiFfiConverterOptionalTypeConfirmPayerLink.check_lower(own_link)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterUInt64.lower(deposit_no),
+            _UniffiFfiConverterUInt64.lower(valid_until_block),
+            _UniffiFfiConverterOptionalString.lower(own_account),
+            _UniffiFfiConverterOptionalTypeConfirmPayerLink.lower(own_link),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonStepTwo.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_complete(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_deposit_hidden(self, req: PqzAnonDepositHidden) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonDepositHidden.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonDepositHidden.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_deposit_hidden_propose(self, req: PqzAnonDepositHidden,told: bool,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonGroupDepositHidden:
+        
+        _UniffiFfiConverterTypePqzAnonDepositHidden.check_lower(req)
+
+        _UniffiFfiConverterBoolean.check_lower(told)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonDepositHidden.lower(req),
+            _UniffiFfiConverterBoolean.lower(told),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonGroupDepositHidden.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_hidden_propose(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_deposit_public(self, req: PqzAnonDepositPublic) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonDepositPublic.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonDepositPublic.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_deposit_public_propose(self, req: PqzAnonDepositPublic,told: bool,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonGroupDepositPublic:
+        
+        _UniffiFfiConverterTypePqzAnonDepositPublic.check_lower(req)
+
+        _UniffiFfiConverterBoolean.check_lower(told)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonDepositPublic.lower(req),
+            _UniffiFfiConverterBoolean.lower(told),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonGroupDepositPublic.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_deposit_public_propose(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_import_opening(self, req: PqzAnonScanRequest,opening: str) -> PqzAnonNote:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterString.check_lower(opening)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterString.lower(opening),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNote.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_import_opening(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_link_proof(self, req: PqzAnonScanRequest,nullifier: str) -> PqzAnonLinkAgain:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterString.check_lower(nullifier)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterString.lower(nullifier),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonLinkAgain.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_link_proof(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_notes(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNotes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_notes(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_payee_terms(self, chain: str,token: str,payee: AnonPayee) -> AnonPayeeTerms:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterTypeAnonPayee.check_lower(payee)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterTypeAnonPayee.lower(payee),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonPayeeTerms.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_payee_terms(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_publish_kem(self, req: AnonReceiveRequest) -> AnonReceive:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonReceive.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_kem(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_publish_request(self, req: AnonReceiveRequest) -> AnonReceive:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonReceive.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_publish_request(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_published_request(self, chain: str,payee: str,token: str) -> str:
+        
+        _UniffiFfiConverterString.check_lower(chain)
+
+        _UniffiFfiConverterString.check_lower(payee)
+
+        _UniffiFfiConverterString.check_lower(token)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(chain),
+            _UniffiFfiConverterString.lower(payee),
+            _UniffiFfiConverterString.lower(token),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_published_request(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_ragequit(self, req: PqzAnonRagequit) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonRagequit.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonRagequit.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_ragequit_prove(self, req: PqzAnonRagequitProve) -> PqzAnonRagequitHandoff:
+        
+        _UniffiFfiConverterTypePqzAnonRagequitProve.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonRagequitProve.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonRagequitHandoff.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_prove(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_ragequit_sign(self, req: PqzAnonRagequitSign) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonRagequitSign.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonRagequitSign.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_ragequit_sign(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_receive_next(self, req: AnonReceiveRequest,group: str) -> typing.Optional[AnonReceive]:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+
+        _UniffiFfiConverterString.check_lower(group)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+            _UniffiFfiConverterString.lower(group),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeAnonReceive.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_next(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_receive_owed(self, req: AnonReceiveRequest) -> typing.List[AnonOwed]:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypeAnonOwed.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_owed(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_receive_quote(self, plan: AnonReceive) -> typing.Optional[SubmitQuote]:
+        
+        _UniffiFfiConverterTypeAnonReceive.check_lower(plan)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceive.lower(plan),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeSubmitQuote.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_quote(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_receive_resume(self, req: AnonReceiveRequest,group: str) -> typing.Optional[AnonReceived]:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+
+        _UniffiFfiConverterString.check_lower(group)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+            _UniffiFfiConverterString.lower(group),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterOptionalTypeAnonReceived.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_resume(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_receive_submit(self, plan: AnonReceive,quote: typing.Optional[SubmitQuote],terms: typing.List[AnonReceiveTerm]) -> AnonReceived:
+        
+        _UniffiFfiConverterTypeAnonReceive.check_lower(plan)
+
+        _UniffiFfiConverterOptionalTypeSubmitQuote.check_lower(quote)
+
+        _UniffiFfiConverterSequenceTypeAnonReceiveTerm.check_lower(terms)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceive.lower(plan),
+            _UniffiFfiConverterOptionalTypeSubmitQuote.lower(quote),
+            _UniffiFfiConverterSequenceTypeAnonReceiveTerm.lower(terms),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonReceived.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_receive_submit(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_replay(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNotes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_replay(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_request(self, req: AnonReceiveRequest) -> AnonReceive:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeAnonReceive.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_request_auth(self, req: PqzAnonScanRequest,handoff: PqzAnonHandoff) -> PqzAnonRequestAuth:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterTypePqzAnonHandoff.check_lower(handoff)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterTypePqzAnonHandoff.lower(handoff),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonRequestAuth.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_request_auth(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_resend_opening(self, req: PqzAnonScanRequest,at: PqzAnonNoteId) -> str:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterTypePqzAnonNoteId.check_lower(at)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterTypePqzAnonNoteId.lower(at),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_resend_opening(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_scan(self, req: PqzAnonScanRequest) -> PqzAnonNotes:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNotes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_scan(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_tax_confirm(self, scan: PqzAnonScanRequest,payment: str,payee: str,confirm: str) -> None:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(scan)
+
+        _UniffiFfiConverterString.check_lower(payment)
+
+        _UniffiFfiConverterString.check_lower(payee)
+
+        _UniffiFfiConverterString.check_lower(confirm)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(scan),
+            _UniffiFfiConverterString.lower(payment),
+            _UniffiFfiConverterString.lower(payee),
+            _UniffiFfiConverterString.lower(confirm),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_confirm(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_tax_continue(self, req: PqzAnonTaxContinue) -> PqzAnonTaxNext:
+        
+        _UniffiFfiConverterTypePqzAnonTaxContinue.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonTaxContinue.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonTaxNext.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_continue(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_tax_pay(self, review: PqzAnonTaxReview,one_deposit: bool) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonTaxReview.check_lower(review)
+
+        _UniffiFfiConverterBoolean.check_lower(one_deposit)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonTaxReview.lower(review),
+            _UniffiFfiConverterBoolean.lower(one_deposit),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_pay(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_tax_reread(self, scan: PqzAnonScanRequest,payment: str,payee: str,fee_payee: typing.Optional[str]) -> PqzTaxReread:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(scan)
+
+        _UniffiFfiConverterString.check_lower(payment)
+
+        _UniffiFfiConverterString.check_lower(payee)
+
+        _UniffiFfiConverterOptionalString.check_lower(fee_payee)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(scan),
+            _UniffiFfiConverterString.lower(payment),
+            _UniffiFfiConverterString.lower(payee),
+            _UniffiFfiConverterOptionalString.lower(fee_payee),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzTaxReread.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_reread(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_tax_review(self, req: PqzAnonTaxPay) -> PqzAnonTaxReview:
+        
+        _UniffiFfiConverterTypePqzAnonTaxPay.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonTaxPay.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonTaxReview.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_tax_review(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_versions(self, req: AnonReceiveRequest) -> PqzAnonVersions:
+        
+        _UniffiFfiConverterTypeAnonReceiveRequest.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeAnonReceiveRequest.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonVersions.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_versions(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_dedications_confirm(self, view: PqzAnonViewKey,entries: typing.List[AnonDedication]) -> None:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterSequenceTypeAnonDedication.check_lower(entries)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterSequenceTypeAnonDedication.lower(entries),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_dedications_confirm(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_import_opening(self, view: PqzAnonViewKey,token: str,opening: str) -> PqzAnonNote:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterString.check_lower(opening)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterString.lower(opening),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNote.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_import_opening(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_key_check_confirm(self, view: PqzAnonViewKey,check: str) -> None:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterString.check_lower(check)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterString.lower(check),
+        )
+        _uniffi_lift_return = lambda val: None
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_check_confirm(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_void,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_void,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_key_export(self, scope: PqzAnonViewScope,_from: typing.Optional[PqzAnonViewKey],check: str) -> SecretBytes:
+        
+        _UniffiFfiConverterTypePqzAnonViewScope.check_lower(scope)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+
+        _UniffiFfiConverterString.check_lower(check)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewScope.lower(scope),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+            _UniffiFfiConverterString.lower(check),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypeSecretBytes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_export(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_key_import(self, bytes: SecretBytes,scope: PqzAnonViewScope,told: bool) -> PqzAnonViewKey:
+        
+        _UniffiFfiConverterTypeSecretBytes.check_lower(bytes)
+
+        _UniffiFfiConverterTypePqzAnonViewScope.check_lower(scope)
+
+        _UniffiFfiConverterBoolean.check_lower(told)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypeSecretBytes.lower(bytes),
+            _UniffiFfiConverterTypePqzAnonViewScope.lower(scope),
+            _UniffiFfiConverterBoolean.lower(told),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonViewKey.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    def pqz_anon_view_key_import_notice(self, scope: PqzAnonViewScope) -> str:
+        """
+        The notice to show before an import of `scope`'s view key: the nodes learn which UA this device watches. Asks nothing.
+"""
+        
+        _UniffiFfiConverterTypePqzAnonViewScope.check_lower(scope)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewScope.lower(scope),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        _uniffi_ffi_result = _uniffi_rust_call_with_error(
+            _uniffi_error_converter,
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_import_notice,
+            *_uniffi_lowered_args,
+        )
+        return _uniffi_lift_return(_uniffi_ffi_result)
+    async def pqz_anon_view_key_terms(self, scope: PqzAnonViewScope,_from: typing.Optional[PqzAnonViewKey]) -> PqzAnonViewExport:
+        
+        _UniffiFfiConverterTypePqzAnonViewScope.check_lower(scope)
+
+        _UniffiFfiConverterOptionalTypePqzAnonViewKey.check_lower(_from)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewScope.lower(scope),
+            _UniffiFfiConverterOptionalTypePqzAnonViewKey.lower(_from),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonViewExport.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_key_terms(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_notes(self, view: PqzAnonViewKey,token: str) -> PqzAnonNotes:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterString.check_lower(token)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterString.lower(token),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNotes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_notes(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_request(self, view: PqzAnonViewKey,token: str,version: int,k: typing.Optional[int],hidden_payout: bool) -> str:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterUInt64.check_lower(version)
+
+        _UniffiFfiConverterOptionalUInt32.check_lower(k)
+
+        _UniffiFfiConverterBoolean.check_lower(hidden_payout)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterUInt64.lower(version),
+            _UniffiFfiConverterOptionalUInt32.lower(k),
+            _UniffiFfiConverterBoolean.lower(hidden_payout),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterString.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_request(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_view_scan(self, view: PqzAnonViewKey,token: str,asp: typing.Optional[PqzAnonAspLists]) -> PqzAnonNotes:
+        
+        _UniffiFfiConverterTypePqzAnonViewKey.check_lower(view)
+
+        _UniffiFfiConverterString.check_lower(token)
+
+        _UniffiFfiConverterOptionalTypePqzAnonAspLists.check_lower(asp)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonViewKey.lower(view),
+            _UniffiFfiConverterString.lower(token),
+            _UniffiFfiConverterOptionalTypePqzAnonAspLists.lower(asp),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonNotes.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_view_scan(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_withdraw(self, req: PqzAnonWithdraw) -> Prepared:
+        
+        _UniffiFfiConverterTypePqzAnonWithdraw.check_lower(req)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonWithdraw.lower(req),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_withdraw_next(self, op: str,by: typing.Optional[PqzAnonCarrier]) -> Prepared:
+        
+        _UniffiFfiConverterString.check_lower(op)
+
+        _UniffiFfiConverterOptionalTypePqzAnonCarrier.check_lower(by)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+            _UniffiFfiConverterOptionalTypePqzAnonCarrier.lower(by),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePrepared.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_next(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_u64,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_u64,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_withdraw_owed(self, req: PqzAnonScanRequest,nullifier: str,by: PqzAnonOwedBy,valid_blocks: int) -> PqzAnonOwed:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterString.check_lower(nullifier)
+
+        _UniffiFfiConverterTypePqzAnonOwedBy.check_lower(by)
+
+        _UniffiFfiConverterUInt64.check_lower(valid_blocks)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterString.lower(nullifier),
+            _UniffiFfiConverterTypePqzAnonOwedBy.lower(by),
+            _UniffiFfiConverterUInt64.lower(valid_blocks),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonOwed.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_owed(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_withdraw_relayers(self, req: PqzAnonScanRequest,hidden: bool) -> typing.List[PqzAnonRelayer]:
+        
+        _UniffiFfiConverterTypePqzAnonScanRequest.check_lower(req)
+
+        _UniffiFfiConverterBoolean.check_lower(hidden)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAnonScanRequest.lower(req),
+            _UniffiFfiConverterBoolean.lower(hidden),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterSequenceTypePqzAnonRelayer.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_relayers(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_anon_withdraw_state(self, op: str) -> PqzAnonWithdrawState:
+        
+        _UniffiFfiConverterString.check_lower(op)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterString.lower(op),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAnonWithdrawState.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_anon_withdraw_state(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
+    async def pqz_audit_read(self, r: PqzAuditReadRequest) -> PqzAuditRead:
+        
+        _UniffiFfiConverterTypePqzAuditReadRequest.check_lower(r)
+        _uniffi_lowered_args = (
+            self._uniffi_clone_handle(),
+            _UniffiFfiConverterTypePqzAuditReadRequest.lower(r),
+        )
+        _uniffi_lift_return = _UniffiFfiConverterTypePqzAuditRead.lift
+        _uniffi_error_converter = _UniffiFfiConverterTypeSdkError
+        return await _uniffi_rust_call_async(
+            _UniffiLib.uniffi_scaas_sdk_fn_method_confidential_pqz_audit_read(*_uniffi_lowered_args),
+            _UniffiLib.ffi_scaas_sdk_rust_future_poll_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_complete_rust_buffer,
+            _UniffiLib.ffi_scaas_sdk_rust_future_free_rust_buffer,
+            _uniffi_lift_return,
+            _uniffi_error_converter,
+        )
     async def pqz_balance(self, r: PqzBalanceRequest) -> PqzBalance:
         
         _UniffiFfiConverterTypePqzBalanceRequest.check_lower(r)
@@ -57648,71 +64076,6 @@ class _UniffiFfiConverterTypeOp:
         buf.write_u64(cls.lower(value))
 
 
-class PqzAnonViewKeyProtocol(typing.Protocol):
-    """
-    An imported view handle (opaque, of this process).
-"""
-    
-    pass
-
-class PqzAnonViewKey(PqzAnonViewKeyProtocol):
-    """
-    An imported view handle (opaque, of this process).
-"""
-    
-    _handle: ctypes.c_uint64
-    
-    def __init__(self, *args, **kwargs):
-        raise ValueError("This class has no default constructor")
-
-    def __del__(self):
-        # In case of partial initialization of instances.
-        handle = getattr(self, "_handle", None)
-        if handle is not None:
-            _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_free_pqzanonviewkey, handle)
-
-    def _uniffi_clone_handle(self):
-        return _uniffi_rust_call(_UniffiLib.uniffi_scaas_sdk_fn_clone_pqzanonviewkey, self._handle)
-
-    # Used by alternative constructors or any methods which return this type.
-    @classmethod
-    def _uniffi_make_instance(cls, handle):
-        # Lightly yucky way to bypass the usual __init__ logic
-        # and just create a new instance with the required handle.
-        inst = cls.__new__(cls)
-        inst._handle = handle
-        return inst
-
-
-
-
-
-class _UniffiFfiConverterTypePqzAnonViewKey:
-    @staticmethod
-    def lift(value: int) -> PqzAnonViewKey:
-        return PqzAnonViewKey._uniffi_make_instance(value)
-
-    @staticmethod
-    def check_lower(value: PqzAnonViewKey):
-        if not isinstance(value, PqzAnonViewKey):
-            raise TypeError("Expected PqzAnonViewKey instance, {} found".format(type(value).__name__))
-
-    @staticmethod
-    def lower(value: PqzAnonViewKey) -> ctypes.c_uint64:
-        return value._uniffi_clone_handle()
-
-    @classmethod
-    def read(cls, buf: _UniffiRustBuffer) -> PqzAnonViewKey:
-        ptr = buf.read_u64()
-        if ptr == 0:
-            raise InternalError("Raw handle value was null")
-        return cls.lift(ptr)
-
-    @classmethod
-    def write(cls, value: PqzAnonViewKey, buf: _UniffiRustBuffer):
-        buf.write_u64(cls.lower(value))
-
-
 class ProfileKeychain():
     """
     The app's keychain (spec §11; `scaas-profile`'s `ProfileKeychain`): the store's anchors, the `protected` marker and the
@@ -61215,23 +67578,35 @@ __all__ = [
     "SubmitPath",
     "SdkError",
     "PayBody",
+    "Basis",
+    "InFlight",
+    "OpState",
+    "PqzAuditPaid",
     "PqzAnonAuditAmount",
     "PqzAnonAuditLink",
+    "PqzAnonCustodian",
+    "AnonPayee",
+    "PqzAnonOwnSteps",
+    "PqzAnonCustodyRecord",
     "PqzAnonNoteId",
     "PqzAnonAmount",
     "PqzAnonNoteState",
     "PqzAnonApart",
     "PqzAnonExit",
     "PqzAnonOwes",
+    "TaxSentReference",
+    "PqzAnonOwedBy",
+    "PqzTaxPay",
+    "PqzTaxSeal",
+    "PqzAnonCarrier",
     "PqzAnonVersionUse",
     "PqzAnonTier",
+    "PqzAnonPayout",
+    "PqzAuditEntry",
     "PqzUnread",
     "PqzTaxRole",
     "PqzReceivedFrom",
-    "PqzTaxPay",
-    "PqzTaxSeal",
     "TaxFitOffer",
-    "TaxSentReference",
     "PublicWrapWarning",
     "NotPossible",
     "NotNow",
@@ -61241,16 +67616,12 @@ __all__ = [
     "Presence",
     "TaxDifference",
     "TaxKnown",
-    "Basis",
-    "InFlight",
-    "OpState",
     "ZetherAnonAuditLegAmount",
     "ZetherAnonAuditAmount",
     "ZetherAnonAuditLink",
     "ZetherAnonAmount",
     "ZetherAnonCustodian",
     "ZetherAnonCustodyRecord",
-    "AnonPayee",
     "ZetherAuditorChoice",
     "ZetherAnonNoteState",
     "ZetherAnonExit",
@@ -61279,6 +67650,11 @@ __all__ = [
     "ExportTarget",
     "HolderKind",
     "ImportSource",
+    "PqzAnonLinkAgain",
+    "PqzAnonOwedExit",
+    "PqzAnonOwed",
+    "PqzAnonStepTwo",
+    "PqzAnonTaxNext",
     "ProfilePart",
     "ProfileUnlock",
     "SmartCall",
@@ -61414,24 +67790,57 @@ __all__ = [
     "PqzAccountOp",
     "PqzAnonAskedSigner",
     "PqzAnonAspLists",
+    "PqzAnonAttempt",
+    "PqzAuditLeg",
+    "PqzAuditTax",
     "PqzAnonAuditDeposit",
     "PqzAnonAuditSpend",
     "PqzAnonAudit",
     "PqzAnonAuditRequest",
+    "PqzAnonAvailability",
+    "PqzAnonCustody",
+    "PqzAnonDelivery",
+    "PqzAnonGroupDepositPublic",
+    "PqzAnonCustodyAttestation",
+    "PqzAnonDepositPublic",
+    "PqzAnonGroupDepositHidden",
+    "PqzAnonDepositHidden",
+    "PqzAnonCustodyAttest",
+    "PqzAnonCustodyAttested",
+    "PqzAnonCustodyCheck",
+    "PqzAnonExclude",
     "PqzAnonHandoff",
+    "PqzTaxSentAmounts",
+    "PqzAnonTaxPaid",
     "PqzAnonSpend",
     "PqzAnonNote",
     "PqzAnonNotes",
-    "PqzAnonRequestAuth",
+    "PqzAnonPostAspRoot",
     "PqzAnonScanRequest",
+    "PqzAnonRagequit",
+    "PqzAnonRagequitHandoff",
+    "PqzAnonRagequitTerms",
+    "PqzAnonRagequitProve",
+    "PqzAnonRagequitSign",
+    "PqzAnonRelayer",
+    "PqzAnonRequestAuth",
+    "PqzHiddenFee",
+    "PqzTaxReference",
+    "PqzAnonTaxTerms",
+    "PqzAnonTaxContinue",
+    "PqzAnonTaxPay",
     "PqzAnonVersion",
+    "PqzAnonVersions",
     "PqzAnonViewExport",
     "PqzAnonViewImport",
     "PqzAnonViewScope",
+    "PqzAnonWithdraw",
+    "PqzAnonWithdrawState",
+    "PqzAuditRead",
+    "PqzAuditReadRequest",
     "PqzBalance",
     "PqzBalanceAll",
     "PqzBalanceRequest",
-    "PqzHiddenFee",
     "PqzLeg",
     "PqzShieldPayer",
     "PqzReceivedTax",
@@ -61440,7 +67849,6 @@ __all__ = [
     "PqzReceivedRequest",
     "PqzShield",
     "PqzTaxChange",
-    "PqzTaxReference",
     "PqzTaxPayment",
     "TaxLanding",
     "TaxReceived",
@@ -61448,7 +67856,6 @@ __all__ = [
     "PqzTaxReread",
     "TaxFit",
     "PqzTaxReview",
-    "PqzTaxSentAmounts",
     "PqzTaxSentPayment",
     "PqzTaxSent",
     "PqzTaxSentRequest",
@@ -61692,6 +68099,10 @@ __all__ = [
     "SeedBackupProtocol",
     "Prepared",
     "PreparedProtocol",
+    "PqzAnonLinkReview",
+    "PqzAnonLinkReviewProtocol",
+    "PqzAnonTaxReview",
+    "PqzAnonTaxReviewProtocol",
     "UnsignedRegistration",
     "UnsignedRegistrationProtocol",
     "Account",
@@ -61700,6 +68111,8 @@ __all__ = [
     "AdminProtocol",
     "AnonReceive",
     "AnonReceiveProtocol",
+    "PqzAnonViewKey",
+    "PqzAnonViewKeyProtocol",
     "ZetherAnonViewKey",
     "ZetherAnonViewKeyProtocol",
     "Confidential",
@@ -61716,8 +68129,6 @@ __all__ = [
     "ImportReviewProtocol",
     "Op",
     "OpProtocol",
-    "PqzAnonViewKey",
-    "PqzAnonViewKeyProtocol",
     "ProfileKeychainImpl",
     "ProfileKeychain",
     "Subscription",

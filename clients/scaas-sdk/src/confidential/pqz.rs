@@ -53,6 +53,8 @@ const REG_PQZ_VERSIONS_SLOT: u64 = 17;
 /// the records an `OFFCHAIN` token reads (`PqzCore._keyOf`).
 const REG_SCOPED_KEY_SLOT: u64 = 20;
 const REG_SCOPED_VERSIONS_SLOT: u64 = 24;
+/// `scopedOpenKem[ua][scope][v]`: the pointer to a scoped record's opening KEM key.
+const REG_SCOPED_OPEN_KEM_SLOT: u64 = 23;
 /// `PqzCore.INLINE_MAX`, `INLINE_MAX_PQZH` (op 7 of a PQZH token): the facade's window (CTR-PQZ-0006).
 const INLINE_MAX: u64 = 16;
 const INLINE_MAX_PQZH: u64 = 10;
@@ -61,10 +63,10 @@ const MAT: u64 = 1;
 
 /// `STATE_LAYOUT`'s `(slot, inner, byte, width)` of `label`.
 fn lay(label: &str) -> (u64, u64, usize, usize) {
-    STATE_LAYOUT
-        .iter()
-        .find(|r| r.0 == label)
-        .map_or((0, 0, 0, 0), |r| (r.1, r.2, r.3, r.4))
+    let row = STATE_LAYOUT.iter().find(|r| r.0 == label);
+    // a label the table renamed would read slot 0
+    debug_assert!(row.is_some(), "no field {label}");
+    row.map_or((0, 0, 0, 0), |r| (r.1, r.2, r.3, r.4))
 }
 
 /// The namespace slot of `label`.
@@ -115,15 +117,26 @@ fn window_end(s0: &W, s1: &W, op7_pqzh: bool) -> (u64, u64) {
     (rolled, count.min(rolled.saturating_add(inline.min(room))))
 }
 
+/// The scope of an `OFFCHAIN` token's PQZ keys, as a word: the token, or 0.
+fn scope_of(slot0: &W, token: &Address) -> W {
+    match field(slot0, "pqzOwnKey") {
+        1 => super::words::pad(&token.into_array()),
+        _ => [0; 32],
+    }
+}
+
+/// Where the pointer to `ua`'s opening KEM key of `version` stands, on an `OFFCHAIN` token.
+pub(super) fn open_kem_slot(slot0: &W, token: &Address, ua: &W, version: u64) -> W {
+    let of = map_slot(ua, &be(REG_SCOPED_OPEN_KEM_SLOT));
+    map_slot(&be(version), &map_slot(&scope_of(slot0, token), &of))
+}
+
 /// The registry maps of `ua`'s key records and versions word under the token's key class (`PqzCore._keyOf`, slot 0
 /// `pqzVerifyMode`, `pqzOwnKey`): `PRECOMPILE` the registry key (`pqzKey`, `pqzVersions`), `OFFCHAIN` the scoped record of
 /// scope 0 (`offchain-shared`) or of the token (`offchain-token`). The record of version `v` is `map_slot(be(v), keys)`.
 pub(super) fn key_maps(slot0: &W, token: &Address, ua: &W) -> (W, W) {
     if field(slot0, "pqzVerifyMode") == 1 {
-        let mut scope = [0u8; 32];
-        if field(slot0, "pqzOwnKey") == 1 {
-            scope[12..].copy_from_slice(token.as_slice());
-        }
+        let scope = scope_of(slot0, token);
         (
             map_slot(&scope, &map_slot(ua, &be(REG_SCOPED_KEY_SLOT))),
             map_slot(&scope, &map_slot(ua, &be(REG_SCOPED_VERSIONS_SLOT))),

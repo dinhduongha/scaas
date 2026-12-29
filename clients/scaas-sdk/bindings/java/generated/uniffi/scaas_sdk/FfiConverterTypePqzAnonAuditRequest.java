@@ -10,7 +10,8 @@ public enum FfiConverterTypePqzAnonAuditRequest implements FfiConverterRustBuffe
       FfiConverterTypeKeyRef.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
       FfiConverterString.INSTANCE.read(buf),
-      FfiConverterLong.INSTANCE.read(buf)
+      FfiConverterLong.INSTANCE.read(buf),
+      FfiConverterBoolean.INSTANCE.read(buf)
     );
   }
 
@@ -20,7 +21,8 @@ public enum FfiConverterTypePqzAnonAuditRequest implements FfiConverterRustBuffe
             FfiConverterTypeKeyRef.INSTANCE.allocationSize(value.signer()) +
             FfiConverterString.INSTANCE.allocationSize(value.chain()) +
             FfiConverterString.INSTANCE.allocationSize(value.token()) +
-            FfiConverterLong.INSTANCE.allocationSize(value.fromBlock())
+            FfiConverterLong.INSTANCE.allocationSize(value.fromBlock()) +
+            FfiConverterBoolean.INSTANCE.allocationSize(value.acceptTokenKeyExposure())
       );
   }
 
@@ -30,6 +32,7 @@ public enum FfiConverterTypePqzAnonAuditRequest implements FfiConverterRustBuffe
       FfiConverterString.INSTANCE.write(value.chain(), buf);
       FfiConverterString.INSTANCE.write(value.token(), buf);
       FfiConverterLong.INSTANCE.write(value.fromBlock(), buf);
+      FfiConverterBoolean.INSTANCE.write(value.acceptTokenKeyExposure(), buf);
   }
 }
 

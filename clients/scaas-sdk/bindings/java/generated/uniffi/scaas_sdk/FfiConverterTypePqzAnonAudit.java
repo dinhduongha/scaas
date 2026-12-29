@@ -9,7 +9,8 @@ public enum FfiConverterTypePqzAnonAudit implements FfiConverterRustBuffer<PqzAn
     return new PqzAnonAudit(
       FfiConverterLong.INSTANCE.read(buf),
       FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.read(buf),
-      FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.read(buf)
+      FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.read(buf),
+      FfiConverterOptionalString.INSTANCE.read(buf)
     );
   }
 
@@ -18,7 +19,8 @@ public enum FfiConverterTypePqzAnonAudit implements FfiConverterRustBuffer<PqzAn
       return (
             FfiConverterLong.INSTANCE.allocationSize(value.block()) +
             FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.allocationSize(value.deposits()) +
-            FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.allocationSize(value.spends())
+            FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.allocationSize(value.spends()) +
+            FfiConverterOptionalString.INSTANCE.allocationSize(value.keyExposure())
       );
   }
 
@@ -27,6 +29,7 @@ public enum FfiConverterTypePqzAnonAudit implements FfiConverterRustBuffer<PqzAn
       FfiConverterLong.INSTANCE.write(value.block(), buf);
       FfiConverterSequenceTypePqzAnonAuditDeposit.INSTANCE.write(value.deposits(), buf);
       FfiConverterSequenceTypePqzAnonAuditSpend.INSTANCE.write(value.spends(), buf);
+      FfiConverterOptionalString.INSTANCE.write(value.keyExposure(), buf);
   }
 }
 

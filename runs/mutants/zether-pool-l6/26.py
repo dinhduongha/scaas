@@ -20,7 +20,20 @@ TASKS["26"] = [
     ),
     (
         "own-account-after-none",
-        [(_DOOR, '    kind == "pqz"\n}', '    kind == "pqz" || kind == "zether"\n}')],
+        [
+            # the PQZ pool's Task 27 made one rule of both pools: the row of the same name in its list, by this pool's test
+            (
+                f"{SDK}/src/op/quote.rs",
+                "                let payer = match path {\n                    SubmitPath::Gateway | SubmitPath::Auto { .. }\n",
+                "                let payer = match path {\n"
+                "                    SubmitPath::Auto { payer: Some(p) }\n"
+                "                        if matches!(at, Some(Err(SdkError::SubmitPathNone))) =>\n"
+                "                    {\n"
+                "                        p\n"
+                "                    }\n"
+                "                    SubmitPath::Gateway | SubmitPath::Auto { .. }\n",
+            )
+        ],
         sdk_test("--lib op::tests::pool_door_tests::ragequit_with_no_listing_gateway -- --exact", POOL),
         "`Auto` takes no payer's path",
     ),

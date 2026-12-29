@@ -15,7 +15,7 @@ use serde_json::json;
 pub const V: u64 = 1000;
 
 /// What a wallet would have to be told to read again.
-const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
+pub const REREADS: [&str; 5] = ["replay", "reread", "read again", "scan again", "rescan"];
 
 pub fn scan_req(w: &World, token: &str) -> String {
     json!({"seed": w.seed, "ua": hex(&ua(P256)), "chain": "local", "token": token}).to_string()
@@ -68,6 +68,56 @@ pub fn keep(w: &World, name: &str) {
 /// `w` on the user profile kept under `name`.
 pub fn back(w: &mut World, name: &str) {
     w.base[2] = w.dir.join(name).to_str().unwrap().into();
+}
+
+/// The files of the directory `d`: their paths and lengths.
+pub fn stored(d: &std::path::Path) -> Vec<(String, u64)> {
+    let mut all = vec![];
+    for e in std::fs::read_dir(d).unwrap() {
+        let e = e.unwrap();
+        match e.metadata().unwrap() {
+            m if m.is_dir() => all.extend(stored(&e.path())),
+            m => all.push((e.path().to_string_lossy().into_owned(), m.len())),
+        }
+    }
+    all.sort();
+    all
+}
+
+/// The length of the user profile's export, and what its preview lists.
+pub fn export(w: &World, name: &str) -> (u64, String) {
+    let file = w.dir.join(format!("{name}.scaasx"));
+    let (x, dd) = (file.to_str().unwrap(), w.base[2].as_str());
+    let make = [
+        "--data-dir",
+        dd,
+        "--profile-passphrase-fd",
+        "3",
+        "profile",
+        "export",
+        "--path",
+        x,
+        "--confirm-name-fd",
+        "4",
+        "--export-passphrase-fd",
+        "5",
+    ];
+    let o = run_fds(&make, "", &[], &[PPASS, "default", XPASS]);
+    assert!(o.status.success(), "{}", err(&o));
+    let list = [
+        "--json",
+        "--data-dir",
+        dd,
+        "profile",
+        "import-preview",
+        "--path",
+        x,
+        "--export-passphrase-fd",
+        "3",
+    ];
+    let o = run_fds(&list, "", &[], &[XPASS]);
+    assert!(o.status.success(), "{}", err(&o));
+    (std::fs::metadata(&file).unwrap().len(), out(&o))
 }
 
 /// A world whose seed holds one public deposit of [`V`] in the pool, and nothing scanned yet.
@@ -369,12 +419,17 @@ fn the_other_reads_answer_by_name() {
     );
 }
 
-/// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its payment KEM version 1 published: its UA.
+/// An `msig` 2 of 2 of the seed's native keys 0 and 1 on `w`'s registry, its Zether payment KEM version 1 published: its UA.
 pub fn msig(w: &World) -> [u8; 32] {
-    let mut members: Vec<MsigMember> = [0, 1]
-        .map(|i| MsigMember {
-            kind: 1,
-            id: native(i),
+    msig_of(w, [0, 1].map(|i| (1, native(i))), 1)
+}
+
+/// The same of any two `members`, a kind and an id each, version 1 of `family` published.
+pub fn msig_of(w: &World, members: [(u16, [u8; 32]); 2], family: u8) -> [u8; 32] {
+    let mut members: Vec<MsigMember> = members
+        .map(|(kind, id)| MsigMember {
+            kind,
+            id,
             weight: 1,
         })
         .to_vec();
@@ -425,9 +480,9 @@ pub fn msig(w: &World) -> [u8; 32] {
             .answers
             .push((World::REGISTRY.into(), call, out));
     }
-    let key = wallet().payment_kem_key(me, 1, 1).unwrap();
+    let key = wallet().payment_kem_key(me, family, 1).unwrap();
     let reg = |slot: [u8; 32], x: [u8; 32]| put(&w.chain, World::REGISTRY, &slot, &x);
-    let of = |base: u64| map_slot(&be(1), &map_slot(&me, &be(base)));
+    let of = |base: u64| map_slot(&be(family.into()), &map_slot(&me, &be(base)));
     reg(map_slot(&me, &be(0)), be(0x120));
     reg(of(29), be(1));
     reg(add(&scaas_ua::keccak256(&of(29)), 0), be(1));

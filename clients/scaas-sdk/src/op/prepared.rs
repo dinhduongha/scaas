@@ -732,7 +732,7 @@ impl Reads {
     }
 
     /// With the path a relayer-bound pool entry is built for ([`super::pool_door::Way`]).
-    #[cfg(feature = "zether-anon")]
+    #[cfg(any(feature = "zether-anon", feature = "pqz"))]
     pub(crate) fn by(mut self, way: super::pool_door::Way) -> Self {
         match way {
             super::pool_door::Way::Gateway(d) => self.door = Some(d),
@@ -804,7 +804,14 @@ impl Reads {
             verdict: (0, 0),
         };
         crate::tax::fit::fits(&t, f, l.regular, l.block)?;
-        let sum = crate::tax::fit::execution(t.rows, t.opt_in, t.tables, t.entry, f)?;
+        self.quoted_over(crate::tax::fit::execution(
+            t.rows, t.opt_in, t.tables, t.entry, f,
+        )?)
+    }
+
+    /// The quote over `sum` in place of one base row ([`super::gas::OpGas::sum`]).
+    #[cfg(feature = "pqz")]
+    pub(crate) fn quoted_over(&mut self, sum: Option<super::gas::Sum>) -> Result<(), SdkError> {
         self.quote.as_mut().ok_or(SdkError::Internal)?.sum = sum;
         Ok(())
     }

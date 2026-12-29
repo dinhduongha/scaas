@@ -122,7 +122,7 @@ macro_rules! binding_list {
                 async quote / quote_blocking (prepared: Arc<Prepared>, path: SubmitPath) -> SubmitQuote;
                 async quote_with_gas / quote_with_gas_blocking (prepared: Arc<Prepared>, path: SubmitPath, gas: u64) -> SubmitQuote;
                 async submit / submit_blocking (prepared: Arc<Prepared>, quote: SubmitQuote) -> String;
-                #[cfg(feature = "zether-anon")] async submit_linked / submit_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, link: ConfirmPayerLink) -> String;
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))] async submit_linked / submit_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, link: ConfirmPayerLink) -> String;
                 async bls_multi_part / bls_multi_part_blocking (prepared: Arc<Prepared>, member: KeyRef) -> BlsMultiPart;
                 async submit_bls_multi / submit_bls_multi_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool) -> String;
                 #[cfg(feature = "zether-anon")] async submit_bls_multi_linked / submit_bls_multi_linked_blocking (prepared: Arc<Prepared>, quote: SubmitQuote, parts: Vec<BlsMultiPart>, surplus: bool, link: ConfirmPayerLink) -> String;
@@ -130,8 +130,8 @@ macro_rules! binding_list {
                 async register_bls_multi / register_bls_multi_blocking (chain: String, key_data: String, parts: Vec<BlsMultiPart>, quote: SubmitQuote) -> String;
                 async resume / resume_blocking () -> u32;
                 async resend / resend_blocking (op: String, quote: SubmitQuote) -> ();
-                #[cfg(feature = "zether-anon")] async resend_linked / resend_linked_blocking (op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: Option<ConfirmImportedResign>) -> ();
-                #[cfg(feature = "zether-anon")] async revise / revise_blocking (op: String, change: Option<String>, payout: Option<String>, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))] async resend_linked / resend_linked_blocking (op: String, quote: SubmitQuote, link: ConfirmPayerLink, imported: Option<ConfirmImportedResign>) -> ();
+                #[cfg(any(feature = "zether-anon", feature = "pqz"))] async revise / revise_blocking (op: String, change: Option<String>, payout: Option<String>, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 async hand_off / hand_off_blocking (prepared: Arc<Prepared>) -> SignedOpBlob;
                 async import_signed / import_signed_blocking (blob: SignedOpBlob, expect: ImportExpect) -> Arc<Prepared>;
                 // user-profiles plan W4 and review B-2 (bound at W7): an operation marked `imported` by a profile import
@@ -235,6 +235,61 @@ macro_rules! binding_list {
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_next / zether_anon_withdraw_next_blocking (op: String, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> Arc<Prepared>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_relayers / zether_anon_withdraw_relayers_blocking (chain: String, token: String, hidden: bool) -> Vec<ZetherAnonRelayer>;
                 #[cfg(feature = "zether-anon")] async zether_anon_withdraw_state / zether_anon_withdraw_state_blocking (op: String) -> ZetherAnonWithdrawState;
+                // the PQZ pool (PQP-0112 to PQP-0117, PPX-0060; L6 T13); a view key's bytes are `PqzPoolKeyBytes`, as the Zether pool's
+                // and never one of them
+                #[cfg(feature = "pqz")] async pqz_anon_audit_export / pqz_anon_audit_export_blocking (req: PqzAnonAuditRequest) -> Vec<u8>;
+                #[cfg(feature = "pqz")] async pqz_anon_audit_import / pqz_anon_audit_import_blocking (req: PqzAnonAuditRequest, exported: Vec<u8>) -> PqzAnonAudit;
+                #[cfg(feature = "pqz")] async pqz_anon_audit_scan / pqz_anon_audit_scan_blocking (req: PqzAnonAuditRequest) -> PqzAnonAudit;
+                #[cfg(feature = "pqz")] async pqz_anon_availability / pqz_anon_availability_blocking (chain: String, token: String) -> PqzAnonAvailability;
+                #[cfg(feature = "pqz")] async pqz_anon_custody_attest / pqz_anon_custody_attest_blocking (req: PqzAnonCustodyAttest, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonCustodyAttested;
+                #[cfg(feature = "pqz")] async pqz_anon_custody_check / pqz_anon_custody_check_blocking (req: PqzAnonCustodyCheck, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonCustody;
+                #[cfg(feature = "pqz")] async pqz_anon_dedications_confirm / pqz_anon_dedications_confirm_blocking (req: AnonReceiveRequest, entries: Vec<AnonDedication>) -> PqzAnonVersions;
+                #[cfg(feature = "pqz")] async pqz_anon_deposit_complete / pqz_anon_deposit_complete_blocking (req: PqzAnonScanRequest, deposit_no: u64, valid_until_block: u64, own_account: Option<String>, own_link: Option<ConfirmPayerLink>) -> PqzAnonStepTwo;
+                #[cfg(feature = "pqz")] async pqz_anon_deposit_hidden / pqz_anon_deposit_hidden_blocking (req: PqzAnonDepositHidden) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_deposit_hidden_propose / pqz_anon_deposit_hidden_propose_blocking (req: PqzAnonDepositHidden, told: bool, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonGroupDepositHidden;
+                #[cfg(feature = "pqz")] async pqz_anon_deposit_public / pqz_anon_deposit_public_blocking (req: PqzAnonDepositPublic) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_deposit_public_propose / pqz_anon_deposit_public_propose_blocking (req: PqzAnonDepositPublic, told: bool, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonGroupDepositPublic;
+                #[cfg(feature = "pqz")] async pqz_anon_import_opening / pqz_anon_import_opening_blocking (req: PqzAnonScanRequest, opening: String) -> PqzAnonNote;
+                #[cfg(feature = "pqz")] async pqz_anon_link_proof / pqz_anon_link_proof_blocking (req: PqzAnonScanRequest, nullifier: String) -> PqzAnonLinkAgain;
+                #[cfg(feature = "pqz")] async pqz_anon_notes / pqz_anon_notes_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
+                #[cfg(feature = "pqz")] async pqz_anon_payee_terms / pqz_anon_payee_terms_blocking (chain: String, token: String, payee: AnonPayee) -> AnonPayeeTerms;
+                #[cfg(feature = "pqz")] async pqz_anon_publish_kem / pqz_anon_publish_kem_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "pqz")] async pqz_anon_publish_request / pqz_anon_publish_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "pqz")] async pqz_anon_published_request / pqz_anon_published_request_blocking (chain: String, payee: String, token: String) -> String;
+                #[cfg(feature = "pqz")] async pqz_anon_ragequit / pqz_anon_ragequit_blocking (req: PqzAnonRagequit) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_ragequit_prove / pqz_anon_ragequit_prove_blocking (req: PqzAnonRagequitProve) -> PqzAnonRagequitHandoff;
+                #[cfg(feature = "pqz")] async pqz_anon_ragequit_sign / pqz_anon_ragequit_sign_blocking (req: PqzAnonRagequitSign) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_receive_next / pqz_anon_receive_next_blocking (req: AnonReceiveRequest, group: String) -> Option<Arc<AnonReceive>>;
+                #[cfg(feature = "pqz")] async pqz_anon_receive_owed / pqz_anon_receive_owed_blocking (req: AnonReceiveRequest) -> Vec<AnonOwed>;
+                #[cfg(feature = "pqz")] async pqz_anon_receive_quote / pqz_anon_receive_quote_blocking (plan: Arc<AnonReceive>) -> Option<SubmitQuote>;
+                #[cfg(feature = "pqz")] async pqz_anon_receive_resume / pqz_anon_receive_resume_blocking (req: AnonReceiveRequest, group: String) -> Option<AnonReceived>;
+                #[cfg(feature = "pqz")] async pqz_anon_receive_submit / pqz_anon_receive_submit_blocking (plan: Arc<AnonReceive>, quote: Option<SubmitQuote>, terms: Vec<AnonReceiveTerm>) -> AnonReceived;
+                #[cfg(feature = "pqz")] async pqz_anon_replay / pqz_anon_replay_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
+                #[cfg(feature = "pqz")] async pqz_anon_request / pqz_anon_request_blocking (req: AnonReceiveRequest) -> Arc<AnonReceive>;
+                #[cfg(feature = "pqz")] async pqz_anon_request_auth / pqz_anon_request_auth_blocking (req: PqzAnonScanRequest, handoff: PqzAnonHandoff) -> PqzAnonRequestAuth;
+                #[cfg(feature = "pqz")] async pqz_anon_resend_opening / pqz_anon_resend_opening_blocking (req: PqzAnonScanRequest, at: PqzAnonNoteId) -> String;
+                #[cfg(feature = "pqz")] async pqz_anon_scan / pqz_anon_scan_blocking (req: PqzAnonScanRequest) -> PqzAnonNotes;
+                #[cfg(feature = "pqz")] async pqz_anon_tax_confirm / pqz_anon_tax_confirm_blocking (scan: PqzAnonScanRequest, payment: String, payee: String, confirm: String) -> ();
+                #[cfg(feature = "pqz")] async pqz_anon_tax_continue / pqz_anon_tax_continue_blocking (req: PqzAnonTaxContinue) -> PqzAnonTaxNext;
+                #[cfg(feature = "pqz")] async pqz_anon_tax_pay / pqz_anon_tax_pay_blocking (review: Arc<PqzAnonTaxReview>, one_deposit: bool) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_tax_reread / pqz_anon_tax_reread_blocking (scan: PqzAnonScanRequest, payment: String, payee: String, fee_payee: Option<String>) -> PqzTaxReread;
+                #[cfg(feature = "pqz")] async pqz_anon_tax_review / pqz_anon_tax_review_blocking (req: PqzAnonTaxPay) -> Arc<PqzAnonTaxReview>;
+                #[cfg(feature = "pqz")] async pqz_anon_versions / pqz_anon_versions_blocking (req: AnonReceiveRequest) -> PqzAnonVersions;
+                #[cfg(feature = "pqz")] async pqz_anon_view_dedications_confirm / pqz_anon_view_dedications_confirm_blocking (view: Arc<PqzAnonViewKey>, entries: Vec<AnonDedication>) -> ();
+                #[cfg(feature = "pqz")] async pqz_anon_view_import_opening / pqz_anon_view_import_opening_blocking (view: Arc<PqzAnonViewKey>, token: String, opening: String) -> PqzAnonNote;
+                #[cfg(feature = "pqz")] async pqz_anon_view_key_check_confirm / pqz_anon_view_key_check_confirm_blocking (view: Arc<PqzAnonViewKey>, check: String) -> ();
+                #[cfg(feature = "pqz")] async pqz_anon_view_key_export / pqz_anon_view_key_export_blocking (scope: PqzAnonViewScope, from: Option<Arc<PqzAnonViewKey>>, check: String) -> PqzPoolKeyBytes;
+                #[cfg(feature = "pqz")] async pqz_anon_view_key_import / pqz_anon_view_key_import_blocking (bytes: PqzPoolKeyBytes, scope: PqzAnonViewScope, told: bool) -> Arc<PqzAnonViewKey>;
+                #[cfg(feature = "pqz")] async pqz_anon_view_key_terms / pqz_anon_view_key_terms_blocking (scope: PqzAnonViewScope, from: Option<Arc<PqzAnonViewKey>>) -> PqzAnonViewExport;
+                #[cfg(feature = "pqz")] async pqz_anon_view_notes / pqz_anon_view_notes_blocking (view: Arc<PqzAnonViewKey>, token: String) -> PqzAnonNotes;
+                #[cfg(feature = "pqz")] async pqz_anon_view_request / pqz_anon_view_request_blocking (view: Arc<PqzAnonViewKey>, token: String, version: u64, k: Option<u32>, hidden_payout: bool) -> String;
+                #[cfg(feature = "pqz")] async pqz_anon_view_scan / pqz_anon_view_scan_blocking (view: Arc<PqzAnonViewKey>, token: String, asp: Option<PqzAnonAspLists>) -> PqzAnonNotes;
+                #[cfg(feature = "pqz")] async pqz_anon_withdraw / pqz_anon_withdraw_blocking (req: PqzAnonWithdraw) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_withdraw_next / pqz_anon_withdraw_next_blocking (op: String, by: Option<PqzAnonCarrier>) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_withdraw_owed / pqz_anon_withdraw_owed_blocking (req: PqzAnonScanRequest, nullifier: String, by: PqzAnonOwedBy, valid_blocks: u64) -> PqzAnonOwed;
+                #[cfg(feature = "pqz")] async pqz_anon_withdraw_relayers / pqz_anon_withdraw_relayers_blocking (req: PqzAnonScanRequest, hidden: bool) -> Vec<PqzAnonRelayer>;
+                #[cfg(feature = "pqz")] async pqz_anon_withdraw_state / pqz_anon_withdraw_state_blocking (op: String) -> PqzAnonWithdrawState;
+                #[cfg(feature = "pqz")] async pqz_audit_read / pqz_audit_read_blocking (r: PqzAuditReadRequest) -> PqzAuditRead;
             }
             /// The DEX (spec §10).
             #[cfg(feature = "dex")]
@@ -264,6 +319,8 @@ macro_rules! binding_list {
                 async sign_zether_auditor_list_consent / sign_zether_auditor_list_consent_blocking (req: AuditorListConsent) -> String;
                 #[cfg(feature = "zether-anon")] async zether_anon_exclude / zether_anon_exclude_blocking (req: ZetherAnonExclude) -> AnonExclusion;
                 #[cfg(feature = "zether-anon")] async zether_anon_set_asp_root / zether_anon_set_asp_root_blocking (req: ZetherAnonSetAspRoot) -> Arc<Prepared>;
+                #[cfg(feature = "pqz")] async pqz_anon_exclude / pqz_anon_exclude_blocking (req: PqzAnonExclude) -> AnonExclusion;
+                #[cfg(feature = "pqz")] async pqz_anon_post_asp_root / pqz_anon_post_asp_root_blocking (req: PqzAnonPostAspRoot) -> Arc<Prepared>;
                 async governance_delay / governance_delay_blocking (chain: String, token: String, bit: u16, holder: Option<HolderKind>) -> Vec<DelaySentence>;
                 async order_record / order_record_blocking (chain: String, token: String, record_id: String) -> Option<OrderRecord>;
                 async freeze_record / freeze_record_blocking (chain: String, token: String, account: String) -> FreezeRecord;

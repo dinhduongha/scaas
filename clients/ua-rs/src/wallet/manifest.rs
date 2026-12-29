@@ -1480,31 +1480,33 @@ impl Wallet {
         rollback: Option<AllowRollback>,
         bip39_passphrase: &str,
     ) -> Result<Option<Wallet>> {
-        if expect.purpose != PURPOSE_BACKUP {
-            return Err(Error::Argument);
-        }
-        let p = BackupPayload::from_json(&recipient.open_container(
-            c,
-            expect,
-            members,
-            msig_current,
-            accepted,
-        )?)?;
-        if !derives_sender(&p, &c.sender_ua, bip39_passphrase) {
-            return Err(Error::ContainerSender);
-        }
-        if let Some(m) = current
-            .map(Wallet::manifest)
-            .filter(|m| m.entries.iter().any(|e| e.ua == c.sender_ua))
-        {
-            if p.generation < m.backup_generation && rollback.is_none() {
-                return Err(Error::BackupRollback);
+        super::store::cleared(|| {
+            if expect.purpose != PURPOSE_BACKUP {
+                return Err(Error::Argument);
             }
-            if p.generation == m.backup_generation {
-                return Ok(None);
+            let p = BackupPayload::from_json(&recipient.open_container(
+                c,
+                expect,
+                members,
+                msig_current,
+                accepted,
+            )?)?;
+            if !derives_sender(&p, &c.sender_ua, bip39_passphrase) {
+                return Err(Error::ContainerSender);
             }
-        }
-        install(p, bip39_passphrase).map(Some)
+            if let Some(m) = current
+                .map(Wallet::manifest)
+                .filter(|m| m.entries.iter().any(|e| e.ua == c.sender_ua))
+            {
+                if p.generation < m.backup_generation && rollback.is_none() {
+                    return Err(Error::BackupRollback);
+                }
+                if p.generation == m.backup_generation {
+                    return Ok(None);
+                }
+            }
+            install(p, bip39_passphrase).map(Some)
+        })
     }
 }
 
@@ -1527,11 +1529,13 @@ fn install(p: BackupPayload, bip39_passphrase: &str) -> Result<Wallet> {
 /// The wallet of a link payload (the same `BackupPayload`; [`Wallet::from_link`]): its entropy (with `bip39_passphrase`) must
 /// derive `sender` at the entry naming it, as [`Wallet::restore_backup`]'s (`ContainerSender`).
 pub(super) fn install_link(pt: &[u8], sender: &[u8; 32], bip39_passphrase: &str) -> Result<Wallet> {
-    let p = BackupPayload::from_json(pt)?;
-    if !derives_sender(&p, sender, bip39_passphrase) {
-        return Err(Error::ContainerSender);
-    }
-    install(p, bip39_passphrase)
+    super::store::cleared(|| {
+        let p = BackupPayload::from_json(pt)?;
+        if !derives_sender(&p, sender, bip39_passphrase) {
+            return Err(Error::ContainerSender);
+        }
+        install(p, bip39_passphrase)
+    })
 }
 
 /// Test-only (feature `vectors`): the link seal at a given clock, `m` and `e`.
