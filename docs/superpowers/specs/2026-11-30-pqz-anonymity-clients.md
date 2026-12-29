@@ -16,7 +16,7 @@ L6 CLI and bindings → L7 clients; the node a side service.
 
 | Spec | What this one takes from it | State |
 |---|---|---|
-| [pqz-anonymity-cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) (L6) | the bindings a client links (PQP-0125); the TUI links the SDK's crate, not a binding | SPECIFIED; being built on branch `pqz-pool-l6` and its lanes `pqz-pool-l6-b`, `-c`, `-s`, **not in `dev`** |
+| [pqz-anonymity-cli-bindings](2026-11-30-pqz-anonymity-cli-bindings.md) (L6) | the bindings a client links (PQP-0125); the TUI links the SDK's crate, not a binding | BUILT, UNAUDITED, in `dev` since pull request 226 (`79bb4c000`), but for what its status line names |
 | [pqz-anonymity-sdk](2026-11-30-pqz-anonymity-sdk.md) (L4) | the calls (PQP-0116), the note states and the tiers' displays (PQP-0117), the wallet rules (PQP-0093) | BUILT, in `dev` (pull requests 175 and 197, the second on 2026-12-27); the lanes of L6 still change calls of it (the resend's rules, the taxed step B); its own status line still says nothing is built; **UNAUDITED** |
 | [pqz-anonymity-ua-rs](2026-11-30-pqz-anonymity-ua-rs.md) (L3) | what is shown before each signature (PQP-0114), the view key's custody (PQP-0126) | BUILT, in `dev` (pull requests 152, 164 and 171); **UNAUDITED** |
 | [scaas-tui](../../clients/scaas-tui.md), spec [2026-11-17-scaas-tui.md](2026-11-17-scaas-tui.md) | the review, the terminal's secret rules, the operation states | built on branch `scaas-tui` (`b5c5c1fa3`), **not in `dev`**; brought there by [its plan](../plans/2026-12-28-scaas-tui-onto-dev.md) |
@@ -113,7 +113,7 @@ the review of row 1 where the call prepares, plans or exports something.
 CLI-TUI-0035 (1)); the issuer's `pqz_anon_exclude`, the ASP's `pqz_anon_post_asp_root`, the auditor's
 `pqz_anon_audit_scan`, `pqz_anon_audit_export` and `pqz_anon_audit_import`, and the depositor's authorization of a
 submitter's verifier request, `pqz_anon_request_auth` (the CLI offers them; controller call 2026-12-28, the owner may
-override); the taxed payment from a note, whose SDK call is not in `dev` (Task 25 of lane `pqz-pool-l6-s`) and whose
+override); the taxed payment from a note, whose SDK call is in `dev` since pull request 226 (Task 25 of lane `pqz-pool-l6-s`) and whose
 screens are [the taxed payment's](2026-12-28-taxed-payment-clients.md).
 
 ### 28.15 Tests (SPECIFIED)
@@ -158,9 +158,9 @@ nothing here is open.
 `pqz_anon_request_auth` are on no screen of the TUI (the CLI offers them); when a request may follow a read is
 [CLI-TUI-0037](../../decisions/CLI-TUI-0037.md).
 
-**What waits for a layer below:** the PQZ pool's L6 (branch `pqz-pool-l6` and its lanes), which still changes calls
-of the SDK that §28.14a names; the screens are built on the tree it leaves, and a name it moves is corrected here in
-the build's own commit. **The review's line of what an `OFFCHAIN` token's verifier learns:** PQP-0114's row states
+**What waited for a layer below:** the PQZ pool's L6, in `dev` since pull request 226 (`79bb4c000`). Its lanes
+changed calls of the SDK that §28.14a names; the screens are built on the tree it left, and a name it moved is
+corrected here in the build's own commit. **The review's line of what an `OFFCHAIN` token's verifier learns:** PQP-0114's row states
 it for a request a recipient signs and for a disclosure; read at `dev` `17739fc16`, no such line was found in the
 SDK's pool reviews. The client writes none of its own: the line is drawn where the SDK's review holds it, and the
 ruling (7) is whole on the screens only when the SDK's reviews hold it for every operation the verifier sees. It
