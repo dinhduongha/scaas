@@ -27,6 +27,7 @@ use crate::tax::terms::{
     confFeeFloorsAtCall, confFeeFloorsCall, confMinAmtAtCall, confMinAmtCall, confTaxClassAtCall,
     confTaxClassesCall, shieldScaleCall, taxAccountOfCall, ConfTaxClass, TaxTerms,
 };
+use crate::tax::TaxClassView;
 use crate::vault::{ImportWords, MemoryStore, Unlock};
 use crate::{
     ChainProfile, EndpointConfig, Family, Finality, GasBase, GasPerByte, GasRows, GasVerify,
