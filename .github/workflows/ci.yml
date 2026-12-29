@@ -742,7 +742,7 @@ jobs:
           python3 -I script/deploy_pqchatstore.py local --out "$T"/out
 
   # Controller call 21 (owner ruling 2026-12-13): the release build every deploy sends (script/release.sh, foundry.toml's
-  # [profile.release]: the faces of kinds 5 and 13 on via-IR, every other contract legacy as in the default build). The
+  # [profile.release]: the faces of kinds 5, 11 and 13 on via-IR, every other contract legacy as in the default build). The
   # forge suites (contract-evm) run the default build of the same source; this job checks the release bytecode: its
   # build of src and the size gate on it, then the deploy on anvil from it (deploy.sh evm, every kind it deploys there)
   # and wraplimits' setup run, which deploys the releases of kinds 1, 5 and 13 (OFFCHAIN: anvil has no PQZ precompile)

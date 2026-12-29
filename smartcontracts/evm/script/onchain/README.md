@@ -42,7 +42,7 @@ non-hazmat one: `ZETHER_CLI_MISSING`, `ZETHER_CLI_STALE`, `ZETHER_CLI_NO_HAZMAT`
 the default set in `EVM_OUT` (default `out/t66b-e2e`: `FOUNDRY_OUT=out/t66b-e2e script/release.sh forge build src
 test/helpers/Mocks.sol script/onchain/OnchainForwarder.sol script/onchain/OnchainWallet.sol`, the forwarder pqoff's kind-13 issuer and pqzpool's issuer seat, the wallet pqzpool's grantee of bit 5; never while `src/pqz/PqzSet.sol` is modified by an
 at-set run). Every build that deploys is the release build (controller call 21,
-owner 2026-12-13: `script/release.sh`, the faces of kinds 5 and 13 on via-IR): `deploy.sh evm`, the PQ groups' `EVM_OUT`
+owner 2026-12-13: `script/release.sh`, the faces of kinds 5, 11 and 13 on via-IR): `deploy.sh evm`, the PQ groups' `EVM_OUT`
 (e2e.py refuses another), `wraplimits`, `pqzkeys`, `pqzwallet`; the verification reads it (`verify.sh`, `vcheck.py`).
 Run `matrix.sh` itself in the foreground, never inside `timeout`, and outside `scripts/capped`: it puts a local target
 wholly under `capped`; a remote target (the SCaaS testnet, another testnet) compiles under `capped` first, then runs its

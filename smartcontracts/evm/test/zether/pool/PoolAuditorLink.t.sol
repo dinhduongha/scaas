@@ -21,7 +21,7 @@ contract PoolAuditorLinkTest is PoolLinkBase {
     /// Row 0's whole call (`gasTotalUsed`; `PUBLIC`, a relayer fee, the link on), measured.
     /// ABS-0001 to ABS-0012 (the token's dispatch and auditor checks with the auditor list): 3,629,653 -> 3,629,675.
     /// The role-holder level's entries in the token's dispatch (CTR-GOV-0038): 3,629,675 -> 3,629,653.
-    uint256 constant GAS_LINKED = 3_629_678;
+    uint256 constant GAS_LINKED = 3_629_933;
 
     string lrows;
 

@@ -23,6 +23,7 @@ import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherAuditorLib.sol";
+import "../zether/ZetherTaxLib.sol";
 import "../zether/ZetherTypes.sol";
 import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
@@ -1620,7 +1621,7 @@ contract NormalZetherRegulatedToken is NormalZetherRegulatedTokenCore, INormalZe
         view
         returns (bytes memory _p0)
     {
-        _forwardView(_MZ);
+        _forwardViewAs(address(ZetherTaxLib), ZetherTaxLib.taxStatement.selector);
         assembly ("memory-safe") { revert(0, 0) }
     }
 

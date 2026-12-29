@@ -2265,7 +2265,8 @@ no rule.
 - **Code:** the entries and views run in the kind's body module O ([CTR-TOK-0030](token-wrappers.md#CTR-TOK-0030), group id
   13), which calls the linked libraries `ZetherPoolLib` (deposits, views, trees, derivations, the Σ links and opening PoKs),
   `ZetherPoolSpendLib` (the withdraws and the ragequit; split from `ZetherPoolLib` by flow, `da4a8e8c2`) and `PoseidonBls`
-  (one call per tree update); the pool verifier set is the release's fifth env dependency ([CTR-ZTH-0020](#CTR-ZTH-0020)).
+  (one call per tree update); module A calls `ZetherPoolLib.init` itself at the end of the token's own init, and no source a
+  face imports names a pool library; the pool verifier set is the release's fifth env dependency ([CTR-ZTH-0020](#CTR-ZTH-0020)).
 - **Entries** ([ZAP-0084](../superpowers/specs/2026-11-30-zether-anonymity-contract.md#ZAP-0084): direct calls only, [CTR-ZTH-0034](#CTR-ZTH-0034)): `mtxPoolDepositPublic`, `mtxPoolDepositHidden`
   (its transfer leg under the pool `opTag`, §7), `mtxPoolWithdraw` (legs `PUBLIC` and `ZETHER`), `mtxPoolWithdrawHidden`,
   `mtxPoolRagequit`, `mtxPoolSetAspRoot` (`NAMED_ASP`), `poolExclude` (`CHAIN_DERIVED`, kinds 10 and 11; relayed by the

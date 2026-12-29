@@ -2715,11 +2715,11 @@
       "kind": "gov_router",
       "fresh": true,
       "gas": 5268000,
-      "measured": 5267602,
+      "measured": 5267646,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271",
       "regular": {
         "gas": 5072000,
-        "measured": 5071762,
+        "measured": 5071806,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_fresh_zetherpool1271_regular"
       },
       "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"
@@ -2729,11 +2729,11 @@
       "kind": "gov_router",
       "fresh": false,
       "gas": 5170000,
-      "measured": 5169682,
+      "measured": 5169726,
       "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271",
       "regular": {
         "gas": 5072000,
-        "measured": 5071762,
+        "measured": 5071806,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#gov_router_mtxZetherPoolExclude_used_zetherpool1271_regular"
       },
       "stand_in": "the figure keeps the check it was measured with, of the signature of an ERC-1271 wallet, which no verify row prices: the quote adds the signer's own check beside it, one check too many and never one too few"

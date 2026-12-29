@@ -2,13 +2,12 @@
 pragma solidity ^0.8.24;
 
 import {IZetherToken} from "../IZetherToken.sol";
-import {PoseidonBls} from "./PoseidonBls.sol";
 import {UAKinds} from "../../ua/UAKinds.sol";
 
 /// @title The Zether pool's constants and the Σ structs (anonymity contract spec ZAP-0005, ZAP-0006, ZAP-0024, §5). UNAUDITED.
 library ZetherPoolTypes {
     /// The BLS12-381 group order: every pool word is a field element below it (`NotAField`).
-    uint256 internal constant R = PoseidonBls.R;
+    uint256 internal constant R = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001; // `PoseidonBls.R`, not imported: a face reads this file
     /// §5: the pool signatures' purpose in `registry.requireAuthorized`.
     bytes32 internal constant PURPOSE_ZETHER_POOL = UAKinds.PURPOSE_ZETHER_POOL;
     /// ZAP-0005: `H_pool`'s DST, suite `BLS12381G1_XMD:SHA-256_SSWU_RO_`.

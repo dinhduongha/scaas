@@ -80,6 +80,44 @@ POOL_HASH_HOOK = """
         return matrix == 0 ? address(PqzPoolHashMds) : address(PqzPoolHashP2);
     }
 """
+ZTH = lambda k: "Zether" in k  # noqa: E731
+# The Zether pool's libraries are linked by module O (`ZetherPoolLayer`, the entries' bodies) and module A (the pool's part
+# of the init) alone: no source a face imports names one, so the via-IR face of kind 11 compiles within the memory cap
+# (owner 2026-12-29, the second auditor's size probe).
+ZPOOL = (
+    "src/metatx/TokenStore.sol",
+    "src/zether/pool/ZetherPoolLib.sol",
+    "src/zether/pool/ZetherPoolLayer.sol",
+)
+ZPOOL_INIT = """
+    /// ZAP-0002, the pool's part of the init (`_initRaw`): the linked call, in this module only
+    function _initPool(bytes calldata initArgs) internal override {
+        ZetherPoolLib.init(abi.decode(initArgs, (IFactoryToken.TokenConfig)).conf, TokenStore.$().kind);
+    }
+"""
+# `ZetherPoolLayer`'s hooks, each bound to the token's function of the same name: name, parameters, mutability, return
+ZPOOL_HOOKS = "\n    // `ZetherPoolLayer`'s hooks: the token's functions of the same names\n" + "".join(
+    f"    function _zp{n}({p}) internal {m} override {f'returns ({r})' if r else ''} {{\n        {'return ' if r else ''}_{n[0].lower()}{n[1:]}("
+    + ", ".join(x.rsplit(" ", 1)[1] for x in p.split(", ") if x)
+    + ");\n    }\n"
+    for n, p, m, r in (
+        ("HolderOnChain", "uint8 bit, bytes32 chainUid_", "view", "bytes32"),
+        ("Separator", "bytes32 chainUid_", "view", "bytes32"),
+        ("Registry", "", "view", "address"),
+        ("RegPoolPause", "", "view", ""),
+        ("RegSender", "bytes32 a", "view", ""),
+        ("RegReceiver", "bytes32 a", "view", ""),
+        ("RegName", "bytes32 a", "view", ""),
+        ("RegFeeTo", "bytes32 a, uint256 fee", "view", ""),
+        ("RequireBeneficiary", "bytes32 a", "view", ""),
+        ("WithdrawPayees", "uint8 leg, bytes32 recipient, bytes32 relayer, uint64 fee", "view", ""),
+        ("RelayerPayee", "bytes32 relayer, uint64 fee", "view", ""),
+        ("PoolMove", "bytes32 from, bytes32 to, uint256 value", "", ""),
+        ("FromPool", "ZetherTypes.UA to, uint256 fee", "", ""),
+        ("Env", "", "view", "ZetherLib.Env memory"),
+        ("Lib", "address lib, bytes4 sel, bytes memory tail", "", "bytes memory"),
+    )
+)
 KFILE = {
     "NormalToken": "src/metatx",
     "WrappedToken": "src/metatx",
@@ -547,7 +585,8 @@ def face(k):
             continue
         p = ", ".join(x.rsplit(" ", 1)[0] for x in e["params"])
         if e.get("libsel"):  # its struct parameter: the library's own selector of the same function
-            body = f"_forwardAs(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
+            fwd = "_forwardAs" if e["guard"] else "_forwardViewAs"
+            body = f"{fwd}(address({e['lib']}), {e['lib']}.{e['name']}.selector);"
         elif in_lib(k, e):
             body = f"{'_forward' if e['guard'] else '_forwardView'}(address({e['lib']}));"
         elif e["guard"]:
@@ -655,7 +694,7 @@ LIB_VIEWS = set(
 
 def modules(k):
     path = f"{KFILE[k]}/{k}Modules.sol"
-    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k))]
+    out = [HDR + "\n" + imports(k, path, ("src/metatx/MtxPipelineLib.sol",) + WRAPPED_IMPORT(k) + POOL_HASH(k) + (ZPOOL if ZTH(k) else ()))]
     for g in groups(k):
         ents = []
         for e in E["kinds"][k]:
@@ -676,12 +715,14 @@ def modules(k):
             )
         if g == "O" and PQZ(k):
             pipe += POOL_HASH_HOOK
+        if ZTH(k):
+            pipe += {"A": ZPOOL_INIT, "O": ZPOOL_HOOKS}.get(g, "")
         out.append(
             f"""
 /// @title {k}{g}: the body module {g} of {k} ({GROUP_DOC[g]}; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
 ///        reached only by DELEGATECALL from the token's stubs (M2), no guard of its own (the stub's `_forward` holds it, M3),
 ///        storage only its core's (M6). UNAUDITED.
-contract {k}{g} is {k}Core {{
+contract {k}{g} is {k}Core{', ZetherPoolLayer' if g == 'O' and ZTH(k) else ''} {{
     /// @param args the kind's own constructor argument (`""`, or `abi.encode(complianceRegistryCodehash)` on a regulated kind; M1).
     constructor(address factory_, bytes memory args) {k}Core(factory_, args) {{}}
 

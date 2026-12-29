@@ -28,7 +28,6 @@ import {IZetherVerifier, IZetherBurnVerifier} from "./IZetherVerifier.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {ZetherAuditorLib} from "./ZetherAuditorLib.sol";
-import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
 import {ZetherPoolStore} from "./pool/ZetherPoolStore.sol";
 
 /// @dev What the Zether env check reads from a transfer / burn verifier besides `IZetherVerifierCommon`.
@@ -419,10 +418,8 @@ library ZetherLib {
         s.auditorKey = aud;
         s.psid = v.proofSystemId();
         s.p = p;
-        // PQP-0001, ZAP-0001, ZAP-0002, ZAP-0003 (zether-pool L2 Task 14): the PQZ design's pool field empty, the Zether pool field
-        // checked, resolved and fixed, after the token's own fields (its kind written before, `maxShielded` and the
-        // auditor mode checked above)
-        ZetherPoolLib.init(c, TokenStore.$().kind);
+        // the pool's part follows in the token's module A (`ZetherLayer._initPool`): it reads the kind, `maxShielded` and the
+        // auditor mode written above
     }
 
     /// @notice CTR-GOV-0031, after `GovernanceLib.init` wrote `features` and `admin`: bit 32 needs an auditor (a NONE token never

@@ -7,6 +7,7 @@ the tasks whose run failed (a red baseline writes nothing for that task).
 (`forge` on PATH; each command runs through scripts/capped from smartcontracts/evm). UNAUDITED tooling."""
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -68,6 +69,7 @@ AUTH18 = (
     "        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);\n"
 )
 ZL = "smartcontracts/evm/src/zether/ZetherLayer.sol"
+ZPL = "smartcontracts/evm/src/zether/pool/ZetherPoolLayer.sol"
 T21 = "test/zether/pool/PoolAuditorLink.t.sol"
 AL21 = "        _verifyAuditorLink(d, digest, abi.decode(z.auditorKey, (IZetherToken.G1)), epoch, b, m);\n"
 T19 = "test/zether/pool/PoolWithdraw.t.sol"
@@ -85,7 +87,7 @@ SPB26 = (
     "        if (n > MAX_PAGE) revert IOpenFactory.PageTooLarge(n);\n"
 )
 LBL26 = "            labels[i] = l.depositLabels[from + i];\n"
-UA26 = "sel == IZetherToken.mtxSetRollOverMode.selector;"
+UA26 = "sel == IZetherToken.mtxRollOverSigned.selector"
 AL26 = "    function poolAuditorLink(bytes32) external view returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory _p0) {\n"
 EX26 = "    function poolExclude(bytes32, bytes32, bytes32[32] calldata, bytes32) external {\n        _forward(_MO);\n    }\n\n"
 AUD26 = (
@@ -745,7 +747,7 @@ TASKS = {
         ("vw-page-skips-excluded", [(PLIB, LBL26, "            labels[i] = l.deposits[l.depositLabels[from + i]].excluded ? bytes32(0) : l.depositLabels[from + i];\n")], forge(T26, "test_pagesInOrder"), "test_pagesInOrder"),
         ("vw-spends-without-credit", [(PLIB, "            spends[i].credit = poolCredit(nf);\n", "")], forge(T26, "test_recoveryNeedsNoKeyedRead"), "test_recoveryNeedsNoKeyedRead"),
         ("vw-page-clamped", [(PLIB, SPB26, SPB26.replace("revert IOpenFactory.PageTooLarge(n);", "n = uint32(MAX_PAGE);"))], forge(T26, "test_pageBound"), "test_pageBound"),
-        ("sel-pool-entry-on-mtx-list", [(ZL, UA26, UA26.replace(";", " || sel == IZetherPool.mtxPoolWithdraw.selector;"))], forge(T26, "test_noPoolSelectorOnAllowLists"), "test_noPoolSelectorOnAllowLists"),
+        ("sel-pool-entry-on-mtx-list", [(ZL, UA26, UA26 + " || sel == IZetherPool.mtxPoolWithdraw.selector")], forge(T26, "test_noPoolSelectorOnAllowLists"), "test_noPoolSelectorOnAllowLists"),
         ("abi-exclude-on-plain-face", [(NZ, AL26, EX26 + AL26)], forge(T26, "test_plainFaces_haveNoPoolExclude|test_everyEntryDeclaredOnItsKinds"), "test_plainFaces_haveNoPoolExclude"),
         ("sel-audit-row-dropped", [(NZRA, AUD26, "")], forge(TSA, "test_zetherPoolRowsAsZap0084|test_everySelectorIsClassified"), "test_zetherPoolRowsAsZap0084"),
     ],
@@ -1064,6 +1066,17 @@ def _spent(t):
     return re.sub(r"(?<![\w.])WINDOW\b", "ZetherPoolLib.WINDOW", t)
 
 
+def _hooked(x):
+    """A pool body's text as `ZetherPoolLayer` has it (second auditor, step A): the token's functions by their hooks; the subject
+    without the chain word's check, which no hook gives, as the check on the token's own word."""
+    x = x.replace("_govSubject()", "_holderOnChain(GovernanceBits.FREEZE, ChainEnvCode.chainUid())")
+    return re.sub(
+        r"(?<![\w.])_(holderOnChain|separator|registry|reg[A-Z]\w*|requireBeneficiary|withdrawPayees|relayerPayee|poolMove|fromPool|env|lib)\(",
+        lambda m: "_zp" + m[1][0].upper() + m[1][1:] + "(",
+        x,
+    )
+
+
 def _follow(lists):
     for ms in lists.values():
         for k, (name, edits, *rest) in enumerate(ms):
@@ -1076,6 +1089,8 @@ def _follow(lists):
                     for a, b in (("_lib(address(ZetherPoolLib), ZetherPoolLib.", "_lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib."),
                                  ("ZetherPoolLib.withdraw", "ZetherPoolSpendLib.withdraw")):
                         o, n = o.replace(a, b), n.replace(a, b)
+                if f == ZL and o not in Path(ZL).read_text() and _hooked(o) in Path(ZPL).read_text():
+                    f, o, n = ZPL, _hooked(o), _hooked(n)
                 out.append((f, o, n))
             ms[k] = (name, out, *rest)
 

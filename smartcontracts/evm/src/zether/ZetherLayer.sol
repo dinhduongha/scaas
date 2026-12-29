@@ -16,9 +16,6 @@ import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherTaxLib} from "./ZetherTaxLib.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
 import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
-import {ZetherPoolLib} from "./pool/ZetherPoolLib.sol";
-import {ZetherPoolSpendLib} from "./pool/ZetherPoolSpendLib.sol";
-import {ZetherPoolTaxLib} from "./pool/ZetherPoolTaxLib.sol";
 import {IZetherPool} from "./pool/IZetherPool.sol";
 import {ZetherPoolTypes} from "./pool/ZetherPoolTypes.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
@@ -108,318 +105,11 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherLib.$().shieldScale;
     }
 
-    // ZAP-0066: the pool's views, module O's bodies (CTR-TOK-0030's Change of 2026-12-06), each the linked library's
-
-    function _poolOnBody() internal view returns (bool) {
-        return ZetherPoolLib.poolOn();
-    }
-
-    function _poolConfigBody() internal view returns (IFactoryToken.ZetherPoolConfig memory) {
-        return ZetherPoolLib.poolConfig();
-    }
-
-    function _poolSinkBody() internal view returns (IZetherToken.G1 memory) {
-        return ZetherPoolLib.poolSink();
-    }
-
-    function _poolIdBody() internal view returns (uint256) {
-        return ZetherPoolLib.poolId();
-    }
-
-    function _poolDeliveriesBody(uint32 from, uint32 n)
-        internal
-        view
-        returns (ZetherPoolTypes.ZetherPoolDeliveryRecord[] memory)
-    {
-        return ZetherPoolLib.poolDeliveries(from, n);
-    }
-
-    function _poolDeliveryCountBody() internal view returns (uint64) {
-        return ZetherPoolLib.poolDeliveryCount();
-    }
-
-    function _poolDepositBody(bytes32 label) internal view returns (ZetherPoolTypes.ZetherPoolDepositRecord memory) {
-        return ZetherPoolLib.poolDeposit(label);
-    }
-
-    function _poolNonceBody(bytes32 ua) internal view returns (uint64) {
-        return ZetherPoolLib.poolNonce(ua);
-    }
-
-    function _poolLeavesBody(uint32 from, uint32 n) internal view returns (bytes32[] memory) {
-        return ZetherPoolLib.poolLeaves(from, n);
-    }
-
-    function _poolNextIndexBody() internal view returns (uint64) {
-        return ZetherPoolLib.poolNextIndex();
-    }
-
-    function _poolRootsBody() internal view returns (bytes32[30] memory, uint64) {
-        return ZetherPoolLib.poolRoots();
-    }
-
-    function _poolDepositCountBody() internal view returns (uint64) {
-        return ZetherPoolLib.poolDepositCount();
-    }
-
-    function _poolNullifierBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolNullifierRecord memory) {
-        return ZetherPoolLib.poolNullifier(nf);
-    }
-
-    function _poolAuditorLinkBody(bytes32 nf)
-        internal
-        view
-        returns (ZetherPoolTypes.ZetherPoolAuditorLinkRecord memory)
-    {
-        return ZetherPoolLib.poolAuditorLink(nf);
-    }
-
-    function _poolCreditBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolCreditRecord memory) {
-        return ZetherPoolLib.poolCredit(nf);
-    }
-
-    /// @notice ZAP-0025 (§5.6): `freeze`'s pair, in its order (`RegulatedBase._freezeBody` → `RegulatedLib.freeze`): the
-    ///         holder of bit 5 on this chain's word (`_holderOnChain`), then `GovernanceUse.use` (bit 5 set, held, a limited
-    ///         grant's expiry and budget, one use); then the library's checks and effects. `PAUSE` is not checked
-    ///         (ZAP-0045). The faces of kinds 10 / 11 only.
-    function _poolExcludeBody(bytes32 label, bytes32 ref, bytes32[32] calldata siblings, bytes32 chainUid_) internal {
-        GovernanceUse.use(GovernanceBits.FREEZE, _holderOnChain(GovernanceBits.FREEZE, chainUid_), 0);
-        ZetherPoolLib.exclude(label, ref, siblings);
-    }
-
-    function _poolAssocRootsBody() internal view returns (bytes32[30] memory, uint32, uint32) {
-        return ZetherPoolLib.poolAssocRoots();
-    }
-
-    function _poolDepositsBody(uint32 from, uint32 n)
-        internal
-        view
-        returns (bytes32[] memory, ZetherPoolTypes.ZetherPoolDepositRecord[] memory)
-    {
-        return ZetherPoolLib.poolDeposits(from, n);
-    }
-
-    function _poolSpendsBody(uint32 from, uint32 n)
-        internal
-        view
-        returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory, uint64)
-    {
-        return ZetherPoolLib.poolSpends(from, n);
-    }
-
-    /// ZPX-0012: the taxed records at the spends' positions; one nullifier's.
-    function _poolTaxedSpendsBody(uint32 from, uint32 n)
-        internal
-        view
-        returns (ZetherPoolTypes.ZetherPoolTaxedSpend[] memory, uint64)
-    {
-        return ZetherPoolTaxLib.poolTaxedSpends(from, n);
-    }
-
-    function _poolTaxedBody(bytes32 nf) internal view returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory) {
-        return ZetherPoolTaxLib.poolTaxed(nf);
-    }
-
-    function _poolAspRootsBody() internal view returns (bytes32[30] memory, uint64) {
-        return ZetherPoolLib.poolAspRoots();
-    }
-
-    /// @notice ZAP-0026 (§5.6): the library's checks and push (`ZetherPoolLib.setAspRoot`), then `aspUA`'s signature over
-    ///         `ZetherPoolAspRoot` (`PURPOSE_ZETHER_POOL`); a refused signature reverts the push.
-    function _mtxPoolSetAspRootBody(bytes32 root, uint64 seq, uint64 validUntilBlock, IUARegistry.UASig calldata auth)
-        internal
-    {
-        (bytes32 asp, bytes32 signed) =
-            ZetherPoolLib.setAspRoot(root, seq, validUntilBlock, _separator(ChainEnvCode.chainUid()));
-        IUARegistry(_registry()).requireAuthorized(asp, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
-    }
-
-    /// @notice ZAP-0017, ZAP-0018 (§5.2): a public deposit. The checks in ZAP-0017's order: the pool, the expiry and the
-    ///         denominations (the library), `PAUSE` (`_regPoolPause`), the library's checks to the label, the
-    ///         depositor's admission on kinds 10 / 11 (`_regSender`, then `_regReceiver`, before the signature, ZAP-0045),
-    ///         the depositor's signature over `ZetherPoolDepositPublic` (any UA, `PURPOSE_ZETHER_POOL`). Effects: the
-    ///         units `depositor → SHIELD_POOL` by `_poolMove` (no hooks), then the library's.
-    function _mtxPoolDepositPublicBody(
-        bytes32 depositor,
-        uint64 denomination,
-        bytes32 rightPair,
-        bytes16 salt,
-        uint64 nonce,
-        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
-        uint64 validUntilBlock,
-        IUARegistry.UASig calldata auth
-    ) internal returns (bytes32 label) {
-        ZetherPoolLib.depositPublicOpen(validUntilBlock);
-        _regPoolPause();
-        label = ZetherPoolLib.depositPublicCheck(depositor, denomination, rightPair, nonce, delivery);
-        _regSender(depositor);
-        _regReceiver(depositor);
-        IUARegistry(_registry())
-            .requireAuthorized(
-                depositor,
-                ZetherPoolTypes.PURPOSE_ZETHER_POOL,
-                _depositPublicDigest(depositor, denomination, rightPair, salt, nonce, delivery, validUntilBlock),
-                auth
-            );
-        _poolMove(depositor, MetaTxLib.pad(MetaTxLib.SHIELD_POOL), denomination * ZetherLib.$().shieldScale);
-        ZetherPoolLib.depositPublicEffects(depositor, denomination, rightPair, salt, label, delivery);
-    }
-
-    /// @notice ZAP-0015, ZAP-0016 (§5.1): the hidden deposit, in ZAP-0015's order: (1) `PoolDisabled`, `Expired`, the
-    ///         regulated kinds' `PAUSE`; (2), (3)'s registration in the library, then the kind's `_regSender` and
-    ///         `_regReceiver` on the depositor; (4), (5), the transfer's cheap checks and the digests in the library; (6) the
-    ///         depositor's signature (purpose `zether-pool`); (7) the transfer through `ZetherLib.transferPool` (the pool
-    ///         leg, its beneficiary under the unshield's recipient rule before the proof, CTR-ZTH-0005's Change of
-    ///         2026-12-08), its inner fee paid from `SHIELD_POOL`; (8) to (10) and the pool's effects in the library. The
-    ///         transfer's effects precede (8) to (10) in this one call; a later refusal reverts them all.
-    function _mtxPoolDepositHiddenBody(
-        IZetherToken.ZetherMulti calldata t,
-        bytes calldata transferProof,
-        bytes32 leaf,
-        ZetherPoolTypes.ZetherPoolSigma calldata sigma,
-        bytes calldata depositProof,
-        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
-        uint64 validUntilBlock,
-        IUARegistry.UASig calldata auth
-    ) internal returns (bytes32 label) {
-        (transferProof, leaf, sigma, depositProof, delivery);
-        ZetherPoolLib.poolOpen(validUntilBlock);
-        _regPoolPause();
-        bytes32 digest;
-        (label, digest) = _poolDepositAuthorize(auth);
-        bytes32 entryRef = _poolDepositTransfer(t.beneficiaryUA, digest);
-        _lib(address(ZetherPoolLib), ZetherPoolLib.depositHiddenFinish.selector, abi.encode(label, digest, entryRef));
-    }
-
-    /// ZAP-0015 (2) to (6).
-    function _poolDepositAuthorize(IUARegistry.UASig calldata auth) private returns (bytes32 label, bytes32 digest) {
-        bytes32 depositor =
-            abi.decode(_lib(address(ZetherPoolLib), ZetherPoolLib.depositHiddenAdmit.selector, ""), (bytes32));
-        _regSender(depositor);
-        _regReceiver(depositor);
-        bytes32 signed;
-        (label, digest, signed) = abi.decode(
-            _lib(
-                address(ZetherPoolLib),
-                ZetherPoolLib.depositHiddenDigests.selector,
-                abi.encode(_separator(ChainEnvCode.chainUid()))
-            ),
-            (bytes32, bytes32, bytes32)
-        );
-        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
-    }
-
-    /// ZAP-0015 (7): the transfer with the pool leg; the inner fee to the beneficiary.
-    function _poolDepositTransfer(bytes32 beneficiary, bytes32 digest) private returns (bytes32 entryRef) {
-        _regName(beneficiary);
-        _requireBeneficiary(beneficiary);
-        ZetherLib.Paid memory f;
-        (entryRef, f) = abi.decode(
-            _lib(
-                address(ZetherLib), ZetherLib.transferPool.selector, abi.encode(ZetherLib.defaultMode(), _env(), digest)
-            ),
-            (bytes32, ZetherLib.Paid)
-        );
-        _fromPool(ZetherTypes.UA.wrap(beneficiary), f.txFee);
-    }
-
-    /// @notice ZAP-0019 to ZAP-0021 (§5.3): the withdraw, unsigned (any sender; `relayer` is the fee's payee only), in
-    ///         ZAP-0020's order: (1) `PoolDisabled`, `ChainUidMismatch`, `Expired` (the library), the regulated kinds'
-    ///         `PAUSE`; (2) the payees (`_withdrawPayees`); (3) to (6) in the library; (7) `_regReceiver` on a `PUBLIC`
-    ///         recipient, `_regFeeTo` on the relayer's fee (a frozen recipient still receives, ZAP-0047); (8) the proof
-    ///         and the pool's effects in the library (its tail: the token's domain separator); then the payouts from
-    ///         `SHIELD_POOL` by `_poolMove` (no hooks): `amount` to a `PUBLIC` recipient, `fee` to the relayer.
-    function _mtxPoolWithdrawBody(
-        ZetherPoolTypes.ZetherPoolWithdraw calldata w,
-        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
-        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
-        bytes calldata proof
-    ) internal {
-        (delivery, link, proof);
-        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
-        _regPoolPause();
-        _withdrawPayees(w.leg, w.recipient, w.relayer, w.fee);
-        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawChecks.selector, "");
-        bool pub = w.leg == ZetherPoolTypes.LEG_PUBLIC;
-        if (pub) _regReceiver(w.recipient);
-        _regFeeTo(w.relayer, w.fee);
-        _lib(
-            address(ZetherPoolSpendLib),
-            ZetherPoolSpendLib.withdrawFinish.selector,
-            abi.encode(_separator(ChainEnvCode.chainUid()))
-        );
-        if (pub) _fromPool(ZetherTypes.UA.wrap(w.recipient), w.amount);
-        _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
-    }
-
-    /// @notice ZAP-0061 to ZAP-0063 (§5.7): the hidden-amount withdraw, unsigned (any sender), in ZAP-0062's order: (1)
-    ///         `PoolDisabled`, `ChainUidMismatch`, `Expired` (the library), the regulated kinds' `PAUSE`; (2) `recipient` a
-    ///         registered Zether UA (`AccountNotRegistered`), the relayer rules (`_relayerPayee`); (3) to (7) in the
-    ///         library; (8) `_regFeeTo` on the relayer's fee (the recipient takes a shielded credit and is not checked,
-    ///         ZAP-0047); (9) the proof, the Σ links and the effects in the library (its tail: the token's domain
-    ///         separator); then `fee` to the relayer from `SHIELD_POOL` by `_poolMove` (no hooks).
-    function _mtxPoolWithdrawHiddenBody(
-        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
-        ZetherPoolTypes.ZetherPoolCredit calldata credit,
-        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
-        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
-        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
-        bytes calldata proof
-    ) internal {
-        (credit, sigma, delivery, link, proof);
-        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
-        _regPoolPause();
-        if (!ZetherLib.registeredOn(_registry(), ZetherTypes.UA.wrap(w.recipient))) {
-            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));
-        }
-        _relayerPayee(w.relayer, w.fee);
-        _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.withdrawHiddenChecks.selector, "");
-        _regFeeTo(w.relayer, w.fee);
-        _lib(
-            address(ZetherPoolSpendLib),
-            ZetherPoolSpendLib.withdrawHiddenFinish.selector,
-            abi.encode(_separator(ChainEnvCode.chainUid()))
-        );
-        _fromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
-    }
-
-    /// @notice ZPX-0010 to ZPX-0012: the taxed payment from the pool, unsigned (any sender), in ZPX-0011's order: (1) the pool's
-    ///         common checks, `PAUSE`, then feature 23 and a live class; (2), (3) the terms, the parties and the relayer rules
-    ///         (`_relayerPayee`); (4), (5) the spend, the credit and the payload, all in `ZetherPoolTaxLib`; (6) `_regFeeTo` on the
-    ///         relayer's fee, the fee-leg seat of the tax account and of a hidden fee's payee (the payee takes a shielded credit
-    ///         and is not read, CTR-GOV-0017); (7) the proofs, then the effects; then `fee` to the relayer from `SHIELD_POOL`.
-    function _mtxPoolPayWithTaxBody(
-        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
-        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
-        ZetherPoolTypes.ZetherPoolTaxSigma calldata,
-        bytes calldata,
-        bytes memory,
-        bytes memory,
-        bytes memory,
-        ZetherPoolTypes.ZetherPoolDelivery calldata,
-        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
-        bytes calldata
-    ) internal {
-        address lib = address(ZetherPoolTaxLib);
-        ZetherPoolSpendLib.withdrawOpen(p.chainUid, p.validUntilBlock);
-        _regPoolPause();
-        _lib(lib, ZetherPoolTaxLib.payTerms.selector, "");
-        _relayerPayee(p.relayer, p.fee);
-        bytes memory digest =
-            _lib(lib, ZetherPoolTaxLib.payChecks.selector, abi.encode(_separator(ChainEnvCode.chainUid())));
-        _regFeeTo(p.relayer, p.fee);
-        _regName(p.taxAccount);
-        _regName(p.feePayee);
-        _lib(lib, ZetherPoolTaxLib.payVerify.selector, digest);
-        _lib(lib, ZetherPoolTaxLib.payEffects.selector, "");
-        _fromPool(ZetherTypes.UA.wrap(p.relayer), p.fee);
-    }
-
     /// ZAP-0020 (2), in order: `leg` 1 or 2 (`PoolLeg`); `recipient` neither zero nor a pool id (`PoolPayee`); a
     /// `PUBLIC` recipient under `mtxUnshield`'s rule (CTR-ZTH-0051, `_requireRecipient`), a `ZETHER` one a registered
     /// Zether UA (`AccountNotRegistered`); neither the token (`PoolPayee`); `fee` only with a relayer
     /// (`FeeWithoutRelayer`); a relayer neither a pool id (`PoolPayee`) and under the `PUBLIC` recipient's rule.
-    function _withdrawPayees(uint8 leg, bytes32 recipient, bytes32 relayer, uint64 fee) private view {
+    function _withdrawPayees(uint8 leg, bytes32 recipient, bytes32 relayer, uint64 fee) internal view {
         if (leg != ZetherPoolTypes.LEG_PUBLIC && leg != ZetherPoolTypes.LEG_ZETHER) revert IZetherPool.PoolLeg();
         if (recipient == 0 || _isPoolId(recipient)) revert IZetherPool.PoolPayee();
         if (leg == ZetherPoolTypes.LEG_PUBLIC) {
@@ -433,7 +123,7 @@ abstract contract ZetherLayer is MetaTokenBase {
 
     /// ZAP-0020 (2)'s relayer rules, ZAP-0062 (2): not the token (`PoolPayee`); `fee` only with a relayer
     /// (`FeeWithoutRelayer`); a relayer neither a pool id (`PoolPayee`) and under the `PUBLIC` recipient's rule.
-    function _relayerPayee(bytes32 relayer, uint64 fee) private view {
+    function _relayerPayee(bytes32 relayer, uint64 fee) internal view {
         if (relayer == MetaTxLib.pad(address(this))) revert IZetherPool.PoolPayee();
         if (relayer == 0) {
             if (fee != 0) revert IZetherPool.FeeWithoutRelayer();
@@ -443,61 +133,8 @@ abstract contract ZetherLayer is MetaTokenBase {
         _requireRecipient(relayer);
     }
 
-    /// @notice ZAP-0022, ZAP-0023 (§5.4): the ragequit, in ZAP-0022's order: the library's checks (`PoolDisabled`,
-    ///         `Expired`, `LabelUnknown`, `LeafUnknown`, `NotAField`, `NullifierSpent`; no `PAUSE`, no freeze or receiver
-    ///         hook, ruling 9 and 10), the recorded depositor's signature over `ZetherPoolRagequit` (purpose `zether-pool`;
-    ///         the proof may be the note owner's, the cooperative ragequit), the proof and the effects in the library (its
-    ///         tail: the statement digest); then a public source's units `SHIELD_POOL → depositor` by `_poolMove` (no hooks).
-    function _mtxPoolRagequitBody(
-        bytes32 label,
-        uint32 leafIndex,
-        uint64 amount,
-        bytes32 nullifier,
-        uint64 validUntilBlock,
-        bytes calldata proof,
-        IUARegistry.UASig calldata auth
-    ) internal {
-        (label, leafIndex, nullifier, validUntilBlock, proof);
-        (bytes32 depositor, bytes32 digest, bytes32 signed) = abi.decode(
-            _lib(
-                address(ZetherPoolSpendLib),
-                ZetherPoolSpendLib.ragequitChecks.selector,
-                abi.encode(_separator(ChainEnvCode.chainUid()))
-            ),
-            (bytes32, bytes32, bytes32)
-        );
-        IUARegistry(_registry()).requireAuthorized(depositor, ZetherPoolTypes.PURPOSE_ZETHER_POOL, signed, auth);
-        uint8 source = abi.decode(
-            _lib(address(ZetherPoolSpendLib), ZetherPoolSpendLib.ragequitFinish.selector, abi.encode(digest)), (uint8)
-        );
-        if (source == ZetherPoolTypes.SOURCE_PUBLIC) _fromPool(ZetherTypes.UA.wrap(depositor), amount);
-    }
-
     function _isPoolId(bytes32 a) private pure returns (bool) {
         return a == MetaTxLib.pad(MetaTxLib.SHIELD_POOL) || a == MetaTxLib.pad(MetaTxLib.UA_POOL);
-    }
-
-    /// §5.2: the signed digest under the token's domain, `chainUid` the token's own.
-    function _depositPublicDigest(
-        bytes32 depositor,
-        uint64 denomination,
-        bytes32 rightPair,
-        bytes16 salt,
-        uint64 nonce,
-        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
-        uint64 validUntilBlock
-    ) private view returns (bytes32) {
-        bytes32 uid = ChainEnvCode.chainUid();
-        return ZetherPoolLib._depositPublicDigest(
-            ZetherPoolLib.Typed(_separator(uid), uid),
-            depositor,
-            denomination,
-            rightPair,
-            salt,
-            nonce,
-            delivery,
-            validUntilBlock
-        );
     }
 
     function _maxDecryptableShieldedBody() internal view returns (uint256) {
@@ -758,18 +395,6 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherTaxLib.payEnvelope(entryRef, role);
     }
 
-    /// @notice The statement view (ZTX-0011): `ZetherTaxLib`'s builder on this call's own arguments.
-    function _taxStatementBody(
-        IZetherTaxToken.ZetherTaxPay calldata t,
-        bytes32 auditorUA,
-        uint8 auditorCheck,
-        bytes32 envelopeBinding
-    ) internal view returns (bytes memory) {
-        (t, auditorUA, auditorCheck, envelopeBinding);
-        return
-            abi.decode(_libView(address(ZetherTaxLib), ZetherTaxLib.taxStatement.selector, abi.encode(_env())), (bytes));
-    }
-
     // ------------------------------------------------------------------ unshield
 
     /// @notice The unshield statement binds `amount` and `recipient`; moves `amount · shieldScale` public units from
@@ -939,14 +564,6 @@ abstract contract ZetherLayer is MetaTokenBase {
         }
     }
 
-    /// @dev `_lib` for a view function of `lib` (a DELEGATECALL into code that writes nothing).
-    function _libView(address lib, bytes4 sel, bytes memory tail) private view returns (bytes memory) {
-        function(address, bytes4, bytes memory) internal returns (bytes memory) f = _lib;
-        function(address, bytes4, bytes memory) internal view returns (bytes memory) g;
-        assembly ("memory-safe") { g := f }
-        return g(lib, sel, tail);
-    }
-
     /// @dev What a signed entry signs and runs, built by `lib` (`sel`) from this call's own arguments (`_lib`, `compact` the
     ///      tail word): its typehash, the words its struct hashes and the op's call. Read in place from the library's
     ///      return `(bytes32, bytes, bytes)`, the library's own encoding: no second copy of the op's call.
@@ -1096,5 +713,12 @@ abstract contract ZetherLayer is MetaTokenBase {
                 f
             )
         );
+    }
+
+    /// @notice The pool's part of the kind's init (ZAP-0002), right after the conf's own (`ZetherLib.init`, `initNormalConf`).
+    ///         Module A alone overrides it, with the direct linked call to `ZetherPoolLib.init` (`gen_faces.py`): no source a
+    ///         face imports names a pool library. On every other contract of the kind it reverts.
+    function _initPool(bytes calldata) internal virtual {
+        revert IZetherToken.BadInit();
     }
 }

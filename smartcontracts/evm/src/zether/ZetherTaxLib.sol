@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {ENV_ZETHER_POOL, ENV_ZETHER_TAX, ENV_ZETHER_POOL_TAX} from "../factory/IFactoryToken.sol";
 import {ChainEnvCode} from "../factory/ChainEnvCode.sol";
+import {SaltedEIP712Core} from "../common/SaltedEIP712.sol";
 import {SigCheck} from "../common/SigCheck.sol";
 import {SSTORE2} from "../common/SSTORE2.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
@@ -270,20 +271,26 @@ library ZetherTaxLib {
 
     // ------------------------------------------------------------------ the statement (ZTX-0011)
 
-    /// @notice The statement view's body. Forwarded: the view's arguments as the token got them, then its `Env`, whose
-    ///         binding the argument replaces.
+    /// @notice The statement view, forwarded by the face straight to this library (no body module): the view's arguments as
+    ///         the token got them. The registry and the chain are the token's own, read from its env; the binding is the argument.
     function taxStatement(
         IZetherTaxToken.ZetherTaxPay calldata t,
         bytes32 auditorUA,
         uint8 auditorCheck,
         bytes32 envelopeBinding
     ) public view returns (bytes memory) {
-        ZetherLib.Env memory e = ZetherLib.envTail();
-        (e.tag, e.binding) = (ZetherLib.tagOf(envelopeBinding), envelopeBinding);
+        ZetherLib.Env memory e = _viewEnv(envelopeBinding);
         (ZetherLib.Ctx memory c, ZetherLib.Acct memory a, ZetherLib.Prepared memory pp) = _open(t, e);
         ZetherAuditorLib.select(ZetherLib.$(), c, auditorUA);
         _prepare(c, a, pp, t, auditorUA, auditorCheck);
         return pp.statement;
+    }
+
+    /// @dev What a statement view needs of `ZetherLayer._env`: no burn verifier and no domain, which no statement reads.
+    function _viewEnv(bytes32 binding) internal view returns (ZetherLib.Env memory e) {
+        ChainEnvCode.Head memory h = ChainEnvCode.head();
+        if (h.chainUid == 0) revert SaltedEIP712Core.ChainUidZero();
+        (e.registry, e.chainUid, e.tag, e.binding) = (h.registry, h.chainUid, ZetherLib.tagOf(binding), binding);
     }
 
     /// @dev The token's context, the sender's account, and ZTX-0022 step 1's expiry and counters.

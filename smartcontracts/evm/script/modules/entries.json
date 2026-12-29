@@ -35827,7 +35827,7 @@
     "sel": "c0a1a2de",
     "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
     "name": "taxStatement",
-    "decl": "ZetherLayer",
+    "decl": "ZetherTaxLib",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -35849,7 +35849,9 @@
     ],
     "vis": "external",
     "domain": "zether-tax",
-    "group": "Z"
+    "group": "Z",
+    "lib": "ZetherTaxLib",
+    "libsel": true
    },
    {
     "sel": "57443d4f",
@@ -42075,7 +42077,7 @@
     "sel": "c0a1a2de",
     "sig": "taxStatement(IZetherTaxToken.ZetherTaxPay,bytes32,uint8,bytes32)",
     "name": "taxStatement",
-    "decl": "ZetherLayer",
+    "decl": "ZetherTaxLib",
     "kept": false,
     "mut": "view",
     "guard": "",
@@ -42097,7 +42099,9 @@
     ],
     "vis": "external",
     "domain": "zether-tax",
-    "group": "Z"
+    "group": "Z",
+    "lib": "ZetherTaxLib",
+    "libsel": true
    },
    {
     "sel": "57443d4f",
@@ -55973,6 +55977,7 @@
   "IPqzPoolTax": "src/pqz/pool/IPqzPoolTax.sol",
   "PqzPoolPayWithTax": "src/pqz/pool/PqzPoolTypes.sol",
   "PqzPoolTaxOutput": "src/pqz/pool/PqzPoolTypes.sol",
-  "PqzAuditorLib": "src/pqz/PqzAuditorLib.sol"
+  "PqzAuditorLib": "src/pqz/PqzAuditorLib.sol",
+  "ZetherTaxLib": "src/zether/ZetherTaxLib.sol"
  }
 }
