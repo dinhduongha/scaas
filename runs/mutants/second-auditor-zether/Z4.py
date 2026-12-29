@@ -143,5 +143,6 @@ TASKS["Z4"] = [
     ("taxed-copy-not-absorbed", _taxed('            if (j == 0) st = _pt(st, "cA2_0", k, i2 + 1);\n', ""), _seq4, "[FAIL: verifies]"),
     ("taxed-a7-not-absorbed", _taxed('            if (j == 0) st = _pt(st, "a7", k, i2 + 2);\n', ""), _seq4, "[FAIL: verifies]"),
     ("taxed-wide-in-a-byte", _taxed("uint256(128) : 64", "128 : 64"), _list4, "not a fold"),
+    ("taxed-wide-in-a-byte-vector", _taxed("uint256(128) : 64", "128 : 64"), _every4, "arithmetic underflow or overflow"),
     ("taxed-second-ua-not-in-the-digest", _taxed("keccak256(abi.encode(TH_PAY, p))", "keccak256(abi.encode(TH_PAY, p, bytes32(0)))"), _every4, "SAU-0033's digest"),
 ]

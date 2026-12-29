@@ -51,8 +51,9 @@ library ZetherSecondAuditorVerifier {
 
     // ------------------------------------------------------------------ Z_TX2
 
-    /// @notice Whether `proof` proves `statement` (SAU-0010), the statement's refusals included (SAU-0011). `ip`: the built
-    ///         inner-product verifier the caller trusts. A point outside the group reverts `BadPoint`, as the built form.
+    /// @notice Whether `proof` proves `statement` (SAU-0010), the statement's refusals included (SAU-0011). A point
+    ///         outside the group reverts `BadPoint`, as the built form.
+    /// @param ip The built inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's value.
     function verifyTransfer(IZetherInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
         external
         view
@@ -86,8 +87,10 @@ library ZetherSecondAuditorVerifier {
 
     // ------------------------------------------------------------------ Z_TX_TAX2
 
-    /// @notice Whether `proof` proves the taxed `statement` (SAU-0012), its words' ranges and refusals included. `ip`: the built
-    ///         taxed inner-product verifier the caller trusts. A point outside the group reverts `BadPoint`.
+    /// @notice Whether `proof` proves the taxed `statement` (SAU-0012), its words' ranges and refusals included. A point
+    ///         outside the group reverts `BadPoint`.
+    /// @param ip The built taxed inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's
+    ///        value.
     function verifyTransferTax(IZetherTaxInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
         external
         view

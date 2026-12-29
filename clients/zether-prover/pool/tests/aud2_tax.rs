@@ -34,7 +34,7 @@ use zether_pool::tax_sigma::{Parties, TaxCredit, TaxEq, TaxForge, TaxSigma, TaxS
 use zether_prover::curve::Bls12381;
 use zether_prover::keys::ZetherKey;
 use zether_prover::schnorr::{open_second_auditor, verify_second_opening, SecondEntry};
-use zether_prover::tax::Block;
+use zether_prover::tax::{is_wide, Block};
 use zether_prover::tax_build::{env_hash, PayRef};
 
 /// `(fee leg, the state's copies)`.
@@ -756,6 +756,19 @@ fn second_tax_entry() {
         let w = split(&st).iter().sum();
         assert_eq!(at.open_split(&nsec, &o.split_memo, w), Some(split(&st)));
     }
+}
+
+/// `aud2_tax_proofs.json` holds both range lists: four of 64 bits, then one of 128. The bytes are `zether-pool-vectors aud2
+/// --check`'s (CI).
+#[test]
+fn second_tax_file_has_a_wide_list() {
+    let file = load("zether-pool/aud2_tax_proofs.json");
+    let rows = file["rows"].as_array().unwrap();
+    let wide = rows.iter().map(|r| {
+        assert!(r["credit"]["legs"][0]["cA2"].is_string());
+        is_wide(&block(&r["args"]).pool_ranges().unwrap())
+    });
+    assert_eq!(wide.collect::<Vec<_>>(), [false, false, false, false, true]);
 }
 
 /// A pending payout verifies for its own C alone; stripped of it, or the twin's with a C put on, it does not. The auditor link

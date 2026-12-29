@@ -387,8 +387,8 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
         PoolVerifierTwin plonk = new PoolVerifierTwin(address(0x0b), address(0x0c), address(0x0f));
         PoolSigmaHarness built = new PoolSigmaHarness();
         string memory j = vm.readFile(string.concat(DIR, PROOFS));
-        assertEq(_count(j, ".rows"), 4, "the file's rows");
-        for (uint256 i; i < 4; ++i) {
+        assertEq(_count(j, ".rows"), 5, "the file's rows");
+        for (uint256 i; i < 5; ++i) {
             Row memory r = this.load(PROOFS, i);
             string memory at = _k(".rows", i, "");
             string memory id = j.readString(string.concat(at, ".id"));
@@ -739,7 +739,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
     }
 
     /// The words' part of the check is the built verifier's: on the words of every payment of `tax_proofs.json`, the 128-bit lists
-    /// among them, which no row with a second auditor has, both reach the fold with the same generators and the same list.
+    /// among them, both reach the fold with the same generators and the same list.
     function test_aud2PoolTax_rangeListIsTheBuiltVerifiers() public {
         ZetherPoolTaxVerifier twin = new ZetherPoolTaxVerifier(tip);
         vm.etch(address(tip), address(probe).code); // the built verifier's constructor takes no probe
@@ -812,7 +812,7 @@ contract PoolSecondAuditorTaxTest is Aud2Vectors {
     /// The link and its range proofs alone, per form.
     function test_aud2PoolTax_gas() public {
         string memory j = vm.readFile(string.concat(DIR, PROOFS));
-        for (uint256 i; i < 4; ++i) {
+        for (uint256 i; i < 5; ++i) {
             Row memory r = this.load(PROOFS, i);
             vm.cool(address(tip));
             uint256 g = gasleft();
