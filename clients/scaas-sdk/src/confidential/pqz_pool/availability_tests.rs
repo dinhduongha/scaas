@@ -84,12 +84,12 @@ async fn unfit_exit_refused_for_every_row_of_the_record() {
         }
     }
     println!("{seen:?}");
-    // two of the eight hidden shapes and one of the four public ones have a measured row
+    // three of the eight hidden shapes and two of the four public ones have a measured row
     let n = |hidden, got| seen.get(&(hidden, got)).copied().unwrap_or(0);
-    assert_eq!((n(true, "GasUnquoted"), n(false, "GasUnquoted")), (30, 15));
+    assert_eq!((n(true, "GasUnquoted"), n(false, "GasUnquoted")), (25, 10));
     assert!(n(true, "AnonExitUnfit") >= 4, "{seen:?}");
     assert!(n(true, "fits") >= 4, "{seen:?}");
-    assert_eq!(n(false, "fits"), 5);
+    assert_eq!(n(false, "fits"), 10);
 }
 
 /// PQP-0098: every transaction of the pool that carries a verdict, at its longest proof and the dearest list of the signers with a path:

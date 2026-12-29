@@ -1801,6 +1801,21 @@
     {
       "entry": "mtxPoolWithdrawHidden",
       "kind": "pqz",
+      "variant": "C=0,U=1,hashMatrix=mds,delivery=empty,path=precompile",
+      "fresh": true,
+      "gas": 33240000,
+      "measured": 33239324,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U1",
+      "regular": {
+        "gas": 10548000,
+        "measured": 10547894,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C0L0U1_regular"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one"
+    },
+    {
+      "entry": "mtxPoolWithdrawHidden",
+      "kind": "pqz",
       "variant": "C=1,U=1,hashMatrix=mds,delivery=empty,path=precompile",
       "fresh": true,
       "gas": 33313000,
@@ -2161,6 +2176,36 @@
     {
       "entry": "mtxPoolRagequit",
       "kind": "pqz",
+      "variant": "payout=hidden,C=0,U=0,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 29229000,
+      "measured": 29228777,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_hidden-verify_0x0131_delta",
+      "regular": {
+        "gas": 7474000,
+        "measured": 7473707,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_hidden_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
+      "variant": "payout=public,C=0,U=0,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 3952000,
+      "measured": 3951251,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_public-verify_0x0131_delta",
+      "regular": {
+        "gas": 3168000,
+        "measured": 3167891,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U0_public_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
       "variant": "payout=hidden,C=0,U=1,hashMatrix=mds,path=precompile",
       "fresh": true,
       "gas": 29744000,
@@ -2170,6 +2215,21 @@
         "gas": 7836000,
         "measured": 7835733,
         "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_regular-verify_0x0131_delta"
+      },
+      "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
+    },
+    {
+      "entry": "mtxPoolRagequit",
+      "kind": "pqz",
+      "variant": "payout=public,C=0,U=1,hashMatrix=mds,path=precompile",
+      "fresh": true,
+      "gas": 3952000,
+      "measured": 3951251,
+      "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_public-verify_0x0131_delta",
+      "regular": {
+        "gas": 3168000,
+        "measured": 3167891,
+        "source": "smartcontracts/evm/test/vectors/sdk_gas.json#pqz_pool_mtxPoolRagequit_k4_precompile_mds_all_A0C0L0U1_public_regular-verify_0x0131_delta"
       },
       "stand_in": "test/pqz/pool/PqzPoolGas.t.sol: the PQZ precompile a priced stand-in at the set's calibrated pool schedule, ML-DSA-65 at its precompile figure, an OFFCHAIN token's verdict signed by a native EOA; no run has a populated delivery, a split PQZL value token or an opening payout, so no row stands for one; the holder's own check is not in the figure: it was measured with it and loses the pinned verify delta of ML-DSA-65 (verify_0x0131_delta), and the quote adds the check of the holder's own kind"
     },

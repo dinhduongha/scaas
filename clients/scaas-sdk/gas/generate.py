@@ -566,20 +566,22 @@ def pool_rows(inputs, m, src):
 def pqz_pool_rows(inputs, m, src):
     """PQP-0118 "The row's key": the PQZ pool's entries, one row a variant: PQP-0120's columns by their values (`inputs`'
     `pqz_pool.columns`, in the table's order), the worst of the runs measured for it; a pool entry has no lane, so each row is
-    `fresh`. `spend` names what a run's name does not: the payout of each ragequit."""
+    `fresh`. `ragequit` names what a script's run does not: the payout of each ragequit."""
     spec = inputs.get("pqz_pool")
     if not spec:
         return []
     out = []
     for entry, columns in spec["columns"].items():
         pre = f"pqz_pool_{spec['measured_as'].get(entry, entry)}_"
-        run = re.compile(rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)$")
+        run = re.compile(
+            rf"^{pre}(k\d+)_(precompile|offchain)_(mds|p2)_(all|chain|named)_A(\d)C(\d)L(\d)U(\d)(?:_(public|hidden))?$"
+        )
         rows = {}
         for k in m:
             hit = run.match(k)
             if not hit:
                 continue
-            _, path, matrix, assoc, a, c, link, u = hit.groups()
+            _, path, matrix, assoc, a, c, link, u, payout = hit.groups()
             value = {
                 **dict(zip("ACLU", (a, c, link, u))),
                 "op1": "pqzl",
@@ -588,7 +590,7 @@ def pqz_pool_rows(inputs, m, src):
                 "path": path,
                 # `poolAssocStep()`: 1 (Cauchy) or 2 (Poseidon2) under `CHAIN_DERIVED`, else 0
                 "step": "0" if assoc != "chain" else "1" if matrix == "mds" else "2",
-                "payout": spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None,
+                "payout": payout or (spec["ragequit"].get(k[len(pre) :]) if entry == "mtxPoolRagequit" else None),
             }
             if None in (value[x] for x in columns):
                 raise SystemExit(f"{k}: a column of {columns} is not named")
