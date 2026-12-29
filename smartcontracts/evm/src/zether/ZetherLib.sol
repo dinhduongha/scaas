@@ -22,6 +22,7 @@ import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {MetaTxLib} from "../common/MetaTxLib.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {UAKinds} from "../ua/UAKinds.sol";
+import {IZetherSecondAuditor} from "./IZetherSecondAuditor.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
 import {IZetherVerifier, IZetherBurnVerifier} from "./IZetherVerifier.sol";
@@ -114,6 +115,28 @@ library ZetherLib {
         mapping(bytes32 => bytes32) entryAuditorUA;
         /// @dev `(ua, pendingSeq)` → the shield or wrap-shield that was that credit (PFS-0008); all 0 for any other credit.
         mapping(ZetherTypes.UA => mapping(uint64 => ShieldRecord)) shieldRecords;
+        /// @dev A payment with a second auditor C (SAU-0034; `ZetherSecondAuditorLib`), by its `entryRef` or its pool spend's
+        ///      nullifier: C's UA (0 for every other entry), the packed meta word, the reference's commitment (unwritten when 0;
+        ///      a taxed payment's is in its tax record); and by C the `ref`s of the payments that named it.
+        mapping(bytes32 => bytes32) entrySecondAuditor;
+        mapping(bytes32 => uint256) entrySecondAuditorMeta;
+        mapping(bytes32 => bytes32) entrySecondAuditorPayId;
+        mapping(bytes32 => bytes32[]) secondAuditorEntries;
+        /// @dev Its stored forms (SAU-0038), which no built reader reads: the record `R2` inline, or its SSTORE2 pointer with the
+        ///      sender's memo; a taxed payment's tax record.
+        mapping(bytes32 => bytes) secondAuditorRecords;
+        mapping(bytes32 => EntryPtr) secondAuditorPtrs;
+        mapping(bytes32 => bytes) secondAuditorMemos;
+        mapping(bytes32 => SecondAuditorTaxRecord) secondAuditorTaxRecords;
+    }
+
+    /// @notice A taxed payment's record with C (SAU-0038): `EntryRecord`'s fields of the tax alone, its origin being the entry's
+    ///         `EntryRecord`; `payId` unwritten when 0.
+    struct SecondAuditorTaxRecord {
+        address envelopes;
+        uint8 taxClass;
+        uint8 flags;
+        bytes32 payId;
     }
 
     /// @notice One word: where `R` is, and for a taxed payment the versions of the words it was proven against (PFS-0011).
@@ -301,7 +324,7 @@ library ZetherLib {
     uint256 private constant MAX_RECIPIENTS = 16;
     uint256 private constant MAX_TOTAL_SHIELDED = 1 << 54;
     /// @dev `2^n_v` (n_v = 64, CTR-ZTH-0018): the bound of `confidentialFee`.
-    uint256 private constant VALUE_BOUND = 1 << 64;
+    uint256 internal constant VALUE_BOUND = 1 << 64;
 
     function $() internal pure returns (ZetherStorage storage s) {
         assembly ("memory-safe") { s.slot := _STORAGE }
@@ -474,9 +497,9 @@ library ZetherLib {
     ///         `AMOUNT(0)`, then the Zether ops, each `ABSOLUTE`.
     function normalSelectors() public pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
         uint8 abs = MtxPipelineLib.FEE_CLASS_ABSOLUTE;
-        s = new bytes4[](11);
-        c = new uint8[](11);
-        a = new uint8[](11);
+        s = new bytes4[](12);
+        c = new uint8[](12);
+        a = new uint8[](12);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, abs);
         (s[1], c[1]) = (bytes4(keccak256("burn(uint256)")), MtxPipelineLib.FEE_CLASS_AMOUNT);
         (s[2], c[2]) = (IConfidentialToken.mtxShield.selector, abs);
@@ -488,6 +511,7 @@ library ZetherLib {
         (s[8], c[8]) = (IZetherToken.mtxRollOverBatch.selector, abs);
         (s[9], c[9]) = (IZetherToken.mtxRollOverSigned.selector, abs);
         (s[10], c[10]) = (IZetherToken.mtxSetRollOverMode.selector, abs);
+        (s[11], c[11]) = (IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector, abs);
     }
 
     // ------------------------------------------------------------------ shield
@@ -689,7 +713,7 @@ library ZetherLib {
         IZetherToken.ZetherLeg[] calldata legs,
         bytes memory dOut,
         bytes32 entryRef
-    ) private {
+    ) internal {
         for (uint256 j; j < to.length; ++j) {
             _creditRef(s, to[j], abi.encode(legs[j].cOut), dOut, entryRef);
         }
@@ -1152,7 +1176,7 @@ library ZetherLib {
     }
 
     /// @dev The legs' points in order: `abi.encode(legs)` less its offset and length words (a leg is four static points).
-    function _legPoints(IZetherToken.ZetherLeg[] calldata legs) private pure returns (bytes memory b) {
+    function _legPoints(IZetherToken.ZetherLeg[] calldata legs) internal pure returns (bytes memory b) {
         b = abi.encode(legs);
         assembly ("memory-safe") {
             let n := sub(mload(b), 64)
@@ -1163,7 +1187,7 @@ library ZetherLib {
 
     /// @dev With the auditor on (`Y_a ≠ O`), neither the sender nor a recipient is the auditor key (review C0-1;
     ///      the Zether twin of PQZ F-4: a party's ciphertext under `Y_a` would sit next to the auditor copies).
-    function _noAuditorParty(bytes memory ya, ZetherTypes.UA from, ZetherTypes.UA[] memory to) private pure {
+    function _noAuditorParty(bytes memory ya, ZetherTypes.UA from, ZetherTypes.UA[] memory to) internal pure {
         if (_isO(ya)) return;
         bytes32 a = ZetherTypes.UA.unwrap(ZetherTypes.toUA(ya));
         if (ZetherTypes.UA.unwrap(from) == a) revert IZetherToken.AuditorKeyAsParty();
@@ -1185,7 +1209,7 @@ library ZetherLib {
 
     /// @dev The recipients: none the sender, pairwise distinct, registered.
     function _recipients(Ctx memory c, IZetherToken.ZetherLeg[] calldata legs, ZetherTypes.UA from)
-        private
+        internal
         view
         returns (ZetherTypes.UA[] memory to)
     {
@@ -1292,7 +1316,7 @@ library ZetherLib {
     }
 
     /// @dev PFS-0002: the two words `entryRef` is a hash of (`entryRefOf`).
-    function _origin(ZetherStorage storage s, bytes32 entryRef, Prepared memory pp) private {
+    function _origin(ZetherStorage storage s, bytes32 entryRef, Prepared memory pp) internal {
         EntryRecord storage o = s.entryRecords[entryRef];
         (o.fromUA, o.sendCounter) = (ZetherTypes.UA.unwrap(pp.from), pp.sendCounter);
     }
@@ -1406,7 +1430,7 @@ library ZetherLib {
     }
 
     /// @dev Number of the legs with `C_aud_j = O` (the verifier then requires `D_aud_j = O` too).
-    function _audOff(IZetherToken.ZetherLeg[] calldata legs) private pure returns (uint256 n) {
+    function _audOff(IZetherToken.ZetherLeg[] calldata legs) internal pure returns (uint256 n) {
         for (uint256 j; j < legs.length; ++j) {
             if (_isO(abi.encode(legs[j].cAud))) ++n;
         }

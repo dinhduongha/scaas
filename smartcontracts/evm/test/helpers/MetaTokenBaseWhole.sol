@@ -20,14 +20,19 @@ import "../../src/regulated/IRegulatedToken.sol";
 import "../../src/trade/ITradeToken.sol";
 import "../../src/ua/IUARegistry.sol";
 import "../../src/zether/ITransferDisclosure.sol";
+import "../../src/zether/IZetherSecondAuditor.sol";
 import "../../src/zether/IZetherTaxToken.sol";
 import "../../src/zether/IZetherToken.sol";
 import "../../src/zether/IZetherVerifier.sol";
 import "../../src/zether/ZetherAuditorLib.sol";
+import "../../src/zether/ZetherSecondAuditorLib.sol";
+import "../../src/zether/ZetherSecondAuditorTaxLib.sol";
 import "../../src/zether/ZetherTaxLib.sol";
 import "../../src/zether/ZetherTypes.sol";
 import "../../src/zether/ZetherWrappedLib.sol";
 import "../../src/zether/pool/IZetherPoolTax.sol";
+import "../../src/zether/pool/ZetherPoolSecondAuditorLib.sol";
+import "../../src/zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
 import "../../src/zether/pool/ZetherPoolTypes.sol";
 
 /// @notice Tests only: `MetaTokenBase` with its chain's entries in one contract (no modules), for a fixture.

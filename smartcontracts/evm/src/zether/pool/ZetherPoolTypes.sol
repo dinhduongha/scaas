@@ -25,6 +25,8 @@ library ZetherPoolTypes {
     uint8 internal constant SPEND_RAGEQUIT = 2;
     uint8 internal constant SPEND_WITHDRAW_HIDDEN = 3;
     uint8 internal constant SPEND_PAY_WITH_TAX = 4; // ZPX-0012: a taxed hidden withdraw
+    uint8 internal constant SPEND_WITHDRAW_HIDDEN_SECOND_AUDITOR = 5; // SAU-0033: 3 with a second auditor
+    uint8 internal constant SPEND_PAY_WITH_TAX_SECOND_AUDITOR = 6; // SAU-0039: 4 with a second auditor
 
     /// ZAP-0055: a payment delivery. Populated: `kemScheme` 1 (ML-KEM-1024), `kemCt` 1,600 B, `sealedNote` 93 B,
     /// `creatorMemo` 49 B under `CREATOR` and empty under `LINEAGE`; the one empty form is `kemScheme` 0 with every field

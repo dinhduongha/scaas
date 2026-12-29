@@ -16,6 +16,7 @@ import {TokenStore} from "../../src/metatx/TokenStore.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {G1Bls12381} from "../../src/zether/ZetherCurves.sol";
@@ -226,7 +227,8 @@ contract ZetherRevertPathsTest is ZetherFixture {
     function test_everyEntryPointNonReentrant() public {
         vm.etch(address(normalImpl), address(new GuardHarness(address(factory))).code);
         ZetherTypes.UA n = _none();
-        bytes[9] memory calls = [
+        IZetherSecondAuditor.ZetherSecondAuditorArgs memory a;
+        bytes[10] memory calls = [
             abi.encodeCall(IConfidentialToken.mtxShield, (ZetherTypes.UA.unwrap(alice.ua), 1)),
             abi.encodeCall(IZetherToken.mtxConfidentialTransfer, (_zMulti("", n), _namedAud(_zMulti("", n)), 0, "")),
             abi.encodeCall(
@@ -239,7 +241,8 @@ contract ZetherRevertPathsTest is ZetherFixture {
             abi.encodeCall(IZetherToken.mtxRollOver, (ZetherTypes.UA.unwrap(alice.ua), 1)),
             abi.encodeCall(IZetherToken.mtxRollOverBatch, (new ZetherTypes.UA[](0))),
             abi.encodeCall(IZetherToken.mtxRollOverSigned, (alice.ua, 1, 1, _noSig())),
-            abi.encodeCall(IZetherToken.mtxSetRollOverMode, (alice.ua, ZetherTypes.RollOverMode.PUBLIC, 1, _noSig()))
+            abi.encodeCall(IZetherToken.mtxSetRollOverMode, (alice.ua, ZetherTypes.RollOverMode.PUBLIC, 1, _noSig())),
+            abi.encodeCall(IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor, (_zMulti("", n), a, ""))
         ];
         for (uint256 i; i < calls.length; ++i) {
             vm.expectRevert(IMetaTx.Reentrancy.selector);

@@ -16,13 +16,16 @@ import "../pqz/IPqzToken.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "./ITransferDisclosure.sol";
+import "./IZetherSecondAuditor.sol";
 import "./IZetherToken.sol";
 import "./IZetherVerifier.sol";
 import "./NormalZetherTokenCore.sol";
 import "./ZetherAuditorLib.sol";
+import "./ZetherSecondAuditorLib.sol";
 import "./ZetherTypes.sol";
 import "./pool/ZetherPoolLayer.sol";
 import "./pool/ZetherPoolLib.sol";
+import "./pool/ZetherPoolSecondAuditorLib.sol";
 import "./pool/ZetherPoolTypes.sol";
 
 /// @title NormalZetherTokenP: the body module P of NormalZetherToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -889,6 +892,24 @@ contract NormalZetherTokenZ is NormalZetherTokenCore {
     function verifier() external view onlyDelegated returns (IZetherVerifier _p0) {
         return _verifierBody();
     }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(e, t, a, proof, auth);
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(t, a, proof);
+    }
 }
 
 /// @title NormalZetherTokenO: the body module O of NormalZetherToken (the anonymity pool; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1135,5 +1156,17 @@ contract NormalZetherTokenO is NormalZetherTokenCore, ZetherPoolLayer {
         returns (ZetherPoolTypes.ZetherPoolSpendRecord[] memory _p0, uint64 _p1)
     {
         return _poolSpendsBody(from, n);
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenSecondAuditorBody(w, credit, a, sigma, delivery, link, proof);
     }
 }

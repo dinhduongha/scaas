@@ -239,6 +239,21 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
         view
         returns (HRow memory r)
     {
+        r = _hread(i, t, on, d);
+        (bytes32 sep,) = _separator(r.t);
+        assertEq(
+            uint256(th.withdrawHiddenCtx(sep, r.w, r.credit, r.delivery, r.link, on)) % ZetherPoolTypes.R,
+            uint256(_b(i, "ctx")),
+            "the row's ctx is the library's (ZAP-0061)"
+        );
+    }
+
+    /// The same without the check of its `ctx`.
+    function _hread(uint256 i, address t, bool on, ZetherPoolTypes.ZetherPoolDelivery memory d)
+        internal
+        view
+        returns (HRow memory r)
+    {
         r.t = t;
         assertEq(vm.parseJsonAddress(hrows, _k(i, "token")), r.t, "the row's token");
         r.delivery = d;
@@ -262,12 +277,6 @@ abstract contract PoolHiddenBase is PoolWithdrawBase {
             r.link = l;
         }
         r.proof = vm.parseJsonBytes(hrows, _k(i, "proof"));
-        (bytes32 sep,) = _separator(r.t);
-        assertEq(
-            uint256(th.withdrawHiddenCtx(sep, r.w, r.credit, r.delivery, r.link, on)) % ZetherPoolTypes.R,
-            uint256(_b(i, "ctx")),
-            "the row's ctx is the library's (ZAP-0061)"
-        );
     }
 
     function _send(HRow memory r) internal {

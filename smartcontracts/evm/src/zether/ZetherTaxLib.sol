@@ -14,6 +14,7 @@ import {IGovernance} from "../governance/IGovernance.sol";
 import {IUARegistry} from "../ua/IUARegistry.sol";
 import {ConfTaxLib} from "../regulated/ConfTaxLib.sol";
 import {IRegulatedToken, IConfidentialTax} from "../regulated/IRegulatedToken.sol";
+import {IZetherSecondAuditorTax} from "./IZetherSecondAuditor.sol";
 import {IZetherToken} from "./IZetherToken.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
 import {IZetherTaxVerifier, IZetherTaxVerifierCommon} from "./ZetherTaxVerifier.sol";
@@ -87,11 +88,13 @@ library ZetherTaxLib {
         returns (bytes4[] memory s2, uint8[] memory c2, uint8[] memory a2)
     {
         uint256 n = s.length;
-        (s2, c2, a2) = (new bytes4[](n + 1), new uint8[](n + 1), new uint8[](n + 1));
+        (s2, c2, a2) = (new bytes4[](n + 2), new uint8[](n + 2), new uint8[](n + 2));
         for (uint256 i; i < n; ++i) {
             (s2[i], c2[i], a2[i]) = (s[i], c[i], a[i]);
         }
         (s2[n], c2[n]) = (IZetherTaxToken.mtxConfidentialPayWithTax.selector, MtxPipelineLib.FEE_CLASS_ABSOLUTE);
+        (s2[n + 1], c2[n + 1]) =
+        (IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor.selector, MtxPipelineLib.FEE_CLASS_ABSOLUTE);
     }
 
     /// @notice ZTX-0022 step 1 but the hooks: feature 23, a live class, the expiry, the counters. Forwarded: the entry's
@@ -145,7 +148,7 @@ library ZetherTaxLib {
 
     /// @dev ZTX-0022 step 2 (PTX-0009): the class live and the call's terms its words in force; the tax leg to the account
     ///      state names for the payee; the fee words the floors in force with a fee leg, both 0 without one.
-    function _config(IZetherTaxToken.ZetherTaxPay calldata t) private view {
+    function _config(IZetherTaxToken.ZetherTaxPay calldata t) internal view {
         IConfidentialTax.ConfTaxClass memory k = ConfTaxLib.class_(t.taxClass);
         if (k.retiresAt != 0 && block.timestamp >= k.retiresAt) {
             revert IConfidentialTax.ConfTaxClassRetired(t.taxClass);
@@ -231,7 +234,7 @@ library ZetherTaxLib {
         if (t.payId != 0) o.payId = t.payId;
     }
 
-    function _paid(bytes32 entryRef, ZetherLib.Prepared memory pp, IZetherTaxToken.ZetherTaxPay calldata t) private {
+    function _paid(bytes32 entryRef, ZetherLib.Prepared memory pp, IZetherTaxToken.ZetherTaxPay calldata t) internal {
         emit IZetherTaxToken.ConfidentialPaymentTaxed(
             entryRef,
             ZetherTypes.UA.unwrap(pp.from),
@@ -295,7 +298,7 @@ library ZetherTaxLib {
 
     /// @dev The token's context, the sender's account, and ZTX-0022 step 1's expiry and counters.
     function _open(IZetherTaxToken.ZetherTaxPay calldata t, ZetherLib.Env memory e)
-        private
+        internal
         view
         returns (ZetherLib.Ctx memory c, ZetherLib.Acct memory a, ZetherLib.Prepared memory pp)
     {
@@ -341,7 +344,7 @@ library ZetherTaxLib {
 
     /// @dev ZTX-0022 step 3: the legs' UAs. The sender and each leg registered, pairwise distinct by name.
     function _parties(ZetherLib.Ctx memory c, ZetherTypes.UA from, IZetherTaxToken.ZetherTaxPay calldata t)
-        private
+        internal
         view
         returns (ZetherTypes.UA[] memory to)
     {
@@ -361,7 +364,7 @@ library ZetherTaxLib {
 
     /// @dev Step 3, after the copies and the named auditor (`_auditorOn`): on a token with an auditor key no party's key is
     ///      the named auditor's (ABS-0001 (4)), or the shared auditor's when this payment carries no copy.
-    function _auditorNoParty(ZetherLib.Ctx memory c, ZetherTypes.UA from, ZetherTypes.UA[] memory to) private pure {
+    function _auditorNoParty(ZetherLib.Ctx memory c, ZetherTypes.UA from, ZetherTypes.UA[] memory to) internal pure {
         if (c.auditorMode == ZetherTypes.AuditorMode.NONE) return;
         ZetherTypes.UA key = ZetherTypes.toUA(c.auditorKey);
         bool party = _same(from, key);
@@ -376,7 +379,7 @@ library ZetherTaxLib {
     }
 
     /// @dev Number of the legs with `C_aud_j = O` (the verifier then requires `D_aud_j = O` too).
-    function _audOff(IZetherTaxToken.ZetherTaxPay calldata t, uint256 m) private pure returns (uint256 n) {
+    function _audOff(IZetherTaxToken.ZetherTaxPay calldata t, uint256 m) internal pure returns (uint256 n) {
         if (ZetherLib._isO(abi.encode(t.net.cAud))) ++n;
         if (ZetherLib._isO(abi.encode(t.tax.cAud))) ++n;
         if (m == 3 && ZetherLib._isO(abi.encode(t.relayFee.cAud))) ++n;
@@ -385,7 +388,7 @@ library ZetherTaxLib {
     /// @dev ZTX-0022 step 4 for the envelopes, then block word 11: 0 without one, else `keccak256(u8(n) ‖ (u8(role) ‖
     ///      envelope ‖ be8(kemVersion)) per present envelope, in role order)`.
     function _envHash(ZetherLib.Ctx memory c, ZetherTypes.UA[] memory to, IZetherTaxToken.ZetherTaxPay calldata t)
-        private
+        internal
         view
         returns (bytes32)
     {
@@ -418,7 +421,7 @@ library ZetherTaxLib {
 
     /// @dev The rule block (12 words, PTX-0001's order), then the class word.
     function _block(ZetherTypes.UA[] memory to, bytes32 envHash, IZetherTaxToken.ZetherTaxPay calldata t)
-        private
+        internal
         pure
         returns (bytes memory)
     {

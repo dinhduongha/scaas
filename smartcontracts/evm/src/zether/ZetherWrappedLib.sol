@@ -7,6 +7,7 @@ import {IMetaTx} from "../metatx/IMetaTx.sol";
 import {MtxPipelineLib} from "../metatx/MtxPipelineLib.sol";
 import {WrappedLib} from "../metatx/WrappedLib.sol";
 import {IConfidentialToken, IConfidentialWrappedToken} from "../confidential/IConfidentialToken.sol";
+import {IZetherSecondAuditor} from "./IZetherSecondAuditor.sol";
 import {IZetherToken, IZetherWrappedToken} from "./IZetherToken.sol";
 import {IZetherVerifier} from "./IZetherVerifier.sol";
 import {ZetherLib} from "./ZetherLib.sol";
@@ -70,11 +71,11 @@ library ZetherWrappedLib {
     }
 
     /// @notice `mtxSelectors()` of the kind (`WrappedZetherToken`'s comment): `WrappedToken`'s first six, the Zether ops, the
-    ///         two underlying paths, `WrappedToken`'s UA-5a two, the roll-overs.
+    ///         two underlying paths, `WrappedToken`'s UA-5a two, the roll-overs, the transfer with a second auditor.
     function selectors() public pure returns (bytes4[] memory s, uint8[] memory c, uint8[] memory a) {
-        s = new bytes4[](19);
-        c = new uint8[](19);
-        a = new uint8[](19);
+        s = new bytes4[](20);
+        c = new uint8[](20);
+        a = new uint8[](20);
         (s[0], c[0]) = (IMetaTx.cancelNonce.selector, ABSOLUTE);
         (s[1], c[1]) = (bytes4(keccak256("wrap(uint256)")), ABSOLUTE);
         (s[2], c[2]) = (bytes4(keccak256("unwrap(uint256,address,uint256)")), AMOUNT);
@@ -94,6 +95,7 @@ library ZetherWrappedLib {
         (s[16], c[16]) = (IZetherToken.mtxRollOverBatch.selector, ABSOLUTE);
         (s[17], c[17]) = (IZetherToken.mtxRollOverSigned.selector, ABSOLUTE);
         (s[18], c[18]) = (IZetherToken.mtxSetRollOverMode.selector, ABSOLUTE);
+        (s[19], c[19]) = (IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector, ABSOLUTE);
     }
 
     // ------------------------------------------------------------------ unshield-unwrap (CTR-ZTH-0045, CTR-ZTH-0094)

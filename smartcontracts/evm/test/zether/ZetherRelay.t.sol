@@ -10,6 +10,7 @@ import {ZetherFixture, ZUID} from "./helpers/ZetherFixture.sol";
 import {ZetherLayer} from "../../src/zether/ZetherLayer.sol";
 import {NormalToken} from "../../src/metatx/NormalToken.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
+import {IZetherSecondAuditor} from "../../src/zether/IZetherSecondAuditor.sol";
 import {ZetherTypes} from "../../src/zether/ZetherTypes.sol";
 import {MetaTxLib} from "../../src/common/MetaTxLib.sol";
 import {IMetaTx} from "../../src/metatx/IMetaTx.sol";
@@ -252,13 +253,14 @@ contract ZetherRelayTest is ZetherFixture {
     function test_everyListedSelectorRuns() public {
         _public(tok, payer, 3 * SCALE);
         (bytes4[] memory s,,) = tok.mtxSelectors();
-        assertEq(s.length, 11);
+        assertEq(s.length, 12);
         uint256 bal = 500;
         for (uint256 i; i < s.length; ++i) {
-            // the owner-signed pair has its own relayed tests (ZetherUA5c)
-            if (s[i] == IZetherToken.mtxRollOverSigned.selector || s[i] == IZetherToken.mtxSetRollOverMode.selector) {
-                continue;
-            }
+            // the owner-signed pair and the second auditor's transfer have their own relayed tests (ZetherUA5c, ZetherSecondAuditor)
+            if (
+                s[i] == IZetherToken.mtxRollOverSigned.selector || s[i] == IZetherToken.mtxSetRollOverMode.selector
+                    || s[i] == IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector
+            ) continue;
             MetaTxLib.MetaTransaction memory m = _mt("", 200 + i, RR, 0);
             if (s[i] == IMetaTx.cancelNonce.selector) {
                 m.data = abi.encodeCall(IMetaTx.cancelNonce, (55));
@@ -346,7 +348,7 @@ contract ZetherRelayTest is ZetherFixture {
     /// CTR-MTX-0019: the published allowlist; the roll-over functions, `mint` and the trade entries are refused.
     function test_allowlistPinned() public {
         (bytes4[] memory s, uint8[] memory c, uint8[] memory a) = tok.mtxSelectors();
-        bytes4[11] memory want = [
+        bytes4[12] memory want = [
             IMetaTx.cancelNonce.selector,
             NormalToken.burn.selector,
             IConfidentialToken.mtxShield.selector,
@@ -357,10 +359,11 @@ contract ZetherRelayTest is ZetherFixture {
             IZetherToken.mtxRollOver.selector,
             IZetherToken.mtxRollOverBatch.selector,
             IZetherToken.mtxRollOverSigned.selector,
-            IZetherToken.mtxSetRollOverMode.selector
+            IZetherToken.mtxSetRollOverMode.selector,
+            IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector
         ];
-        assertEq(s.length, 11);
-        for (uint256 i; i < 11; ++i) {
+        assertEq(s.length, 12);
+        for (uint256 i; i < 12; ++i) {
             assertEq(s[i], want[i]);
             assertEq(c[i], i == 1 ? 2 : 1, "burn AMOUNT, the rest ABSOLUTE");
             assertEq(a[i], 0);

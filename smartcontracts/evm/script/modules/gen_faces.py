@@ -389,6 +389,21 @@ ZETHER_LIB_ERRORS = [
     for e in ["PoolDepositLegs()", "PoolSinkKey()", "BadSigma()", "PageTooLarge(uint256 n)", "NullifierZero()"]
 ]
 
+# A second auditor on a Zether payment (SAU-0004, SAU-0034; the four `Zether…SecondAuditor…Lib`): what every Zether kind raises
+# and emits
+ZETHER_AUD2_ERRORS = [
+    f"    error {e};"
+    for e in [
+        "SecondAuditorRequired()",
+        "SecondAuditorKeyMissing(bytes32 secondAuditorUA)",
+        "SecondAuditorAsParty(bytes32 secondAuditorUA)",
+        "RecordModeUnsupported(uint8 recordMode)",
+    ]
+]
+ZETHER_AUD2_EVENTS = [
+    "    event SecondAuditorNamed(bytes32 indexed secondAuditorUA, bytes32 indexed ref, uint64 index, bool pool);",
+]
+
 # The taxed PQZ payment from the confidential balance (PTX-0030; `PqzTaxLib`) and from the pool (PPX-0045; `PqzPoolTaxLib`):
 # what the kinds 12 and 13 emit
 PQZ_TAX = ("NormalPqzRegulatedToken", "WrappedPqzRegulatedToken")
@@ -456,7 +471,8 @@ def abi_iface(k):
     if "Pqz" in k:
         er += PQZ_LIB_ERRORS + ([] if REG(k) else VERSION_ERRORS)  # the verifier fee's versions (PFS-0015)
     if "Zether" in k:
-        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS
+        er += ZETHER_LIB_ERRORS + POOL_PROOF_ERRORS + ZETHER_AUD2_ERRORS
+        ev += ZETHER_AUD2_EVENTS
     if k in CONF_TAX:
         er += CONF_TAX_ERRORS
         ev += CONF_TAX_EVENTS

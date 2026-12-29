@@ -54,7 +54,9 @@ library ZetherSecondAuditorVerifier {
     /// @notice Whether `proof` proves `statement` (SAU-0010), the refusals by its points (SAU-0011) and a fee of
     ///         2^64 or more included. A point outside the group reverts `BadPoint`, as the built form.
     /// @dev The token's, not refused here: the amount and the recipient word 0, the memo hash there exactly in `HASH` mode,
-    ///      and without a beneficiary the fee a multiple of `M`.
+    ///      without a beneficiary the fee a multiple of `M`; the binding's tag and word (SAU-0031); the header's integer words
+    ///      below 2^64, the deadline's among them, and the salt's 16 bytes, which the reference decoder refuses; `Y_c` the key of
+    ///      the C the call names, whose UA the statement does not hold.
     /// @param ip The built inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's value.
     function verifyTransfer(IZetherInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)
         external
@@ -93,7 +95,7 @@ library ZetherSecondAuditorVerifier {
     /// @notice Whether `proof` proves the taxed `statement` (SAU-0012), its words' ranges and refusals included. A point
     ///         outside the group reverts `BadPoint`.
     /// @dev What the token keeps itself is no refusal here, as on the built form (`IZetherTaxVerifier`), `Y_a` a party's key
-    ///      among it.
+    ///      among it, and as in `verifyTransfer` the binding, the header's other words and `Y_c` the key of the C the call names.
     /// @param ip The built taxed inner-product verifier. It decides the answer: a token passes its own immutable, never a caller's
     ///        value.
     function verifyTransferTax(IZetherTaxInnerProductVerifier ip, bytes calldata statement, bytes calldata proof)

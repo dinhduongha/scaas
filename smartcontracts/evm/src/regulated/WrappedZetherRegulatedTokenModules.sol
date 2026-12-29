@@ -20,15 +20,20 @@ import "./WrappedZetherRegulatedTokenCore.sol";
 import "../trade/ITradeToken.sol";
 import "../ua/IUARegistry.sol";
 import "../zether/ITransferDisclosure.sol";
+import "../zether/IZetherSecondAuditor.sol";
 import "../zether/IZetherTaxToken.sol";
 import "../zether/IZetherToken.sol";
 import "../zether/IZetherVerifier.sol";
 import "../zether/ZetherAuditorLib.sol";
+import "../zether/ZetherSecondAuditorLib.sol";
+import "../zether/ZetherSecondAuditorTaxLib.sol";
 import "../zether/ZetherTaxLib.sol";
 import "../zether/ZetherTypes.sol";
 import "../zether/pool/IZetherPoolTax.sol";
 import "../zether/pool/ZetherPoolLayer.sol";
 import "../zether/pool/ZetherPoolLib.sol";
+import "../zether/pool/ZetherPoolSecondAuditorLib.sol";
+import "../zether/pool/ZetherPoolSecondAuditorTaxLib.sol";
 import "../zether/pool/ZetherPoolTypes.sol";
 
 /// @title WrappedZetherRegulatedTokenP: the body module P of WrappedZetherRegulatedToken (the signed pipeline, named transfers and pay; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1256,6 +1261,42 @@ contract WrappedZetherRegulatedTokenZ is WrappedZetherRegulatedTokenCore {
     function proofSystemIdTax() external view onlyDelegated returns (bytes32 _p0) {
         return _proofSystemIdTaxBody();
     }
+
+    function mtxConfidentialTransferSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(e, t, a, proof, auth);
+    }
+
+    function mtxConfidentialTransferSecondAuditor(
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata a,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialTransferSecondAuditorBody(t, a, proof);
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a,
+        bytes calldata proof,
+        IUARegistry.UASig calldata auth
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxSecondAuditorBody(e, t, a, proof, auth);
+    }
+
+    function mtxConfidentialPayWithTaxSecondAuditor(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata a,
+        bytes calldata proof
+    ) external onlyDelegated returns (bytes32 _p0) {
+        return _mtxConfidentialPayWithTaxSecondAuditorBody(t, a, proof);
+    }
 }
 
 /// @title WrappedZetherRegulatedTokenR: the body module R of WrappedZetherRegulatedToken (regulated; T66b, spec 2026-11-09-t66b-library-organisation.md §4.2):
@@ -1751,5 +1792,30 @@ contract WrappedZetherRegulatedTokenO is WrappedZetherRegulatedTokenCore, Zether
         returns (ZetherPoolTypes.ZetherPoolTaxedSpend memory _p0)
     {
         return _poolTaxedBody(nf);
+    }
+
+    function mtxPoolWithdrawHiddenSecondAuditor(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata credit,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata sigma,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolWithdrawHiddenSecondAuditorBody(w, credit, a, sigma, delivery, link, proof);
+    }
+
+    function mtxPoolPayWithTaxSecondAuditor(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata credit,
+        IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata a,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata sigma,
+        bytes calldata rangeProofs,
+        ZetherPoolTypes.ZetherPoolDelivery calldata delivery,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata link,
+        bytes calldata proof
+    ) external onlyDelegated {
+        _mtxPoolPayWithTaxSecondAuditorBody(p, credit, a, sigma, rangeProofs, delivery, link, proof);
     }
 }

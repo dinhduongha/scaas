@@ -20,6 +20,7 @@ import {ZetherTaxLib} from "../../src/zether/ZetherTaxLib.sol";
 import {IZetherToken} from "../../src/zether/IZetherToken.sol";
 import {IConfidentialToken} from "../../src/confidential/IConfidentialToken.sol";
 import {IZetherTaxToken} from "../../src/zether/IZetherTaxToken.sol";
+import {IZetherSecondAuditor, IZetherSecondAuditorTax} from "../../src/zether/IZetherSecondAuditor.sol";
 import {IZetherTaxVerifier} from "../../src/zether/ZetherTaxVerifier.sol";
 import {ITransferDisclosure} from "../../src/zether/ITransferDisclosure.sol";
 import {NormalZetherToken} from "../../src/zether/NormalZetherToken.sol";
@@ -106,7 +107,7 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
     bytes internal constant REJECTED = abi.encodePacked(IZetherToken.ProofRejected.selector);
     bytes internal constant BAD_SIG = abi.encodePacked(IMetaTx.MetaTxBadSignature.selector);
 
-    /// CTR-MTX-0018: the taxed payment's two overloads and the pool's are `nonReentrant`: from a frame that holds the guard
+    /// CTR-MTX-0018: the taxed payment's two overloads and the pool's, and the second auditor's three beside them, are `nonReentrant`: from a frame that holds the guard
     /// each is refused by it; outside one, the same call gets past it to its own first check.
     function test_taxedEntries_nonReentrant() public {
         address h = _isWrapped()
@@ -121,17 +122,33 @@ abstract contract ZetherTaxEntryBase is ZetherTaxFixture {
         ZetherPoolTypes.ZetherPoolTaxSigma memory z;
         ZetherPoolTypes.ZetherPoolDelivery memory d;
         ZetherPoolTypes.ZetherPoolAuditorLink memory l;
-        bytes[3] memory calls = [
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs memory a;
+        IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs memory b;
+        bytes[6] memory calls = [
             _direct(t, ""),
             abi.encodeCall(IZetherTaxSigned.mtxConfidentialPayWithTax, (e, t, 0, 0, "", s)),
-            abi.encodeCall(IZetherPoolTax.mtxPoolPayWithTax, (p, c, z, "", "", "", "", d, l, ""))
+            abi.encodeCall(IZetherPoolTax.mtxPoolPayWithTax, (p, c, z, "", "", "", "", d, l, "")),
+            abi.encodeCall(IZetherSecondAuditorTax.mtxConfidentialPayWithTaxSecondAuditor, (t, a, "")),
+            abi.encodeCall(IZetherSecondAuditorTax.mtxPoolPayWithTaxSecondAuditor, (p, c, b, z, "", d, l, "")),
+            _hiddenSecond()
         ];
-        for (uint256 i; i < 3; ++i) {
+        for (uint256 i; i < calls.length; ++i) {
             vm.expectRevert(IMetaTx.Reentrancy.selector);
             TaxGuardKind10(address(tok)).holdGuard(calls[i]);
             (bool ok, bytes memory ret) = address(tok).call(calls[i]);
             assertTrue(!ok && bytes4(ret) != IMetaTx.Reentrancy.selector, "the control: not held");
         }
+    }
+
+    /// The pool's hidden withdraw with a second auditor, every word 0 (a frame of its own for its memory structs).
+    function _hiddenSecond() private pure returns (bytes memory) {
+        ZetherPoolTypes.ZetherPoolWithdrawHidden memory w;
+        ZetherPoolTypes.ZetherPoolCredit memory c;
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs memory a;
+        ZetherPoolTypes.ZetherPoolCreditSigma memory z;
+        ZetherPoolTypes.ZetherPoolDelivery memory d;
+        ZetherPoolTypes.ZetherPoolAuditorLink memory l;
+        return abi.encodeCall(IZetherSecondAuditor.mtxPoolWithdrawHiddenSecondAuditor, (w, c, a, z, d, l, ""));
     }
 
     /// The harness's call-out: back into the token.

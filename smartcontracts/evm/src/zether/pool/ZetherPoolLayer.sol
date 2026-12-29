@@ -7,11 +7,14 @@ import {GovernanceUse} from "../../governance/GovernanceBase.sol";
 import {GovernanceBits} from "../../governance/GovernanceBits.sol";
 import {MetaTxLib} from "../../common/MetaTxLib.sol";
 import {IUARegistry} from "../../ua/IUARegistry.sol";
+import {IZetherSecondAuditor, IZetherSecondAuditorTax} from "../IZetherSecondAuditor.sol";
 import {IZetherToken} from "../IZetherToken.sol";
 import {ZetherLib} from "../ZetherLib.sol";
 import {ZetherTypes} from "../ZetherTypes.sol";
 import {IZetherPool} from "./IZetherPool.sol";
 import {ZetherPoolLib} from "./ZetherPoolLib.sol";
+import {ZetherPoolSecondAuditorLib} from "./ZetherPoolSecondAuditorLib.sol";
+import {ZetherPoolSecondAuditorTaxLib} from "./ZetherPoolSecondAuditorTaxLib.sol";
 import {ZetherPoolSpendLib} from "./ZetherPoolSpendLib.sol";
 import {ZetherPoolTaxLib} from "./ZetherPoolTaxLib.sol";
 import {ZetherPoolTypes} from "./ZetherPoolTypes.sol";
@@ -344,6 +347,63 @@ abstract contract ZetherPoolLayer {
         _zpRegName(p.feePayee);
         _zpLib(lib, ZetherPoolTaxLib.payVerify.selector, digest);
         _zpLib(lib, ZetherPoolTaxLib.payEffects.selector, "");
+        _zpFromPool(ZetherTypes.UA.wrap(p.relayer), p.fee);
+    }
+
+    /// @notice SAU-0033: the hidden withdraw with C, in `_mtxPoolWithdrawHiddenBody`'s order; C's checks are the library's, against
+    ///         no hook.
+    function _mtxPoolWithdrawHiddenSecondAuditorBody(
+        ZetherPoolTypes.ZetherPoolWithdrawHidden calldata w,
+        ZetherPoolTypes.ZetherPoolCredit calldata,
+        IZetherSecondAuditor.ZetherPoolWithdrawHiddenSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolCreditSigma calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) internal {
+        address lib = address(ZetherPoolSecondAuditorLib);
+        ZetherPoolSpendLib.withdrawOpen(w.chainUid, w.validUntilBlock);
+        _zpRegPoolPause();
+        if (!ZetherLib.registeredOn(_zpRegistry(), ZetherTypes.UA.wrap(w.recipient))) {
+            revert IZetherToken.AccountNotRegistered(ZetherTypes.UA.wrap(w.recipient));
+        }
+        _zpRelayerPayee(w.relayer, w.fee);
+        _zpLib(lib, ZetherPoolSecondAuditorLib.withdrawHiddenChecks.selector, "");
+        _zpRegFeeTo(w.relayer, w.fee);
+        _zpLib(
+            lib,
+            ZetherPoolSecondAuditorLib.withdrawHiddenFinish.selector,
+            abi.encode(_zpSeparator(ChainEnvCode.chainUid()))
+        );
+        _zpFromPool(ZetherTypes.UA.wrap(w.relayer), w.fee);
+    }
+
+    /// @notice SAU-0039: the taxed payment from the pool with C, in `_mtxPoolPayWithTaxBody`'s order, C's checks after the terms and
+    ///         the parties, against no hook.
+    function _mtxPoolPayWithTaxSecondAuditorBody(
+        ZetherPoolTypes.ZetherPoolPayWithTax calldata p,
+        ZetherPoolTypes.ZetherPoolTaxCredit calldata,
+        IZetherSecondAuditorTax.ZetherPoolPayWithTaxSecondAuditorArgs calldata,
+        ZetherPoolTypes.ZetherPoolTaxSigma calldata,
+        bytes calldata,
+        ZetherPoolTypes.ZetherPoolDelivery calldata,
+        ZetherPoolTypes.ZetherPoolAuditorLink calldata,
+        bytes calldata
+    ) internal {
+        address lib = address(ZetherPoolSecondAuditorTaxLib);
+        ZetherPoolSpendLib.withdrawOpen(p.chainUid, p.validUntilBlock);
+        _zpRegPoolPause();
+        _zpLib(address(ZetherPoolTaxLib), ZetherPoolTaxLib.payTerms.selector, "");
+        _zpLib(lib, ZetherPoolSecondAuditorTaxLib.payParties.selector, "");
+        _zpRelayerPayee(p.relayer, p.fee);
+        bytes memory digest = _zpLib(
+            lib, ZetherPoolSecondAuditorTaxLib.payChecks.selector, abi.encode(_zpSeparator(ChainEnvCode.chainUid()))
+        );
+        _zpRegFeeTo(p.relayer, p.fee);
+        _zpRegName(p.taxAccount);
+        _zpRegName(p.feePayee);
+        _zpLib(lib, ZetherPoolSecondAuditorTaxLib.payVerify.selector, digest);
+        _zpLib(lib, ZetherPoolSecondAuditorTaxLib.payEffects.selector, "");
         _zpFromPool(ZetherTypes.UA.wrap(p.relayer), p.fee);
     }
 

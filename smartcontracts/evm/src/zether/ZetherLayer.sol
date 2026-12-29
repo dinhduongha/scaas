@@ -14,6 +14,9 @@ import {ITransferDisclosure} from "./ITransferDisclosure.sol";
 import {ZetherTypes} from "./ZetherTypes.sol";
 import {ZetherLib} from "./ZetherLib.sol";
 import {ZetherTaxLib} from "./ZetherTaxLib.sol";
+import {IZetherSecondAuditor, IZetherSecondAuditorTax} from "./IZetherSecondAuditor.sol";
+import {ZetherSecondAuditorLib} from "./ZetherSecondAuditorLib.sol";
+import {ZetherSecondAuditorTaxLib} from "./ZetherSecondAuditorTaxLib.sol";
 import {IZetherTaxToken} from "./IZetherTaxToken.sol";
 import {IZetherTaxVerifier} from "./ZetherTaxVerifier.sol";
 import {IZetherPool} from "./pool/IZetherPool.sol";
@@ -395,6 +398,81 @@ abstract contract ZetherLayer is MetaTokenBase {
         return ZetherTaxLib.payEnvelope(entryRef, role);
     }
 
+    // ------------------------------------------------------------------ the entries with a second auditor (SAU-0030; the taxed one
+    // the faces of kinds 10 / 11 only). C is checked against no hook: it is no party of the money (SAU-0036).
+
+    /// @notice The transfer with C: the hooks of `mtxConfidentialTransfer`, the rest in `ZetherSecondAuditorLib`, the public fees
+    ///         from `SHIELD_POOL` as `_multi` pays them.
+    function _mtxConfidentialTransferSecondAuditorBody(
+        IZetherToken.ZetherMulti calldata t,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata,
+        bytes calldata
+    ) internal returns (bytes32 entryRef) {
+        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        ZetherLib.Paid memory f;
+        (entryRef, f) = abi.decode(
+            _lib(
+                address(ZetherSecondAuditorLib),
+                ZetherSecondAuditorLib.transferSecondAuditor.selector,
+                abi.encode(_env())
+            ),
+            (bytes32, ZetherLib.Paid)
+        );
+        _payMulti(t.beneficiaryUA, f);
+    }
+
+    /// @notice Its signed form (`UAZetherTransferSecondAuditor`).
+    function _mtxConfidentialTransferSecondAuditorBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherToken.ZetherMulti calldata,
+        IZetherSecondAuditor.ZetherSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32) {
+        (bytes32 th, bytes memory words, bytes memory data) = _built(
+            address(ZetherSecondAuditorLib), ZetherSecondAuditorLib.uaTransferCall.selector, false
+        );
+        return _ref(_namedCallUA(th, e, words, data, auth));
+    }
+
+    /// @notice The taxed payment with C: `mtxConfidentialPayWithTax`'s order over `ZetherSecondAuditorTaxLib`.
+    function _mtxConfidentialPayWithTaxSecondAuditorBody(
+        IZetherTaxToken.ZetherTaxPay calldata t,
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata,
+        bytes calldata
+    ) internal returns (bytes32 entryRef) {
+        address lib = address(ZetherSecondAuditorTaxLib);
+        (bytes32 taxAccount, bytes32 feePayee) =
+            abi.decode(_lib(lib, ZetherSecondAuditorTaxLib.payOpen.selector, ""), (bytes32, bytes32));
+        _regZetherSender(t.yFrom);
+        _regName(t.beneficiaryUA);
+        _requireBeneficiary(t.beneficiaryUA);
+        _regName(taxAccount);
+        _regName(feePayee);
+        uint256 fee;
+        (entryRef, fee) = abi.decode(
+            _lib(lib, ZetherSecondAuditorTaxLib.payWithTaxSecondAuditor.selector, abi.encode(_env())),
+            (bytes32, uint256)
+        );
+        _fromPool(ZetherTypes.UA.wrap(t.beneficiaryUA), fee);
+    }
+
+    /// @notice Its signed form (`UAZetherPayWithTaxSecondAuditor`).
+    function _mtxConfidentialPayWithTaxSecondAuditorBody(
+        MetaTxLib.UAEnvelope calldata e,
+        IZetherTaxToken.ZetherTaxPay calldata,
+        IZetherSecondAuditorTax.ZetherTaxSecondAuditorArgs calldata,
+        bytes calldata,
+        IUARegistry.UASig calldata auth
+    ) internal returns (bytes32) {
+        (bytes32 th, bytes memory words, bytes memory data) = _built(
+            address(ZetherSecondAuditorTaxLib), ZetherSecondAuditorTaxLib.uaTaxCall.selector, false
+        );
+        return _ref(_namedCallUA(th, e, words, data, auth));
+    }
+
     // ------------------------------------------------------------------ unshield
 
     /// @notice The unshield statement binds `amount` and `recipient`; moves `amount · shieldScale` public units from
@@ -535,6 +613,10 @@ abstract contract ZetherLayer is MetaTokenBase {
             _lib(address(ZetherLib), ZetherLib.transferMulti.selector, abi.encode(mode, _env())),
             (bytes32, ZetherLib.Paid)
         );
+        _payMulti(beneficiary, f);
+    }
+
+    function _payMulti(bytes32 beneficiary, ZetherLib.Paid memory f) private {
         _fromPool(ZetherTypes.UA.wrap(beneficiary), f.txFee);
         if (f.decoyFee != 0) {
             for (uint256 j; j < f.legs.length; ++j) {
@@ -680,7 +762,8 @@ abstract contract ZetherLayer is MetaTokenBase {
             || sel == IZetherToken.mtxConfidentialTransferCompact.selector
             || sel == IZetherToken.mtxConfidentialTransferSingle.selector || sel == IZetherToken.mtxUnshield.selector
             || sel == IZetherToken.mtxRollOver.selector || sel == IZetherToken.mtxRollOverBatch.selector
-            || sel == IZetherToken.mtxRollOverSigned.selector || sel == IZetherToken.mtxSetRollOverMode.selector;
+            || sel == IZetherToken.mtxRollOverSigned.selector || sel == IZetherToken.mtxSetRollOverMode.selector
+            || sel == IZetherSecondAuditor.mtxConfidentialTransferSecondAuditor.selector;
     }
 
     /// @notice Regulated hook (regulated-kinds spec §2.2, §4.1), empty here ("+0"): each direct Zether transfer and
