@@ -9,7 +9,7 @@ use alloy::signers::SignerSync;
 use scaas_pqz_verifier::auth::token_domain;
 use scaas_pqz_verifier::lean::Encoding;
 use scaas_pqz_verifier::msig::{member_auth_digest, member_digest, purpose_member};
-use scaas_pqz_verifier::{purpose_pqz_verdict, registry_domain};
+use scaas_pqz_verifier::{purpose_pqz_verdict, registry_domain, INVALID};
 use scaas_rpc::verify::{put, read_result, request_row, results, PqzOutcome};
 
 use super::stage::*;
@@ -216,6 +216,30 @@ async fn lean_routes_on_a_local_chain() {
     let no = dry(&s.rpc, t.at, t.data(other.entry, &other.call(&q, &verdict))).await;
     assert_ne!(no, Ok(yes.to_vec()));
     eprintln!("ok disclosure_verdict_answers_verify_transfer_amount");
+
+    // a signer that kept the keys of a payment (VS-0027) starts again: the next one between the same two is answered as by a signer
+    // that checks their registration proofs, though none passes here, and lands
+    let next = async |seed: u64| {
+        let op = payment(&s, alice, bob, seed).await;
+        let by = Who::Falcon(alice);
+        let (_, q) = s.request(s.svc.ua(), &t, &op, alice.ua, &by).await;
+        (op, q)
+    };
+    let (_, q) = next(151).await;
+    let before = s.over("kept.sqlite", VALID).await.1;
+    Stage::verdict_of(&before, &q).await;
+    before.settled().await;
+    drop(before);
+    let (op, q) = next(161).await;
+    let none = s.over("nothing-kept.sqlite", INVALID).await.1;
+    let refused = none.run(&decoded(&q), Encoding::Json).await.unwrap();
+    let refused: Value = serde_json::from_slice(&refused.result.unwrap()).unwrap();
+    assert_eq!(refused["refusal"]["code"], "POP_INVALID", "{refused}");
+    let again = s.over("kept.sqlite", INVALID).await.1;
+    let verdict = Stage::verdict_of(&again, &q).await;
+    assert_eq!(verdict, s.verdict(&q).await);
+    let gas = s.land(&t, &op, &q, &verdict).await;
+    eprintln!("ok kept_keys_after_a_restart_same_verdict_lands: gas {gas}");
 
     // three nodes under a majority: one altered node is outvoted, two leave none
     let op = payment(&s, alice, bob, 121).await;
