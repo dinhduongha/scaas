@@ -1,0 +1,145 @@
+Second auditor (C), Task 0 of docs/superpowers/plans/2026-12-27-second-auditor.md: the size probe. UNAUDITED.
+Built at e4433ff19 plus the throw-away sources of runs/second-auditor-probes/ (a commit of their own, never merged as code).
+The gas probes are not in this file yet.
+
+WHAT WAS MEASURED
+Runtime bytes of the release build (script/release.sh forge build src --sizes --json), the default set n2304-kmax4096.
+Every entry and view of SAU-0030, 0035, 0038, 0039 and 0050 declared on the eight confidential kinds, in SAU-0030's shape: the
+twin's structs unchanged and one named, typed struct beside them. Zether's mtxPoolPayWithTaxSecondAuditor holds envelopePayee,
+envelopeTax and splitMemo inside that struct (SAU-0030's allowance, 53ab69501): flat, legacy codegen fails with "Stack too deep.
+... Variable dataEnd is 1 slot(s) too deep inside the stack".
+The module bodies hold the hooks that cannot leave the token (pause, compliance, fee, payout) and the calls; the bodies
+themselves are PLACEHOLDERS in a library.
+NOT MEASURED: the size of the library that holds the real bodies, against 65,536 B (and the T-1 library line 35,694). Open item of
+the contract task. The new rows of the selector lists are in the probe for kinds 4, 12
+and 13, not for kind 5 and the Zether kinds.
+Lines (T-1, one deploy in 60 M): face 35,386, module 35,570, library 35,694.
+
+VARIANTS (* over its line; contracts whose size never changes are left out)
+A       writes, statement views and disclosure check in the twins' modules, plain views from the face to the library
+B       A, the new statement views and disclosure check from the face to the library; kind 12's face on via-IR
+C       B, the writes too (a bound: their hooks would have to run inside the library); no via-IR added
+D       one new body module a kind, 14,073 to 21,583 B (CTR-TOK-0030: the owner's); no via-IR added
+chosen  B, the built views below moved too, the Zether pool libraries out of the faces' imports, faces 11 and 12 on via-IR
+A, B, C and D are in the first shape of the parameters (pool entries with extended copies of the twin's structs, Zether flat).
+
+contract                         built       A       B       C       D  chosen    line    left
+NormalZetherToken               21,190  23,209  23,209  23,278  23,465  22,929  35,386  12,457
+NormalZetherTokenA              23,349  23,376  23,376  23,376  23,376  23,451  35,570  12,119
+NormalZetherTokenO              23,647  24,511  24,139  23,647  23,647  24,349  35,570  11,221
+NormalZetherTokenP              25,448  25,475  25,475  25,475  25,475  25,475  35,570  10,095
+NormalZetherTokenZ              22,707  24,304  23,858  22,734  22,734  23,582  35,570  11,988
+WrappedZetherToken              28,528  30,785  30,785  30,854  31,042  30,516  35,386   4,870
+WrappedZetherTokenA             16,460  16,460  16,460  16,460  16,460  16,567  35,570  19,003
+WrappedZetherTokenO             23,668  24,532  24,160  23,668  23,668  24,370  35,570  11,200
+WrappedZetherTokenP             25,995  26,022  26,022  26,022  26,022  26,022  35,570   9,548
+WrappedZetherTokenW             27,527  27,554  27,554  27,554  27,554  27,554  35,570   8,016
+WrappedZetherTokenZ             29,481  31,100  30,656  29,508  29,508  30,356  35,570   5,214
+NormalZetherRegulatedToken      29,579  32,697  32,697  32,800  33,000  32,352  35,386   3,034
+NormalZetherRegulatedTokenA     25,544  25,626  25,626  25,626  25,626  25,701  35,570   9,869
+NormalZetherRegulatedTokenO     29,609  31,479  30,900  29,609  29,609  31,099  35,570   4,471
+NormalZetherRegulatedTokenP     31,124  31,235  31,235  31,235  31,235  31,235  35,570   4,335
+NormalZetherRegulatedTokenZ     27,524  30,278  29,647  27,606  27,606  28,839  35,570   6,731
+WrappedZetherRegulatedToken     34,677 38,021* 38,021* 38,124* 38,259*  23,160  35,386  12,226
+WrappedZetherRegulatedTokenA    18,855  18,855  18,855  18,855  18,855  18,960  35,570  16,610
+WrappedZetherRegulatedTokenO    29,645  31,515  30,936  29,645  29,645  31,135  35,570   4,435
+WrappedZetherRegulatedTokenP    31,686  31,797  31,797  31,797  31,797  31,797  35,570   3,773
+WrappedZetherRegulatedTokenW    30,001  30,083  30,083  30,083  30,083  30,083  35,570   5,487
+WrappedZetherRegulatedTokenZ    32,990 35,786*  35,131  33,072  33,072  34,317  35,570   1,253
+NormalPqzToken                  27,514  30,078  30,092  30,195  30,441  30,349  35,386   5,037
+NormalPqzTokenA                 28,255  28,405  28,405  28,405  28,405  28,405  35,570   7,165
+NormalPqzTokenO                 29,388  31,030  30,345  29,388  29,388  28,384  35,570   7,186
+NormalPqzTokenP                 30,150  30,284  30,284  30,284  30,284  30,284  35,570   5,286
+NormalPqzTokenQ                 34,851 36,411* 35,935*  34,878  34,878  33,119  35,570   2,451
+WrappedPqzToken                 22,979  25,290  25,230  25,316  25,481  25,158  35,386  10,228
+WrappedPqzTokenO                29,409  31,051  30,366  29,409  29,409  28,405  35,570   7,165
+WrappedPqzTokenP                26,613  26,747  26,747  26,747  26,747  26,747  35,570   8,823
+WrappedPqzTokenQ                32,209  33,347  33,347  32,236  32,236  31,714  35,570   3,856
+WrappedPqzTokenS                21,387  22,119  21,387  21,387  21,387  17,490  35,570  18,080
+WrappedPqzTokenW                27,773  27,800  27,800  27,800  27,800  27,800  35,570   7,770
+NormalPqzRegulatedToken         35,031 38,168*  28,154 38,271* 38,520*  28,159  35,386   7,227
+NormalPqzRegulatedTokenA        30,436  30,747  30,747  30,747  30,747  30,747  35,570   4,823
+NormalPqzRegulatedTokenO        33,514 36,166*  35,230  33,514  33,514  32,804  35,570   2,766
+NormalPqzRegulatedTokenP        31,677  31,896  31,896  31,896  31,896  31,896  35,570   3,674
+NormalPqzRegulatedTokenQ        27,451  28,606  28,606  27,505  27,505  26,970  35,570   8,600
+NormalPqzRegulatedTokenR        34,390 35,960* 35,626*  34,444  34,444  29,690  35,570   5,880
+NormalPqzRegulatedTokenS        22,060  22,792  22,060  22,060  22,060  18,576  35,570  16,994
+WrappedPqzRegulatedToken        26,142  29,516  29,432  29,194  29,395  29,375  35,386   6,011
+WrappedPqzRegulatedTokenA       20,689  20,823  20,823  20,823  20,823  20,823  35,570  14,747
+WrappedPqzRegulatedTokenO       33,528 36,180*  35,244  33,528  33,528  32,818  35,570   2,752
+WrappedPqzRegulatedTokenP       32,283  32,502  32,502  32,502  32,502  32,502  35,570   3,068
+WrappedPqzRegulatedTokenQ       33,377  34,586  34,586  33,431  33,431  32,922  35,570   2,648
+WrappedPqzRegulatedTokenR       35,222 36,792* 36,458*  35,276  35,276  30,537  35,570   5,033
+WrappedPqzRegulatedTokenS       22,622  23,354  22,622  22,622  22,622  18,755  35,570  16,815
+WrappedPqzRegulatedTokenW       30,215  30,269  30,269  30,269  30,269  30,269  35,570   5,301
+
+THE CHOSEN FORM: every face and module under its line, no new body module, no fallback routing.
+Thin rooms: WrappedZetherRegulatedTokenZ 1,253 B. Next: NormalPqzTokenQ 2,451, WrappedPqzRegulatedTokenQ 2,648,
+WrappedPqzRegulatedTokenO 2,752, NormalPqzRegulatedTokenO 2,766. NormalPqzRegulatedTokenR had 547 B with taxStatement alone moved
+and has 5,880 with its ten readers moved too.
+
+BUILT VIEWS MOVED (declared forwarders from the face to a linked library; the contract task proves each equal: same selector,
+same answer, same revert through the face, before and after)
+module                    views
+Q of kinds 4, 5, 12, 13   burnStatement, transferSingleStatement, transferStatement, verifyTransferAmount (both overloads)
+Q of kinds 5, 13          unshieldUnwrapStatement
+Q or S of 4, 5, 12, 13    disclosureStatement (gen_faces.py SPLITS decides the module)
+O of kinds 4, 5, 12, 13   poolDepositHiddenStatement, poolLinkStatement, poolNoteInStatement, poolRagequitStatement,
+                          poolStepAStatement, poolStepBStatement, poolWithdrawHiddenStatement, poolWithdrawStatement
+O of kinds 12, 13         poolPayWithTaxStatement
+R of kinds 12, 13         taxStatement, confTaxClasses, confTaxClass, confTaxClassAt, confMinAmt, confMinAmtAt, confFeeFloors,
+                          confFeeFloorsAt, confTaxAccount, taxedBlob, taxedEntry
+Z of kinds 10, 11         taxStatement
+
+FACE OF KIND 11 (Zether): 34,677 -> 23,160, room 12,226, built rc 0
+No other lever measured fits it: without via-IR it is over by 2,290 to 2,873 in every variant.
+On via-IR alone the build fails: the pool libraries enter the face's compile unit, ZetherPoolLib._creditState is too deep for the
+stack and PoseidonBls becomes 82,528 B, over forge's 65,536 B check.
+Way taken (runs/second-auditor-probes/pool_out.py): the pool's bodies move from ZetherLayer to a layer module O alone inherits,
+with 15 hooks to the token; module A supplies ZetherPoolLib's address and init selector to ZetherLib.init, which refuses an address
+without code; ZetherPoolTypes.R is the literal (a test must hold it equal to PoseidonBls.R). No transcript byte changes.
+Tests on the built tree with this change alone (no C, default build): test/zether/pool/*, ZetherNormal*, ZetherWrapped*,
+ZetherDeploy*, ZetherRevertPaths*, ZetherGasLimit*, LinkClosure*, modules/Modules*, modules/Groups*: 568 pass, 27 fail, 7 skipped.
+All 27 are pins, and they do move:
+  ASP root gas pin: 124005 -> 124082
+  exclusion gas pin: 5027654 -> 5027698
+  hidden deposit gas pin: 6062223 -> 6062802
+  hidden withdraw gas pin: 4136464 -> 4136709
+  linked withdraw gas pin: 3629678 -> 3629933
+  NormalZetherTokenO: DELEGATECALLs without a closure PUSH20: 0 -> 1
+  ragequit gas pin: 673745 -> 673956
+  reserve >= measured x 1.25: 31464000 < 31468025
+  withdraw gas pin: 3352831 -> 3353086
+  zether_createToken_fresh_pool_regular: 1910174 -> 1911048
+  zether_mtxPoolDepositHidden_fresh_bundle_first_regular: 6017183 -> 6017762
+  zether_mtxPoolDepositPublic_fresh_all_first_regular: 2988835 -> 2988951
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref0_regular: 6447591 -> 6448018
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref1_regular: 6468218 -> 6468645
+  zether_mtxPoolPayWithTax_fresh_c15_t3_ref2_regular: 6476712 -> 6477139
+  zether_mtxPoolPayWithTax_fresh_c8_t1_regular: 6901343 -> 6901770
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref0_regular: 6095002 -> 6095429
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref1_regular: 6115476 -> 6115903
+  zether_mtxPoolPayWithTax_fresh_c8_t3_ref2_regular: 6123790 -> 6124217
+  zether_mtxPoolRagequit_fresh_public_regular: 628169 -> 628380
+  zether_mtxPoolSetAspRoot_fresh_first_regular: 105353 -> 105430
+  zether_mtxPoolWithdraw_fresh_link_public_regular: 3567774 -> 3568029
+  zether_mtxPoolWithdraw_fresh_public_regular: 3302251 -> 3302506
+  zether_mtxPoolWithdrawHidden_fresh_all_regular: 4072440 -> 4072685
+  zether_mtxPoolWithdrawHidden_fresh_integrated_last_slot_regular: 4476653 -> 4476956
+  zether_mtxPoolWithdrawHidden_fresh_pending_first_regular: 4080375 -> 4080620
+  zether_poolExclude_direct_regular: 4995126 -> 4995170
+So each pool entry costs 44 to 579 gas more and a creation 874 more; the public-wrap reserve needs its next rounded figure
+(31,464,000 today, at least 31,468,025); one opcode pin of LinkClosure's module scan (NormalZetherTokenO: one DELEGATECALL
+whose target is an argument, 0 -> 1; the scan stops there, so the modules after it are not read yet).
+Way not taken: the ten absorbs of _creditState as two calls of a five-point helper. The face is 23,160 too; 45 tests of PoolSigma,
+PoolWithdrawHidden, PoolDelivery and ZetherPoolDerive pass and three gas pins move by +1,934, but the release build ends rc 1 on
+PoseidonBls's via-IR twin unless forge's code_size_limit is raised (not tried).
+
+FACE OF KIND 12 (PQZ) on via-IR: 35,031 -> 28,159, room 7,227
+Moves: size-baseline/regulated.json NormalPqzRegulatedToken, with the rows of every face and module above.
+The forge gas pins run on the default build: none moves by via-IR.
+pqz_pool_release_rest_standard (9,486,896 / 9,700,930 / 10,362,337 at n2048 / n2304 / n2560) measures faces 5 and 13: it needs a
+kind 12 row; it moves only if kind 12 becomes the dearest. Not measured.
+Lists to extend, kinds 11 and 12: foundry.toml [profile.release] compilation_restrictions; script/release.sh FACES.
+Kind 12 only: script/pqz/e2e.py RELEASE_FACES; script/pqz/rest-release.sh (the build and its check);
+test/pqz/pool/PqzPoolRest.t.sol (fixture row, _wrapCfg). gen_faces.py VIA_IR stays as it is: the figures are without the two there.
