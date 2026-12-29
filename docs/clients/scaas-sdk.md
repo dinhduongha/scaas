@@ -1063,8 +1063,10 @@ first spend and its next attempt, the ragequit, both halves of a cooperative exi
 
 **What the verifier of an `OFFCHAIN` PQZ token learns** (BUILT, UNAUDITED; PQP-0114's
 [class by class](../superpowers/specs/2026-11-30-pqz-anonymity-ua-rs.md#PQP-0114)) is the review field `verifier.learns` of every
-operation that comes with a verdict request, and of no other (`src/confidential/pqz_pool/learns.rs`); an entry without a sentence there
-is refused.
+operation built by `Op::build` with a verdict request, and of no other (`src/confidential/pqz_pool/learns.rs`); an entry without a
+sentence there is refused. **Not covered yet**: a request signed for another submitter, outside such an operation
+(`pqz_anon_request_auth`, `src/confidential/pqz_pool/handoff.rs`), whose answer shows neither the terms nor the sentence before the
+signature. PLANNED with the `OFFCHAIN` landing of the pool.
 
 **The Zether pool's reference string**: `zether_anon_reference` answers its size and how much a load has received (BUILT).
 

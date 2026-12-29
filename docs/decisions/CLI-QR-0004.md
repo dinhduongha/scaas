@@ -10,7 +10,8 @@ count, so the parts bind to exactly one info QR in any scan order, and a mismatc
 recomputes the digest from the info QR's fields, never trusting a digest field alone, and verifies the signature against it
 before offering to submit. (4) Only a signature larger than one QR is chunked. (5) The same split holds in every export form:
 the PNG and SVG set, the animated form, and the text file holding all parts.
-**Status.** SPECIFIED, nothing built; vectors PLANNED, an info QR and a 2-part `mldsa65` signature among them (CLI-QR-0008).
+**Status.** BUILT, UNAUDITED, for a `pay-request` (`clients/scaas-qr/src/parts.rs`: its info part and its signature parts, with
+their vectors); a `signed-op`'s SPECIFIED, its vectors PLANNED, a 2-part `mldsa65` signature among them (CLI-QR-0008).
 UNAUDITED.
 **Why.** A post-quantum signature (ML-DSA-65 with its key, 5,261 bytes) does not fit one QR; splitting by meaning keeps the review
 whole and the signature checkable, where a blind cut would leave a scanner holding half an intent.

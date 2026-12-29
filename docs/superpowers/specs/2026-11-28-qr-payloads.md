@@ -332,7 +332,7 @@ public path the scanner computes `entryRef` itself with its chain's own `metaPay
 PLANNED with the regulated kinds' client support.
 
 <a id="taxed-request"></a>**Amount-hidden path, taxed confidential payment** (owner 2026-12-22,
-[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; SPECIFIED, nothing built). An amount-hidden `pay-request`
+[CLI-QR-0002](../../decisions/CLI-QR-0002.md)'s Change; BUILT in the format core, the SDK and the CLI, UNAUDITED). An amount-hidden `pay-request`
 that carries one of the two tax fields below is the seller's invoice for a taxed confidential payment
 ([PTX-0015](2026-12-22-pqz-taxed-payment.md#PTX-0015)). On this path a request may carry:
 

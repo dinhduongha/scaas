@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-Vegan-Community-1.0
 //! The payee's signature of an invoice for a taxed confidential payment (CLI-QR-0002, the QR spec's §3.2: a `pay-request` on the
 //! `amount-hidden` path). Both sides take the request's named fields and rebuild its EIP-712 digest here: no call takes a digest.
-//! The other paths of a `pay-request`, and its wire form, are not built. UNAUDITED.
+//! The other paths of a `pay-request` are not built; its wire form is `clients/scaas-qr`'s. UNAUDITED.
 #![deny(
     clippy::unwrap_used,
     clippy::expect_used,
