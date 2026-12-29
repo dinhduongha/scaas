@@ -35,7 +35,10 @@ abstract contract SdkGasPqzTaxRows is PqzTaxFixture, SdkGasPqzFix, SdkGasMetered
         uint256 state;
     }
 
+    /// A row costs op 16 or 17 its measured price (none on an opening token), and those were measured at the committed set alone
+    /// (CTR-PQZ-0011): at another set there is no price and nothing is pinned, so every test here and in the pool's file skips.
     function setUp() public virtual override(PqzTaxFixture, SdkGasPqzFix) {
+        if (!_sgPinned()) vm.skip(true, "no measured price of op 16 or 17 at this set");
         super.setUp();
         sgPk = PK;
         _sgUaSignerOn(address(reg));

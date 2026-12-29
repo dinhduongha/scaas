@@ -210,4 +210,14 @@ contract PqzTaxGasTest is PqzTaxFixture {
         _tax().mtxConfidentialPayWithTax(t, long, _pqAuth(), "", v);
         assertEq(tok.pqzAccount(alice, 0).sendCounter, 1);
     }
+
+    function schedulePrice(uint256 op, uint256 len) external view returns (uint256) {
+        return _schedulePrice(op, PqzSet.PQZL_TAX_ID, len);
+    }
+
+    /// A row the schedule does not hold is named, not a JSON path past its end.
+    function test_schedulePrice_noRowIsNamed() public {
+        vm.expectRevert("engine-pqz.json: no price of op 16 at 1 bytes");
+        this.schedulePrice(16, 1);
+    }
 }
