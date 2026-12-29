@@ -564,8 +564,9 @@ for (const P of POOLS) {
 
   test(`${P.name}: a released handle leaves no view key in wasm memory, a lock no secret`, async () => {
     const [from, to] = [await exporting(), await watching()];
-    // the shared key's three secrets: `ivkSeed`, `o` and the KEM root
-    const own = P.secrets.map((at) => bytes(P.F.genuine).subarray(at, at + 32));
+    // the shared key's three secrets: `ivkSeed`, `o` and the KEM root, each by its second half: the allocator writes its free list
+    // over the first bytes of a block given back and leaves the rest
+    const own = P.secrets.map((at) => bytes(P.F.genuine).subarray(at + 16, at + 32));
     const held = ({ instance }) => own.map((part) => copies(instance, part));
     const all = (d, what) =>
       assert.ok(
