@@ -1253,6 +1253,8 @@ impl Wallet {
                         unsigned_len: None,
                         members: None,
                         slots: vec![],
+                        sum: None,
+                        variants: vec![],
                         ended_at: None,
                         fact: None,
                         verdict: None,

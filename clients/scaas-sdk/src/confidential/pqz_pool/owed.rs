@@ -399,7 +399,7 @@ pub(super) async fn owed(
         ..
     } = &by
     {
-        receiver_accepted(sdk, &r.chain, &word(to)?, Receiver::Payee).await?;
+        receiver_accepted(sdk, &r.chain, at.token, &word(to)?, Receiver::Payee).await?;
     }
     // the operation it belongs to, where this install made its first spend
     let tries = tries_of(sdk, (&r.chain, &at.token), key).await?;

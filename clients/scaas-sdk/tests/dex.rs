@@ -921,4 +921,34 @@ async fn an_orders_receiver_is_checked_before_it_is_signed() {
         let got = code(t.sdk.dex().prepare_liquidity_order(pool).await);
         assert_eq!(got, want, "a position to {to:?} of {kind:?}");
     }
+    // the token that pays an order out credits the receiver, on its own registry's line (CTR-UA-0073): neither the sold one nor the DEX
+    let line = ["0x5ca00000000000000000000000000000000000d3", REG];
+    let trade = || TradeOrder {
+        destination: Some(ua.clone()),
+        ..order(&t, TOKEN, DEX)
+    };
+    let pool = || LiquidityOrder {
+        recipient: Some(ua.clone()),
+        ..liquidity(&t, DEX)
+    };
+    let d = t.sdk.dex();
+    for (sold, paid, want) in [(2, 1, "ReceiverUnregistered"), (1, 2, "Ok")] {
+        for (token, serves) in [(TOKEN, sold), (DEX, sold), (RECEIVE, paid)] {
+            fake_chain::serves(&t.chain, &line, (token, serves), (&ua, 2, 0x0101));
+        }
+        assert_eq!(code(d.prepare_trade_order(trade()).await), want, "a trade");
+        assert_eq!(
+            code(d.prepare_liquidity_order(pool()).await),
+            want,
+            "a pool"
+        );
+    }
+    // an order whose whole output is a position credits no UA
+    let position = LiquidityOrder {
+        outputs: vec![],
+        position_pool: Some(format!("0x{}", "01".repeat(32))),
+        ..pool()
+    };
+    let got = code(d.prepare_liquidity_order(position).await);
+    assert_eq!(got, "ReceiverUnregistered", "a position");
 }

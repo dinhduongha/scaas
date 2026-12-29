@@ -1122,12 +1122,21 @@ async fn submitted_as(taxed: bool) -> (Paying, String, String) {
     (p, id, nf)
 }
 
-/// CLI-SDK-0009: the taxed step B is quoted over its form's rows, the ones its fit was held to.
+/// CLI-SDK-0009: the taxed step B is quoted over its form's rows, the ones its fit was held to, and a `resend` by an own account keeps that
+/// figure, whatever its caller's quote is of.
 #[tokio::test(flavor = "multi_thread")]
 async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
-    use crate::op::SubmitPath;
+    use crate::op::{quote::payer_address, ConfirmPayerLink, SubmitPath, SubmitQuote};
     let (p, _, nf) = submitted().await;
-    let b = ready(p.next(p.on(&nf)).await.unwrap());
+    let anyone = PqzAnonOwedBy::Anyone {
+        linked: true,
+        fee_recipient: None,
+    };
+    let next = PqzAnonTaxContinue {
+        by: Some(anyone),
+        ..p.on(&nf)
+    };
+    let b = ready(p.next(next).await.unwrap());
     let n = crate::op::submit::unsigned(&b).unwrap().calldata.len() as u64;
     let (c, ..) = evm(&p.w.sdk, "local").unwrap();
     // the form without an opening, a hidden fee or an auditor's copy, as the reference table has it
@@ -1144,11 +1153,33 @@ async fn pool_tax_step_b_is_quoted_over_its_forms_rows() {
     let regular = tx.regular(n + 96, execution);
     let payer = native(&p.w.r.seed, 0);
     let op = p.w.sdk.op();
-    let q = op.quote(b, SubmitPath::SelfRelay { payer });
+    let account = payer_address(&p.w.sdk, &payer).unwrap().to_string();
+    let q = op.quote(b.clone(), SubmitPath::SelfRelay { payer });
     let q = q.await.unwrap();
     assert_eq!(q.regular_gas, regular);
     let whole = regular + form.gas - execution;
     assert_eq!(q.gas, Some(whole + whole / 2));
+    let link = || ConfirmPayerLink {
+        payer: account.clone(),
+    };
+    let id = op.submit_linked(b, q.clone(), link()).await.unwrap();
+    state::when(&p.w.sdk, &id, |r| r.state == "sent").await;
+    // as a gateway's, which an own account takes over
+    let mut row = state::row(&p.w.sdk, &id).await.unwrap();
+    (row.path, row.gas_limit) = ("gateway".into(), None);
+    state::force(&p.w.sdk, &row).await.unwrap();
+    let low = SubmitQuote {
+        gas_limit: 1_000_000,
+        regular_gas: 500_000,
+        gas: Some(1_000_000),
+        tx_nonce: q.tx_nonce + 1,
+        ..q.clone()
+    };
+    let r = op.resend_linked(id.clone(), low, link(), None);
+    r.await.unwrap();
+    let row = state::row(&p.w.sdk, &id).await.unwrap();
+    assert_eq!(row.path, "self");
+    assert!(row.gas_limit >= Some(q.gas_limit), "{:?}", row.gas_limit);
 }
 
 /// The same in the call itself: a step B row of the confirmed relayer that can still land ends it before a proof; with the row expired

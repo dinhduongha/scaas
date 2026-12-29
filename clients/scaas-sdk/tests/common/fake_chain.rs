@@ -524,6 +524,12 @@ fn rpc(c: &mut Chain, r: &Value) -> Value {
                 ok(json!(format!("0x{:064x}", 1)))
             } else if !c.call_revert && data == sel("predecessor()") {
                 ok(json!(format!("0x{:064x}", 0)))
+            } else if !c.call_revert && data == sel("registry()") {
+                // a contract not answered otherwise serves the registry the test names a UA's holder on, the chain's one
+                let of = sel("holderOf(bytes32)");
+                let named = c.answers.iter().find(|a| a.1.starts_with(&of));
+                let r = named.map_or(REGISTRY, |a| a.0.as_str());
+                ok(json!(format!("0x{:0>64}", &r[2..])))
             } else if !c.call_revert && data.starts_with(&sel("holderOf(bytes32)")) {
                 // a generation 1 holds what it is asked about, a p256 UA (a kind that signs) with no PQZ home: read as its own records
                 // say
@@ -878,6 +884,59 @@ pub async fn serve(c: Fake) -> String {
         }
     });
     url
+}
+
+/// The verifiers of the P-256 kinds that `registry` names, both on the precompile or both on Solidity.
+#[allow(dead_code)] // the quotes' suites only
+pub fn p256_by_precompile(c: &Fake, registry: &str, on: bool) {
+    let sel = |s: &str| keccak_hex(s.as_bytes())[..10].to_string();
+    let mut c = c.lock().unwrap();
+    for kind in [0x0100u16, 0x0101] {
+        let v = format!("0x{:040x}", 0xe000 + u32::from(kind));
+        let of = format!("{}{kind:064x}", sel("verifierOf(uint16)"));
+        let to = format!("0x{:0>64}", &v[2..]);
+        c.answers.push((registry.into(), of, to));
+        let on = format!("0x{:064x}", u8::from(on));
+        c.answers.push((v, sel("PRECOMPILE()"), on));
+    }
+}
+
+/// The registry a contract's env names where no test names one.
+const REGISTRY: &str = "0x5ca00000000000000000000000000000000000f1";
+
+/// `contract`'s env names the generation `serves` of `line` (oldest first), and the generation `held` holds `ua` (1 the first), a UA of `kind`:
+/// each registry answers for its own generation and the ones before it.
+#[allow(dead_code)] // the receiver checks' suites only
+pub fn serves(
+    c: &Fake,
+    line: &[&str],
+    (contract, serves): (&str, usize),
+    (ua, held, kind): (&str, usize, u16),
+) {
+    let sel = |s: &str| keccak_hex(s.as_bytes())[..10].to_owned();
+    let word = |a: &str| format!("0x{:0>64}", a.trim_start_matches("0x").to_ascii_lowercase());
+    let asked = format!("{}{}", sel("holderOf(bytes32)"), &ua[2..]);
+    let mut rows = vec![(contract, sel("registry()"), word(line[serves - 1]))];
+    for (i, r) in line.iter().enumerate() {
+        let before = i.checked_sub(1).map_or("0x0", |b| line[b]);
+        rows.push((r, sel("generation()"), format!("0x{:064x}", i + 1)));
+        rows.push((r, sel("predecessor()"), word(before)));
+        let (holder, kind) = match i + 1 >= held {
+            true => (line[held - 1], kind),
+            false => ("0x0", 0),
+        };
+        rows.push((
+            r,
+            asked.clone(),
+            format!("{}{kind:064x}{:064x}", word(holder), 0),
+        ));
+    }
+    let mut c = c.lock().unwrap();
+    for (at, data, row) in rows {
+        let at = at.to_ascii_lowercase();
+        c.answers.retain(|(a, d, _)| (a, d) != (&at, &data));
+        c.answers.insert(0, (at, data, row));
+    }
 }
 
 /// `registry`'s line holds `ua` (`0x` hex) as a UA of `kind`, or holds no such UA.

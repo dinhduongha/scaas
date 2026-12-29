@@ -972,6 +972,39 @@ fn unsigned_len(p: &Prepared) -> usize {
     crate::op::submit::unsigned(p).unwrap().calldata.len()
 }
 
+/// CLI-SDK-0009: the same of a payment from the balance: sent again by the holder's own transaction it keeps the figure of its form's row.
+#[tokio::test(flavor = "multi_thread")]
+async fn ztax_resend_keeps_its_own_figure() {
+    let v = Some(form().variant());
+    let own = row(ENTRY, "zether", v, 21_000_000, Some(5_000_000));
+    let t = T::over(1, Class::Named, Policy::Failover, vec![own]).await;
+    let mut r = t.pay("a");
+    r.hidden_fee = fee(RELAYER, "5");
+    let p = t.both(&r).await.unwrap();
+    let payer = KeyRef::Native {
+        seed: t.seed.clone(),
+        network: "evm".into(),
+        index: 0,
+    };
+    let path = SubmitPath::SelfRelay { payer };
+    let own = t.s.op().quote(p.clone(), path).await.unwrap();
+    let op = t.submit(p).await;
+    let low = crate::op::SubmitQuote {
+        gas_limit: 1_000_000,
+        regular_gas: 500_000,
+        gas: Some(1_000_000),
+        ..own.clone()
+    };
+    t.s.op().resend(op.clone(), low).await.unwrap();
+    let row = state::row(&t.s, &op).await.unwrap();
+    assert_eq!(row.path, "self");
+    assert!(
+        row.gas_limit.unwrap() >= own.gas_limit,
+        "{:?}",
+        row.gas_limit
+    );
+}
+
 /// CTR-UA-0079: a registry's payment KEM key with a coefficient of `q`, signed by its holder, is refused by its name. That check
 /// comes before the key is used, with nothing drawn (`scaas-ua`'s `ztax_envelope_kem_record_checked`).
 #[tokio::test(flavor = "multi_thread")]

@@ -293,6 +293,12 @@ async fn a_fee_recipient_is_checked_before_the_proof() {
             }
         }
     }
+    // a UA of a generation after the token's own is one it does not know (CTR-UA-0073)
+    let line = ["0x5ca00000000000000000000000000000000000d3", reg.as_str()];
+    fake_chain::serves(c, &line, (&low(TOKEN), 1), (&hex(&TO), 2, 0x0101));
+    let late = w.owed(&nf, anyone()).await;
+    assert_eq!(code(late), "ReceiverUnregistered");
+    fake_chain::serves(c, &line, (&low(TOKEN), 2), (&hex(&TO), 2, 0x0101));
     assert_eq!(w.owed_proofs(), 0);
     let native = hex(&[&[0; 12][..], &LANE].concat());
     let by = PqzAnonOwedBy::Anyone {

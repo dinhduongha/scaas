@@ -65,7 +65,7 @@ MUTANTS = [
     ),
     (
         "B-2: the second count (wraps) not added",
-        [(G, "for p in [&b.per_item, &b.per_item_also] {", "for p in [&b.per_item] {")],
+        [(G, "            (&b.per_item_also, op.count),\n", "")],
         lib("second_count_adds_its_part"),
     ),
     (

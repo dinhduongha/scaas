@@ -482,10 +482,17 @@ async fn the_quote_of_a_decrypting_preview_asks_no_gateway() {
 }
 
 /// CLI-SDK-0009, KP-13: an exit is priced by the path its depositor's own kind has on the chain: with the precompile the registry names
-/// for it, the reference table's row; without one, no figure and nothing proved.
+/// for it, the reference table's row of it; without one, its row of the registry's cached path (ARCH-POS-0018), so a cap between the two
+/// (2^24 is one: a check of 5.8 M beside the longest proof) refuses that one alone; with no row of the kind, no figure. Nothing refused is proved.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
-    for on in [true, false] {
+async fn a_hidden_exit_is_priced_by_its_depositors_own_path() {
+    const CAP: u64 = 1 << 24;
+    for (on, listed, cap, want) in [
+        (true, true, CAP, ("ok", 1)),
+        (false, true, 2 * CAP, ("ok", 1)),
+        (false, true, CAP, ("AnonExitUnfit", 0)),
+        (false, false, CAP, ("GasUnquoted", 0)),
+    ] {
         let (mut w, _) = World::signing(false, KIND).await;
         w.sim.public(400);
         w.land();
@@ -504,13 +511,16 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
             }
         }
         let mut gas = priced(KIND, 0, None);
-        // no row of the chain's own for the kind: the reference table's, which are of the precompile
+        // no row of the chain's own for the kind: the reference table's
         gas.verify.clear();
         let named = [scaas_rpc::Class::Named];
         let (mem, urls) = (MemoryStore::new(), [&w.node.url[..]]);
         let policy = Policy::Failover;
         let sdk = sdk_edited(mem, (&urls, &named), policy, gas, vec![], |p| {
-            p.gas_opt_in = vec![crate::op::gas::REFERENCE.into()];
+            p.tx_gas_cap = Some(cap);
+            if listed {
+                p.gas_opt_in = vec![crate::op::gas::REFERENCE.into()];
+            }
         })
         .await;
         let seed = words_in(&sdk, OWNER).await;
@@ -534,8 +544,8 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_precompile() {
             own_link: own.1.clone(),
         };
         let got = code(c.pqz_anon_ragequit(ask).await);
-        let want = [("GasUnquoted", 0), ("ok", 1)][usize::from(on)];
-        assert_eq!((got, proofs(&sdk)), want, "a precompile: {on}");
+        let what = format!("a precompile: {on}, listed: {listed}, cap {cap}");
+        assert_eq!((got, proofs(&sdk)), want, "{what}");
     }
 }
 

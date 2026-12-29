@@ -59,19 +59,49 @@ def table(
     return t if full else {(r["kind"], r["entry"], r["fresh"]): r for r in t["base"][1:]}
 
 
+def bands():
+    """A counted entry whose cost steps: a row a band of the count, under the entry's own name, in rising order."""
+
+    def pins(upper):
+        m = {"verify_native_sig_bytes": 96}
+        for band, points in (("send_le2", {1: 100, 2: 110}), ("send_le8", upper)):
+            m.update({**lanes("pqz", band, "normal", 5_000), f"pqz_{band}_per_item_normal": 10})
+            for n, g in points.items():
+                m.update({f"pqz_{band}_n{n}_{lane}_normal": g for lane in ("fresh", "used")})
+        return m
+
+    inputs = {
+        "bands": {"send_le2": "send", "send_le8": "send"},
+        "per_item": {"pqz:send_le2": "legs", "pqz:send_le8": "legs"},
+        "measurements": "m.json",
+        **{"name": "t", "family": "evm", "assumptions": [], "ua_signer": 0x0108, "transaction": TX},
+        "ua_native": {"kinds": ["pqz"], "entries": []},
+        **{"per_byte": {}, "save": [], "verify": [], "margin": {}, "stand_in": {}},
+        "base": [{"kinds": ["pqz"], "entries": ["send_le2", "send_le8"]}],
+    }
+    rows = generate.table(inputs, pins({4: 900, 8: 1_000}))["base"]
+    got = [(r["entry"], r["per_item"]["measured_max"]) for r in rows if r["kind"] == "pqz" and r["fresh"]]
+    assert got == [("send", 2), ("send", 8)], got
+    # the reader prices a count between two bands at twice the lower one's last: the upper one's first point, or no table
+    for first in (3, 5):
+        assert refused(lambda n=first: generate.table(inputs, pins({n: 900, 8: 1_000}))), first
+
+
 def lanes(kind, entry, variant, fresh):
     return {f"{kind}_{entry}_fresh_{variant}": fresh, f"{kind}_{entry}_used_{variant}": fresh - 100}
 
 
-def refused(f):
+def refused(f, name=""):
+    """Whether `f` ends in a refusal that says `name`."""
     try:
         f()
-    except SystemExit:
-        return True
+    except SystemExit as e:
+        return name in str(e)
     return False
 
 
 def main():
+    bands()
     m = {**lanes("token", "mtxPay", "normal", 10_000), **lanes("token", "mtxPay", "normal_reg", 12_000)}
     m.update(lanes("zether", "mtxPay", "normal", 10_000))
     m["token_mtxPay_ua_normal"] = 15_000  # 15,000 - 10,000 - 1,000 = 4,000
@@ -278,13 +308,14 @@ def main():
             and r["source"] == f"m.json#{','.join(f'pqz_tax_fresh_{forms[i]}_{v}-{V}' for v in 'ab')}"
         )
     assert (rows["pqz.log"]["measured"], rows["pqz.log"]["gas"], "stand_in" in rows["pqz.log"]) == (700, 1_000, False)
-    for gone in (
-        "fresh_S0F1A1",
-        "fee_S1F0A0",
-        "ua_S1F1A1",
-        "part_log",
-    ):  # a form, a fee, a derived signer, a part not measured
-        assert refused(lambda g=gone: taxed({k: v for k, v in m.items() if f"pqz_tax_{g}" not in k})), gone
+    # a form, a fee, a derived signer, a part not measured: each by its own refusal, not a later step's
+    for gone, name in (
+        ("fresh_S0F1A1", "no measurement for pqz_tax_fresh_S0F1A1_"),
+        ("fee_S1F0A0", "pqz_tax_S1F0A0_: a public fee"),
+        ("ua_S1F1A1", "pqz_tax_S1F1A1_: a public fee"),
+        ("part_log", "no measurement for pqz_tax_part_log"),
+    ):
+        assert refused(lambda g=gone: taxed({k: v for k, v in m.items() if f"pqz_tax_{g}" not in k}), name), gone
     assert refused(lambda: taxed({**m, V: 9_500})), "a form that holds no check"
     state = taxed({k: 0 if "part_log" in k and k.endswith("_regular") else v for k, v in m.items()})["pqz.log"]
     assert "regular" not in state and state["measured"] == 700, "a part of state gas alone has no split"
@@ -371,6 +402,21 @@ def main():
         with open(os.path.join(d, "C.json"), "w") as f:
             json.dump({"x": 2}, f)
         assert refused(lambda: generate.load_measurements(d))
+    # ARCH-POS-0018: a kind's check on the registry's cached key is a row of its own, its path named; not measured, refused
+    soft = {
+        "measurements": "m.json", "name": "t", "family": "evm", "assumptions": [], "per_item": {}, "per_byte": {}, "save": [],
+        "verify": [], "verify_paths": {"cache": [0x0131]}, "margin": {}, "stand_in": {"305": "the precompile's"}, "base": [],
+        "ua_signer": 0x0108, "ua_native": {"kinds": [], "entries": []}, "transaction": TX,
+    }  # fmt: skip
+    pins = {V: 1_000, "verify_native_sig_bytes": 96, "verify_0x0131_sig_bytes": 3_328}
+    rows = [
+        r for r in generate.table(soft, {**pins, "verify_0x0131_cache_delta": 5_001})["verify"] if r["signer"] == 0x0131
+    ]
+    want = {"signer": 0x0131, "gas": 6_000, "measured": 5_001, "sig_bytes": 3_328, "path": "cache"}
+    assert rows == [{**want, "source": rows[0]["source"]}] and rows[0]["source"].endswith(
+        "#verify_0x0131_cache_delta"
+    ), rows
+    assert refused(lambda: generate.table(soft, pins), "verify_0x0131_cache_delta"), "a cached check not measured"
     # review X-6: `--out <file>.json` takes the one v2 document, unsplit, so a module's own entries need no contract
     # (CLI-SDK-0009); any other path the reference directory
     mod = dict(t, base=[{"kind": "nft", "entry": "mint"}])

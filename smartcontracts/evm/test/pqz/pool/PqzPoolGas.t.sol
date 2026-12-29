@@ -16,6 +16,7 @@ import {IPqzPool} from "../../../src/pqz/pool/IPqzPool.sol";
 import {
     PqzPoolAspRoot,
     PqzPoolDelivery,
+    PqzPoolDepositRecord,
     PqzPoolDigest,
     PqzPoolLink,
     PqzPoolLinkOpen,
@@ -1240,11 +1241,20 @@ contract PqzPoolFirstInsertGasTest is PqzPoolGasBase {
 /// `PRECOMPILE` `CREATOR` token with the auditor (`A0C1L0U1`, n2048-kmax1024's pinned shape), the change at index 0
 /// (`append-seq-0`'s op 13 row), the set's largest proof of the relation, op 10 accepted on exactly its input at the
 /// stand-in's prices. Pinned as `pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1` (`pool_ceilings.py`'s
-/// two-leg `WITHDRAW-HIDDEN` work reads it). UNAUDITED.
+/// two-leg `WITHDRAW-HIDDEN` work reads it); the same without the creator's memo, `..._A0C0L0U1`, is what a token of the default
+/// pool configuration with an auditor runs. UNAUDITED.
 contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
     function test_gas_mergedTwoLeg_auditor() public {
+        _merged(V(4, false, 0, ALL, true, false, true));
+    }
+
+    function test_gas_mergedTwoLeg_auditorNoMemo() public {
+        _merged(V(4, false, 0, ALL, false, false, true));
+    }
+
+    function _merged(V memory v) internal {
         vm.skip(!PqzSet.POOL_MERGED_WITHDRAW || keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
-        address t = _make(V(4, false, 0, ALL, true, false, true));
+        address t = _make(v);
         _unmock();
         assertTrue(NormalPqzToken(t).auditorMode() != ZetherTypes.AuditorMode.NONE, "the auditor copy");
         MerkleRow memory r = _merkleRows(PqzSet.NAME, "append-seq", "mds")[0];
@@ -1274,11 +1284,53 @@ contract PqzPoolMergedTwoLegGasTest is PqzPoolGasBase {
         pq.accept(abi.encodePacked(uint8(10), uint32(st.length), st, proof));
         (cntOn, cntA, cntP) = (true, 1, 0);
         _row(
-            "pqz_pool_mtxPoolWithdrawHidden_k4_precompile_mds_all_A0C1L0U1",
+            _key("mtxPoolWithdrawHidden", _name(v)),
             t,
             abi.encodeCall(IPqzPool.mtxPoolWithdrawHidden, (w, o, proof, noVerdict()))
         );
         cntOn = false;
+    }
+}
+
+/// The ragequits of a token of the default pool configuration (`ALL`, `NONE`, no link, Cauchy, `PRECOMPILE`) that its script leaves
+/// out: the public payout with and without an auditor, the hidden one without. A synthetic exit of the script's deposit 0 as the
+/// token's first spend, where the scripts have theirs (every slot of it new), the set's largest proof of the relation, op 12 accepted on exactly its input at the stand-in's prices. The payout is the
+/// key's last word, since a script's run names none. UNAUDITED.
+contract PqzPoolDefaultRagequitGasTest is PqzPoolScriptBase {
+    function _exit(string memory name, uint8 payout) internal {
+        vm.skip(keccak256(bytes(PqzSet.NAME)) != keccak256("n2304-kmax4096"));
+        mode = QUIET;
+        _open(name);
+        for (uint256 k; k < 3; ++k) {
+            _land(k); // the hidden deposit, its completion, the public deposit
+        }
+        PqzPoolDepositRecord memory d = IPqzPool(x.t).poolDeposit(0);
+        PqzPoolRagequit memory q = _rq(x.t, 0, d.leafIndex, payout, 700);
+        (q.depositor, q.keyVersion) = (d.depositor, 0);
+        PqzPoolOutput memory o;
+        if (payout == 2) o = _outR(701, x.a).o;
+        bytes memory proof = _filler(_maxProof(payout == 1 ? "RAGEQUIT-PUB" : "RAGEQUIT-HID"));
+        bytes memory st = IPqzPool(x.t).poolRagequitStatement(q, o);
+        IPqzToken.PqzSignedVerdict memory y = _pv(x.t, 12, st, proof);
+        (cntOn, cntA, cntP) = (true, 0, 0);
+        _row(
+            _key("mtxPoolRagequit", string.concat(name, payout == 1 ? "_public" : "_hidden")),
+            x.t,
+            abi.encodeCall(IPqzPool.mtxPoolRagequit, (q, o, proof, _pqAuth(), y))
+        );
+        cntOn = false;
+    }
+
+    function test_gas_defaultRagequit_public() public {
+        _exit("k4-precompile-mds-all-A0C0L0U0", 1);
+    }
+
+    function test_gas_defaultRagequit_publicAudited() public {
+        _exit("k4-precompile-mds-all-A0C0L0U1", 1);
+    }
+
+    function test_gas_defaultRagequit_hidden() public {
+        _exit("k4-precompile-mds-all-A0C0L0U0", 2);
     }
 }
 

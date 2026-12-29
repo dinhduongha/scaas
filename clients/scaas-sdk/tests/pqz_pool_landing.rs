@@ -49,8 +49,7 @@ struct Copy {
     ua: String,
 }
 
-/// The chain's own rows, as the runner measured them on this copy: the reference table has none for these variants, nor for an
-/// `mldsa65` signature checked in software.
+/// The chain's own rows, as the runner measured them on this copy: the reference table has none for these variants.
 fn rows(at: &Value) -> GasRows {
     let row = |r: &Value| GasBase {
         entry: r["entry"].as_str().unwrap().into(),

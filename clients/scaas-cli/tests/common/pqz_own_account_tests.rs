@@ -447,7 +447,6 @@ fn each_pqz_entry_of_the_account_is_one_command() {
     let account = [("own_account", json!(own))];
     for (i, (name, r)) in [
         ("withdraw", with(&p.ask("30", &by_own(&own)), &spend)),
-        // the reference table has no row of a public one here
         ("ragequit", with(&exit(&p, true), &account)),
         ("deposit-hidden", with(&hidden(&p), &steps)),
         ("deposit-public", public(&p)),

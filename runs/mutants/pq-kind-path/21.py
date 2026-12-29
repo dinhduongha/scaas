@@ -258,7 +258,7 @@ TASKS["21b"] = [
     ),
     (
         "p3-s6-precompiled-any-verifier",
-        [("clients/scaas-sdk/src/line.rs", "            .is_ok_and(|p| p != Address::ZERO)", "            .is_ok()")],
+        [("clients/scaas-sdk/src/line.rs", "            false => p != Address::ZERO,", "            false => true,")],
         "cd clients/scaas-sdk && ../../scripts/capped cargo test -j 2 --locked --test evm_chain_profiles a_declared_path",
         "test result: FAILED",
     ),

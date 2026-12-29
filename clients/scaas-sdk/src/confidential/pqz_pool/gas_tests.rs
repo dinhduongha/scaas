@@ -68,7 +68,7 @@ fn variant_columns_are_the_generators() {
     let pqz = rows
         .iter()
         .filter(|r| r.kind == "pqz" && r.variant.is_some());
-    assert_eq!(pqz.count(), 65);
+    assert_eq!(pqz.count(), 69);
 }
 
 /// `A=1,C=1,L=1` under Poseidon2 beside `A=0,C=1,L=0` under Cauchy: each its own run's figure.

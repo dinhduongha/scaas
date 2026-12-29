@@ -898,7 +898,7 @@ fn reference_rows_cover_every_registry_write() {
             &rows,
             members,
             signers,
-            &crate::line::PQ_VERIFY,
+            &crate::line::BY_PRECOMPILE,
             0,
         )
         .map(|f| f.map(|f| (f.gas, f.regular, f.from)))
@@ -952,6 +952,60 @@ fn reference_rows_cover_every_registry_write() {
             .is_none(),
         "one row missing: no figure"
     );
+}
+
+/// A P-256 kind's own check in a registration or a payment KEM write, of a verifier on Solidity: the table's `solidity` row, dearer
+/// by the checks the row holds (two entries: two); the chain's own row answers first, as measured there; no other kind's row changes.
+#[test]
+fn a_registrations_p256_check_is_quoted_by_its_verifiers_path() {
+    let t = crate::GasTable::parse(crate::op::gas::reference_file()).unwrap();
+    let opt = [crate::op::gas::REFERENCE.to_string()];
+    let none = crate::GasRows::default();
+    let fig = |chain: &crate::GasRows, entry: &str, kind: &str, on: &[u16]| {
+        let (rows, t) = ([(entry.into(), kind.into())], std::slice::from_ref(&t));
+        let f = crate::op::gas::registry_gas(chain, &opt, t, &rows, 0, &[], on, 0);
+        f.unwrap().unwrap()
+    };
+    let all = &crate::line::BY_PRECOMPILE[..];
+    let verify = |k: u16, path: Option<&str>| {
+        let mut of = t.rows.verify.iter().filter(|v| v.signer == k);
+        let is = |v: &&crate::GasVerify| v.line.path.as_deref() == path && v.line.depth == 0;
+        of.find(is).unwrap().gas
+    };
+    for (k, register) in [(0x0100, "registerWebAuthn"), (0x0101, "register")] {
+        let more = verify(k, Some("solidity")) - verify(k, None);
+        for (entry, kind, checks) in [
+            (register, "ua", 1),
+            ("register", "payment-kem-one", 1),
+            ("register", "payment-kem-two", 2),
+            ("setPaymentKemKey", "payment-kem", 1),
+        ] {
+            let kind = format!("{kind}-{k:#06x}");
+            let (hard, soft) = (fig(&none, entry, &kind, all), fig(&none, entry, &kind, &[]));
+            let (gas, regular) = (soft.gas - hard.gas, soft.regular - hard.regular);
+            assert!(
+                gas.abs_diff(checks * more) <= checks * 5_000,
+                "{kind}: {gas}, {more}"
+            );
+            assert!(gas.abs_diff(regular) <= 1_000, "{kind}: {gas}, {regular}");
+            let mut own = crate::GasRows::default();
+            own.base.push(row(entry, &kind, 9_000, 8_000));
+            let own = [all, &[]].map(|on| fig(&own, entry, &kind, on).gas);
+            assert!(
+                own[0] == own[1] && own[0] < hard.gas,
+                "{kind}: the chain's own"
+            );
+            // the chain's own row of the path read before its row of none, on that path alone
+            let mut both = crate::GasRows::default();
+            both.base.push(row(entry, &kind, 9_000, 8_000));
+            let soft = format!("{kind}-solidity");
+            both.base.push(row(entry, &soft, 9_500, 8_500));
+            let of = [all, &[]].map(|on| fig(&both, entry, &kind, on).gas);
+            assert_eq!(of[1] - of[0], 500, "{kind}");
+        }
+    }
+    let other = |on| fig(&none, "register", "ua-0x0102", on);
+    assert_eq!(other(all), other(&[]));
 }
 
 /// The rows a write's arguments name (`shape_of`): a PQ registration's kind, its KEM key (full or committed) and its PQZ
@@ -1304,6 +1358,18 @@ fn a_slot_without_a_verify_row_by_its_registration() {
     assert_eq!(with(0x0131), Some((g + 700_000, r + 700_000)));
     assert_eq!(with(0x0133), Some((g + 100_000, r + 100_000)));
     assert_eq!(with(0x0134), None);
+    // the registration of a P-256 slot on the path its verifier runs
+    let mut p256 = chain.clone();
+    for (kind, regular) in [("ua-0x0101", 30_000), ("ua-0x0101-solidity", 280_000)] {
+        p256.base.push(row("register", kind, 1_000_000, regular));
+    }
+    let slot = |on: &[u16]| {
+        let rows = [("registerMsig".to_string(), "msig".to_string())];
+        let f = crate::op::gas::registry_gas(&p256, &[], &[], &rows, 0, &[0x0101], on, 0);
+        f.unwrap().unwrap().regular
+    };
+    assert_eq!(slot(&[0x0101]), r + 30_000);
+    assert_eq!(slot(&[]), r + 280_000);
     let pay = |k: &str| q("setPaymentKemKey", k, &[]).unwrap().0;
     let [fixed, dependent] = ["payment-kem-0x0131", "payment-kem-0x0132"].map(pay);
     assert_eq!(dependent, fixed + 100_000, "half the row more");

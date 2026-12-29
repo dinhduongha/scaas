@@ -108,7 +108,7 @@ fn a_public_pqz_deposit_pays_the_confirmed_terms() {
 }
 
 /// A pool without association on a chain with the precompiles, whose hidden deposit, its signer's checks and step 2 the reference
-/// table prices: it has no row of an ML-DSA check in software, and a step 1 without one is `GasUnquoted` (CLI-SDK-0009).
+/// table prices, an ML-DSA check in software by its dearer row of the cached path (CLI-SDK-0009).
 fn plain(w: &World, s: &Mutex<Served>) {
     pqz::precompile(w);
     let mut s = s.lock().unwrap();

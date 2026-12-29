@@ -28,6 +28,7 @@ import {UARegistryBase} from "../ua/UARegistryBase.sol";
 import {UACall} from "../ua/UACall.sol";
 import {Vm} from "forge-std/Test.sol";
 import {Base64} from "@openzeppelin/contracts/utils/Base64.sol";
+import {P256} from "@openzeppelin/contracts/utils/cryptography/P256.sol";
 import {SdkGasRows} from "./SdkGasOps.sol";
 import {BlsMultiKit} from "../ua/BlsMultiKit.sol";
 import {UAStore} from "../../src/ua/UAStore.sol";
@@ -78,6 +79,13 @@ contract SdkGasSlh {
                 sig, SlhDsaSha2128s.HT_OFF + j * SlhDsaSha2128s.XMSS_LEN, worst ? 0 : node, j, idxTree, idxLeaf, b, t
             );
         }
+    }
+}
+
+/// The Solidity P-256 check the verifiers run on a chain without 0x100, on a chosen digest.
+contract SdkGasP256 {
+    function run(bytes32 h, bytes32 r, bytes32 s, bytes32 x, bytes32 y) external view returns (bool) {
+        return P256.verifySolidity(h, r, s, x, y);
     }
 }
 
@@ -464,6 +472,223 @@ contract SdkGasVerifyTest is SdkGasRows, UARegistryBase {
             ++rows;
         }
         assertEq(rows, 6, "0x0130 - 0x0135");
+    }
+
+    /// The ML-DSA kinds where the chain has no precompile (ARCH-POS-0018): the deploy's software verifier on the registry's
+    /// cached expanded key, the parts cold, at `DeployBase`'s caps. The registry accepts them no other way: a key whose parts
+    /// are not all stored is refused (`UAKeyNotCached`, CTR-UA-0023). Same registration, signature and forwarder as
+    /// `test_sdkGas_verifyPq`; keys `verify_<kind>_cache` (metered) and `_cache_delta`, the check less the native key's plus
+    /// `_mldsaVaried`; `_uncached_delta`, the reader's figure: the same with the vector's check from the FIPS key itself
+    /// (`MldsaVerifier.verify`) in the cached one's place, no registry's; the signature's bytes are `verify_<kind>_sig_bytes`.
+    function test_sdkGas_verifyMldsaCache() public {
+        string memory pj = vm.readFile("../vectors/ua/pq_signatures.json");
+        uint256 n = _native();
+        uint16[3] memory ml = [uint16(0x0130), 0x0131, 0x0134];
+        uint64[3] memory cap = [uint64(4_250_000), 5_950_000, 8_850_000]; // CAP_MLDSA44, CAP_MLDSA65, CAP_MLDSA87
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](3);
+        for (uint256 i; i < 3; ++i) {
+            c[i] = UARegistry.KindConfig(
+                ml[i], address(new MldsaVerifier(ml[i], address(0), "", "", 0)), cap[i], false, 0
+            );
+        }
+        reg = UARegistry(address(0x5CA50F7));
+        _sgDeployRegistry(address(reg), chainUidA, c);
+        fwd = new SdkGasForwarder(reg);
+        uint256 rows;
+        for (uint256 i; vm.keyExistsJson(pj, string.concat(".kinds[", vm.toString(i), "]")); ++i) {
+            string memory r = string.concat(".kinds[", vm.toString(i), "].");
+            uint16 kind = uint16(vm.parseJsonUint(pj, string.concat(r, "kind")));
+            if (PqUA.mldsaParts(kind) == 0) continue;
+            _mldsaRow(pj, r, kind, n);
+            ++rows;
+        }
+        assertEq(rows, 3, "0x0130, 0x0131, 0x0134");
+    }
+
+    /// One ML-DSA kind's cached row, from its vectors at `r` of `pj`; `n` the native key's check.
+    function _mldsaRow(string memory pj, string memory r, uint16 kind, uint256 n) internal {
+        bytes32 ua = _mldsaRegister(pj, r, kind);
+        string memory row = _metatxRow(pj, r);
+        string memory key = string.concat("verify_", _hex4(kind), "_cache");
+        IUARegistry.UASig memory u;
+        u.signature = vm.parseJsonBytes(pj, string.concat(row, "sig"));
+        n = _metered(key, _cd(ua, vm.parseJsonBytes32(pj, string.concat(row, "digest")), u)) - n;
+        bytes32 m = vm.parseJsonBytes32(pj, string.concat(row, "message"));
+        uint256 whole = n + _mldsaFips(vm.parseJsonBytes(pj, string.concat(r, "keyData")), kind, ua, m, u.signature);
+        n += _mldsaVaried(key, vm.parseJsonString(pj, string.concat(r, "name")), kind, ua, m, u.signature);
+        _pin(string.concat(key, "_delta"), n);
+        _pin(string.concat("verify_", _hex4(kind), "_uncached_delta"), whole);
+    }
+
+    /// What the check of `sig` from the FIPS key `pk` costs over the one on `ua`'s cached parts, both by the verifier itself.
+    function _mldsaFips(bytes memory pk, uint16 kind, bytes32 ua, bytes32 m, bytes memory sig)
+        internal
+        returns (uint256)
+    {
+        address v = reg.verifierOf(kind);
+        bytes memory chunks = _mldsaChunks(kind, ua);
+        assertTrue(MldsaVerifier(v).verify(pk, m, sig), "the vector accepted uncached");
+        return meter.run(v, abi.encodeCall(MldsaVerifier.verify, (pk, m, sig)))
+            - meter.run(v, abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+    }
+
+    /// The pointers of `ua`'s parts as the registry hands them on.
+    function _mldsaChunks(uint16 kind, bytes32 ua) internal view returns (bytes memory chunks) {
+        address[3] memory ptr = reg.expandedKeyOf(ua);
+        for (uint256 p; p < PqUA.mldsaParts(kind); ++p) {
+            chunks = bytes.concat(chunks, bytes20(ptr[p]));
+        }
+    }
+
+    /// Every part of the key stored, then its registration.
+    function _mldsaRegister(string memory pj, string memory r, uint16 kind) internal returns (bytes32 ua) {
+        bytes memory pk = vm.parseJsonBytes(pj, string.concat(r, "keyData"));
+        for (uint256 p; p < PqUA.mldsaParts(kind); ++p) {
+            ua = reg.cacheExpandedKey(kind, pk, p);
+        }
+        assertEq(UACall.register(reg, kind, pk, _none(), vm.parseJsonBytes(pj, string.concat(r, "pop.sig")), ""), ua);
+    }
+
+    /// What the dearest input adds over the vector `sig` on `ua`'s cached parts: the most expensive of the signature with exactly
+    /// omega hints (`mldsa_cache.json`, accepted) and of 64 runs of the vector with its challenge seed replaced, each run to the
+    /// final comparison (full work, false at the end); pinned `<key>_varied_extra`. `_safety_extra`: 64 further seeds, held to
+    /// the row with its margin as FN-DSA's (`_fnVaried`).
+    function _mldsaVaried(string memory key, string memory name, uint16 kind, bytes32 ua, bytes32 m, bytes memory sig)
+        internal
+        returns (uint256 extra)
+    {
+        MldsaVerifier v = MldsaVerifier(reg.verifierOf(kind));
+        bytes memory chunks = _mldsaChunks(kind, ua);
+        assertTrue(v.verifyCached(chunks, m, sig), "the vector accepted");
+        uint256 same = meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+        uint256 worst = _mldsaMost(v, chunks, m, sig, "sg-mldsa");
+        uint256 hinted = _mldsaHinted(v, string.concat(".levels.", name, "."));
+        if (hinted > worst) worst = hinted;
+        extra = worst > same ? worst - same : 0;
+        _pin(string.concat(key, "_varied_extra"), extra);
+        worst = _mldsaMost(v, chunks, m, sig, "sg-mldsa-safety");
+        _pin(string.concat(key, "_safety_extra"), worst > same ? worst - same : 0);
+    }
+
+    /// The most expensive of 64 runs of `sig` with the first 32 bytes of its challenge seed replaced by `keccak256(seed, j)`.
+    function _mldsaMost(MldsaVerifier v, bytes memory chunks, bytes32 m, bytes memory sig, string memory seed)
+        internal
+        returns (uint256 worst)
+    {
+        for (uint256 j; j < 64; ++j) {
+            bytes memory s = bytes.concat(sig);
+            bytes32 c = keccak256(abi.encode(seed, j));
+            assembly ("memory-safe") {
+                mstore(add(s, 32), c)
+            }
+            uint256 g = meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, s)));
+            if (g > worst) worst = g;
+        }
+    }
+
+    /// The check of level `lv`'s accepted signature with exactly omega hints, its key's parts made here.
+    function _mldsaHinted(MldsaVerifier v, string memory lv) internal returns (uint256) {
+        string memory mc = vm.readFile("../vectors/ua/mldsa_cache.json");
+        bytes memory pk = vm.parseJsonBytes(mc, string.concat(lv, "keys[0].pk"));
+        bytes memory chunks;
+        for (uint256 p; p < v.expandedKeyParts(); ++p) {
+            address ptr = address(uint160(0x5CAC4E00) + uint160(p));
+            vm.etch(ptr, bytes.concat(hex"00", v.expandedKeyPart(pk, p)));
+            chunks = bytes.concat(chunks, bytes20(ptr));
+        }
+        bytes32 m = vm.parseJsonBytes32(mc, string.concat(lv, "omega_row.ua_msg"));
+        bytes memory sig = vm.parseJsonBytes(mc, string.concat(lv, "omega_row.sig"));
+        assertTrue(v.verifyCached(chunks, m, sig), "the omega row accepted");
+        return meter.run(address(v), abi.encodeCall(MldsaVerifier.verifyCached, (chunks, m, sig)));
+    }
+
+    /// The P-256 kinds where the chain has no 0x100 (NET-EVM: optional; ARCH-POS-0018): the same verifiers, whose probe finds none,
+    /// on OpenZeppelin's Solidity check, at the deploy's caps. Keys `verify_<kind>_solidity` (metered) and `_solidity_delta`, the check
+    /// less the native key's plus what the dearest accepted one adds: for `p256` `_p256Worst`; for WebAuthn, whose client data costs gas
+    /// a byte, the rest of the kind's cap (`_waRest`).
+    function test_sdkGas_verifyP256Solidity() public {
+        uint256 n = _native();
+        vm.mockCall(address(0x100), bytes(""), bytes(""));
+        UARegistry.KindConfig[] memory c = new UARegistry.KindConfig[](2);
+        c[0] = UARegistry.KindConfig(0x0100, address(new WebAuthnP256Verifier()), 400_000, false, 0);
+        c[1] = UARegistry.KindConfig(0x0101, address(new P256Verifier()), 400_000, false, 0);
+        vm.clearMockedCalls();
+        for (uint256 i; i < 2; ++i) {
+            assertFalse(P256Verifier(c[i].verifier).PRECOMPILE(), "the Solidity path");
+        }
+        reg = UARegistry(address(0x5CA50F8));
+        _sgDeployRegistry(address(reg), chainUidA, c);
+        fwd = new SdkGasForwarder(reg);
+        uint256 rows;
+        for (uint256 i; vm.keyExistsJson(sj, string.concat(".derived[", vm.toString(i), "]")); ++i) {
+            uint16 kind = uint16(vm.parseJsonUint(sj, _d(i, "kind")));
+            if (kind > 0x0101) continue;
+            _p256Row(i, kind, n);
+            ++rows;
+        }
+        assertEq(rows, 2, "0x0100, 0x0101");
+    }
+
+    function _p256Row(uint256 i, uint16 kind, uint256 n) internal {
+        bytes memory k = vm.parseJsonBytes(sj, _d(i, "keyData"));
+        bytes32 ua = vm.parseJsonBytes32(sj, _d(i, "ua"));
+        UACall.register(reg, kind, k, _none(), vm.parseJsonBytes(sj, _d(i, "pop.sig")), "");
+        string memory row = _metatxRow(sj, string.concat(".derived[", vm.toString(i), "]."));
+        bytes memory sig = vm.parseJsonBytes(sj, string.concat(row, "sig"));
+        bytes32 h = sha256(abi.encodePacked(vm.parseJsonBytes32(sj, string.concat(row, "message"))));
+        if (kind == 0x0100) {
+            (bytes memory ad,,,) = abi.decode(sig, (bytes, bytes, bytes32, bytes32));
+            bytes memory cd = _waClientData(
+                vm.parseJsonBytes32(sj, string.concat(row, "message")), ad.length, "https://scaas.example"
+            );
+            sig = _waSign(vm.parseJsonUint(sj, _d(i, "secret")), ad, cd);
+            h = sha256(abi.encodePacked(ad, sha256(cd)));
+        }
+        IUARegistry.UASig memory u = UACall.auth(ua, abi.encode(k, sig));
+        string memory key = string.concat("verify_", _hex4(kind), "_solidity");
+        n = _metered(key, _cd(ua, vm.parseJsonBytes32(sj, string.concat(row, "digest")), u)) - n;
+        address v = reg.verifierOf(kind);
+        if (kind == 0x0100) {
+            n += _waRest(v, k, vm.parseJsonBytes32(sj, string.concat(row, "message")), sig);
+        } else {
+            uint256 extra = _p256Worst(key, h, k, sig);
+            bytes memory cd =
+                abi.encodeCall(P256Verifier.verify, (k, vm.parseJsonBytes32(sj, string.concat(row, "message")), sig));
+            assertLt(meter.run(v, cd) + extra, 400_000, "the dearest check fits the kind's cap");
+            n += extra;
+        }
+        _pin(string.concat(key, "_delta"), n);
+    }
+
+    /// What the kind's cap leaves over the check of `sig`, an assertion of ua-rs's longest size (every copy of it counted) whose client
+    /// data is cheap to parse: the registry gives the verifier 400,000 and refuses above. The worst case of the precompile's row, an
+    /// origin of the whole size (`_waCap`), is above it here. Pinned `verify_0x0100_solidity_cap_extra`.
+    function _waRest(address v, bytes memory k, bytes32 m, bytes memory sig) internal returns (uint256 extra) {
+        (bytes memory ad,,,) = abi.decode(sig, (bytes, bytes, bytes32, bytes32));
+        uint256 sk = vm.parseJsonUint(sj, _d(0, "secret"));
+        assertEq(vm.parseJsonUint(sj, _d(0, "kind")), 0x0100, "the vector's key");
+        assertGt(_waMeter(v, k, m, _waSign(sk, ad, _waClientData(m, ad.length, ""))), 400_000, "over the cap");
+        extra = 400_000 - _waMeter(v, k, m, sig);
+        _pin("verify_0x0100_solidity_cap_extra", extra);
+    }
+
+    /// What the most work adds over `sig`'s: the double multiplication adds a point for every 2-bit window where `h / s` or `r / s` is
+    /// not 0, so at most 128; forced by s = 1 and every window of h and r 1 (false at the end, after the full work). Pinned
+    /// `<key>_worst_extra`.
+    function _p256Worst(string memory key, bytes32 h, bytes memory k, bytes memory sig)
+        internal
+        returns (uint256 extra)
+    {
+        address v = address(new SdkGasP256());
+        (bytes32 x, bytes32 y) = abi.decode(k, (bytes32, bytes32));
+        (bytes32 r, bytes32 s) = (bytes32(0), bytes32(0));
+        if (sig.length == 64) (r, s) = abi.decode(sig, (bytes32, bytes32));
+        else (,, r, s) = abi.decode(sig, (bytes, bytes, bytes32, bytes32));
+        assertTrue(SdkGasP256(v).run(h, r, s, x, y), "the row's own signature");
+        uint256 same = meter.run(v, abi.encodeCall(SdkGasP256.run, (h, r, s, x, y)));
+        bytes32 ones = bytes32(type(uint256).max / 3);
+        extra = meter.run(v, abi.encodeCall(SdkGasP256.run, (ones, ones, bytes32(uint256(1)), x, y))) - same;
+        _pin(string.concat(key, "_worst_extra"), extra);
     }
 
     // --- bls12381-multi (0x0121), plan Task 16 (spec 2026-11-19-bls12381-multi §8.4, owner ruling R2-Q2 / I1) ---

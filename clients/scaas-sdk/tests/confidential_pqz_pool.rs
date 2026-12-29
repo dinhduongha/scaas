@@ -543,12 +543,13 @@ async fn a_hidden_deposit_holds_and_is_held() {
 
 /// CLI-SDK-0009's second Change of 2026-12-27: the entry has two signatures of the depositor checked, the envelope's and the statement's,
 /// each at this chain's own check for its key. The same deposit on two chains that differ in that check alone differs by the two rows'
-/// difference twice, in both figures; without a row for the path nothing of it is proved.
+/// difference twice, in both figures: a chain's own row, and the reference table's of the registry's cached path (ARCH-POS-0018).
+/// Without a row for the path nothing of it is proved.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_one_is_priced_with_both_its_checks() {
-    const SOFT: u64 = 2_133_000;
-    // the reference table's own check of the kind by its precompile
+    // the reference table's own checks of the kind: by its precompile, and on the cached path
     const HARD: u64 = 133_000;
+    const CACHE: u64 = 4_133_000;
     let quoted = async |w: &World| {
         let payer = KeyRef::Native {
             seed: w.seed.clone(),
@@ -566,42 +567,74 @@ async fn a_step_one_is_priced_with_both_its_checks() {
         (q.regular_gas, q.gas.unwrap())
     };
     let hard = quoted(&World::new(1, |_| ()).await).await;
-    let w = World::new(1, |c| c.gas.verify.push(own_check(KIND, SOFT))).await;
-    by_precompile(&w.c, KIND, false);
-    let soft = quoted(&w).await;
-    // two proofs differ by some words of calldata: far less than a check
-    let checks = |a: u64, b: u64| (a - b) as f64 / (SOFT - HARD) as f64;
-    let (regular, whole) = (checks(soft.0, hard.0), checks(soft.1, hard.1));
-    assert!((regular - 2.0).abs() < 0.05, "regular: {regular} checks");
-    assert!(
-        (whole - 3.0).abs() < 0.05,
-        "whole, with its half: {whole} checks"
-    );
+    for (own, check) in [(true, 2_133_000), (false, CACHE)] {
+        let edit = |c: &mut ChainProfile| {
+            c.gas.verify.extend(own.then(|| own_check(KIND, check)));
+        };
+        let w = World::new(1, edit).await;
+        by_precompile(&w.c, KIND, false);
+        let soft = quoted(&w).await;
+        // two proofs differ by some words of calldata: far less than a check
+        let checks = |a: u64, b: u64| (a - b) as f64 / (check - HARD) as f64;
+        let (regular, whole) = (checks(soft.0, hard.0), checks(soft.1, hard.1));
+        assert!((regular - 2.0).abs() < 0.05, "regular: {regular} checks");
+        assert!(
+            (whole - 3.0).abs() < 0.05,
+            "whole, with its half: {whole} checks"
+        );
+    }
 
-    let w = World::new(1, |_| ()).await;
-    by_precompile(&w.c, KIND, false);
+    // the chain's own rows are the reference table's but the kind's check
+    let own = |c: &mut ChainProfile| {
+        (c.gas_opt_in, c.gas) = (vec![], Default::default());
+        for f in ["PqzToken", "Transaction", "UARegistry"] {
+            let p = format!("{}/gas/reference/{f}.json", env!("CARGO_MANIFEST_DIR"));
+            let mut rows: Value = serde_json::from_slice(&std::fs::read(p).unwrap()).unwrap();
+            let all = rows.as_object_mut().unwrap();
+            for k in ["base", "verify"] {
+                all.entry(k).or_insert(json!([]));
+            }
+            let t = json!({"format": "scaas.gas-table", "v": 2, "name": f, "family": "evm",
+                "base": all["base"], "verify": all["verify"]});
+            let rows = scaas_sdk::GasTable::parse(&t.to_string()).unwrap().rows;
+            c.gas.base.extend(rows.base);
+            c.gas.verify.extend(rows.verify);
+        }
+    };
+    let w = World::new(1, own).await;
+    let p = w.prepare(w.deposit(None)).await;
+    assert_eq!(code(p), "Ok", "control: with the kind's check");
+    let bare = |c: &mut ChainProfile| {
+        own(c);
+        c.gas.verify.retain(|v| v.signer != KIND);
+    };
+    let w = World::new(1, bare).await;
     assert_eq!(code(w.prepare(w.deposit(None)).await), "GasUnquoted");
     assert_eq!(w.sent(), 0);
 }
 
 /// CLI-SDK-0009's second Change of 2026-12-27, its test (3): an `mldsa65` holder's hidden deposit on a chain that checks signatures in
 /// software. Its two checks together pass the regular cap, one would not: refused before anything is proved, so an amount its balance
-/// does not cover, which the proof's build refuses, has the same name. The controls: no cap named, and a check that fits twice.
+/// does not cover, which the proof's build refuses, has the same name. The controls: no cap named, and a check that fits twice. So on
+/// the reference table's own row of the cached path, by its figure and not for want of one.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_step_one_whose_two_checks_pass_the_cap_is_not_proved() {
     const MLDSA65: u16 = 0x0131;
     for (check, cap, refused) in [
-        (5_800_000, Some(1 << 24), true),
-        (5_800_000, None, false),
-        (4_000_000, Some(1 << 24), false),
+        (Some(5_800_000), Some(1 << 24), true),
+        (Some(5_800_000), None, false),
+        (Some(4_000_000), Some(1 << 24), false),
+        (None, Some(1 << 24), true),
+        (None, None, false),
     ] {
         let edit = |c: &mut ChainProfile| {
             c.tx_gas_cap = cap;
-            c.gas.verify.push(own_check(MLDSA65, check));
+            let own = check.map(|check| own_check(MLDSA65, check));
+            c.gas.verify.extend(own);
         };
         let w = World::of(MLDSA65, 1, edit).await;
         by_precompile(&w.c, MLDSA65, false);
-        let what = format!("a check of {check} under {cap:?}");
+        let what = format!("a check of {check:?} under {cap:?}");
         let all = code(w.prepare(w.deposit(None)).await);
         assert_eq!(all, if refused { "GasAboveTxCap" } else { "Ok" }, "{what}");
         let more = PqzAnonDepositHidden {

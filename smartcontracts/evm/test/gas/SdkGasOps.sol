@@ -335,9 +335,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
     /// owner 2026-11-19: tight where the cost rises faster at higher counts), the chord's: the worst over those
     /// keys of the whole-gas rise a count from the first point to the last (rounded up), each key's intercept its line
     /// through its first point; else the worst over the keys and sequences of the whole-gas rise a count between two
-    /// points, each key's intercept the largest `g(c) - s * c` over its points. Where that rise is a step no intercept
-    /// above 0 carries to the largest count (P2's PQZ multi transfers under `sgLineLoose`: the auditor's groups), the slope
-    /// is the chord's, the intercept still the largest `g(c) - s * c`. `s` is pinned as
+    /// points, each key's intercept the largest `g(c) - s * c` over its points. `s` is pinned as
     /// `<kind>_<entry>_per_item_<variant>` (a derived run `..._per_item_ua_<variant>`), the intercept, the gas at a count
     /// of 0, under the key without a tag. The check (owner 2026-11-19): the line `intercept + s * c` is at least the
     /// measured gas at every point, and less than it + 1,000 at the largest count (asserted), unless `sgLineLoose` (P1, P2,
@@ -372,7 +370,7 @@ abstract contract SdkGasRows is SdkGasDeploy {
         }
         assertGt(s, 0, "a counted row's slope");
         (uint256 c, bool chord) = _sgChord(counts, g);
-        if (chord || (sgLineLoose && _sgBelow(counts, g, s))) s = c;
+        if (chord) s = c;
         uint256[6] memory bs;
         uint256 over;
         for (uint256 w; w < 6; ++w) {
@@ -440,16 +438,6 @@ abstract contract SdkGasRows is SdkGasDeploy {
                 _pin(string.concat(kind, "_", entry, "_", ws[w], "_", variant, parts[p]), b);
             }
         }
-    }
-
-    /// Whether `s` a count is more than some measured gas: no intercept of 0 or above goes with it.
-    function _sgBelow(uint256[] memory counts, uint256[][6] memory g, uint256 s) internal pure returns (bool) {
-        for (uint256 w; w < 6; ++w) {
-            for (uint256 i; i < g[w].length; ++i) {
-                if (g[w][i] < s * counts[i]) return true;
-            }
-        }
-        return false;
     }
 
     /// P4 (owner 2026-11-19): on one rising sequence (`counts` strictly increasing), the chord's slope `c`, the

@@ -907,6 +907,10 @@ async fn debit_chain(offchain: bool, l1: Option<scaas_sdk::L1Fee>) -> (Fake, Cha
             "0x49948e0e".into(),
             format!("0x{}", w(1)),
         ));
+        // the token serves the registry its holders' keys are in
+        let named = format!("0x{:0>64}", &REGISTRY[2..]);
+        let registry = fake_chain::keccak_hex(b"registry()")[..10].to_owned();
+        cc.answers.push((TOKEN.into(), registry, named));
         cc.answers.push((
             "0x00000000000000000000000000000000000000c8".into(),
             "0x77d488a2".into(),
@@ -2110,6 +2114,19 @@ async fn pqz_unshield_to_a_derived_recipient() {
                 let r = debit(&s, &seed, &a, op, "258").await;
                 assert_eq!(code(r), want, "{op}: {kind:?}, above the balance");
             }
+        }
+    }
+    // each is asked of the token that pays it, on that one's own registry's line (CTR-UA-0073)
+    const UNDERLYING: &str = "0x5ca00000000000000000000000000000000000a1";
+    let line = ["0x5ca00000000000000000000000000000000000d3", REGISTRY];
+    let late = "ReceiverUnregistered";
+    for (token, underlying, want) in [(1, 2, [late, "Ok"]), (2, 1, ["Ok", late])] {
+        for (contract, serves) in [(TOKEN, token), (UNDERLYING, underlying)] {
+            fake_chain::serves(&c, &line, (contract, serves), (&to, 2, 0x0101));
+        }
+        for (op, want) in [2, 3].into_iter().zip(want) {
+            let r = debit(&s, &seed, &a, op, "100").await;
+            assert_eq!(code(r), want, "{op}: {token} {underlying}");
         }
     }
 }

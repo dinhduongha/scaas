@@ -738,6 +738,8 @@ impl Op {
                     unsigned_len: Some(unsigned_len as u64),
                     members: super::bls_multi::members(&prepared.signer()),
                     slots,
+                    sum: prepared.t.quote.as_ref().and_then(|q| q.sum.clone()),
+                    variants: own_variants(&prepared.t),
                     ended_at: None,
                     fact: prepared
                         .t
@@ -1097,6 +1099,16 @@ pub(crate) fn detach(sdk: &Arc<Sdk>, f: impl std::future::Future<Output = ()> + 
     }
 }
 
+/// The gas variants of an operation that is no pool's entry, for its row: a pool's row holds its own.
+fn own_variants(t: &super::prepared::Typed) -> Vec<String> {
+    #[cfg(feature = "pqz")]
+    let pool = t.pool.get().is_some() || t.pqz_pool.get().is_some();
+    #[cfg(not(feature = "pqz"))]
+    let pool = t.pool.get().is_some();
+    let own = t.gas_variants.get().filter(|_| !pool);
+    own.cloned().unwrap_or_default()
+}
+
 /// A self-relay quote of a gateway row's stored signed calldata (owner 2026-11-19, Q5, G3's rule): `quote`'s gas recomputed
 /// from the row's own figure (PR A review, finding 2: its entry, kind, signer kind and lane state, from its stored message and
 /// arguments, so a payer's quote of another operation never lowers it); a row without the signer's kind and unsigned length
@@ -1126,6 +1138,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
     });
     #[cfg(feature = "pqz")]
     let variants = variants.or(row.pqz_pool.as_ref().map(|p| p.variants.as_slice()));
+    let variants = variants.or(Some(row.variants.as_slice()).filter(|v| !v.is_empty()));
     let fresh = row.nonce == "0" || variants.is_some();
     let variants = variants.unwrap_or_default();
     let signed = unhex(&row.calldata)?;
@@ -1143,7 +1156,7 @@ async fn requoted(sdk: &Sdk, row: &Row, quote: &SubmitQuote) -> Result<SubmitQuo
         &attached,
         &precompiled,
         variants,
-        None,
+        row.sum.as_ref(),
     )?;
     // Q5: the gas from the stored signed calldata, before anything is written or sent
     signed_quote(
