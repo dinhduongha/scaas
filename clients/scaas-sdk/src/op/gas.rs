@@ -9,6 +9,8 @@
 //! on the call (one total, at most `Limits::max_gas`) → none. The quote names both sources ([`GasSources`]). Without a figure
 //! a self-relay is `GasUnquoted`; a relayed (gateway) quote reports the gas as unquoted and is not refused for it. EVM only
 //! today; every family follows the same principle with its own row shape (spec §13.3).
+pub use super::row::GasFrom;
+pub(crate) use super::row::Sum;
 use crate::{GasPerItem, GasRows, GasTable, GasVerify, SdkError};
 
 /// A native EVM key's signer kind in the table: the reference signer.
@@ -86,24 +88,6 @@ fn reference_merged(all: &[(&str, &str)]) -> Option<String> {
     t.insert("base".into(), base.into());
     t.insert("verify".into(), verify.into());
     serde_json::to_string(&t).ok()
-}
-
-/// Where a part of a quote's gas figure came from (owner 2026-11-19), so the app and the operator see a figure not measured on
-/// the chain.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[cfg_attr(frb_expand, doc = frb_hint!(non_opaque))]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum GasFrom {
-    /// a row of the chain profile, measured on that chain
-    Chain,
-    /// a row of the named module table, the chain profile having opted in
-    Module(String),
-    /// a row of the SCaaS reference table, the chain profile having opted in; not measured on this chain
-    Reference,
-    /// the figure the app passed on the call
-    App,
-    /// a native send's own estimate (`eth_estimateGas`, a plain transfer's too)
-    Estimate,
 }
 
 /// The sources of a quote's figure: its base row's and its verify row's (owner 2026-11-19, part 3b). An app's figure, one
@@ -384,9 +368,6 @@ const GROUP: &str = "registerBlsMulti";
 
 /// The entry whose inner call the app prices (owner 2026-11-19, ruling 5).
 pub(crate) const EXECUTE: &str = "mtxExecute";
-
-/// An execution `(regular, regular + state)` and the coarsest source among its rows.
-pub(crate) type Sum = ((u64, u64), GasFrom);
 
 /// What a quote reads of the operation besides its key (owner 2026-11-19, ruling B and rulings 1-4).
 pub(crate) struct OpGas<'a> {
