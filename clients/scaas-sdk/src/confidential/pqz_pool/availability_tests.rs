@@ -142,7 +142,7 @@ fn reached(w: &World, kinds: &[u16]) -> Vec<super::super::price::Signer> {
     slots
 }
 
-/// What is read of an `OFFCHAIN` token whose verdicts are `verifier`'s.
+/// What is read of an `OFFCHAIN` token whose verdicts are `verifier`'s, on a chain with the precompile of its ML-DSA kind.
 #[cfg(feature = "pqz-set-n2304-kmax4096")]
 fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
     Fit {
@@ -165,7 +165,7 @@ fn offchain(verifier: super::super::price::Verifier, limit: u64) -> Fit {
             ..Known::default()
         },
         limit,
-        precompiled: vec![],
+        precompiled: vec![MLDSA65],
     }
 }
 
@@ -189,6 +189,12 @@ async fn a_verdict_is_priced_as_the_registry_checks_it() {
     let memory = |bytes: u64| bytes * bytes / 32_768;
     assert_eq!(of(one(0)).unwrap(), (0, 96), "an EOA");
     assert_eq!(of(one(MLDSA65)).unwrap(), (174_000, 3_328));
+    let soft = Fit {
+        precompiled: vec![],
+        ..offchain(one(MLDSA65), 1 << 27)
+    };
+    let soft = soft.verdict((&w.sdk, &c)).unwrap();
+    assert_eq!(soft, (5_832_000, 3_328), "no precompile: its cached key");
     let eoa = 15_000 + 11_443 + memory(288);
     assert_eq!(of(msig(&[1], 1)).unwrap(), (eoa, 288), "1 of 1 EOA");
     let two = 15_000 + 2 * (11_443 + 174_000) + memory(7_040);

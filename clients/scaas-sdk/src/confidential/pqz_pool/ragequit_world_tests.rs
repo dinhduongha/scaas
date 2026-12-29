@@ -490,7 +490,7 @@ async fn a_hidden_exit_is_priced_by_its_depositors_own_path() {
     for (on, listed, cap, want) in [
         (true, true, CAP, ("ok", 1)),
         (false, true, 2 * CAP, ("ok", 1)),
-        (false, true, CAP, ("AnonExitUnfit", 0)),
+        (false, true, CAP, ("GasAboveTxCap", 0)),
         (false, false, CAP, ("GasUnquoted", 0)),
     ] {
         let (mut w, _) = World::signing(false, KIND).await;
